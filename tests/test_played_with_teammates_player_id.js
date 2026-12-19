@@ -469,8 +469,10 @@ async function testTeammatesDays5_118_195() {
     await env.sandbox.submitGuess();
 
     assert.ok(
-      env.toasts.some((t) => t.type === 'error'),
-      `Day ${day}: Wrong homonym Emerson (687347) must be rejected`
+      env.feedbacks.some(
+        (f) => f && f.isCorrect === false && f.canVar === false && f.gameId === 'teammates'
+      ),
+      `Day ${day}: Wrong homonym Emerson (687347) must be rejected via showFeedback (canVar: false)`
     );
     assert.strictEqual(
       env.getDropdownOpts().isUsedFn(wrongEmerson),

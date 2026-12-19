@@ -17,7 +17,9 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
+  ({ gameData: activeGameData, puzzleNum, puzzleId: bootPuzzleId, isBackInTime, dayOffset }) => {
+    const puzzleId = bootPuzzleId !== undefined ? bootPuzzleId : puzzleNum;
+    const acceptedClubOverrides = [];
     const rawClubs =
       typeof ALL_CLUBS !== 'undefined' && ALL_CLUBS.length > 0
         ? ALL_CLUBS
@@ -58,7 +60,41 @@ FootyUI.bootGamePermalink(
     let revealedCount = 0; // how many player cards are currently face-up
     let guessCount = 0; // total guesses made (revealed cards = guessCount for wrong + 1 initial)
     let gameOver = false;
+    let pendingLossTimer = null;
+    let suppressAutoDead = false;
     const totalPlayers = 5;
+
+    function clearPendingLoss() {
+      if (pendingLossTimer) {
+        clearTimeout(pendingLossTimer);
+        pendingLossTimer = null;
+      }
+    }
+
+    function canOfferVarForGuess(guessName) {
+      const state =
+        typeof FootyUI.getVarState === 'function' ? FootyUI.getVarState() : FootyUI.varState;
+      if (!guessName || !state) return false;
+      const norm = FootyUI.normalizeStr(guessName);
+      return (
+        state.tokens > 0 &&
+        state.successfulUses < state.maxSuccess &&
+        !state.checkedPlayers.has(norm)
+      );
+    }
+
+    function schedulePendingLoss(delayMs = 5800) {
+      clearPendingLoss();
+      pendingLossTimer = setTimeout(() => {
+        pendingLossTimer = null;
+        if (gameOver || !livesCtrl || !livesCtrl.isDead()) return;
+        if (document.querySelector('.fa-var-modal-backdrop')) {
+          schedulePendingLoss(1000);
+          return;
+        }
+        endGame(false);
+      }, delayMs);
+    }
 
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
@@ -79,7 +115,9 @@ FootyUI.bootGamePermalink(
         initial: INITIAL_LIVES,
         addBtnId: 'add-life-btn',
         isGameOver: () => gameOver,
-        onDead: () => endGame(false),
+        onDead: () => {
+          if (!suppressAutoDead && !gameOver) endGame(false);
+        },
       });
 
       dropdown = new FootyUI.FootyDropdown({
@@ -115,6 +153,30 @@ FootyUI.bootGamePermalink(
       checkAlreadyPlayed();
       if (!gameOver) {
         restoreInProgressState();
+      }
+      if (typeof FootyUI.syncPuzzleOverrides === 'function') {
+        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+          if (!Array.isArray(overrides)) return;
+          overrides.forEach((ov) => {
+            const clubName = String(
+              ov.player_name || ov.club || ov.to_club || ov.from_club || ''
+            ).trim();
+            if (!clubName) return;
+            const alreadyAccepted = acceptedClubOverrides.some((c) =>
+              FootyUI.isClubMatch
+                ? FootyUI.isClubMatch(c, clubName)
+                : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(clubName)
+            );
+            if (!alreadyAccepted) acceptedClubOverrides.push(clubName);
+            const inPool = activeClubs.some((c) =>
+              FootyUI.isClubMatch
+                ? FootyUI.isClubMatch(c, clubName)
+                : FootyUI.normalizeStr(typeof c === 'object' && c ? c.name : c) ===
+                  FootyUI.normalizeStr(clubName)
+            );
+            if (!inPool) activeClubs.push({ name: clubName, aliases: [] });
+          });
+        });
       }
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
@@ -401,7 +463,7 @@ FootyUI.bootGamePermalink(
 
     // ─────────────────────────────────────────────────────────
     async function submitGuess() {
-      if (gameOver) return;
+      if (gameOver || (livesCtrl && livesCtrl.isDead())) return;
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const raw = input.value.trim();
@@ -449,9 +511,15 @@ FootyUI.bootGamePermalink(
       guessCount++;
       const normAnswer = FootyUI.normalizeStr(activeGameData.club);
       const normGuess = FootyUI.normalizeStr(guessedName);
-      const isMatch = FootyUI.isClubMatch
+      const matchesPrimary = FootyUI.isClubMatch
         ? FootyUI.isClubMatch(matched, answerClubTarget || activeGameData.club)
         : normGuess === normAnswer;
+      const matchesOverride = acceptedClubOverrides.some((ovClub) =>
+        FootyUI.isClubMatch
+          ? FootyUI.isClubMatch(matched, ovClub)
+          : normGuess === FootyUI.normalizeStr(ovClub)
+      );
+      const isMatch = matchesPrimary || matchesOverride;
 
       if (isMatch) {
         // ✅ Correct!
@@ -467,34 +535,79 @@ FootyUI.bootGamePermalink(
         endGame(true);
       } else {
         // ❌ Wrong — lose a life and reveal next card
+        const cardsAtGuess = Math.max(1, revealedCount);
+        const revealedPlayers = (activeGameData.players || [])
+          .slice(0, cardsAtGuess)
+          .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
+          .filter(Boolean);
+        const isFinalLife = livesCtrl.get() <= 1;
+        const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
+
         wrongGuesses.add(guessedName);
+        suppressAutoDead = varAvailableOnFinalLife;
         livesCtrl.lose();
+        suppressAutoDead = false;
+
         FootyUI.trackGuess({
           guess: guessedName,
           isCorrect: false,
-          step: revealedCount,
+          step: cardsAtGuess,
           target: activeGameData.club,
           lives: livesCtrl.get(),
-          score: revealedCount,
+          score: cardsAtGuess,
           maxScore: totalPlayers,
         });
+
         if (!livesCtrl.isDead()) {
           // Reveal the next player card
           revealCard(revealedCount);
           saveCurrentProgress();
-          FootyUI.showFeedback({
-            isCorrect: false,
-            title: FootyI18n.t('cc_wrong_club_title', 'WRONG CLUB!'),
-            message: FootyI18n.t('cc_wrong_club_msg', { club: guessedName }),
-            guess: guessedName,
-            canVar: false,
-          });
+        } else if (varAvailableOnFinalLife) {
+          schedulePendingLoss(5800);
         }
+
+        FootyUI.showFeedback({
+          isCorrect: false,
+          title: FootyI18n.t('cc_wrong_club_title', 'WRONG CLUB!'),
+          message: FootyI18n.t('cc_wrong_club_msg', { club: guessedName }),
+          guess: guessedName,
+          gameId: GAME_ID,
+          puzzleNum,
+          puzzleId,
+          theme: 'Club Connect',
+          context: `Revealed hint players (${revealedPlayers.length}): ${revealedPlayers.join(', ')}. Verify whether ALL listed hint players signed for or played senior football for "${guessedName}".`,
+          canVar: true,
+          onVarAccepted: (res) => handleVarApproved(guessedName, cardsAtGuess, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead()) {
+              schedulePendingLoss(1000);
+            }
+          },
+        });
       }
+    }
+
+    function handleVarApproved(guessedName, cardsAtGuess, res) {
+      if (gameOver || !res || typeof res !== 'object' || res.accepted === false) return false;
+      clearPendingLoss();
+      const alreadyAccepted = acceptedClubOverrides.some((c) =>
+        FootyUI.isClubMatch
+          ? FootyUI.isClubMatch(c, guessedName)
+          : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(guessedName)
+      );
+      if (!alreadyAccepted) acceptedClubOverrides.push(guessedName);
+      livesCtrl.add(1, 'var');
+      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+        wrongGuesses.delete(guessedName);
+      }
+      revealedCount = Math.max(1, Math.min(revealedCount, cardsAtGuess));
+      endGame(true);
+      return true;
     }
 
     // ─────────────────────────────────────────────────────────
     function endGame(won) {
+      clearPendingLoss();
       gameOver = true;
 
       // Reveal all remaining cards

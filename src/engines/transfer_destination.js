@@ -22,7 +22,8 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
+  ({ gameData: activeGameData, puzzleNum, puzzleId: bootPuzzleId, isBackInTime, dayOffset }) => {
+    const puzzleId = bootPuzzleId !== undefined ? bootPuzzleId : puzzleNum;
     const rawClubs = typeof ALL_CLUBS !== 'undefined' ? ALL_CLUBS : [];
     const allClubs = rawClubs.map((c) =>
       typeof c === 'object' && c ? c : { name: c, aliases: [] }
@@ -59,7 +60,41 @@ FootyUI.bootGamePermalink(
     let activeStep = 0;
     let score = 0;
     let gameOver = false;
+    let pendingLossTimer = null;
+    let suppressAutoDead = false;
     let revealedSteps = new Set();
+
+    function clearPendingLoss() {
+      if (pendingLossTimer) {
+        clearTimeout(pendingLossTimer);
+        pendingLossTimer = null;
+      }
+    }
+
+    function canOfferVarForGuess(guessName) {
+      const state =
+        typeof FootyUI.getVarState === 'function' ? FootyUI.getVarState() : FootyUI.varState;
+      if (!guessName || !state) return false;
+      const norm = FootyUI.normalizeStr(guessName);
+      return (
+        state.tokens > 0 &&
+        state.successfulUses < state.maxSuccess &&
+        !state.checkedPlayers.has(norm)
+      );
+    }
+
+    function schedulePendingLoss(delayMs = 5800) {
+      clearPendingLoss();
+      pendingLossTimer = setTimeout(() => {
+        pendingLossTimer = null;
+        if (gameOver || !livesCtrl || !livesCtrl.isDead()) return;
+        if (document.querySelector('.fa-var-modal-backdrop')) {
+          schedulePendingLoss(1000);
+          return;
+        }
+        endGame(false);
+      }, delayMs);
+    }
 
     // ── FootyUI components ─────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
@@ -80,7 +115,9 @@ FootyUI.bootGamePermalink(
         initial: INITIAL_LIVES,
         addBtnId: 'add-life-btn',
         isGameOver: () => gameOver,
-        onDead: () => endGame(false),
+        onDead: () => {
+          if (!suppressAutoDead && !gameOver) endGame(false);
+        },
       });
 
       dropdown = new FootyUI.FootyDropdown({
@@ -114,6 +151,48 @@ FootyUI.bootGamePermalink(
       checkAlreadyPlayed();
       if (!gameOver) {
         restoreInProgressState();
+      }
+      if (typeof FootyUI.syncPuzzleOverrides === 'function') {
+        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+          if (!Array.isArray(overrides) || !Array.isArray(activeGameData.transfers)) return;
+          overrides.forEach((ov) => {
+            const clubName = String(ov.player_name || ov.from_club || ov.club || '').trim();
+            if (!clubName) return;
+            let targetStepNum = parseInt(ov.step_number, 10) || 0;
+            if (!(targetStepNum > 0)) {
+              const hintText = [ov.reason, ov.stat].filter(Boolean).join(' ');
+              const stepMatch = hintText.match(/step\s*(\d+)/i);
+              if (stepMatch) targetStepNum = parseInt(stepMatch[1], 10) || 0;
+            }
+            const matchedTransfers =
+              targetStepNum > 0 && activeGameData.transfers[targetStepNum - 1]
+                ? [activeGameData.transfers[targetStepNum - 1]]
+                : ov.to_club
+                  ? activeGameData.transfers.filter((tr) =>
+                      FootyUI.isClubMatch
+                        ? FootyUI.isClubMatch(tr.to_club_name, ov.to_club)
+                        : FootyUI.normalizeStr(tr.to_club_name) === FootyUI.normalizeStr(ov.to_club)
+                    )
+                  : [];
+            if (matchedTransfers.length === 0) return;
+            matchedTransfers.forEach((tr) => {
+              if (!Array.isArray(tr.accepted_clubs)) tr.accepted_clubs = [];
+              const exists = tr.accepted_clubs.some((c) =>
+                FootyUI.isClubMatch
+                  ? FootyUI.isClubMatch(c, clubName)
+                  : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(clubName)
+              );
+              if (!exists) tr.accepted_clubs.push(clubName);
+            });
+            const inPool = allClubs.some((c) =>
+              FootyUI.isClubMatch
+                ? FootyUI.isClubMatch(c, clubName)
+                : FootyUI.normalizeStr(typeof c === 'object' && c ? c.name : c) ===
+                  FootyUI.normalizeStr(clubName)
+            );
+            if (!inPool) allClubs.push({ name: clubName, aliases: [] });
+          });
+        });
       }
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
@@ -447,7 +526,7 @@ FootyUI.bootGamePermalink(
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (gameOver || (livesCtrl && livesCtrl.isDead())) return;
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const rawGuess = input.value.trim();
@@ -499,9 +578,17 @@ FootyUI.bootGamePermalink(
         activeTransfer.from_club_id != null
           ? { name: targetClub, club_id: activeTransfer.from_club_id }
           : targetClub;
-      const isMatch = FootyUI.isClubMatch
+      const matchesPrimary = FootyUI.isClubMatch
         ? FootyUI.isClubMatch(matched, targetClubObj)
         : FootyUI.normalizeStr(guessedName) === FootyUI.normalizeStr(targetClub);
+      const matchesOverride =
+        Array.isArray(activeTransfer.accepted_clubs) &&
+        activeTransfer.accepted_clubs.some((ovClub) =>
+          FootyUI.isClubMatch
+            ? FootyUI.isClubMatch(matched, ovClub)
+            : FootyUI.normalizeStr(guessedName) === FootyUI.normalizeStr(ovClub)
+        );
+      const isMatch = matchesPrimary || matchesOverride;
 
       if (isMatch) {
         FootyUI.trackGuess({
@@ -535,31 +622,89 @@ FootyUI.bootGamePermalink(
         checkWinLoss();
         saveCurrentProgress();
       } else {
+        const guessStepIdx = activeStep;
+        const stepNumber = guessStepIdx + 1;
+        const transferYear = (activeTransfer.transfer_date || '').split('-')[0] || '';
+        const destClub = activeTransfer.to_club_name || '';
+        const isFinalLife = livesCtrl.get() <= 1;
+        const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
+
         wrongGuesses.add(guessedName);
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: guessedName,
           isCorrect: false,
-          step: activeStep + 1,
+          step: stepNumber,
           target: targetClub,
           lives: remainingLives,
           score: score,
           maxScore: activeGameData.transfers.length,
         });
+        suppressAutoDead = varAvailableOnFinalLife;
         livesCtrl.lose();
-        saveCurrentProgress();
+        suppressAutoDead = false;
+        if (!livesCtrl.isDead()) {
+          saveCurrentProgress();
+        } else if (varAvailableOnFinalLife) {
+          schedulePendingLoss(5800);
+        }
 
         FootyUI.showFeedback({
           isCorrect: false,
           title: FootyI18n.t('top10_incorrect_title', 'INCORRECT!'),
           message: FootyI18n.t('td_incorrect_club_msg', { club: guessedName }),
           guess: guessedName,
-          canVar: false,
+          gameId: GAME_ID,
+          puzzleNum,
+          puzzleId,
+          step_number: stepNumber,
+          theme: activeGameData.player_name,
+          context: `Transfer Destination Step ${stepNumber}${transferYear ? ` (${transferYear})` : ''}: ${activeGameData.player_name} transferred TO ${destClub}. Player guessed "${guessedName}" as the previous club (FROM club) immediately before joining ${destClub}.`,
+          canVar: true,
+          onVarAccepted: (res) => handleVarApproved(guessedName, guessStepIdx, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead()) {
+              schedulePendingLoss(1000);
+            }
+          },
         });
 
-        // livesCtrl.onDead fires endGame if at 0
+        // livesCtrl.onDead fires endGame if at 0 (unless deferred for final-life VAR)
         if (!livesCtrl.isDead()) checkWinLoss();
       }
+    }
+
+    function handleVarApproved(guessedClub, stepIdx, res) {
+      if (
+        gameOver ||
+        stepIdx !== activeStep ||
+        !res ||
+        typeof res !== 'object' ||
+        res.accepted === false
+      ) {
+        return false;
+      }
+      clearPendingLoss();
+      livesCtrl.add(1, 'var');
+      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+        wrongGuesses.delete(guessedClub);
+      }
+      wrongGuesses.clear();
+      score++;
+      activeStep++;
+      const progEl = document.getElementById('progress-counter');
+      if (progEl) progEl.textContent = score;
+
+      const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
+      if (doneContent) {
+        doneContent.classList.add('correct-glow');
+        setTimeout(() => doneContent.classList.remove('correct-glow'), 1500);
+      }
+
+      updateStepState();
+      checkWinLoss();
+      saveCurrentProgress();
+      return true;
     }
 
     function checkWinLoss() {
@@ -573,6 +718,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
+      clearPendingLoss();
       gameOver = true;
 
       // Reveal all remaining steps

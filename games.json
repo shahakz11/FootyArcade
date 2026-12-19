@@ -185,7 +185,7 @@
     "rulesSummary_es": "Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso.",
     "rulesFormat": "Reverse chronological career timeline revealed step-by-step",
     "rulesFormat_es": "Cronología inversa de traspasos revelada paso a paso",
-    "supportsVar": false
+    "supportsVar": true
   },
   {
     "id": "top_scorers",
@@ -373,7 +373,7 @@
     "rulesSummary_es": "Descubre el único club misterioso que fichó a los 5 futbolistas revelados.",
     "rulesFormat": "5 player cards revealed one-by-one from cheapest to most expensive signing",
     "rulesFormat_es": "5 cartas reveladas una a una del fichaje más barato al más caro",
-    "supportsVar": false
+    "supportsVar": true
   },
   {
     "id": "player_chain",

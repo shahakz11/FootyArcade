@@ -1035,12 +1035,9 @@ var VAR_ALLOWED_GAME_IDS = {
   top_scorers: true,
   club_connect: true,
   player_chain: true,
-  played_with: true,
   passport_fc: true,
   this_and_that: true,
   anyone_but: true,
-  linem_up: true,
-  teammates: true,
 };
 
 var VAR_MAX_GUESS_LENGTH = 100;
@@ -1653,14 +1650,20 @@ function getVarGameCriteria_(gameId, theme, guess) {
       ') MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.',
     transfer_destination:
       "- For 'transfer_destination':\n" +
-      '   * The guessed club (' +
+      '   * The theme is the target footballer (' +
+      theme +
+      ') and the context specifies the active career transfer step (year and destination club TO which the player moved). The guessed club (' +
       guess +
-      ') must be a club the target player actually played for / signed for in their senior career.',
+      ') MUST be the exact previous club (FROM club) that the player transferred FROM immediately before joining that destination club in that step (including official senior transfers, free transfers, loans, or loan returns, and official club aliases/name variants).\n' +
+      "   * Verify exact transfer direction (FROM guessed club -> TO destination club). If the player did not move FROM that club TO the specified destination club for that step, or if the direction is reversed, set accepted=false. Return exact 'from_club', 'to_club', and 'year'.",
     club_connect:
       "- For 'club_connect':\n" +
-      '   * The guessed club (' +
+      '   * The context lists ALL currently revealed hint players. The guessed club (' +
       guess +
-      ') must be a club that ALL listed hint players played for during their senior careers.',
+      ') MUST be a club (or official club alias/name variant) that ALL listed revealed hint players signed for / played senior professional football for during their careers.\n' +
+      "   * If even one listed revealed hint player did NOT sign for or play senior football for '" +
+      guess +
+      "', or if it cannot be verified with 100% certainty, set accepted=false. Return 'club'.",
     anyone_but:
       "- For 'anyone_but':\n" +
       '   * The context specifies the 3 criteria tables and the excluded player. Guessed player (' +
