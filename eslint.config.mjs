@@ -29,6 +29,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.browser,
+        __FOOTY_PLAYERS_MANIFEST__: 'readonly',
         FootyI18n: 'writable',
         TEAMMATES_DATA: 'readonly',
         DAILY_SCORERS_GAME: 'readonly',

@@ -648,6 +648,111 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
             f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 13.5 KB budget",
         )
 
+    def test_embedded_players_manifest_parity(self):
+        """Verify games/footy-ui.js and games/footy-ui.min.js embed games/catalog/players/_manifest.json accurately."""
+        manifest_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "_manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            expected_manifest = json.load(f)
+
+        node_script = f"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+const expected = {json.dumps(expected_manifest)};
+
+async function checkBundle(bundlePath) {{
+  const fetchedUrls = [];
+  const store = {{}};
+  const storage = {{
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => {{ store[k] = String(v); }},
+    removeItem: (k) => {{ delete store[k]; }},
+  }};
+  const doc = {{
+    readyState: 'loading',
+    documentElement: {{ lang: 'en', style: {{ setProperty() {{}} }} }},
+    head: {{ appendChild() {{}} }},
+    body: {{ appendChild() {{}}, classList: {{ add() {{}}, remove() {{}} }} }},
+    scripts: [{{ getAttribute: (a) => (a === 'src' ? '../games/footy-ui.min.js?v=1' : null), src: '../games/footy-ui.min.js?v=1' }}],
+    currentScript: null,
+    addEventListener() {{}},
+    querySelector() {{ return null; }},
+    querySelectorAll() {{ return []; }},
+    getElementById() {{ return null; }},
+    createElement() {{ return {{ style: {{}}, setAttribute() {{}}, appendChild() {{}}, classList: {{ add() {{}} }} }}; }},
+  }};
+  const sandbox = {{
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    fetch: async (url) => {{
+      fetchedUrls.push(url);
+      return {{ ok: true, status: 200, json: async () => [] }};
+    }},
+    document: doc,
+    localStorage: storage,
+    sessionStorage: storage,
+    navigator: {{ language: 'en-US', userAgent: 'node-test' }},
+    location: {{ pathname: '/games/top_transfers.html', search: '', origin: 'https://playmaker.best', href: 'https://playmaker.best/games/top_transfers.html' }},
+    matchMedia: () => ({{ matches: false, addEventListener() {{}} }}),
+    addEventListener() {{}},
+  }};
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox);
+
+  const catalog = sandbox.window.FootyUI.FootyCatalog;
+  const res = await catalog.loadManifest('players');
+  assert.strictEqual(res.ok, true, bundlePath + ': loadManifest must return ok: true');
+  assert.strictEqual(res.cached, true, bundlePath + ': embedded manifest must be pre-cached');
+  assert.deepStrictEqual(
+    Array.from(res.manifest.split2).sort(),
+    expected.split2,
+    bundlePath + ': embedded split2 must match games/catalog/players/_manifest.json'
+  );
+  assert.deepStrictEqual(
+    Array.from(res.manifest.split3).sort(),
+    expected.split3,
+    bundlePath + ': embedded split3 must match games/catalog/players/_manifest.json'
+  );
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'me')).prefix, 'me');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'ma')).prefix, 'ma');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'mar')).prefix, 'mar');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'marc')).prefix, 'marc');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'Pele')).prefix, 'pel');
+  assert.strictEqual(
+    fetchedUrls.length,
+    0,
+    bundlePath + ': manifest resolution must trigger 0 network fetches, got ' + JSON.stringify(fetchedUrls)
+  );
+}}
+
+(async () => {{
+  await checkBundle('games/footy-ui.js');
+  await checkBundle('games/footy-ui.min.js');
+}})().catch((err) => {{
+  console.error(err);
+  process.exit(1);
+}});
+"""
+        res = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            res.returncode, 0, f"Embedded manifest parity check failed:\n{res.stderr}\n{res.stdout}"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
