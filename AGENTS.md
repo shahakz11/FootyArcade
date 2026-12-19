@@ -212,7 +212,7 @@ python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.git
 
 ## PR Auto-Update & Auto-Merge Workflow
 
-`.github/workflows/auto-update-prs.yml` runs on every `push` to `main` (and via `workflow_dispatch`) to keep open, non-draft, conflict-free PRs targeting `main` up to date when they have **auto-merge enabled** or carry the `auto-update` label (`mergeable_state === 'behind'`).
+`.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`).
 
 Required GitHub repository settings (personal account, no organization transfer needed):
 1. **Settings → Branches** (`main` protection rule): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (with the required PR CI checks from `.github/workflows/deploy.yml`, `.github/workflows/ci.yml`, and `.github/workflows/lint.yml`).
