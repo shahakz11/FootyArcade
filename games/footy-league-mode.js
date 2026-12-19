@@ -469,6 +469,9 @@
                   league_id: activeState.slug,
                 });
               }
+              if (window.FootyUI && typeof window.FootyUI.syncChallengePuzzleNum === 'function') {
+                window.FootyUI.syncChallengePuzzleNum(puzzleNum, gameId);
+              }
             }
 
             renderContextBar(activeState, puzzles);

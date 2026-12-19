@@ -904,6 +904,7 @@ async function runShareAttributionTests() {
     'Share URL',
     'Source Locale',
     'Target Locale',
+    'Challenge Result',
     'League ID',
   ]);
 

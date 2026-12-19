@@ -106,7 +106,25 @@ export function getAttributionContext() {
     }
 
     const prevStoredSource = readAttributionStorage('fa_url_source');
-    const urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
+    const refSource = resolveReferrerSource();
+    let hasChallengeFallback = false;
+    if (!explicitUrlSource && !prevStoredSource && !refSource) {
+      const hashC = new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c');
+      if (
+        typeof hashC === 'string' &&
+        hashC.length > 0 &&
+        hashC.length <= 200 &&
+        hashC.length % 4 !== 1 &&
+        /^[A-Za-z0-9_-]+$/.test(hashC)
+      ) {
+        hasChallengeFallback = true;
+      }
+    }
+    const urlSource =
+      explicitUrlSource ||
+      prevStoredSource ||
+      refSource ||
+      (hasChallengeFallback ? 'challenge_link' : '');
     if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
     const sourceChanged = Boolean(
@@ -126,9 +144,13 @@ export function getAttributionContext() {
       return readAttributionStorage(key);
     };
 
+    const resolvedMedium =
+      rawMedium ||
+      (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+
     return {
       urlSource,
-      utmMedium: syncUtm(rawMedium, 'fa_utm_medium'),
+      utmMedium: syncUtm(resolvedMedium, 'fa_utm_medium'),
       utmCampaign: syncUtm(rawCampaign, 'fa_utm_campaign'),
     };
   } catch (e) {
@@ -461,6 +483,14 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
   const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
+  let cleanEventUrl = window.location.href;
+  try {
+    const u = new URL(cleanEventUrl);
+    u.searchParams.delete('c');
+    if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
+    cleanEventUrl = u.toString();
+  } catch (_) {}
+
   const payload = {
     type: 'event',
     eventName,
@@ -484,7 +514,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     target: params.target,
     isBackInTime: params.isBackInTime ?? meta.isBackInTime,
     extraDetails,
-    url: window.location.href,
+    url: cleanEventUrl,
     urlSource,
     source: urlSource,
     trafficSource: urlSource,

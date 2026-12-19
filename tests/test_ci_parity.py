@@ -15,6 +15,7 @@ from unittest import mock
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
+DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
@@ -275,6 +276,178 @@ def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
     return {
         "top_level_contents_write": top_level_contents_write,
         "jobs": jobs,
+    }
+
+
+def _strip_yaml_comment(value: str) -> str:
+    """Strip an unquoted trailing YAML `#` comment from a scalar or flow value."""
+    in_single = False
+    in_double = False
+    for idx, ch in enumerate(value):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if idx == 0 or value[idx - 1].isspace():
+                return value[:idx].strip()
+    return value.strip()
+
+
+def _unquote_yaml_scalar(value: str) -> str:
+    """Return a YAML scalar with any trailing comment and surrounding quotes removed."""
+    cleaned = _strip_yaml_comment(value)
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
+        return cleaned[1:-1]
+    return cleaned
+
+
+def _parse_yaml_inline_list(value: str) -> list[str]:
+    """Parse a simple inline YAML list such as `["minor", "patch"]`."""
+    cleaned = _strip_yaml_comment(value)
+    if not (cleaned.startswith("[") and cleaned.endswith("]")):
+        return []
+    inner = cleaned[1:-1].strip()
+    if not inner:
+        return []
+    return [_unquote_yaml_scalar(part) for part in inner.split(",") if part.strip()]
+
+
+def _parse_dependabot_config(config_text: str) -> dict:
+    """Parse `.github/dependabot.yml` version and update entries using stdlib only."""
+    version: int | None = None
+    updates: list[dict] = []
+
+    in_updates = False
+    entry_indent: int | None = None
+    prop_indent: int | None = None
+    current_entry: dict | None = None
+    current_section: str | None = None
+    current_group: str | None = None
+    group_indent: int | None = None
+    current_group_field: str | None = None
+    group_field_indent: int | None = None
+
+    def _new_entry() -> dict:
+        return {
+            "package-ecosystem": None,
+            "directory": None,
+            "schedule": {},
+            "open-pull-requests-limit": None,
+            "labels": [],
+            "groups": {},
+            "commit-message": {},
+        }
+
+    def _handle_entry_property(key: str, raw_val: str) -> None:
+        nonlocal current_section, current_group, group_indent
+        nonlocal current_group_field, group_field_indent
+        assert current_entry is not None
+        current_section = None
+        current_group = None
+        group_indent = None
+        current_group_field = None
+        group_field_indent = None
+
+        val = _strip_yaml_comment(raw_val)
+        if key in {"package-ecosystem", "directory"}:
+            current_entry[key] = _unquote_yaml_scalar(val)
+        elif key == "open-pull-requests-limit":
+            current_entry[key] = int(_unquote_yaml_scalar(val)) if val else None
+        elif key == "labels":
+            if val.startswith("["):
+                current_entry["labels"].extend(_parse_yaml_inline_list(val))
+            else:
+                current_section = "labels"
+        elif key in {"schedule", "groups", "commit-message"}:
+            current_section = key
+
+    for raw_line in config_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if indent == 0:
+            in_updates = False
+            if re.match(r"^updates:\s*(?:#.*)?$", stripped):
+                in_updates = True
+                continue
+            ver_match = re.match(r"^version:\s*(\d+)\s*(?:#.*)?$", stripped)
+            if ver_match:
+                version = int(ver_match.group(1))
+            continue
+
+        if not in_updates:
+            continue
+
+        if stripped.startswith("- ") and (entry_indent is None or indent == entry_indent):
+            entry_indent = indent
+            prop_indent = indent + 2
+            current_entry = _new_entry()
+            updates.append(current_entry)
+            rest = stripped[2:].strip()
+            if ":" in rest:
+                key, raw_val = rest.split(":", 1)
+                _handle_entry_property(key.strip(), raw_val)
+            continue
+
+        if current_entry is None or prop_indent is None:
+            continue
+
+        if indent == prop_indent and ":" in stripped and not stripped.startswith("- "):
+            key, raw_val = stripped.split(":", 1)
+            _handle_entry_property(key.strip(), raw_val)
+            continue
+
+        if indent <= prop_indent:
+            continue
+
+        if current_section == "schedule" and ":" in stripped:
+            key, raw_val = stripped.split(":", 1)
+            current_entry["schedule"][key.strip()] = _unquote_yaml_scalar(raw_val)
+        elif current_section == "commit-message" and ":" in stripped:
+            key, raw_val = stripped.split(":", 1)
+            current_entry["commit-message"][key.strip()] = _unquote_yaml_scalar(raw_val)
+        elif current_section == "labels" and stripped.startswith("- "):
+            current_entry["labels"].append(_unquote_yaml_scalar(stripped[2:]))
+        elif current_section == "groups":
+            if group_indent is None and not stripped.startswith("- ") and ":" in stripped:
+                group_indent = indent
+            if group_indent is not None and indent == group_indent and ":" in stripped:
+                group_name = stripped.split(":", 1)[0].strip()
+                current_group = _unquote_yaml_scalar(group_name)
+                current_entry["groups"][current_group] = {
+                    "patterns": [],
+                    "update-types": [],
+                }
+                current_group_field = None
+                group_field_indent = None
+            elif current_group is not None:
+                if (
+                    not stripped.startswith("- ")
+                    and ":" in stripped
+                    and (group_field_indent is None or indent == group_field_indent)
+                ):
+                    group_field_indent = indent
+                    field_key, raw_val = stripped.split(":", 1)
+                    field_key = field_key.strip()
+                    current_group_field = field_key
+                    val = _strip_yaml_comment(raw_val)
+                    if val.startswith("["):
+                        current_entry["groups"][current_group].setdefault(field_key, []).extend(
+                            _parse_yaml_inline_list(val)
+                        )
+                        current_group_field = None
+                elif stripped.startswith("- ") and current_group_field is not None:
+                    current_entry["groups"][current_group].setdefault(
+                        current_group_field, []
+                    ).append(_unquote_yaml_scalar(stripped[2:]))
+
+    return {
+        "version": version,
+        "updates": updates,
     }
 
 
@@ -1115,6 +1288,157 @@ jobs:
             [flag for _, flag in parsed["jobs"]["unhardened_job"]["checkouts"]],
             [None, True],
         )
+
+    def test_dependabot_config_covers_all_ecosystems_with_grouped_weekly_updates(self):
+        self.assertTrue(
+            DEPENDABOT_CONFIG_PATH.is_file(),
+            ".github/dependabot.yml must exist",
+        )
+        parsed = _parse_dependabot_config(DEPENDABOT_CONFIG_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(parsed["version"], 2, ".github/dependabot.yml must use version: 2")
+
+        valid_intervals = {"daily", "weekly", "monthly"}
+        expected_pairs = (
+            ("github-actions", "/"),
+            ("npm", "/"),
+            ("npm", "/video_engine"),
+            ("pip", "/"),
+        )
+
+        entries_by_pair: dict[tuple[str | None, str | None], dict] = {}
+        for entry in parsed["updates"]:
+            pair = (entry["package-ecosystem"], entry["directory"])
+            self.assertNotIn(
+                pair,
+                entries_by_pair,
+                f".github/dependabot.yml has duplicate update entry for {pair!r}",
+            )
+            entries_by_pair[pair] = entry
+
+        for pair in expected_pairs:
+            self.assertIn(
+                pair,
+                entries_by_pair,
+                f".github/dependabot.yml must define an update entry for ecosystem/directory {pair!r}",
+            )
+
+        for pair in expected_pairs:
+            entry = entries_by_pair[pair]
+            ecosystem, directory = pair
+            interval = entry["schedule"].get("interval")
+            self.assertIn(
+                interval,
+                valid_intervals,
+                f".github/dependabot.yml entry {pair!r} must set a valid schedule.interval",
+            )
+            self.assertEqual(
+                interval,
+                "weekly",
+                f".github/dependabot.yml entry {pair!r} must use a weekly schedule",
+            )
+
+            pr_limit = entry["open-pull-requests-limit"]
+            self.assertIsInstance(
+                pr_limit,
+                int,
+                f".github/dependabot.yml entry {pair!r} must define open-pull-requests-limit",
+            )
+            assert isinstance(pr_limit, int)
+            self.assertGreaterEqual(
+                pr_limit,
+                1,
+                f".github/dependabot.yml entry {pair!r} open-pull-requests-limit must be >= 1",
+            )
+            self.assertLessEqual(
+                pr_limit,
+                5,
+                f".github/dependabot.yml entry {pair!r} open-pull-requests-limit must be <= 5",
+            )
+
+            prefix = entry["commit-message"].get("prefix")
+            if ecosystem == "github-actions":
+                self.assertEqual(
+                    prefix,
+                    "ci",
+                    ".github/dependabot.yml github-actions entry must preserve commit-message prefix 'ci'",
+                )
+            else:
+                self.assertEqual(
+                    prefix,
+                    "deps",
+                    f".github/dependabot.yml entry {pair!r} must set commit-message prefix 'deps'",
+                )
+                self.assertIn(
+                    "dependencies",
+                    entry["labels"],
+                    f".github/dependabot.yml entry {pair!r} must include the 'dependencies' label",
+                )
+                self.assertIn(
+                    ecosystem,
+                    entry["labels"],
+                    f".github/dependabot.yml entry {pair!r} must include the {ecosystem!r} label",
+                )
+                groups = entry["groups"]
+                self.assertGreater(
+                    len(groups),
+                    0,
+                    f".github/dependabot.yml entry {pair!r} must configure grouped minor/patch updates",
+                )
+                has_minor_patch_group = any(
+                    "*" in group_cfg.get("patterns", [])
+                    and set(group_cfg.get("update-types", [])) == {"minor", "patch"}
+                    for group_cfg in groups.values()
+                )
+                self.assertTrue(
+                    has_minor_patch_group,
+                    (
+                        f".github/dependabot.yml entry ({ecosystem!r}, {directory!r}) must define "
+                        "a group with patterns ['*'] and update-types ['minor', 'patch']"
+                    ),
+                )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (".github/dependabot.yml", "github-actions", "/video_engine", "pip"):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for Dependabot coverage",
+            )
+
+    def test_dependabot_config_parser_handles_formats_and_missing_entries(self):
+        sample_config = """
+version: 2
+updates:
+  - package-ecosystem: "npm" # root tooling
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5 # bounded
+    labels: ["dependencies", "npm"]
+    groups:
+      minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps"
+"""
+        parsed = _parse_dependabot_config(sample_config)
+        self.assertEqual(parsed["version"], 2)
+        self.assertEqual(len(parsed["updates"]), 1)
+        entry = parsed["updates"][0]
+        self.assertEqual(entry["package-ecosystem"], "npm")
+        self.assertEqual(entry["directory"], "/")
+        self.assertEqual(entry["schedule"]["interval"], "weekly")
+        self.assertEqual(entry["open-pull-requests-limit"], 5)
+        self.assertEqual(entry["labels"], ["dependencies", "npm"])
+        self.assertEqual(entry["commit-message"]["prefix"], "deps")
+        self.assertEqual(
+            entry["groups"]["minor-patch"],
+            {"patterns": ["*"], "update-types": ["minor", "patch"]},
+        )
+        pairs = {(u["package-ecosystem"], u["directory"]) for u in parsed["updates"]}
+        self.assertNotIn(("pip", "/"), pairs)
+        self.assertNotIn(("npm", "/video_engine"), pairs)
 
 
 if __name__ == "__main__":

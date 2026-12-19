@@ -3,7 +3,6 @@ import { $id, $el, isSpanishLocale, _tKey, fetchGiphyGif, escapeStatsHtml } from
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
-import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 import {
@@ -679,18 +678,16 @@ export function FootyModal(cfg) {
 
         if (!isRestore && !hasTrackedChallengeEnd) {
           hasTrackedChallengeEnd = true;
-          if (FootyConsent.getConsent() === 'granted') {
-            trackEvent('challenge_completed', {
-              gameId: activeGameId,
-              puzzleNum: resolvedPuzzleNum,
-              score: opts.score,
-              maxScore: opts.maxScore,
-              lives: opts.lives,
-              won: opts.won,
-              outcome,
-              challenge_result: comparison.verdict,
-            });
-          }
+          trackEvent('challenge_completed', {
+            gameId: activeGameId,
+            puzzleNum: resolvedPuzzleNum,
+            score: opts.score,
+            maxScore: opts.maxScore,
+            lives: opts.lives,
+            won: opts.won,
+            outcome,
+            challenge_result: comparison.verdict,
+          });
         }
       } else if (h2hEl) {
         h2hEl.classList?.add('hidden');

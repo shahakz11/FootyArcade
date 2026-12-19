@@ -5026,7 +5026,25 @@
       }
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
-      const urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
+      const refSource = resolveReferrerSource();
+      let hasChallengeFallback = false;
+      if (!explicitUrlSource && !prevStoredSource && !refSource) {
+        const hashC = new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c');
+        if (
+          typeof hashC === 'string' &&
+          hashC.length > 0 &&
+          hashC.length <= 200 &&
+          hashC.length % 4 !== 1 &&
+          /^[A-Za-z0-9_-]+$/.test(hashC)
+        ) {
+          hasChallengeFallback = true;
+        }
+      }
+      const urlSource =
+        explicitUrlSource ||
+        prevStoredSource ||
+        refSource ||
+        (hasChallengeFallback ? 'challenge_link' : '');
       if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
@@ -5046,9 +5064,13 @@
         return readAttributionStorage(key);
       };
 
+      const resolvedMedium =
+        rawMedium ||
+        (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+
       return {
         urlSource,
-        utmMedium: syncUtm(rawMedium, 'fa_utm_medium'),
+        utmMedium: syncUtm(resolvedMedium, 'fa_utm_medium'),
         utmCampaign: syncUtm(rawCampaign, 'fa_utm_campaign'),
       };
     } catch (e) {
@@ -5381,6 +5403,14 @@
     const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
     const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
+    let cleanEventUrl = window.location.href;
+    try {
+      const u = new URL(cleanEventUrl);
+      u.searchParams.delete('c');
+      if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
+      cleanEventUrl = u.toString();
+    } catch (_) {}
+
     const payload = {
       type: 'event',
       eventName,
@@ -5404,7 +5434,7 @@
       target: params.target,
       isBackInTime: params.isBackInTime ?? meta.isBackInTime,
       extraDetails,
-      url: window.location.href,
+      url: cleanEventUrl,
       urlSource,
       source: urlSource,
       trafficSource: urlSource,
@@ -8431,6 +8461,51 @@
     return null;
   }
 
+  function syncChallengePuzzleNum(puzzleNum, gameId) {
+    const meta = getActiveGameMetadata();
+    const gId = gameId || meta.gameId;
+    const pNum = puzzleNum != null ? Number(puzzleNum) : meta.puzzleNum;
+    if (!gId || gId === 'lobby' || !pNum) return runtimeState.activeChallenge || null;
+
+    const newKey = getChallengeSessionKey(gId, pNum);
+    const current = runtimeState.activeChallenge;
+    if (current && current.gameId === gId) {
+      if (current.puzzleNum !== pNum) {
+        const prevKey = getChallengeSessionKey(gId, current.puzzleNum);
+        if (prevKey && prevKey !== newKey) {
+          try {
+            sessionStorage.removeItem(prevKey);
+          } catch (_) {}
+        }
+        const existing = readSessionChallenge(newKey);
+        const isSameAsStored =
+          existing &&
+          ['score', 'maxScore', 'lives', 'outcome', 'name'].every(
+            (f) => existing[f] === current[f]
+          );
+        current.puzzleNum = pNum;
+        if (isSameAsStored && existing.dismissed) {
+          current.dismissed = true;
+          const banner = $id('fa-challenge-banner');
+          if (banner) {
+            if (typeof banner.remove === 'function') banner.remove();
+            else banner.classList?.add('hidden');
+          }
+        }
+        writeSessionChallenge(newKey, current);
+      }
+      return current;
+    }
+
+    const stored = readSessionChallenge(newKey);
+    if (stored) {
+      runtimeState.activeChallenge = stored;
+      renderChallengeBanner(stored);
+      return stored;
+    }
+    return null;
+  }
+
   function dismissChallengeBanner() {
     const banner = $id('fa-challenge-banner');
     if (banner) {
@@ -8438,12 +8513,19 @@
       else banner.classList?.add('hidden');
     }
     if (runtimeState.activeChallenge) {
+      const wasDismissed = runtimeState.activeChallenge.dismissed;
       runtimeState.activeChallenge.dismissed = true;
       const key = getChallengeSessionKey(
         runtimeState.activeChallenge.gameId,
         runtimeState.activeChallenge.puzzleNum
       );
       writeSessionChallenge(key, runtimeState.activeChallenge);
+      if (!wasDismissed) {
+        trackEvent('challenge_banner_dismissed', {
+          gameId: runtimeState.activeChallenge.gameId,
+          puzzleNum: runtimeState.activeChallenge.puzzleNum,
+        });
+      }
     }
   }
 
@@ -8547,6 +8629,10 @@
       const decoded = decodeChallengePayload(rawParam);
       if (!decoded) {
         runtimeState.activeChallenge = null;
+        trackEvent('challenge_link_invalid', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+        });
         return null;
       }
       const existing = readSessionChallenge(key);
@@ -8561,14 +8647,11 @@
       runtimeState.activeChallenge = record;
       writeSessionChallenge(key, record);
       renderChallengeBanner(record);
-      if (!isSameAsStored && FootyConsent.getConsent() === 'granted') {
+      if (!isSameAsStored) {
         trackEvent('challenge_link_opened', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
-          score: decoded.score,
-          maxScore: decoded.maxScore,
-          lives: decoded.lives,
-          outcome: decoded.outcome,
+          extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}`,
         });
       }
       return record;
@@ -10936,18 +11019,16 @@
 
           if (!isRestore && !hasTrackedChallengeEnd) {
             hasTrackedChallengeEnd = true;
-            if (FootyConsent.getConsent() === 'granted') {
-              trackEvent('challenge_completed', {
-                gameId: activeGameId,
-                puzzleNum: resolvedPuzzleNum,
-                score: opts.score,
-                maxScore: opts.maxScore,
-                lives: opts.lives,
-                won: opts.won,
-                outcome,
-                challenge_result: comparison.verdict,
-              });
-            }
+            trackEvent('challenge_completed', {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              lives: opts.lives,
+              won: opts.won,
+              outcome,
+              challenge_result: comparison.verdict,
+            });
           }
         } else if (h2hEl) {
           h2hEl.classList?.add('hidden');
@@ -11284,6 +11365,7 @@
       decodeChallengePayload,
       compareChallengeResults,
       getActiveChallenge,
+      syncChallengePuzzleNum,
       dismissChallengeBanner,
       renderChallengeBanner,
       initChallenge,

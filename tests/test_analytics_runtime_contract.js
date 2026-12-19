@@ -941,18 +941,18 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Share URL',
     'Source Locale',
     'Target Locale',
-    'League ID',
   ];
   const expectedLegacy33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
-  const expectedAll40Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
+  const expectedLegacy39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
+  const expectedAll41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v4_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v4_events'
+    'sheet_headers_v5_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v5_events'
   );
 
-  // 4a. Empty sheet -> creates all 40 headers in order and caches under sheet_headers_v4_events
+  // 4a. Empty sheet -> creates all 41 headers in order and caches under sheet_headers_v5_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -978,13 +978,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll40Headers,
-    'ensureEventsHeaders on empty sheet must create all 40 headers in exact order'
+    expectedAll41Headers,
+    'ensureEventsHeaders on empty sheet must create all 41 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v4_events')),
-    expectedAll40Headers,
-    'ensureEventsHeaders must cache all 40 headers under sheet_headers_v4_events'
+    JSON.parse(cacheStore.get('sheet_headers_v5_events')),
+    expectedAll41Headers,
+    'ensureEventsHeaders must cache all 41 headers under sheet_headers_v5_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1270,24 +1270,48 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      expectedNew6ShareLocaleHeaders,
-      'Legacy 33-column sheet must append exactly the 7 new share/locale/league columns in positions 34..40'
+      [...expectedNew6ShareLocaleHeaders, 'Challenge Result', 'League ID'],
+      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result and League ID in positions 34..41'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll40Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll41Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v4_events')),
-      expectedAll40Headers,
-      'Migrated 40 headers must be cached under sheet_headers_v4_events'
+      JSON.parse(cacheStore.get('sheet_headers_v5_events')),
+      expectedAll41Headers,
+      'Migrated 41 headers must be cached under sheet_headers_v5_events'
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v4_events -> rejected by expectedCols check and migrated
+  // 4d2. challenge_completed verdict mapping (win / tie / loss) into Challenge Result column
+  for (const verdict of ['win', 'tie', 'loss']) {
+    const challengeRow = gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'challenge_completed',
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        score: 8,
+        maxScore: 10,
+        lives: 2,
+        won: verdict === 'win',
+        outcome: verdict === 'win' ? 'win' : 'partial',
+        challenge_result: verdict,
+      },
+      ts
+    );
+    assert.strictEqual(
+      challengeRow[headers.indexOf('Challenge Result')],
+      verdict,
+      `buildEventsRow must map challenge_result=${verdict} into Challenge Result column`
+    );
+  }
+
+  // 4e. Stale 21-column entry under sheet_headers_v5_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v4_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v5_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV3Sheet = {
+    const mockStaleV5Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1310,13 +1334,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV3Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV5Sheet);
     assert.deepStrictEqual(
       addedCols,
-      [...expectedNew12Headers, ...expectedNew6ShareLocaleHeaders],
-      'Stale v4 cache missing expected columns must not short-circuit migration'
+      [...expectedNew12Headers, ...expectedNew6ShareLocaleHeaders, 'Challenge Result', 'League ID'],
+      'Stale v5 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll40Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll41Headers);
   }
 
   // 4e2. buildEventsRow maps league_id / leagueId to League ID column
@@ -3091,7 +3115,75 @@ async function runSupportFormTests() {
     );
   }
 
-  // ── Test 13: League Mode league_id attribution across all 14 EN/ES hubs, game routes, GA4, webhook, and delegated hub clicks ──
+  // ── Test 13: #c= challenge hash attribution fallback when UTMs are stripped ─
+  {
+    const seed = createRuntimeEnv({ consent: 'granted' });
+    const validC = seed.FootyUI.encodeChallengePayload({
+      score: 8,
+      maxScore: 10,
+      lives: 3,
+      outcome: 'partial',
+      name: 'Carlos',
+    });
+
+    // 13a. Stripped UTMs + valid #c= -> falls back to urlSource='challenge_link', utmMedium='social_share' (no PII)
+    const strippedEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html#c=${validC}`,
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      strippedEnv.FootyUI.getUrlSource(),
+      'challenge_link',
+      'Stripped UTMs with valid #c= must attribute to challenge_link'
+    );
+    const pv = strippedEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+    assert.ok(pv, 'page_view should be sent');
+    assert.strictEqual(pv.body.urlSource, 'challenge_link');
+    assert.strictEqual(pv.body.utmMedium, 'social_share');
+    assert.ok(
+      !JSON.stringify(pv.body.urlSource).includes('Carlos') && !pv.body.urlSource.includes(validC),
+      'Attribution fallback must never include challenger name or raw #c= payload'
+    );
+
+    // 13b. Explicit UTMs take precedence over #c=
+    const explicitUtmEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?utm_source=whatsapp&utm_medium=social_share&utm_campaign=top_transfers#c=${validC}`,
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      explicitUtmEnv.FootyUI.getUrlSource(),
+      'whatsapp',
+      'Explicit utm_source must take precedence over #c= fallback'
+    );
+
+    // 13c. Malformed #c= does not trigger challenge_link fallback
+    const badHashEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html#c=<script>alert(1)</script>',
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      badHashEnv.FootyUI.getUrlSource(),
+      '',
+      'Malformed #c= must not trigger challenge_link attribution fallback'
+    );
+
+    // 13d. Denied consent returns empty attribution even when #c= is present
+    const deniedEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html#c=${validC}`,
+      consent: 'denied',
+    });
+    assert.strictEqual(
+      deniedEnv.FootyUI.getUrlSource(),
+      '',
+      'Denied consent must return empty attribution for #c='
+    );
+
+    console.log(
+      '  ✓ Test 13 Passed: #c= attribution fallback works when UTMs are stripped while explicit UTMs and denied consent remain respected'
+    );
+  }
+
+  // ── Test 14: League Mode league_id attribution across all 14 EN/ES hubs, game routes, GA4, webhook, and delegated hub clicks ──
   {
     const hubCases = [
       ['/leagues/premier-league/', 'premier-league', 'en'],
@@ -3185,7 +3277,7 @@ async function runSupportFormTests() {
     }
 
     console.log(
-      '  ✓ Test 13 Passed: League Mode league_id attribution across all 14 EN/ES hubs, game events, GA4, webhook, and delegated hub game clicks'
+      '  ✓ Test 14 Passed: League Mode league_id attribution across all 14 EN/ES hubs, game events, GA4, webhook, and delegated hub game clicks'
     );
   }
 
