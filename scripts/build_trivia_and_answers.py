@@ -65,36 +65,29 @@ def _year_from_date(raw):
 
 def _default_puzzle_for_offset(root_dir, base_date=None):
     import fetch_daily
+    from scripts.schedule_resolver import resolve_puzzle_ids
 
-    default_launch = datetime(2026, 7, 27)
     ledger = fetch_daily.load_schedule_ledger()
     cycle_days_by_game = fetch_daily.load_game_cycle_days(
         games_json_path=os.path.join(root_dir, "games.json")
     )
     today_date = base_date or datetime.now(timezone.utc).date()
-    today_str = today_date.strftime("%Y-%m-%d")
 
     def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
         target_date = today_date - timedelta(days=off)
-        date_str = target_date.strftime("%Y-%m-%d")
-        launch_dt = (
-            datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else default_launch
-        )
-        days_diff = (target_date - launch_dt.date()).days
-        if days_diff < 0:
-            return None, None
         if cycle_days is None and game_id:
             cycle_days = cycle_days_by_game.get(game_id)
         effective_cycle = (
             int(cycle_days) if cycle_days and int(cycle_days) > 0 else fetch_daily.TOTAL_DAYS
         )
-        chrono_pnum = (days_diff % effective_cycle) + 1
-        content_id = chrono_pnum
-        if date_str > today_str and ledger and date_str in ledger:
-            ledger_content = ledger[date_str].get("puzzles", {}).get(game_id)
-            if ledger_content is not None:
-                content_id = ledger_content
-        return chrono_pnum, content_id
+        return resolve_puzzle_ids(
+            target_date,
+            launch_date_str,
+            game_id,
+            effective_cycle,
+            ledger,
+            default_cycle_days=fetch_daily.TOTAL_DAYS,
+        )
 
     return puzzle_for_offset
 

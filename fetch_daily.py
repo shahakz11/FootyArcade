@@ -55,6 +55,11 @@ from scripts.player_catalog_cache import (
     load_sorted_canonical_all_players,
 )
 from scripts import build_geo_surfaces
+from scripts.schedule_resolver import (
+    DEFAULT_LAUNCH_DATE as SHARED_DEFAULT_LAUNCH_DATE,
+    LEDGER_CUTOVER_DATE,
+    resolve_puzzle_ids,
+)
 from more_or_less_generator import generate_more_or_less_puzzle
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3818,6 +3823,7 @@ def export_published_puzzle_archive(
     today_puzzle_num,
     output_dir=None,
     force=False,
+    schedule_ledger=None,
 ):
     """
     Export compact JSON payloads to `games/puzzles/{game_id}/p{N}.json` for every
@@ -3844,6 +3850,15 @@ def export_published_puzzle_archive(
             os.remove(os.path.join(archive_dir, fname))
             removed += 1
 
+    launch_date_str = game_cfg.get("launchDate", "")
+    launch_dt = (
+        datetime.strptime(launch_date_str, "%Y-%m-%d").date()
+        if launch_date_str
+        else SHARED_DEFAULT_LAUNCH_DATE
+    )
+    cycle_days = game_cfg.get("cycleDays", TOTAL_DAYS)
+    ledger = schedule_ledger if schedule_ledger is not None else load_schedule_ledger()
+
     written = 0
     skipped = 0
     for pnum in range(1, max_published + 1):
@@ -3851,12 +3866,23 @@ def export_published_puzzle_archive(
         if not force and os.path.isfile(out_file):
             skipped += 1
             continue
-        game_data, _ = loader(pnum)
+        puzzle_date = launch_dt + timedelta(days=pnum - 1)
+        _, content_id = resolve_puzzle_ids(
+            puzzle_date,
+            launch_date_str,
+            game_id,
+            cycle_days,
+            ledger,
+            cutover_date=LEDGER_CUTOVER_DATE,
+            default_cycle_days=TOTAL_DAYS,
+        )
+        resolved_content_id = content_id if content_id is not None else pnum
+        game_data, _ = loader(resolved_content_id)
         if game_data is None:
             continue
         payload = {
             "puzzleNum": pnum,
-            "puzzleId": pnum,
+            "puzzleId": resolved_content_id,
             "data": game_data,
         }
         with open(out_file, "w", encoding="utf-8") as f:
@@ -3864,6 +3890,56 @@ def export_published_puzzle_archive(
         written += 1
 
     return {"written": written, "skipped": skipped, "removed": removed}
+
+
+def puzzle_for_offset(
+    off,
+    launch_date_str="",
+    game_id="",
+    cycle_days=None,
+    *,
+    base_date=None,
+    date_offset=0,
+    forced_puzzle=0,
+    random_puzzle=False,
+    schedule_ledger=None,
+    cycle_days_by_game=None,
+):
+    """Resolve `(chronological_puzzle_num, content_puzzle_id)` for a target date offset."""
+    if base_date is None:
+        base_dt = datetime.today().date()
+    elif isinstance(base_date, datetime):
+        base_dt = base_date.date()
+    elif isinstance(base_date, str):
+        base_dt = datetime.strptime(base_date, "%Y-%m-%d").date()
+    else:
+        base_dt = base_date
+
+    target_date = base_dt + timedelta(days=date_offset - off)
+    if cycle_days is None and game_id:
+        cycle_map = cycle_days_by_game if cycle_days_by_game is not None else load_game_cycle_days()
+        cycle_days = cycle_map.get(game_id, TOTAL_DAYS)
+    effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
+
+    if random_puzzle:
+        rand_p = rand_mod.randint(1, effective_cycle)
+        return rand_p, rand_p
+    if forced_puzzle > 0:
+        p = forced_puzzle - off
+        if p < 1:
+            return None, None
+        return p, p
+
+    ledger = schedule_ledger if schedule_ledger is not None else load_schedule_ledger()
+    return resolve_puzzle_ids(
+        target_date,
+        launch_date_str,
+        game_id,
+        effective_cycle,
+        ledger,
+        cutover_date=LEDGER_CUTOVER_DATE,
+        default_cycle_days=TOTAL_DAYS,
+    )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -3904,8 +3980,6 @@ def main():
             print(f"ERROR: Game id '{args.game}' not found in {GAMES_JSON}.")
             return
 
-    # Base default launch date: 2026-07-27 is Day 1 (Puzzle #1)
-    DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
     schedule_ledger = load_schedule_ledger()
     if schedule_ledger:
         print(f"📖 Loaded schedule ledger ({len(schedule_ledger)} dates mapped)")
@@ -3913,44 +3987,18 @@ def main():
     cycle_days_by_game = load_game_cycle_days(games=all_games)
 
     # Determine (chronological_puzzle_num, content_puzzle_id) for target date and game
-    def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
-        target_date = datetime.today() + timedelta(days=args.offset - off)
-        date_str = target_date.strftime("%Y-%m-%d")
-        today_str = datetime.today().strftime("%Y-%m-%d")
-        if cycle_days is None and game_id:
-            cycle_days = cycle_days_by_game.get(game_id, TOTAL_DAYS)
-        effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
-
-        if args.random:
-            rand_p = rand_mod.randint(1, effective_cycle)
-            return rand_p, rand_p
-        if args.puzzle > 0:
-            p = args.puzzle - off
-            if p < 1:
-                return None, None
-            return p, p
-
-        # 1. Chronological puzzle number (always strictly linear by days from launch)
-        launch_dt = (
-            datetime.strptime(launch_date_str, "%Y-%m-%d")
-            if launch_date_str
-            else DEFAULT_LAUNCH_DATE
+    def _puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
+        return puzzle_for_offset(
+            off,
+            launch_date_str=launch_date_str,
+            game_id=game_id,
+            cycle_days=cycle_days,
+            date_offset=args.offset,
+            forced_puzzle=args.puzzle,
+            random_puzzle=args.random,
+            schedule_ledger=schedule_ledger,
+            cycle_days_by_game=cycle_days_by_game,
         )
-        days_diff = (target_date.date() - launch_dt.date()).days
-        if days_diff < 0:
-            return None, None
-        chrono_pnum = (days_diff % effective_cycle) + 1
-
-        # 2. Content puzzle ID:
-        # For past and today (date_str <= today_str): strictly maintain historical puzzle content.
-        # For future dates (date_str > today_str): pull contextual matchday / rotation from schedule ledger.
-        content_id = chrono_pnum
-        if date_str > today_str and schedule_ledger and date_str in schedule_ledger:
-            ledger_content = schedule_ledger[date_str].get("puzzles", {}).get(game_id)
-            if ledger_content is not None:
-                content_id = ledger_content
-
-        return chrono_pnum, content_id
 
     max_back = args.max_back_days
 
@@ -3980,7 +4028,7 @@ def main():
         # Today (offset 0)
         g_launch = game_cfg.get("launchDate", "")
         g_cycle_days = game_cfg.get("cycleDays", TOTAL_DAYS)
-        pnum_today, content_today = puzzle_for_offset(
+        pnum_today, content_today = _puzzle_for_offset(
             0, g_launch, game_id=gid, cycle_days=g_cycle_days
         )
         if pnum_today is not None:
@@ -4000,7 +4048,7 @@ def main():
 
         # Back-in-time files
         for d in range(1, max_back + 1):
-            pnum_past, content_past = puzzle_for_offset(
+            pnum_past, content_past = _puzzle_for_offset(
                 d, g_launch, game_id=gid, cycle_days=g_cycle_days
             )
             if pnum_past is None:
@@ -4033,6 +4081,7 @@ def main():
                 pnum_today,
                 output_dir=OUTPUT_DIR,
                 force=args.force,
+                schedule_ledger=schedule_ledger,
             )
             print(
                 f"  ✓ games/puzzles/{gid}/p1..p{pnum_today}.json "
@@ -4065,7 +4114,7 @@ def main():
     # Regenerate bilingual league hubs, evergreen guides, trivia banks, and yesterday answer hubs
     hub_outputs = build_content_hubs.generate_all_content_hubs(
         ROOT_DIR,
-        puzzle_for_offset_fn=puzzle_for_offset,
+        puzzle_for_offset_fn=_puzzle_for_offset,
         build_date=build_base_date,
     )
     print(f"✓ Regenerated {len(hub_outputs)} bilingual content hubs, trivia banks, and answer hubs")

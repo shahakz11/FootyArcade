@@ -61,6 +61,7 @@ from fetch_daily import (
     GAMES_JSON,
     TOTAL_DAYS,
     compile_game,
+    load_schedule_ledger,
     load_top_transfers,
     load_transfer_destination,
     load_top_scorers,
@@ -378,18 +379,51 @@ def _load_cycle_days_map():
         return {}
 
 
-def calculate_puzzle_num(offset_days, launch_date_str="", cycle_days=None, game_id=""):
-    launch_dt = (
-        datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else DEFAULT_LAUNCH_DATE
-    )
-    target_date = datetime.today() + timedelta(days=offset_days)
-    days_diff = (target_date.date() - launch_dt.date()).days
-    if days_diff < 0:
-        return 1
+_CACHED_SCHEDULE_LEDGER = None
+
+
+def _load_schedule_ledger_cached():
+    global _CACHED_SCHEDULE_LEDGER
+    if _CACHED_SCHEDULE_LEDGER is None:
+        _CACHED_SCHEDULE_LEDGER = load_schedule_ledger()
+    return _CACHED_SCHEDULE_LEDGER
+
+
+def calculate_puzzle_num(
+    offset_days,
+    launch_date_str="",
+    cycle_days=None,
+    game_id="",
+    base_date=None,
+    schedule_ledger=None,
+):
+    from scripts.schedule_resolver import resolve_puzzle_ids
+
+    if base_date is None:
+        base_dt = datetime.today().date()
+    elif isinstance(base_date, datetime):
+        base_dt = base_date.date()
+    elif isinstance(base_date, str):
+        base_dt = datetime.strptime(base_date, "%Y-%m-%d").date()
+    else:
+        base_dt = base_date
+
+    target_date = base_dt + timedelta(days=offset_days)
     if cycle_days is None and game_id:
         cycle_days = _load_cycle_days_map().get(game_id)
     effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
-    return (days_diff % effective_cycle) + 1
+    ledger = schedule_ledger if schedule_ledger is not None else _load_schedule_ledger_cached()
+    _, content_id = resolve_puzzle_ids(
+        target_date,
+        launch_date_str,
+        game_id,
+        effective_cycle,
+        ledger,
+        default_cycle_days=TOTAL_DAYS,
+    )
+    if content_id is None:
+        return 1
+    return content_id
 
 
 def parse_json_from_llm(text):
@@ -5322,6 +5356,7 @@ def main():
         )
 
     # Phase 1: Tier 1 Deterministic Audits (across all cycleDays or requested offsets)
+    schedule_ledger = load_schedule_ledger()
     for g in games:
         gid = g["id"]
         if g.get("status") == "coming_soon" and not args.game:
@@ -5354,6 +5389,7 @@ def main():
                     g.get("launchDate", ""),
                     cycle_days=g.get("cycleDays"),
                     game_id=gid,
+                    schedule_ledger=schedule_ledger,
                 )
             )
             seen_pnums.append(p_num)

@@ -14,15 +14,20 @@ Validates:
 import os
 import sys
 import json
+import tempfile
 import unittest
+from datetime import date
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import fetch_daily
 from scripts.sync_fixtures_calendar import validate_fixtures, load_fixtures
 from scripts.contextual_puzzle_scheduler import audit_schedule_freeze, LEDGER_FILE
-from fetch_daily import load_schedule_ledger
+from scripts.schedule_resolver import LEDGER_CUTOVER_DATE, resolve_puzzle_ids
+from scripts import build_trivia_and_answers, verify_daily_puzzles
+from fetch_daily import load_schedule_ledger, puzzle_for_offset
 from scripts.youtube_uploader import build_default_metadata, is_puzzle_context_matched
 from scripts.instagram_uploader import build_instagram_caption
 
@@ -228,6 +233,189 @@ class TestContextualScheduler(unittest.TestCase):
         )
         self.assertNotIn("SPECIAL!", ig_caption_clean)
         self.assertNotIn("#ElClasico", ig_caption_clean)
+
+    def test_resolve_puzzle_ids_cutover_and_fallback(self):
+        """Validates fixed LEDGER_CUTOVER_DATE gating, pre-cutover immutability, and fallback."""
+        self.assertEqual(LEDGER_CUTOVER_DATE, "2026-09-16")
+
+        # Post-cutover matchday (2026-12-19): returns linear chrono_pnum and ledger content_id
+        self.assertEqual(
+            resolve_puzzle_ids(date(2026, 12, 19), "2026-07-31", "club_connect", 360, self.ledger),
+            (142, 357),
+        )
+        self.assertEqual(
+            resolve_puzzle_ids(date(2026, 12, 19), "2026-07-27", "top_scorers", 360, self.ledger),
+            (146, 44),
+        )
+
+        # Pre-cutover date (< 2026-09-16): MUST ignore conflicting ledger values
+        synthetic_ledger = {
+            "2026-08-15": {"puzzles": {"club_connect": 333, "top_scorers": 222}},
+            "2026-09-15": {"puzzles": {"club_connect": 350}},
+        }
+        self.assertEqual(
+            resolve_puzzle_ids(
+                date(2026, 8, 15), "2026-07-31", "club_connect", 360, synthetic_ledger
+            ),
+            (16, 16),
+        )
+        self.assertEqual(
+            resolve_puzzle_ids(
+                date(2026, 9, 15), "2026-07-31", "club_connect", 360, synthetic_ledger
+            ),
+            (47, 47),
+        )
+
+        # Post-cutover date for game absent from ledger falls back to chrono_pnum
+        self.assertEqual(
+            resolve_puzzle_ids(date(2026, 12, 19), "2026-09-27", "played_with", 365, self.ledger),
+            (84, 84),
+        )
+
+        # Pre-launch date returns (None, None)
+        self.assertEqual(
+            resolve_puzzle_ids(date(2026, 7, 30), "2026-07-31", "club_connect", 360, self.ledger),
+            (None, None),
+        )
+
+    def test_fetch_daily_puzzle_for_offset_end_to_end(self):
+        """End-to-end test invoking fetch_daily.puzzle_for_offset(0) on fixture date 2026-12-19."""
+        fixture_date = date(2026, 12, 19)
+
+        # Today (off=0) serves ledger matchday content IDs while keeping chrono_pnum linear
+        self.assertEqual(
+            puzzle_for_offset(
+                0,
+                launch_date_str="2026-07-31",
+                game_id="club_connect",
+                cycle_days=360,
+                base_date=fixture_date,
+                schedule_ledger=self.ledger,
+            ),
+            (142, 357),
+        )
+        self.assertEqual(
+            puzzle_for_offset(
+                0,
+                launch_date_str="2026-07-27",
+                game_id="top_scorers",
+                cycle_days=360,
+                base_date=fixture_date,
+                schedule_ledger=self.ledger,
+            ),
+            (146, 44),
+        )
+
+        # Archive day off=7 (2026-12-12, Chelsea vs Manchester City) also resolves ledger ID
+        self.assertEqual(
+            puzzle_for_offset(
+                7,
+                launch_date_str="2026-07-31",
+                game_id="club_connect",
+                cycle_days=360,
+                base_date=fixture_date,
+                schedule_ledger=self.ledger,
+            ),
+            (135, 208),
+        )
+
+        # Pre-cutover date returns linear IDs even if ledger has an override
+        synthetic_ledger = {"2026-08-15": {"puzzles": {"club_connect": 300}}}
+        self.assertEqual(
+            puzzle_for_offset(
+                0,
+                launch_date_str="2026-07-31",
+                game_id="club_connect",
+                cycle_days=360,
+                base_date=date(2026, 8, 15),
+                schedule_ledger=synthetic_ledger,
+            ),
+            (16, 16),
+        )
+
+        # Explicit --puzzle override bypasses the ledger
+        self.assertEqual(
+            puzzle_for_offset(
+                0,
+                launch_date_str="2026-07-31",
+                game_id="club_connect",
+                cycle_days=360,
+                base_date=fixture_date,
+                forced_puzzle=42,
+                schedule_ledger=self.ledger,
+            ),
+            (42, 42),
+        )
+
+    def test_export_published_puzzle_archive_uses_ledger_post_cutover(self):
+        """Verifies export_published_puzzle_archive writes linear pre-cutover and ledger post-cutover JSON."""
+        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        cc_cfg = next(g for g in games if g["id"] == "club_connect")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            stats = fetch_daily.export_published_puzzle_archive(
+                cc_cfg,
+                today_puzzle_num=142,
+                output_dir=tmpdir,
+                force=True,
+                schedule_ledger=self.ledger,
+            )
+            self.assertEqual(stats["written"], 142)
+
+            archive_dir = os.path.join(tmpdir, "puzzles", "club_connect")
+            # Pre-cutover puzzle #10 (2026-08-09 < 2026-09-16) stays linear
+            with open(os.path.join(archive_dir, "p10.json"), "r", encoding="utf-8") as f:
+                p10 = json.load(f)
+            expected_p10_data, _ = fetch_daily.load_club_connect(10)
+            self.assertEqual(p10["puzzleNum"], 10)
+            self.assertEqual(p10["puzzleId"], 10)
+            self.assertEqual(p10["data"], expected_p10_data)
+
+            # Post-cutover matchday #142 (2026-12-19 >= 2026-09-16) resolves ledger #357 (Liverpool)
+            with open(os.path.join(archive_dir, "p142.json"), "r", encoding="utf-8") as f:
+                p142 = json.load(f)
+            expected_p357_data, _ = fetch_daily.load_club_connect(357)
+            self.assertEqual(p142["puzzleNum"], 142)
+            self.assertEqual(p142["puzzleId"], 357)
+            self.assertEqual(p142["data"], expected_p357_data)
+            self.assertEqual(p142["data"].get("club"), "Liverpool")
+
+            # Must remain strictly bounded to 1..today_puzzle_num
+            self.assertFalse(os.path.exists(os.path.join(archive_dir, "p143.json")))
+
+    def test_trivia_and_verifier_match_fetch_daily_resolver(self):
+        """Ensures fetch_daily, trivia/answers builder, and daily verifier resolve identical content IDs."""
+        fixture_date = date(2026, 12, 19)
+        trivia_pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            BASE_DIR, base_date=fixture_date
+        )
+
+        for gid, launch_str, expected_chrono, expected_content in (
+            ("club_connect", "2026-07-31", 142, 357),
+            ("top_scorers", "2026-07-27", 146, 44),
+            ("top_transfers", "2026-07-27", 146, 132),
+        ):
+            fd_pair = puzzle_for_offset(
+                0,
+                launch_date_str=launch_str,
+                game_id=gid,
+                cycle_days=360,
+                base_date=fixture_date,
+                schedule_ledger=self.ledger,
+            )
+            tr_pair = trivia_pfn(0, launch_str, game_id=gid, cycle_days=360)
+            ver_cid = verify_daily_puzzles.calculate_puzzle_num(
+                0,
+                launch_str,
+                cycle_days=360,
+                game_id=gid,
+                base_date=fixture_date,
+                schedule_ledger=self.ledger,
+            )
+            self.assertEqual(fd_pair, (expected_chrono, expected_content))
+            self.assertEqual(tr_pair, (expected_chrono, expected_content))
+            self.assertEqual(ver_cid, expected_content)
 
 
 if __name__ == "__main__":
