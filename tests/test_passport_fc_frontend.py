@@ -23,20 +23,22 @@ class TestPassportFcFrontend(unittest.TestCase):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "passport_fc_template.html")
         with open(self.template_path, "r", encoding="utf-8") as f:
             self.template_html = f.read()
+        self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "passport_fc.js")
+        with open(self.engine_path, "r", encoding="utf-8") as f:
+            self.engine_js = f.read()
 
     def test_template_exact_resolution_and_duplicate_wrong_guess_guard(self):
-        """Verify Passport FC template uses exactOnly resolveMatch, omits getTopMatch, and guards wrongGuesses.has."""
-        self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.template_html)
-        self.assertNotIn("dropdown.getTopMatch", self.template_html)
-        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, vp)", self.template_html)
-        self.assertIn("wrongGuesses.has(playerName)", self.template_html)
+        """Verify Passport FC engine uses exactOnly resolveMatch, omits getTopMatch, and guards wrongGuesses.has."""
+        self.assertIn("engines/passport_fc.min.js?v=", self.template_html)
+        self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.engine_js)
+        self.assertNotIn("dropdown.getTopMatch", self.engine_js)
+        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, vp)", self.engine_js)
+        self.assertIn("wrongGuesses.has(playerName)", self.engine_js)
 
         # Ensure wrongGuesses.has(playerName) is checked before livesCtrl.lose(1) inside !isStepValid
-        else_idx = self.template_html.find(
-            "} else {\n                // Block duplicate wrong guesses"
-        )
-        has_idx = self.template_html.find("wrongGuesses.has(playerName)", else_idx)
-        lose_idx = self.template_html.find("livesCtrl.lose(1);", else_idx)
+        else_idx = self.engine_js.find("// Block duplicate wrong guesses")
+        has_idx = self.engine_js.find("wrongGuesses.has(playerName)", else_idx)
+        lose_idx = self.engine_js.find("livesCtrl.lose(1);", else_idx)
         self.assertGreater(
             else_idx, 0, "Expected duplicate wrong guess guard inside !isStepValid else branch"
         )
@@ -46,7 +48,7 @@ class TestPassportFcFrontend(unittest.TestCase):
         )
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):
-        """Verify all 16 compiled EN and ES Passport FC pages include hardened guess validation."""
+        """Verify all 16 compiled EN and ES Passport FC pages load the versioned external engine."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
         self.assertEqual(
@@ -60,26 +62,13 @@ class TestPassportFcFrontend(unittest.TestCase):
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             self.assertIn(
-                "dropdown.resolveMatch(rawVal, { exactOnly: true })",
+                "engines/passport_fc.min.js?v=",
                 html,
-                f"{path} missing exactOnly",
+                f"{path} missing versioned engines/passport_fc.min.js",
             )
             self.assertNotIn("dropdown.getTopMatch", html, f"{path} still has getTopMatch fallback")
-            self.assertIn("wrongGuesses.has(playerName)", html, f"{path} missing wrongGuesses.has")
-            self.assertIn(
-                "FootyUI.isPlayerMatch(matchedPlayer, vp)",
-                html,
-                f"{path} missing matchedPlayer alias check",
-            )
 
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "passport_fc.html"), "r", encoding="utf-8"
-        ) as f:
-            self.assertIn("showError(`You already guessed ${playerName}!`);", f.read())
-        with open(
-            os.path.join(PROJECT_ROOT, "es", "games", "passport_fc.html"), "r", encoding="utf-8"
-        ) as f:
-            self.assertIn("showError(`¡Ya habías intentado con ${playerName}!`);", f.read())
+        self.assertIn("pf_already_guessed_player", self.engine_js)
 
     def test_behavioral_duplicate_wrong_guess_and_cross_step_reuse(self):
         """Verify duplicate wrong guesses keep lives intact while Step 1 misses still work on Step 2."""
@@ -188,7 +177,7 @@ console.log('PASS');
         )
 
         required_snippets = [
-            "isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)",
+            "FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)",
             "backInTimeLinks: bitLinks",
             "FootyI18n.t('passport_modal_win_title')",
             "FootyI18n.t('passport_modal_partial_title')",
@@ -198,11 +187,18 @@ console.log('PASS');
             "FootyI18n.t('passport_modal_loss_msg'",
         ]
 
+        for snippet in required_snippets:
+            self.assertIn(
+                snippet,
+                self.engine_js,
+                f"src/engines/passport_fc.js missing expected snippet: {snippet}",
+            )
         for path in [self.template_path] + en_files + es_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            for snippet in required_snippets:
-                self.assertIn(snippet, html, f"{path} missing expected snippet: {snippet}")
+            self.assertIn(
+                "engines/passport_fc.min.js?v=", html, f"{path} missing passport_fc engine"
+            )
 
     def test_behavioral_modal_archive_links_and_localization(self):
         """Verify showPassportModal() unhides #bit-wrapper on today's EN/ES pages, hides on archive/puzzle #1, and localizes ES copy."""
@@ -213,11 +209,11 @@ const vm = require('vm');
 
 const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
 const footyI18nMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.min.js'), 'utf8');
-const templateHtml = fs.readFileSync(path.join(process.cwd(), 'templates', 'passport_fc_template.html'), 'utf8');
+const templateHtml = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'passport_fc.js'), 'utf8');
 
-// Extract showPassportModal function from the template so we test the real implementation
-const fnMatch = templateHtml.match(/function showPassportModal\(isRestore = false\) \{[\s\S]*?\n        \}/);
-if (!fnMatch) throw new Error('Could not extract showPassportModal from templates/passport_fc_template.html');
+// Extract showPassportModal function from the engine so we test the real implementation
+const fnMatch = templateHtml.match(/function showPassportModal\(isRestore = false\) \{[\s\S]*?\n    \}/);
+if (!fnMatch) throw new Error('Could not extract showPassportModal from src/engines/passport_fc.js');
 const showPassportModalSrc = fnMatch[0];
 
 function makeClassList(initial = []) {
@@ -456,11 +452,18 @@ console.log('PASS');
             "showPassportModal(true);",
         ]
 
+        for snippet in required_snippets:
+            self.assertIn(
+                snippet,
+                self.engine_js,
+                f"src/engines/passport_fc.js missing expected snippet: {snippet}",
+            )
         for path in [self.template_path] + en_files + es_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            for snippet in required_snippets:
-                self.assertIn(snippet, html, f"{path} missing expected snippet: {snippet}")
+            self.assertIn(
+                "engines/passport_fc.min.js?v=", html, f"{path} missing passport_fc engine"
+            )
 
     def test_behavioral_reload_restores_modal_lives_and_share_text(self):
         """Verify saved lives persistence, safe 0-lives reload restore with isRestore=true, accurate share text, and legacy fallbacks."""
@@ -470,14 +473,14 @@ const path = require('path');
 const vm = require('vm');
 
 const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
-const templateHtml = fs.readFileSync(path.join(process.cwd(), 'templates', 'passport_fc_template.html'), 'utf8');
+const templateHtml = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'passport_fc.js'), 'utf8');
 
 function extractFn(name, signature) {
     const startIdx = templateHtml.indexOf(signature);
-    if (startIdx < 0) throw new Error(`Could not find ${name} in templates/passport_fc_template.html`);
-    const endIdx = templateHtml.indexOf('\n        }', startIdx);
+    if (startIdx < 0) throw new Error(`Could not find ${name} in src/engines/passport_fc.js`);
+    const endIdx = templateHtml.indexOf('\n    }', startIdx);
     if (endIdx < 0) throw new Error(`Could not find end of ${name}`);
-    return templateHtml.slice(startIdx, endIdx + '\n        }'.length);
+    return templateHtml.slice(startIdx, endIdx + '\n    }'.length);
 }
 
 const showPassportModalSrc = extractFn('showPassportModal', 'function showPassportModal(isRestore = false) {');

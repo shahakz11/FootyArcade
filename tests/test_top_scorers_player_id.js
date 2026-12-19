@@ -27,13 +27,19 @@ const footyTop10EngineCode = fs.readFileSync(
   'utf8'
 );
 
-// Extract the main inline <script> block containing FootyTop10.init with gameId: 'top_scorers'
-const scriptMatches = [...templateHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-const mainScriptObj = scriptMatches.find(
-  (m) => m[1].includes('FootyTop10.init(') && m[1].includes("gameId: 'top_scorers'")
+// Verify template loads externalized Top Scorers engine and read engine source
+assert(
+  templateHtml.includes('engines/top_scorers.min.js?v='),
+  'top_scorers_template.html must load versioned engines/top_scorers.min.js'
 );
-assert(mainScriptObj, 'Could not locate main Top Scorers script block in template');
-const mainScript = mainScriptObj[1];
+const mainScript = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'engines', 'top_scorers.js'),
+  'utf8'
+);
+assert(
+  mainScript.includes('FootyTop10.init(') && mainScript.includes("gameId: 'top_scorers'"),
+  'Could not locate FootyTop10.init for top_scorers in src/engines/top_scorers.js'
+);
 
 function createMockElement(id, tagName = 'div') {
   const classes = new Set();

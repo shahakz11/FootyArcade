@@ -157,10 +157,15 @@ class TestHeadingSemantics(unittest.TestCase):
             os.path.join(ROOT_DIR, "es/games/player_chain.html"), "r", encoding="utf-8"
         ) as fh:
             es_chain = fh.read()
-        self.assertIn("const playedForP = document.createElement('p');", es_chain)
+        self.assertIn("engines/player_chain.min.js?v=", es_chain)
+        with open(
+            os.path.join(ROOT_DIR, "src/engines/player_chain.js"), "r", encoding="utf-8"
+        ) as fh:
+            pc_engine = fh.read()
+        self.assertIn("const playedForP = document.createElement('p');", pc_engine)
         self.assertIn(
             "playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));",
-            es_chain,
+            pc_engine,
         )
 
     def test_fixture_fails_when_heading_contains_material_icon(self):

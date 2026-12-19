@@ -411,7 +411,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
-            header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
+            header_map.get("/games/**/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
         )
 
