@@ -15,8 +15,21 @@ import csv
 import json
 import os
 import re
+import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, UTC
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from scripts.jsonld_graph import (
+    ORG_ID,
+    WEBSITE_ID,
+    build_breadcrumb_node,
+    build_organization_node,
+    build_website_node,
+)
 
 
 TRIVIA_ROUTE = {
@@ -449,9 +462,9 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "difficulty": "easy",
                 "topic_en": "Famous Teammates",
                 "topic_es": "Compañeros Célebres",
-                "mode_id": "played_with",
-                "mode_en": "Played With",
-                "mode_es": "Jugó Con",
+                "mode_id": "teammates",
+                "mode_en": "Teammates",
+                "mode_es": "Compañeros",
                 "source_csv": "daily_played_with_games.csv",
                 "q_en": f"Who is {mystery}'s #1 most frequent competitive career teammate in Playmaker's Transfermarkt database?",
                 "a_en": f"{mate}, sharing {apps} competitive appearances alongside {mystery} at {clubs_str}.",
@@ -1498,21 +1511,30 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
             ),
         ]
 
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=live_games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "CollectionPage",
+                "@id": canonical_url,
                 "name": title.replace(" | Playmaker", ""),
                 "description": description,
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
-                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
             },
             {
                 "@type": "ItemList",
+                "@id": itemlist_id,
                 "name": "Modos de Juego Relacionados"
                 if is_es
                 else "Matching Daily Football Trivia Modes",
@@ -1527,23 +1549,13 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
                     for idx, g in enumerate(live_games, start=1)
                 ],
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": "Trivia de Fútbol" if is_es else "Football Trivia",
-                        "item": canonical_url,
-                    },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Trivia de Fútbol" if is_es else "Football Trivia", canonical_url),
                 ],
-            },
+                node_id=breadcrumb_id,
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [
@@ -1908,21 +1920,30 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             ),
         ]
 
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "CollectionPage",
+                "@id": canonical_url,
                 "name": title.replace(" | Playmaker", ""),
                 "description": description,
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
                 "dateModified": today_str,
-                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
             },
             {
                 "@type": "ItemList",
+                "@id": itemlist_id,
                 "name": f"Respuestas de Playmaker ({yest_str})"
                 if is_es
                 else f"Playmaker Yesterday's Answers ({yest_str})",
@@ -1937,23 +1958,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                     for idx, c in enumerate(cards, start=1)
                 ],
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": "Respuestas de Ayer" if is_es else "Yesterday's Answers",
-                        "item": canonical_url,
-                    },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Respuestas de Ayer" if is_es else "Yesterday's Answers", canonical_url),
                 ],
-            },
+                node_id=breadcrumb_id,
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [

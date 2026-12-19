@@ -1,5 +1,18 @@
 [
   {
+    "date": "2026-09-05",
+    "clash_name": "Inter vs Napoli",
+    "competition": "Serie A",
+    "home_club": "Inter",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#Inter",
+      "#Napoli",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2026-09-06",
     "clash_name": "Arsenal vs Chelsea (London Derby)",
     "competition": "Premier League",
@@ -12,6 +25,20 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ LONDON DERBY SHOWDOWN!"
+  },
+  {
+    "date": "2026-09-06",
+    "clash_name": "Milan vs Juventus",
+    "competition": "Serie A",
+    "home_club": "Juventus",
+    "away_club": "Milan",
+    "hashtags": [
+      "#MilanJuve",
+      "#SerieA",
+      "#ACMilan",
+      "#Juventus"
+    ],
+    "hook": "⚔️ SERIE A CLASSIC SHOWDOWN!"
   },
   {
     "date": "2026-09-08",
@@ -42,6 +69,20 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
+    "date": "2026-09-09",
+    "clash_name": "Napoli vs Arsenal",
+    "competition": "Champions League",
+    "home_club": "Napoli",
+    "away_club": "Arsenal",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#Napoli",
+      "#Arsenal"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
     "date": "2026-09-12",
     "clash_name": "Lazio vs Milan",
     "competition": "Serie A",
@@ -49,7 +90,7 @@
     "away_club": "Milan",
     "hashtags": [
       "#Lazio",
-      "#ACMilan",
+      "#Milan",
       "#SerieA"
     ],
     "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
@@ -94,6 +135,19 @@
       "#LaLiga"
     ],
     "hook": "⚔️ MADRID DERBY SPECIAL!"
+  },
+  {
+    "date": "2026-09-20",
+    "clash_name": "Bayer Leverkusen vs Leipzig",
+    "competition": "Bundesliga",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Leipzig",
+    "hashtags": [
+      "#BayerLeverkusen",
+      "#Leipzig",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
   },
   {
     "date": "2026-09-24",
@@ -152,6 +206,20 @@
     "hook": "🌍 NATIONS LEAGUE SHOWDOWN!"
   },
   {
+    "date": "2026-10-10",
+    "clash_name": "Tottenham vs Manchester United",
+    "competition": "Premier League",
+    "home_club": "Manchester United",
+    "away_club": "Tottenham",
+    "hashtags": [
+      "#TOTMUN",
+      "#COYS",
+      "#MUFC",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
     "date": "2026-10-11",
     "clash_name": "Liverpool vs Manchester City",
     "competition": "Premier League",
@@ -175,9 +243,37 @@
       "#UCL",
       "#ChampionsLeague",
       "#Arsenal",
-      "#LOSCLille"
+      "#Lille"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-10-13",
+    "clash_name": "Atletico Madrid vs Manchester United",
+    "competition": "Champions League",
+    "home_club": "Atletico Madrid",
+    "away_club": "Manchester United",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#AtleticoMadrid",
+      "#ManchesterUnited"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-10-13",
+    "clash_name": "Germany vs Netherlands",
+    "competition": "UEFA Nations League",
+    "home_club": "Germany",
+    "away_club": "Netherlands",
+    "hashtags": [
+      "#NationsLeague",
+      "#Germany",
+      "#Netherlands",
+      "#GERNED"
+    ],
+    "hook": "🌍 EUROPEAN CLASSIC SHOWDOWN!"
   },
   {
     "date": "2026-10-14",
@@ -192,6 +288,33 @@
       "#ParisSaint-Germain"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-10-14",
+    "clash_name": "Roma vs Real Madrid",
+    "competition": "Champions League",
+    "home_club": "Roma",
+    "away_club": "Real Madrid",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#Roma",
+      "#RealMadrid"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-10-17",
+    "clash_name": "Bayern Munich vs Leipzig",
+    "competition": "Bundesliga",
+    "home_club": "Bayern Munich",
+    "away_club": "Leipzig",
+    "hashtags": [
+      "#BayernMunich",
+      "#Leipzig",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
   },
   {
     "date": "2026-10-18",
@@ -235,6 +358,20 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
+    "date": "2026-10-21",
+    "clash_name": "Real Madrid vs Leipzig",
+    "competition": "Champions League",
+    "home_club": "Real Madrid",
+    "away_club": "Leipzig",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#RealMadrid",
+      "#Leipzig"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
     "date": "2026-10-22",
     "clash_name": "Fenerbahçe vs Manchester United",
     "competition": "UEFA Europa League",
@@ -261,6 +398,19 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ LONDON DERBY CLASH!"
+  },
+  {
+    "date": "2026-10-24",
+    "clash_name": "Napoli vs Roma",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Roma",
+    "hashtags": [
+      "#Napoli",
+      "#Roma",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
   },
   {
     "date": "2026-10-25",
@@ -292,6 +442,35 @@
     "hook": "⚔️ DER KLASSIKER SPECIAL!"
   },
   {
+    "date": "2026-10-31",
+    "clash_name": "Derby della Madonnina",
+    "competition": "Serie A",
+    "home_club": "Milan",
+    "away_club": "Inter",
+    "hashtags": [
+      "#InterMilan",
+      "#DerbyMilano",
+      "#SerieA",
+      "#Inter",
+      "#ACMilan"
+    ],
+    "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!"
+  },
+  {
+    "date": "2026-10-31",
+    "clash_name": "Manchester United vs Chelsea",
+    "competition": "Premier League",
+    "home_club": "Chelsea",
+    "away_club": "Manchester United",
+    "hashtags": [
+      "#MUNCHE",
+      "#MUFC",
+      "#Chelsea",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
     "date": "2026-11-01",
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
@@ -307,6 +486,47 @@
     "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!"
   },
   {
+    "date": "2026-11-01",
+    "clash_name": "Liverpool vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Liverpool",
+    "away_club": "Arsenal",
+    "hashtags": [
+      "#LIVARS",
+      "#Liverpool",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
+    "date": "2026-11-01",
+    "clash_name": "Juventus vs Napoli",
+    "competition": "Serie A",
+    "home_club": "Juventus",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#Juventus",
+      "#Napoli",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2026-11-03",
+    "clash_name": "Atletico Madrid vs Bayern Munich",
+    "competition": "Champions League",
+    "home_club": "Atletico Madrid",
+    "away_club": "Bayern Munich",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#AtleticoMadrid",
+      "#BayernMunich"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
     "date": "2026-11-03",
     "clash_name": "Manchester United vs Roma",
     "competition": "Champions League",
@@ -317,6 +537,20 @@
       "#ChampionsLeague",
       "#ManchesterUnited",
       "#Roma"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-11-04",
+    "clash_name": "Leipzig vs Manchester City",
+    "competition": "Champions League",
+    "home_club": "Leipzig",
+    "away_club": "Manchester City",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#Leipzig",
+      "#ManchesterCity"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -347,6 +581,19 @@
       "#Atleti"
     ],
     "hook": "⚔️ LA LIGA TITANS SHOWDOWN!"
+  },
+  {
+    "date": "2026-11-08",
+    "clash_name": "Napoli vs Lazio",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Lazio",
+    "hashtags": [
+      "#Napoli",
+      "#Lazio",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
   },
   {
     "date": "2026-11-14",
@@ -405,6 +652,20 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
+    "date": "2026-11-24",
+    "clash_name": "Manchester City vs Napoli",
+    "competition": "Champions League",
+    "home_club": "Manchester City",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#ManchesterCity",
+      "#Napoli"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
     "date": "2026-11-25",
     "clash_name": "Lille vs Bayern Munich",
     "competition": "Champions League",
@@ -413,8 +674,22 @@
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#LOSCLille",
+      "#Lille",
       "#BayernMunich"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-11-25",
+    "clash_name": "Paris Saint-Germain vs Roma",
+    "competition": "Champions League",
+    "home_club": "Paris Saint-Germain",
+    "away_club": "Roma",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#ParisSaint-Germain",
+      "#Roma"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -447,6 +722,19 @@
     "hook": "⚔️ PREMIER LEAGUE TITLE SHOWDOWN!"
   },
   {
+    "date": "2026-11-29",
+    "clash_name": "Borussia Dortmund vs Bayer Leverkusen",
+    "competition": "Bundesliga",
+    "home_club": "Borussia Dortmund",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#BorussiaDortmund",
+      "#BayerLeverkusen",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2026-12-05",
     "clash_name": "North London Derby",
     "competition": "Premier League",
@@ -459,6 +747,20 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ NORTH LONDON DERBY SPECIAL!"
+  },
+  {
+    "date": "2026-12-05",
+    "clash_name": "Chelsea vs Liverpool",
+    "competition": "Premier League",
+    "home_club": "Chelsea",
+    "away_club": "Liverpool",
+    "hashtags": [
+      "#CHELIV",
+      "#Chelsea",
+      "#Liverpool",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
   },
   {
     "date": "2026-12-06",
@@ -485,6 +787,34 @@
       "#ChampionsLeague",
       "#Barcelona",
       "#ManchesterCity"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-12-08",
+    "clash_name": "Manchester United vs Leipzig",
+    "competition": "Champions League",
+    "home_club": "Manchester United",
+    "away_club": "Leipzig",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#ManchesterUnited",
+      "#Leipzig"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
+  },
+  {
+    "date": "2026-12-09",
+    "clash_name": "Arsenal vs Real Madrid",
+    "competition": "Champions League",
+    "home_club": "Arsenal",
+    "away_club": "Real Madrid",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#Arsenal",
+      "#RealMadrid"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -543,6 +873,46 @@
       "#SerieA"
     ],
     "hook": "⚔️ DERBY DELLA CAPITALE SPECIAL!"
+  },
+  {
+    "date": "2026-12-13",
+    "clash_name": "Napoli vs Milan",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Milan",
+    "hashtags": [
+      "#Napoli",
+      "#Milan",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2026-12-19",
+    "clash_name": "Leipzig vs Borussia Dortmund",
+    "competition": "Bundesliga",
+    "home_club": "Leipzig",
+    "away_club": "Borussia Dortmund",
+    "hashtags": [
+      "#Leipzig",
+      "#BorussiaDortmund",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2026-12-19",
+    "clash_name": "Manchester United vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Arsenal",
+    "away_club": "Manchester United",
+    "hashtags": [
+      "#MUNARS",
+      "#MUFC",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!"
   },
   {
     "date": "2026-12-19",
@@ -614,6 +984,32 @@
     "hook": "⚔️ DERBY D'ITALIA SPECIAL!"
   },
   {
+    "date": "2027-01-10",
+    "clash_name": "Roma vs Milan",
+    "competition": "Serie A",
+    "home_club": "Roma",
+    "away_club": "Milan",
+    "hashtags": [
+      "#Roma",
+      "#Milan",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-01-13",
+    "clash_name": "Bayern Munich vs Bayer Leverkusen",
+    "competition": "Bundesliga",
+    "home_club": "Bayern Munich",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#BayernMunich",
+      "#BayerLeverkusen",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2027-01-19",
     "clash_name": "Inter vs Liverpool",
     "competition": "Champions League",
@@ -679,7 +1075,7 @@
       "#UCL",
       "#ChampionsLeague",
       "#Roma",
-      "#LOSCLille"
+      "#Lille"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -726,6 +1122,33 @@
     "hook": "⚔️ SERIE A CLASSIC SHOWDOWN!"
   },
   {
+    "date": "2027-01-31",
+    "clash_name": "Napoli vs Inter",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Inter",
+    "hashtags": [
+      "#Napoli",
+      "#Inter",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-02-06",
+    "clash_name": "Liverpool vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Arsenal",
+    "away_club": "Liverpool",
+    "hashtags": [
+      "#LIVARS",
+      "#Liverpool",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
     "date": "2027-02-06",
     "clash_name": "Manchester United vs Chelsea",
     "competition": "Premier League",
@@ -768,6 +1191,19 @@
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
   },
   {
+    "date": "2027-02-13",
+    "clash_name": "Leipzig vs Bayer Leverkusen",
+    "competition": "Bundesliga",
+    "home_club": "Leipzig",
+    "away_club": "Bayer Leverkusen",
+    "hashtags": [
+      "#Leipzig",
+      "#BayerLeverkusen",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2027-02-14",
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
@@ -781,6 +1217,59 @@
       "#ACMilan"
     ],
     "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!"
+  },
+  {
+    "date": "2027-02-14",
+    "clash_name": "Napoli vs Juventus",
+    "competition": "Serie A",
+    "home_club": "Napoli",
+    "away_club": "Juventus",
+    "hashtags": [
+      "#Napoli",
+      "#Juventus",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-02-21",
+    "clash_name": "Lazio vs Napoli",
+    "competition": "Serie A",
+    "home_club": "Lazio",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#Lazio",
+      "#Napoli",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-02-27",
+    "clash_name": "Leipzig vs Bayern Munich",
+    "competition": "Bundesliga",
+    "home_club": "Leipzig",
+    "away_club": "Bayern Munich",
+    "hashtags": [
+      "#Leipzig",
+      "#BayernMunich",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-02-27",
+    "clash_name": "Manchester United vs Arsenal",
+    "competition": "Premier League",
+    "home_club": "Manchester United",
+    "away_club": "Arsenal",
+    "hashtags": [
+      "#MUNARS",
+      "#MUFC",
+      "#Arsenal",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE RIVALRY SPECIAL!"
   },
   {
     "date": "2027-02-27",
@@ -894,6 +1383,19 @@
     "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!"
   },
   {
+    "date": "2027-04-03",
+    "clash_name": "Bayer Leverkusen vs Borussia Dortmund",
+    "competition": "Bundesliga",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Borussia Dortmund",
+    "hashtags": [
+      "#BayerLeverkusen",
+      "#BorussiaDortmund",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2027-04-04",
     "clash_name": "Madrid Derby",
     "competition": "La Liga",
@@ -935,6 +1437,32 @@
     "hook": "⚔️ DERBY DELLA CAPITALE SPECIAL!"
   },
   {
+    "date": "2027-04-18",
+    "clash_name": "Milan vs Napoli",
+    "competition": "Serie A",
+    "home_club": "Milan",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#Milan",
+      "#Napoli",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-04-24",
+    "clash_name": "Borussia Dortmund vs Leipzig",
+    "competition": "Bundesliga",
+    "home_club": "Borussia Dortmund",
+    "away_club": "Leipzig",
+    "hashtags": [
+      "#BorussiaDortmund",
+      "#Leipzig",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2027-04-24",
     "clash_name": "Chelsea vs Manchester City",
     "competition": "Premier League",
@@ -963,6 +1491,20 @@
     "hook": "⚔️ NORTH LONDON DERBY SPECIAL!"
   },
   {
+    "date": "2027-05-01",
+    "clash_name": "Chelsea vs Liverpool",
+    "competition": "Premier League",
+    "home_club": "Liverpool",
+    "away_club": "Chelsea",
+    "hashtags": [
+      "#CHELIV",
+      "#Chelsea",
+      "#Liverpool",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
     "date": "2027-05-02",
     "clash_name": "Chelsea vs Liverpool",
     "competition": "Premier League",
@@ -975,6 +1517,32 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
+    "date": "2027-05-02",
+    "clash_name": "Milan vs Lazio",
+    "competition": "Serie A",
+    "home_club": "Milan",
+    "away_club": "Lazio",
+    "hashtags": [
+      "#Milan",
+      "#Lazio",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
+    "date": "2027-05-02",
+    "clash_name": "Roma vs Napoli",
+    "competition": "Serie A",
+    "home_club": "Roma",
+    "away_club": "Napoli",
+    "hashtags": [
+      "#Roma",
+      "#Napoli",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
   },
   {
     "date": "2027-05-08",
@@ -991,6 +1559,20 @@
     "hook": "⚔️ LONDON DERBY CLASH!"
   },
   {
+    "date": "2027-05-08",
+    "clash_name": "Liverpool vs Manchester City",
+    "competition": "Premier League",
+    "home_club": "Manchester City",
+    "away_club": "Liverpool",
+    "hashtags": [
+      "#LIVMCI",
+      "#Liverpool",
+      "#ManCity",
+      "#PremierLeague"
+    ],
+    "hook": "⚔️ PREMIER LEAGUE TITANS CLASH!"
+  },
+  {
     "date": "2027-05-09",
     "clash_name": "El Clásico",
     "competition": "La Liga",
@@ -1003,6 +1585,19 @@
       "#LaLiga"
     ],
     "hook": "⚔️ EL CLÁSICO SPECIAL!"
+  },
+  {
+    "date": "2027-05-15",
+    "clash_name": "Bayer Leverkusen vs Bayern Munich",
+    "competition": "Bundesliga",
+    "home_club": "Bayer Leverkusen",
+    "away_club": "Bayern Munich",
+    "hashtags": [
+      "#BayerLeverkusen",
+      "#BayernMunich",
+      "#Bundesliga"
+    ],
+    "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
   },
   {
     "date": "2027-05-16",
@@ -1020,6 +1615,19 @@
     "hook": "⚔️ DERBY D'ITALIA SPECIAL!"
   },
   {
+    "date": "2027-05-16",
+    "clash_name": "Milan vs Roma",
+    "competition": "Serie A",
+    "home_club": "Milan",
+    "away_club": "Roma",
+    "hashtags": [
+      "#Milan",
+      "#Roma",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
+  },
+  {
     "date": "2027-05-23",
     "clash_name": "Tottenham vs Manchester United",
     "competition": "Premier League",
@@ -1032,5 +1640,18 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
+  },
+  {
+    "date": "2027-05-23",
+    "clash_name": "Inter vs Lazio",
+    "competition": "Serie A",
+    "home_club": "Inter",
+    "away_club": "Lazio",
+    "hashtags": [
+      "#Inter",
+      "#Lazio",
+      "#SerieA"
+    ],
+    "hook": "⚔️ SERIE A MATCHDAY SPECIAL!"
   }
 ]

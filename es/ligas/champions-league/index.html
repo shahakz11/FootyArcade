@@ -62,20 +62,68 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "CollectionPage",
+          "@id": "https://playmaker.best/es/ligas/champions-league/",
           "name": "Juegos de Trivia de la Champions League Gratis",
           "description": "Juega gratis a quizzes diarios de la Champions League con Transfermarkt: 13 temporadas de goleadores, 28 onces históricos y fichajes récord.",
           "url": "https://playmaker.best/es/ligas/champions-league/",
           "inLanguage": "es",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-19",
           "isPartOf": {
-            "@type": "WebSite",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/"
+            "@id": "https://playmaker.best/#website"
           },
-          "dateModified": "2026-12-19"
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "mainEntity": {
+            "@id": "https://playmaker.best/es/ligas/champions-league/#itemlist"
+          },
+          "breadcrumb": {
+            "@id": "https://playmaker.best/es/ligas/champions-league/#breadcrumb"
+          }
         },
         {
           "@type": "ItemList",
+          "@id": "https://playmaker.best/es/ligas/champions-league/#itemlist",
           "name": "Retos de Trivia de Champions League",
           "numberOfItems": 5,
           "itemListElement": [
@@ -126,7 +174,8 @@
               "name": "Champions League",
               "item": "https://playmaker.best/es/ligas/champions-league/"
             }
-          ]
+          ],
+          "@id": "https://playmaker.best/es/ligas/champions-league/#breadcrumb"
         },
         {
           "@type": "FAQPage",

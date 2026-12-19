@@ -36,6 +36,7 @@ from scripts.alias_utils import (
     get_player_alias_map,
     normalize_search_text,
 )
+from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import load_canonical_all_players
 
@@ -1226,32 +1227,23 @@ def verify_output(output_path):
 
 
 def _read_existing_tat_prefix(csv_path, preserve_max_day=180):
-    if not os.path.exists(csv_path) or preserve_max_day <= 0:
-        return "", None, 0, set()
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
-        raw_lines = f.readlines()
-    if not raw_lines:
-        return "", None, 0, set()
-    header = next(csv.reader([raw_lines[0]]))
-    gday_idx = header.index("game_day")
-    sta_idx = header.index("statement_a")
-    stb_idx = header.index("statement_b")
-    kept_lines = [raw_lines[0]]
-    max_day = 0
     used_keys = set()
-    for line in raw_lines[1:]:
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
-        day = int(float(row[gday_idx]))
-        if day <= preserve_max_day:
-            kept_lines.append(line)
-            if day > max_day:
-                max_day = day
-            used_keys.add(tuple(sorted([row[sta_idx].strip(), row[stb_idx].strip()])))
-    raw_prefix = "".join(kept_lines)
-    if raw_prefix and not raw_prefix.endswith("\n"):
-        raw_prefix += "\n"
+
+    def _collect_statement_pair(row, col_index):
+        used_keys.add(
+            tuple(
+                sorted(
+                    [
+                        row[col_index["statement_a"]].strip(),
+                        row[col_index["statement_b"]].strip(),
+                    ]
+                )
+            )
+        )
+
+    raw_prefix, header, max_day = read_existing_csv_prefix(
+        csv_path, preserve_max_day=preserve_max_day, on_row=_collect_statement_pair
+    )
     return raw_prefix, header, max_day, used_keys
 
 

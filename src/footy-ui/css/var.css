@@ -107,11 +107,18 @@
     box-shadow: 0 0 18px rgba(245, 158, 11, 0.3);
     transition: filter 0.18s ease, transform 0.15s ease;
 }
-.fa-var-retry-btn:hover {
+.fa-var-retry-btn:hover:not(:disabled) {
     filter: brightness(1.1);
 }
-.fa-var-retry-btn:active {
+.fa-var-retry-btn:active:not(:disabled) {
     transform: scale(0.98);
+}
+.fa-var-retry-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    filter: grayscale(0.35);
+    box-shadow: none;
+    transform: none;
 }
 
 .fa-var-close-btn {

@@ -1,0 +1,466 @@
+"""Regression tests for deploy.yml UTC cron, UTC date parity, --fix offset guard, and archive lang switchers."""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import fetch_daily
+from scripts import verify_daily_puzzles
+
+DEPLOY_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "deploy.yml"
+FETCH_DAILY_PATH = REPO_ROOT / "fetch_daily.py"
+VERIFY_DAILY_PATH = REPO_ROOT / "scripts" / "verify_daily_puzzles.py"
+GAMES_JSON_PATH = REPO_ROOT / "games.json"
+
+LANG_SWITCHER_RE = re.compile(
+    r'<div\b[^>]*\bid="lang-switcher"[^>]*>(.*?)</div>',
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _active_games() -> list[dict]:
+    games = json.loads(GAMES_JSON_PATH.read_text(encoding="utf-8"))
+    return [
+        g for g in games if g.get("status") != "coming_soon" and g["id"] in fetch_daily.GAME_LOADERS
+    ]
+
+
+class TestDeployWorkflowSchedule(unittest.TestCase):
+    def test_deploy_workflow_has_utc_cron_concurrency_and_skips_deploy_gas(self):
+        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # 1. Midnight UTC schedule trigger (00:02 UTC daily)
+        self.assertRegex(
+            workflow_text,
+            r"(?m)^  schedule:\s*\n    -\s*cron:\s*'2 0 \* \* \*'\s*$",
+            "deploy.yml must define a schedule trigger with cron: '2 0 * * *'",
+        )
+
+        # 2. Concurrency cancel-in-progress remains restricted to pull_request events
+        self.assertIn(
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            workflow_text,
+        )
+
+        # 3. detect_changes defaults deploy_gas="false" and never enables it on schedule events
+        detect_start = workflow_text.index("\n  detect_changes:")
+        detect_end = workflow_text.index("\n  deploy_gas:", detect_start)
+        detect_block = workflow_text[detect_start:detect_end]
+        self.assertIn('deploy_gas="false"', detect_block)
+        self.assertNotIn('"$EVENT_NAME" = "schedule"', detect_block)
+
+        # 4. deploy_gas job only runs when detect_changes outputs deploy_gas == 'true'
+        deploy_gas_start = detect_end
+        deploy_gas_end = workflow_text.index("\n  compile_and_stage:", deploy_gas_start)
+        deploy_gas_block = workflow_text[deploy_gas_start:deploy_gas_end]
+        self.assertIn(
+            "needs.detect_changes.outputs.deploy_gas == 'true'",
+            deploy_gas_block,
+        )
+
+        # 5. deploy job runs on schedule (event != pull_request) and allows skipped deploy_gas
+        deploy_start = workflow_text.index("\n  deploy:")
+        deploy_end = workflow_text.index("\n  proactive_ai_fact_check:", deploy_start)
+        deploy_block = workflow_text[deploy_start:deploy_end]
+        self.assertIn("github.event_name != 'pull_request'", deploy_block)
+        self.assertIn("needs.deploy_gas.result == 'skipped'", deploy_block)
+
+
+class TestUtcDateParity(unittest.TestCase):
+    def _find_naive_datetime_calls(self, path: Path) -> list[tuple[int, str]]:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        findings: list[tuple[int, str]] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not isinstance(func, ast.Attribute):
+                continue
+            if not (isinstance(func.value, ast.Name) and func.value.id == "datetime"):
+                continue
+            if func.attr == "today":
+                findings.append((node.lineno, "datetime.today()"))
+            elif func.attr == "now" and not node.args and not node.keywords:
+                findings.append((node.lineno, "datetime.now()"))
+        return findings
+
+    def test_no_naive_local_datetime_calls_in_fetch_or_verifier(self):
+        self.assertEqual(
+            self._find_naive_datetime_calls(FETCH_DAILY_PATH),
+            [],
+            "fetch_daily.py must not use naive local datetime.today() or datetime.now()",
+        )
+        self.assertEqual(
+            self._find_naive_datetime_calls(VERIFY_DAILY_PATH),
+            [],
+            "scripts/verify_daily_puzzles.py must not use naive local datetime.today() or datetime.now()",
+        )
+
+    def test_utc_date_parity_across_non_utc_timezones(self):
+        probe_code = """
+import json
+from datetime import UTC, datetime
+import fetch_daily
+from scripts import build_trivia_and_answers, verify_daily_puzzles
+
+with open("games.json", "r", encoding="utf-8") as f:
+    games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
+
+hub_fn = build_trivia_and_answers._default_puzzle_for_offset(".")
+results = {}
+for g in games:
+    gid = g["id"]
+    launch = g.get("launchDate", "")
+    cycle = g.get("cycleDays")
+    fd_pnum, fd_cid = fetch_daily.puzzle_for_offset(0, launch, game_id=gid, cycle_days=cycle)
+    vd_cid = verify_daily_puzzles.calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
+    hub_pnum, hub_cid = hub_fn(0, launch, game_id=gid, cycle_days=cycle)
+    results[gid] = {
+        "fetch_daily": [fd_pnum, fd_cid],
+        "verify_daily": vd_cid,
+        "answer_hub": [hub_pnum, hub_cid],
+    }
+print(json.dumps({"utc_date": datetime.now(UTC).date().isoformat(), "games": results}, sort_keys=True))
+"""
+        outputs = {}
+        for tz_name in ("UTC", "Pacific/Kiritimati", "Pacific/Honolulu"):
+            env = os.environ.copy()
+            env["TZ"] = tz_name
+            proc = subprocess.run(
+                [sys.executable, "-c", probe_code],
+                cwd=REPO_ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            outputs[tz_name] = json.loads(proc.stdout.strip())
+
+        # All three timezones must agree on UTC date and every game's puzzle IDs
+        self.assertEqual(outputs["UTC"], outputs["Pacific/Kiritimati"])
+        self.assertEqual(outputs["UTC"], outputs["Pacific/Honolulu"])
+
+        # Within each run, fetch_daily, verify_daily_puzzles, and build_trivia_and_answers must match
+        for gid, vals in outputs["UTC"]["games"].items():
+            self.assertEqual(
+                vals["fetch_daily"],
+                vals["answer_hub"],
+                f"fetch_daily vs build_trivia_and_answers mismatch for {gid}",
+            )
+            expected_verifier_cid = (
+                vals["fetch_daily"][1] if vals["fetch_daily"][1] is not None else 1
+            )
+            self.assertEqual(
+                vals["verify_daily"],
+                expected_verifier_cid,
+                f"verify_daily_puzzles vs fetch_daily mismatch for {gid}",
+            )
+
+    def test_utc_boundary_timestamp_matches_across_modules(self):
+        # 2026-10-15T23:30:00Z is already 2026-10-16 in UTC+14 and 2026-10-15 in UTC-10.
+        fixed_utc_now = datetime(2026, 10, 15, 23, 30, 0, tzinfo=UTC)
+
+        class _FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is None:
+                    raise AssertionError("Naive datetime.now() must not be called")
+                return fixed_utc_now.astimezone(tz)
+
+            @classmethod
+            def today(cls):
+                raise AssertionError("Naive datetime.today() must not be called")
+
+        with (
+            mock.patch.object(fetch_daily, "datetime", _FrozenDatetime),
+            mock.patch.object(verify_daily_puzzles, "datetime", _FrozenDatetime),
+        ):
+            fd_pnum, fd_cid = fetch_daily.puzzle_for_offset(
+                0, "2026-07-27", game_id="top_scorers", cycle_days=360
+            )
+            vd_cid = verify_daily_puzzles.calculate_puzzle_num(
+                0, "2026-07-27", cycle_days=360, game_id="top_scorers"
+            )
+            self.assertEqual(fd_cid, vd_cid)
+            self.assertIsNotNone(fd_pnum)
+
+
+class TestVerifyDailyPuzzlesFixOffsetGuard(unittest.TestCase):
+    def test_recompile_fixed_games_offset_rules(self):
+        sample_games = [{"id": "top_scorers", "maxBackDays": 7}]
+        puzzles = {"top_scorers": 42}
+
+        # Forward offset (+1): must skip compile_game completely
+        calls = []
+        res = verify_daily_puzzles.recompile_fixed_games(
+            sample_games,
+            puzzles,
+            offset=1,
+            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(res, [])
+
+        # Today (0): must compile day_offset=0
+        calls.clear()
+        verify_daily_puzzles.recompile_fixed_games(
+            sample_games,
+            puzzles,
+            offset=0,
+            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+        )
+        self.assertEqual(calls, [("top_scorers", 42, 0)])
+
+        # Past archive (-1 and -7): must compile day_offset=1 and day_offset=7
+        for past_off, expected_day_offset in ((-1, 1), (-7, 7)):
+            calls.clear()
+            verify_daily_puzzles.recompile_fixed_games(
+                sample_games,
+                puzzles,
+                offset=past_off,
+                compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+            )
+            self.assertEqual(calls, [("top_scorers", 42, expected_day_offset)])
+
+        # Outside archive window (-8 > maxBackDays=7): must skip compile_game
+        calls.clear()
+        verify_daily_puzzles.recompile_fixed_games(
+            sample_games,
+            puzzles,
+            offset=-8,
+            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+        )
+        self.assertEqual(calls, [])
+
+        # Non-integer range string (from --all-days): must skip compile_game
+        calls.clear()
+        verify_daily_puzzles.recompile_fixed_games(
+            sample_games,
+            {"top_scorers": "1..360"},
+            offset=0,
+            compile_fn=lambda g, p, day_offset=0: calls.append((g["id"], p, day_offset)),
+        )
+        self.assertEqual(calls, [])
+
+    def test_main_fix_forward_offset_skips_compile_game_and_preserves_d1_archive(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            d1_path = Path(tmpdir) / "top_scorers_d1.html"
+            d1_path.write_text("<!-- sentinel d1 archive -->", encoding="utf-8")
+
+            fake_verifier = mock.MagicMock()
+            fake_verifier.issues = []
+            fake_verifier.fixes = ["fixed entity"]
+            fake_verifier.ai_checks = []
+            fake_verifier.skipped_league_checks = []
+            fake_verifier.audit_supporting_datasets.return_value = 0
+            fake_verifier.run_deterministic_audit.return_value = ("q", "s", {})
+            fake_verifier.save_fixes.return_value = 1
+
+            with (
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "verify_daily_puzzles.py",
+                        "--fix",
+                        "--offset",
+                        "1",
+                        "--game",
+                        "top_scorers",
+                        "--no-ai-guard",
+                        "--no-report-sheet",
+                    ],
+                ),
+                mock.patch.object(verify_daily_puzzles, "GAMES_JSON", str(GAMES_JSON_PATH)),
+                mock.patch.object(
+                    verify_daily_puzzles, "PuzzleVerifier", return_value=fake_verifier
+                ),
+                mock.patch.object(verify_daily_puzzles, "sync_approved_reviews"),
+                mock.patch.object(verify_daily_puzzles, "sync_approved_overrides"),
+                mock.patch.object(
+                    verify_daily_puzzles, "verify_nationality_taxonomy", return_value=[]
+                ),
+                mock.patch.object(verify_daily_puzzles, "compile_game") as mock_compile,
+            ):
+                orig_cwd = os.getcwd()
+                try:
+                    os.chdir(tmpdir)
+                    verify_daily_puzzles.main()
+                finally:
+                    os.chdir(orig_cwd)
+
+            mock_compile.assert_not_called()
+            self.assertEqual(d1_path.read_text(encoding="utf-8"), "<!-- sentinel d1 archive -->")
+
+    def test_main_fix_zero_and_negative_offsets_compile_expected_slot(self):
+        for cli_offset, expected_day_offset in (("0", 0), ("-2", 2)):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                fake_verifier = mock.MagicMock()
+                fake_verifier.issues = []
+                fake_verifier.fixes = ["fixed entity"]
+                fake_verifier.ai_checks = []
+                fake_verifier.skipped_league_checks = []
+                fake_verifier.audit_supporting_datasets.return_value = 0
+                fake_verifier.run_deterministic_audit.return_value = ("q", "s", {})
+                fake_verifier.save_fixes.return_value = 1
+
+                with (
+                    mock.patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "verify_daily_puzzles.py",
+                            "--fix",
+                            "--offset",
+                            cli_offset,
+                            "--game",
+                            "top_scorers",
+                            "--no-ai-guard",
+                            "--no-report-sheet",
+                        ],
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "GAMES_JSON", str(GAMES_JSON_PATH)),
+                    mock.patch.object(
+                        verify_daily_puzzles, "PuzzleVerifier", return_value=fake_verifier
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "sync_approved_reviews"),
+                    mock.patch.object(verify_daily_puzzles, "sync_approved_overrides"),
+                    mock.patch.object(
+                        verify_daily_puzzles, "verify_nationality_taxonomy", return_value=[]
+                    ),
+                    mock.patch.object(verify_daily_puzzles, "compile_game") as mock_compile,
+                ):
+                    orig_cwd = os.getcwd()
+                    try:
+                        os.chdir(tmpdir)
+                        verify_daily_puzzles.main()
+                    finally:
+                        os.chdir(orig_cwd)
+
+                mock_compile.assert_called_once()
+                _, kwargs = mock_compile.call_args
+                self.assertEqual(kwargs.get("day_offset"), expected_day_offset)
+
+
+class TestArchiveLangSwitcherParity(unittest.TestCase):
+    def test_compile_game_preserves_archive_suffix_in_static_lang_switcher_for_all_active_games(
+        self,
+    ):
+        games = _active_games()
+        self.assertGreaterEqual(len(games), 11, "Expected at least 11 active games")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            en_dir = Path(tmpdir) / "games"
+            es_dir = Path(tmpdir) / "es" / "games"
+            with (
+                mock.patch.object(fetch_daily, "OUTPUT_DIR", str(en_dir)),
+                mock.patch.object(fetch_daily, "ES_OUTPUT_DIR", str(es_dir)),
+            ):
+                for game_cfg in games:
+                    gid = game_cfg["id"]
+
+                    # Today (day_offset=0): no _d suffix
+                    ok_today = fetch_daily.compile_game(
+                        game_cfg,
+                        puzzle_num=10,
+                        day_offset=0,
+                        max_back_days=7,
+                        content_puzzle_id=10,
+                        all_games=games,
+                    )
+                    self.assertTrue(ok_today, f"compile_game failed for {gid} day_offset=0")
+                    for lang, path in (
+                        ("en", en_dir / f"{gid}.html"),
+                        ("es", es_dir / f"{gid}.html"),
+                    ):
+                        content = path.read_text(encoding="utf-8")
+                        sw = LANG_SWITCHER_RE.search(content)
+                        self.assertIsNotNone(sw, f"Missing #lang-switcher in {lang} {gid}.html")
+                        assert sw is not None
+                        self.assertIn(f'href="/games/{gid}.html"', sw.group(1))
+                        self.assertIn(f'href="/es/games/{gid}.html"', sw.group(1))
+
+                    # Archives (day_offset=1 and 7): both EN and ES links must include _d{N}.html
+                    for day_off in (1, 7):
+                        ok_arch = fetch_daily.compile_game(
+                            game_cfg,
+                            puzzle_num=10 - day_off,
+                            day_offset=day_off,
+                            max_back_days=7,
+                            content_puzzle_id=10 - day_off,
+                            all_games=games,
+                        )
+                        self.assertTrue(
+                            ok_arch, f"compile_game failed for {gid} day_offset={day_off}"
+                        )
+                        for lang, path, expected_canonical in (
+                            (
+                                "en",
+                                en_dir / f"{gid}_d{day_off}.html",
+                                f'<link rel="canonical" href="https://playmaker.best/games/{gid}.html"',
+                            ),
+                            (
+                                "es",
+                                es_dir / f"{gid}_d{day_off}.html",
+                                f'<link rel="canonical" href="https://playmaker.best/es/games/{gid}.html"',
+                            ),
+                        ):
+                            content = path.read_text(encoding="utf-8")
+                            sw = LANG_SWITCHER_RE.search(content)
+                            self.assertIsNotNone(
+                                sw, f"Missing #lang-switcher in {lang} {gid}_d{day_off}.html"
+                            )
+                            assert sw is not None
+                            self.assertIn(
+                                f'href="/games/{gid}_d{day_off}.html"',
+                                sw.group(1),
+                                f"{lang} {gid}_d{day_off}.html EN switcher link dropped _d{day_off}",
+                            )
+                            self.assertIn(
+                                f'href="/es/games/{gid}_d{day_off}.html"',
+                                sw.group(1),
+                                f"{lang} {gid}_d{day_off}.html ES switcher link dropped _d{day_off}",
+                            )
+                            # Canonical and noindex, follow rules must remain unchanged
+                            self.assertIn(expected_canonical, content)
+                            self.assertIn(
+                                '<meta name="robots" content="noindex, follow"/>', content
+                            )
+
+    def test_localize_for_spanish_standalone_preserves_archive_suffix(self):
+        games = _active_games()
+        game_cfg = next(g for g in games if g["id"] == "top_scorers")
+        template_html = (REPO_ROOT / "templates" / "top_scorers_template.html").read_text(
+            encoding="utf-8"
+        )
+        es_html = fetch_daily.localize_for_spanish(
+            template_html,
+            game_cfg,
+            puzzle_num=10,
+            is_back_in_time=True,
+            all_games=games,
+            day_offset=3,
+        )
+        sw = LANG_SWITCHER_RE.search(es_html)
+        self.assertIsNotNone(sw)
+        assert sw is not None
+        self.assertIn('href="/games/top_scorers_d3.html"', sw.group(1))
+        self.assertIn('href="/es/games/top_scorers_d3.html"', sw.group(1))
+
+
+if __name__ == "__main__":
+    unittest.main()

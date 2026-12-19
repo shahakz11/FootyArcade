@@ -26,6 +26,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.llm_verify_utils import (
+    atomic_write_csv,
     call_gemini as _call_gemini,
     get_gemini_api_key,
     load_all_players_catalog,
@@ -151,10 +152,7 @@ def update_puzzle_in_csv(
             rows.append(r)
 
     if updated and not dry_run:
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
+        atomic_write_csv(csv_path, fieldnames, rows)
 
     return updated, added_players
 
