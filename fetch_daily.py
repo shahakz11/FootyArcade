@@ -535,6 +535,14 @@ def render_head_metadata_and_jsonld(
 
     if entry is not None:
         head_html = _set_or_insert_meta_tag(head_html, "name", "description", entry["description"])
+        if entry.get("keywords"):
+            head_html = _set_or_insert_meta_tag(
+                head_html,
+                "name",
+                "keywords",
+                entry["keywords"],
+                insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
+            )
         head_html = _set_or_insert_meta_tag(
             head_html, "property", "og:description", entry["og_description"]
         )
@@ -1848,7 +1856,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
         "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
         "teammates": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
-        "more_or_less": ("· Daily Football Stats Quiz", "· Quiz de Estadísticas de Fútbol"),
+        "more_or_less": ("· Football Higher or Lower Quiz", "· Quiz de Fútbol Mayor o Menor"),
     }
     if game_id in game_h1_modifiers:
         en_mod, es_mod = game_h1_modifiers[game_id]

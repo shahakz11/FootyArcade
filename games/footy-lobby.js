@@ -183,9 +183,9 @@
       name: 'More or Less',
       name_es: 'Más o Menos',
       description:
-        'Compare verified career stats across a sliding chain of football stars — predict More or Less across 10 rounds before your 5 lives run out.',
+        'Play our daily football Higher or Lower stats quiz — compare verified career stats across a 10-round sliding chain and predict More or Less with 5 lives.',
       description_es:
-        'Compara estadísticas verificadas en una cadena deslizante de estrellas del fútbol: predice Más o Menos en 10 rondas con 5 vidas.',
+        'Juega al quiz diario de fútbol Mayor o Menor: compara estadísticas verificadas en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.',
       link: 'games/more_or_less.html',
       link_es: 'es/games/more_or_less.html',
       icon: 'leaderboard',
