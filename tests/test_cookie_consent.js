@@ -249,29 +249,43 @@ assert.strictEqual(esAccept, 'ACEPTAR TODO');
 assert.strictEqual(esDecline, 'RECHAZAR');
 console.log('✓ Test 5 Passed: Bilingual i18n dictionary supports cookie consent and settings copy');
 
-// Helper to verify synchronous footy-consent-init.js before gtag.js and zero inline consent defaults
-function assertExternalConsentInit(html, label) {
+// Helper to verify inline minified data-footy-consent-init script before gtag.js and zero external consent tags
+const consentInitMinPath = path.join(__dirname, '../games/footy-consent-init.min.js');
+assert.ok(fs.existsSync(consentInitMinPath), 'games/footy-consent-init.min.js must exist');
+const expectedConsentInitMin = fs
+  .readFileSync(consentInitMinPath, 'utf8')
+  .trim()
+  .replace(/<\/(script)/gi, '<\\/$1');
+
+function assertInlineConsentInit(html, label) {
   assert.ok(
-    !html.includes("gtag('consent', 'default'"),
-    `${label} must not contain inline gtag('consent', 'default') block`
+    !/<script\b[^>]*\bsrc=["'][^"']*games\/footy-consent-init(?:\.min)?\.js(?:\?v=\d+)?["'][^>]*><\/script>/i.test(
+      html
+    ),
+    `${label} must not load external games/footy-consent-init.js`
   );
   const initTagMatch = html.match(
-    /<script\b([^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*)><\/script>/i
+    /<script\b([^>]*\bdata-footy-consent-init\b[^>]*)>([\s\S]*?)<\/script>/i
   );
-  assert.ok(initTagMatch, `${label} must load games/footy-consent-init.js`);
+  assert.ok(initTagMatch, `${label} must inline <script data-footy-consent-init>`);
   assert.ok(
-    !/\b(?:async|defer)\b/i.test(initTagMatch[1]),
-    `${label} must load footy-consent-init.js synchronously (no async/defer)`
+    !/\b(?:async|defer|src)\b/i.test(initTagMatch[1]),
+    `${label} must inline consent init synchronously (no async/defer/src)`
+  );
+  assert.strictEqual(
+    initTagMatch[2].trim(),
+    expectedConsentInitMin,
+    `${label} inline consent init script must match games/footy-consent-init.min.js`
   );
   const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
   assert.ok(gtagIdx !== -1, `${label} must load gtag.js`);
   assert.ok(
     initTagMatch.index < gtagIdx,
-    `${label} must load footy-consent-init.js before gtag.js`
+    `${label} must inline data-footy-consent-init before gtag.js`
   );
 }
 
-// Test 6: Verify static pages load footy-consent-init.js synchronously before gtag.js & contain footer triggers
+// Test 6: Verify static pages inline minified data-footy-consent-init before gtag.js & contain footer triggers
 const staticPages = [
   'index.html',
   'es/index.html',
@@ -288,17 +302,17 @@ const staticPages = [
 ];
 for (const rel of staticPages) {
   const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-  assertExternalConsentInit(html, rel);
+  assertInlineConsentInit(html, rel);
   assert.ok(
     html.includes('data-action="open-cookie-settings"'),
     `${rel} footer must have cookie settings link`
   );
 }
 console.log(
-  '✓ Test 6 Passed: Main static pages load footy-consent-init.js synchronously before gtag.js & include footer triggers'
+  '✓ Test 6 Passed: Main static pages inline minified data-footy-consent-init before gtag.js & include footer triggers'
 );
 
-// Test 7: Verify all compiled daily games in English and Spanish load footy-consent-init.js synchronously before gtag.js
+// Test 7: Verify all compiled daily games in English and Spanish inline minified data-footy-consent-init before gtag.js
 const games = [
   'top_transfers',
   'top_scorers',
@@ -316,26 +330,26 @@ for (const g of games) {
   const enGameHtml = fs.readFileSync(path.join(__dirname, `../games/${g}.html`), 'utf8');
   const esGameHtml = fs.readFileSync(path.join(__dirname, `../es/games/${g}.html`), 'utf8');
 
-  assertExternalConsentInit(enGameHtml, `games/${g}.html`);
+  assertInlineConsentInit(enGameHtml, `games/${g}.html`);
   assert.ok(
     enGameHtml.includes('data-action="open-cookie-settings"'),
     `games/${g}.html must include cookie settings link`
   );
 
-  assertExternalConsentInit(esGameHtml, `es/games/${g}.html`);
+  assertInlineConsentInit(esGameHtml, `es/games/${g}.html`);
   assert.ok(
     esGameHtml.includes('data-action="open-cookie-settings"'),
     `es/games/${g}.html must include cookie settings link`
   );
 }
 console.log(
-  '✓ Test 7 Passed: All daily games across EN and ES load footy-consent-init.js synchronously before gtag.js & include footer trigger'
+  '✓ Test 7 Passed: All daily games across EN and ES inline minified data-footy-consent-init before gtag.js & include footer trigger'
 );
 
-// Test 8: Secondary pages (marketing.html, 404.html) load footy-consent-init.js synchronously before gtag.js, footy-ui.min.js, and Cookie Preferences link
+// Test 8: Secondary pages (marketing.html, 404.html) inline minified data-footy-consent-init before gtag.js, footy-ui.min.js, and Cookie Preferences link
 for (const page of ['marketing.html', '404.html']) {
   const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
-  assertExternalConsentInit(html, page);
+  assertInlineConsentInit(html, page);
   assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
   assert.ok(
     html.includes('data-action="open-cookie-settings"'),
@@ -343,7 +357,7 @@ for (const page of ['marketing.html', '404.html']) {
   );
 }
 console.log(
-  '✓ Test 8 Passed: marketing.html and 404.html load footy-consent-init.js synchronously, footy-ui.min.js, and Cookie Preferences link'
+  '✓ Test 8 Passed: marketing.html and 404.html inline minified data-footy-consent-init, footy-ui.min.js, and Cookie Preferences link'
 );
 
 // Test 9: Strict consent gate blocks trackEvent, visitor/session IDs, and exception logging before consent and when denied
@@ -606,7 +620,7 @@ const consentInitCode = fs.readFileSync(
   'utf8'
 );
 
-function runConsentInit(storageMap, throwOnGet = false) {
+function runConsentInit(storageMap, throwOnGet = false, code = consentInitCode) {
   const sandbox = {
     localStorage: {
       getItem: (k) => {
@@ -618,7 +632,7 @@ function runConsentInit(storageMap, throwOnGet = false) {
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(consentInitCode, sandbox);
+  vm.runInNewContext(code, sandbox);
   const calls = sandbox.window.dataLayer.map((args) =>
     Array.from(args).map((arg) =>
       arg && typeof arg === 'object' && !(arg instanceof Date) ? { ...arg } : arg
@@ -681,8 +695,19 @@ const privateRes = runConsentInit({}, true);
 assert.strictEqual(privateRes.calls[0][2].analytics_storage, 'denied');
 assert.strictEqual(privateRes.calls[0][2].wait_for_update, 500);
 
+// 12f: Minified games/footy-consent-init.min.js matches source runtime behavior
+const minUnsetRes = runConsentInit({}, false, expectedConsentInitMin);
+assert.deepStrictEqual(minUnsetRes.calls[0], unsetRes.calls[0]);
+assert.deepStrictEqual(minUnsetRes.calls[2], unsetRes.calls[2]);
+const minGrantedRes = runConsentInit(
+  { playmaker_cookie_consent: 'granted' },
+  false,
+  expectedConsentInitMin
+);
+assert.deepStrictEqual(minGrantedRes.calls[0], grantedRes.calls[0]);
+
 console.log(
-  '✓ Test 12 Passed: games/footy-consent-init.js handles default-denied, stored-granted, legacy footy_consent, and private-browsing fallback'
+  '✓ Test 12 Passed: games/footy-consent-init.js (and .min.js) handles default-denied, stored-granted, legacy footy_consent, and private-browsing fallback'
 );
 
 // Test 13: Pre-consent attribution capture, purge on setConsent('denied'), and page_view backfill on setConsent('granted')
@@ -1011,7 +1036,144 @@ console.log(
       '✓ Test 14 Passed: RAM-only pre-consent queue enforces 20-entry cap, flushes on grant, and clears on deny'
     );
   }
+
+  // Test 15: _syncBannerMetrics re-runs on banner animationend (capturing desktop bottom offset) and resets --fa-consent-height to 0px on dismiss
+  {
+    const rootCssVars = {};
+    const bodyClasses = new Set();
+    const bodyChildren = [];
+    let rectTop = 748; // During fa-banner-in translateY(16px) on 800px desktop viewport
+
+    const mockDoc = {
+      readyState: 'complete',
+      documentElement: {
+        lang: 'en',
+        style: {
+          setProperty(k, v) {
+            rootCssVars[k] = String(v);
+          },
+          getPropertyValue(k) {
+            return rootCssVars[k] || '';
+          },
+        },
+      },
+      head: { appendChild: () => {} },
+      body: {
+        children: bodyChildren,
+        classList: {
+          add(c) {
+            bodyClasses.add(c);
+          },
+          remove(c) {
+            bodyClasses.delete(c);
+          },
+          contains(c) {
+            return bodyClasses.has(c);
+          },
+        },
+        appendChild(el) {
+          bodyChildren.push(el);
+          return el;
+        },
+      },
+      createElement(tag) {
+        const el = createMockElement(tag);
+        el.offsetHeight = 56;
+        el.getBoundingClientRect = () => ({ top: rectTop, bottom: rectTop + 56, height: 56 });
+        el.remove = () => {
+          const idx = bodyChildren.indexOf(el);
+          if (idx >= 0) bodyChildren.splice(idx, 1);
+        };
+        return el;
+      },
+      getElementById(id) {
+        return bodyChildren.find((el) => el.id === id) || null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const mockWin = {
+      innerHeight: 800,
+      location: {
+        pathname: '/games/teammates.html',
+        hostname: 'playmaker.best',
+        href: 'https://playmaker.best/games/teammates.html',
+        search: '',
+        hash: '',
+      },
+      document: mockDoc,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      fetch: global.fetch,
+      gtag: () => {},
+      dataLayer: [],
+    };
+    const sandbox = {
+      window: mockWin,
+      self: mockWin,
+      document: mockDoc,
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      navigator: { language: 'en-US', userAgent: 'node-test' },
+      dataLayer: mockWin.dataLayer,
+      gtag: () => {},
+      fetch: global.fetch,
+      console,
+      Math,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+    };
+    sandbox.globalThis = sandbox;
+    mockWin.window = mockWin;
+    vm.runInNewContext(footyUiCode, sandbox);
+
+    const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+    assert.ok(banner, 'Banner must render on initial visit');
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '56px',
+      'Initial measurement during translateY(16px) captures 56px'
+    );
+    assert.ok(
+      banner.listeners.animationend && banner.listeners.animationend.length === 1,
+      'Banner must register an animationend listener to re-sync metrics'
+    );
+
+    // Simulate fa-banner-in completing at desktop bottom: 12px (800 - 12 - 56 = 732)
+    rectTop = 732;
+    banner.listeners.animationend[0]();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '68px',
+      'animationend must re-sync --fa-consent-height to full desktop offset (800 - 732 = 68px)'
+    );
+
+    // Dismissing banner resets --fa-consent-height to 0px and ignores late animationend while hiding
+    mockWin.FootyUI.FootyConsent.hideBanner();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '0px',
+      'hideBanner must reset --fa-consent-height to 0px'
+    );
+    assert.strictEqual(
+      bodyClasses.has('fa-consent-open'),
+      false,
+      'hideBanner must remove body.fa-consent-open'
+    );
+    banner.listeners.animationend[0]();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '0px',
+      'Late animationend during banner hide must not overwrite 0px'
+    );
+
+    console.log(
+      '✓ Test 15 Passed: _syncBannerMetrics re-runs on animationend and resets --fa-consent-height to 0px on dismiss'
+    );
+  }
 }
 
-console.log('\n🎉 ALL 14 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+console.log('\n🎉 ALL 15 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

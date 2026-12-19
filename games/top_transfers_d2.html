@@ -11,7 +11,6 @@
     <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/top_transfers.html" />
     <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/top_transfers.html" />
     
-    <!-- PWA Web Manifest & Favicons for Browsers & Google Search -->
     <link rel="manifest" href="../manifest.json"/>
     <link rel="shortcut icon" href="../favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="../favicon.ico"/>
@@ -20,7 +19,6 @@
     <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
     
-    <!-- Social Share Preview (OpenGraph / Twitter) -->
     <meta property="og:title" content="Archive #144 | Football Transfer Quiz - Top Transfers | Playmaker"/>
     <meta property="og:description" content="Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,15 +35,13 @@
     <meta name="twitter:title" content="Archive #144 | Football Transfer Quiz - Top Transfers | Playmaker"/>
     <meta name="twitter:description" content="Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
-
-    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script src="../games/footy-consent-init.js?v=17"></script>
+    
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
-    <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
     <style>
@@ -53,120 +49,11 @@
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
     </style>
     <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "VideoGame",
-          "name": "Football Transfer Quiz - Top Transfers",
-          "description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/top_transfers.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": "SinglePlayer",
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Top Transfers",
-              "item": "https://playmaker.best/games/top_transfers.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play Top Transfers",
-          "description": "Step-by-step instructions for playing Top Transfers on Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Identify the Featured Category",
-              "text": "Check the featured football club or nationality for today's top 10 transfer leaderboard."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Name Record Signings",
-              "text": "Type and select player names from the dropdown to unlock record signings before losing your 5 lives."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Use Hints and Complete the Board",
-              "text": "Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Top Transfers?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in Top Transfers?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Where does Top Transfers get its transfer fee data?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Football Transfer Quiz - Top Transfers","description":"Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.","inLanguage":"en","url":"https://playmaker.best/games/top_transfers.html","image":"https://playmaker.best/assets/social_share.png","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":"SinglePlayer","applicationCategory":"GameApplication","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Playmaker","url":"https://playmaker.best/","logo":"https://playmaker.best/assets/logo.png"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Top Transfers","item":"https://playmaker.best/games/top_transfers.html"}]},{"@type":"HowTo","name":"How to Play Top Transfers","description":"Step-by-step instructions for playing Top Transfers on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Identify the Featured Category","text":"Check the featured football club or nationality for today's top 10 transfer leaderboard."},{"@type":"HowToStep","position":2,"name":"Name Record Signings","text":"Type and select player names from the dropdown to unlock record signings before losing your 5 lives."},{"@type":"HowToStep","position":3,"name":"Use Hints and Complete the Board","text":"Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."}},{"@type":"Question","name":"How many lives do I get in Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."}},{"@type":"Question","name":"Where does Top Transfers get its transfer fee data?","acceptedAnswer":{"@type":"Answer","text":"All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
-
-    <!-- Header -->
+    
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
         <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
@@ -195,11 +82,9 @@
             </a>
         </div>
     </header>
-
-    <!-- Main Content -->
+    
     <main class="pt-24 px-4 max-w-4xl mx-auto space-y-6">
-
-        <!-- Game Intro -->
+        
         <section class="text-center space-y-3">
             <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
                 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
@@ -221,26 +106,22 @@
                 Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!
             </p>
         </section>
-
-        <!-- Game Note / Disclaimer -->
+        
         <div id="game-note-bar" class="hidden max-w-2xl mx-auto">
             <div class="flex items-center justify-center gap-2 px-4 py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
                 <span class="material-symbols-outlined text-accent shrink-0" style="font-size:16px" aria-hidden="true">info</span>
                 <span id="game-note-text"></span>
             </div>
         </div>
-
-        <!-- Target Info Panel -->
+        
         <div class="text-center">
             <div class="space-y-1">
                 <span id="target-label" class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">RECORD SIGNINGS FOR</span>
                 <h3 id="target-name" class="font-headline text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
             </div>
         </div>
-
-        <!-- Lives Bar + Guess Input -->
+        
         <section class="max-w-md mx-auto space-y-4 relative z-20">
-            <!-- Lives / Controls -->
             <div id="fa-lives-bar">
                 <div class="flex items-center gap-2">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
@@ -258,8 +139,7 @@
                     Guessed: <span id="score-counter">0</span>/<span id="total-rows-counter">10</span>
                 </div>
             </div>
-
-            <!-- Input -->
+            
             <div class="space-y-1.5" id="fa-guess-panel">
                 <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
                 <div class="flex gap-2">
@@ -278,8 +158,7 @@
             </div>
             <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
         </section>
-
-        <!-- Table -->
+        
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
                 <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse fa-leaderboard-table">
@@ -294,21 +173,17 @@
                         </tr>
                     </thead>
                     <tbody id="table-body" class="divide-y divide-white/5">
-                        <!-- Filled by JS -->
                     </tbody>
                 </table>
             </div>
         </section>
-
-        <!-- Wrong Guesses Feed -->
+        
         <section id="wrong-guesses-section" class="max-w-md mx-auto space-y-2 hidden">
             <h2 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INCORRECT GUESSES</h2>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
-
-        <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+        
         <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
-            <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
             <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -323,7 +198,6 @@
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
-
             <!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -417,8 +291,7 @@
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
-
-            <!-- More Daily Challenges (Directory linking all Playmaker games) -->
+            
             <div id="fa-game-suggestions" data-current-game="top_transfers">
                 <!-- GEO:SUGGESTIONS_START -->
                 <section class="fa-suggestions-wrapper">
@@ -545,12 +418,9 @@
 <!-- GEO:SUGGESTIONS_END -->
             </div>
         </section>
-
     </main>
-
-    <!-- Footer -->
+    
     <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
-        <!-- Social Channels -->
         <div class="flex items-center justify-center gap-4 text-on-surface-variant">
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram">
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
@@ -625,8 +495,7 @@
         </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
     </footer>
-
-    <!-- How To Play Modal -->
+    
     <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
@@ -646,30 +515,24 @@
             </button>
         </div>
     </div>
-
-    <!-- End Game Modal -->
+    
     <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
             <div class="absolute -top-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-correct/5 rounded-full blur-3xl pointer-events-none"></div>
-
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm" aria-label="Close modal">
                 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
-
             <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-
             <div class="space-y-1 sm:space-y-2">
                 <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h3>
                 <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
             </div>
-
-            <!-- Giphy GIF Element -->
+            
             <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
                 <img id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Giphy GIF" />
             </div>
-
-            <!-- Stats -->
+            
             <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
                 <div>
                     <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Guessed</span>
@@ -684,14 +547,12 @@
                     <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
                 </div>
             </div>
-
-            <!-- Back in Time -->
+            
             <div id="bit-wrapper" class="hidden space-y-2">
                 <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
                 <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
             </div>
-
-            <!-- Action Buttons -->
+            
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
@@ -702,14 +563,11 @@
             </div>
         </div>
     </div>
-
-    <!-- Shared Playmaker JS library -->
+    
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
     <script src="../games/footy-permalink.min.js?v=17"></script>
     <script src="../games/footy-top10-engine.min.js?v=17"></script>
-
-
     <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Argentina", "transfers": [{"player_name": "Enzo Fernández", "from_club_name": "Benfica", "to_club_name": "Chelsea", "transfer_fee": "121000000.0", "transfer_date": "2023-01-31"}, {"player_name": "Gonzalo Higuaín", "from_club_name": "Napoli", "to_club_name": "Juventus", "transfer_fee": "90000000.0", "transfer_date": "2016-07-26"}, {"player_name": "Ángel Di María", "from_club_name": "Real Madrid", "to_club_name": "Manchester United", "transfer_fee": "75000000.0", "transfer_date": "2014-08-26"}, {"player_name": "Julián Alvarez", "from_club_name": "Manchester City", "to_club_name": "Atletico Madrid", "transfer_fee": "75000000.0", "transfer_date": "2024-08-12"}, {"player_name": "Lisandro Martínez", "from_club_name": "Ajax", "to_club_name": "Manchester United", "transfer_fee": "57370000.0", "transfer_date": "2022-07-27"}, {"player_name": "Hernán Crespo", "from_club_name": "Parma", "to_club_name": "Lazio", "transfer_fee": "56810000.0", "transfer_date": "2000-07-11"}, {"player_name": "Cristian Romero", "from_club_name": "Atalanta BC", "to_club_name": "Tottenham", "transfer_fee": "53800000.0", "transfer_date": "2022-08-30"}, {"player_name": "Mauro Icardi", "from_club_name": "Inter", "to_club_name": "Paris Saint-Germain", "transfer_fee": "50000000.0", "transfer_date": "2020-07-01"}, {"player_name": "Alejandro Garnacho", "from_club_name": "Manchester United", "to_club_name": "Chelsea", "transfer_fee": "46200000.0", "transfer_date": "2025-08-30"}, {"player_name": "Franco Mastantuono", "from_club_name": "River Plate", "to_club_name": "Real Madrid", "transfer_fee": "45000000.0", "transfer_date": "2025-08-14"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -719,7 +577,6 @@
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 2;
     </script>
-    
 <!-- Micro-interaction Script -->
 <script src="../games/engines/top_transfers.min.js?v=17"></script>
 </body>

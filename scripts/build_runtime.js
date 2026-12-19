@@ -52,6 +52,7 @@ const ENGINE_GAMES = [
 ];
 
 const STANDALONE_TARGETS = [
+  { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
   {
     src: 'games/footy-i18n.js',
     out: 'games/footy-i18n.min.js',
@@ -61,6 +62,7 @@ const STANDALONE_TARGETS = [
   },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
+  { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
