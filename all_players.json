@@ -21405,6 +21405,14 @@
     "MarketValue": 12000000
   },
   {
+    "player_id": 73460,
+    "Name": "Alan",
+    "Nationality": "China",
+    "Position": "Attack",
+    "MarketValue": 11100000,
+    "Disambiguator": "China"
+  },
+  {
     "player_id": 124541,
     "Name": "Joãozinho",
     "Nationality": "Portugal",

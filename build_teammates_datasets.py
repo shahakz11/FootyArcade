@@ -112,14 +112,22 @@ def is_valid_image_url(url) -> bool:
     return cleaned.startswith("http://") or cleaned.startswith("https://")
 
 
-def resolve_dataset_path() -> str:
-    """Download or locate the cached davidcariboo/player-scores dataset."""
-    try:
-        return kagglehub.dataset_download("davidcariboo/player-scores")
-    except Exception:
-        return os.path.expanduser(
-            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679"
-        )
+PINNED_PLAYER_SCORES_VERSION = "679"
+PINNED_PLAYER_SCORES_DATASET = f"davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
+
+
+def resolve_dataset_path(dataset_path: str | None = None) -> str:
+    """Resolve explicit dataset path or download the pinned davidcariboo/player-scores snapshot."""
+    if dataset_path:
+        return dataset_path
+    if kagglehub is not None:
+        try:
+            return kagglehub.dataset_download(PINNED_PLAYER_SCORES_DATASET)
+        except Exception:
+            pass
+    return os.path.expanduser(
+        f"~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
+    )
 
 
 def load_dataset(dc_path: str | None = None):
@@ -216,9 +224,11 @@ def load_dataset(dc_path: str | None = None):
 
     df_app = pd.read_csv(
         os.path.join(dc_path, "appearances.csv"),
-        usecols=["game_id", "player_id", "player_club_id", "competition_id"],
+        usecols=["game_id", "player_id", "player_club_id", "competition_id", "minutes_played"],
         low_memory=False,
     )
+    df_app["minutes_played"] = pd.to_numeric(df_app["minutes_played"], errors="coerce").fillna(0)
+    df_app = df_app[df_app["minutes_played"] > 0]
 
     big5_pids = set(
         df_app[df_app["competition_id"].isin(valid_big5)]["player_id"].dropna().astype(int)
@@ -451,12 +461,19 @@ def main():
         action="store_true",
         help="Normalize nationalities in existing daily_teammates_games.csv offline",
     )
+    parser.add_argument(
+        "--dataset-path",
+        default=None,
+        help="Optional local path to a pinned davidcariboo/player-scores snapshot directory",
+    )
     args = parser.parse_args()
     if args.canonicalize_existing:
         canonicalize_existing_puzzles()
         return
 
-    p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs = load_dataset()
+    p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs = load_dataset(
+        dc_path=args.dataset_path
+    )
     puzzle_rows = generate_puzzles(
         p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs
     )

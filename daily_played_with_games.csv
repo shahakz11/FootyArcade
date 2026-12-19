@@ -358,7 +358,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 72,Marcelo Brozović,156617,Croatia,Midfield,60000000,2,5,10th Most Frequent,Mauro Icardi,68863,Argentina,Attack,"[""Inter Milan""]",128
 72,Marcelo Brozović,156617,Croatia,Midfield,60000000,3,5,5th Most Frequent,Lautaro Martínez,406625,Argentina,Attack,"[""Inter Milan""]",198
 72,Marcelo Brozović,156617,Croatia,Midfield,60000000,4,5,2nd Most Frequent,Danilo D'Ambrosio,55769,Italy,Defender,"[""Inter Milan""]",210
-72,Marcelo Brozović,156617,Croatia,Midfield,60000000,5,5,Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",288
+72,Marcelo Brozović,156617,Croatia,Midfield,60000000,5,5,Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",288
 73,Jan Paul van Hecke,576314,Netherlands,Defender,45000000,1,5,20th Most Frequent,James Milner,3333,England,Midfield,"[""Brighton & Hove Albion""]",41
 73,Jan Paul van Hecke,576314,Netherlands,Defender,45000000,2,5,10th Most Frequent,Yankuba Minteh,1012534,The Gambia,Attack,"[""Brighton & Hove Albion""]",66
 73,Jan Paul van Hecke,576314,Netherlands,Defender,45000000,3,5,5th Most Frequent,Bart Verbruggen,565093,Netherlands,Goalkeeper,"[""Brighton & Hove Albion""]",94
@@ -563,7 +563,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 113,Mauro Icardi,68863,Argentina,Attack,100000000,2,5,10th Most Frequent,Éder,37418,Italy,Attack,"[""Inter Milan"", ""UC Sampdoria""]",97
 113,Mauro Icardi,68863,Argentina,Attack,100000000,3,5,5th Most Frequent,Lucas Torreira,318077,Uruguay,Midfield,"[""Galatasaray""]",115
 113,Mauro Icardi,68863,Argentina,Attack,100000000,4,5,2nd Most Frequent,Danilo D'Ambrosio,55769,Italy,Defender,"[""Inter Milan""]",149
-113,Mauro Icardi,68863,Argentina,Attack,100000000,5,5,Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",205
+113,Mauro Icardi,68863,Argentina,Attack,100000000,5,5,Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",205
 114,Nuno Mendes,616341,Portugal,Defender,80000000,1,5,20th Most Frequent,Presnel Kimpembe,282041,France,Defender,"[""Paris Saint-Germain""]",46
 114,Nuno Mendes,616341,Portugal,Defender,80000000,2,5,10th Most Frequent,Désiré Doué,914562,France,Attack,"[""Paris Saint-Germain""]",74
 114,Nuno Mendes,616341,Portugal,Defender,80000000,3,5,5th Most Frequent,Gianluigi Donnarumma,315858,Italy,Goalkeeper,"[""Paris Saint-Germain""]",99
@@ -845,7 +845,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 169,Lionel Messi,28003,Argentina,Attack,180000000,4,5,2nd Most Frequent,Gerard Piqué,18944,Spain,Defender,"[""Barcelona""]",341
 169,Lionel Messi,28003,Argentina,Attack,180000000,5,5,Most Frequent,Sergio Busquets,65230,Spain,Midfield,"[""Internacional de Fútbol Miami"", ""Barcelona""]",397
 170,Alessandro Bastoni,315853,Italy,Defender,80000000,1,5,20th Most Frequent,Edin Dzeko,28396,Bosnia and Herzegovina,Attack,"[""Inter Milan""]",83
-170,Alessandro Bastoni,315853,Italy,Defender,80000000,2,5,10th Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",128
+170,Alessandro Bastoni,315853,Italy,Defender,80000000,2,5,10th Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",128
 170,Alessandro Bastoni,315853,Italy,Defender,80000000,3,5,5th Most Frequent,Matteo Darmian,54906,Italy,Defender,"[""Inter Milan""]",180
 170,Alessandro Bastoni,315853,Italy,Defender,80000000,4,5,2nd Most Frequent,Nicolò Barella,255942,Italy,Midfield,"[""Inter Milan""]",268
 170,Alessandro Bastoni,315853,Italy,Defender,80000000,5,5,Most Frequent,Lautaro Martínez,406625,Argentina,Attack,"[""Inter Milan""]",274
@@ -924,7 +924,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 185,Ian Maatsen,485585,Netherlands,Defender,40000000,3,5,5th Most Frequent,John McGinn,193116,Scotland,Midfield,"[""Aston Villa""]",69
 185,Ian Maatsen,485585,Netherlands,Defender,40000000,4,5,2nd Most Frequent,Morgan Rogers,503743,England,Midfield,"[""Aston Villa""]",84
 185,Ian Maatsen,485585,Netherlands,Defender,40000000,5,5,Most Frequent,Ollie Watkins,324358,England,Attack,"[""Aston Villa""]",84
-186,Gareth Bale,39381,Wales,Attack,90000000,1,5,20th Most Frequent,Jesé,134936,,Attack,"[""Real Madrid""]",58
+186,Gareth Bale,39381,Wales,Attack,90000000,1,5,20th Most Frequent,Jesé,134936,Spain,Attack,"[""Real Madrid""]",58
 186,Gareth Bale,39381,Wales,Attack,90000000,2,5,10th Most Frequent,Casemiro,16306,Brazil,Midfield,"[""Real Madrid""]",136
 186,Gareth Bale,39381,Wales,Attack,90000000,3,5,5th Most Frequent,Luka Modrić,27992,Croatia,Midfield,"[""Real Madrid""]",186
 186,Gareth Bale,39381,Wales,Attack,90000000,4,5,2nd Most Frequent,Isco,85288,Spain,Midfield,"[""Real Madrid""]",194
@@ -1423,7 +1423,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 285,Milan Škriniar,204069,Slovakia,Defender,65000000,2,5,10th Most Frequent,Matías Vecino,143812,Uruguay,Midfield,"[""Inter Milan""]",116
 285,Milan Škriniar,204069,Slovakia,Defender,65000000,3,5,5th Most Frequent,Ivan Perišić,42460,Croatia,Attack,"[""Inter Milan""]",161
 285,Milan Škriniar,204069,Slovakia,Defender,65000000,4,5,2nd Most Frequent,Marcelo Brozović,156617,Croatia,Midfield,"[""Inter Milan""]",205
-285,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",215
+285,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",215
 286,Alan Varela,756990,Argentina,Midfield,35000000,1,5,20th Most Frequent,Borja Sainz,634461,Spain,Attack,"[""Porto""]",38
 286,Alan Varela,756990,Argentina,Midfield,35000000,2,5,10th Most Frequent,Danny Namaso,392767,Cameroon,Attack,"[""Porto""]",53
 286,Alan Varela,756990,Argentina,Midfield,35000000,3,5,5th Most Frequent,Samu Aghehowa,991268,Spain,Attack,"[""Porto""]",63
@@ -1438,12 +1438,12 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 288,Milan Škriniar,204069,Slovakia,Defender,65000000,2,5,10th Most Frequent,Matías Vecino,143812,Uruguay,Midfield,"[""Inter Milan""]",116
 288,Milan Škriniar,204069,Slovakia,Defender,65000000,3,5,5th Most Frequent,Ivan Perišić,42460,Croatia,Attack,"[""Inter Milan""]",161
 288,Milan Škriniar,204069,Slovakia,Defender,65000000,4,5,2nd Most Frequent,Marcelo Brozović,156617,Croatia,Midfield,"[""Inter Milan""]",205
-288,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",215
+288,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",215
 289,Milan Škriniar,204069,Slovakia,Defender,65000000,1,5,20th Most Frequent,Denzel Dumfries,321528,Netherlands,Defender,"[""Inter Milan""]",68
 289,Milan Škriniar,204069,Slovakia,Defender,65000000,2,5,10th Most Frequent,Matías Vecino,143812,Uruguay,Midfield,"[""Inter Milan""]",116
 289,Milan Škriniar,204069,Slovakia,Defender,65000000,3,5,5th Most Frequent,Ivan Perišić,42460,Croatia,Attack,"[""Inter Milan""]",161
 289,Milan Škriniar,204069,Slovakia,Defender,65000000,4,5,2nd Most Frequent,Marcelo Brozović,156617,Croatia,Midfield,"[""Inter Milan""]",205
-289,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,,Goalkeeper,"[""Inter Milan""]",215
+289,Milan Škriniar,204069,Slovakia,Defender,65000000,5,5,Most Frequent,Samir Handanovic,28021,Slovenia,Goalkeeper,"[""Inter Milan""]",215
 290,Lucas Bergvall,866246,Sweden,Midfield,40000000,1,5,20th Most Frequent,João Palhinha,257455,Portugal,Midfield,"[""Tottenham""]",28
 290,Lucas Bergvall,866246,Sweden,Midfield,40000000,2,5,10th Most Frequent,Destiny Udogie,556385,Italy,Defender,"[""Tottenham""]",41
 290,Lucas Bergvall,866246,Sweden,Midfield,40000000,3,5,5th Most Frequent,Rodrigo Bentancur,354362,Uruguay,Midfield,"[""Tottenham""]",53
@@ -1659,7 +1659,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 332,Conor Gallagher,488362,England,Midfield,50000000,3,5,5th Most Frequent,Giuliano Simeone,742201,Argentina,Attack,"[""Atlético Madrid""]",70
 332,Conor Gallagher,488362,England,Midfield,50000000,4,5,2nd Most Frequent,Antoine Griezmann,125781,France,Attack,"[""Atlético Madrid""]",75
 332,Conor Gallagher,488362,England,Midfield,50000000,5,5,Most Frequent,Raheem Sterling,134425,England,Attack,"[""Chelsea""]",75
-333,Moussa Diaby,395516,France,Attack,60000000,1,5,20th Most Frequent,Julian Baumgartlinger,34787,,Midfield,"[""Bayer Leverkusen""]",58
+333,Moussa Diaby,395516,France,Attack,60000000,1,5,20th Most Frequent,Julian Baumgartlinger,34787,Austria,Midfield,"[""Bayer Leverkusen""]",58
 333,Moussa Diaby,395516,France,Attack,60000000,2,5,10th Most Frequent,Karim Bellarabi,61087,Germany,Attack,"[""Bayer Leverkusen""]",89
 333,Moussa Diaby,395516,France,Attack,60000000,3,5,5th Most Frequent,Nadiem Amiri,232454,Germany,Midfield,"[""Bayer Leverkusen""]",120
 333,Moussa Diaby,395516,France,Attack,60000000,4,5,2nd Most Frequent,Jonathan Tah,196357,Germany,Defender,"[""Bayer Leverkusen""]",146

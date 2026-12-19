@@ -979,7 +979,18 @@ class PuzzleVerifier:
                 if alias_norm:
                     self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
         self._played_with_pair_clubs = None
+        self._played_with_pair_counts = None
         self.canonical_nationalities = get_canonical_nationalities()
+        self.club_primary_names = {
+            (c.get("name") or "").strip()
+            for c in self.all_clubs
+            if isinstance(c, dict) and (c.get("name") or "").strip()
+        }
+        self.player_exact_names = {
+            (p.get("Name") or "").strip()
+            for p in self.all_players
+            if isinstance(p, dict) and (p.get("Name") or "").strip()
+        }
         self.player_exact_nationalities = {}
         for p in self.all_players:
             if not isinstance(p, dict):
@@ -1845,6 +1856,24 @@ class PuzzleVerifier:
 
         if mode == "club":
             self.ensure_club_exists(name, "top_transfers", puzzle_num)
+            if name and self.club_primary_names and name not in self.club_primary_names:
+                self.log_issue(
+                    "top_transfers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Non-canonical selected_club '{name}' (not an exact primary name in all_clubs.json)",
+                    "club",
+                    name,
+                )
+        elif mode == "nationality" and name:
+            if name not in self.canonical_nationalities:
+                expected_nat = normalize_nationality(name)
+                self.log_issue(
+                    "top_transfers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Non-canonical selected_nationality '{name}' (expected '{expected_nat}')",
+                )
 
         summary_lines = []
         for tr in transfers:
@@ -1865,11 +1894,50 @@ class PuzzleVerifier:
                     puzzle_num,
                     market_value=int(fee) if fee > 0 else 10000000,
                 )
+                if self.player_exact_names and p_name not in self.player_exact_names:
+                    self.log_issue(
+                        "top_transfers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical player_name '{p_name}' (not an exact primary Name in all_players.json)",
+                        "player",
+                        p_name,
+                    )
+                elif mode == "nationality" and name:
+                    p_nats = self.player_exact_nationalities.get(p_name, set())
+                    if name not in p_nats:
+                        self.log_issue(
+                            "top_transfers",
+                            puzzle_num,
+                            "ERROR",
+                            f"Nationality mismatch for '{p_name}' in nationality transfer '{name}' "
+                            f"(all_players.json has {sorted(p_nats)})",
+                            "player",
+                            p_name,
+                        )
 
             if fc:
                 self.ensure_club_exists(fc, "top_transfers", puzzle_num)
+                if self.club_primary_names and fc not in self.club_primary_names:
+                    self.log_issue(
+                        "top_transfers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical from_club_name '{fc}' (not an exact primary name in all_clubs.json)",
+                        "club",
+                        fc,
+                    )
             if tc:
                 self.ensure_club_exists(tc, "top_transfers", puzzle_num)
+                if self.club_primary_names and tc not in self.club_primary_names:
+                    self.log_issue(
+                        "top_transfers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical to_club_name '{tc}' (not an exact primary name in all_clubs.json)",
+                        "club",
+                        tc,
+                    )
 
             summary_lines.append(f"- {p_name} | Fee: €{fee:,.0f} | From: {fc} -> To: {tc} ({date})")
 
@@ -2671,6 +2739,24 @@ class PuzzleVerifier:
         mystery_player = game_data.get("mystery_player", "")
         steps = game_data.get("steps", [])
 
+        mystery_nat = (game_data.get("mystery_nationality") or "").strip()
+        if not mystery_nat:
+            self.log_issue(
+                "played_with",
+                puzzle_num,
+                "ERROR",
+                f"Missing or empty mystery_nationality for '{mystery_player}'",
+            )
+        elif mystery_nat not in self.canonical_nationalities:
+            expected_nat = normalize_nationality(mystery_nat)
+            self.log_issue(
+                "played_with",
+                puzzle_num,
+                "ERROR",
+                f"Non-canonical mystery_nationality '{mystery_nat}' for '{mystery_player}' "
+                f"(expected '{expected_nat}')",
+            )
+
         if not mystery_player:
             self.log_issue(
                 "played_with", puzzle_num, "ERROR", "Empty mystery player in Played With"
@@ -2680,7 +2766,7 @@ class PuzzleVerifier:
                 mystery_player,
                 "played_with",
                 puzzle_num,
-                nationality=game_data.get("mystery_nationality", ""),
+                nationality=mystery_nat,
                 position=game_data.get("mystery_position", "Player"),
                 market_value=int(game_data.get("mystery_peak_value", 0) or 10000000),
             )
@@ -2706,9 +2792,26 @@ class PuzzleVerifier:
         for idx, st in enumerate(steps, start=1):
             s_num = int(st.get("step_number", 0) or 0)
             t_name = st.get("teammate_name", "")
-            t_nat = st.get("teammate_nationality", "")
+            t_nat = (st.get("teammate_nationality") or "").strip()
             shared_clubs = st.get("shared_clubs", [])
             apps = int(st.get("appearances_together", 0) or 0)
+
+            if not t_nat:
+                self.log_issue(
+                    "played_with",
+                    puzzle_num,
+                    "ERROR",
+                    f"Step {idx} ('{t_name}') has missing or empty teammate_nationality",
+                )
+            elif t_nat not in self.canonical_nationalities:
+                expected_nat = normalize_nationality(t_nat)
+                self.log_issue(
+                    "played_with",
+                    puzzle_num,
+                    "ERROR",
+                    f"Step {idx} ('{t_name}') has non-canonical teammate_nationality '{t_nat}' "
+                    f"(expected '{expected_nat}')",
+                )
 
             if s_num != idx or s_num <= prev_step_num:
                 self.log_issue(
@@ -3054,18 +3157,31 @@ class PuzzleVerifier:
         return canon or normalize_str(club_name)
 
     def _get_played_with_pair_clubs(self, root_dir=PROJECT_ROOT):
-        """Lazily index (player_a_norm, player_b_norm) -> set[canonical_club] from daily_played_with_games.csv."""
+        """Lazily index (player_a_norm, player_b_norm) -> shared clubs and appearance counts from daily_played_with_games.csv."""
         if self._played_with_pair_clubs is not None:
             return self._played_with_pair_clubs
         pair_clubs = {}
+        pair_counts = {}
         pw_path = os.path.join(root_dir, "daily_played_with_games.csv")
         if os.path.exists(pw_path):
             with open(pw_path, "r", encoding="utf-8", newline="") as f:
                 for row in csv.DictReader(f):
                     m_norm = normalize_str(row.get("mystery_player", ""))
                     t_norm = normalize_str(row.get("teammate_name", ""))
+                    if not (m_norm and t_norm):
+                        continue
+                    pair_key = tuple(sorted((m_norm, t_norm)))
+                    raw_apps = row.get("appearances_together")
+                    try:
+                        apps_int = (
+                            int(raw_apps) if raw_apps is not None and str(raw_apps).strip() else 0
+                        )
+                    except (TypeError, ValueError):
+                        apps_int = 0
+                    if apps_int > 0:
+                        pair_counts.setdefault(pair_key, set()).add(apps_int)
                     raw_clubs = row.get("shared_clubs", "")
-                    if not (m_norm and t_norm and raw_clubs):
+                    if not raw_clubs:
                         continue
                     try:
                         clubs = json.loads(raw_clubs)
@@ -3075,10 +3191,16 @@ class PuzzleVerifier:
                         continue
                     club_keys = {self._normalize_club_key(c) for c in clubs if c}
                     if club_keys:
-                        pair_key = tuple(sorted((m_norm, t_norm)))
                         pair_clubs.setdefault(pair_key, set()).update(club_keys)
         self._played_with_pair_clubs = pair_clubs
+        self._played_with_pair_counts = pair_counts
         return pair_clubs
+
+    def _get_played_with_pair_counts(self, root_dir=PROJECT_ROOT):
+        """Lazily index (player_a_norm, player_b_norm) -> set[int] appearances_together from daily_played_with_games.csv."""
+        if self._played_with_pair_counts is None:
+            self._get_played_with_pair_clubs(root_dir=root_dir)
+        return self._played_with_pair_counts or {}
 
     def audit_supporting_datasets(self, root_dir=PROJECT_ROOT):
         """
@@ -3461,6 +3583,16 @@ class PuzzleVerifier:
                             f"Cross-mode shared_clubs mismatch for '{main_name}' & '{t_name}': "
                             f"teammates={shared_clubs} vs played_with={sorted(pw_clubs)}",
                         )
+                pw_counts = self._get_played_with_pair_counts().get(pair_key)
+                if pw_counts and matches_together > 0 and matches_together not in pw_counts:
+                    self.log_issue(
+                        "teammates",
+                        puzzle_num,
+                        "ERROR",
+                        f"Cross-mode match count mismatch for '{main_name}' & '{t_name}': "
+                        f"teammates matches_together={matches_together} vs "
+                        f"played_with appearances_together={sorted(pw_counts)}",
+                    )
 
         question = f"Did all 10 teammates ({main_name}) play together at the listed shared clubs?"
         summary_str = (
