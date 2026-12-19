@@ -1390,7 +1390,14 @@ class TestSpanishLocalization(unittest.TestCase):
                     by_type = {node.get("@type"): node for node in graph}
                     self.assertEqual(
                         set(by_type.keys()),
-                        {"VideoGame", "BreadcrumbList", "HowTo", "FAQPage"},
+                        {
+                            "Organization",
+                            "WebSite",
+                            "VideoGame",
+                            "BreadcrumbList",
+                            "HowTo",
+                            "FAQPage",
+                        },
                         f"{rel_path} JSON-LD @graph types mismatch",
                     )
 
