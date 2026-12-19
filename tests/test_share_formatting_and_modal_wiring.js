@@ -299,7 +299,7 @@ const EXPECTED_TITLES = {
     passport_fc: 'Pasaporte FC',
     this_and_that: 'Esto y Aquello',
     anyone_but: 'Cualquiera Menos',
-    linem_up: "Lin'em Up",
+    linem_up: 'Once Inicial',
     teammates: 'Compañeros',
   },
 };
@@ -963,6 +963,14 @@ async function runAsyncModalTests() {
       webShareCalls[0].title.includes('Top Transfers #97'),
       'Web Share payload title must include game title and puzzle number'
     );
+    assert.ok(
+      !webShareCalls[0].text.includes(webShareCalls[0].url),
+      'Web Share payload text must exclude shareUrl to prevent duplicate URLs'
+    );
+    assert.ok(
+      !webShareCalls[0].text.split('\n').some((line) => line.trim().startsWith('🔗')),
+      'Web Share payload text must end before the trailing 🔗 URL line'
+    );
     assert.strictEqual(
       envMob.clipboardWrites.length,
       0,
@@ -1033,6 +1041,72 @@ async function runAsyncModalTests() {
       envMob.clipboardWrites.length,
       2,
       'forceClipboard must copy directly to clipboard'
+    );
+    assert.ok(
+      envMob.clipboardWrites[1].includes('🔗 https://playmaker.best/games/top_transfers_p97.html'),
+      'forceClipboard text must still include the trailing 🔗 URL line'
+    );
+
+    // 5) Spanish linem_up mobile Web Share uses Once Inicial and strips the trailing 🔗 URL line
+    const esWebShareCalls = [];
+    const envMobEs = createMockWindow({
+      lang: 'es',
+      url: 'https://playmaker.best/es/games/linem_up.html',
+    });
+    envMobEs.mockWin.navigator.userAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148';
+    envMobEs.mockWin.navigator.maxTouchPoints = 5;
+    envMobEs.mockWin.navigator.share = (payload) => {
+      esWebShareCalls.push(payload);
+      return Promise.resolve();
+    };
+    const { FootyUI: FootyUIMobEs, FootyI18n: FootyI18nMobEs } = loadFootyEnv(envMobEs.mockWin);
+    assert.strictEqual(
+      FootyI18nMobEs.t('game_linem_up'),
+      'Once Inicial',
+      'Spanish FootyI18n game_linem_up key must be Once Inicial'
+    );
+    FootyUIMobEs.share({
+      gameId: 'linem_up',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 4,
+      targetName: 'Real Madrid vs Barcelona (2011)',
+      url: 'https://playmaker.best/es/games/linem_up.html',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      esWebShareCalls.length,
+      1,
+      'Spanish linem_up mobile share must invoke navigator.share()'
+    );
+    assert.strictEqual(
+      esWebShareCalls[0].url,
+      'https://playmaker.best/es/games/linem_up_p42.html?utm_source=web_share&utm_medium=social_share&utm_campaign=linem_up',
+      'Spanish linem_up Web Share payload url must point to /es/games/linem_up_p42.html'
+    );
+    assert.ok(
+      esWebShareCalls[0].title.includes('Once Inicial #42'),
+      'Spanish linem_up Web Share payload title must use Once Inicial'
+    );
+    assert.ok(
+      !esWebShareCalls[0].title.includes("Lin'em Up"),
+      'Spanish linem_up Web Share payload title must not leak English name'
+    );
+    assert.ok(
+      esWebShareCalls[0].text.includes('Once Inicial #42'),
+      'Spanish linem_up Web Share payload text must use Once Inicial'
+    );
+    assert.ok(
+      !esWebShareCalls[0].text.includes(esWebShareCalls[0].url),
+      'Spanish linem_up Web Share payload text must exclude shareUrl'
+    );
+    assert.ok(
+      !esWebShareCalls[0].text.split('\n').some((line) => line.trim().startsWith('🔗')),
+      'Spanish linem_up Web Share payload text must exclude the trailing 🔗 URL line'
     );
     console.log('  ✓ Verified native Web Share, AbortError silence, and clipboard fallback');
   }
