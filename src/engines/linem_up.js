@@ -73,19 +73,11 @@ FootyUI.bootGamePermalink(
         .trim();
     }
 
-    function isSpanish() {
-      return (
-        (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
-        (typeof window !== 'undefined' &&
-          window.location &&
-          window.location.pathname.includes('/es/'))
-      );
-    }
-
     function resolveAssetUrl(relPath) {
-      if (!relPath) return (isSpanish() ? '../../' : '../') + 'assets/badges/mystery_origin.png';
+      if (!relPath)
+        return (FootyUI.isSpanishLocale() ? '../../' : '../') + 'assets/badges/mystery_origin.png';
       const clean = relPath.replace(/^(\.\.\/)+/, '').replace(/^\//, '');
-      const prefix = isSpanish() ? '../../' : '../';
+      const prefix = FootyUI.isSpanishLocale() ? '../../' : '../';
       return prefix + clean;
     }
 
@@ -109,17 +101,9 @@ FootyUI.bootGamePermalink(
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
         initial: INITIAL_LIVES,
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => endGame(false, false),
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES && !gameOver) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
-        },
       });
 
       // Wrong Guesses Controller
@@ -230,13 +214,6 @@ FootyUI.bootGamePermalink(
         }
       });
 
-      // +1 Life Button
-      document.getElementById('add-life-btn')?.addEventListener('click', () => {
-        if (!gameOver && livesCtrl) {
-          livesCtrl.add();
-        }
-      });
-
       // Reopen modal button
       document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
         const stored = storage.getPuzzleResult(puzzleNum, isBackInTime);
@@ -253,7 +230,7 @@ FootyUI.bootGamePermalink(
       // Give Up Button
       document.getElementById('give-up-btn').addEventListener('click', () => {
         if (gameOver) return;
-        const isEs = isSpanish();
+        const isEs = FootyUI.isSpanishLocale();
         FootyUI.confirm({
           title: isEs ? '¿RENDIRSE?' : 'GIVE UP?',
           message: isEs
@@ -291,7 +268,7 @@ FootyUI.bootGamePermalink(
     }
 
     function renderMatchHeader() {
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
 
       // Puzzle badge
       const badgeEl = document.getElementById('puzzle-badge');
@@ -549,7 +526,7 @@ FootyUI.bootGamePermalink(
       const isHintRevealed = revealedHints.has(p.player_id);
       const isNewlySolved = p.player_id === newlySolvedPlayerId;
       const slotId = `slot-${teamSide}-${p.player_id}`;
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
       const displayZone =
         typeof FootyI18n !== 'undefined' && FootyI18n.translateZone
           ? FootyI18n.translateZone(p.zone)
@@ -700,7 +677,7 @@ FootyUI.bootGamePermalink(
       } else {
         renderPitchBoards();
       }
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
       if (p) {
         const hintLabel = isEs ? 'Pista' : 'Hint';
         const hintNat =
@@ -725,7 +702,7 @@ FootyUI.bootGamePermalink(
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const rawVal = input ? input.value.trim() : '';
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
 
       // Ignore empty submission without error
       if (!rawVal && !selectedPlayer) {
@@ -762,30 +739,14 @@ FootyUI.bootGamePermalink(
       }
 
       if (!matchedPlayer) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        const errMsg = isFetchErr
-          ? typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-            ? FootyI18n.t('catalog_submit_error_players')
-            : isEs
-              ? 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-              : 'Could not verify player — connection issue. Check your connection and try again.'
-          : isEs
+        FootyUI.reportCatalogError(dropdown, {
+          entity: 'players',
+          errorEl: errEl,
+          fallbackMsg: isEs
             ? 'Por favor selecciona un futbolista de la lista desplegable.'
-            : 'Please select a footballer from the dropdown list.';
-        if (errEl) {
-          errEl.textContent = errMsg;
-          errEl.classList.remove('hidden');
-        }
-        if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-          FootyUI.announce(errMsg, 'assertive');
-        }
-        const guessBar = document.getElementById('guess-input-container') || input;
-        if (guessBar) {
-          guessBar.classList.add('animate-shake');
-          setTimeout(() => guessBar.classList.remove('animate-shake'), 400);
-        }
+            : 'Please select a footballer from the dropdown list.',
+        });
+        FootyUI.shakeElement(document.getElementById('guess-input-container') || input);
         return;
       }
       if (errEl) errEl.classList.add('hidden');
@@ -989,7 +950,7 @@ FootyUI.bootGamePermalink(
     function updateCounters() {
       const homeLineup = puzzleData.home_lineup || [];
       const awayLineup = puzzleData.away_lineup || [];
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
 
       const homeFound = homeLineup.filter(
         (p) => p.is_hidden && foundPlayerIds.has(p.player_id)
@@ -1077,7 +1038,7 @@ FootyUI.bootGamePermalink(
       const isPartial = !isFullWin && (outcome === 'partial' || score >= Math.ceil(maxScore / 2));
       const canonicalOutcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
 
       const bitLinks = isBackInTime
         ? []

@@ -18,32 +18,24 @@ FootyUI.bootGamePermalink(
 
     // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
     const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
-    const playerMap = new Map();
-    for (let i = 0; i < rawPlayers.length; i++) {
-      const p = rawPlayers[i];
-      if (!p) continue;
-      const pName = p.Name || p.name;
-      if (!pName) continue;
-      const norm = FootyUI.normalizeStr(pName);
-      if (!playerMap.has(norm)) {
-        playerMap.set(norm, {
-          Name: pName,
-          Nationality: p.Nationality || p.country || '',
-          Position: p.Position || p.position || '',
-          MarketValue: Number(p.MarketValue || p.market_value || 0) || 0,
-        });
-      }
-    }
-    const allPlayersList = Array.from(playerMap.values());
+    const allPlayersList = FootyUI.dedupePlayers(rawPlayers);
     if (activeGameData && activeGameData.mystery_player) {
+      const targetPid = activeGameData.mystery_player_id;
       const normTarget = FootyUI.normalizeStr(activeGameData.mystery_player);
-      if (!playerMap.has(normTarget)) {
-        allPlayersList.push({
+      const hasTarget = allPlayersList.some((p) =>
+        targetPid != null && p.player_id != null
+          ? String(p.player_id) === String(targetPid)
+          : FootyUI.normalizeStr(p.Name) === normTarget
+      );
+      if (!hasTarget) {
+        const entry = {
           Name: activeGameData.mystery_player,
           Nationality: activeGameData.mystery_nationality || '',
           Position: activeGameData.mystery_position || 'Player',
           MarketValue: 50000000,
-        });
+        };
+        if (targetPid != null) entry.player_id = targetPid;
+        allPlayersList.push(entry);
       }
     }
 
@@ -72,18 +64,10 @@ FootyUI.bootGamePermalink(
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
         initial: INITIAL_LIVES,
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => {
           endGame(false);
-        },
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES && !gameOver) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
         },
       });
 
@@ -287,24 +271,12 @@ FootyUI.bootGamePermalink(
           },
         });
       });
-
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) {
-        addLifeBtn.addEventListener('click', () => {
-          if (gameOver || livesCtrl.get() >= INITIAL_LIVES) return;
-          livesCtrl.add(1);
-          FootyUI.toast(FootyI18n.t('pw_life_restored_toast', '+1 Life restored!'), 'success');
-        });
-      }
     }
 
     function initUI() {
       document.getElementById('puzzle-badge').textContent = `PUZZLE #${puzzleNum}`;
 
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Back-in-time Prev/Next navigation
       FootyUI.initDayNavigation({
@@ -431,23 +403,13 @@ FootyUI.bootGamePermalink(
           : null);
 
       if (!matchedPlayer) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (isFetchErr) {
-          const errMsg =
-            typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-              ? FootyI18n.t('catalog_submit_error_players')
-              : 'Could not verify player — connection issue. Check your connection and try again.';
-          showError(errMsg);
-        } else {
-          showError(
-            FootyI18n.t(
-              'pf_player_not_recognized',
-              'Player not recognized. Please pick from the dropdown.'
-            )
-          );
-        }
+        FootyUI.reportCatalogError(dropdown, {
+          entity: 'players',
+          fallbackMsg: FootyI18n.t(
+            'pf_player_not_recognized',
+            'Player not recognized. Please pick from the dropdown.'
+          ),
+        });
         return;
       }
 
@@ -478,7 +440,9 @@ FootyUI.bootGamePermalink(
           maxScore: 5,
         });
         FootyUI.toast(FootyI18n.t('pf_already_guessed_player', { player: playerName }), 'warning');
-        showError(FootyI18n.t('pw_already_guessed_err', 'You already guessed this player!'));
+        FootyUI.showGuessError(
+          FootyI18n.t('pw_already_guessed_err', 'You already guessed this player!')
+        );
         return;
       }
 
@@ -509,7 +473,7 @@ FootyUI.bootGamePermalink(
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
         });
         wrongGuessesCtrl.add(matchedPlayer);
-        shakeInput();
+        FootyUI.shakeElement('fa-guess-panel');
 
         // Unlock next clue card
         const nextClue = revealedClues.length;
@@ -573,21 +537,6 @@ FootyUI.bootGamePermalink(
           FootyUI.toast(FootyI18n.t('pw_clue_revealed_toast', { num: nextClue + 1 }), 'info');
         },
       });
-    }
-
-    function showError(msg) {
-      const errElem = document.getElementById('error-message');
-      errElem.textContent = msg;
-      errElem.classList.remove('hidden');
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-        FootyUI.announce(msg, 'assertive');
-      }
-    }
-
-    function shakeInput() {
-      const panel = document.getElementById('fa-guess-panel');
-      panel.classList.add('animate-shake');
-      setTimeout(() => panel.classList.remove('animate-shake'), 400);
     }
 
     function generateEmojiGrid(won, score, total) {
