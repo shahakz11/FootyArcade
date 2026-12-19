@@ -544,6 +544,155 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-r") + 1], "24")
 
 
+class TestOpenRawvideoFfmpegPipe(unittest.TestCase):
+    def _make_mock_proc(
+        self,
+        *,
+        returncode: int = 0,
+        stderr_bytes: bytes = b"",
+        stdin_closed: bool = False,
+        has_stdin: bool = True,
+        has_stderr: bool = True,
+    ):
+        mock_proc = MagicMock()
+        mock_proc.returncode = returncode
+        if has_stdin:
+            mock_proc.stdin = MagicMock()
+            mock_proc.stdin.closed = stdin_closed
+        else:
+            mock_proc.stdin = None
+        if has_stderr:
+            mock_proc.stderr = MagicMock()
+            mock_proc.stderr.read.return_value = stderr_bytes
+        else:
+            mock_proc.stderr = None
+        return mock_proc
+
+    def test_normal_encoding_teardown_and_popen_args(self):
+        mock_proc = self._make_mock_proc(returncode=0, stderr_bytes=b"ok")
+        cmd = ["ffmpeg", "-f", "rawvideo", "-i", "-", "out.mp4"]
+
+        with patch("subprocess.Popen", return_value=mock_proc) as mock_popen:
+            with rh.open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+                self.assertIs(pipe_stdin, mock_proc.stdin)
+                pipe_stdin.write(b"frame0")
+                pipe_stdin.write(b"frame1")
+
+        import subprocess
+
+        mock_popen.assert_called_once_with(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        self.assertEqual(mock_proc.stdin.write.call_count, 2)
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.stderr.read.assert_called_once()
+        mock_proc.stderr.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+
+    def test_nonzero_exit_raises_runtime_error_with_decoded_stderr(self):
+        mock_proc = self._make_mock_proc(
+            returncode=1,
+            stderr_bytes=b"encoder error: \xff\xfe invalid codec",
+        )
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with self.assertRaises(RuntimeError) as ctx:
+                with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]) as pipe_stdin:
+                    pipe_stdin.write(b"frame")
+
+        self.assertEqual(
+            str(ctx.exception),
+            "FFmpeg encoding failed: encoder error:  invalid codec",
+        )
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.stderr.read.assert_called_once()
+        mock_proc.stderr.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+
+    def test_broken_pipe_with_nonzero_exit_runs_teardown_and_raises_runtime_error(self):
+        mock_proc = self._make_mock_proc(
+            returncode=2,
+            stderr_bytes=b"pipe broken by ffmpeg",
+        )
+        mock_proc.stdin.write.side_effect = [None, BrokenPipeError("broken pipe")]
+        frames_attempted = 0
+
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with self.assertRaises(RuntimeError) as ctx:
+                with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]) as pipe_stdin:
+                    for _ in range(5):
+                        frames_attempted += 1
+                        pipe_stdin.write(b"frame")
+
+        self.assertEqual(frames_attempted, 2)
+        self.assertIn("FFmpeg encoding failed: pipe broken by ffmpeg", str(ctx.exception))
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.stderr.read.assert_called_once()
+        mock_proc.stderr.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+
+    def test_broken_pipe_with_zero_exit_succeeds_after_teardown(self):
+        mock_proc = self._make_mock_proc(returncode=0, stderr_bytes=b"")
+        mock_proc.stdin.write.side_effect = BrokenPipeError("shortest ended early")
+
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]) as pipe_stdin:
+                pipe_stdin.write(b"frame")
+
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.stderr.read.assert_called_once()
+        mock_proc.stderr.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+
+    def test_mid_render_exception_propagates_unmasked_after_full_teardown(self):
+        mock_proc = self._make_mock_proc(
+            returncode=1,
+            stderr_bytes=b"ffmpeg also exited nonzero",
+        )
+
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with self.assertRaises(OSError) as ctx:
+                with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]):
+                    raise OSError("Failed to read frame 3")
+
+        self.assertEqual(str(ctx.exception), "Failed to read frame 3")
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.stderr.read.assert_called_once()
+        mock_proc.stderr.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+
+    def test_stdin_already_closed_and_missing_stderr_guards(self):
+        mock_proc = self._make_mock_proc(
+            returncode=0,
+            stdin_closed=True,
+            has_stderr=False,
+        )
+
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]):
+                pass
+
+        mock_proc.stdin.close.assert_not_called()
+        mock_proc.wait.assert_called_once()
+
+    def test_missing_stdin_and_missing_stderr_with_nonzero_exit(self):
+        mock_proc = self._make_mock_proc(
+            returncode=1,
+            has_stdin=False,
+            has_stderr=False,
+        )
+
+        with patch("subprocess.Popen", return_value=mock_proc):
+            with self.assertRaises(RuntimeError) as ctx:
+                with rh.open_rawvideo_ffmpeg_pipe(["ffmpeg", "out.mp4"]) as pipe_stdin:
+                    self.assertIsNone(pipe_stdin)
+
+        self.assertEqual(str(ctx.exception), "FFmpeg encoding failed: ")
+        mock_proc.wait.assert_called_once()
+
+
 class TestNoDuplicateDefinitionsInRenderScripts(unittest.TestCase):
     FORBIDDEN_LOCAL_DEFS = {
         "get_font",
