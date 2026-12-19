@@ -113,6 +113,9 @@
             "url": "https://playmaker.best/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -501,6 +504,37 @@
 <!-- GEO:ARTICLE_END -->
 
         <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Passport FC Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">4 progressive tiers from common footballing nations to rare 1-player Unicorns</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Passport FC
@@ -775,7 +809,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Sevilla", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 25, "sample_players": ["Samir Nasri", "Jules Koundé", "Anthony Martial"], "valid_players": ["Samir Nasri", "Jules Koundé", "Anthony Martial", "Clément Lenglet", "Wissam Ben Yedder", "Loïc Badé", "Steven Nzonzi", "Boubakary Soumaré", "Kévin Gameiro", "Neal Maupay", "Sébastien Squillaci", "Maxime Gonalons", "Lucien Agoumé", "Joris Gnagnon", "Ibrahim Amadou", "Adil Rami", "Tanguy Nianzou", "Batista Mendy", "Benoît Trémoulinas", "Abdoulay Konko", "Sébastien Corchia", "Timothée Kolodziejczak", "Julien Escudé", "Mouhamadou Dabo", "Lionel Carole"], "valid_player_ids": [18935, 411975, 182877, 182904, 146854, 730581, 73734, 344605, 27389, 217115, 5293, 60542, 569384, 378954, 205503, 51118, 538996, 395234, 43264, 22139, 102744, 84085, 3573, 33914, 11530]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 6, "sample_players": ["Dodi Lukébakio", "Albert Sambi Lokonga", "Adnan Januzaj"], "valid_players": ["Dodi Lukébakio", "Albert Sambi Lokonga", "Adnan Januzaj", "Stanis Idumbo", "Axel Lawarée", "Tom De Mul"], "valid_player_ids": [303259, 381967, 177847, 743387, 3049, 15893]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Mexico", "pool_size": 5, "sample_players": ["Javier Hernández", "Jesús Corona", "Chicharito"], "valid_players": ["Javier Hernández", "Jesús Corona", "Chicharito", "Miguel Layún", "Gerardo Torrado"], "valid_player_ids": [719927, 125165, 29574, 50935, 58576, 7713]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Czech Republic", "pool_size": 1, "sample_players": ["Tomáš Vaclík"], "valid_players": ["Tomáš Vaclík"], "valid_player_ids": [64000]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Sevilla", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 25, "sample_players": ["Samir Nasri", "Anthony Martial", "Jules Koundé"], "valid_players": ["Samir Nasri", "Anthony Martial", "Jules Koundé", "Clément Lenglet", "Wissam Ben Yedder", "Loïc Badé", "Steven Nzonzi", "Boubakary Soumaré", "Kévin Gameiro", "Neal Maupay", "Sébastien Squillaci", "Maxime Gonalons", "Ibrahim Amadou", "Joris Gnagnon", "Lucien Agoumé", "Adil Rami", "Tanguy Nianzou", "Batista Mendy", "Benoît Trémoulinas", "Abdoulay Konko", "Sébastien Corchia", "Julien Escudé", "Timothée Kolodziejczak", "Mouhamadou Dabo", "Lionel Carole"], "valid_player_ids": [18935, 182877, 411975, 182904, 146854, 730581, 73734, 344605, 27389, 217115, 5293, 60542, 205503, 378954, 569384, 51118, 538996, 395234, 43264, 22139, 102744, 3573, 84085, 33914, 11530]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 6, "sample_players": ["Dodi Lukébakio", "Albert Sambi Lokonga", "Adnan Januzaj"], "valid_players": ["Dodi Lukébakio", "Albert Sambi Lokonga", "Adnan Januzaj", "Stanis Idumbo", "Axel Lawarée", "Tom De Mul"], "valid_player_ids": [303259, 381967, 177847, 743387, 3049, 15893]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Mexico", "pool_size": 5, "sample_players": ["Chicharito", "Jesús Corona", "Miguel Layún"], "valid_players": ["Chicharito", "Jesús Corona", "Miguel Layún", "Gerardo Torrado", "Javier Hernández"], "valid_player_ids": [50935, 125165, 29574, 58576, 7713, 719927]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Czech Republic", "pool_size": 1, "sample_players": ["Tomáš Vaclík"], "valid_players": ["Tomáš Vaclík"], "valid_player_ids": [64000]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
         const PUZZLE_NUMBER    = 92;
         const PUZZLE_ID        = 92;

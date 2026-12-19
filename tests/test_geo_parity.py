@@ -26,6 +26,7 @@ import os
 import re
 import unittest
 
+from scripts import build_geo_surfaces
 from scripts.build_geo_surfaces import format_lives_label
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -318,6 +319,23 @@ class TestGeoParity(unittest.TestCase):
                     f"{SITE_URL}/assets/logo.png",
                     f"{rel} VideoGame.author.logo must remain assets/logo.png",
                 )
+                self.assertEqual(
+                    vg.get("publisher"),
+                    {"@id": f"{SITE_URL}/#organization"},
+                    f"{rel} VideoGame.publisher must link to {SITE_URL}/#organization",
+                )
+
+                # Verify build_geo_surfaces.build_game_jsonld also emits VideoGame.publisher
+                helper_vg = next(
+                    n
+                    for n in build_geo_surfaces.build_game_jsonld(g, lang=lang)["@graph"]
+                    if n.get("@type") == "VideoGame"
+                )
+                self.assertEqual(
+                    helper_vg.get("publisher"),
+                    {"@id": f"{SITE_URL}/#organization"},
+                    f"build_game_jsonld({gid}, {lang}) must include VideoGame.publisher",
+                )
 
                 howto = next(n for n in graph if n.get("@type") == "HowTo")
                 self.assertGreaterEqual(
@@ -363,6 +381,51 @@ class TestGeoParity(unittest.TestCase):
                     howto_faq_match, f"{rel} missing GEO:HOWTO_FAQ_START/END block"
                 )
                 howto_faq_html = howto_faq_match.group(1)
+
+                # Static below-the-fold quick-facts <table> with 5 localized rows
+                table_match = re.search(
+                    r"<table\b[^>]*>([\s\S]*?)</table>",
+                    howto_faq_html,
+                    flags=re.IGNORECASE,
+                )
+                self.assertIsNotNone(
+                    table_match, f"{rel} missing static quick-facts <table> in GEO:HOWTO_FAQ block"
+                )
+                table_html = table_match.group(1)
+                row_matches = re.findall(
+                    r"<tr\b[^>]*>\s*<th\s+scope=\"row\"[^>]*>([\s\S]*?)</th>\s*<td[^>]*>([\s\S]*?)</td>\s*</tr>",
+                    table_html,
+                    flags=re.IGNORECASE,
+                )
+                expected_headers = (
+                    ["Formato", "Vidas", "Fuente de Datos", "Reinicio Diario", "Archivo de 7 Días"]
+                    if lang == "es"
+                    else ["Format", "Lives", "Data Source", "Daily Reset", "7-Day Archive"]
+                )
+                actual_rows = [(_strip_tags(k), _strip_tags(v)) for k, v in row_matches]
+                self.assertEqual(
+                    [k for k, _ in actual_rows],
+                    expected_headers,
+                    f"{rel} quick-facts table headers mismatch",
+                )
+                row_map = dict(actual_rows)
+                lives_key = "Vidas" if lang == "es" else "Lives"
+                source_key = "Fuente de Datos" if lang == "es" else "Data Source"
+                reset_key = "Reinicio Diario" if lang == "es" else "Daily Reset"
+                self.assertEqual(
+                    row_map[lives_key],
+                    format_lives_label(g, lang=lang),
+                    f"{rel} quick-facts Lives cell mismatch",
+                )
+                self.assertNotIn("0 Lives", row_map[lives_key])
+                self.assertNotIn("0 Vidas", row_map[lives_key])
+                self.assertEqual(row_map[reset_key], "00:00 UTC")
+                self.assertIn("Transfermarkt", row_map[source_key])
+                expected_fresh = "junio de 2026" if lang == "es" else "June 2026"
+                self.assertIn(expected_fresh, row_map[source_key])
+                if gid == "linem_up":
+                    self.assertIn("UEFA", row_map[source_key])
+                    self.assertIn("FIFA", row_map[source_key])
 
                 ld_steps = [
                     (step["name"].strip(), step["text"].strip()) for step in howto.get("step", [])

@@ -418,6 +418,7 @@ def build_game_jsonld(game_cfg, lang="en"):
                     "url": hub_url,
                     "logo": LOGO_URL,
                 },
+                "publisher": {"@id": ORG_ID},
                 "offers": {
                     "@type": "Offer",
                     "price": "0",
@@ -543,6 +544,80 @@ def load_seo_metadata(root_dir=None):
     return data
 
 
+def render_game_quick_facts_table(game_cfg, lang="en", indent="            "):
+    """
+    Renders a static semantic 5-row quick-facts <table> grounded in games.json
+    below </article> inside <!-- GEO:HOWTO_FAQ_START --> on all 22 EN and ES game pages.
+    """
+    is_es = lang == "es"
+    lives_label = format_lives_label(game_cfg, lang=lang)
+    max_back_days = int(game_cfg.get("maxBackDays", 7))
+
+    if is_es:
+        heading = f"Datos Clave de {game_cfg['name_es']}"
+        fmt_val = (
+            game_cfg.get("rulesFormat_es")
+            or game_cfg.get("difficultyFormat_es")
+            or game_cfg.get("description_es", "")
+        )
+        data_source = game_cfg.get("dataSource_es", "Transfermarkt")
+        freshness = game_cfg.get("freshnessDate_es", "junio de 2026")
+        source_val = f"{data_source} (actualizado a {freshness})"
+        rows = [
+            ("Formato", fmt_val),
+            ("Vidas", lives_label),
+            ("Fuente de Datos", source_val),
+            ("Reinicio Diario", "00:00 UTC"),
+            ("Archivo de 7 Días", f"Últimos {max_back_days} días jugables"),
+        ]
+    else:
+        heading = f"{game_cfg['name']} Quick Facts"
+        fmt_val = (
+            game_cfg.get("rulesFormat")
+            or game_cfg.get("difficultyFormat")
+            or game_cfg.get("description", "")
+        )
+        data_source = game_cfg.get("dataSource", "Transfermarkt")
+        freshness = game_cfg.get("freshnessDate", "June 2026")
+        source_val = f"{data_source} (updated to {freshness})"
+        rows = [
+            ("Format", fmt_val),
+            ("Lives", lives_label),
+            ("Data Source", source_val),
+            ("Daily Reset", "00:00 UTC"),
+            ("7-Day Archive", f"Last {max_back_days} days playable"),
+        ]
+
+    row_lines = []
+    for label, value in rows:
+        row_lines.extend(
+            [
+                "                <tr>",
+                f'                    <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">{_escape_text(label)}</th>',
+                f'                    <td class="py-2.5 pl-4 text-on-surface-variant">{_escape_text(value)}</td>',
+                "                </tr>",
+            ]
+        )
+
+    raw = "\n".join(
+        [
+            '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">',
+            '    <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+            f"        {_escape_text(heading)}",
+            "    </h2>",
+            '    <div class="overflow-x-auto">',
+            '        <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+            '            <tbody class="divide-y divide-white/5">',
+            *row_lines,
+            "            </tbody>",
+            "        </table>",
+            "    </div>",
+            "</section>",
+        ]
+    )
+    return _indent_block(raw, indent)
+
+
 def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metadata=None):
     """
     Renders visible 3-step How-To card and 3-item collapsible <details> FAQ accordion
@@ -600,8 +675,10 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
             ]
         )
 
+    quick_facts_block = render_game_quick_facts_table(game_cfg, lang=lang, indent="")
     raw = "\n".join(
         [
+            quick_facts_block,
             '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
             '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
             f"        {_escape_text(howto_heading)}",

@@ -38,6 +38,7 @@ import json
 import os
 import sys
 from collections import defaultdict
+from datetime import datetime, timezone
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -50,7 +51,18 @@ SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
 SOCIAL_IMAGE_URL = f"{SITE_URL}/assets/social_share.png"
 DATE_PUBLISHED = "2026-06-01"
-DATE_MODIFIED = "2026-12-14"
+
+
+def resolve_date_modified(build_date=None):
+    """Returns a YYYY-MM-DD date string derived from build_date or current UTC date."""
+    if build_date is None:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if isinstance(build_date, str):
+        return build_date.strip() or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return build_date.strftime("%Y-%m-%d")
+
+
+DATE_MODIFIED = resolve_date_modified()
 
 MATERIAL_SYMBOLS_HREF = (
     "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:"
@@ -2215,7 +2227,8 @@ def _load_live_games_fallback():
         return [g for g in json.load(f) if g.get("status") != "coming_soon"]
 
 
-def render_league_hub(cfg, records, lang, games=None):
+def render_league_hub(cfg, records, lang, games=None, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
     if games is None:
         games = _load_live_games_fallback()
     is_es = lang == "es"
@@ -2466,7 +2479,7 @@ def render_league_hub(cfg, records, lang, games=None):
                     "name": "Playmaker",
                     "url": home_url,
                 },
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
             },
             {
                 "@type": "ItemList",
@@ -2925,7 +2938,8 @@ def render_league_hub(cfg, records, lang, games=None):
 """
 
 
-def render_wordle_guide(games, lang):
+def render_wordle_guide(games, lang, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
     games_by_id = {g["id"]: g for g in games}
@@ -3248,7 +3262,7 @@ def render_wordle_guide(games, lang):
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
                 "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
                 "publisher": {
@@ -3455,7 +3469,8 @@ def render_wordle_guide(games, lang):
 """
 
 
-def render_how_to_play_guide(games, lang):
+def render_how_to_play_guide(games, lang, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
     games_by_id = {g["id"]: g for g in games}
@@ -3603,7 +3618,7 @@ def render_how_to_play_guide(games, lang):
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
                 "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
                 "publisher": {
@@ -3771,7 +3786,8 @@ def render_how_to_play_guide(games, lang):
 """
 
 
-def render_transfer_fact_check_guide(games, lang):
+def render_transfer_fact_check_guide(games, lang, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
     games_by_id = {g["id"]: g for g in games}
@@ -4307,7 +4323,7 @@ def render_transfer_fact_check_guide(games, lang):
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
                 "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
                 "publisher": {
@@ -4499,7 +4515,8 @@ def render_transfer_fact_check_guide(games, lang):
 """
 
 
-def render_guides_index(games, lang):
+def render_guides_index(games, lang, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
     asset_prefix = "../../" if is_es else "../"
@@ -4653,7 +4670,7 @@ def render_guides_index(games, lang):
                 "description": description,
                 "url": canonical_url,
                 "inLanguage": lang,
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
                 "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
             },
             {
@@ -4808,6 +4825,7 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         passport_fc,
     ) = load_datasets(root_dir)
     written = []
+    date_modified = resolve_date_modified(build_date)
 
     for cfg in LEAGUE_CONFIGS:
         records = compute_league_records(
@@ -4818,61 +4836,69 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             nationality_transfers=nationality_transfers,
             passport_fc=passport_fc,
         )
-        en_html = render_league_hub(cfg, records, lang="en", games=games)
-        es_html = render_league_hub(cfg, records, lang="es", games=games)
+        en_html = render_league_hub(
+            cfg, records, lang="en", games=games, date_modified=date_modified
+        )
+        es_html = render_league_hub(
+            cfg, records, lang="es", games=games, date_modified=date_modified
+        )
         written.append(write_page(root_dir, cfg["en_path"], en_html))
         written.append(write_page(root_dir, cfg["es_path"], es_html))
 
     written.append(
         write_page(
-            root_dir, GUIDE_ROUTES["guides_index"]["en_path"], render_guides_index(games, lang="en")
+            root_dir,
+            GUIDE_ROUTES["guides_index"]["en_path"],
+            render_guides_index(games, lang="en", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
-            root_dir, GUIDE_ROUTES["guides_index"]["es_path"], render_guides_index(games, lang="es")
+            root_dir,
+            GUIDE_ROUTES["guides_index"]["es_path"],
+            render_guides_index(games, lang="es", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["en_path"],
-            render_wordle_guide(games, lang="en"),
+            render_wordle_guide(games, lang="en", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["es_path"],
-            render_wordle_guide(games, lang="es"),
+            render_wordle_guide(games, lang="es", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["how_to_play"]["en_path"],
-            render_how_to_play_guide(games, lang="en"),
+            render_how_to_play_guide(games, lang="en", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["how_to_play"]["es_path"],
-            render_how_to_play_guide(games, lang="es"),
+            render_how_to_play_guide(games, lang="es", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["transfer_fact_check"]["en_path"],
-            render_transfer_fact_check_guide(games, lang="en"),
+            render_transfer_fact_check_guide(games, lang="en", date_modified=date_modified),
         )
     )
     written.append(
         write_page(
             root_dir,
             GUIDE_ROUTES["transfer_fact_check"]["es_path"],
-            render_transfer_fact_check_guide(games, lang="es"),
+            render_transfer_fact_check_guide(games, lang="es", date_modified=date_modified),
         )
     )
 

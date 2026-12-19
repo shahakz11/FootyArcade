@@ -310,34 +310,48 @@ class TestSemanticStructure(unittest.TestCase):
         for rel_path, expected_ths in ALL_TABLE_PAGES.items():
             with self.subTest(page=rel_path):
                 info = inspect_file(rel_path)
+                is_compiled_game = rel_path.startswith(("games/", "es/games/"))
+                primary_tables = [
+                    t for t in info.tables if t["aria-labelledby"].strip() != "quick-facts-heading"
+                ]
+                quick_facts_tables = [
+                    t for t in info.tables if t["aria-labelledby"].strip() == "quick-facts-heading"
+                ]
                 self.assertEqual(
-                    len(info.tables),
+                    len(primary_tables),
                     1,
-                    f"{rel_path} expected 1 data table, found {len(info.tables)}",
+                    f"{rel_path} expected 1 primary data table, found {len(primary_tables)}",
                 )
-                tbl = info.tables[0]
-                labelledby = tbl["aria-labelledby"].strip()
-                self.assertTrue(
-                    labelledby or tbl["aria-label"].strip() or tbl["has_caption"],
-                    f"{rel_path} table must have an accessible name",
+                self.assertEqual(
+                    len(quick_facts_tables),
+                    1 if is_compiled_game else 0,
+                    f"{rel_path} unexpected quick-facts table count: {len(quick_facts_tables)}",
                 )
-                if labelledby:
-                    ref_ids = labelledby.split()
-                    resolved_parts = []
-                    for ref_id in ref_ids:
-                        self.assertIn(
-                            ref_id,
-                            info.ids,
-                            f"{rel_path} table aria-labelledby references missing id '{ref_id}'",
-                        )
-                        text = " ".join(info.ids[ref_id].split())
-                        if text:
-                            resolved_parts.append(text)
-                    self.assertTrue(
-                        resolved_parts,
-                        f"{rel_path} table aria-labelledby '{labelledby}' resolved to empty text",
-                    )
 
+                for tbl in info.tables:
+                    labelledby = tbl["aria-labelledby"].strip()
+                    self.assertTrue(
+                        labelledby or tbl["aria-label"].strip() or tbl["has_caption"],
+                        f"{rel_path} table must have an accessible name",
+                    )
+                    if labelledby:
+                        ref_ids = labelledby.split()
+                        resolved_parts = []
+                        for ref_id in ref_ids:
+                            self.assertIn(
+                                ref_id,
+                                info.ids,
+                                f"{rel_path} table aria-labelledby references missing id '{ref_id}'",
+                            )
+                            text = " ".join(info.ids[ref_id].split())
+                            if text:
+                                resolved_parts.append(text)
+                        self.assertTrue(
+                            resolved_parts,
+                            f"{rel_path} table aria-labelledby '{labelledby}' resolved to empty text",
+                        )
+
+                tbl = primary_tables[0]
                 self.assertEqual(
                     len(tbl["ths"]),
                     expected_ths,
@@ -349,6 +363,19 @@ class TestSemanticStructure(unittest.TestCase):
                         "col",
                         f"{rel_path} <th> '{th['text'].strip()}' missing scope='col'",
                     )
+
+                for qf_tbl in quick_facts_tables:
+                    self.assertEqual(
+                        len(qf_tbl["ths"]),
+                        5,
+                        f"{rel_path} quick-facts table expected 5 <th> elements, found {len(qf_tbl['ths'])}",
+                    )
+                    for th in qf_tbl["ths"]:
+                        self.assertEqual(
+                            th["scope"],
+                            "row",
+                            f"{rel_path} quick-facts <th> '{th['text'].strip()}' missing scope='row'",
+                        )
 
                 if rel_path in PRIMARY_TABLE_PAGES:
                     total_primary_ths += len(tbl["ths"])

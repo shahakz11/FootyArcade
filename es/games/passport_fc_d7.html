@@ -113,6 +113,9 @@
             "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -486,6 +489,37 @@
 <!-- GEO:ARTICLE_END -->
 
         <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Datos Clave de Pasaporte FC
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Cómo jugar a Pasaporte FC
@@ -760,7 +794,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Manchester United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 14, "sample_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra"], "valid_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra", "Eric Cantona", "Fabien Barthez", "Anthony Martial", "Leny Yoro", "Morgan Schneiderlin", "Louis Saha", "David Bellion", "Willy Kambwala", "Gabriel Obertan", "Mikaël Silvestre", "Laurent Blanc"], "valid_player_ids": [122153, 164770, 5285, "custom:player:eric-cantona-france-attack", 3289, 182877, 923831, 56818, 4015, 3115, 780630, 43261, 3393, 3113]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 7, "sample_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini"], "valid_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini", "Adnan Januzaj", "Largie Ramazani", "Ritchie De Laet", "Marnick Vermijl"], "valid_player_ids": [96341, 503883, 39679, 177847, 518644, 55687, 110798]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Chile", "pool_size": 2, "sample_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_player_ids": [40433, 189740]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Austria", "pool_size": 1, "sample_players": ["Marcel Sabitzer"], "valid_players": ["Marcel Sabitzer"], "valid_player_ids": [106987]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Manchester United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 14, "sample_players": ["Paul Pogba", "Eric Cantona", "Fabien Barthez"], "valid_players": ["Paul Pogba", "Eric Cantona", "Fabien Barthez", "Patrice Evra", "Raphaël Varane", "Anthony Martial", "Leny Yoro", "Morgan Schneiderlin", "Louis Saha", "David Bellion", "Willy Kambwala", "Gabriel Obertan", "Laurent Blanc", "Mikaël Silvestre"], "valid_player_ids": [122153, "custom:player:eric-cantona-france-attack", 3289, 5285, 164770, 182877, 923831, 56818, 4015, 3115, 780630, 43261, 3113, 3393]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 7, "sample_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini"], "valid_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini", "Adnan Januzaj", "Largie Ramazani", "Ritchie De Laet", "Marnick Vermijl"], "valid_player_ids": [96341, 503883, 39679, 177847, 518644, 55687, 110798]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Chile", "pool_size": 2, "sample_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_player_ids": [40433, 189740]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Austria", "pool_size": 1, "sample_players": ["Marcel Sabitzer"], "valid_players": ["Marcel Sabitzer"], "valid_player_ids": [106987]}]};
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
         const PUZZLE_NUMBER    = 90;
         const PUZZLE_ID        = 90;
