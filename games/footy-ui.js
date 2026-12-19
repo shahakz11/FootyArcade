@@ -8313,9 +8313,18 @@
     const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
     let rawParam = null;
     try {
-      const params = new URLSearchParams(window.location.search || '');
-      if (params.has('c')) rawParam = params.get('c');
+      const hash = (window.location.hash || '').replace(/^#/, '');
+      if (hash) {
+        const hashParams = new URLSearchParams(hash);
+        if (hashParams.has('c')) rawParam = hashParams.get('c');
+      }
     } catch (_) {}
+    if (rawParam === null) {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        if (params.has('c')) rawParam = params.get('c');
+      } catch (_) {}
+    }
 
     if (rawParam !== null) {
       const decoded = decodeChallengePayload(rawParam);
@@ -8497,11 +8506,13 @@
         if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
       }
       if (encodedChallenge) {
-        targetUrl.searchParams.set('c', encodedChallenge);
+        targetUrl.hash = `c=${encodedChallenge}`;
+      } else if (targetUrl.hash && /(?:^#|&)c=/.test(targetUrl.hash)) {
+        targetUrl.hash = '';
       }
       return targetUrl.toString();
     } catch (e) {
-      const clean = (base || 'https://playmaker.best/').split('?')[0];
+      const clean = (base || 'https://playmaker.best/').split('#')[0].split('?')[0];
       const resolvedGameId = resolveCampaignGameId(clean);
       const resolvedPuzzleNum = resolvePuzzleNum(clean);
       const finalBase =
@@ -8513,8 +8524,10 @@
         parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
         if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
       }
-      if (encodedChallenge) parts.push(`c=${encodeURIComponent(encodedChallenge)}`);
-      return parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+      const baseWithQuery = parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+      return encodedChallenge
+        ? `${baseWithQuery}#c=${encodeURIComponent(encodedChallenge)}`
+        : baseWithQuery;
     }
   }
 

@@ -397,9 +397,18 @@ export function initChallenge() {
   const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
   let rawParam = null;
   try {
-    const params = new URLSearchParams(window.location.search || '');
-    if (params.has('c')) rawParam = params.get('c');
+    const hash = (window.location.hash || '').replace(/^#/, '');
+    if (hash) {
+      const hashParams = new URLSearchParams(hash);
+      if (hashParams.has('c')) rawParam = hashParams.get('c');
+    }
   } catch (_) {}
+  if (rawParam === null) {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.has('c')) rawParam = params.get('c');
+    } catch (_) {}
+  }
 
   if (rawParam !== null) {
     const decoded = decodeChallengePayload(rawParam);

@@ -275,6 +275,103 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 f"Bulk training crawler must be disallowed on games: {bulk_agent}",
             )
 
+    def test_parameterized_challenge_and_utm_urls_are_disallowed(self):
+        """Verify ?c=, &c=, ?utm_source=, and &utm_source= variants are blocked for * and AI crawlers."""
+        crawlers = [
+            "*",
+            "GPTBot",
+            "OAI-SearchBot",
+            "ChatGPT-User",
+            "ClaudeBot",
+            "Claude-SearchBot",
+            "Claude-User",
+            "PerplexityBot",
+            "Perplexity-User",
+            "Applebot-Extended",
+            "Google-Extended",
+        ]
+        routes = [
+            "https://playmaker.best/",
+            "https://playmaker.best/es/",
+            "https://playmaker.best/games/top_transfers.html",
+            "https://playmaker.best/es/games/top_transfers.html",
+            "https://playmaker.best/games/transfer_destination.html",
+            "https://playmaker.best/es/games/transfer_destination.html",
+            "https://playmaker.best/leagues/",
+            "https://playmaker.best/leagues/premier-league/",
+            "https://playmaker.best/es/ligas/la-liga/",
+            "https://playmaker.best/guides/",
+            "https://playmaker.best/trivia/",
+            "https://playmaker.best/answers/",
+        ]
+        query_variants = [
+            "?c=eyJ2IjoxLCJzIjo4LCJtIjoxMCwibCI6MywibyI6InAifQ",
+            "?foo=1&c=eyJ2IjoxLCJzIjo4LCJtIjoxMCwibCI6MywibyI6InAifQ",
+            "?utm_source=whatsapp&utm_medium=social_share",
+            "?p=4&utm_source=share&utm_medium=social_share",
+        ]
+
+        for agent in crawlers:
+            for route in routes:
+                self.assertTrue(
+                    self.parser.can_fetch(route, user_agent=agent),
+                    f"Canonical route must remain allowed for {agent}: {route}",
+                )
+                for qs in query_variants:
+                    blocked_url = f"{route}{qs}"
+                    self.assertFalse(
+                        self.parser.can_fetch(blocked_url, user_agent=agent),
+                        f"Parameterized URL must be disallowed for {agent}: {blocked_url}",
+                    )
+
+    def test_non_blocking_google_fonts_across_canonical_pages_and_templates(self):
+        """Verify zero synchronous fonts.googleapis.com stylesheet tags remain outside <noscript>."""
+        tree = ET.parse(self.sitemap_xml_path)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [el.text.strip() for el in tree.findall(".//sm:url/sm:loc", ns) if el.text]
+        self.assertGreaterEqual(len(locs), 62, "Expected at least 62 canonical URLs in sitemap.xml")
+
+        files_to_audit = []
+        for loc in locs:
+            rel = loc.replace("https://playmaker.best/", "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            files_to_audit.append(os.path.join(self.root_dir, rel))
+
+        template_files = sorted(
+            glob.glob(os.path.join(self.root_dir, "templates", "*_template.html"))
+        )
+        self.assertEqual(len(template_files), 12, "Expected 12 game templates")
+        files_to_audit.extend(template_files)
+
+        noscript_re = re.compile(r"<noscript\b[^>]*>.*?</noscript>", re.IGNORECASE | re.DOTALL)
+        link_re = re.compile(r"<link\b[^>]*>", re.IGNORECASE | re.DOTALL)
+
+        violations = []
+        for fpath in files_to_audit:
+            rel_path = os.path.relpath(fpath, self.root_dir)
+            with open(fpath, "r", encoding="utf-8") as fh:
+                html_text = fh.read()
+            without_noscript = noscript_re.sub("", html_text)
+            for tag in link_re.findall(without_noscript):
+                if "fonts.googleapis.com" not in tag:
+                    continue
+                if re.search(r'rel=["\']stylesheet["\']', tag, re.IGNORECASE):
+                    has_print_media = bool(re.search(r'media=["\']print["\']', tag, re.IGNORECASE))
+                    has_onload = bool(
+                        re.search(r"onload=[\"'][^\"']*this\.media=", tag, re.IGNORECASE)
+                    )
+                    if not (has_print_media and has_onload):
+                        violations.append(
+                            f"{rel_path}: synchronous Google Fonts link: {tag.strip()}"
+                        )
+
+        self.assertEqual(
+            violations,
+            [],
+            "Found render-blocking Google Fonts stylesheets:\n" + "\n".join(violations),
+        )
+
     def test_firebase_json_hardening(self):
         """Verify firebase.json deploys from dist/ with minimal safety ignores, sets archive X-Robots-Tag, and defines required redirects."""
         from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
@@ -692,11 +789,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             with open(fpath, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            noscript_match = re.search(
+            noscript_blocks = re.findall(
                 r"<noscript>([\s\S]*?)</noscript>", content, flags=re.IGNORECASE
             )
-            self.assertIsNotNone(noscript_match, f"{rel_path} missing <noscript> block")
-            noscript_html = noscript_match.group(1)
+            self.assertTrue(noscript_blocks, f"{rel_path} missing <noscript> block")
+            noscript_html = "\n".join(noscript_blocks)
 
             table_match = re.search(
                 r'<table\s+aria-labelledby="game-modes-overview-heading"[\s\S]*?</table>',
