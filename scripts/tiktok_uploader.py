@@ -21,6 +21,11 @@ import urllib.parse
 import urllib.error
 
 try:
+    from scripts.social_config import build_utm_url, rewrite_utm_params
+except ImportError:
+    from social_config import build_utm_url, rewrite_utm_params
+
+try:
     from scripts.social_uploader_utils import (
         load_json_config,
         load_json_file,
@@ -620,6 +625,9 @@ def clean_tiktok_caption(caption: str) -> str:
     text = "\n".join(line.strip() for line in text.split("\n"))
     text = re.sub(r"\n{3,}", "\n\n", text)
 
+    # Rewrite any Playmaker UTM URLs for TikTok attribution
+    text = rewrite_utm_params(text, source="tiktok", medium="video")
+
     # Ensure TikTok specific discovery tags
     if "#fyp" not in text:
         text = text.strip() + " #fyp #footballtiktok #foryou"
@@ -641,8 +649,14 @@ def build_tiktok_caption(
         return clean_tiktok_caption(raw_cap)
     except Exception:
         # Fallback if instagram uploader is not imported
+        play_url = build_utm_url(
+            source="tiktok",
+            medium="video",
+            campaign=f"{game_id}_daily",
+            game_id=game_id,
+        )
         return clean_tiktok_caption(
-            f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ #football #soccer #trivia #playmaker"
+            f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ Play at {play_url} #football #soccer #trivia #playmaker"
         )
 
 

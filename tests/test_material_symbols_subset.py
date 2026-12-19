@@ -30,6 +30,7 @@ STATIC_HTML_FILES = [
     "es/index.html",
     "404.html",
     "marketing.html",
+    "es/marketing.html",
     "privacy.html",
     "terms.html",
 ]
@@ -258,7 +259,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         self.assertEqual(missing, set(), f"Scanner missed expected icons: {missing}")
 
     def test_all_static_pages_templates_and_compiled_games_are_subsetted(self):
-        """Verify all 6 static pages, 10 templates, and all compiled EN/ES game pages."""
+        """Verify all 7 static pages, 12 templates, and all compiled EN/ES game pages."""
         required_icons = collect_referenced_icons(ROOT_DIR)
 
         static_paths = [os.path.join(ROOT_DIR, rel) for rel in STATIC_HTML_FILES]
@@ -266,7 +267,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         en_game_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
         es_game_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
 
-        self.assertEqual(len(static_paths), 6, "Expected 6 static root HTML files")
+        self.assertEqual(len(static_paths), 7, "Expected 7 static HTML files")
         self.assertEqual(len(template_paths), 12, "Expected 12 game templates")
         self.assertGreaterEqual(len(en_game_paths), 61, "Expected compiled EN game HTML files")
         self.assertGreaterEqual(len(es_game_paths), 61, "Expected compiled ES game HTML files")

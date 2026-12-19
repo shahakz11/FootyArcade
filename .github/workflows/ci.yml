@@ -77,6 +77,7 @@ jobs:
             tests/test_semantic_structure.py \
             tests/test_shared_text_normalizer.py \
             tests/test_sharded_catalogs_and_assets.py \
+            tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
             tests/test_text_spacing.py \
             tests/test_this_and_that_dataset.py \

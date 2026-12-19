@@ -19,6 +19,11 @@ import argparse
 import subprocess
 
 try:
+    from scripts.social_config import build_utm_url, get_active_mode_count
+except ImportError:
+    from social_config import build_utm_url, get_active_mode_count
+
+try:
     from scripts.social_uploader_utils import (
         PLAYMAKER_TZ as PLAYMAKER_TZ,
         load_json_config,
@@ -136,10 +141,18 @@ def build_instagram_caption(
         "linem_up": "👇 IF YOU DISAGREE WITH ANY OF MARCO'S PICKS, DROP A COMMENT BELOW!",
     }.get(game_id, "👇 DROP YOUR ANSWER IN THE COMMENTS BEFORE IT LOOPS!")
 
+    mode_count = get_active_mode_count()
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign=f"{game_id}_daily",
+        game_id=game_id,
+    )
+
     caption = (
         f"{hook_line}\n\n"
         f"{comment_cta}\n\n"
-        f"🎮 Full answer & 6 free daily games live at: playmaker.best (link in bio!)\n\n"
+        f"🎮 Full answer & {mode_count} free daily games live at: {play_url} (link in bio!)\n\n"
         f"{matchday_tags_str}#reels #football #soccer #footballquiz #soccerquiz #premierleague #realmadrid "
         f"#championsleague #footballtrivia #playmaker #ballknowledge"
     )
