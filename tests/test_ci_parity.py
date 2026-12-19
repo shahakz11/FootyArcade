@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import shlex
 import subprocess
 import sys
 import unittest
@@ -19,6 +20,8 @@ CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
+REQUIREMENTS_IN_PATH = REPO_ROOT / "requirements.in"
+REQUIREMENTS_TXT_PATH = REPO_ROOT / "requirements.txt"
 
 # Minimum major versions that target Node.js 24 (rejecting deprecated Node.js 20 pins).
 MIN_NODE24_ACTION_MAJORS: dict[str, int] = {
@@ -292,6 +295,161 @@ class TestCiParity(unittest.TestCase):
                 1,
                 f"Action {action_path!r} has mismatched pins across workflows: {pin_map}",
             )
+
+    def test_ci_workflow_python_jobs_use_python_version_file(self):
+        ci_lines = CI_WORKFLOW_PATH.read_text(encoding="utf-8").splitlines()
+        setup_python_indices = [
+            idx
+            for idx, line in enumerate(ci_lines)
+            if re.search(r"uses:\s*['\"]?actions/setup-python@", line)
+        ]
+        self.assertGreaterEqual(
+            len(setup_python_indices),
+            4,
+            "Expected at least 4 actions/setup-python steps in .github/workflows/ci.yml",
+        )
+
+        # Ensure no step in ci.yml hardcodes python-version:
+        for line_no, line in enumerate(ci_lines, start=1):
+            self.assertIsNone(
+                re.match(r"^\s*python-version\s*:", line),
+                f".github/workflows/ci.yml:{line_no} must use python-version-file: '.python-version', "
+                f"not hardcoded python-version",
+            )
+
+        for start_idx in setup_python_indices:
+            step_indent = len(ci_lines[start_idx]) - len(ci_lines[start_idx].lstrip())
+            block_lines = [ci_lines[start_idx]]
+            for next_line in ci_lines[start_idx + 1 :]:
+                stripped = next_line.lstrip()
+                if stripped and not stripped.startswith("#"):
+                    indent = len(next_line) - len(stripped)
+                    if indent < step_indent or (
+                        indent == step_indent and stripped.startswith("- ")
+                    ):
+                        break
+                block_lines.append(next_line)
+            block_text = "\n".join(block_lines)
+            self.assertRegex(
+                block_text,
+                r"python-version-file:\s*['\"]?\.python-version['\"]?",
+                f"actions/setup-python at .github/workflows/ci.yml:{start_idx + 1} "
+                f"must specify python-version-file: '.python-version'",
+            )
+
+    def test_ci_workflow_pip_installs_are_pinned_to_requirements_txt(self):
+        def normalize_pkg(name: str) -> str:
+            return re.sub(r"[-_.]+", "-", name).lower()
+
+        req_in_pkgs = {
+            normalize_pkg(line.split("#", 1)[0].strip().split("[", 1)[0])
+            for line in REQUIREMENTS_IN_PATH.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        for required_direct in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+            self.assertIn(
+                required_direct,
+                req_in_pkgs,
+                f"requirements.in must list direct dependency {required_direct!r}",
+            )
+
+        pinned_pkgs: set[str] = set()
+        for line in REQUIREMENTS_TXT_PATH.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^([A-Za-z0-9_.-]+)==", line.strip())
+            if match:
+                pinned_pkgs.add(normalize_pkg(match.group(1)))
+
+        for required_pinned in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+            self.assertIn(
+                required_pinned,
+                pinned_pkgs,
+                f"requirements.txt must pin {required_pinned!r}",
+            )
+
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        pip_cmd_re = re.compile(r"(?:^|[;&|]\s*)(?:python3?\s+-m\s+)?pip\s+install\s+(.+)$")
+        pip_commands: list[tuple[int, str]] = []
+        for line_no, raw_line in enumerate(ci_text.splitlines(), start=1):
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            match = pip_cmd_re.search(stripped)
+            if match:
+                pip_commands.append((line_no, match.group(1)))
+
+        self.assertGreater(
+            len(pip_commands),
+            0,
+            "Expected at least one pip install command in .github/workflows/ci.yml",
+        )
+
+        value_flags = {"-r", "--requirement", "-c", "--constraint"}
+        for line_no, args_str in pip_commands:
+            tokens = shlex.split(args_str)
+            req_files: list[str] = []
+            constraint_files: list[str] = []
+            positional: list[str] = []
+            is_upgrade = False
+
+            idx = 0
+            while idx < len(tokens):
+                tok = tokens[idx]
+                if tok in value_flags and idx + 1 < len(tokens):
+                    target = tokens[idx + 1]
+                    if tok in {"-r", "--requirement"}:
+                        req_files.append(target)
+                    else:
+                        constraint_files.append(target)
+                    idx += 2
+                    continue
+                if tok in {"-U", "--upgrade"}:
+                    is_upgrade = True
+                    idx += 1
+                    continue
+                if tok.startswith("-"):
+                    idx += 1
+                    continue
+                positional.append(tok)
+                idx += 1
+
+            # Allow `pip install --upgrade pip`
+            if is_upgrade and positional == ["pip"] and not req_files and not constraint_files:
+                continue
+
+            # Allow `pip install -r requirements.txt` with no extra unpinned packages
+            if req_files == ["requirements.txt"] and not positional:
+                continue
+
+            # Allow `pip install ... -c requirements.txt <pkgs...>` when every pkg is pinned
+            if constraint_files == ["requirements.txt"] and positional:
+                for pkg in positional:
+                    base_pkg = pkg.split("[", 1)[0]
+                    self.assertIn(
+                        normalize_pkg(base_pkg),
+                        pinned_pkgs,
+                        f".github/workflows/ci.yml:{line_no} installs {pkg!r} with -c requirements.txt, "
+                        f"but it is not pinned in requirements.txt",
+                    )
+                continue
+
+            self.fail(
+                f".github/workflows/ci.yml:{line_no} has an unpinned pip install command: "
+                f"`pip install {args_str}`"
+            )
+
+        # Verify playwright-e2e-tests derives its Chromium cache key from requirements.txt
+        playwright_job_start = ci_text.index("  playwright-e2e-tests:")
+        playwright_job_block = ci_text[playwright_job_start:]
+        self.assertIn(
+            "grep -iE '^playwright==' requirements.txt",
+            playwright_job_block,
+            "playwright-e2e-tests must extract the pinned playwright version from requirements.txt",
+        )
+        self.assertIn(
+            "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            playwright_job_block,
+            "playwright-e2e-tests must key its Playwright Chromium cache on requirements.txt",
+        )
 
 
 if __name__ == "__main__":
