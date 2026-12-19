@@ -402,7 +402,7 @@ def calculate_puzzle_num(
     from scripts.schedule_resolver import resolve_puzzle_ids
 
     if base_date is None:
-        base_dt = datetime.today().date()
+        base_dt = datetime.now(UTC).date()
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
@@ -5916,6 +5916,32 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     return errors
 
 
+def recompile_fixed_games(games, puzzles_verified, offset, compile_fn=None):
+    """Recompile live/archive HTML only for today (offset=0) or in-window past archive offsets."""
+    if offset > 0:
+        print(
+            f"\n⏭️ Skipping HTML recompilation for forward offset +{offset} "
+            "(database fixes saved without overwriting live or archive HTML)."
+        )
+        return []
+
+    archive_day_offset = abs(offset)
+    compiler = compile_fn if compile_fn is not None else compile_game
+    recompiled = []
+
+    print(
+        f"\n🔄 Recompiling game HTML files with fresh entities (day_offset={archive_day_offset})..."
+    )
+    for g in games:
+        gid = g["id"]
+        p_num = puzzles_verified.get(gid)
+        max_back_days = int(g.get("maxBackDays", 7))
+        if isinstance(p_num, int) and p_num > 0 and archive_day_offset <= max_back_days:
+            compiler(g, p_num, day_offset=archive_day_offset)
+            recompiled.append((gid, p_num, archive_day_offset))
+    return recompiled
+
+
 def main():
     start_time = time.time()
     parser = argparse.ArgumentParser(
@@ -6054,7 +6080,7 @@ def main():
             print(f"ERROR: Game ID '{args.game}' not found in {GAMES_JSON}")
             sys.exit(1)
 
-    target_dt = datetime.today() + timedelta(days=primary_offset)
+    target_dt = datetime.now(UTC) + timedelta(days=primary_offset)
     target_date_str = target_dt.strftime("%Y-%m-%d")
 
     verifier = PuzzleVerifier(
@@ -6212,12 +6238,7 @@ def main():
 
     # Recompile if fixes applied
     if fixes_count > 0 and not args.dry_run:
-        print("\n🔄 Recompiling game HTML files with fresh entities...")
-        for g in games:
-            gid = g["id"]
-            p_num = puzzles_verified.get(gid)
-            if p_num:
-                compile_game(g, p_num, day_offset=args.offset)
+        recompile_fixed_games(games, puzzles_verified, primary_offset)
 
     exec_time = time.time() - start_time
     error_count = sum(1 for i in verifier.issues if i["severity"] == "ERROR")
@@ -6258,7 +6279,7 @@ def main():
         os.makedirs("reports", exist_ok=True)
         report_path = os.path.join("reports", f"audit_{target_date_str}.json")
         report_data = {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "targetDate": target_date_str,
             "offset": args.offset,
             "allDays": args.all_days,
