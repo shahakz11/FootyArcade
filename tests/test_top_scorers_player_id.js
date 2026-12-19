@@ -241,6 +241,10 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
   vm.runInContext(footyI18nCode, sandbox);
   sandbox.FootyI18n = sandbox.window.FootyI18n;
   vm.runInContext(footyUiCode, sandbox);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-permalink.js'), 'utf8'),
+    sandbox
+  );
   sandbox.FootyUI = sandbox.window.FootyUI;
   vm.runInContext(footyTop10EngineCode, sandbox);
   sandbox.FootyTop10 = sandbox.window.FootyTop10;

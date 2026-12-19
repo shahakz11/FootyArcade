@@ -725,15 +725,22 @@ export function initDelegatedAnalyticsTracking() {
     if (!anchor) return;
     const href = anchor.getAttribute?.('href') || anchor.href || '';
     const archiveMatch = String(href).match(
-      /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
+      /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
     );
     if (!archiveMatch) return;
 
-    trackEvent('archive_replay_click', {
+    const routeType = archiveMatch[2].toLowerCase();
+    const routeNum = parseInt(archiveMatch[3], 10);
+    const payload = {
       game_id: archiveMatch[1],
-      days_ago: parseInt(archiveMatch[2], 10),
       extraDetails: 'surface: answers_hub',
-    });
+    };
+    if (routeType === 'd') {
+      payload.days_ago = routeNum;
+    } else {
+      payload.puzzle_num = routeNum;
+    }
+    trackEvent('archive_replay_click', payload);
   });
 }
 
