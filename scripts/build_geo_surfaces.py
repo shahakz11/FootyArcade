@@ -17,43 +17,26 @@ import html as html_lib
 import json
 import os
 import re
+import sys
 
-SITE_URL = "https://playmaker.best"
-LOGO_URL = f"{SITE_URL}/assets/logo.png"
-SOCIAL_SHARE_URL = f"{SITE_URL}/assets/social_share.png"
-SOCIAL_SAME_AS = [
-    "https://www.instagram.com/playmaker.best1",
-    "https://www.tiktok.com/@playmaker.best",
-    "https://www.youtube.com/@best.playmaker",
-    "https://github.com/shahakz11/FootyArcade",
-]
-ORG_ID = f"{SITE_URL}/#organization"
-ORG_CONTACT_POINT = {
-    "@type": "ContactPoint",
-    "contactType": "customer support",
-    "url": f"{SITE_URL}/contact.html",
-    "availableLanguage": ["English", "Spanish"],
-}
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
 
-
-def build_org_description(games, lang="en"):
-    live_games = get_live_games(games)
-    mode_count = len(live_games)
-    if lang == "es":
-        freshness_es = (
-            live_games[0].get("freshnessDate_es", "junio de 2026")
-            if live_games
-            else "junio de 2026"
-        )
-        return (
-            f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
-            f"en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a {freshness_es}."
-        )
-    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    return (
-        f"Independent free daily football trivia arcade with {mode_count} browser game modes "
-        f"in English and Spanish, grounded in verified Transfermarkt records updated to {freshness_en}."
-    )
+from scripts.jsonld_graph import (
+    DATE_PUBLISHED,
+    LOGO_URL,
+    ORG_ID,
+    SITE_URL,
+    SOCIAL_SHARE_URL,
+    WEBSITE_ID,
+    build_breadcrumb_node,
+    build_org_description,
+    build_organization_node,
+    build_website_node,
+    get_stable_file_lastmod,
+    resolve_date_modified,
+)
 
 
 EN_VAR_TEXT = (
@@ -367,9 +350,11 @@ def write_llms_txt(games, root_dir):
     return out_path
 
 
-def build_game_jsonld(game_cfg, lang="en"):
+def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None):
     gid = game_cfg["id"]
     is_es = lang == "es"
+    resolved_date_modified = resolve_date_modified(date_modified)
+    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
 
     if is_es:
         hub_url = f"{SITE_URL}/es/"
@@ -399,6 +384,8 @@ def build_game_jsonld(game_cfg, lang="en"):
     return {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang="es" if is_es else "en"),
+            build_website_node(lang="es" if is_es else "en"),
             {
                 "@type": "VideoGame",
                 "name": video_game_name,
@@ -406,18 +393,16 @@ def build_game_jsonld(game_cfg, lang="en"):
                 "inLanguage": "es" if is_es else "en",
                 "url": game_url,
                 "image": SOCIAL_SHARE_URL,
+                "datePublished": date_published,
+                "dateModified": resolved_date_modified,
                 "genre": genre,
                 "gamePlatform": "Web",
                 "operatingSystem": "Web",
                 "playMode": "SinglePlayer",
                 "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
-                "author": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "url": hub_url,
-                    "logo": LOGO_URL,
-                },
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
                 "publisher": {"@id": ORG_ID},
                 "offers": {
                     "@type": "Offer",
@@ -425,23 +410,7 @@ def build_game_jsonld(game_cfg, lang="en"):
                     "priceCurrency": "USD",
                 },
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": home_label,
-                        "item": hub_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": game_name,
-                        "item": game_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node([(home_label, hub_url), (game_name, game_url)]),
             {
                 "@type": "HowTo",
                 "name": howto_name,
@@ -730,9 +699,10 @@ def inject_game_geo_blocks(html_content, game_cfg, lang="en", seo_metadata=None)
     return updated
 
 
-def build_homepage_jsonld(games, lang="en"):
+def build_homepage_jsonld(games, lang="en", date_modified=None):
     live_games = get_live_games(games)
     is_es = lang == "es"
+    resolved_date_modified = resolve_date_modified(date_modified)
 
     if is_es:
         hub_url = f"{SITE_URL}/es/"
@@ -770,33 +740,15 @@ def build_homepage_jsonld(games, lang="en"):
     return {
         "@context": "https://schema.org",
         "@graph": [
-            {
-                "@type": "Organization",
-                "@id": ORG_ID,
-                "name": "Playmaker",
-                "url": f"{SITE_URL}/",
-                "description": build_org_description(games, lang="es" if is_es else "en"),
-                "logo": {
-                    "@type": "ImageObject",
-                    "url": LOGO_URL,
-                    "width": 512,
-                    "height": 512,
-                },
-                "contactPoint": ORG_CONTACT_POINT,
-                "sameAs": SOCIAL_SAME_AS,
-            },
-            {
-                "@type": "WebSite",
-                "name": website_name,
-                "url": hub_url,
-                "description": website_desc,
-                "inLanguage": "es" if is_es else "en",
-                "publisher": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "logo": LOGO_URL,
-                },
-            },
+            build_organization_node(games=games, lang="es" if is_es else "en"),
+            build_website_node(
+                lang="es" if is_es else "en",
+                name=website_name,
+                description=website_desc,
+                url=hub_url,
+                date_published=DATE_PUBLISHED,
+                date_modified=resolved_date_modified,
+            ),
             {
                 "@type": "WebApplication",
                 "name": "Playmaker",
@@ -835,8 +787,12 @@ def build_homepage_jsonld(games, lang="en"):
     }
 
 
-def render_homepage_jsonld_script(games, lang="en", indent="    "):
-    payload = json.dumps(build_homepage_jsonld(games, lang=lang), indent=2, ensure_ascii=False)
+def render_homepage_jsonld_script(games, lang="en", indent="    ", date_modified=None):
+    payload = json.dumps(
+        build_homepage_jsonld(games, lang=lang, date_modified=date_modified),
+        indent=2,
+        ensure_ascii=False,
+    )
     indented_payload = _indent_block(payload, indent)
     return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
 
@@ -970,6 +926,7 @@ FOOTER_HUB_LINKS = {
         ("/guides/", "All Guides"),
         ("/guides/football-wordle-games/", "Football Wordle Guide"),
         ("/guides/how-to-play/", "How to Play"),
+        ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
         ("/trivia/", "Football Trivia Bank"),
         ("/answers/", "Yesterday's Answers"),
     ],
@@ -984,6 +941,7 @@ FOOTER_HUB_LINKS = {
         ("/es/guias/", "Todas las Guías"),
         ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
         ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
         ("/es/trivia/", "Preguntas de Trivia"),
         ("/es/respuestas/", "Respuestas de Ayer"),
     ],
@@ -1066,7 +1024,7 @@ def _sync_mode_count_copy(content, mode_count, lang="en"):
     return content
 
 
-def sync_homepage(games, file_path, lang="en"):
+def sync_homepage(games, file_path, lang="en", build_date=None):
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
@@ -1077,7 +1035,9 @@ def sync_homepage(games, file_path, lang="en"):
         (
             "<!-- GEO:HOME_JSONLD_START -->",
             "<!-- GEO:HOME_JSONLD_END -->",
-            render_homepage_jsonld_script(games, lang=lang, indent="    "),
+            render_homepage_jsonld_script(
+                games, lang=lang, indent="    ", date_modified=build_date
+            ),
         ),
         (
             "<!-- GEO:HOME_NOSCRIPT_START -->",
@@ -1239,9 +1199,11 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
     return updated
 
 
-def _sync_org_description_in_jsonld(content, games, lang="en"):
-    """Updates Organization.description inside JSON-LD script blocks to match games.json."""
+def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=None):
+    """Updates Organization.description, canonical #website node, and page dates inside JSON-LD script blocks."""
     target_desc = build_org_description(games, lang=lang)
+    website_node = build_website_node(lang=lang)
+    page_types = {"AboutPage", "ContactPage", "WebPage"}
 
     def _replace_ld(match):
         prefix, raw_json, suffix = match.group(1), match.group(2), match.group(3)
@@ -1251,12 +1213,41 @@ def _sync_org_description_in_jsonld(content, games, lang="en"):
             return match.group(0)
 
         changed = False
-        nodes = data.get("@graph", [data]) if isinstance(data, dict) else []
-        for node in nodes:
-            if isinstance(node, dict) and node.get("@type") == "Organization":
+        has_graph = isinstance(data, dict) and isinstance(data.get("@graph"), list)
+        nodes = data["@graph"] if has_graph else ([data] if isinstance(data, dict) else [])
+
+        has_top_website = False
+        org_idx = -1
+        for idx, node in enumerate(nodes):
+            if not isinstance(node, dict):
+                continue
+            ntype = node.get("@type")
+            if ntype == "Organization":
+                org_idx = idx
                 if node.get("description") != target_desc:
                     node["description"] = target_desc
                     changed = True
+            elif ntype == "WebSite":
+                has_top_website = True
+                if node != website_node:
+                    nodes[idx] = website_node
+                    changed = True
+            elif ntype in page_types:
+                if date_modified:
+                    if node.get("datePublished") != DATE_PUBLISHED:
+                        node["datePublished"] = DATE_PUBLISHED
+                        changed = True
+                    if node.get("dateModified") != date_modified:
+                        node["dateModified"] = date_modified
+                        changed = True
+                if node.get("isPartOf") != {"@id": WEBSITE_ID}:
+                    node["isPartOf"] = {"@id": WEBSITE_ID}
+                    changed = True
+
+        if has_graph and not has_top_website:
+            insert_at = org_idx + 1 if org_idx >= 0 else 0
+            nodes.insert(insert_at, website_node)
+            changed = True
 
         if not changed:
             return match.group(0)
@@ -1279,15 +1270,21 @@ def _sync_org_description_in_jsonld(content, games, lang="en"):
     )
 
 
-def sync_legal_footer(games, file_path, lang="en"):
-    """Updates the marked footer mode/hub/guide links and Organization.description JSON-LD in an EN or ES trust page."""
+def sync_legal_footer(games, file_path, lang="en", root_dir=None):
+    """Updates the marked footer mode/hub/guide links and canonical JSON-LD in an EN or ES trust page."""
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
+
+    base_dir = root_dir or _ROOT_DIR
+    rel_path = os.path.relpath(file_path, base_dir).replace(os.sep, "/")
+    resolved_lastmod = get_stable_file_lastmod(rel_path, root_dir=base_dir)
 
     mode_count = len(get_live_games(games))
     if os.path.basename(file_path) == "about.html":
         content = _sync_mode_count_copy(content, mode_count, lang=lang)
-    content = _sync_org_description_in_jsonld(content, games, lang=lang)
+    content = _sync_org_description_in_jsonld(
+        content, games, lang=lang, date_modified=resolved_lastmod
+    )
 
     footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
     content, matched = _replace_between_markers(
@@ -1306,16 +1303,20 @@ def sync_legal_footer(games, file_path, lang="en"):
     return file_path
 
 
-def generate_all_geo_surfaces(games, root_dir):
-    """Regenerates llms.txt, index.html, es/index.html, and all 8 EN/ES trust page footers deterministically from games.json."""
+def generate_all_geo_surfaces(games, root_dir, build_date=None):
+    """Regenerates llms.txt, index.html, es/index.html, and all 10 EN/ES trust page footers deterministically from games.json."""
     llms_path = write_llms_txt(games, root_dir)
-    en_home = sync_homepage(games, os.path.join(root_dir, "index.html"), lang="en")
-    es_home = sync_homepage(games, os.path.join(root_dir, "es", "index.html"), lang="es")
+    en_home = sync_homepage(
+        games, os.path.join(root_dir, "index.html"), lang="en", build_date=build_date
+    )
+    es_home = sync_homepage(
+        games, os.path.join(root_dir, "es", "index.html"), lang="es", build_date=build_date
+    )
     outputs = {"llms": llms_path, "en_home": en_home, "es_home": es_home}
     for rel_path, lang in TRUST_FOOTER_PAGES:
         trust_path = os.path.join(root_dir, *rel_path.split("/"))
         if os.path.exists(trust_path):
-            outputs[rel_path] = sync_legal_footer(games, trust_path, lang=lang)
+            outputs[rel_path] = sync_legal_footer(games, trust_path, lang=lang, root_dir=root_dir)
     return outputs
 
 
