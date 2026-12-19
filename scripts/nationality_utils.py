@@ -22,8 +22,11 @@ import re
 import unicodedata
 
 TAXONOMY_RELATIVE_PATH = os.path.join("data", "nationality_taxonomy.json")
+_DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+_DEFAULT_TAXONOMY_PATH = os.path.abspath(os.path.join(_DEFAULT_ROOT_DIR, TAXONOMY_RELATIVE_PATH))
 
 _CACHE = {}
+_DEFAULT_INDEX = None
 
 
 def _normalize_key(text):
@@ -87,15 +90,29 @@ def _iso_alpha2_to_flag(iso_code):
 
 def get_taxonomy_path(root_dir=None):
     if not root_dir:
-        cur_dir = os.path.dirname(os.path.abspath(__file__))
-        root_dir = os.path.abspath(os.path.join(cur_dir, ".."))
+        return _DEFAULT_TAXONOMY_PATH
     return os.path.join(root_dir, TAXONOMY_RELATIVE_PATH)
 
 
 def _build_index(root_dir=None):
-    path = os.path.abspath(get_taxonomy_path(root_dir))
-    if path in _CACHE:
-        return _CACHE[path]
+    global _DEFAULT_INDEX
+    if root_dir is None:
+        if _DEFAULT_INDEX is not None:
+            return _DEFAULT_INDEX
+        path = _DEFAULT_TAXONOMY_PATH
+        st = os.stat(path)
+        cache_key = (st.st_mtime_ns, st.st_size)
+        cached = _CACHE.get(path)
+        if cached is not None and cached[0] == cache_key:
+            _DEFAULT_INDEX = cached[1]
+            return _DEFAULT_INDEX
+    else:
+        path = os.path.abspath(get_taxonomy_path(root_dir))
+        st = os.stat(path)
+        cache_key = (st.st_mtime_ns, st.st_size)
+        cached = _CACHE.get(path)
+        if cached is not None and cached[0] == cache_key:
+            return cached[1]
 
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -152,7 +169,9 @@ def _build_index(root_dir=None):
         "demonym_to_canonical": demonym_to_canonical,
         "canonical_set": canonical_set,
     }
-    _CACHE[path] = index
+    _CACHE[path] = (cache_key, index)
+    if root_dir is None:
+        _DEFAULT_INDEX = index
     return index
 
 
@@ -161,20 +180,31 @@ def load_nationality_taxonomy(root_dir=None):
     return _build_index(root_dir)["raw"]
 
 
+_EMPTY_SENTINELS = frozenset(("nan", "none", "unknown", "n/a"))
+
+
 def normalize_nationality(raw_value, root_dir=None):
     """
     Normalizes a raw nationality/citizenship string to its canonical English name.
     Splits dual-citizenship strings on double spaces or slashes before lookup.
     Returns "" for empty/None/NaN-like inputs, or the cleaned input if unmapped.
     """
-    if raw_value is None or not isinstance(raw_value, str):
+    if not isinstance(raw_value, str):
         return ""
+    idx = (
+        _DEFAULT_INDEX
+        if root_dir is None and _DEFAULT_INDEX is not None
+        else _build_index(root_dir)
+    )
+    canonical_set = idx["canonical_set"]
+    if raw_value in canonical_set:
+        return raw_value
+
     primary = _split_dual_citizenship(raw_value)
-    if not primary or primary.lower() in ("nan", "none", "unknown", "n/a"):
+    if not primary or primary.lower() in _EMPTY_SENTINELS:
         return ""
 
-    idx = _build_index(root_dir)
-    if primary in idx["canonical_set"]:
+    if primary in canonical_set:
         return primary
 
     key = _normalize_key(primary)

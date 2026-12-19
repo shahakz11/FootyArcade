@@ -44,6 +44,7 @@ jobs:
             tests/test_canonical_entity_ids.py \
             tests/test_ci_state_sync.py \
             tests/test_contrast_accessibility.py \
+            tests/test_fetch_daily_csv_cache.py \
             tests/test_firebase_security_headers.py \
             tests/test_focus_indicator_accessibility.py \
             tests/test_google_apps_script_feedback.py \
@@ -65,6 +66,7 @@ jobs:
             tests/test_passport_fc_pool_visibility.py \
             tests/test_pipeline_expansion_and_copy.py \
             tests/test_played_with_dataset.py \
+            tests/test_player_catalog_cache.py \
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_reduced_motion.py \

@@ -623,6 +623,107 @@ jobs:
             "playwright-e2e-tests must key its Playwright Chromium cache on requirements.txt",
         )
 
+    def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):
+        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions must stay minimal (contents: read only)
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("id-token: write", top_level_block)
+        self.assertNotIn("attestations: write", top_level_block)
+
+        # Split out compile_and_stage and deploy job blocks
+        compile_start = workflow_text.index("  compile_and_stage:")
+        compile_end = workflow_text.index("  verify_daily_puzzles:", compile_start)
+        compile_block = workflow_text[compile_start:compile_end]
+
+        deploy_start = workflow_text.index("  deploy:")
+        deploy_end = workflow_text.index("  proactive_ai_fact_check:", deploy_start)
+        deploy_block = workflow_text[deploy_start:deploy_end]
+
+        other_workflow_text = workflow_text[:compile_start] + workflow_text[compile_end:]
+        self.assertNotIn(
+            "id-token: write",
+            other_workflow_text,
+            "id-token: write must be scoped exclusively to compile_and_stage",
+        )
+        self.assertNotIn(
+            "attestations: write",
+            other_workflow_text,
+            "attestations: write must be scoped exclusively to compile_and_stage",
+        )
+
+        # compile_and_stage: scoped permissions, SHA-256 output, and provenance attestation
+        self.assertRegex(
+            compile_block,
+            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+id-token:\s*write\s*\n\s+attestations:\s*write",
+        )
+        self.assertIn("outputs:", compile_block)
+        self.assertRegex(
+            compile_block,
+            r"compiled_site_sha256:\s*\$\{\{\s*steps\.package_site\.outputs\.sha256\s*\}\}",
+        )
+        self.assertIn("sha256sum /tmp/compiled-site.tar.gz", compile_block)
+        self.assertIn("$GITHUB_OUTPUT", compile_block)
+
+        attest_match = re.search(
+            r"if:\s*github\.event_name\s*!=\s*'pull_request'\s*\n"
+            r"\s+uses:\s*actions/attest-build-provenance@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
+            r"\s+with:\s*\n"
+            r"\s+subject-path:\s*/tmp/compiled-site\.tar\.gz",
+            compile_block,
+        )
+        self.assertIsNotNone(
+            attest_match,
+            "compile_and_stage must attest /tmp/compiled-site.tar.gz with pinned "
+            "actions/attest-build-provenance guarded for non-PR events",
+        )
+
+        # deploy: fail-fast SHA-256 verification before tar extraction
+        self.assertIn(
+            "EXPECTED_SHA256: ${{ needs.compile_and_stage.outputs.compiled_site_sha256 }}",
+            deploy_block,
+        )
+        self.assertIn('if [ -z "$EXPECTED_SHA256" ]', deploy_block)
+
+        sha_check_cmd = (
+            "printf '%s  %s\\n' \"$EXPECTED_SHA256\" "
+            "/tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -"
+        )
+        tar_extract_cmd = "tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C ."
+        self.assertIn(sha_check_cmd, deploy_block)
+        self.assertIn(tar_extract_cmd, deploy_block)
+        self.assertLess(
+            deploy_block.index(sha_check_cmd),
+            deploy_block.index(tar_extract_cmd),
+            "deploy must verify the SHA-256 digest before extracting compiled-site.tar.gz",
+        )
+
+        # deploy: pin firebaseToolsVersion to a non-latest semver version
+        firebase_step_start = deploy_block.index("FirebaseExtended/action-hosting-deploy@")
+        firebase_step_block = deploy_block[firebase_step_start:]
+        version_match = re.search(
+            r"firebaseToolsVersion:\s*['\"]?([^'\"\s#]+)['\"]?",
+            firebase_step_block,
+        )
+        self.assertIsNotNone(
+            version_match,
+            "Deploy to Firebase Hosting must pin firebaseToolsVersion",
+        )
+        assert version_match is not None
+        pinned_version = version_match.group(1)
+        self.assertNotEqual(
+            pinned_version.lower(),
+            "latest",
+            "firebaseToolsVersion must not be 'latest'",
+        )
+        self.assertRegex(
+            pinned_version,
+            r"^\d+\.\d+\.\d+$",
+            f"firebaseToolsVersion must be a pinned semver version, got {pinned_version!r}",
+        )
+
     def test_auto_update_prs_workflow_handles_403_without_aborting_loop(self):
         auto_update_path = WORKFLOWS_DIR / "auto-update-prs.yml"
         self.assertTrue(
