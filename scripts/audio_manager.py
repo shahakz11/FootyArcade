@@ -6,15 +6,81 @@ Ensures tracks rotate smoothly without repetitive overuse.
 """
 
 import os
+import re
 import glob
 import json
+import wave
 import random
+import shutil
 import datetime
+import subprocess
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUDIO_DIR = os.path.join(BASE_DIR, "assets", "audio")
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 HISTORY_FILE = os.path.join(PRIVATE_DIR, "audio_history.json")
+
+MIN_TRACK_SIZE_BYTES = 10_000
+MIN_TRACK_DURATION_SEC = 5.0
+SFX_FILENAME_TOKENS = frozenset({"whoosh", "chime", "impact", "tick", "sfx"})
+
+
+def _is_sfx_filename(path):
+    """Returns True when the filename clearly indicates a sound effect rather than music."""
+    stem = os.path.splitext(os.path.basename(path))[0].lower()
+    if stem.endswith(("_sound", "-sound")):
+        return True
+    tokens = set(re.split(r"[^a-z0-9]+", stem))
+    return bool(tokens & SFX_FILENAME_TOKENS)
+
+
+def _get_audio_duration(path):
+    """
+    Measures audio track duration in seconds.
+    - Uses Python's stdlib ``wave`` module for ``.wav`` files (returns ``0.0`` if corrupt).
+    - Uses ``ffprobe`` when available for compressed formats, returning ``None`` if
+      ``ffprobe`` is unavailable or headers cannot be parsed.
+    """
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".wav":
+        try:
+            with wave.open(path, "rb") as wav_file:
+                frame_rate = wav_file.getframerate()
+                if frame_rate <= 0:
+                    return 0.0
+                return wav_file.getnframes() / float(frame_rate)
+        except (wave.Error, EOFError, OSError):
+            return 0.0
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+
+    try:
+        result = subprocess.run(
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                path,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode == 0:
+            raw = result.stdout.strip()
+            if raw:
+                return float(raw)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+    return None
 
 
 def load_audio_history():
@@ -39,14 +105,30 @@ def save_audio_history(history):
 
 
 def get_all_available_audio():
-    """Discovers all valid audio tracks in assets/audio/."""
+    """Discovers all valid full-length background music tracks in assets/audio/."""
     os.makedirs(AUDIO_DIR, exist_ok=True)
     extensions = ["*.wav", "*.mp3", "*.m4a", "*.aac", "*.ogg"]
     tracks = []
     for ext in extensions:
         tracks.extend(glob.glob(os.path.join(AUDIO_DIR, ext)))
-    # Filter out empty or corrupted files (<10KB)
-    valid_tracks = [t for t in tracks if os.path.getsize(t) > 10_000]
+
+    valid_tracks = []
+    for track_path in tracks:
+        try:
+            if os.path.getsize(track_path) <= MIN_TRACK_SIZE_BYTES:
+                continue
+        except OSError:
+            continue
+
+        if _is_sfx_filename(track_path):
+            continue
+
+        duration = _get_audio_duration(track_path)
+        if duration is not None and duration < MIN_TRACK_DURATION_SEC:
+            continue
+
+        valid_tracks.append(track_path)
+
     return valid_tracks
 
 

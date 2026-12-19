@@ -361,7 +361,7 @@ def render_ugc_video(
         temp_raw,
         output_path,
         audio_input=resolved_audio,
-        loop_audio=False,
+        loop_audio=True,
         faststart=True,
         ffmpeg_exe=FFMPEG_EXE,
     )
