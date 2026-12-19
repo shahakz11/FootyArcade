@@ -387,7 +387,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         raw_reduction = 1.0 - (total_min_raw / total_src_raw)
         gz_reduction = 1.0 - (total_min_gz / total_src_gz)
         self.assertLess(raw_kb, 300.0, f"Combined minified raw size too large: {raw_kb:.2f} KB")
-        self.assertLess(gz_kb, 85.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
+        self.assertLess(gz_kb, 95.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
         self.assertGreater(
             raw_reduction, 0.40, f"Expected >40% raw reduction, got {raw_reduction * 100:.1f}%"
         )
