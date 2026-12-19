@@ -45,7 +45,7 @@ import concurrent.futures
 import urllib.request
 import urllib.error
 from contextlib import nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from email.utils import parsedate_to_datetime
 
 # Increase CSV field size limit
@@ -525,8 +525,8 @@ def _parse_retry_after(http_error, default_delay=2.0, max_delay=60.0):
     try:
         dt = parsedate_to_datetime(val)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        delta = (dt - datetime.now(timezone.utc)).total_seconds()
+            dt = dt.replace(tzinfo=UTC)
+        delta = (dt - datetime.now(UTC)).total_seconds()
         return max(0.0, min(delta, max_delay))
     except Exception:
         return default_delay
@@ -4658,7 +4658,7 @@ def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
         print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping mark_review_applied.")
         return False
     iso_ts = applied_date or (
-        datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     )
     payload = {
         "type": "mark_review_applied",

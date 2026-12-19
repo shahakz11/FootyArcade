@@ -2,6 +2,7 @@
 import os
 import re
 import sys
+import time
 import glob
 import json
 import pickle
@@ -353,7 +354,7 @@ def _to_playmaker_date_str(iso_timestamp):
         normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
         dt = datetime.datetime.fromisoformat(normalized)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
+            dt = dt.replace(tzinfo=datetime.UTC)
         return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
     except Exception:
         return raw[:10]
@@ -367,7 +368,7 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
     if not date_str:
         date_str = datetime.datetime.now(PLAYMAKER_TZ).strftime("%Y-%m-%d")
 
-    expected_title, _, _ = build_default_metadata(game_id, target_name)
+    expected_title, _, _ = build_default_metadata(game_id, target_name, date_str=date_str)
     clean_expected = expected_title.replace("#Shorts", "").replace("#shorts", "").strip().lower()
 
     if youtube is None:
@@ -488,10 +489,24 @@ def upload_short(
     clean_title = (
         (title or "Daily Football Quiz ⚽ #Shorts").replace("<", "").replace(">", "").strip()
     )
-    if "#Shorts" not in clean_title and "#shorts" not in clean_title:
-        clean_title = f"{clean_title[:85]} #Shorts"
-    if len(clean_title) > 100:
-        clean_title = clean_title[:97].rstrip() + "..."
+    shorts_suffix = " #Shorts"
+    if "#shorts" not in clean_title.lower():
+        if len(clean_title) + len(shorts_suffix) <= 100:
+            clean_title = f"{clean_title}{shorts_suffix}"
+        else:
+            max_base = 100 - len(f"...{shorts_suffix}")
+            clean_title = f"{clean_title[:max_base].rstrip()}...{shorts_suffix}"
+    elif len(clean_title) > 100:
+        base_title = re.sub(r"(?i)\s*#shorts\b\s*$", "", clean_title).strip()
+        if (
+            "#shorts" in base_title.lower()
+            and base_title.lower().index("#shorts") + len("#shorts") <= 97
+        ):
+            clean_title = clean_title[:97].rstrip() + "..."
+        else:
+            base_title = re.sub(r"(?i)\s*#shorts\b", "", clean_title).strip()
+            max_base = 100 - len(f"...{shorts_suffix}")
+            clean_title = f"{base_title[:max_base].rstrip()}...{shorts_suffix}"
 
     clean_description = (description or "").replace("<", "").replace(">", "")
     if len(clean_description) > 5000:
@@ -520,9 +535,30 @@ def upload_short(
     media = MediaFileUpload(video_path, chunksize=1024 * 1024 * 2, resumable=True)
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
+    retryable_statuses = {500, 502, 503, 504}
+    max_chunk_retries = 3
+    chunk_retries = 0
     response = None
     while response is None:
-        status, response = request.next_chunk()
+        try:
+            status, response = request.next_chunk()
+            chunk_retries = 0
+        except googleapiclient.errors.HttpError as e:
+            raw_status = getattr(getattr(e, "resp", None), "status", None)
+            try:
+                status_code = int(raw_status) if raw_status is not None else None
+            except (TypeError, ValueError):
+                status_code = None
+            if status_code in retryable_statuses and chunk_retries < max_chunk_retries:
+                chunk_retries += 1
+                backoff = 2 ** (chunk_retries - 1)
+                print(
+                    f"⚠️ YouTube upload chunk error (HTTP {status_code}), "
+                    f"retrying in {backoff}s ({chunk_retries}/{max_chunk_retries})..."
+                )
+                time.sleep(backoff)
+                continue
+            raise
         if status:
             pct = int(status.progress() * 100)
             print(f"⏳ Upload progress: {pct}%")

@@ -30,14 +30,6 @@ FootyUI.bootGamePermalink(
       return out;
     }
 
-    function isSpanish() {
-      return (
-        (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-        (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-        (typeof location !== 'undefined' && location.pathname.includes('/es/'))
-      );
-    }
-
     function formatPeakMillions(val) {
       const num = Number(val || 0);
       if (!num || isNaN(num)) return '0';
@@ -96,26 +88,7 @@ FootyUI.bootGamePermalink(
 
     // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
     const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
-    const playerMap = new Map();
-    for (let i = 0; i < rawPlayers.length; i++) {
-      const p = rawPlayers[i];
-      if (!p) continue;
-      const pName = p.Name || p.name;
-      if (!pName) continue;
-      const norm = FootyUI.normalizeStr(pName);
-      const mapKey = p.player_id != null ? `id:${p.player_id}` : norm;
-      if (!playerMap.has(mapKey)) {
-        const entry = {
-          Name: pName,
-          Nationality: p.Nationality || p.country || '',
-          Position: p.Position || p.position || '',
-          MarketValue: Number(p.MarketValue || p.market_value || 0) || 0,
-        };
-        if (p.player_id != null) entry.player_id = p.player_id;
-        playerMap.set(mapKey, entry);
-      }
-    }
-    const allPlayersList = Array.from(playerMap.values());
+    const allPlayersList = FootyUI.dedupePlayers(rawPlayers);
 
     // Session State
     let currentRoundIdx = 0; // 0 .. 9
@@ -219,10 +192,7 @@ FootyUI.bootGamePermalink(
       const skipLabel = document.getElementById('skip-btn-label');
       if (skipLabel) skipLabel.textContent = tr('teammates_skip_btn', null, 'SKIP');
 
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Back-in-time Prev/Next navigation
       FootyUI.initDayNavigation({
@@ -276,7 +246,7 @@ FootyUI.bootGamePermalink(
         tr(
           'teammates_player_portrait_alt',
           null,
-          isSpanish() ? 'Retrato del jugador' : 'Player portrait'
+          FootyUI.isSpanishLocale() ? 'Retrato del jugador' : 'Player portrait'
         );
       if (!url || /default\.jpg$/i.test(url)) {
         imgEl.classList.add('hidden');
@@ -318,7 +288,7 @@ FootyUI.bootGamePermalink(
         seg.title = tr(
           'teammates_round_title',
           { round: i + 1 },
-          isSpanish() ? `Ronda ${i + 1}` : `Round ${i + 1}`
+          FootyUI.isSpanishLocale() ? `Ronda ${i + 1}` : `Round ${i + 1}`
         );
         bar.appendChild(seg);
       }
@@ -373,7 +343,7 @@ FootyUI.bootGamePermalink(
         tr(
           'teammates_teammate_num_alt',
           { num: roundNumber },
-          isSpanish() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`
+          FootyUI.isSpanishLocale() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`
         )
       );
 
@@ -570,24 +540,14 @@ FootyUI.bootGamePermalink(
       const candidateName = candidateObj ? candidateObj.Name || candidateObj.name || '' : null;
 
       if (!candidateObj || !candidateName) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (isFetchErr) {
-          const errMsg =
-            typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-              ? FootyI18n.t('catalog_submit_error_players')
-              : 'Could not verify player — connection issue. Check your connection and try again.';
-          showError(errMsg);
-        } else {
-          showError(
-            tr(
-              'toast_invalid_selection',
-              null,
-              'Please select a player from the dropdown or type the exact name.'
-            )
-          );
-        }
+        FootyUI.reportCatalogError(dropdown, {
+          entity: 'players',
+          fallbackMsg: tr(
+            'toast_invalid_selection',
+            null,
+            'Please select a player from the dropdown or type the exact name.'
+          ),
+        });
         return;
       }
 
@@ -655,7 +615,7 @@ FootyUI.bootGamePermalink(
           name: candidateName,
           player_id: candidateObj.player_id != null ? candidateObj.player_id : null,
         });
-        shakeInput();
+        FootyUI.shakeElement('active-round-card');
         FootyUI.toast(
           tr(
             'teammates_wrong_guess',
@@ -707,7 +667,7 @@ FootyUI.bootGamePermalink(
 
     function giveUpGame() {
       if (gameOver || !activeGameData) return;
-      const isEs = isSpanish();
+      const isEs = FootyUI.isSpanishLocale();
       FootyUI.confirm({
         title: isEs ? '¿RENDIRSE?' : 'GIVE UP?',
         message: isEs
@@ -903,21 +863,6 @@ FootyUI.bootGamePermalink(
       storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { roundResults });
       renderState();
       showEndModal(false);
-    }
-
-    function showError(msg) {
-      const errElem = document.getElementById('error-message');
-      errElem.textContent = msg;
-      errElem.classList.remove('hidden');
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-        FootyUI.announce(msg, 'assertive');
-      }
-    }
-
-    function shakeInput() {
-      const panel = document.getElementById('active-round-card');
-      panel.classList.add('animate-shake');
-      setTimeout(() => panel.classList.remove('animate-shake'), 400);
     }
 
     function saveCurrentProgress() {

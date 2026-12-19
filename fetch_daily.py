@@ -31,7 +31,7 @@ import html as html_lib
 import argparse
 import subprocess
 import random as rand_mod
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
@@ -3463,10 +3463,8 @@ def _get_stable_file_lastmod(rel_path, root_dir=ROOT_DIR):
         pass
 
     if os.path.exists(abs_path):
-        return datetime.fromtimestamp(os.path.getmtime(abs_path), tz=timezone.utc).strftime(
-            "%Y-%m-%d"
-        )
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return datetime.fromtimestamp(os.path.getmtime(abs_path), tz=UTC).strftime("%Y-%m-%d")
+    return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
 def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
@@ -3479,7 +3477,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     - Excludes back-in-time archive variants (*_d1.html ... *_d7.html).
     """
     site_url = "https://playmaker.best"
-    daily_lastmod = build_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    daily_lastmod = build_date or datetime.now(UTC).strftime("%Y-%m-%d")
     live_games = [g for g in games if g.get("status") != "coming_soon"]
 
     def _url_block(loc, lastmod, changefreq, priority, alternates=None):
@@ -3697,7 +3695,7 @@ def compile_game(
     resolved_puzzle_date = (
         puzzle_date
         if isinstance(puzzle_date, str) and re.match(r"^\d{4}-\d{2}-\d{2}$", puzzle_date)
-        else (datetime.now(timezone.utc) - timedelta(days=day_offset)).strftime("%Y-%m-%d")
+        else (datetime.now(UTC) - timedelta(days=day_offset)).strftime("%Y-%m-%d")
     )
     data_var_name = GAME_DATA_VAR.get(game_id, "DAILY_GAME")
 
@@ -4091,7 +4089,7 @@ def main():
 
         print()
 
-    build_base_date = (datetime.now(timezone.utc) + timedelta(days=args.offset)).date()
+    build_base_date = (datetime.now(UTC) + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically

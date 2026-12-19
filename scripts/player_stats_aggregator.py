@@ -12,7 +12,6 @@ import os
 import re
 import json
 import pandas as pd
-from typing import Optional, Union
 from collections import defaultdict
 
 # Import alias utilities for text normalization & alias resolution
@@ -96,7 +95,7 @@ CURATED_LEGEND_OVERRIDES: dict[int, dict] = {
 }
 
 
-def _is_plausible_club_minutes(minutes_played: Optional[float], appearances: int) -> bool:
+def _is_plausible_club_minutes(minutes_played: float | None, appearances: int) -> bool:
     """Validates club minutes_played against plausible match-length bounds."""
     if minutes_played is None or appearances <= 0 or minutes_played <= 0:
         return False
@@ -108,7 +107,7 @@ def _is_plausible_club_minutes(minutes_played: Optional[float], appearances: int
 
 def _resolve_kaggle_dataset_dir(
     home: str, dataset_slug: str, preferred_versions: list[str]
-) -> Optional[str]:
+) -> str | None:
     """Resolves a local kagglehub dataset directory, falling back to latest cached version."""
     kaggle_cache_root = os.environ.get("KAGGLEHUB_CACHE") or os.path.join(
         home, ".cache", "kagglehub"
@@ -138,7 +137,7 @@ def _is_youth_team_name(team_name: object) -> bool:
     return bool(YOUTH_TEAM_NAME_RE.search(str(team_name)))
 
 
-def _compute_plausible_perf_window(group: pd.DataFrame) -> Optional[dict]:
+def _compute_plausible_perf_window(group: pd.DataFrame) -> dict | None:
     """Computes a verified partial window from plausible rows of player_performances.csv."""
     valid = group[(group["nb_on_pitch"] > 0) & (group["minutes_played"] > 0)]
     if valid.empty:
@@ -167,15 +166,15 @@ def _compute_plausible_perf_window(group: pd.DataFrame) -> Optional[dict]:
 
 
 class PlayerStatsAggregator:
-    def __init__(self, data_cache_dir: Optional[str] = None, lazy_load: bool = True):
+    def __init__(self, data_cache_dir: str | None = None, lazy_load: bool = True):
         self.data_cache_dir = data_cache_dir
         self._is_loaded = False
-        self._players_df: Optional[pd.DataFrame] = None
+        self._players_df: pd.DataFrame | None = None
         self._club_stats_map: dict[int, dict] = {}
         self._dc_appearances_map: dict[int, dict] = {}
         self._senior_nat_map: dict[int, dict] = {}
         self._nat_perf_seen_ids: set[int] = set()
-        self._intl_goals_df: Optional[pd.DataFrame] = None
+        self._intl_goals_df: pd.DataFrame | None = None
         self._name_country_to_id: dict[tuple[str, str], int] = {}
         self._name_country_to_ids: dict[tuple[str, str], list[int]] = defaultdict(list)
         self._name_to_ids: dict[str, list[int]] = defaultdict(list)
@@ -184,7 +183,7 @@ class PlayerStatsAggregator:
         if not lazy_load:
             self.load_data()
 
-    def _resolve_paths(self) -> dict[str, Optional[str]]:
+    def _resolve_paths(self) -> dict[str, str | None]:
         """Resolves file paths for all datasets across local project & kagglehub cache."""
         home = os.path.expanduser("~")
 
@@ -505,9 +504,9 @@ class PlayerStatsAggregator:
                 raw_minutes = float(group["minutes_played"].sum())
                 unique_clubs = [c for c in group["team_name"].dropna().unique().tolist() if c]
 
-                verified_minutes: Optional[float] = None
-                dc_window: Optional[dict] = None
-                perf_window: Optional[dict] = None
+                verified_minutes: float | None = None
+                dc_window: dict | None = None
+                perf_window: dict | None = None
 
                 if _is_plausible_club_minutes(raw_minutes, total_apps):
                     verified_minutes = raw_minutes
@@ -570,9 +569,7 @@ class PlayerStatsAggregator:
 
         self._is_loaded = True
 
-    def get_player_id(
-        self, name_or_id: Union[int, str], country: Optional[str] = None
-    ) -> Optional[int]:
+    def get_player_id(self, name_or_id: int | str, country: str | None = None) -> int | None:
         """Resolves a player name or ID to their canonical Transfermarkt player_id."""
         self.load_data()
 
@@ -615,8 +612,8 @@ class PlayerStatsAggregator:
         return candidate_ids[0]
 
     def get_player_career_stats(
-        self, identifier: Union[int, str], country: Optional[str] = None
-    ) -> Optional[dict]:
+        self, identifier: int | str, country: str | None = None
+    ) -> dict | None:
         """
         Returns the unified, deduplicated career statistics dictionary for a player.
         """
@@ -851,9 +848,7 @@ class PlayerStatsAggregator:
         self._cached_profiles[p_id] = profile
         return profile
 
-    def compare_players(
-        self, player_a: Union[int, str], player_b: Union[int, str]
-    ) -> Optional[dict]:
+    def compare_players(self, player_a: int | str, player_b: int | str) -> dict | None:
         """
         Generates a structured side-by-side Head-to-Head comparison payload.
         """
@@ -963,7 +958,7 @@ class PlayerStatsAggregator:
 
     def find_h2h_matchups(
         self,
-        position: Optional[str] = None,
+        position: str | None = None,
         anchor_stat: str = "total_goals",
         tolerance: float = 0.15,
         min_peak_value: float = 25_000_000,
@@ -1032,7 +1027,7 @@ class PlayerStatsAggregator:
 
     def export_summary_cache(
         self,
-        output_path: Optional[str] = None,
+        output_path: str | None = None,
         min_market_value: float = 10_000_000,
         min_appearances: int = 50,
         force_reload: bool = False,
@@ -1059,7 +1054,7 @@ class PlayerStatsAggregator:
         ]["player_id"].unique()
 
         paths = self._resolve_paths()
-        known_player_ids: Optional[set[int]] = None
+        known_player_ids: set[int] | None = None
         all_players_path = paths.get("all_players_json")
         if all_players_path and os.path.exists(all_players_path):
             try:

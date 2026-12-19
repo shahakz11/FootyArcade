@@ -1,5 +1,6 @@
 // Unified accessible autocomplete combobox component
-import { $id, $el, isSpanishLocale, prefersReducedMotion } from './core.js';
+import { $id, $el, isSpanishLocale, prefersReducedMotion, _tKey } from './core.js';
+import { showGuessError } from './accessibility.js';
 import {
   FAST_DIACRITIC_MAP,
   normalizeStr,
@@ -1297,6 +1298,10 @@ export function FootyDropdown(cfg) {
   // Public method — returns whether the latest catalog fetch failed
   this.hasFetchError = () => lastFetchError;
 
+  // Public method — report submit error (fetch error or fallback) and clear stale selection
+  this.reportSubmitError = (opts) =>
+    reportCatalogError(this, Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts));
+
   // Public method — update dataset
   this.setData = (newData) => {
     cfg.data = newData;
@@ -1574,4 +1579,35 @@ export function FootyDropdown(cfg) {
   document.addEventListener('click', (e) => {
     if (!input.contains?.(e.target) && !list.contains?.(e.target)) closeList(false);
   });
+}
+
+export function reportCatalogError(dropdown, opts = {}) {
+  const isFetchErr = Boolean(
+    dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
+  );
+  const errEl =
+    typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
+  if (errEl && errEl.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
+    errEl.dataset.defaultMsg = errEl.textContent.trim();
+  }
+  const isClub = opts.entity === 'clubs' || opts.entity === 'club';
+  let msg;
+  if (isFetchErr) {
+    const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
+    const fallback = isSpanishLocale()
+      ? isClub
+        ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+      : isClub
+        ? 'Could not verify club — connection issue. Check your connection and try again.'
+        : 'Could not verify player — connection issue. Check your connection and try again.';
+    msg = _tKey(key, fallback);
+  } else {
+    msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
+  }
+  showGuessError(msg, errEl);
+  if (opts.clearSelection !== false && dropdown && typeof dropdown.clearSelection === 'function') {
+    dropdown.clearSelection();
+  }
+  return isFetchErr;
 }

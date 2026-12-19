@@ -460,3 +460,37 @@ export function isPlayerMatch(guess, target) {
   }
   return false;
 }
+
+export function dedupePlayers(rawPlayers) {
+  if (!Array.isArray(rawPlayers)) return [];
+  const map = new Map();
+  // eslint-disable-next-line no-control-regex
+  const hasNonAscii = (s) => /[^\x00-\x7F]/.test(s);
+  for (const p of rawPlayers) {
+    if (!p) continue;
+    const pName = p.Name || p.name;
+    if (!pName) continue;
+    const nat = p.Nationality || p.country || '';
+    const pos = p.Position || p.position || '';
+    const mv = Number(p.MarketValue || p.market_value || 0) || 0;
+    const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+    const key = hasPid
+      ? `pid:${p.player_id}`
+      : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
+    const prev = map.get(key);
+    if (!prev) {
+      const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
+      if (hasPid) entry.player_id = p.player_id;
+      map.set(key, entry);
+    } else {
+      map.set(key, {
+        ...prev,
+        Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
+        Nationality: prev.Nationality || nat,
+        Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
+        MarketValue: Math.max(mv, prev.MarketValue || 0),
+      });
+    }
+  }
+  return Array.from(map.values());
+}
