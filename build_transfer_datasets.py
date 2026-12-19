@@ -556,11 +556,6 @@ def main():
         help="Skip regenerating all_players.json and all_clubs.json",
     )
     parser.add_argument(
-        "--only-top-scorers",
-        action="store_true",
-        help="Only regenerate daily_scorers_games.csv without rewriting transfer/destination CSVs",
-    )
-    parser.add_argument(
         "--canonicalize-existing",
         action="store_true",
         help="Canonicalize club and player aliases in existing transfer CSVs offline",
