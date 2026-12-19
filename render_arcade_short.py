@@ -22,15 +22,19 @@ sys.path.insert(0, BASE_DIR)
 from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import FFMPEG_EXE, build_rawvideo_pipe_cmd, get_font
 from narration_tts import (
+    DEFAULT_MIN_CUE_GAP_SEC,
     get_game_voice_script,
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
+    schedule_cue_placements,
 )
 from audio_sfx import build_audio_track
 
 WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
+BASE_TOTAL_DURATION = 19.0
+OUTRO_TAIL_BUFFER_SEC = 0.6
 
 # Brand colors
 NEON_GREEN = (57, 255, 20)  # #39FF14
@@ -500,6 +504,80 @@ def load_game_payload(game_id, day_offset=0):
         raise ValueError(f"Unsupported game_id: {game_id}")
 
 
+def build_arcade_timeline(
+    game_id,
+    cues,
+    min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC,
+    tail_buffer_sec=OUTRO_TAIL_BUFFER_SEC,
+):
+    """
+    Schedules voice cues without overlap and sizes TOTAL_DURATION so the outro CTA
+    finishes strictly before the video ends (preventing FFmpeg -shortest clipping).
+    Returns (cue_timeline, sfx_timeline, resolved_schedule, total_duration).
+    """
+    requested_cues = []
+
+    def _add_cue(key, requested_start):
+        info = cues.get(key)
+        if not info:
+            return
+        dur = float(info.get("duration", 0.0))
+        if dur <= 0:
+            dur = 2.0
+        requested_cues.append(
+            {
+                "key": key,
+                "wav_path": info.get("wav_path"),
+                "requested_start": float(requested_start),
+                "duration": dur,
+            }
+        )
+
+    sfx_timeline = [("whoosh", 0.1)]
+    _add_cue("intro", 0.3)
+
+    if game_id == "top_transfers":
+        _add_cue("guess_5", 3.5)
+        sfx_timeline.append(("whoosh", 3.4))
+        sfx_timeline.append(("correct", 5.5))
+        _add_cue("guess_5_reveal", 5.5)
+
+        _add_cue("guess_2", 7.0)
+        sfx_timeline.append(("whoosh", 6.9))
+        sfx_timeline.append(("correct", 9.0))
+        _add_cue("guess_2_reveal", 9.0)
+    else:  # transfer_destination
+        _add_cue("step_1", 3.5)
+        sfx_timeline.append(("whoosh", 3.4))
+        sfx_timeline.append(("correct", 5.5))
+        _add_cue("step_1_reveal", 5.5)
+
+        _add_cue("step_2", 7.0)
+        sfx_timeline.append(("whoosh", 6.9))
+        sfx_timeline.append(("correct", 9.0))
+        _add_cue("step_2_reveal", 9.0)
+
+    _add_cue("cliffhanger", 10.5)
+    sfx_timeline.append(("sub_drop", 10.4))
+    sfx_timeline.append(("tick_3", 13.0))
+    sfx_timeline.append(("tick_2", 14.0))
+    sfx_timeline.append(("tick_1", 15.0))
+
+    _add_cue("outro", 16.2)
+
+    resolved_schedule = schedule_cue_placements(requested_cues, min_gap_sec=min_gap_sec)
+    max_cue_end = max((entry["end"] for entry in resolved_schedule), default=0.0)
+    tail_buf = max(0.2, float(tail_buffer_sec))
+    total_duration = max(
+        BASE_TOTAL_DURATION,
+        math.ceil((max_cue_end + tail_buf) * 10.0) / 10.0,
+    )
+    cue_timeline = [
+        (entry["wav_path"], entry["start"]) for entry in resolved_schedule if entry.get("wav_path")
+    ]
+    return cue_timeline, sfx_timeline, resolved_schedule, total_duration
+
+
 async def render_arcade_video(game_id="top_transfers", output_path=None, force=False):
     """
     Synthesizes the complete 1080x1920 MP4 video for game_id using direct canvas rendering.
@@ -526,53 +604,11 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
         for k, v in cues.items():
             print(f'   [{k}]: "{v["text"]}" ({v["duration"]:.2f}s)')
 
-        # Timeline Layout (in seconds)
-        # Total duration ~ 19.0 seconds
-        TOTAL_DURATION = 19.0
-        TOTAL_FRAMES = int(TOTAL_DURATION * FPS)
-
-        cue_timeline = []
-        sfx_timeline = []
-
-        # Beat 1: Intro (0.0s to 3.5s)
-        cue_timeline.append((cues["intro"]["wav_path"], 0.3))
-        sfx_timeline.append(("whoosh", 0.1))
-
-        # Beat 2: Warmup Clues (3.5s to 10.5s)
-        if game_id == "top_transfers":
-            cue_timeline.append((cues["guess_5"]["wav_path"], 3.5))
-            sfx_timeline.append(("whoosh", 3.4))
-            sfx_timeline.append(("correct", 5.5))
-
-            cue_timeline.append((cues["guess_2"]["wav_path"], 7.0))
-            sfx_timeline.append(("whoosh", 6.9))
-            sfx_timeline.append(("correct", 9.0))
-
-            # Beat 3: Mystery Cliffhanger (10.5s to 16.5s)
-            cue_timeline.append((cues["cliffhanger"]["wav_path"], 10.5))
-            sfx_timeline.append(("sub_drop", 10.4))
-            sfx_timeline.append(("tick_3", 13.0))
-            sfx_timeline.append(("tick_2", 14.0))
-            sfx_timeline.append(("tick_1", 15.0))
-
-            # Beat 4: Outro CTA (16.5s to 19.0s)
-            cue_timeline.append((cues["outro"]["wav_path"], 16.2))
-        else:  # transfer_destination
-            cue_timeline.append((cues["step_1"]["wav_path"], 3.5))
-            sfx_timeline.append(("whoosh", 3.4))
-            sfx_timeline.append(("correct", 5.5))
-
-            cue_timeline.append((cues["step_2"]["wav_path"], 7.0))
-            sfx_timeline.append(("whoosh", 6.9))
-            sfx_timeline.append(("correct", 9.0))
-
-            cue_timeline.append((cues["cliffhanger"]["wav_path"], 10.5))
-            sfx_timeline.append(("sub_drop", 10.4))
-            sfx_timeline.append(("tick_3", 13.0))
-            sfx_timeline.append(("tick_2", 14.0))
-            sfx_timeline.append(("tick_1", 15.0))
-
-            cue_timeline.append((cues["outro"]["wav_path"], 16.2))
+        # Timeline Layout (in seconds) — dynamically sized so outro CTA finishes before TOTAL_DURATION
+        cue_timeline, sfx_timeline, resolved_schedule, TOTAL_DURATION = build_arcade_timeline(
+            game_id, cues
+        )
+        TOTAL_FRAMES = int(math.ceil(TOTAL_DURATION * FPS))
 
         # Build composite audio
         voice_wav = os.path.join(temp_dir, "master_voice.wav")

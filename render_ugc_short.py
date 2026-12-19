@@ -188,7 +188,7 @@ def render_ugc_video(
 
     cap = cv2.VideoCapture(bg_video_path)
     if not cap.isOpened():
-        raise IOError(f"❌ Could not open background video: {bg_video_path}")
+        raise OSError(f"❌ Could not open background video: {bg_video_path}")
 
     out_dir = os.path.dirname(os.path.abspath(output_path))
     if out_dir:
@@ -354,7 +354,7 @@ def render_ugc_video(
                 ret, frame = cap.read()
 
             if not ret:
-                raise IOError("❌ Failed to read frame from background video")
+                raise OSError("❌ Failed to read frame from background video")
 
             # Smart center-crop to 1080x1920
             cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)

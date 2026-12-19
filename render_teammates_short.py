@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 import urllib.request
 from io import BytesIO
-from typing import Optional, Any
+from typing import Any
 
 import numpy as np
 import cv2
@@ -252,8 +252,8 @@ def _parse_shared_clubs(raw_val: Any) -> list[str]:
 
 
 def load_teammates_puzzle(
-    puzzle_num: Optional[int] = None,
-    date_str: Optional[str] = None,
+    puzzle_num: int | None = None,
+    date_str: str | None = None,
     csv_path: str = CSV_PATH,
 ) -> dict[str, Any]:
     """
@@ -730,7 +730,7 @@ async def _synthesize_teammates_voice(
     round_num: int,
     duration: float,
     temp_dir: str,
-) -> Optional[str]:
+) -> str | None:
     """Synthesizes TTS cues using narration_tts.py, returning WAV path or None."""
     main_name = puzzle_data.get("main_player", {}).get("name", "this star")
     teammates = puzzle_data.get("teammates", [])
@@ -762,7 +762,7 @@ def render_teammates_video(
     puzzle_data: dict[str, Any],
     output_path: str,
     round_num: int = 5,
-    bg_clip: Optional[str] = None,
+    bg_clip: str | None = None,
     duration: float = DURATION_SEC,
     fps: int = FPS,
     no_tts: bool = False,

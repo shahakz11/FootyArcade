@@ -1054,9 +1054,9 @@ class TestGeoParity(unittest.TestCase):
                 )
 
         # answers/index.html and es/respuestas/index.html CollectionPage.description vs ItemList.numberOfItems alignment
-        from datetime import date, datetime, timedelta, timezone
+        from datetime import UTC, date, datetime, timedelta
 
-        yesterday_utc = datetime.now(timezone.utc).date() - timedelta(days=1)
+        yesterday_utc = datetime.now(UTC).date() - timedelta(days=1)
         expected_answers_count = sum(
             1
             for g in self.live_games

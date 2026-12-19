@@ -724,6 +724,7 @@ function runStartupCheck(relPath, overridePuzzleData) {
 
     const footyUI = {
         initAccentColor() {},
+        isSpanishLocale: () => relPath.startsWith('es/'),
         normalizeStr: s => String(s || '').replace(/[\u0131\u0130]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim(),
         FootyLives: class { constructor(opts) { this.opts = opts; } get() { return 5; } set() {} },
         FootyWrongGuesses: class { constructor() {} restore() {} },

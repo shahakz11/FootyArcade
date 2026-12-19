@@ -1008,9 +1008,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for en_rel, es_rel, *_ in GUIDE_PAIRS:
             pages_to_scan.extend([en_rel, es_rel])
 
-        from datetime import date, datetime, timedelta, timezone
+        from datetime import UTC, date, datetime, timedelta
 
-        yesterday_utc = datetime.now(timezone.utc).date() - timedelta(days=1)
+        yesterday_utc = datetime.now(UTC).date() - timedelta(days=1)
         yesterday_live_count = sum(
             1
             for g in live_games

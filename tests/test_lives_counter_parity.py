@@ -13,7 +13,7 @@ Non-life-based games (initialLives <= 0, such as teammates) are skipped.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 import json
 import re
 import unittest
@@ -98,7 +98,7 @@ def compiled_page_paths(game: dict) -> list[Path]:
     if launch_str:
         try:
             launch_dt = date.fromisoformat(str(launch_str))
-            today_utc = datetime.now(timezone.utc).date()
+            today_utc = datetime.now(UTC).date()
             max_back_days = min(max_back_days, max(0, (today_utc - launch_dt).days))
         except ValueError:
             pass

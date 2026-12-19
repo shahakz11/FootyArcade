@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   './games/footy-i18n.min.js?v=18',
   './games/footy-ui.min.js?v=18',
   './games/footy-permalink.min.js?v=18',
+  './games/footy-league-mode.min.js?v=18',
   './games/footy-top10-engine.min.js?v=18',
   './games/footy-lobby.min.js?v=18',
   './games/more_or_less.html',
@@ -75,9 +76,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Versioned catalog shards under /games/catalog/ and published puzzle JSONs under /games/puzzles/ are immutable -> Cache-First
+  // Versioned catalog shards under /games/catalog/, published puzzle JSONs under /games/puzzles/,
+  // and static league packs under /games/league-packs/ are immutable -> Cache-First
   const isCatalogShard =
-    (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/puzzles/')) &&
+    (url.pathname.includes('/games/catalog/') ||
+      url.pathname.includes('/games/puzzles/') ||
+      url.pathname.includes('/games/league-packs/')) &&
     url.pathname.endsWith('.json');
 
   // 1. Network-First for HTML navigations and document requests
@@ -217,7 +221,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, and /games/puzzles/ archive JSONs
+  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, /games/puzzles/ archive JSONs, and /games/league-packs/ packs
   const isVersionedAsset = url.searchParams.has('v');
   event.respondWith(
     caches.match(request).then((cachedResponse) => {

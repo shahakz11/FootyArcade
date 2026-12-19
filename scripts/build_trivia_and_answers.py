@@ -16,7 +16,7 @@ import json
 import os
 import re
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 
 TRIVIA_ROUTE = {
@@ -71,7 +71,7 @@ def _default_puzzle_for_offset(root_dir, base_date=None):
     cycle_days_by_game = fetch_daily.load_game_cycle_days(
         games_json_path=os.path.join(root_dir, "games.json")
     )
-    today_date = base_date or datetime.now(timezone.utc).date()
+    today_date = base_date or datetime.now(UTC).date()
     today_str = today_date.strftime("%Y-%m-%d")
 
     def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
@@ -2242,7 +2242,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 def generate_trivia_and_answer_hubs(
     hubs_mod, root_dir, games, puzzle_for_offset_fn=None, build_date=None
 ):
-    resolved_date = build_date or datetime.now(timezone.utc).date()
+    resolved_date = build_date or datetime.now(UTC).date()
     resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(
         root_dir, base_date=resolved_date
     )

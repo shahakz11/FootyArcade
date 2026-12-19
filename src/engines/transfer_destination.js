@@ -78,17 +78,9 @@ FootyUI.bootGamePermalink(
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
         initial: INITIAL_LIVES,
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => endGame(false),
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
-        },
       });
 
       dropdown = new FootyUI.FootyDropdown({
@@ -152,9 +144,6 @@ FootyUI.bootGamePermalink(
             endGame(false);
           },
         });
-      });
-      document.getElementById('add-life-btn').addEventListener('click', () => {
-        if (!gameOver) livesCtrl.add();
       });
       document.getElementById('reveal-btn').addEventListener('click', () => {
         if (gameOver) return;
@@ -319,10 +308,7 @@ FootyUI.bootGamePermalink(
       document.getElementById('progress-counter').textContent = score;
 
       // Show game note if available
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Initialize header navigation
       FootyUI.initDayNavigation({
@@ -479,20 +465,7 @@ FootyUI.bootGamePermalink(
           ? await dropdown.resolveMatch(rawGuess, { exactOnly: true })
           : null);
       if (!matched) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
-        const errMsg = isFetchErr
-          ? typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-            ? FootyI18n.t('catalog_submit_error_clubs')
-            : 'Could not verify club — connection issue. Check your connection and try again.'
-          : errEl.dataset.defaultMsg;
-        errEl.textContent = errMsg;
-        errEl.classList.remove('hidden');
-        if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-          FootyUI.announce(errMsg, 'assertive');
-        }
+        FootyUI.reportCatalogError(dropdown, { entity: 'clubs', errorEl: errEl });
         return;
       }
       errEl.classList.add('hidden');

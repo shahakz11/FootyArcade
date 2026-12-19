@@ -197,32 +197,47 @@ FootyUI.bootGamePermalink(
       },
 
       parseVarApproval(playerName, res, activeGameData) {
+        if (!res || typeof res !== 'object') return null;
+
         // 1. Determine numeric fee
         let feeNum = 0;
-        if (res.fee_amount && !isNaN(res.fee_amount)) {
-          feeNum = parseFloat(res.fee_amount);
+        if (typeof res.fee_amount === 'number' && res.fee_amount > 0) {
+          feeNum = res.fee_amount;
         } else {
-          const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
-          const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-          if (m) {
-            let v = parseFloat(m[1]);
-            const u = (m[2] || '').toLowerCase();
+          const feeRaw =
+            typeof res.fee_amount === 'string' && res.fee_amount.trim() !== ''
+              ? res.fee_amount.trim().toLowerCase()
+              : '';
+          const mFee = feeRaw.match(/€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+          if (mFee) {
+            let v = parseFloat(mFee[1]);
+            const u = (mFee[2] || '').toLowerCase();
             if (u.startsWith('b')) v *= 1000000000;
-            else if (u.startsWith('m') || u === '') v *= 1000000;
+            else if (u.startsWith('m')) v *= 1000000;
             else if (u.startsWith('k')) v *= 1000;
+            else if (v < 1000) v *= 1000000;
             feeNum = v;
+          } else {
+            const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
+            const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+            if (m) {
+              let v = parseFloat(m[1]);
+              const u = (m[2] || '').toLowerCase();
+              if (u.startsWith('b')) v *= 1000000000;
+              else if (u.startsWith('m')) v *= 1000000;
+              else if (u.startsWith('k')) v *= 1000;
+              else if (v < 1000) v *= 1000000;
+              feeNum = v;
+            }
           }
         }
         const lastTr = activeGameData.transfers[activeGameData.transfers.length - 1];
-        const minCutoff = parseFloat(lastTr?.transfer_fee || 8000000);
-        if (feeNum > 0 && feeNum < minCutoff) {
+        const minCutoff = parseFloat(lastTr?.transfer_fee || 0);
+        if (!(minCutoff > 0) || !(feeNum > 0) || feeNum < minCutoff) {
           console.warn(
-            `[VAR Top Transfers] Fee €${(feeNum / 1e6).toFixed(1)}M is below cutoff €${(minCutoff / 1e6).toFixed(1)}M. Rejecting approval.`
+            `[VAR Top Transfers] Fee €${(feeNum / 1e6).toFixed(1)}M is missing or below cutoff €${(minCutoff / 1e6).toFixed(1)}M. Rejecting approval.`
           );
           return null;
-        }
-        if (!feeNum || feeNum < minCutoff) {
-          feeNum = minCutoff;
         }
 
         // 2. Determine year
@@ -236,19 +251,45 @@ FootyUI.bootGamePermalink(
         let fromClub = (res.from_club || '').trim();
         let toClub = (res.to_club || '').trim();
 
+        const clubMatchesAnchor = (clubName, anchorName) => {
+          const normA = FootyUI.normalizeStr(clubName || '');
+          const normB = FootyUI.normalizeStr(anchorName || '');
+          if (!normA || !normB) return false;
+          if (normA === normB) return true;
+          const stripAffix = (s) =>
+            s
+              .replace(
+                /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+                ' '
+              )
+              .replace(/\s+/g, ' ')
+              .trim();
+          const coreA = stripAffix(normA) || normA;
+          const coreB = stripAffix(normB) || normB;
+          if (coreA === coreB) return true;
+          return (
+            coreA.length >= 4 &&
+            coreB.length >= 4 &&
+            (normA.includes(coreB) || normB.includes(coreA))
+          );
+        };
+
         if (activeGameData.mode === 'club') {
           const anchorClub = activeGameData.name;
-          toClub = anchorClub; // In Club Mode, the target club is ALWAYS the buying/destination club
-          if (!fromClub || FootyUI.normalizeStr(fromClub) === FootyUI.normalizeStr(anchorClub)) {
-            if (
-              res.to_club &&
-              FootyUI.normalizeStr(res.to_club) !== FootyUI.normalizeStr(anchorClub)
-            ) {
-              fromClub = res.to_club.trim();
-            } else {
-              fromClub = '—';
-            }
+          if (!toClub || !clubMatchesAnchor(toClub, anchorClub)) {
+            console.warn(
+              `[VAR Top Transfers] Destination club "${toClub}" does not match "${anchorClub}". Rejecting approval.`
+            );
+            return null;
           }
+          if (fromClub && clubMatchesAnchor(fromClub, anchorClub)) {
+            console.warn(
+              `[VAR Top Transfers] Outgoing transfer from "${anchorClub}" is invalid in club mode. Rejecting approval.`
+            );
+            return null;
+          }
+          toClub = anchorClub;
+          if (!fromClub) fromClub = '—';
         } else {
           if (!fromClub && !toClub) {
             const parseMatch = (res.reason || '').match(

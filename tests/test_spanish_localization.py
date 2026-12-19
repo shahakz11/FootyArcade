@@ -560,7 +560,6 @@ class TestSpanishLocalization(unittest.TestCase):
             const engineSrc = fs.readFileSync('src/engines/teammates.js', 'utf8');
             const fns = [
                 'tr',
-                'isSpanish',
                 'formatPeakMillions',
                 'setPortraitWithFallback',
                 'renderProgressBar',
@@ -617,6 +616,12 @@ class TestSpanishLocalization(unittest.TestCase):
                 },
                 location: { pathname },
                 window: {},
+                FootyUI: {
+                    isSpanishLocale: () =>
+                        (withI18n && lang === 'es') ||
+                        lang === 'es' ||
+                        pathname.includes('/es/'),
+                },
                 TOTAL_ROUNDS: 10,
                 roundResults: [],
                 savedResult: null,

@@ -20,17 +20,12 @@ class TestPassportFcAddLife(unittest.TestCase):
         self.assertIn("+1 Life", content)
         self.assertIn("engines/passport_fc.min.js?v=", content)
 
-        # 2. Check onChange callback in FootyLives initialization
-        self.assertIn("onChange: (val) => {", engine)
-        self.assertIn("addLifeBtn.classList.remove('hidden')", engine)
-        self.assertIn("addLifeBtn.classList.add('hidden')", engine)
-
-        # 3. Check click handler in setupEvents
-        self.assertIn("addLifeBtn.addEventListener('click', () => {", engine)
-        self.assertIn("if (!gameOver) livesCtrl.add();", engine)
+        # 2. Check FootyLives add-life-btn delegation
+        self.assertIn("addBtnId: 'add-life-btn'", engine)
+        self.assertIn("isGameOver: () => gameOver", engine)
 
     def test_player_chain_template_add_life_wiring(self):
-        """Verify player_chain template and engine contain button, onChange toggle, and click handler."""
+        """Verify player_chain template and engine contain button and FootyLives addBtnId wiring."""
         template_path = os.path.join(REPO_ROOT, "templates", "player_chain_template.html")
         with open(template_path, "r", encoding="utf-8") as f:
             content = f.read()
@@ -43,12 +38,9 @@ class TestPassportFcAddLife(unittest.TestCase):
         self.assertIn('id="add-life-btn"', content)
         self.assertIn("engines/player_chain.min.js?v=", content)
 
-        # Check onChange callback in FootyLives initialization
-        self.assertIn("onChange: (val) => {", engine)
-
-        # Check click handler in setupEvents
-        self.assertIn("addLifeBtn.addEventListener('click', () => {", engine)
-        self.assertIn("if (!gameOver) livesCtrl.add();", engine)
+        # Check FootyLives add-life-btn delegation
+        self.assertIn("addBtnId: 'add-life-btn'", engine)
+        self.assertIn("isGameOver: () => gameOver", engine)
 
     def test_compiled_passport_games_add_life(self):
         """Verify compiled games in games/ and es/games/ have add-life-btn and load versioned engine."""
