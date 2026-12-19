@@ -565,7 +565,7 @@
         matchedIndices = Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
       } else {
         alreadyCorrect = Array.from(guessedPlayers).some((p) => FootyUI.isPlayerMatch(p, matched));
-        alreadyWrong = wrongGuesses.has(matched.Name);
+        alreadyWrong = wrongGuesses.has(matched);
         if (!alreadyCorrect && !alreadyWrong) {
           items.forEach((item, idx) => {
             if (FootyUI.isPlayerMatch(matched, item) && !guessedPlayers.has(item.player_name)) {
@@ -630,7 +630,7 @@
         checkWinLoss();
         saveCurrentProgress();
       } else {
-        wrongGuesses.add(matched.Name);
+        wrongGuesses.add(matched);
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched.Name,
@@ -660,16 +660,20 @@
           theme: activeGameData.name || '',
           context: varContext,
           onVarAccepted: (res) => {
-            handleVarApproved(matched.Name, res);
+            handleVarApproved(matched, res);
           },
         });
       }
     }
 
-    function handleVarApproved(playerName, res) {
+    function handleVarApproved(playerOrName, res) {
+      const playerName =
+        playerOrName && typeof playerOrName === 'object'
+          ? playerOrName.Name || playerOrName.name || ''
+          : playerOrName;
       livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(playerName);
+        wrongGuesses.delete(playerOrName);
       }
 
       const parsed =
@@ -935,10 +939,6 @@
         listId: 'autocomplete-list',
         data: allPlayersPool,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) => {
           if (!p) return false;
           if (typeof config.isUsedFn === 'function') {
@@ -950,7 +950,7 @@
           }
           return Boolean(
             Array.from(guessedPlayers).some((g) => FootyUI.isPlayerMatch(g, p)) ||
-            (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name))
+            (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p))
           );
         },
       });

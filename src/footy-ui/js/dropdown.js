@@ -9,6 +9,24 @@ import {
 } from './normalization.js';
 import { FootyCatalog } from './catalog.js';
 
+export function formatPlayerBadge(p) {
+  if (!p || typeof p !== 'object') return '';
+  const name = p.Name || p.name || p.player_name || '';
+  if (name && /\(\s*all\s*\)$/i.test(name)) return '';
+  const rawNat = p.Nationality || p.nationality || p.country || p.country_of_citizenship || '';
+  const rawPos = p.Position || p.position || '';
+  const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
+  const nat =
+    rawNat && i18n && typeof i18n.translateNationality === 'function'
+      ? i18n.translateNationality(rawNat)
+      : rawNat;
+  const pos =
+    rawPos && i18n && typeof i18n.translatePosition === 'function'
+      ? i18n.translatePosition(rawPos)
+      : rawPos;
+  return nat && pos ? `${nat} · ${pos}` : nat || pos || '';
+}
+
 // ────────────────────────────────────────────────────────
 // 1. FootyDropdown — Unified autocomplete component
 // ────────────────────────────────────────────────────────
@@ -48,6 +66,12 @@ export function FootyDropdown(cfg) {
 
   const maxResults = cfg.maxResults || 25;
   const catalogType = cfg.catalogType || null;
+  const effectiveBadgeFn =
+    typeof cfg.badgeFn === 'function'
+      ? cfg.badgeFn
+      : catalogType === 'players'
+        ? formatPlayerBadge
+        : null;
   let activeIndex = -1;
   let currentItems = [];
   let selectedItem = null;
@@ -1158,13 +1182,8 @@ export function FootyDropdown(cfg) {
 
       // Note: Secondary bracketed alias hints are suppressed for clean UI
 
-      if (used) {
-        const usedBadge = $el('span');
-        usedBadge.className = 'fa-row-badge fa-row-badge-used';
-        usedBadge.textContent = alreadyUsedLabel;
-        row.appendChild(usedBadge);
-      } else if (cfg.badgeFn) {
-        const badgeText = cfg.badgeFn(item);
+      if (effectiveBadgeFn) {
+        const badgeText = effectiveBadgeFn(item);
         const isAllAlias =
           item &&
           (/\(\s*all\s*\)$/i.test(itemLabel) ||
@@ -1190,6 +1209,13 @@ export function FootyDropdown(cfg) {
           badge.textContent = fullBadgeText;
           row.appendChild(badge);
         }
+      }
+
+      if (used) {
+        const usedBadge = $el('span');
+        usedBadge.className = 'fa-row-badge fa-row-badge-used';
+        usedBadge.textContent = alreadyUsedLabel;
+        row.appendChild(usedBadge);
       }
 
       if (!used) {
