@@ -311,20 +311,11 @@ class CatalogResolver:
             return "not_in_catalog", None, "no_catalog_match"
 
         # If Wikidata supplied a Transfermarkt P2446 ID that did NOT exist in all_players.json,
-        # reject candidates that carry a DIFFERENT numeric Transfermarkt player_id (provably a
-        # different person), unless the candidate is a verified historical_careers.json legend
-        # whose numeric ID collided with a namesake during catalog generation.
+        # strictly reject candidates that carry a DIFFERENT numeric Transfermarkt player_id
+        # (provably a different person). Only verified non-numeric custom:player:* legend records
+        # may match via fallback.
         if wd_tm_ids:
-            compatible = []
-            for c in candidates:
-                cpid = c.get("player_id")
-                if not is_numeric_entity_id(cpid):
-                    compatible.append(c)
-                elif (
-                    c["_norm_name"] in self.historical_legends_norm
-                    and float(c.get("MarketValue") or 0) >= 50_000_000
-                ):
-                    compatible.append(c)
+            compatible = [c for c in candidates if not is_numeric_entity_id(c.get("player_id"))]
             if not compatible:
                 return "not_in_catalog", None, "tm_id_mismatch_homonym_rejected"
             candidates = compatible

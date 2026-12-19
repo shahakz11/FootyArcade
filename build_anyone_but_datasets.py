@@ -578,16 +578,46 @@ class PlayerIndex:
             if nat:
                 self.nat_players[nat].add(name)
 
-        # (club, thresh) -> set of player names
+        # Load verified historical_careers.json crosswalk player_ids for deterministic legend binding
+        self.legend_crosswalk_pids = {}
+        hist_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "historical_careers.json"
+        )
+        if os.path.exists(hist_path):
+            try:
+                with open(hist_path, "r", encoding="utf-8") as f_hc:
+                    for hname, hdata in json.load(f_hc).items():
+                        hpid = normalize_entity_id(hdata.get("player_id"))
+                        if hpid is not None:
+                            self.legend_crosswalk_pids[normalize_search_text(hname)] = hpid
+            except Exception:
+                pass
+
+        # Single-entity lookup: entity_id -> clubs, and canonical name -> single best entity_id
+        self.name_to_eids = defaultdict(list)
+        for eid, raw_n in entity_name.items():
+            cn = _clean_display_name(raw_n)
+            if cn:
+                self.name_to_eids[normalize_search_text(cn)].append(eid)
+
+        # (club, thresh) -> set of player names (evaluated strictly per entity_id)
         self.club_thresh_players = defaultdict(set)
         for club, eids in self.club_entities.items():
             for t in VALUE_THRESHOLDS:
-                self.club_thresh_players[(club, t)] = {
-                    _clean_display_name(entity_name[eid])
-                    for eid in eids
-                    if _clean_display_name(entity_name[eid]) in self.eligible_answers
-                    and self.get_player_peak_value(_clean_display_name(entity_name[eid])) >= t
-                }
+                matched = set()
+                for eid in eids:
+                    rec = self.by_id.get(str(eid))
+                    ename = _clean_display_name(rec["name"] if rec else entity_name.get(eid, ""))
+                    if not ename or ename not in self.eligible_answers:
+                        continue
+                    mv = (
+                        rec.get("market_value", 0.0)
+                        if rec is not None
+                        else self.get_player_peak_value(ename)
+                    )
+                    if max(mv, self.dc_mv.get(ename, 0.0) if rec is None else mv) >= t:
+                        matched.add(ename)
+                self.club_thresh_players[(club, t)] = matched
 
         # (nat, thresh) -> set of player names, indexed strictly from canonical player_id goal records
         self.nat_goals_players = defaultdict(set)
@@ -617,6 +647,33 @@ class PlayerIndex:
     def get_player_peak_value(self, name):
         """Returns player's peak market value in EUR."""
         return max(self.dc_mv.get(name, 0.0), self.players.get(name, {}).get("market_value", 0.0))
+
+    def resolve_canonical_entity_id(self, name, existing_pid=None):
+        """Resolve a player display name to its single canonical entity_id (prefers crosswalk & catalog ID)."""
+        nk = normalize_search_text(name)
+        if nk in self.legend_crosswalk_pids:
+            return self.legend_crosswalk_pids[nk]
+        rec = self.players.get(name)
+        if rec and rec.get("player_id") is not None:
+            return normalize_entity_id(rec["player_id"])
+        if existing_pid is not None:
+            norm_ex = normalize_entity_id(existing_pid)
+            if norm_ex is not None and str(norm_ex) in self.by_id:
+                return norm_ex
+        eids = self.name_to_eids.get(nk, [])
+        if eids:
+            return max(eids, key=lambda e: len(self.entity_clubs.get(e, set())))
+        return normalize_entity_id(existing_pid)
+
+    def get_entity_clubs(self, name, existing_pid=None):
+        """Return the club set for a SINGLE canonical entity_id (never a homonym union)."""
+        eid = self.resolve_canonical_entity_id(name, existing_pid=existing_pid)
+        if eid is not None:
+            if eid in self.entity_clubs:
+                return self.entity_clubs[eid]
+            if str(eid) in self.entity_clubs:
+                return self.entity_clubs[str(eid)]
+        return self.p_clubs.get(name, set())
 
     def crit_nat_club(self, nat, club, xname):
         canon_nat = normalize_nationality(nat)
@@ -679,7 +736,7 @@ class PlayerIndex:
 def _all_criteria(pname, players, pc, pg, index):
     """Generate every valid criterion (MIN_ANSWERS–MAX_ANSWERS) for an excluded player."""
     m = players[pname]
-    clubs = pc.get(pname, set())
+    clubs = index.get_entity_clubs(pname)
     nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
     out = []
@@ -858,7 +915,7 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
     other_sets = [set(t["answers"]) for t in other_tables]
 
     m = players[excluded]
-    clubs = p_clubs.get(excluded, set())
+    clubs = index.get_entity_clubs(excluded)
     nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
 
@@ -1102,6 +1159,11 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             r = item["row"]
             sorted_ans = item["answers"]
             total_added += len(sorted_ans) - item["orig_count"]
+            resolved_ex_id = index.resolve_canonical_entity_id(
+                r["excluded_player"], existing_pid=r.get("excluded_player_id")
+            )
+            if resolved_ex_id is not None:
+                r["excluded_player_id"] = str(resolved_ex_id)
             r["table_label"] = item["label"]
             r["answers"] = json.dumps(sorted_ans, ensure_ascii=False)
             r["answer_count"] = str(len(sorted_ans))
@@ -1184,7 +1246,7 @@ def append_expand_dataset(
             p
             for p, m in players.items()
             if index.get_player_peak_value(p) >= 10_000_000
-            and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+            and len(index.get_entity_clubs(p) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
             and is_known_nationality(m.get("nationality", ""))
             and normalize_player_name(p).lower() not in used_excluded_norm
         ),
@@ -1203,10 +1265,11 @@ def append_expand_dataset(
         combo = best_puzzle_for(pname, players, p_clubs, player_goals, index)
         if combo is None:
             continue
+        ex_pid = index.resolve_canonical_entity_id(pname) or 0
         new_puzzles.append(
             {
                 "excluded_player": pname,
-                "excluded_player_id": players.get(pname, {}).get("player_id", 0) or 0,
+                "excluded_player_id": ex_pid,
                 "val": index.get_player_peak_value(pname),
                 "tables": [
                     {
@@ -1290,7 +1353,7 @@ def main():
             p
             for p, m in players.items()
             if index.get_player_peak_value(p) >= MIN_EXCLUDED_VAL
-            and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+            and len(index.get_entity_clubs(p) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
             and is_known_nationality(m.get("nationality", ""))
         ),
         key=lambda p: -index.get_player_peak_value(p),
@@ -1307,10 +1370,11 @@ def main():
         combo = best_puzzle_for(pname, players, p_clubs, player_goals, index)
         if combo is None:
             continue
+        ex_pid = index.resolve_canonical_entity_id(pname) or 0
         puzzles.append(
             {
                 "excluded_player": pname,
-                "excluded_player_id": players.get(pname, {}).get("player_id", 0) or 0,
+                "excluded_player_id": ex_pid,
                 "val": index.get_player_peak_value(pname),
                 "tables": [
                     {
