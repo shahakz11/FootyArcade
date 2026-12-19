@@ -1018,15 +1018,22 @@ function isValidAdminToken(providedToken) {
 }
 
 /**
+ * Serializes a payload object as a JSON ContentService TextOutput.
+ */
+function jsonResponse_(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}
+
+/**
  * Returns a standard JSON unauthorized response without touching any sheet.
  */
 function buildUnauthorizedResponse() {
-  return ContentService.createTextOutput(
-    JSON.stringify({
-      status: 'error',
-      message: 'Unauthorized',
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+  return jsonResponse_({
+    status: 'error',
+    message: 'Unauthorized',
+  });
 }
 
 var VAR_ALLOWED_GAME_IDS = {
@@ -1363,17 +1370,13 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
-      return ContentService.createTextOutput(
-        JSON.stringify({ status: 'error', message: 'No payload provided' })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({ status: 'error', message: 'No payload provided' });
     }
 
     // Parse incoming payload
     var payload = JSON.parse(e.postData.contents);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      return ContentService.createTextOutput(
-        JSON.stringify({ status: 'error', message: 'Invalid payload' })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({ status: 'error', message: 'Invalid payload' });
     }
     var type = payload.type || 'feedback';
     var url = (payload.url || '').toLowerCase();
@@ -1431,9 +1434,7 @@ function doPost(e) {
         url.indexOf('/templates/') !== -1 ||
         url.indexOf('_template.html') !== -1)
     ) {
-      return ContentService.createTextOutput(
-        JSON.stringify({ status: 'ignored', reason: 'Non-production or template URL' })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
     }
 
     var doc = SpreadsheetApp.getActiveSpreadsheet();
@@ -1457,13 +1458,9 @@ function doPost(e) {
       sheet.appendRow(sanitizeRow(eventRow));
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ status: 'success' })).setMimeType(
-      ContentService.MimeType.JSON
-    );
+    return jsonResponse_({ status: 'success' });
   } catch (err) {
-    return ContentService.createTextOutput(
-      JSON.stringify({ status: 'error', message: err.toString() })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({ status: 'error', message: err.toString() });
   }
 }
 
@@ -2018,15 +2015,13 @@ function handleVarCheck(payload) {
   var requestStartMs = Date.now();
   var validationError = validateVarPayload(payload);
   if (validationError) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        accepted: false,
-        isError: true,
-        message: validationError,
-        reason: validationError,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({
+      status: 'error',
+      accepted: false,
+      isError: true,
+      message: validationError,
+      reason: validationError,
+    });
   }
 
   var visitorId = sanitizeVarText(payload.visitorId || '', 128);
@@ -2056,27 +2051,23 @@ function handleVarCheck(payload) {
       typeof cachedRuling.accepted === 'boolean' &&
       cachedRuling.isError !== true
     ) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'success',
-          accepted: cachedRuling.accepted === true,
-          reason: sanitizeVarText(cachedRuling.reason || '', 400),
-          stat: sanitizeVarText(cachedRuling.stat || '', 120),
-          fee_amount: Number(cachedRuling.fee_amount) || 0,
-          year: sanitizeVarText(cachedRuling.year || '', 32),
-          from_club: sanitizeVarText(cachedRuling.from_club || '', 120),
-          to_club: sanitizeVarText(cachedRuling.to_club || '', 120),
-          goals: parseInt(cachedRuling.goals, 10) || 0,
-          club: sanitizeVarText(cachedRuling.club || '', 120),
-          appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
-          nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
-          table_number: parseInt(cachedRuling.table_number, 10) || 0,
-          table_numbers: Array.isArray(cachedRuling.table_numbers)
-            ? cachedRuling.table_numbers
-            : [],
-          isError: false,
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'success',
+        accepted: cachedRuling.accepted === true,
+        reason: sanitizeVarText(cachedRuling.reason || '', 400),
+        stat: sanitizeVarText(cachedRuling.stat || '', 120),
+        fee_amount: Number(cachedRuling.fee_amount) || 0,
+        year: sanitizeVarText(cachedRuling.year || '', 32),
+        from_club: sanitizeVarText(cachedRuling.from_club || '', 120),
+        to_club: sanitizeVarText(cachedRuling.to_club || '', 120),
+        goals: parseInt(cachedRuling.goals, 10) || 0,
+        club: sanitizeVarText(cachedRuling.club || '', 120),
+        appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
+        nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
+        table_number: parseInt(cachedRuling.table_number, 10) || 0,
+        table_numbers: Array.isArray(cachedRuling.table_numbers) ? cachedRuling.table_numbers : [],
+        isError: false,
+      });
     }
   }
 
@@ -2089,19 +2080,17 @@ function handleVarCheck(payload) {
     } else if (rateLimitResult.scope === 'error') {
       rateLimitReason = 'VAR review service is temporarily unavailable. Please try again shortly.';
     }
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        accepted: false,
-        isError: true,
-        rateLimited: true,
-        rateLimitScope: rateLimitResult.scope || 'global',
-        retryAfterSec:
-          typeof rateLimitResult.retryAfterSec === 'number' ? rateLimitResult.retryAfterSec : 0,
-        message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
-        reason: rateLimitReason,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({
+      status: 'error',
+      accepted: false,
+      isError: true,
+      rateLimited: true,
+      rateLimitScope: rateLimitResult.scope || 'global',
+      retryAfterSec:
+        typeof rateLimitResult.retryAfterSec === 'number' ? rateLimitResult.retryAfterSec : 0,
+      message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
+      reason: rateLimitReason,
+    });
   }
 
   var timestamp = new Date().toISOString();
@@ -2711,9 +2700,7 @@ function handleVarCheck(payload) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
-  return ContentService.createTextOutput(JSON.stringify(responsePayload)).setMimeType(
-    ContentService.MimeType.JSON
-  );
+  return jsonResponse_(responsePayload);
 }
 
 /**
@@ -2826,139 +2813,124 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
 }
 
 /**
+ * Shared helper for marking a human-approved row in a review/override sheet as applied.
+ */
+function markSheetRowApplied_(payload, config) {
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = doc.getSheetByName(config.sheetName);
+  if (!sheet) {
+    return jsonResponse_({
+      status: 'error',
+      message: config.sheetName + ' sheet not found',
+    });
+  }
+
+  var sheetMeta = config.resolveColumns(sheet);
+
+  var rowIndex = parseInt(payload.rowIndex, 10);
+  var lastRow = sheet.getLastRow();
+  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Invalid rowIndex: ' + payload.rowIndex,
+    });
+  }
+
+  var rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
+  var validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
+  if (validationResult && validationResult.error) {
+    return jsonResponse_({
+      status: 'error',
+      message: validationResult.error,
+    });
+  }
+
+  var appliedDate = payload.appliedDate || new Date().toISOString();
+  sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
+  config.invalidateCaches(validationResult);
+
+  return jsonResponse_({
+    status: 'success',
+    rowIndex: rowIndex,
+    appliedDate: appliedDate,
+  });
+}
+
+/**
  * Marks a human-approved row in 'Puzzle Overrides' as applied by writing the ISO timestamp
  * to the 'Applied Date' column. Must only be invoked after isValidAdminToken succeeds.
  */
 function handleMarkOverrideApplied(payload) {
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var overridesSheet = doc.getSheetByName('Puzzle Overrides');
-  if (!overridesSheet) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Puzzle Overrides sheet not found',
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
+  return markSheetRowApplied_(payload, {
+    sheetName: 'Puzzle Overrides',
+    resolveColumns: function (overridesSheet) {
+      ensurePuzzleOverridesHeaders(overridesSheet);
+      var lastCol = overridesSheet.getLastColumn();
+      var headerRow = lastCol > 0 ? overridesSheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+      var headerMap = buildHeaderIndexMap_(headerRow);
+      var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : 20;
+      return {
+        headerMap: headerMap,
+        readColCount: lastCol,
+        appliedColNumber: appliedColIdx + 1,
+      };
+    },
+    validateRow: function (rowValues, reqPayload, rowIndex, sheetMeta) {
+      var parsedRow = parseOverrideSheetRow_(rowValues, sheetMeta.headerMap, rowIndex);
 
-  ensurePuzzleOverridesHeaders(overridesSheet);
-  var lastCol = overridesSheet.getLastColumn();
-  var headerRow = lastCol > 0 ? overridesSheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
-  var headerMap = buildHeaderIndexMap_(headerRow);
-  var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : 20;
-
-  var rowIndex = parseInt(payload.rowIndex, 10);
-  var lastRow = overridesSheet.getLastRow();
-  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Invalid rowIndex: ' + payload.rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var rowValues = overridesSheet.getRange(rowIndex, 1, 1, lastCol).getValues()[0];
-  var parsedRow = parseOverrideSheetRow_(rowValues, headerMap, rowIndex);
-
-  if (payload.gameId && parsedRow.gameId !== String(payload.gameId).trim()) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Row gameId mismatch at row ' + rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-  var expectedPuzzleId = normalizeOverridePuzzleId_(payload.puzzleId, payload.puzzleNum);
-  if (expectedPuzzleId && parsedRow.puzzleId !== expectedPuzzleId) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Row puzzleId mismatch at row ' + rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-  if (
-    payload.player_name &&
-    parsedRow.player_name.toLowerCase() !== String(payload.player_name).trim().toLowerCase()
-  ) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Row player_name mismatch at row ' + rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var appliedDate = payload.appliedDate || new Date().toISOString();
-  overridesSheet.getRange(rowIndex, appliedColIdx + 1).setValue(sanitizeCellValue(appliedDate));
-  invalidateApprovedOverridesCache_();
-  invalidateOverridesCache_(parsedRow.gameId);
-
-  return ContentService.createTextOutput(
-    JSON.stringify({
-      status: 'success',
-      rowIndex: rowIndex,
-      appliedDate: appliedDate,
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+      if (reqPayload.gameId && parsedRow.gameId !== String(reqPayload.gameId).trim()) {
+        return { error: 'Row gameId mismatch at row ' + rowIndex };
+      }
+      var expectedPuzzleId = normalizeOverridePuzzleId_(reqPayload.puzzleId, reqPayload.puzzleNum);
+      if (expectedPuzzleId && parsedRow.puzzleId !== expectedPuzzleId) {
+        return { error: 'Row puzzleId mismatch at row ' + rowIndex };
+      }
+      if (
+        reqPayload.player_name &&
+        parsedRow.player_name.toLowerCase() !== String(reqPayload.player_name).trim().toLowerCase()
+      ) {
+        return { error: 'Row player_name mismatch at row ' + rowIndex };
+      }
+      return { parsedRow: parsedRow };
+    },
+    invalidateCaches: function (result) {
+      invalidateApprovedOverridesCache_();
+      invalidateOverridesCache_(result.parsedRow.gameId);
+    },
+  });
 }
 
 /**
  * Marks a human-approved row in 'Puzzle Review' as applied by writing the ISO timestamp to column J (Applied Date).
  */
 function handleMarkReviewApplied(payload) {
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var reviewSheet = doc.getSheetByName('Puzzle Review');
-  if (!reviewSheet) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Puzzle Review sheet not found',
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var rowIndex = parseInt(payload.rowIndex, 10);
-  var lastRow = reviewSheet.getLastRow();
-  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Invalid rowIndex: ' + payload.rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var rowValues = reviewSheet.getRange(rowIndex, 1, 1, 10).getValues()[0];
-  if (payload.gameId && String(rowValues[2] || '').trim() !== String(payload.gameId).trim()) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Row gameId mismatch at row ' + rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-  if (payload.puzzleNum && parseInt(rowValues[3], 10) !== parseInt(payload.puzzleNum, 10)) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        message: 'Row puzzleNum mismatch at row ' + rowIndex,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var appliedDate = payload.appliedDate || new Date().toISOString();
-  reviewSheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(appliedDate));
-  invalidateApprovedReviewsCache_();
-
-  return ContentService.createTextOutput(
-    JSON.stringify({
-      status: 'success',
-      rowIndex: rowIndex,
-      appliedDate: appliedDate,
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+  return markSheetRowApplied_(payload, {
+    sheetName: 'Puzzle Review',
+    resolveColumns: function () {
+      return {
+        readColCount: 10,
+        appliedColNumber: 10,
+      };
+    },
+    validateRow: function (rowValues, reqPayload, rowIndex) {
+      if (
+        reqPayload.gameId &&
+        String(rowValues[2] || '').trim() !== String(reqPayload.gameId).trim()
+      ) {
+        return { error: 'Row gameId mismatch at row ' + rowIndex };
+      }
+      if (
+        reqPayload.puzzleNum &&
+        parseInt(rowValues[3], 10) !== parseInt(reqPayload.puzzleNum, 10)
+      ) {
+        return { error: 'Row puzzleNum mismatch at row ' + rowIndex };
+      }
+      return null;
+    },
+    invalidateCaches: function () {
+      invalidateApprovedReviewsCache_();
+    },
+  });
 }
 
 /**
@@ -3081,12 +3053,49 @@ function handlePuzzleAudit(payload) {
     }
   }
 
-  return ContentService.createTextOutput(
-    JSON.stringify({
+  return jsonResponse_({
+    status: 'success',
+    message: 'Puzzle audit logged successfully',
+  });
+}
+
+/**
+ * Shared read-through cached fetcher for unapplied 'Approved' rows in a review/override sheet.
+ */
+function getApprovedSheetRows_(config) {
+  var cachedApproved = safeCacheGetJson_(config.cacheKey);
+  if (Array.isArray(cachedApproved)) {
+    return jsonResponse_({
       status: 'success',
-      message: 'Puzzle audit logged successfully',
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+      approved: cachedApproved,
+    });
+  }
+
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = doc.getSheetByName(config.sheetName);
+  var approved = [];
+
+  if (sheet) {
+    var data = sheet.getDataRange().getValues();
+    var sheetContext = config.prepareSheet ? config.prepareSheet(data) : null;
+    for (var i = 1; i < data.length; i++) {
+      var row = data[i];
+      var status = config.getStatus(row, sheetContext);
+      var appliedDate = config.getAppliedDate(row, sheetContext);
+
+      // Return rows marked 'Approved' that have not yet been marked applied
+      if (status === 'Approved' && !appliedDate) {
+        approved.push(config.mapRow(row, i + 1, sheetContext));
+      }
+    }
+  }
+
+  safeCachePutJson_(config.cacheKey, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
+
+  return jsonResponse_({
+    status: 'success',
+    approved: approved,
+  });
 }
 
 /**
@@ -3094,51 +3103,28 @@ function handlePuzzleAudit(payload) {
  * Must only be invoked after isValidAdminToken succeeds.
  */
 function handleGetApprovedReviews() {
-  var cachedApproved = safeCacheGetJson_(APPROVED_REVIEWS_CACHE_KEY);
-  if (Array.isArray(cachedApproved)) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'success',
-        approved: cachedApproved,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var reviewSheet = doc.getSheetByName('Puzzle Review');
-  var approved = [];
-
-  if (reviewSheet) {
-    var data = reviewSheet.getDataRange().getValues();
-    for (var i = 1; i < data.length; i++) {
-      var row = data[i];
-      var status = (row[8] || '').toString().trim();
-      var appliedDate = row[9];
-
-      // Return rows marked 'Approved' that have not yet been marked applied
-      if (status === 'Approved' && !appliedDate) {
-        approved.push({
-          rowIndex: i + 1, // 1-indexed for sheet
-          targetDate: row[1],
-          gameId: row[2],
-          puzzleNum: parseInt(row[3], 10),
-          field: row[4],
-          current: row[5],
-          correct: row[6],
-          reason: row[7],
-        });
-      }
-    }
-  }
-
-  safeCachePutJson_(APPROVED_REVIEWS_CACHE_KEY, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
-
-  return ContentService.createTextOutput(
-    JSON.stringify({
-      status: 'success',
-      approved: approved,
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+  return getApprovedSheetRows_({
+    cacheKey: APPROVED_REVIEWS_CACHE_KEY,
+    sheetName: 'Puzzle Review',
+    getStatus: function (row) {
+      return (row[8] || '').toString().trim();
+    },
+    getAppliedDate: function (row) {
+      return row[9];
+    },
+    mapRow: function (row, rowIndex) {
+      return {
+        rowIndex: rowIndex, // 1-indexed for sheet
+        targetDate: row[1],
+        gameId: row[2],
+        puzzleNum: parseInt(row[3], 10),
+        field: row[4],
+        current: row[5],
+        correct: row[6],
+        reason: row[7],
+      };
+    },
+  });
 }
 
 /**
@@ -3146,49 +3132,30 @@ function handleGetApprovedReviews() {
  * Must only be invoked after isValidAdminToken succeeds.
  */
 function handleGetApprovedOverrides() {
-  var cachedApproved = safeCacheGetJson_(APPROVED_OVERRIDES_CACHE_KEY);
-  if (Array.isArray(cachedApproved)) {
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'success',
-        approved: cachedApproved,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var overridesSheet = doc.getSheetByName('Puzzle Overrides');
-  var approved = [];
-
-  if (overridesSheet) {
-    var data = overridesSheet.getDataRange().getValues();
-    var headerRow = data.length > 0 ? data[0] : [];
-    var headerMap = buildHeaderIndexMap_(headerRow);
-    var statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
-    var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
-
-    for (var i = 1; i < data.length; i++) {
-      var row = data[i];
-      var status = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
-      var appliedDate =
-        appliedColIdx >= 0 && appliedColIdx < row.length
-          ? (row[appliedColIdx] || '').toString().trim()
-          : '';
-
-      if (status === 'Approved' && !appliedDate) {
-        approved.push(parseOverrideSheetRow_(row, headerMap, i + 1));
-      }
-    }
-  }
-
-  safeCachePutJson_(APPROVED_OVERRIDES_CACHE_KEY, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
-
-  return ContentService.createTextOutput(
-    JSON.stringify({
-      status: 'success',
-      approved: approved,
-    })
-  ).setMimeType(ContentService.MimeType.JSON);
+  return getApprovedSheetRows_({
+    cacheKey: APPROVED_OVERRIDES_CACHE_KEY,
+    sheetName: 'Puzzle Overrides',
+    prepareSheet: function (data) {
+      var headerRow = data.length > 0 ? data[0] : [];
+      var headerMap = buildHeaderIndexMap_(headerRow);
+      return {
+        headerMap: headerMap,
+        statusColIdx: headerMap['status'] !== undefined ? headerMap['status'] : -1,
+        appliedColIdx: headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1,
+      };
+    },
+    getStatus: function (row, ctx) {
+      return ctx.statusColIdx >= 0 ? (row[ctx.statusColIdx] || '').toString().trim() : '';
+    },
+    getAppliedDate: function (row, ctx) {
+      return ctx.appliedColIdx >= 0 && ctx.appliedColIdx < row.length
+        ? (row[ctx.appliedColIdx] || '').toString().trim()
+        : '';
+    },
+    mapRow: function (row, rowIndex, ctx) {
+      return parseOverrideSheetRow_(row, ctx.headerMap, rowIndex);
+    },
+  });
 }
 
 function doGet(e) {
@@ -3213,12 +3180,10 @@ function doGet(e) {
 
       // Reject empty puzzle filters so parseInt NaN wildcards can never leak cross-puzzle overrides
       if (!targetPuzzleId || targetPuzzleId === '0') {
-        return ContentService.createTextOutput(
-          JSON.stringify({
-            status: 'success',
-            overrides: [],
-          })
-        ).setMimeType(ContentService.MimeType.JSON);
+        return jsonResponse_({
+          status: 'success',
+          overrides: [],
+        });
       }
 
       var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
@@ -3237,23 +3202,19 @@ function doGet(e) {
 
       var cachedAllOverrides = safeCacheGetJson_(OVERRIDES_CACHE_KEY_ALL);
       if (Array.isArray(cachedAllOverrides)) {
-        return ContentService.createTextOutput(
-          JSON.stringify({
-            status: 'success',
-            overrides: filterOverrides(cachedAllOverrides),
-          })
-        ).setMimeType(ContentService.MimeType.JSON);
+        return jsonResponse_({
+          status: 'success',
+          overrides: filterOverrides(cachedAllOverrides),
+        });
       }
 
       if (perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
         var cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
         if (Array.isArray(cachedGameOverrides)) {
-          return ContentService.createTextOutput(
-            JSON.stringify({
-              status: 'success',
-              overrides: filterOverrides(cachedGameOverrides),
-            })
-          ).setMimeType(ContentService.MimeType.JSON);
+          return jsonResponse_({
+            status: 'success',
+            overrides: filterOverrides(cachedGameOverrides),
+          });
         }
       }
 
@@ -3295,27 +3256,21 @@ function doGet(e) {
 
       var overrides = filterOverrides(allApprovedOverrides);
 
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'success',
-          overrides: overrides,
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'success',
+        overrides: overrides,
+      });
     }
 
     // Reject unknown or removed actions (such as repair_feedback) with JSON error
     if (params && params.action) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'error',
-          message: 'Unsupported action',
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'error',
+        message: 'Unsupported action',
+      });
     }
   } catch (err) {
-    return ContentService.createTextOutput(
-      JSON.stringify({ status: 'error', message: err.toString() })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({ status: 'error', message: err.toString() });
   }
 
   return HtmlService.createHtmlOutput(
@@ -3414,25 +3369,21 @@ function handleGiphySearch(params) {
       .trim();
 
     if (!query) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'error',
-          gifUrl: null,
-          message: 'Missing query parameter',
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'error',
+        gifUrl: null,
+        message: 'Missing query parameter',
+      });
     }
 
     var scriptProps = PropertiesService.getScriptProperties();
     var giphyApiKey = (scriptProps.getProperty('GIPHY_API_KEY') || '').trim();
     if (!giphyApiKey) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'error',
-          gifUrl: null,
-          message: 'GIPHY_API_KEY is not configured',
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'error',
+        gifUrl: null,
+        message: 'GIPHY_API_KEY is not configured',
+      });
     }
 
     var cacheKey = 'giphy_v1_' + query;
@@ -3447,12 +3398,10 @@ function handleGiphySearch(params) {
             cachedUrls.length > 0
               ? cachedUrls[Math.floor(Math.random() * cachedUrls.length)]
               : null;
-          return ContentService.createTextOutput(
-            JSON.stringify({
-              status: 'success',
-              gifUrl: cachedSelected,
-            })
-          ).setMimeType(ContentService.MimeType.JSON);
+          return jsonResponse_({
+            status: 'success',
+            gifUrl: cachedSelected,
+          });
         }
       }
     } catch (cacheReadErr) {
@@ -3460,13 +3409,11 @@ function handleGiphySearch(params) {
     }
 
     if (!consumeGiphyFetchBudget_(cache)) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'error',
-          gifUrl: null,
-          message: 'Giphy rate limit exceeded',
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'error',
+        gifUrl: null,
+        message: 'Giphy rate limit exceeded',
+      });
     }
 
     var giphyUrl =
@@ -3482,13 +3429,11 @@ function handleGiphySearch(params) {
     });
 
     if (res.getResponseCode() !== 200) {
-      return ContentService.createTextOutput(
-        JSON.stringify({
-          status: 'error',
-          gifUrl: null,
-          message: 'Giphy upstream error',
-        })
-      ).setMimeType(ContentService.MimeType.JSON);
+      return jsonResponse_({
+        status: 'error',
+        gifUrl: null,
+        message: 'Giphy upstream error',
+      });
     }
 
     var data = JSON.parse(res.getContentText() || '{}');
@@ -3525,21 +3470,17 @@ function handleGiphySearch(params) {
     var selectedUrl =
       candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : null;
 
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'success',
-        gifUrl: selectedUrl,
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({
+      status: 'success',
+      gifUrl: selectedUrl,
+    });
   } catch (err) {
     // Do not return raw err.toString() in case it includes the request URL with api_key
-    return ContentService.createTextOutput(
-      JSON.stringify({
-        status: 'error',
-        gifUrl: null,
-        message: 'Giphy lookup failed',
-      })
-    ).setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse_({
+      status: 'error',
+      gifUrl: null,
+      message: 'Giphy lookup failed',
+    });
   }
 }
 
