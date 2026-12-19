@@ -26,9 +26,12 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import build_passport_fc_datasets as bpfc
+import build_played_with_datasets as bpw
 import build_player_chain_datasets as bpc
 import build_teammates_datasets as btd
 import build_this_and_that_datasets as btat
+import build_transfer_datasets as btr
+from scripts.alias_utils import normalize_search_text
 from scripts.nationality_utils import get_canonical_nationalities, normalize_nationality
 from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
 
@@ -386,6 +389,311 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertTrue(
             any("answer_details[1].detail_b" in msg for msg in errors),
             f"Expected non-canonical answer_details detail_b error, got: {errors}",
+        )
+
+    # ── 5. Played With & Cross-Mode Teammates Count Parity ─────────────
+
+    def test_played_with_csv_zero_blank_or_non_canonical_nationalities(self):
+        csv_path = os.path.join(PROJECT_ROOT, "daily_played_with_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 1825)
+        for idx, r in enumerate(rows, start=2):
+            m_nat = (r.get("mystery_nationality") or "").strip()
+            t_nat = (r.get("teammate_nationality") or "").strip()
+            self.assertTrue(m_nat, f"Line {idx} Day {r['game_day']}: blank mystery_nationality")
+            self.assertIn(m_nat, self.canon_nats, f"Line {idx}: non-canonical '{m_nat}'")
+            self.assertTrue(t_nat, f"Line {idx} Day {r['game_day']}: blank teammate_nationality")
+            self.assertIn(t_nat, self.canon_nats, f"Line {idx}: non-canonical '{t_nat}'")
+
+    def test_played_with_and_teammates_builders_pin_snapshot_and_fallback_nationality(self):
+        self.assertEqual(bpw.PINNED_PLAYER_SCORES_VERSION, btd.PINNED_PLAYER_SCORES_VERSION)
+        self.assertEqual(bpw.resolve_dataset_path("/tmp/custom-scores"), "/tmp/custom-scores")
+        self.assertEqual(btd.resolve_dataset_path("/tmp/custom-scores"), "/tmp/custom-scores")
+
+        nat_by_id, nat_by_name = bpw._load_all_players_nationality_maps(
+            os.path.join(PROJECT_ROOT, "all_players.json")
+        )
+        self.assertEqual(
+            bpw.resolve_player_nationality("", 28021, "Samir Handanovic", nat_by_id, nat_by_name),
+            "Slovenia",
+        )
+        self.assertEqual(
+            bpw.resolve_player_nationality(None, 134936, "Jesé", nat_by_id, nat_by_name),
+            "Spain",
+        )
+        self.assertEqual(
+            bpw.resolve_player_nationality(
+                "", 34787, "Julian Baumgartlinger", nat_by_id, nat_by_name
+            ),
+            "Austria",
+        )
+
+    def test_verifier_played_with_fails_on_blank_nationality(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "mystery_player": "Lionel Messi",
+            "mystery_id": 28003,
+            "mystery_nationality": "",
+            "mystery_position": "Attack",
+            "mystery_peak_value": 180000000,
+            "steps": [
+                {
+                    "step_number": i,
+                    "teammate_name": name,
+                    "teammate_nationality": "" if i == 1 else "Spain",
+                    "shared_clubs": ["Barcelona"],
+                    "appearances_together": 10 * i,
+                }
+                for i, name in enumerate(
+                    [
+                        "Samir Handanovic",
+                        "Xavi",
+                        "Andrés Iniesta",
+                        "Sergio Busquets",
+                        "Gerard Piqué",
+                    ],
+                    start=1,
+                )
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_played_with", return_value=(fake_game, {})):
+            verifier.audit_played_with(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("missing or empty mystery_nationality" in msg.lower() for msg in errors),
+            f"Expected missing mystery_nationality error, got: {errors}",
+        )
+        self.assertTrue(
+            any("missing or empty teammate_nationality" in msg.lower() for msg in errors),
+            f"Expected missing teammate_nationality error, got: {errors}",
+        )
+
+    def test_cross_mode_played_with_and_teammates_zero_count_mismatches(self):
+        pw_path = os.path.join(PROJECT_ROOT, "daily_played_with_games.csv")
+        tm_path = os.path.join(PROJECT_ROOT, "daily_teammates_games.csv")
+        pw_counts = {}
+        with open(pw_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pk = tuple(
+                    sorted(
+                        (
+                            normalize_search_text(r["mystery_player"]),
+                            normalize_search_text(r["teammate_name"]),
+                        )
+                    )
+                )
+                pw_counts.setdefault(pk, set()).add(int(r["appearances_together"]))
+
+        with open(tm_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                m_norm = normalize_search_text(r["name"])
+                for tm in json.loads(r["teammates"]):
+                    pk = tuple(sorted((m_norm, normalize_search_text(tm["name"]))))
+                    if pk in pw_counts:
+                        self.assertIn(
+                            int(tm["matches_together"]),
+                            pw_counts[pk],
+                            f"Day {r['game_day']} ({r['name']} & {tm['name']}): "
+                            f"teammates={tm['matches_together']} vs played_with={sorted(pw_counts[pk])}",
+                        )
+
+    def test_verifier_teammates_fails_on_injected_count_drift(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "game_day": 999,
+            "main_player": {
+                "player_id": 708265,
+                "name": "Bradley Barcola",
+                "nationality": "France",
+                "position": "Attack",
+                "peak_value_eur": 70_000_000,
+                "image_url": "https://img.a.com/708265.jpg",
+            },
+            "teammates": [
+                {
+                    "player_id": 342229,
+                    "name": "Kylian Mbappé",
+                    "nationality": "France",
+                    "position": "Attack",
+                    "peak_value_eur": 200_000_000,
+                    "image_url": "https://img.a.com/342229.jpg",
+                    "shared_clubs": ["Paris Saint-Germain"],
+                    # Intentionally drifted from played_with appearances_together=36
+                    "matches_together": 33,
+                }
+            ]
+            + [
+                {
+                    "player_id": 1000 + i,
+                    "name": "Lionel Messi",
+                    "nationality": "Argentina",
+                    "position": "Attack",
+                    "peak_value_eur": 50_000_000 - i * 3_000_000,
+                    "image_url": f"https://img.a.com/{i}.jpg",
+                    "shared_clubs": ["Paris Saint-Germain"],
+                    "matches_together": 10,
+                }
+                for i in range(9)
+            ],
+        }
+        with patch("fetch_daily.load_teammates", return_value=(fake_game, {})):
+            verifier.audit_teammates(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "Cross-mode match count mismatch" in msg and "Kylian Mbappé" in msg
+                for msg in errors
+            ),
+            f"Expected cross-mode match count mismatch error, got: {errors}",
+        )
+
+    # ── 6. Transfer & Nationality Transfer Canonicalization ────────────
+
+    def test_transfer_csvs_zero_non_canonical_clubs_players_or_nationality_mismatches(self):
+        club_primary_names = {
+            c["name"]
+            for c in self._cached_master_entities[0]
+            if isinstance(c, dict) and c.get("name")
+        }
+        player_exact_names = {
+            p["Name"]
+            for p in self._cached_master_entities[1]
+            if isinstance(p, dict) and p.get("Name")
+        }
+        # Verify Alan (China, 73460) exists alongside Brazilian Alan entries
+        alan_records = [
+            p
+            for p in self._cached_master_entities[1]
+            if isinstance(p, dict) and p.get("Name") == "Alan"
+        ]
+        self.assertIn("China", {p.get("Nationality") for p in alan_records})
+        self.assertIn("Brazil", {p.get("Nationality") for p in alan_records})
+
+        for fn, is_nat in (
+            ("daily_transfer_games.csv", False),
+            ("daily_nationality_transfer_games.csv", True),
+        ):
+            csv_path = os.path.join(PROJECT_ROOT, fn)
+            with open(csv_path, "r", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 3600)
+            for idx, r in enumerate(rows, start=2):
+                for col in ("from_club_name", "to_club_name", "selected_club"):
+                    val = r.get(col)
+                    if val:
+                        self.assertIn(
+                            val,
+                            club_primary_names,
+                            f"{fn}:L{idx} non-canonical {col} '{val}'",
+                        )
+                pname = r["player_name"]
+                self.assertIn(
+                    pname,
+                    player_exact_names,
+                    f"{fn}:L{idx} non-canonical player_name '{pname}'",
+                )
+                if is_nat:
+                    sel_nat = r["selected_nationality"]
+                    self.assertIn(sel_nat, self.canon_nats)
+                    self.assertIn(
+                        sel_nat,
+                        self.ap_exact_nats.get(pname, set()),
+                        f"{fn}:L{idx} nationality mismatch for '{pname}': {sel_nat} not in {self.ap_exact_nats.get(pname)}",
+                    )
+
+    def test_transfer_builder_canonicalizes_preserved_rows(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "daily_nationality_transfer_games.csv")
+            fieldnames = [
+                "player_name",
+                "nationality_name",
+                "from_club_name",
+                "to_club_name",
+                "transfer_fee",
+                "transfer_date",
+                "game_day",
+                "selected_nationality",
+            ]
+            with open(csv_path, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fieldnames)
+                w.writeheader()
+                w.writerow(
+                    {
+                        "player_name": "Zinédine Zidane",
+                        "nationality_name": "France",
+                        "from_club_name": "AC Milan",
+                        "to_club_name": "RB Leipzig",
+                        "transfer_fee": "77500000.0",
+                        "transfer_date": "2001-07-09",
+                        "game_day": "2",
+                        "selected_nationality": "France",
+                    }
+                )
+            club_updates, player_updates = btr.canonicalize_existing_transfer_csv(
+                csv_path,
+                all_clubs_path=os.path.join(PROJECT_ROOT, "all_clubs.json"),
+                all_players_path=os.path.join(PROJECT_ROOT, "all_players.json"),
+            )
+            self.assertEqual(club_updates, 2)
+            self.assertEqual(player_updates, 1)
+            with open(csv_path, "r", encoding="utf-8") as f:
+                row = next(csv.DictReader(f))
+            self.assertEqual(row["player_name"], "Zinedine Zidane")
+            self.assertEqual(row["from_club_name"], "Milan")
+            self.assertEqual(row["to_club_name"], "Leipzig")
+            self.assertEqual(row["game_day"], "2")
+
+    def test_verifier_top_transfers_fails_on_aliases_and_nationality_mismatch(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "mode": "nationality",
+            "name": "France",
+            "transfers": [
+                {
+                    "player_name": "Zinédine Zidane",
+                    "from_club_name": "AC Milan",
+                    "to_club_name": "RB Leipzig",
+                    "transfer_fee": 77500000,
+                    "transfer_date": "2001-07-09",
+                },
+                {
+                    "player_name": "Lionel Messi",
+                    "from_club_name": "Barcelona",
+                    "to_club_name": "Paris Saint-Germain",
+                    "transfer_fee": 10000000,
+                    "transfer_date": "2021-08-10",
+                },
+            ]
+            + [
+                {
+                    "player_name": "Kylian Mbappé",
+                    "from_club_name": "AS Monaco",
+                    "to_club_name": "Paris Saint-Germain",
+                    "transfer_fee": 180000000,
+                    "transfer_date": "2018-07-01",
+                }
+                for _ in range(8)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_transfers", return_value=(fake_game, {})):
+            verifier.audit_top_transfers(998)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Non-canonical player_name 'Zinédine Zidane'" in msg for msg in errors),
+            f"Expected non-canonical player_name error, got: {errors}",
+        )
+        self.assertTrue(
+            any("Non-canonical from_club_name 'AC Milan'" in msg for msg in errors),
+            f"Expected non-canonical from_club_name error, got: {errors}",
+        )
+        self.assertTrue(
+            any("Non-canonical to_club_name 'RB Leipzig'" in msg for msg in errors),
+            f"Expected non-canonical to_club_name error, got: {errors}",
+        )
+        self.assertTrue(
+            any("Nationality mismatch for 'Lionel Messi'" in msg for msg in errors),
+            f"Expected nationality mismatch error for Lionel Messi, got: {errors}",
         )
 
 
