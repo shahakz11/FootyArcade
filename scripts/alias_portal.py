@@ -8,12 +8,14 @@ Serves on http://localhost:5050 by default.
 
 import os
 import sys
+import copy
 import hmac
 import json
 import logging
 import secrets
 import subprocess
 import threading
+from datetime import UTC, datetime
 from flask import Flask, jsonify, request, render_template_string
 
 # Add repository root to python path
@@ -25,6 +27,7 @@ from scripts.alias_utils import (
     load_aliases_config,
     save_aliases_config,
     get_config_path,
+    is_youth_or_reserve_club_name,
     normalize_search_text,
     separate_alias,
 )
@@ -69,26 +72,198 @@ def enforce_local_post_security():
     return None
 
 
+_SYNC_STATUS_LOCK = threading.Lock()
+
+
+def _default_sync_status():
+    return {
+        "state": "idle",
+        "in_progress": False,
+        "started_at": None,
+        "finished_at": None,
+        "summary": "Not synced yet",
+        "error": "",
+        "fetch_daily": {
+            "status": "idle",
+            "returncode": None,
+            "summary": "",
+            "error": "",
+        },
+        "verify_daily_puzzles": {
+            "status": "idle",
+            "returncode": None,
+            "summary": "",
+            "error": "",
+        },
+    }
+
+
+SYNC_STATUS = _default_sync_status()
+
+
+def get_sync_status():
+    with _SYNC_STATUS_LOCK:
+        return copy.deepcopy(SYNC_STATUS)
+
+
+def reset_sync_status():
+    with _SYNC_STATUS_LOCK:
+        SYNC_STATUS.clear()
+        SYNC_STATUS.update(_default_sync_status())
+
+
+def _utc_now_iso():
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _summarize_process_error(res, fallback="Process failed"):
+    raw = (getattr(res, "stderr", "") or "").strip() or (getattr(res, "stdout", "") or "").strip()
+    if not raw:
+        return fallback
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    tail = " | ".join(lines[-3:]) if lines else fallback
+    return tail[:300]
+
+
+def _run_sync_and_verify():
+    """Runs fetch_daily.py followed immediately by scripts/verify_daily_puzzles.py --no-ai."""
+    started = _utc_now_iso()
+    with _SYNC_STATUS_LOCK:
+        SYNC_STATUS.clear()
+        SYNC_STATUS.update(
+            {
+                "state": "running",
+                "in_progress": True,
+                "started_at": started,
+                "finished_at": None,
+                "summary": "Running fetch_daily.py...",
+                "error": "",
+                "fetch_daily": {
+                    "status": "running",
+                    "returncode": None,
+                    "summary": "Running fetch_daily.py...",
+                    "error": "",
+                },
+                "verify_daily_puzzles": {
+                    "status": "idle",
+                    "returncode": None,
+                    "summary": "Waiting for fetch_daily.py",
+                    "error": "",
+                },
+            }
+        )
+
+    try:
+        print("[alias_portal] ⚡ Syncing daily games with updated aliases...")
+        fetch_res = subprocess.run(
+            [sys.executable, "fetch_daily.py"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if fetch_res.returncode != 0:
+            err_msg = _summarize_process_error(fetch_res, "fetch_daily.py failed")
+            print(f"[alias_portal] ⚠️ Sync error: {err_msg}")
+            with _SYNC_STATUS_LOCK:
+                SYNC_STATUS["state"] = "failed"
+                SYNC_STATUS["in_progress"] = False
+                SYNC_STATUS["finished_at"] = _utc_now_iso()
+                SYNC_STATUS["summary"] = "Sync failed (fetch_daily.py)"
+                SYNC_STATUS["error"] = err_msg
+                SYNC_STATUS["fetch_daily"] = {
+                    "status": "failed",
+                    "returncode": fetch_res.returncode,
+                    "summary": "fetch_daily.py failed",
+                    "error": err_msg,
+                }
+                SYNC_STATUS["verify_daily_puzzles"] = {
+                    "status": "skipped",
+                    "returncode": None,
+                    "summary": "Skipped because fetch_daily.py failed",
+                    "error": "",
+                }
+            return get_sync_status()
+
+        print("[alias_portal] ✅ Daily games synchronized. Running puzzle verification...")
+        with _SYNC_STATUS_LOCK:
+            SYNC_STATUS["summary"] = "Running verify_daily_puzzles.py --no-ai..."
+            SYNC_STATUS["fetch_daily"] = {
+                "status": "passed",
+                "returncode": 0,
+                "summary": "fetch_daily.py succeeded",
+                "error": "",
+            }
+            SYNC_STATUS["verify_daily_puzzles"] = {
+                "status": "running",
+                "returncode": None,
+                "summary": "Running verify_daily_puzzles.py --no-ai...",
+                "error": "",
+            }
+
+        verify_res = subprocess.run(
+            [sys.executable, "scripts/verify_daily_puzzles.py", "--no-ai"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        if verify_res.returncode == 0:
+            print("[alias_portal] ✅ Daily puzzle verification passed!")
+            with _SYNC_STATUS_LOCK:
+                SYNC_STATUS["state"] = "passed"
+                SYNC_STATUS["in_progress"] = False
+                SYNC_STATUS["finished_at"] = _utc_now_iso()
+                SYNC_STATUS["summary"] = "Synced & Verified"
+                SYNC_STATUS["error"] = ""
+                SYNC_STATUS["verify_daily_puzzles"] = {
+                    "status": "passed",
+                    "returncode": 0,
+                    "summary": "verify_daily_puzzles.py --no-ai passed",
+                    "error": "",
+                }
+        else:
+            err_msg = _summarize_process_error(verify_res, "verify_daily_puzzles.py --no-ai failed")
+            print(f"[alias_portal] ⚠️ Verification error: {err_msg}")
+            with _SYNC_STATUS_LOCK:
+                SYNC_STATUS["state"] = "failed"
+                SYNC_STATUS["in_progress"] = False
+                SYNC_STATUS["finished_at"] = _utc_now_iso()
+                SYNC_STATUS["summary"] = "Verification failed"
+                SYNC_STATUS["error"] = err_msg
+                SYNC_STATUS["verify_daily_puzzles"] = {
+                    "status": "failed",
+                    "returncode": verify_res.returncode,
+                    "summary": "verify_daily_puzzles.py --no-ai failed",
+                    "error": err_msg,
+                }
+    except Exception as e:
+        err_msg = str(e)
+        print(f"[alias_portal] ⚠️ Error syncing daily games: {err_msg}")
+        with _SYNC_STATUS_LOCK:
+            SYNC_STATUS["state"] = "failed"
+            SYNC_STATUS["in_progress"] = False
+            SYNC_STATUS["finished_at"] = _utc_now_iso()
+            SYNC_STATUS["summary"] = "Sync/Verify error"
+            SYNC_STATUS["error"] = err_msg
+            if SYNC_STATUS["fetch_daily"]["status"] == "running":
+                SYNC_STATUS["fetch_daily"]["status"] = "failed"
+                SYNC_STATUS["fetch_daily"]["error"] = err_msg
+                SYNC_STATUS["verify_daily_puzzles"]["status"] = "skipped"
+            elif SYNC_STATUS["verify_daily_puzzles"]["status"] == "running":
+                SYNC_STATUS["verify_daily_puzzles"]["status"] = "failed"
+                SYNC_STATUS["verify_daily_puzzles"]["error"] = err_msg
+
+    return get_sync_status()
+
+
 def trigger_game_sync():
-    """Runs fetch_daily.py in a background thread to compile updated aliases into all games."""
+    """Runs fetch_daily.py and verify_daily_puzzles.py --no-ai in a background thread."""
     if app.config.get("TESTING") or os.environ.get("TESTING") == "1":
         print("[alias_portal] ℹ️ Skipping game sync during test execution.")
         return
 
-    def _run():
-        try:
-            print("[alias_portal] ⚡ Syncing daily games with updated aliases...")
-            res = subprocess.run(
-                [sys.executable, "fetch_daily.py"], cwd=ROOT_DIR, capture_output=True, text=True
-            )
-            if res.returncode == 0:
-                print("[alias_portal] ✅ Daily games synchronized successfully!")
-            else:
-                print(f"[alias_portal] ⚠️ Sync error: {res.stderr}")
-        except Exception as e:
-            print(f"[alias_portal] ⚠️ Error syncing daily games: {e}")
-
-    t = threading.Thread(target=_run, daemon=True)
+    t = threading.Thread(target=_run_sync_and_verify, daemon=True)
     t.start()
 
 
@@ -584,8 +759,21 @@ def api_get_config():
     return jsonify({"status": "success", "config": cfg, "path": get_config_path(ROOT_DIR)})
 
 
-def _sanitize_groups(raw_groups):
+class YouthClubAliasError(ValueError):
+    """Raised when a club alias group includes youth, reserve, or amateur team names."""
+
+    def __init__(self, violations):
+        self.violations = list(violations)
+        self.rejected_aliases = [v["alias"] for v in self.violations]
+        super().__init__(
+            "Youth, reserve, or amateur club aliases are not allowed in senior club groups: "
+            + ", ".join(self.rejected_aliases)
+        )
+
+
+def _sanitize_groups(raw_groups, validate_youth_clubs=False):
     clean_groups = []
+    violations = []
     for g in raw_groups:
         if not isinstance(g, dict):
             continue
@@ -603,9 +791,17 @@ def _sanitize_groups(raw_groups):
             if a not in seen_a:
                 seen_a.add(a)
                 clean_a.append(a)
+        if validate_youth_clubs:
+            if is_youth_or_reserve_club_name(d_name):
+                violations.append({"group": d_name, "alias": d_name})
+            for a in clean_a:
+                if is_youth_or_reserve_club_name(a):
+                    violations.append({"group": d_name, "alias": a})
         clean_groups.append(
             {"display_name": d_name, "aliases": clean_a, "hidden": bool(g.get("hidden", False))}
         )
+    if validate_youth_clubs and violations:
+        raise YouthClubAliasError(violations)
     return clean_groups
 
 
@@ -654,10 +850,24 @@ def api_save_config():
     clubs_data = data.get("clubs", {})
     players_data = data.get("players", {})
 
+    try:
+        sanitized_club_groups = _sanitize_groups(
+            clubs_data.get("groups", []), validate_youth_clubs=True
+        )
+    except YouthClubAliasError as exc:
+        return jsonify(
+            {
+                "status": "error",
+                "message": str(exc),
+                "rejected_aliases": exc.rejected_aliases,
+                "violations": exc.violations,
+            }
+        ), 400
+
     sanitized = {
         "version": data.get("version", 1),
         "clubs": {
-            "groups": _sanitize_groups(clubs_data.get("groups", [])),
+            "groups": sanitized_club_groups,
             "hidden_standalone": [
                 c.strip()
                 for c in clubs_data.get("hidden_standalone", [])
@@ -677,6 +887,7 @@ def api_save_config():
             "status": "success",
             "message": "Saved successfully & syncing games...",
             "config": sanitized,
+            "sync_status": get_sync_status(),
         }
     )
 
@@ -712,27 +923,29 @@ def api_separate_alias():
     return jsonify({"status": "success", "message": msg, "config": updated_cfg})
 
 
+@app.route("/api/sync-status", methods=["GET"])
+def api_sync_status():
+    return jsonify({"status": "success", "sync_status": get_sync_status()})
+
+
 @app.route("/api/sync-games", methods=["POST"])
 def api_sync_games():
-    try:
-        res = subprocess.run(
-            [sys.executable, "fetch_daily.py"],
-            cwd=ROOT_DIR,
-            capture_output=True,
-            text=True,
-            timeout=30,
+    status = _run_sync_and_verify()
+    if status["state"] == "passed":
+        return jsonify(
+            {
+                "status": "success",
+                "message": "All games recompiled and verified successfully!",
+                "sync_status": status,
+            }
         )
-        if res.returncode == 0:
-            return jsonify(
-                {
-                    "status": "success",
-                    "message": "All games recompiled and synchronized successfully!",
-                }
-            )
-        else:
-            return jsonify({"status": "error", "message": f"Compilation error: {res.stderr}"}), 500
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
+    return jsonify(
+        {
+            "status": "error",
+            "message": status.get("error") or status.get("summary") or "Sync/verification failed",
+            "sync_status": status,
+        }
+    ), 500
 
 
 @app.route("/api/search/clubs", methods=["GET"])
@@ -987,7 +1200,11 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             </div>
             <div class="flex items-center space-x-3">
                 <span id="save-status" class="text-xs text-emerald-400 font-medium px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 hidden">Saved & Synced</span>
-                <button onclick="syncGames()" id="sync-games-btn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium px-3 py-2 rounded-lg text-sm shadow transition flex items-center gap-2 active:scale-95" title="Recompile all daily game HTMLs immediately">
+                <span id="sync-status-badge" class="text-xs font-medium px-2.5 py-1 rounded bg-slate-800/90 text-slate-300 border border-slate-700 flex items-center gap-1.5" title="Sync & verification status">
+                    <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="sync-status-text">Sync: Idle</span>
+                </span>
+                <button onclick="syncGames()" id="sync-games-btn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium px-3 py-2 rounded-lg text-sm shadow transition flex items-center gap-2 active:scale-95" title="Recompile all daily game HTMLs and run puzzle verification immediately">
                     <span id="sync-spinner" class="text-amber-400">⚡</span>
                     <span id="sync-btn-text">Sync Games</span>
                 </button>
@@ -1002,6 +1219,21 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
     <!-- Main Container -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+
+        <!-- Validation / Sync Error Banner -->
+        <div id="portal-error-banner" role="alert" class="hidden rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-sm text-red-200 shadow-lg">
+            <div class="flex items-start justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2 font-bold text-red-300">
+                        <span>⚠️</span>
+                        <span id="portal-error-title">Validation Error</span>
+                    </div>
+                    <p id="portal-error-message" class="text-xs text-red-100/90 leading-relaxed"></p>
+                    <div id="portal-error-pills" class="flex flex-wrap gap-1.5 pt-1 hidden"></div>
+                </div>
+                <button onclick="hidePortalError()" class="text-red-300 hover:text-white text-lg leading-none px-1" title="Dismiss">&times;</button>
+            </div>
+        </div>
 
         <!-- Navigation Tabs & Stats Bar -->
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-800 pb-3 gap-4">
@@ -1185,6 +1417,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                     renderHiddenClubs();
                     renderHiddenPlayers();
                     loadDisambiguationCandidates();
+                    fetchSyncStatus();
                 }
             } catch (err) {
                 console.error("Failed to load initial config:", err);
@@ -1954,8 +2187,117 @@ PORTAL_HTML = r"""<!DOCTYPE html>
         }
 
         // ── Save Config & Sync Games ──
+        let syncPollTimer = null;
+
+        function showPortalError(title, message, pills = []) {
+            const banner = document.getElementById('portal-error-banner');
+            const titleEl = document.getElementById('portal-error-title');
+            const msgEl = document.getElementById('portal-error-message');
+            const pillsEl = document.getElementById('portal-error-pills');
+            if (!banner) return;
+            titleEl.textContent = title || 'Error';
+            msgEl.textContent = message || '';
+            if (Array.isArray(pills) && pills.length > 0) {
+                pillsEl.innerHTML = pills.map(p =>
+                    `<span class="bg-red-500/20 border border-red-400/40 text-red-100 text-xs font-mono px-2 py-0.5 rounded">${escapeHtml(p)}</span>`
+                ).join('');
+                pillsEl.classList.remove('hidden');
+            } else {
+                pillsEl.innerHTML = '';
+                pillsEl.classList.add('hidden');
+            }
+            banner.classList.remove('hidden');
+        }
+
+        function hidePortalError() {
+            const banner = document.getElementById('portal-error-banner');
+            if (banner) banner.classList.add('hidden');
+        }
+
+        function renderSyncStatus(syncStatus) {
+            if (!syncStatus) return;
+            const badge = document.getElementById('sync-status-badge');
+            const dot = document.getElementById('sync-status-dot');
+            const txt = document.getElementById('sync-status-text');
+            if (!badge || !dot || !txt) return;
+
+            const state = syncStatus.state || 'idle';
+            const fetchStep = syncStatus.fetch_daily || {};
+            const verifyStep = syncStatus.verify_daily_puzzles || {};
+            const tooltip = `fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py --no-ai: ${verifyStep.status || 'idle'}` +
+                (syncStatus.error ? ` | Error: ${syncStatus.error}` : '');
+            badge.title = tooltip;
+
+            badge.className = 'text-xs font-medium px-2.5 py-1 rounded border flex items-center gap-1.5';
+            dot.className = 'w-2 h-2 rounded-full';
+
+            if (state === 'running') {
+                badge.classList.add('bg-amber-500/15', 'text-amber-300', 'border-amber-500/40');
+                dot.classList.add('bg-amber-400', 'animate-pulse');
+                txt.textContent = syncStatus.summary || 'Syncing & Verifying...';
+            } else if (state === 'passed') {
+                badge.classList.add('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/40');
+                dot.classList.add('bg-emerald-400');
+                txt.textContent = 'Synced & Verified';
+            } else if (state === 'failed') {
+                badge.classList.add('bg-red-500/15', 'text-red-300', 'border-red-500/40');
+                dot.classList.add('bg-red-400');
+                txt.textContent = syncStatus.summary || 'Sync/Verify Failed';
+                showPortalError(
+                    syncStatus.summary || 'Sync / Verification Failed',
+                    syncStatus.error || 'One or more sync steps failed. Check server logs for details.'
+                );
+            } else {
+                badge.classList.add('bg-slate-800/90', 'text-slate-300', 'border-slate-700');
+                dot.classList.add('bg-slate-400');
+                txt.textContent = 'Sync: Idle';
+            }
+        }
+
+        async function fetchSyncStatus() {
+            try {
+                const res = await fetch('/api/sync-status');
+                const data = await res.json();
+                if (data.status === 'success' && data.sync_status) {
+                    renderSyncStatus(data.sync_status);
+                    if (data.sync_status.in_progress) {
+                        scheduleSyncStatusPoll();
+                    } else if (syncPollTimer) {
+                        clearTimeout(syncPollTimer);
+                        syncPollTimer = null;
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to fetch sync status:', err);
+            }
+        }
+
+        function scheduleSyncStatusPoll() {
+            if (syncPollTimer) clearTimeout(syncPollTimer);
+            syncPollTimer = setTimeout(fetchSyncStatus, 1500);
+        }
+
+        async function reloadSavedConfig() {
+            try {
+                const res = await fetch('/api/config');
+                const data = await res.json();
+                if (data.status === 'success' && data.config) {
+                    config = data.config;
+                    if (!config.players) config.players = { groups: [], hidden: [] };
+                    updateStats();
+                    renderGroups();
+                    renderPlayerGroups();
+                    renderHiddenClubs();
+                    renderHiddenPlayers();
+                }
+            } catch (err) {
+                console.error('Failed to reload config:', err);
+            }
+        }
+
         async function saveConfig() {
             try {
+                hidePortalError();
                 showSavedBanner('Saving & Syncing...');
                 const res = await fetch('/api/config', {
                     method: 'POST',
@@ -1966,14 +2308,27 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                     body: JSON.stringify(config)
                 });
                 const data = await res.json();
-                if (data.status === 'success') {
+                if (res.ok && data.status === 'success') {
                     config = data.config;
-                    showSavedBanner('Saved & Synced! ⚡');
+                    showSavedBanner('Saved & Syncing! ⚡');
+                    if (data.sync_status) {
+                        renderSyncStatus(data.sync_status);
+                    }
+                    fetchSyncStatus();
                 } else {
-                    alert('Error saving config: ' + data.message);
+                    const saveBanner = document.getElementById('save-status');
+                    if (saveBanner) saveBanner.classList.add('hidden');
+                    const rejected = Array.isArray(data.rejected_aliases) ? data.rejected_aliases : [];
+                    const title = rejected.length > 0
+                        ? `Save Rejected: ${rejected.length} Youth / Reserve Club Alias${rejected.length === 1 ? '' : 'es'} Blocked`
+                        : 'Error Saving Config';
+                    showPortalError(title, data.message || 'Could not save config.', rejected);
+                    await reloadSavedConfig();
                 }
             } catch (err) {
-                alert('Network error saving config: ' + err);
+                const saveBanner = document.getElementById('save-status');
+                if (saveBanner) saveBanner.classList.add('hidden');
+                showPortalError('Network Error Saving Config', String(err));
             }
         }
 
@@ -1982,10 +2337,12 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             const txt = document.getElementById('sync-btn-text');
             const spin = document.getElementById('sync-spinner');
             try {
+                hidePortalError();
                 btn.disabled = true;
-                txt.textContent = 'Compiling...';
+                txt.textContent = 'Syncing & Verifying...';
                 spin.classList.add('animate-spin');
-                showSavedBanner('Recompiling games...');
+                renderSyncStatus({ state: 'running', summary: 'Syncing & Verifying...' });
+                showSavedBanner('Recompiling & verifying...');
 
                 const res = await fetch('/api/sync-games', {
                     method: 'POST',
@@ -1996,13 +2353,19 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                     body: '{}'
                 });
                 const data = await res.json();
-                if (data.status === 'success') {
-                    showSavedBanner('Games Recompiled! ✅');
+                if (data.sync_status) {
+                    renderSyncStatus(data.sync_status);
+                }
+                if (res.ok && data.status === 'success') {
+                    showSavedBanner('Synced & Verified! ✅');
                 } else {
-                    alert('Sync error: ' + (data.message || 'Unknown error'));
+                    showPortalError(
+                        'Sync / Verification Failed',
+                        data.message || 'Unknown error during sync or puzzle verification.'
+                    );
                 }
             } catch (err) {
-                alert('Network error syncing games: ' + err);
+                showPortalError('Network Error Syncing Games', String(err));
             } finally {
                 btn.disabled = false;
                 txt.textContent = 'Sync Games';

@@ -4032,4 +4032,276 @@ footer {
   text-shadow: none;
 }
 
+/* src/footy-ui/css/challenge.css */
+#fa-challenge-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.42);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.14);
+}
+#fa-challenge-banner.hidden {
+  display: none;
+}
+.fa-challenge-banner-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fa-challenge-banner-icon {
+  font-size: 19px;
+  line-height: 1;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  flex-shrink: 0;
+}
+.fa-challenge-banner-text {
+  font-family:
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #f3f4f6;
+  overflow-wrap: anywhere;
+}
+.fa-challenge-dismiss-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #d1d5db;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.fa-challenge-dismiss-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.fa-challenge-dismiss-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+#fa-modal-h2h {
+  width: 100%;
+  margin: 0.5rem 0;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+#fa-modal-h2h.hidden {
+  display: none;
+}
+#fa-modal-h2h.is-win {
+  border-color: rgba(0, 255, 135, 0.48);
+  background: rgba(0, 255, 135, 0.08);
+}
+#fa-modal-h2h.is-tie {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.08);
+}
+#fa-modal-h2h.is-loss {
+  border-color: rgba(255, 77, 77, 0.48);
+  background: rgba(255, 77, 77, 0.08);
+}
+.fa-h2h-verdict {
+  font-family:
+    "Barlow Condensed",
+    "Space Grotesk",
+    system-ui,
+    sans-serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+#fa-modal-h2h.is-win .fa-h2h-verdict {
+  color: #00ff87;
+}
+#fa-modal-h2h.is-tie .fa-h2h-verdict {
+  color: #fbbf24;
+}
+#fa-modal-h2h.is-loss .fa-h2h-verdict {
+  color: #ff6b6b;
+}
+.fa-h2h-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.fa-h2h-col {
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.625rem;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+.fa-h2h-label {
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #a3a3a3;
+  overflow-wrap: anywhere;
+}
+.fa-h2h-score {
+  font-family:
+    "Barlow Condensed",
+    "Space Grotesk",
+    system-ui,
+    sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+.fa-h2h-lives {
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-size: 0.6875rem;
+  color: #d1d5db;
+}
+.fa-h2h-vs {
+  font-family:
+    "Barlow Condensed",
+    system-ui,
+    sans-serif;
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #9ca3af;
+}
+#fa-challenge-back-btn {
+  width: 100%;
+  min-height: 38px;
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-radius: 0.625rem;
+  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: #000000;
+  font-family:
+    "Barlow Condensed",
+    "Space Grotesk",
+    system-ui,
+    sans-serif;
+  font-size: 0.875rem;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+#fa-challenge-back-btn:hover {
+  filter: brightness(1.08);
+}
+#fa-challenge-back-btn:active {
+  transform: scale(0.98);
+}
+#fa-challenge-back-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+.fa-challenge-name-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0.25rem;
+}
+.fa-challenge-name-label {
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a3a3a3;
+  white-space: nowrap;
+}
+#fa-challenge-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.625rem;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.8125rem;
+}
+#fa-challenge-name-input::placeholder {
+  color: #9ca3af;
+}
+#fa-challenge-name-input:focus {
+  border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+html[data-theme=light] #fa-challenge-banner {
+  background: rgba(var(--fa-accent-rgb, 21, 128, 61), 0.1);
+}
+html[data-theme=light] .fa-challenge-banner-text,
+html[data-theme=light] .fa-h2h-score {
+  color: #111827;
+}
+html[data-theme=light] .fa-challenge-dismiss-btn {
+  border-color: rgba(0, 0, 0, 0.15);
+  background: rgba(0, 0, 0, 0.05);
+  color: #374151;
+}
+html[data-theme=light] .fa-h2h-col {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+html[data-theme=light] .fa-h2h-lives,
+html[data-theme=light] .fa-challenge-name-label {
+  color: #4b5563;
+}
+html[data-theme=light] #fa-modal-h2h.is-win .fa-h2h-verdict {
+  color: #047857;
+}
+html[data-theme=light] #fa-modal-h2h.is-tie .fa-h2h-verdict {
+  color: #b45309;
+}
+html[data-theme=light] #fa-modal-h2h.is-loss .fa-h2h-verdict {
+  color: #b91c1c;
+}
+html[data-theme=light] #fa-challenge-name-input {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.18);
+  color: #111827;
+}
+
 /* src/footy-ui/css/index.css */

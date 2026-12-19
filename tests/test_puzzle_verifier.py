@@ -83,17 +83,43 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual((p_today % 180) + 1, p_tomorrow)
 
         # Per-game cycleDays from games.json (360-day and 365-day modes)
+        from datetime import date, timedelta
+        from fetch_daily import load_schedule_ledger
+        from scripts.schedule_resolver import resolve_puzzle_ids
+
+        ledger = load_schedule_ledger()
+        today_d = date.today()
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
         for g in games:
             gid = g["id"]
             cycle = int(g["cycleDays"])
+            launch = g.get("launchDate", "")
             self.assertGreaterEqual(cycle, 360, f"{gid} must have cycleDays >= 360")
-            p0 = calculate_puzzle_num(0, g.get("launchDate", ""), cycle_days=cycle, game_id=gid)
-            p1 = calculate_puzzle_num(1, g.get("launchDate", ""), cycle_days=cycle, game_id=gid)
+            p0 = calculate_puzzle_num(0, launch, cycle_days=cycle, game_id=gid)
+            p1 = calculate_puzzle_num(1, launch, cycle_days=cycle, game_id=gid)
             self.assertTrue(1 <= p0 <= cycle, f"{gid} p0={p0} out of 1..{cycle}")
             self.assertTrue(1 <= p1 <= cycle, f"{gid} p1={p1} out of 1..{cycle}")
-            self.assertEqual((p0 % cycle) + 1, p1, f"{gid} wrap mismatch for cycle={cycle}")
+            self.assertNotEqual(p0, p1, f"{gid} consecutive offsets must be distinct")
+
+            # Verify resolved content IDs match the shared schedule resolver
+            _, expected_p0 = resolve_puzzle_ids(today_d, launch, gid, cycle, ledger)
+            _, expected_p1 = resolve_puzzle_ids(
+                today_d + timedelta(days=1), launch, gid, cycle, ledger
+            )
+            self.assertEqual(p0, expected_p0, f"{gid} offset 0 mismatch vs schedule_resolver")
+            self.assertEqual(p1, expected_p1, f"{gid} offset 1 mismatch vs schedule_resolver")
+
+            # Linear wrap still holds when no ledger overrides are applied
+            lin0 = calculate_puzzle_num(
+                0, launch, cycle_days=cycle, game_id=gid, schedule_ledger={}
+            )
+            lin1 = calculate_puzzle_num(
+                1, launch, cycle_days=cycle, game_id=gid, schedule_ledger={}
+            )
+            self.assertEqual(
+                (lin0 % cycle) + 1, lin1, f"{gid} linear wrap mismatch for cycle={cycle}"
+            )
 
         # Explicit 365-day wrap check for teammates
         teammates = next(g for g in games if g["id"] == "teammates")

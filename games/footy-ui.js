@@ -11,6 +11,7 @@
     hasTrackedPageView: false,
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
+    activeChallenge: null,
   };
 
   // ── Module: src/footy-ui/js/core.js ──
@@ -5467,6 +5468,7 @@
       'is_auto_open',
       'duration_ms',
       'share_surface',
+      'challenge_result',
     ];
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
@@ -7889,6 +7891,451 @@
     }
   }
 
+  // ── Module: src/footy-ui/js/challenge.js ──
+  // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
+
+  const CHALLENGE_SCHEMA_VERSION = 1;
+  const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
+  const CHALLENGE_SESSION_PREFIX = 'fa_challenge_';
+  const MAX_CHALLENGE_NAME_LEN = 16;
+  const MAX_ENCODED_LEN = 200;
+  const MAX_REASONABLE_SCORE = 100;
+  const MAX_REASONABLE_LIVES = 20;
+  const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
+  const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
+
+  function utf8ToBytes(str) {
+    const encoded = encodeURIComponent(str);
+    const bytes = [];
+    for (let i = 0; i < encoded.length; i++) {
+      if (encoded[i] === '%') {
+        bytes.push(parseInt(encoded.slice(i + 1, i + 3), 16));
+        i += 2;
+      } else {
+        bytes.push(encoded.charCodeAt(i));
+      }
+    }
+    return bytes;
+  }
+
+  function bytesToUtf8(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) {
+      out += '%' + bytes[i].toString(16).padStart(2, '0');
+    }
+    return decodeURIComponent(out);
+  }
+
+  function toBase64Url(str) {
+    const bytes = utf8ToBytes(str);
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i];
+      const has1 = i + 1 < bytes.length;
+      const has2 = i + 2 < bytes.length;
+      const b1 = has1 ? bytes[i + 1] : 0;
+      const b2 = has2 ? bytes[i + 2] : 0;
+      const triple = (b0 << 16) | (b1 << 8) | b2;
+      out += B64URL_CHARS[(triple >> 18) & 63];
+      out += B64URL_CHARS[(triple >> 12) & 63];
+      if (has1) out += B64URL_CHARS[(triple >> 6) & 63];
+      if (has2) out += B64URL_CHARS[triple & 63];
+    }
+    return out;
+  }
+
+  function fromBase64Url(b64) {
+    if (typeof b64 !== 'string' || !b64 || b64.length > MAX_ENCODED_LEN) return null;
+    if (!/^[A-Za-z0-9_-]+$/.test(b64) || b64.length % 4 === 1) return null;
+    const bytes = [];
+    for (let i = 0; i < b64.length; i += 4) {
+      const c0 = B64URL_CHARS.indexOf(b64[i]);
+      const c1 = B64URL_CHARS.indexOf(b64[i + 1]);
+      const c2 = i + 2 < b64.length ? B64URL_CHARS.indexOf(b64[i + 2]) : -1;
+      const c3 = i + 3 < b64.length ? B64URL_CHARS.indexOf(b64[i + 3]) : -1;
+      if (c0 < 0 || c1 < 0) return null;
+      bytes.push((c0 << 2) | (c1 >> 4));
+      if (c2 >= 0) bytes.push(((c1 & 15) << 4) | (c2 >> 2));
+      if (c3 >= 0) bytes.push(((c2 & 3) << 6) | c3);
+    }
+    try {
+      return bytesToUtf8(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function sanitizeChallengeName(raw) {
+    if (raw === null || raw === undefined) return '';
+    let str = String(raw);
+    str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
+    str = str.replace(/<[^>]*>/g, '');
+    // eslint-disable-next-line no-control-regex
+    str = str.replace(/[<>"'`\u0000-\u001F\u007F]/g, '');
+    str = str.replace(/\s+/g, ' ').trim();
+    if (str.length > MAX_CHALLENGE_NAME_LEN) {
+      str = str.slice(0, MAX_CHALLENGE_NAME_LEN).trim();
+    }
+    return str;
+  }
+
+  function getChallengeName() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        return sanitizeChallengeName(localStorage.getItem(CHALLENGE_NAME_STORAGE_KEY) || '');
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function setChallengeName(raw) {
+    const clean = sanitizeChallengeName(raw);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (clean) localStorage.setItem(CHALLENGE_NAME_STORAGE_KEY, clean);
+        else localStorage.removeItem(CHALLENGE_NAME_STORAGE_KEY);
+      }
+    } catch (_) {}
+    return clean;
+  }
+
+  function encodeChallengePayload(payload) {
+    if (!payload || typeof payload !== 'object') return '';
+    const maxScore = Number(payload.maxScore);
+    const score = Number(payload.score);
+    const lives = payload.lives !== undefined && payload.lives !== null ? Number(payload.lives) : 0;
+    if (
+      !Number.isInteger(maxScore) ||
+      maxScore < 1 ||
+      maxScore > MAX_REASONABLE_SCORE ||
+      !Number.isInteger(score) ||
+      score < 0 ||
+      score > maxScore ||
+      !Number.isInteger(lives) ||
+      lives < 0 ||
+      lives > MAX_REASONABLE_LIVES
+    ) {
+      return '';
+    }
+    const rawOutcome =
+      payload.outcome || (payload.won ? 'win' : payload.isPartial ? 'partial' : 'loss');
+    const o = OUTCOME_TO_CODE[rawOutcome] || (CODE_TO_OUTCOME[rawOutcome] ? rawOutcome : 'l');
+    const compact = { v: CHALLENGE_SCHEMA_VERSION, s: score, m: maxScore, l: lives, o };
+    const name = sanitizeChallengeName(payload.name);
+    if (name) compact.n = name;
+    try {
+      return toBase64Url(JSON.stringify(compact));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function decodeChallengePayload(encoded) {
+    const jsonStr = fromBase64Url(encoded);
+    if (!jsonStr) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (_) {
+      return null;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed.v !== CHALLENGE_SCHEMA_VERSION) return null;
+    if (
+      typeof parsed.m !== 'number' ||
+      !Number.isInteger(parsed.m) ||
+      parsed.m < 1 ||
+      parsed.m > MAX_REASONABLE_SCORE
+    ) {
+      return null;
+    }
+    if (
+      typeof parsed.s !== 'number' ||
+      !Number.isInteger(parsed.s) ||
+      parsed.s < 0 ||
+      parsed.s > parsed.m
+    ) {
+      return null;
+    }
+    if (
+      typeof parsed.l !== 'number' ||
+      !Number.isInteger(parsed.l) ||
+      parsed.l < 0 ||
+      parsed.l > MAX_REASONABLE_LIVES
+    ) {
+      return null;
+    }
+    const outcome = typeof parsed.o === 'string' ? CODE_TO_OUTCOME[parsed.o] : null;
+    if (!outcome) return null;
+    if (parsed.n !== undefined && typeof parsed.n !== 'string') return null;
+
+    return {
+      version: CHALLENGE_SCHEMA_VERSION,
+      score: parsed.s,
+      maxScore: parsed.m,
+      lives: parsed.l,
+      outcome,
+      name: parsed.n ? sanitizeChallengeName(parsed.n) : '',
+    };
+  }
+
+  function compareChallengeResults(playerResult, challenge) {
+    if (!playerResult || !challenge) return null;
+    const pScore = Number(playerResult.score);
+    const cScore = Number(challenge.score);
+    const pLives =
+      playerResult.lives !== undefined && playerResult.lives !== null
+        ? Number(playerResult.lives)
+        : 0;
+    const cLives = Number(challenge.lives) || 0;
+    const pMax =
+      playerResult.maxScore !== undefined && playerResult.maxScore !== null
+        ? Number(playerResult.maxScore)
+        : challenge.maxScore;
+    if (
+      !Number.isFinite(pScore) ||
+      !Number.isFinite(cScore) ||
+      !Number.isFinite(pLives) ||
+      (pMax > 0 && challenge.maxScore > 0 && pMax !== challenge.maxScore)
+    ) {
+      return null;
+    }
+    let verdict = 'tie';
+    if (pScore > cScore) verdict = 'win';
+    else if (pScore < cScore) verdict = 'loss';
+    else if (pLives > cLives) verdict = 'win';
+    else if (pLives < cLives) verdict = 'loss';
+
+    return {
+      verdict,
+      playerScore: pScore,
+      playerLives: pLives,
+      challengerScore: cScore,
+      challengerLives: cLives,
+      maxScore: challenge.maxScore,
+      challengerName: challenge.name || '',
+    };
+  }
+
+  function getChallengeSessionKey(gameId, puzzleNum) {
+    if (!gameId || gameId === 'lobby') return '';
+    return `${CHALLENGE_SESSION_PREFIX}${gameId}_${puzzleNum || 0}`;
+  }
+
+  function readSessionChallenge(key) {
+    if (!key) return null;
+    try {
+      if (typeof sessionStorage === 'undefined') return null;
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return null;
+      const validated = decodeChallengePayload(encodeChallengePayload(data));
+      if (!validated) return null;
+      return Object.assign(validated, {
+        gameId: data.gameId || '',
+        puzzleNum: Number(data.puzzleNum) || 0,
+        dismissed: Boolean(data.dismissed),
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeSessionChallenge(key, record) {
+    if (!key || !record) return;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(key, JSON.stringify(record));
+      }
+    } catch (_) {}
+  }
+
+  function getActiveChallenge(gameId, puzzleNum) {
+    const meta = getActiveGameMetadata();
+    const gId = gameId || meta.gameId;
+    const pNum = puzzleNum !== undefined && puzzleNum !== null ? Number(puzzleNum) : meta.puzzleNum;
+    const current = runtimeState.activeChallenge;
+    if (
+      current &&
+      current.gameId === gId &&
+      (!pNum || !current.puzzleNum || current.puzzleNum === pNum)
+    ) {
+      return current;
+    }
+    const key = getChallengeSessionKey(gId, pNum);
+    const stored = readSessionChallenge(key);
+    if (stored) {
+      runtimeState.activeChallenge = stored;
+      return stored;
+    }
+    return null;
+  }
+
+  function dismissChallengeBanner() {
+    const banner = $id('fa-challenge-banner');
+    if (banner) {
+      if (typeof banner.remove === 'function') banner.remove();
+      else banner.classList?.add('hidden');
+    }
+    if (runtimeState.activeChallenge) {
+      runtimeState.activeChallenge.dismissed = true;
+      const key = getChallengeSessionKey(
+        runtimeState.activeChallenge.gameId,
+        runtimeState.activeChallenge.puzzleNum
+      );
+      writeSessionChallenge(key, runtimeState.activeChallenge);
+    }
+  }
+
+  function renderChallengeBanner(challenge) {
+    if (!challenge || challenge.dismissed || typeof document === 'undefined') return null;
+    const livesBar = $id('fa-lives-bar');
+    let anchorParent = null;
+    let anchorBefore = null;
+    if (livesBar && livesBar.parentNode && typeof livesBar.parentNode.insertBefore === 'function') {
+      anchorParent = livesBar.parentNode;
+      anchorBefore = livesBar;
+    } else if (typeof document.querySelector === 'function') {
+      const mainEl = document.querySelector('main');
+      if (mainEl && typeof mainEl.insertBefore === 'function') {
+        anchorParent = mainEl;
+        const firstSec = mainEl.querySelector?.('section');
+        anchorBefore =
+          firstSec && firstSec.parentNode === mainEl ? firstSec.nextSibling : mainEl.firstChild;
+      }
+    }
+    if (!anchorParent) return null;
+
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
+    const safeName = challenge.name ? escapeStatsHtml(challenge.name) : '';
+    const bannerLabel = _tKey(
+      'challenge_banner_aria',
+      isEs ? 'Reto de un amigo' : 'Friend challenge',
+      {},
+      lang
+    );
+    const dismissLabel = _tKey(
+      'challenge_dismiss_aria',
+      isEs ? 'Ocultar reto' : 'Dismiss challenge',
+      {},
+      lang
+    );
+    const msgText = safeName
+      ? _tKey(
+          'challenge_banner_named',
+          isEs
+            ? `${safeName} te retó · Supera ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`
+            : `${safeName} challenged you · Beat ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`,
+          {
+            name: safeName,
+            score: challenge.score,
+            maxScore: challenge.maxScore,
+            lives: challenge.lives,
+          },
+          lang
+        )
+      : _tKey(
+          'challenge_banner_anon',
+          isEs
+            ? `Reto de amigo · Supera ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`
+            : `Friend Challenge · Beat ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`,
+          { score: challenge.score, maxScore: challenge.maxScore, lives: challenge.lives },
+          lang
+        );
+
+    let banner = $id('fa-challenge-banner');
+    if (!banner) {
+      banner = $el('div');
+      banner.id = 'fa-challenge-banner';
+      banner.setAttribute?.('role', 'region');
+      anchorParent.insertBefore(banner, anchorBefore || null);
+    }
+    banner.classList?.remove('hidden');
+    banner.setAttribute?.('aria-label', bannerLabel);
+    banner.innerHTML =
+      `<div class="fa-challenge-banner-body">` +
+      `<span class="material-symbols-outlined fa-challenge-banner-icon" aria-hidden="true">emoji_events</span>` +
+      `<span class="fa-challenge-banner-text">${msgText}</span>` +
+      `</div>` +
+      `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">` +
+      `<span class="material-symbols-outlined" aria-hidden="true">close</span>` +
+      `</button>`;
+
+    const dismissBtn =
+      $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
+    if (dismissBtn) {
+      dismissBtn.onclick = () => dismissChallengeBanner();
+    }
+    return banner;
+  }
+
+  function initChallenge() {
+    if (typeof window === 'undefined' || !window.location) return null;
+    const meta = getActiveGameMetadata();
+    const isGamePage =
+      Boolean(meta.gameId && meta.gameId !== 'lobby') &&
+      GAMES_REGISTRY.some((g) => g.id === meta.gameId);
+    if (!isGamePage) {
+      runtimeState.activeChallenge = null;
+      return null;
+    }
+
+    const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
+    let rawParam = null;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.has('c')) rawParam = params.get('c');
+    } catch (_) {}
+
+    if (rawParam !== null) {
+      const decoded = decodeChallengePayload(rawParam);
+      if (!decoded) {
+        runtimeState.activeChallenge = null;
+        return null;
+      }
+      const existing = readSessionChallenge(key);
+      const isSameAsStored =
+        existing &&
+        existing.score === decoded.score &&
+        existing.maxScore === decoded.maxScore &&
+        existing.lives === decoded.lives &&
+        existing.outcome === decoded.outcome &&
+        existing.name === decoded.name;
+      const record = Object.assign(decoded, {
+        gameId: meta.gameId,
+        puzzleNum: meta.puzzleNum,
+        dismissed: isSameAsStored ? existing.dismissed : false,
+      });
+      runtimeState.activeChallenge = record;
+      writeSessionChallenge(key, record);
+      renderChallengeBanner(record);
+      if (!isSameAsStored && FootyConsent.getConsent() === 'granted') {
+        trackEvent('challenge_link_opened', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          score: decoded.score,
+          maxScore: decoded.maxScore,
+          lives: decoded.lives,
+          outcome: decoded.outcome,
+        });
+      }
+      return record;
+    }
+
+    const stored = readSessionChallenge(key);
+    if (stored) {
+      runtimeState.activeChallenge = stored;
+      renderChallengeBanner(stored);
+      return stored;
+    }
+
+    runtimeState.activeChallenge = null;
+    return null;
+  }
+
   // ── Module: src/footy-ui/js/share.js ──
   // Standardised Game-Specific Share Cards, WhatsApp Share & Clipboard Fallbacks
 
@@ -7900,7 +8347,8 @@
    * and utm_campaign=<gameId>. Canonicalizes same-origin rolling URLs to /games/{gameId}_p{puzzleNum}.html
    * (or /es/games/...) when puzzleNum is known, and strips existing tracking parameters to prevent compounding.
    */
-  function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
+  function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayload) {
+    const encodedChallenge = challengePayload ? encodeChallengePayload(challengePayload) : '';
     let base = rawUrl;
     if (!base) {
       if (typeof window !== 'undefined' && window.location) {
@@ -8013,13 +8461,16 @@
         targetUrl = parsed;
       }
 
-      ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source'].forEach((k) =>
+      ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
         targetUrl.searchParams.delete(k)
       );
       if (source) {
         targetUrl.searchParams.set('utm_source', source);
         targetUrl.searchParams.set('utm_medium', 'social_share');
         if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+      }
+      if (encodedChallenge) {
+        targetUrl.searchParams.set('c', encodedChallenge);
       }
       return targetUrl.toString();
     } catch (e) {
@@ -8030,12 +8481,36 @@
         resolvedGameId && resolvedPuzzleNum > 0
           ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
           : clean;
-      if (!source) return finalBase;
-      const query =
-        `utm_source=${encodeURIComponent(source)}&utm_medium=social_share` +
-        (resolvedGameId ? `&utm_campaign=${encodeURIComponent(resolvedGameId)}` : '');
-      return `${finalBase}?${query}`;
+      const parts = [];
+      if (source) {
+        parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
+        if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
+      }
+      if (encodedChallenge) parts.push(`c=${encodeURIComponent(encodedChallenge)}`);
+      return parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
     }
+  }
+
+  function _buildChallengePayloadFromOpts(opts) {
+    if (!opts || opts.includeChallenge === false) return null;
+    if (opts.challengePayload && typeof opts.challengePayload === 'object') {
+      return opts.challengePayload;
+    }
+    const score = opts.score;
+    const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
+    if (
+      score === undefined ||
+      score === null ||
+      !Number.isInteger(Number(maxScore)) ||
+      Number(maxScore) < 1
+    ) {
+      return null;
+    }
+    const won = !!opts.won;
+    const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+    const lives = opts.lives !== undefined && opts.lives !== null ? opts.lives : 0;
+    const name = opts.challengerName !== undefined ? opts.challengerName : getChallengeName();
+    return { score, maxScore, lives, outcome, name };
   }
 
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
@@ -8070,7 +8545,8 @@
     const isPartial = outcome === 'partial';
     const lives = opts.lives !== undefined ? opts.lives : 0;
     const shareSource = source || opts.shareSource || opts.source || 'share';
-    const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum);
+    const challengePayload = _buildChallengePayloadFromOpts(opts);
+    const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
     const isEs = isSpanishLocale();
 
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
@@ -8377,7 +8853,14 @@
 
   function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
     const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
+    const challengePayload = _buildChallengePayloadFromOpts(opts);
+    const shareUrl = buildShareUrl(
+      opts.url,
+      shareSource,
+      resolvedGameId,
+      resolvedPuzzleNum,
+      challengePayload
+    );
     const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
     const runFallback = () => {
       const copied = _fallbackShare(text);
@@ -8429,7 +8912,14 @@
     ) {
       const webShareSource = opts.source || opts.shareSource || 'web_share';
       const fullText = buildShareText(opts, webShareSource);
-      const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
+      const challengePayload = _buildChallengePayloadFromOpts(opts);
+      const shareUrl = buildShareUrl(
+        opts.url,
+        webShareSource,
+        resolvedGameId,
+        resolvedPuzzleNum,
+        challengePayload
+      );
       const lines = fullText.split('\n');
       const title = lines[0] || 'Playmaker';
       const lastLine = lines[lines.length - 1].trim();
@@ -8491,7 +8981,14 @@
     const resolvedGameId = opts.gameId || meta.gameId;
     const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
     const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
+    const challengePayload = _buildChallengePayloadFromOpts(opts);
+    const shareUrl = buildShareUrl(
+      opts.url,
+      shareSource,
+      resolvedGameId,
+      resolvedPuzzleNum,
+      challengePayload
+    );
     _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
     window.open(
       'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
@@ -9106,7 +9603,17 @@
         statusTextEl.appendChild(box);
       };
 
-      if (result.accepted) {
+      let clientAccepted = Boolean(result.accepted);
+      let rejectedByClient = false;
+      if (clientAccepted && typeof opts.onVarAccepted === 'function') {
+        const callbackOutcome = opts.onVarAccepted(result);
+        if (callbackOutcome === false) {
+          clientAccepted = false;
+          rejectedByClient = true;
+        }
+      }
+
+      if (clientAccepted) {
         modalCard.classList.add('accepted');
         if (titleEl) {
           titleEl.textContent = varT('var_overruled_title', '');
@@ -9148,12 +9655,11 @@
             boxShadow: '0 0 15px rgba(57,255,20,0.35)',
           });
         }
-        if (opts.onVarAccepted) opts.onVarAccepted(result);
         FootyAnnouncer.announce(
           varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
           'polite'
         );
-      } else if (result.isError) {
+      } else if (result.isError && !rejectedByClient) {
         modalCard.classList.add('var-error');
         varState.tokens = 1;
         varState.checkedPlayers.delete(normGuess);
@@ -9208,7 +9714,12 @@
           titleEl.textContent = varT('var_decision_stands_title', '');
           titleEl.style.color = '#ff4d4d';
         }
-        const rejectedReason = result.reason || varT('var_challenge_failed_default', '');
+        const rejectedReason = rejectedByClient
+          ? varT(
+              'var_challenge_failed_default',
+              'The VAR ruling could not be verified against puzzle criteria and the on-pitch decision stands.'
+            )
+          : result.reason || varT('var_challenge_failed_default', '');
         renderVarBox(
           'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
           '#ff4d4d',
@@ -9498,6 +10009,7 @@
   function FootyModal(cfg) {
     const modal = $id(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
+    let hasTrackedChallengeEnd = false;
     let stopDailyCountdown = null;
 
     function clearDailyCountdown() {
@@ -9629,6 +10141,7 @@
 
     this.resetTracking = () => {
       hasTrackedGameEnd = false;
+      hasTrackedChallengeEnd = false;
     };
 
     this.hide = () => {
@@ -10003,7 +10516,164 @@
             modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
           }
         }
+
+        // Optional Display Name input stored in localStorage for outgoing challenge links
+        if (modalCard && typeof document.createElement === 'function') {
+          let nameWrap = $id('fa-challenge-name-wrap');
+          if (!nameWrap) {
+            nameWrap = $el('div');
+            nameWrap.id = 'fa-challenge-name-wrap';
+            nameWrap.className = 'fa-challenge-name-wrap';
+          }
+          const nameLabel = _tKey(
+            'challenge_name_label',
+            isEs ? 'Tu nombre' : 'Your name',
+            {},
+            langCode
+          );
+          const namePlaceholder = _tKey(
+            'challenge_name_placeholder',
+            isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)',
+            {},
+            langCode
+          );
+          nameWrap.innerHTML =
+            `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
+            `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
+          if (modalCard.insertBefore && shareActionRow.parentElement === modalCard) {
+            modalCard.insertBefore(nameWrap, shareActionRow);
+          } else if (!nameWrap.parentElement) {
+            modalCard.appendChild?.(nameWrap);
+          }
+          const nameInput =
+            $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
+          if (nameInput) {
+            nameInput.value = getChallengeName();
+            const syncName = () => {
+              setChallengeName(nameInput.value);
+            };
+            nameInput.oninput = syncName;
+            nameInput.onchange = syncName;
+            nameInput.addEventListener?.('input', syncName);
+          }
+        }
       }
+
+      // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
+      try {
+        const meta = getActiveGameMetadata();
+        const activeGameId = opts.gameId || meta.gameId || '';
+        const resolvedPuzzleNum =
+          typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
+            ? opts.puzzleNum
+            : meta.puzzleNum;
+        const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
+        const comparison =
+          activeChallenge && opts.score !== undefined
+            ? compareChallengeResults(
+                { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+                activeChallenge
+              )
+            : null;
+
+        let h2hEl = $id('fa-modal-h2h');
+        if (comparison && modal && modalCard && typeof document.createElement === 'function') {
+          const isEs = isSpanishLocale();
+          const lang = isEs ? 'es' : 'en';
+          const safeFriendName = comparison.challengerName
+            ? escapeStatsHtml(comparison.challengerName)
+            : '';
+          const friendLabel =
+            safeFriendName || _tKey('challenge_friend', isEs ? 'Amigo' : 'Friend', {}, lang);
+          const youLabel = _tKey('challenge_you', isEs ? 'Tú' : 'You', {}, lang);
+          let verdictText;
+          if (comparison.verdict === 'win') {
+            verdictText = safeFriendName
+              ? _tKey(
+                  'challenge_h2h_win_named',
+                  isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`,
+                  { name: safeFriendName },
+                  lang
+                )
+              : _tKey(
+                  'challenge_h2h_win',
+                  isEs ? '¡Ganaste el reto!' : 'You won the challenge!',
+                  {},
+                  lang
+                );
+          } else if (comparison.verdict === 'tie') {
+            verdictText = _tKey('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!", {}, lang);
+          } else {
+            verdictText = safeFriendName
+              ? _tKey(
+                  'challenge_h2h_loss_named',
+                  isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`,
+                  { name: safeFriendName },
+                  lang
+                )
+              : _tKey('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!', {}, lang);
+          }
+          const challengeBackLabel = _tKey(
+            'challenge_back_btn',
+            isEs ? 'Retar de Vuelta' : 'Challenge Back',
+            {},
+            lang
+          );
+
+          if (!h2hEl) {
+            h2hEl = $el('div');
+            h2hEl.id = 'fa-modal-h2h';
+            h2hEl.setAttribute?.('role', 'region');
+            if (modalCard.insertBefore) {
+              if (emojiPreviewEl?.parentElement === modalCard) {
+                modalCard.insertBefore(h2hEl, emojiPreviewEl);
+              } else if (shareActionRow?.parentElement === modalCard) {
+                modalCard.insertBefore(h2hEl, shareActionRow);
+              } else {
+                modalCard.appendChild?.(h2hEl);
+              }
+            }
+          }
+          h2hEl.className = `is-${comparison.verdict}`;
+          h2hEl.setAttribute?.('data-verdict', comparison.verdict);
+          h2hEl.setAttribute?.('aria-label', verdictText);
+          h2hEl.innerHTML =
+            `<div class="fa-h2h-verdict">${verdictText}</div>` +
+            `<div class="fa-h2h-grid">` +
+            `<div class="fa-h2h-col"><div class="fa-h2h-label">${escapeStatsHtml(youLabel)}</div><div class="fa-h2h-score">${comparison.playerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.playerLives}</div></div>` +
+            `<div class="fa-h2h-vs">VS</div>` +
+            `<div class="fa-h2h-col"><div class="fa-h2h-label">${friendLabel}</div><div class="fa-h2h-score">${comparison.challengerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.challengerLives}</div></div>` +
+            `</div>` +
+            `<button id="fa-challenge-back-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+
+          const challengeBackBtn =
+            $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
+          if (challengeBackBtn) {
+            challengeBackBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              share(Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' }));
+            };
+          }
+
+          if (!isRestore && !hasTrackedChallengeEnd) {
+            hasTrackedChallengeEnd = true;
+            if (FootyConsent.getConsent() === 'granted') {
+              trackEvent('challenge_completed', {
+                gameId: activeGameId,
+                puzzleNum: resolvedPuzzleNum,
+                score: opts.score,
+                maxScore: opts.maxScore,
+                lives: opts.lives,
+                won: opts.won,
+                outcome,
+                challenge_result: comparison.verdict,
+              });
+            }
+          }
+        } else if (h2hEl) {
+          h2hEl.classList?.add('hidden');
+        }
+      } catch (_) {}
 
       if (waBtn) {
         waBtn.onclick = (e) => {
@@ -10320,6 +10990,18 @@
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      CHALLENGE_SCHEMA_VERSION,
+      CHALLENGE_NAME_STORAGE_KEY,
+      sanitizeChallengeName,
+      getChallengeName,
+      setChallengeName,
+      encodeChallengePayload,
+      decodeChallengePayload,
+      compareChallengeResults,
+      getActiveChallenge,
+      dismissChallengeBanner,
+      renderChallengeBanner,
+      initChallenge,
       initGameSuggestions,
       GAMES_REGISTRY,
       FootyDailyProgress,
@@ -10344,6 +11026,7 @@
       initHowToPlay();
       initStatsModal();
       initDisplaySettings();
+      initChallenge();
       autoInitSuggestions();
       trackEvent('page_view');
     };
