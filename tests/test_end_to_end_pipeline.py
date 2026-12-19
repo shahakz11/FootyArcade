@@ -257,9 +257,11 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     self.assertTrue(p["position"], f"Day {day} R{idx} {side} position missing")
                     # Portrait image path check (locally cached under assets/portraits/ or TM CDN fallback)
                     img = p.get("image_url") or p.get("imageUrl")
-                    is_local_portrait = bool(img) and img.startswith("assets/portraits/")
+                    is_local_portrait = isinstance(img, str) and img.startswith("assets/portraits/")
                     is_tm_cdn = (
-                        bool(img) and img.startswith("http") and "transfermarkt" in img.lower()
+                        isinstance(img, str)
+                        and img.startswith("http")
+                        and "transfermarkt" in img.lower()
                     )
                     self.assertTrue(
                         is_local_portrait or is_tm_cdn,

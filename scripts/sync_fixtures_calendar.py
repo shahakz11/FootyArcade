@@ -35,6 +35,7 @@ from scripts.alias_utils import (  # noqa: E402
 
 FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
+DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
 
 _CLUB_CANONICAL_LOOKUP_CACHE = None
 
@@ -134,12 +135,14 @@ def load_fixtures():
 
 
 def save_fixtures(fixtures):
-    """Save fixtures list to data/fixtures_calendar.json, sorted by date."""
+    """Save fixtures list to data/fixtures_calendar.json, sorted by date (preserving intra-date rank)."""
     os.makedirs(os.path.dirname(FIXTURES_FILE), exist_ok=True)
-    # Sort chronologically
+    # Timsort is stable: preserves deterministic priority ranking within each date
     fixtures.sort(key=lambda x: x.get("date", ""))
-    with open(FIXTURES_FILE, "w", encoding="utf-8") as f:
+    tmp_path = f"{FIXTURES_FILE}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(fixtures, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_path, FIXTURES_FILE)
     print(f"✅ Saved {len(fixtures)} fixtures to {FIXTURES_FILE}")
 
 
@@ -250,10 +253,11 @@ def add_fixture(date_str, clash_name, home_club, away_club, competition, hook=No
         hook = hook or gen_hook
         hashtags = hashtags or gen_tags
 
-    # Check if fixture exists on date
+    # Check if matching fixture exists on date
     updated = False
+    target_pair = {home_club, away_club}
     for f in fixtures:
-        if f.get("date") == date_str:
+        if f.get("date") == date_str and {f.get("home_club"), f.get("away_club")} == target_pair:
             f["clash_name"] = clash_name
             f["competition"] = competition
             f["home_club"] = home_club
@@ -631,7 +635,50 @@ CURATED_TOURNAMENT_FIXTURES = [
 ]
 
 
-def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_data_raw.json"):
+def _parse_iso_utc(timestamp_str):
+    """Parse an ISO-8601 UTC timestamp string into a timezone-aware datetime, or None."""
+    if not isinstance(timestamp_str, str) or not timestamp_str.strip():
+        return None
+    raw = timestamp_str.strip()
+    if raw.endswith("Z"):
+        raw = raw[:-1] + "+00:00"
+    try:
+        dt = datetime.datetime.fromisoformat(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.UTC)
+        return dt.astimezone(datetime.UTC)
+    except ValueError:
+        return None
+
+
+def _is_cache_entry_stale(entry, ttl_hours=None, now_utc=None):
+    """
+    Determine whether a cached competition entry should be re-fetched.
+    - When ttl_hours is explicitly set: missing/invalid fetched_at or age >= ttl_hours is stale.
+    - When ttl_hours is None (legacy default): entries without fetched_at are treated as fresh
+      for backward compatibility, while timestamped entries expire after DEFAULT_CACHE_TTL_HOURS.
+    """
+    if not isinstance(entry, dict):
+        return True
+    now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+    fetched_dt = _parse_iso_utc(entry.get("fetched_at"))
+    if ttl_hours is not None:
+        if ttl_hours <= 0:
+            return True
+        if fetched_dt is None:
+            return True
+        return (now_dt - fetched_dt).total_seconds() >= (ttl_hours * 3600.0)
+    if fetched_dt is None:
+        return False
+    return (now_dt - fetched_dt).total_seconds() >= (DEFAULT_CACHE_TTL_HOURS * 3600.0)
+
+
+def sync_football_data_api(
+    api_key=None,
+    raw_cache_path="data/raw_api/football_data_raw.json",
+    ttl_hours=None,
+    refresh=False,
+):
     """
     Sync and build authentic calendar from Football-Data.org API with rate limit safety.
     Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga), FL1 (Ligue 1), CL (Champions League).
@@ -646,14 +693,25 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
         print(f"📦 Loading cached matches from {raw_cache_path}...")
         try:
             with open(raw_cache_path, "r", encoding="utf-8") as f:
-                raw_data = json.load(f)
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    raw_data = loaded
         except Exception as e:
             print(f"⚠️ Could not read cache: {e}")
 
     comps = ["CL", "PD", "SA", "BL1", "PL", "FL1"]
-    missing_comps = [c for c in comps if c not in raw_data]
+    now_utc = datetime.datetime.now(datetime.UTC)
+    if refresh:
+        stale_comps = list(comps)
+    else:
+        stale_comps = [
+            c
+            for c in comps
+            if c not in raw_data
+            or _is_cache_entry_stale(raw_data.get(c), ttl_hours=ttl_hours, now_utc=now_utc)
+        ]
 
-    if missing_comps:
+    if stale_comps:
         if not token:
             if not raw_data:
                 print(
@@ -661,29 +719,37 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
                 )
                 return
             print(
-                f"⚠️ No API key provided; skipping live fetch for missing competitions: {', '.join(missing_comps)}"
+                f"⚠️ No API key provided; skipping live fetch for missing/stale competitions: {', '.join(stale_comps)}"
             )
         else:
             headers = {"X-Auth-Token": token}
             fetched_any = False
-            for comp in missing_comps:
+            for comp in stale_comps:
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
                 url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
                 req = urllib.request.Request(url, headers=headers)
                 try:
                     with urllib.request.urlopen(req, timeout=15) as resp:
                         data = json.loads(resp.read().decode("utf-8"))
-                        raw_data[comp] = data
-                        fetched_any = True
-                        print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
+                        if isinstance(data, dict):
+                            data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
+                                "%Y-%m-%dT%H:%M:%SZ"
+                            )
+                            raw_data[comp] = data
+                            fetched_any = True
+                            print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
                 except Exception as e:
                     print(f"  ❌ {comp} error: {e}")
                 time.sleep(6.5)  # respect 10 calls/min rate limit
 
             if fetched_any:
-                os.makedirs(os.path.dirname(raw_cache_path), exist_ok=True)
-                with open(raw_cache_path, "w", encoding="utf-8") as f:
+                cache_dir = os.path.dirname(raw_cache_path)
+                if cache_dir:
+                    os.makedirs(cache_dir, exist_ok=True)
+                tmp_cache = f"{raw_cache_path}.tmp"
+                with open(tmp_cache, "w", encoding="utf-8") as f:
                     json.dump(raw_data, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_cache, raw_cache_path)
 
     # Process all matches
     TOP_TEAMS = {
@@ -697,9 +763,12 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
         "Tottenham",
         "Bayern Munich",
         "Borussia Dortmund",
+        "Bayer Leverkusen",
+        "Leipzig",
         "Inter",
         "Milan",
         "Juventus",
+        "Napoli",
         "Paris Saint-Germain",
         "Atletico Madrid",
         "Roma",
@@ -708,6 +777,7 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
         "AS Monaco",
         "Lyon",
         "Lille",
+        "Benfica",
     }
 
     COMP_NAMES = {
@@ -722,6 +792,8 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
     all_events = []
     for comp_code in comps:
         comp_data = raw_data.get(comp_code, {})
+        if not isinstance(comp_data, dict):
+            continue
         comp_name = COMP_NAMES.get(comp_code, "Champions League")
         for m in comp_data.get("matches", []):
             h = normalize_club_name(m.get("homeTeam", {}).get("name", ""))
@@ -743,7 +815,7 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
 
     # Add curated European & International events
     for event in CURATED_TOURNAMENT_FIXTURES:
-        all_events.append(event)
+        all_events.append(dict(event))
 
     def match_priority(e):
         c = e["clash_name"].lower()
@@ -777,16 +849,36 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
             return 3
         return 4
 
+    # Retain all distinct colliding marquee clashes per date in deterministic priority order
     events_by_date = {}
     for e in all_events:
         d = e["date"]
-        if d not in events_by_date or match_priority(e) <= match_priority(events_by_date[d]):
-            events_by_date[d] = e
+        dedup_key = (
+            e.get("competition", ""),
+            tuple(sorted([e.get("home_club", ""), e.get("away_club", "")])),
+        )
+        date_bucket = events_by_date.setdefault(d, {})
+        # Prefer curated/later entry only for exact same match; never drop distinct clashes
+        date_bucket[dedup_key] = e
 
-    final_fixtures = [events_by_date[d] for d in sorted(events_by_date.keys())]
+    final_fixtures = []
+    for d in sorted(events_by_date.keys()):
+        ranked = sorted(
+            events_by_date[d].values(),
+            key=lambda e: (
+                match_priority(e),
+                e.get("competition", ""),
+                e.get("clash_name", ""),
+                e.get("home_club", ""),
+                e.get("away_club", ""),
+            ),
+        )
+        final_fixtures.extend(ranked)
+
     save_fixtures(final_fixtures)
     print(
-        f"🎉 Successfully synchronized {len(final_fixtures)} actual season fixtures from football-data.org and European cups!"
+        f"🎉 Successfully synchronized {len(final_fixtures)} actual season fixtures across "
+        f"{len(events_by_date)} matchdays from football-data.org and European cups!"
     )
 
 
@@ -807,6 +899,17 @@ def main():
         "--sync-api", action="store_true", help="Sync upcoming fixtures from Football-Data.org API"
     )
     parser.add_argument("--api-key", help="Football-Data.org API Token")
+    parser.add_argument(
+        "--ttl-hours",
+        type=float,
+        default=None,
+        help="Re-fetch cached competitions older than this many hours (default: 168h for timestamped entries)",
+    )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Force re-fetch all configured competitions ignoring cache TTL",
+    )
 
     args = parser.parse_args()
 
@@ -833,7 +936,7 @@ def main():
         return
 
     if args.sync_api:
-        sync_football_data_api(args.api_key)
+        sync_football_data_api(args.api_key, ttl_hours=args.ttl_hours, refresh=args.refresh)
         return
 
     # Default to validate & summary

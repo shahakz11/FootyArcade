@@ -28,6 +28,8 @@ from scripts.verify_daily_puzzles import (
     calculate_puzzle_num,
     parse_offsets_arg,
     call_ai_api,
+    build_tier2_tasks,
+    cross_examine_pool_with_ai,
     execute_tier2_tasks,
     apply_approved_review_to_csv,
     sync_approved_reviews,
@@ -1286,13 +1288,14 @@ class TestPuzzleVerifier(unittest.TestCase):
         csv_path = os.path.join(tmpdir, "daily_player_chain_games.csv")
 
         fieldnames = ["game_day", "step_number", "club", "active_clubs", "valid_players"]
+        step1_players = ["Thierry Henry"] + [f"Arsenal Player {i}" for i in range(1, 10)]
         initial_rows = [
             {
                 "game_day": "7",
                 "step_number": "1",
                 "club": "Arsenal",
                 "active_clubs": '["Arsenal"]',
-                "valid_players": '["Thierry Henry"]',
+                "valid_players": json.dumps(step1_players),
             },
             {
                 "game_day": "7",
@@ -1333,7 +1336,7 @@ class TestPuzzleVerifier(unittest.TestCase):
                         {
                             "step_number": 1,
                             "active_clubs": ["Arsenal"],
-                            "valid_players": ["Thierry Henry"],
+                            "valid_players": list(step1_players),
                         },
                         {
                             "step_number": 2,
@@ -1389,7 +1392,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             rows_by_step = {
                 int(r["step_number"]): json.loads(r["valid_players"]) for r in csv.DictReader(f)
             }
-        self.assertEqual(rows_by_step[1], ["Thierry Henry"])
+        self.assertEqual(rows_by_step[1], step1_players)
         self.assertIn("Verified Player Step 2", rows_by_step[2])
         self.assertIn("Verified Player Step 3", rows_by_step[3])
         self.assertIn("Verified Player Step 4", rows_by_step[4])
@@ -2560,6 +2563,256 @@ class TestPuzzleVerifier(unittest.TestCase):
         )
         self.assertFalse(ok_league)
         self.assertIn("League Mode", msg_league)
+
+    def test_build_tier2_tasks_this_and_that_and_step1_rules(self):
+        """build_tier2_tasks emits this_and_that_pool and enforces Step 1 inclusion rules."""
+        large_pool = [f"Player {i}" for i in range(12)]
+        small_pool = [f"Player {i}" for i in range(5)]
+        game_meta = {
+            "this_and_that": (
+                4,
+                "Q",
+                "S",
+                {
+                    "type": "this_and_that",
+                    "statement_a": "Won the UEFA Champions League",
+                    "statement_b": "Played for West Ham United",
+                    "answers": ["Frank Lampard", "Rio Ferdinand"],
+                },
+            ),
+            "player_chain": (
+                4,
+                "Q",
+                "S",
+                {
+                    "type": "player_chain",
+                    "target": "Cesc Fabregas",
+                    "steps": [
+                        {
+                            "step_number": 1,
+                            "active_clubs": ["Arsenal"],
+                            "valid_players": large_pool,
+                        },
+                        {
+                            "step_number": 2,
+                            "active_clubs": ["Arsenal", "Barcelona"],
+                            "valid_players": ["Thierry Henry"],
+                        },
+                    ],
+                },
+            ),
+            "passport_fc": (
+                4,
+                "Q",
+                "S",
+                {
+                    "type": "passport_fc",
+                    "club": "Arsenal",
+                    "steps": [
+                        {"step_number": 1, "nationality": "Spain", "valid_players": small_pool},
+                        {"step_number": 2, "nationality": "France", "valid_players": ["Henry"]},
+                    ],
+                },
+            ),
+        }
+
+        # Default (include_step1=False): skips large Step 1 (>=10), auto-includes small Step 1 (<10)
+        tasks_default = build_tier2_tasks(game_meta, include_step1=False)
+        tat_tasks = [t for t in tasks_default if t["kind"] == "this_and_that_pool"]
+        self.assertEqual(len(tat_tasks), 1)
+        self.assertEqual(tat_tasks[0]["statement_a"], "Won the UEFA Champions League")
+        self.assertEqual(tat_tasks[0]["statement_b"], "Played for West Ham United")
+        self.assertEqual(tat_tasks[0]["existing_players"], ["Frank Lampard", "Rio Ferdinand"])
+
+        pc_steps_default = [
+            t["step_num"] for t in tasks_default if t["kind"] == "player_chain_step"
+        ]
+        pfc_steps_default = [
+            t["step_num"] for t in tasks_default if t["kind"] == "passport_fc_step"
+        ]
+        self.assertEqual(pc_steps_default, [2])
+        self.assertEqual(pfc_steps_default, [1, 2])
+
+        # Explicit include_step1=True: includes Step 1 even when pool >= 10
+        tasks_with_step1 = build_tier2_tasks(game_meta, include_step1=True)
+        pc_steps_all = [t["step_num"] for t in tasks_with_step1 if t["kind"] == "player_chain_step"]
+        pfc_steps_all = [t["step_num"] for t in tasks_with_step1 if t["kind"] == "passport_fc_step"]
+        self.assertEqual(pc_steps_all, [1, 2])
+        self.assertEqual(pfc_steps_all, [1, 2])
+
+    def test_cross_examine_pool_with_ai_default_cap_custom_cap_and_overflow(self):
+        """With 10 Model 1 candidates, default verifies 8 (overflow_count=2) and custom max_candidates is honored."""
+        ten_candidates = [f"Candidate {i}" for i in range(1, 11)]
+
+        def make_fake_call_ai(verified_calls):
+            def _fake_call_ai(models, sys_p, usr_p, **kwargs):
+                if models is PRIMARY_AI_MODELS:
+                    return {
+                        "qualifying_players": list(ten_candidates),
+                        "model_used": "gemini-2.5-flash",
+                    }
+                verified_calls.append(usr_p)
+                return {
+                    "verified": True,
+                    "reason": "Confirmed",
+                    "model_used": "gemini-2.5-flash-lite",
+                }
+
+            return _fake_call_ai
+
+        calls_default = []
+        with patch(
+            "scripts.verify_daily_puzzles.call_ai_api",
+            side_effect=make_fake_call_ai(calls_default),
+        ):
+            res_default = cross_examine_pool_with_ai(
+                "player_chain", 1, 2, "Played for A & B", ["Existing"], consensus_max_workers=2
+            )
+
+        self.assertEqual(res_default["status"], "success")
+        self.assertEqual(len(calls_default), 8)
+        self.assertEqual(len(res_default["missing_added"]), 8)
+        self.assertEqual(res_default["overflow_count"], 2)
+
+        calls_custom = []
+        with patch(
+            "scripts.verify_daily_puzzles.call_ai_api",
+            side_effect=make_fake_call_ai(calls_custom),
+        ):
+            res_custom = cross_examine_pool_with_ai(
+                "player_chain",
+                1,
+                2,
+                "Played for A & B",
+                ["Existing"],
+                consensus_max_workers=2,
+                max_candidates=5,
+            )
+
+        self.assertEqual(res_custom["status"], "success")
+        self.assertEqual(len(calls_custom), 5)
+        self.assertEqual(len(res_custom["missing_added"]), 5)
+        self.assertEqual(res_custom["overflow_count"], 5)
+
+    def test_execute_tier2_tasks_this_and_that_whitelist_cap9_atomic_and_overflow_warning(self):
+        """execute_tier2_tasks handles this_and_that_pool with whitelist, cap=9, atomic CSV flush, and overflow WARNING."""
+        tmpdir = tempfile.mkdtemp(prefix="test_tat_tier2_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        csv_path = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+
+        initial_answers = [f"Seed Player {i}" for i in range(1, 8)]  # 7 answers -> 2 slots left
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "answer_details",
+        ]
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "game_day": "3",
+                    "category": "trophy_club",
+                    "statement_a": "Won the UEFA Champions League",
+                    "statement_b": "Played for West Ham United",
+                    "statement_a_es": "Ganó la UCL",
+                    "statement_b_es": "Jugó en West Ham",
+                    "total_answers": "7",
+                    "answer_names": json.dumps(initial_answers),
+                    "answer_details": json.dumps([{"name": n} for n in initial_answers]),
+                }
+            )
+
+        game_meta = {
+            "this_and_that": (
+                3,
+                "Q",
+                "S",
+                {
+                    "type": "this_and_that",
+                    "statement_a": "Won the UEFA Champions League",
+                    "statement_b": "Played for West Ham United",
+                    "answers": list(initial_answers),
+                },
+            )
+        }
+
+        def fake_pool_ai(gid, p_num, sub_num, c_desc, existing, **kwargs):
+            return {
+                "status": "success",
+                "missing_added": [
+                    "Hallucinated Ghost",
+                    "Fideo",
+                    "Joe Cole",
+                    "Michael Carrick",
+                ],
+                "overflow_count": 2,
+                "primary_model": "gemini-2.5-flash",
+                "notes": "ok",
+            }
+
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        self.addCleanup(lambda: os.chdir(orig_cwd))
+
+        from scripts.verify_daily_puzzles import _atomic_write_csv as real_atomic_write
+
+        v = PuzzleVerifier(fix_mode=True, dry_run=False)
+        v.all_players = [
+            {
+                "Name": "Ángel Di María",
+                "Aliases": ["Fideo"],
+                "Nationality": "Argentina",
+                "Position": "Attack",
+                "MarketValue": 80_000_000,
+            },
+            {
+                "Name": "Joe Cole",
+                "Aliases": [],
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 35_000_000,
+            },
+            {
+                "Name": "Michael Carrick",
+                "Aliases": [],
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 30_000_000,
+            },
+        ]
+
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai
+            ),
+            patch(
+                "scripts.verify_daily_puzzles._atomic_write_csv", wraps=real_atomic_write
+            ) as mock_write,
+        ):
+            execute_tier2_tasks(v, game_meta, max_workers=2, dry_run=False, fix_mode=True)
+
+        self.assertEqual(mock_write.call_count, 1)
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        updated_names = json.loads(rows[0]["answer_names"])
+        self.assertEqual(len(updated_names), 9)
+        self.assertEqual(rows[0]["total_answers"], "9")
+        self.assertIn("Ángel Di María", updated_names)
+        self.assertIn("Joe Cole", updated_names)
+        self.assertNotIn("Hallucinated Ghost", updated_names)
+        self.assertNotIn("Michael Carrick", updated_names)
+
+        overflow_warnings = [
+            i for i in v.issues if i["severity"] == "WARNING" and "2 additional" in i["message"]
+        ]
+        self.assertEqual(len(overflow_warnings), 1)
 
 
 if __name__ == "__main__":

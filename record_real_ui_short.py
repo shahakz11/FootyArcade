@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import asyncio
+import datetime
 import os
 import sys
 import re
@@ -120,7 +121,6 @@ async def record_short_video(
         if game_id == "this_and_that":
             from render_this_and_that_final_video import render_video
             import pandas as pd
-            import datetime
 
             df = pd.read_csv("daily_this_and_that_games.csv")
             launch_date = datetime.date(2026, 11, 2)

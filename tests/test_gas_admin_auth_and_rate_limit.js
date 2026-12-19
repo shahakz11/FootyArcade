@@ -1049,6 +1049,204 @@ function runTests() {
     );
   }
 
+  // 13. Ephemeral varClientToken isolation, anonymous pool cap, and rateLimitScope/retryAfterSec metadata
+  {
+    const { sandbox, mockCache } = loadGasSandbox({ geminiKey: 'test-gemini-key' });
+    assert.strictEqual(
+      sandbox.VAR_ANON_POOL_MAX_PER_WINDOW,
+      20,
+      'VAR_ANON_POOL_MAX_PER_WINDOW must be 20'
+    );
+
+    const vmDate = vm.runInContext('Date', sandbox);
+    const origNow = vmDate.now;
+    // Pin time 18 seconds into a 60s window => 42s remaining
+    const fixedNow = Date.UTC(2026, 11, 17, 12, 0, 18);
+    vmDate.now = () => fixedNow;
+    const expectedBucket = Math.floor(fixedNow / (sandbox.VAR_RATE_LIMIT_WINDOW_SEC * 1000));
+
+    try {
+      // 13a. 6 distinct non-consenting varClientToken appeals succeed in one window
+      for (let i = 1; i <= 6; i++) {
+        const res = JSON.parse(
+          sandbox
+            .doPost({
+              postData: {
+                contents: JSON.stringify({
+                  type: 'var_check',
+                  gameId: 'top_scorers',
+                  puzzleId: 'anon-iso-' + i,
+                  guess: 'Anon Player ' + i,
+                  varClientToken: 'ephem-token-' + i,
+                }),
+              },
+            })
+            .getContent()
+        );
+        assert.strictEqual(
+          res.rateLimited,
+          undefined,
+          `Distinct varClientToken #${i} should not collide on shared anon bucket`
+        );
+        assert.strictEqual(
+          mockCache.get(`var_rl_v_${expectedBucket}_anon_ephem-token-${i}`),
+          '1',
+          `Token #${i} should increment its isolated anon_<tokenKey> bucket`
+        );
+      }
+      assert.strictEqual(
+        mockCache.get(`var_rl_anon_pool_${expectedBucket}`),
+        '6',
+        'Anonymous pool counter must track all 6 non-consenting appeals'
+      );
+
+      // 13b. Single varClientToken hits the 5-per-minute visitor cap with rateLimitScope & retryAfterSec
+      for (let i = 1; i <= 5; i++) {
+        const res = JSON.parse(
+          sandbox
+            .doPost({
+              postData: {
+                contents: JSON.stringify({
+                  type: 'var_check',
+                  gameId: 'top_scorers',
+                  puzzleId: 'single-tok-' + i,
+                  guess: 'Single Token Player ' + i,
+                  varClientToken: 'single-abuse-token',
+                }),
+              },
+            })
+            .getContent()
+        );
+        assert.strictEqual(res.rateLimited, undefined, `Appeal #${i} for single token should pass`);
+      }
+      const sixthSingle = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_scorers',
+                puzzleId: 'single-tok-6',
+                guess: 'Single Token Player 6',
+                varClientToken: 'single-abuse-token',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(sixthSingle.rateLimited, true);
+      assert.strictEqual(sixthSingle.rateLimitScope, 'visitor');
+      assert.strictEqual(sixthSingle.retryAfterSec, 42);
+
+      // 13c. Omitting visitorId, sessionId, and varClientToken falls back to var_rl_v_<bucket>_anon
+      // and still increments var_rl_anon_pool_<bucket>
+      const noIdRes = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_scorers',
+                puzzleId: 'no-id-1',
+                guess: 'No Identity Player 1',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(noIdRes.rateLimited, undefined);
+      assert.strictEqual(mockCache.get(`var_rl_v_${expectedBucket}_anon`), '1');
+      assert.strictEqual(mockCache.get(`var_rl_anon_pool_${expectedBucket}`), '12');
+
+      // 13d. Rotating varClientToken hits VAR_ANON_POOL_MAX_PER_WINDOW (20) before VAR_GLOBAL_MAX_PER_WINDOW (30)
+      for (let i = 13; i <= 20; i++) {
+        const res = JSON.parse(
+          sandbox
+            .doPost({
+              postData: {
+                contents: JSON.stringify({
+                  type: 'var_check',
+                  gameId: 'top_scorers',
+                  puzzleId: 'rot-tok-' + i,
+                  guess: 'Rotated Player ' + i,
+                  varClientToken: 'rotated-token-' + i,
+                }),
+              },
+            })
+            .getContent()
+        );
+        assert.strictEqual(res.rateLimited, undefined, `Anonymous pool slot #${i} should pass`);
+      }
+      const twentyFirstAnon = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_scorers',
+                puzzleId: 'rot-tok-21',
+                guess: 'Rotated Player 21',
+                varClientToken: 'rotated-token-21',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(twentyFirstAnon.rateLimited, true);
+      assert.strictEqual(twentyFirstAnon.rateLimitScope, 'anon_pool');
+      assert.strictEqual(twentyFirstAnon.retryAfterSec, 42);
+
+      // Consenting visitor still succeeds using remaining global capacity (21..30)
+      const consentingRes = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_scorers',
+                puzzleId: 'consent-after-pool',
+                guess: 'Consenting Player',
+                visitorId: 'consenting-visitor-1',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(
+        consentingRes.rateLimited,
+        undefined,
+        'Consenting visitor must not be blocked by anonymous pool cap'
+      );
+
+      // 13e. Daily limit returns rateLimitScope: 'daily' and retryAfterSec: 0
+      const utcDay = new Date(fixedNow).toISOString().slice(0, 10);
+      mockCache.put(`var_rl_d_${utcDay}`, String(sandbox.VAR_GLOBAL_MAX_PER_DAY));
+      const dailyBlocked = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                type: 'var_check',
+                gameId: 'top_scorers',
+                puzzleId: 'daily-blocked',
+                guess: 'Daily Blocked Player',
+                visitorId: 'consenting-visitor-2',
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(dailyBlocked.rateLimited, true);
+      assert.strictEqual(dailyBlocked.rateLimitScope, 'daily');
+      assert.strictEqual(dailyBlocked.retryAfterSec, 0);
+    } finally {
+      vmDate.now = origNow;
+    }
+    console.log(
+      '  ✓ Ephemeral varClientToken isolates anon buckets, enforces anon pool cap (20) before global cap (30), and returns rateLimitScope/retryAfterSec'
+    );
+  }
+
   console.log('\n✅ All GAS admin auth & VAR rate limit tests passed!');
 }
 

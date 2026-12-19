@@ -154,10 +154,10 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
       if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
     }
-    const baseWithQuery = parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
-    return encodedChallenge
-      ? `${baseWithQuery}#c=${encodeURIComponent(encodedChallenge)}`
-      : baseWithQuery;
+    return (
+      (parts.length ? `${finalBase}?${parts.join('&')}` : finalBase) +
+      (encodedChallenge ? `#c=${encodeURIComponent(encodedChallenge)}` : '')
+    );
   }
 }
 

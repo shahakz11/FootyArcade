@@ -25,6 +25,17 @@ export const varState = {
 
 const activeWrongGuessesInstances = new Set();
 
+const ephemeralVarToken = (() => {
+  const c = typeof crypto !== 'undefined' && crypto;
+  if (c && c.randomUUID) return c.randomUUID();
+  if (c && c.getRandomValues) {
+    return Array.from(c.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, '0')
+    ).join('');
+  }
+  return (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
+})();
+
 function canAppealGuessWithVar(normGuess) {
   if (!normGuess) return false;
   return (
@@ -262,9 +273,17 @@ export function startVarReview(opts) {
   document.body.appendChild(modalBackdrop);
 
   let varModalClosed = false;
+  let retryCountdownTimer = null;
+  const clearRetryCountdown = () => {
+    if (retryCountdownTimer) {
+      clearInterval(retryCountdownTimer);
+      retryCountdownTimer = null;
+    }
+  };
   const dismissVarModal = () => {
     if (varModalClosed) return;
     varModalClosed = true;
+    clearRetryCountdown();
     FootyDialog.close(modalBackdrop);
     modalBackdrop.style.opacity = '0';
     modalBackdrop.style.transition = 'opacity 0.2s ease-out';
@@ -346,6 +365,8 @@ export function startVarReview(opts) {
   if (hasConsent) {
     payload.visitorId = getVisitorId();
     payload.sessionId = getSessionId();
+  } else {
+    payload.varClientToken = ephemeralVarToken;
   }
 
   trackEvent('var_appeal', {
@@ -540,13 +561,17 @@ export function startVarReview(opts) {
         varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
         'polite'
       );
-    } else if (result.isError && !rejectedByClient) {
+    } else if ((result.isError || result.rateLimited === true) && !rejectedByClient) {
+      const isRateLimited = result.rateLimited === true;
+      const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
       modalCard.classList.add('var-error');
       varState.tokens = 1;
       varState.checkedPlayers.delete(normGuess);
       if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
       if (titleEl) {
-        titleEl.textContent = varT('var_unavailable_title', 'VAR UNAVAILABLE');
+        titleEl.textContent = isRateLimited
+          ? varT('var_rate_limit_title', 'VAR RATE LIMITED')
+          : varT('var_unavailable_title', 'VAR UNAVAILABLE');
         Object.assign(titleEl.style, {
           color: '#f59e0b',
           fontStyle: 'italic',
@@ -559,28 +584,65 @@ export function startVarReview(opts) {
           `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
           `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
       }
-      const errorReason = result.reason || varT('var_timeout_default', '');
+      const errorHeading = isRateLimited
+        ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
+        : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+      const errorReason = isDailyLimit
+        ? varT('var_rate_limit_daily_reason', '')
+        : isRateLimited
+          ? varT('var_rate_limit_window_reason', '')
+          : result.reason || varT('var_timeout_default', '');
       renderVarBox(
         'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);',
         '#f59e0b',
         '',
-        varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED'),
+        errorHeading,
         errorReason,
-        varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
+        isDailyLimit ? '' : varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
       );
       if (actionCont) {
-        actionCont.innerHTML = `<div class="fa-var-actions-grid"><button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button><button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button></div>`;
-        const retryBtn = actionCont.querySelector('#var-retry-btn');
-        dismissBtn = actionCont.querySelector('#var-dismiss-btn');
-        if (retryBtn) {
-          retryBtn.onclick = () => {
-            if (!varModalClosed) {
-              varModalClosed = true;
-              FootyDialog.close(modalBackdrop);
+        if (isDailyLimit) {
+          actionCont.innerHTML = `<button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button>`;
+          dismissBtn = actionCont.querySelector('#var-dismiss-btn');
+        } else {
+          actionCont.innerHTML = `<div class="fa-var-actions-grid"><button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button><button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button></div>`;
+          const retryBtn = actionCont.querySelector('#var-retry-btn');
+          dismissBtn = actionCont.querySelector('#var-dismiss-btn');
+          if (retryBtn) {
+            if (isRateLimited) {
+              let sec =
+                typeof result.retryAfterSec === 'number' && result.retryAfterSec > 0
+                  ? Math.ceil(result.retryAfterSec)
+                  : 60;
+              const setWaitLabel = () => {
+                retryBtn.textContent = varT('var_retry_countdown_btn', { sec }, `RETRY IN ${sec}s`);
+              };
+              retryBtn.disabled = true;
+              setWaitLabel();
+              retryCountdownTimer = setInterval(() => {
+                sec -= 1;
+                if (sec <= 0 || varModalClosed) {
+                  clearRetryCountdown();
+                  if (!varModalClosed) {
+                    retryBtn.disabled = false;
+                    retryBtn.textContent = varT('var_retry_btn', 'RETRY VAR');
+                  }
+                } else {
+                  setWaitLabel();
+                }
+              }, 1000);
             }
-            modalBackdrop.remove();
-            startVarReview(opts);
-          };
+            retryBtn.onclick = () => {
+              if (retryBtn.disabled) return;
+              clearRetryCountdown();
+              if (!varModalClosed) {
+                varModalClosed = true;
+                FootyDialog.close(modalBackdrop);
+              }
+              modalBackdrop.remove();
+              startVarReview(opts);
+            };
+          }
         }
       }
       FootyAnnouncer.announce(
