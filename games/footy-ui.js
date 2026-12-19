@@ -8930,7 +8930,17 @@
         statusTextEl.appendChild(box);
       };
 
-      if (result.accepted) {
+      let clientAccepted = Boolean(result.accepted);
+      let rejectedByClient = false;
+      if (clientAccepted && typeof opts.onVarAccepted === 'function') {
+        const callbackOutcome = opts.onVarAccepted(result);
+        if (callbackOutcome === false) {
+          clientAccepted = false;
+          rejectedByClient = true;
+        }
+      }
+
+      if (clientAccepted) {
         modalCard.classList.add('accepted');
         if (titleEl) {
           titleEl.textContent = varT('var_overruled_title', '');
@@ -8972,12 +8982,11 @@
             boxShadow: '0 0 15px rgba(57,255,20,0.35)',
           });
         }
-        if (opts.onVarAccepted) opts.onVarAccepted(result);
         FootyAnnouncer.announce(
           varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
           'polite'
         );
-      } else if (result.isError) {
+      } else if (result.isError && !rejectedByClient) {
         modalCard.classList.add('var-error');
         varState.tokens = 1;
         varState.checkedPlayers.delete(normGuess);
@@ -9032,7 +9041,12 @@
           titleEl.textContent = varT('var_decision_stands_title', '');
           titleEl.style.color = '#ff4d4d';
         }
-        const rejectedReason = result.reason || varT('var_challenge_failed_default', '');
+        const rejectedReason = rejectedByClient
+          ? varT(
+              'var_challenge_failed_default',
+              'The VAR ruling could not be verified against puzzle criteria and the on-pitch decision stands.'
+            )
+          : result.reason || varT('var_challenge_failed_default', '');
         renderVarBox(
           'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
           '#ff4d4d',

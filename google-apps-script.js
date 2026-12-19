@@ -2312,6 +2312,7 @@ function handleVarCheck(payload) {
 
   var modelUsed = '';
   var rawResponse = '';
+  var rawParsedReason = '';
   var errorDetails = '';
   var prompt = '';
   var tierUsed = 0;
@@ -2367,6 +2368,7 @@ function handleVarCheck(payload) {
           tierUsed = t + 1;
           modelUsed = tierOutcome.modelUsed;
           varResult.accepted = parsed.accepted === true;
+          rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
           varResult.reason = sanitizeVarText(
             parsed.reason ||
               (varResult.accepted
@@ -2375,7 +2377,7 @@ function handleVarCheck(payload) {
             400
           );
           varResult.stat = sanitizeVarText(parsed.stat || '', 120);
-          varResult.fee_amount = Number(parsed.fee_amount) || 0;
+          varResult.fee_amount = parseNumericFee(parsed.fee_amount, '');
           varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
           varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
           varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
@@ -2412,14 +2414,32 @@ function handleVarCheck(payload) {
           'VAR review service is temporarily unavailable. Please try again shortly.';
         varResult.isError = true;
       } else if (varResult.accepted && !varResult.isError) {
-        // Deterministic Programmatic Threshold & Anti-Hallucination Guards
+        // Deterministic Programmatic Threshold & Anti-Hallucination Guards (Fail-Closed)
         if (gameId === 'top_transfers') {
           var cutoffFee = parseCutoffFeeFromContext(context);
           var actualFee = parseNumericFee(
             varResult.fee_amount,
             (varResult.stat || '') + ' ' + (varResult.reason || '')
           );
-          if (cutoffFee > 0 && actualFee > 0 && actualFee < cutoffFee) {
+          if (actualFee > 0 && !varResult.fee_amount) {
+            varResult.fee_amount = actualFee;
+          }
+          var isNationalityMode = /nationality\s*mode|represented\s+.+?\s+internationally/i.test(
+            context || ''
+          );
+          var isClubMode =
+            !isNationalityMode &&
+            /club\s*mode|incoming\s+transfers?\s+to|record\s+signings|buying\s+club|signed\s+by/i.test(
+              context || ''
+            );
+
+          if (cutoffFee <= 0) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify transfer cutoff threshold from puzzle context.';
+          } else if (actualFee <= 0) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
+          } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
             var feeM = (actualFee / 1000000).toFixed(1);
             var cutoffM = (cutoffFee / 1000000).toFixed(1);
@@ -2431,6 +2451,23 @@ function handleVarCheck(payload) {
               ' is below the 10th-place cutoff fee of €' +
               cutoffM +
               'M.';
+          } else if (
+            isClubMode &&
+            (!varResult.to_club || !clubMatchesTheme_(varResult.to_club, theme))
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Transfer destination club does not match ' +
+              theme +
+              ' (club mode requires an incoming signing).';
+          } else if (
+            !isNationalityMode &&
+            varResult.from_club &&
+            theme &&
+            clubMatchesTheme_(varResult.from_club, theme)
+          ) {
+            varResult.accepted = false;
+            varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
           }
         } else if (gameId === 'top_scorers') {
           var cutoffGoals = parseCutoffGoalsFromContext(context);
@@ -2441,7 +2478,24 @@ function handleVarCheck(payload) {
             );
             if (gMatch) actualGoals = parseInt(gMatch[1], 10);
           }
-          if (cutoffGoals > 0 && actualGoals > 0 && actualGoals < cutoffGoals) {
+          if (actualGoals > 0 && !varResult.goals) {
+            varResult.goals = actualGoals;
+          }
+          var isUclSingleSeason =
+            /champions\s*league|\bucl\b/i.test((theme || '') + ' ' + (context || '')) &&
+            !/all[\s-]*time|career|history/i.test((theme || '') + ' ' + (context || ''));
+
+          if (cutoffGoals <= 0) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify goalscorer cutoff threshold from puzzle context.';
+          } else if (actualGoals <= 0) {
+            varResult.accepted = false;
+            varResult.reason = 'Unable to verify a valid goal tally for ' + guess + '.';
+          } else if (isUclSingleSeason && actualGoals > 17) {
+            varResult.accepted = false;
+            varResult.reason =
+              actualGoals + ' goals exceeds the single-season Champions League record (17 goals).';
+          } else if (actualGoals < cutoffGoals) {
             varResult.accepted = false;
             varResult.reason =
               guess +
@@ -2450,6 +2504,108 @@ function handleVarCheck(payload) {
               ' goals, which is below the 10th-place cutoff of ' +
               cutoffGoals +
               ' goals.';
+          }
+        } else if (gameId === 'anyone_but') {
+          var excludedName = String(theme || '')
+            .replace(/^excluded(?:\s*player|\s*star)?\s*:\s*/i, '')
+            .trim();
+          if (!excludedName && context) {
+            var exMatch = context.match(/excluded\s*(?:star|player)\s*:\s*([^.|\n]+)/i);
+            if (exMatch) excludedName = exMatch[1].trim();
+          }
+          var validTables = (Array.isArray(varResult.table_numbers) ? varResult.table_numbers : [])
+            .map(function (n) {
+              return parseInt(n, 10) || 0;
+            })
+            .filter(function (n) {
+              return n >= 1 && n <= 3;
+            });
+          if (
+            validTables.length === 0 &&
+            varResult.table_number >= 1 &&
+            varResult.table_number <= 3
+          ) {
+            validTables = [varResult.table_number];
+          }
+          varResult.table_numbers = validTables;
+          varResult.table_number = validTables.length > 0 ? validTables[0] : 0;
+
+          if (excludedName && normalizeVarText_(guess) === normalizeVarText_(excludedName)) {
+            varResult.accepted = false;
+            varResult.reason =
+              guess + ' is the excluded player for this puzzle and cannot be accepted.';
+          } else if (validTables.length === 0) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify a valid qualifying table (1-3) for ' + guess + '.';
+          }
+        } else if (gameId === 'passport_fc') {
+          var requiredClub = String(theme || '')
+            .replace(/^anchor\s*club\s*:\s*/i, '')
+            .trim();
+          var requiredNat = '';
+          if (context) {
+            var stepNatMatch = context.match(/step\s*\d+\s*\(([^)]+)\)/i);
+            if (stepNatMatch) {
+              requiredNat = stepNatMatch[1].trim();
+            } else {
+              var repMatch = context.match(/represented\s+(.+?)\s+and\s+([^.]+)/i);
+              if (repMatch) {
+                if (!requiredClub) requiredClub = repMatch[1].trim();
+                requiredNat = repMatch[2].trim();
+              }
+            }
+          }
+          var returnedClub = varResult.club || varResult.to_club || varResult.from_club || '';
+          var returnedNat = varResult.nationality || '';
+          if (
+            !requiredClub ||
+            !requiredNat ||
+            !returnedClub ||
+            !returnedNat ||
+            !clubMatchesTheme_(returnedClub, requiredClub) ||
+            !nationalityMatches_(returnedNat, requiredNat)
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify both the required club and nationality for ' + guess + '.';
+          }
+        } else if (gameId === 'player_chain') {
+          var requiredClubs = [];
+          var clubsMatch = (context || '').match(/played\s+for\s+([^.]+)/i);
+          if (clubsMatch && clubsMatch[1]) {
+            requiredClubs = clubsMatch[1]
+              .split(/\s*(?:&|,|\band\b)\s*/i)
+              .map(function (c) {
+                return c.trim();
+              })
+              .filter(function (c) {
+                return c.length > 0;
+              });
+          }
+          var chainEvidence = [
+            varResult.club || '',
+            varResult.from_club || '',
+            varResult.to_club || '',
+            varResult.stat || '',
+            rawParsedReason || '',
+          ].join(' ');
+          var allClubsMatched = requiredClubs.length > 0;
+          for (var ci = 0; ci < requiredClubs.length; ci++) {
+            if (!evidenceMentionsClub_(chainEvidence, requiredClubs[ci])) {
+              allClubsMatched = false;
+              break;
+            }
+          }
+          if (!allClubsMatched) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify all required club appearances for ' + guess + '.';
+          }
+        } else if (gameId === 'this_and_that') {
+          if (!rawParsedReason || rawParsedReason.length < 12) {
+            varResult.accepted = false;
+            varResult.reason = 'VAR could not verify factual career evidence for both statements.';
           }
         }
       }
@@ -3473,8 +3629,9 @@ function parseNumericFee(feeVal, textFallback) {
       var v = parseFloat(m[1]);
       var u = (m[2] || '').toLowerCase();
       if (u.startsWith('b')) v *= 1000000000;
-      else if (u.startsWith('m') || v < 1000) v *= 1000000;
+      else if (u.startsWith('m')) v *= 1000000;
       else if (u.startsWith('k')) v *= 1000;
+      else if (v < 1000) v *= 1000000;
       return v;
     }
     var cleanNum = parseFloat(str.replace(/[^0-9.]/g, ''));
@@ -3488,8 +3645,9 @@ function parseNumericFee(feeVal, textFallback) {
       var vT = parseFloat(mText[1]);
       var uT = (mText[2] || '').toLowerCase();
       if (uT.startsWith('b')) vT *= 1000000000;
-      else if (uT.startsWith('m') || vT < 1000) vT *= 1000000;
+      else if (uT.startsWith('m')) vT *= 1000000;
       else if (uT.startsWith('k')) vT *= 1000;
+      else if (vT < 1000) vT *= 1000000;
       return vT;
     }
   }
@@ -3502,14 +3660,15 @@ function parseNumericFee(feeVal, textFallback) {
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
   var m = contextStr.match(
-    /cutoff\s*(?:fee)?\s*(?:is)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i
+    /cutoff\s*(?:fee)?\s*(?:is|:)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i
   );
   if (m) {
     var v = parseFloat(m[1]);
-    var u = (m[2] || 'm').toLowerCase();
+    var u = (m[2] || '').toLowerCase();
     if (u.startsWith('b')) v *= 1000000000;
-    else if (u.startsWith('m') || v < 1000) v *= 1000000;
+    else if (u.startsWith('m')) v *= 1000000;
     else if (u.startsWith('k')) v *= 1000;
+    else if (v < 1000) v *= 1000000;
     return v;
   }
   return 0;
@@ -3520,9 +3679,126 @@ function parseCutoffFeeFromContext(contextStr) {
  */
 function parseCutoffGoalsFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  var m = contextStr.match(/cutoff\s*(?:is)?\s*(\d+)\s*goals?/i);
+  var m = contextStr.match(/cutoff\s*(?:goals?)?\s*(?:is|:)?\s*(\d+)\s*goals?/i);
   if (m) {
     return parseInt(m[1], 10);
   }
   return 0;
+}
+
+/**
+ * Normalizes text for deterministic VAR entity comparison (diacritic-stripped, lowercase, alphanumeric).
+ */
+function normalizeVarText_(str) {
+  var s = String(str || '');
+  if (typeof s.normalize === 'function') {
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Strips common club prefixes/suffixes (FC, CF, AFC, etc.) for resilient club comparison.
+ */
+function stripClubAffixes_(normStr) {
+  return String(normStr || '')
+    .replace(
+      /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Checks whether a returned club name matches a required target/theme club name.
+ */
+function clubMatchesTheme_(clubName, themeName) {
+  var normClub = normalizeVarText_(clubName);
+  var normTheme = normalizeVarText_(themeName);
+  if (!normClub || !normTheme) return false;
+  if (normClub === normTheme) return true;
+  var coreClub = stripClubAffixes_(normClub) || normClub;
+  var coreTheme = stripClubAffixes_(normTheme) || normTheme;
+  if (coreClub === coreTheme) return true;
+  if (coreClub.length >= 4 && coreTheme.length >= 4) {
+    if (normClub.indexOf(coreTheme) !== -1 || normTheme.indexOf(coreClub) !== -1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether a free-text evidence string mentions a required club name.
+ */
+function evidenceMentionsClub_(evidenceStr, requiredClub) {
+  var normEvidence = normalizeVarText_(evidenceStr);
+  var normClub = normalizeVarText_(requiredClub);
+  if (!normEvidence || !normClub) return false;
+  if (normEvidence.indexOf(normClub) !== -1) return true;
+  var coreClub = stripClubAffixes_(normClub);
+  if (coreClub && coreClub.length >= 3 && normEvidence.indexOf(coreClub) !== -1) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Checks whether a returned nationality matches a required nationality (handling common demonyms).
+ */
+function nationalityMatches_(returnedNat, requiredNat) {
+  var a = normalizeVarText_(returnedNat);
+  var b = normalizeVarText_(requiredNat);
+  if (!a || !b) return false;
+  if (a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
+  var groups = [
+    ['england', 'english'],
+    ['spain', 'spanish'],
+    ['france', 'french'],
+    ['netherlands', 'dutch', 'holland'],
+    ['germany', 'german'],
+    ['italy', 'italian'],
+    ['portugal', 'portuguese'],
+    ['argentina', 'argentine', 'argentinian'],
+    ['brazil', 'brazilian'],
+    ['belgium', 'belgian'],
+    ['scotland', 'scottish'],
+    ['wales', 'welsh'],
+    ['ireland', 'irish'],
+    ['sweden', 'swedish'],
+    ['denmark', 'danish'],
+    ['norway', 'norwegian'],
+    ['poland', 'polish'],
+    ['turkey', 'turkish', 'turkiye'],
+    ['greece', 'greek'],
+    ['croatia', 'croatian'],
+    ['serbia', 'serbian'],
+    ['switzerland', 'swiss'],
+    ['austria', 'austrian'],
+    ['czech republic', 'czechia', 'czech'],
+    ['ivory coast', 'cote d ivoire', 'ivorian'],
+    ['south korea', 'korea republic', 'korean'],
+    ['united states', 'usa', 'american'],
+    ['japan', 'japanese'],
+    ['senegal', 'senegalese'],
+    ['nigeria', 'nigerian'],
+    ['morocco', 'moroccan'],
+    ['egypt', 'egyptian'],
+    ['colombia', 'colombian'],
+    ['uruguay', 'uruguayan'],
+    ['chile', 'chilean'],
+    ['mexico', 'mexican'],
+    ['canada', 'canadian'],
+    ['australia', 'australian'],
+  ];
+  for (var i = 0; i < groups.length; i++) {
+    var g = groups[i];
+    if (g.indexOf(a) !== -1 && g.indexOf(b) !== -1) return true;
+  }
+  return false;
 }

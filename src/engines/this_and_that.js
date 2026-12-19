@@ -480,7 +480,13 @@ FootyUI.bootGamePermalink(
       });
     }
 
-    function handleVarApproved(playerName, _res) {
+    function handleVarApproved(playerName, res) {
+      if (!res || typeof res !== 'object') return false;
+      const reason = String(res.reason || '').trim();
+      if (!reason || reason.length < 12 || reason === 'Appeal accepted after VAR review!') {
+        return false;
+      }
+
       livesCtrl.add(1, 'var');
       if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
         wrongGuessesCtrl.delete(playerName);
@@ -520,6 +526,7 @@ FootyUI.bootGamePermalink(
       if (score >= totalAnswers) {
         endGame(true);
       }
+      return true;
     }
 
     async function submitGuess() {
@@ -692,9 +699,7 @@ FootyUI.bootGamePermalink(
           theme: `${puzzleData.statement_a} & ${puzzleData.statement_b}`,
           context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set verified=true and provide exact career details.`,
           canVar: true,
-          onVarAccepted: (res) => {
-            handleVarApproved(playerName, res);
-          },
+          onVarAccepted: (res) => handleVarApproved(playerName, res),
         });
 
         saveCurrentProgress();
