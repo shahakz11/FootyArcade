@@ -2670,6 +2670,95 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
 # ─────────────────────────────────────────────────────────────
 # Game data loaders  (one function per game id)
 # ─────────────────────────────────────────────────────────────
+_CSV_ROW_INDEX_CACHE = {}
+_CLUB_CONNECT_ANSWER_CLUBS_CACHE = {}
+
+
+def _get_file_signature(path):
+    """Returns (abs_path, st_mtime_ns, st_size, st_ino) for an existing file, or None."""
+    abs_path = os.path.abspath(path)
+    try:
+        st = os.stat(abs_path)
+    except OSError:
+        return None
+    return (abs_path, st.st_mtime_ns, st.st_size, st.st_ino)
+
+
+def clear_csv_loader_cache():
+    """Clears all cached daily CSV row indexes and derived loader caches."""
+    _CSV_ROW_INDEX_CACHE.clear()
+    _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
+
+
+def _get_csv_row_index(csv_path, default_day=1):
+    """
+    Returns an in-process CSV row index grouped by integer game_day, keyed on
+    (abs_path, st_mtime_ns, st_size, st_ino). Returns None if csv_path does not exist.
+    Superseded entries for the same abs_path are evicted automatically on change.
+    """
+    abs_path = os.path.abspath(csv_path)
+    file_sig = _get_file_signature(abs_path)
+    if file_sig is None:
+        _CSV_ROW_INDEX_CACHE.pop(abs_path, None)
+        _CLUB_CONNECT_ANSWER_CLUBS_CACHE.pop(abs_path, None)
+        return None
+
+    cache_key = (file_sig, default_day)
+    cached = _CSV_ROW_INDEX_CACHE.get(abs_path)
+    if cached is not None and cached[0] == cache_key:
+        return cached[1]
+
+    grouped = {}
+    row_count = 0
+    first_row = None
+    with open(abs_path, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if first_row is None:
+                first_row = r
+            row_count += 1
+            day = int(r.get("game_day", default_day))
+            grouped.setdefault(day, []).append(r)
+
+    rows_by_day = {day: tuple(day_rows) for day, day_rows in grouped.items()}
+    entry = {
+        "signature": file_sig,
+        "rows_by_day": rows_by_day,
+        "row_count": row_count,
+        "first_row": first_row,
+    }
+    _CSV_ROW_INDEX_CACHE[abs_path] = (cache_key, entry)
+    return entry
+
+
+def _get_club_connect_answer_clubs_json(csv_index):
+    """Returns cached sorted ANSWER_CLUBS JSON string keyed on CSV and all_clubs.json signatures."""
+    csv_sig = csv_index["signature"]
+    clubs_sig = _get_file_signature("all_clubs.json") or (os.path.abspath("all_clubs.json"), None)
+    cache_key = (csv_sig, clubs_sig)
+    csv_abs_path = csv_sig[0]
+    cached = _CLUB_CONNECT_ANSWER_CLUBS_CACHE.get(csv_abs_path)
+    if cached is not None and cached[0] == cache_key:
+        return cached[1]
+
+    answer_clubs = set()
+    for day_rows in csv_index["rows_by_day"].values():
+        for r in day_rows:
+            club_name = r.get("selected_club", "")
+            if club_name:
+                answer_clubs.add(club_name)
+
+    canon_answer_clubs = {}
+    for c in answer_clubs:
+        c_name, c_id = _resolve_catalog_club(c)
+        key = str(c_id) if c_id is not None else c_name.lower()
+        if key not in canon_answer_clubs:
+            canon_answer_clubs[key] = {"club_id": c_id, "name": c_name}
+    sorted_clubs = sorted(canon_answer_clubs.values(), key=lambda x: x["name"].lower())
+    answer_clubs_json = json.dumps(sorted_clubs, ensure_ascii=False)
+    _CLUB_CONNECT_ANSWER_CLUBS_CACHE[csv_abs_path] = (cache_key, answer_clubs_json)
+    return answer_clubs_json
+
+
 def load_top_transfers(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the top_transfers game."""
     game_mode = "nationality" if puzzle_num % 2 == 0 else "club"
@@ -2677,42 +2766,28 @@ def load_top_transfers(puzzle_num):
 
     if game_mode == "club":
         csv_path = "daily_transfer_games.csv"
-        if not os.path.exists(csv_path):
-            print(f"  ERROR: {csv_path} not found.")
-            return None, None
-        with open(csv_path, "r", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if int(r.get("game_day", 1)) == puzzle_num:
-                    if not game_data["name"]:
-                        game_data["name"] = r.get("selected_club", "")
-                    game_data["transfers"].append(
-                        {
-                            "player_name": r.get("player_name", ""),
-                            "from_club_name": r.get("from_club_name", ""),
-                            "to_club_name": r.get("to_club_name", ""),
-                            "transfer_fee": r.get("transfer_fee", "0"),
-                            "transfer_date": r.get("transfer_date", ""),
-                        }
-                    )
+        name_field = "selected_club"
     else:
         csv_path = "daily_nationality_transfer_games.csv"
-        if not os.path.exists(csv_path):
-            print(f"  ERROR: {csv_path} not found.")
-            return None, None
-        with open(csv_path, "r", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if int(r.get("game_day", 1)) == puzzle_num:
-                    if not game_data["name"]:
-                        game_data["name"] = r.get("selected_nationality", "")
-                    game_data["transfers"].append(
-                        {
-                            "player_name": r.get("player_name", ""),
-                            "from_club_name": r.get("from_club_name", ""),
-                            "to_club_name": r.get("to_club_name", ""),
-                            "transfer_fee": r.get("transfer_fee", "0"),
-                            "transfer_date": r.get("transfer_date", ""),
-                        }
-                    )
+        name_field = "selected_nationality"
+
+    index = _get_csv_row_index(csv_path)
+    if index is None:
+        print(f"  ERROR: {csv_path} not found.")
+        return None, None
+
+    for r in index["rows_by_day"].get(puzzle_num, ()):
+        if not game_data["name"]:
+            game_data["name"] = r.get(name_field, "")
+        game_data["transfers"].append(
+            {
+                "player_name": r.get("player_name", ""),
+                "from_club_name": r.get("from_club_name", ""),
+                "to_club_name": r.get("to_club_name", ""),
+                "transfer_fee": r.get("transfer_fee", "0"),
+                "transfer_date": r.get("transfer_date", ""),
+            }
+        )
 
     if not game_data["name"]:
         print(f"  WARNING: No top_transfers data for puzzle #{puzzle_num}")
@@ -2733,22 +2808,20 @@ def load_transfer_destination(puzzle_num):
     }
 
     csv_path = "daily_destination_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  WARNING: {csv_path} not found.")
         return None, None
 
     alias_map = get_club_alias_map(load_aliases_config())
-    day_rows = []
+    day_rows = list(index["rows_by_day"].get(puzzle_num, ()))
 
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                if not game_data["player_name"]:
-                    game_data["player_id"] = normalize_entity_id(r.get("player_id"))
-                    game_data["player_name"] = r.get("player_name", "")
-                    game_data["nationality"] = r.get("country_of_citizenship", "")
-                    game_data["position"] = r.get("position", "")
-                day_rows.append(r)
+    for r in day_rows:
+        if not game_data["player_name"]:
+            game_data["player_id"] = normalize_entity_id(r.get("player_id"))
+            game_data["player_name"] = r.get("player_name", "")
+            game_data["nationality"] = r.get("country_of_citizenship", "")
+            game_data["position"] = r.get("position", "")
 
     if not day_rows or not game_data["player_name"]:
         print(f"  WARNING: No transfer_destination data for puzzle #{puzzle_num}")
@@ -2791,33 +2864,32 @@ def load_top_scorers(puzzle_num):
     game_data = {"name": "", "scorers": []}
 
     csv_path = "daily_scorers_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                if not game_data["name"]:
-                    game_data["name"] = r.get("selected_target", "")
-                raw_pid = (r.get("player_id") or "").strip()
-                if raw_pid:
-                    try:
-                        player_id = int(float(raw_pid))
-                    except (ValueError, TypeError):
-                        player_id = raw_pid
-                else:
-                    player_id = None
-                game_data["scorers"].append(
-                    {
-                        "player_id": player_id,
-                        "player_name": r.get("player_name", ""),
-                        "club_name": r.get("club_name", ""),
-                        "goals": int(float(r.get("goals", "0"))),
-                        "appearances": int(float(r.get("appearances", "0"))),
-                        "nationality": r.get("nationality", ""),
-                    }
-                )
+    for r in index["rows_by_day"].get(puzzle_num, ()):
+        if not game_data["name"]:
+            game_data["name"] = r.get("selected_target", "")
+        raw_pid = (r.get("player_id") or "").strip()
+        if raw_pid:
+            try:
+                player_id = int(float(raw_pid))
+            except (ValueError, TypeError):
+                player_id = raw_pid
+        else:
+            player_id = None
+        game_data["scorers"].append(
+            {
+                "player_id": player_id,
+                "player_name": r.get("player_name", ""),
+                "club_name": r.get("club_name", ""),
+                "goals": int(float(r.get("goals", "0"))),
+                "appearances": int(float(r.get("appearances", "0"))),
+                "nationality": r.get("nationality", ""),
+            }
+        )
 
     if not game_data["name"]:
         print(f"  WARNING: No top_scorers data for puzzle #{puzzle_num}")
@@ -2830,24 +2902,18 @@ def load_top_scorers(puzzle_num):
 def load_club_connect(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the club_connect game."""
     csv_path = "daily_transfer_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    all_rows = []
-    answer_clubs = set()
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            answer_clubs.add(r.get("selected_club", ""))
-            if int(r.get("game_day", 1)) == puzzle_num:
-                all_rows.append(r)
-
-    if not all_rows:
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    if not day_rows:
         print(f"  WARNING: No club_connect data for puzzle #{puzzle_num}")
         return None, None
 
     # Sort ascending by fee → cheapest (most obscure) signing revealed first
-    all_rows.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0))
+    all_rows = sorted(day_rows, key=lambda r: float(r.get("transfer_fee", 0) or 0))
 
     raw_club = all_rows[0].get("selected_club", "")
     canon_club, club_id = _resolve_catalog_club(raw_club)
@@ -2862,15 +2928,8 @@ def load_club_connect(puzzle_num):
     ]
 
     game_data = {"club": canon_club, "club_id": club_id, "players": players}
-    canon_answer_clubs = {}
-    for c in answer_clubs - {""}:
-        c_name, c_id = _resolve_catalog_club(c)
-        key = str(c_id) if c_id is not None else c_name.lower()
-        if key not in canon_answer_clubs:
-            canon_answer_clubs[key] = {"club_id": c_id, "name": c_name}
-    sorted_clubs = sorted(canon_answer_clubs.values(), key=lambda x: x["name"].lower())
     extra = {
-        "ANSWER_CLUBS": json.dumps(sorted_clubs, ensure_ascii=False),
+        "ANSWER_CLUBS": _get_club_connect_answer_clubs_json(index),
     }
     return game_data, extra
 
@@ -2878,21 +2937,17 @@ def load_club_connect(puzzle_num):
 def load_player_chain(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the player_chain game."""
     csv_path = "daily_player_chain_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    rows = []
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                rows.append(r)
-
-    if not rows:
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    if not day_rows:
         print(f"  WARNING: No player_chain data for puzzle #{puzzle_num}")
         return None, None
 
-    rows.sort(key=lambda x: int(x.get("step_number", 1)))
+    rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
 
     game_data = {
@@ -2929,21 +2984,17 @@ def _dedupe_canonical_names(names):
 def load_passport_fc(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the passport_fc game."""
     csv_path = "daily_passport_fc_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    rows = []
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                rows.append(r)
-
-    if not rows:
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    if not day_rows:
         print(f"  WARNING: No passport_fc data for puzzle #{puzzle_num}")
         return None, None
 
-    rows.sort(key=lambda x: int(x.get("step_number", 1)))
+    rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
 
     game_data = {
@@ -2983,21 +3034,17 @@ def load_passport_fc(puzzle_num):
 def load_played_with(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the played_with game."""
     csv_path = "daily_played_with_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    rows = []
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                rows.append(r)
-
-    if not rows:
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    if not day_rows:
         print(f"  WARNING: No played_with data for puzzle #{puzzle_num}")
         return None, None
 
-    rows.sort(key=lambda x: int(x.get("step_number", 1)))
+    rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
 
     game_data = {
@@ -3031,21 +3078,17 @@ def load_played_with(puzzle_num):
 def load_anyone_but(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the anyone_but game."""
     csv_path = "daily_anyone_but_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    rows = []
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                rows.append(r)
-
-    if not rows:
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    if not day_rows:
         print(f"  WARNING: No anyone_but data for puzzle #{puzzle_num}")
         return None, None
 
-    rows.sort(key=lambda x: int(x.get("table_number", 1)))
+    rows = sorted(day_rows, key=lambda x: int(x.get("table_number", 1)))
     first = rows[0]
 
     raw_excl_id = normalize_entity_id(first.get("excluded_player_id"))
@@ -3074,17 +3117,13 @@ def load_anyone_but(puzzle_num):
 def load_this_and_that(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the this_and_that game."""
     csv_path = "daily_this_and_that_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    row = None
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                row = r
-                break
-
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    row = day_rows[0] if day_rows else None
     if not row:
         print(f"  WARNING: No this_and_that data for puzzle #{puzzle_num}")
         return None, None
@@ -3112,21 +3151,20 @@ def load_this_and_that(puzzle_num):
 def load_linem_up(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the linem_up game."""
     csv_path = "daily_linem_up_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    rows = []
-    with open(csv_path, "r", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-
-    if not rows:
+    row_count = index["row_count"]
+    if row_count == 0:
         print(f"  ERROR: {csv_path} is empty.")
         return None, None
 
     # Seamless cycle if puzzle_num exceeds the initial pool
-    target_day = ((puzzle_num - 1) % len(rows)) + 1
-    row = next((r for r in rows if int(r.get("game_day", 1)) == target_day), rows[0])
+    target_day = ((puzzle_num - 1) % row_count) + 1
+    target_rows = index["rows_by_day"].get(target_day)
+    row = target_rows[0] if target_rows else index["first_row"]
 
     home_hidden = json.loads(row.get("home_hidden_players", "[]"))
     away_hidden = json.loads(row.get("away_hidden_players", "[]"))
@@ -3169,17 +3207,13 @@ def load_linem_up(puzzle_num):
 def load_teammates(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the teammates game."""
     csv_path = "daily_teammates_games.csv"
-    if not os.path.exists(csv_path):
+    index = _get_csv_row_index(csv_path, default_day=0)
+    if index is None:
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    row = None
-    with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 0)) == puzzle_num:
-                row = r
-                break
-
+    day_rows = index["rows_by_day"].get(puzzle_num, ())
+    row = day_rows[0] if day_rows else None
     if not row:
         print(f"  WARNING: No teammates data for puzzle #{puzzle_num}")
         return None, None
