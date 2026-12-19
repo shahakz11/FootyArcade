@@ -57,7 +57,14 @@ import {
   initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
-import { submitFeedbackPayload, openFeedback, initFeedbackSystem } from './feedback.js';
+import {
+  submitFeedbackPayload,
+  openFeedback,
+  initFeedbackSystem,
+  initContactForm,
+  initReportBugForm,
+  initSupportForms,
+} from './feedback.js';
 import { initPWAInstall, showIOSInstallSheet, renderPWABanner } from './pwa.js';
 import {
   ONBOARDING_REGISTRY,
@@ -156,6 +163,9 @@ function initFootyUIRuntime(global) {
     openFeedback,
     getActiveGameMetadata,
     submitFeedbackPayload,
+    initContactForm,
+    initReportBugForm,
+    initSupportForms,
     startVarReview,
     getVarState: () => varState,
     trackEvent,
@@ -225,6 +235,7 @@ function initFootyUIRuntime(global) {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
     initFeedbackSystem();
+    initSupportForms();
     initPWAInstall();
     initLanguageSwitcher();
     initDelegatedAnalyticsTracking();

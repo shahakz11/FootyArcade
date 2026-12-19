@@ -333,6 +333,14 @@ console.log('✓ Test 4 Passed: EN & ES About pages E-E-A-T content and structur
 
 // 4b. Dedicated Bilingual Contact Pages Content & ContactPage JSON-LD (EN & ES)
 console.log('\n[4b] Verifying Dedicated Contact Pages (EN & ES)...');
+const feedbackModuleJs = fs.readFileSync(
+  path.join(rootDir, 'src', 'footy-ui', 'js', 'feedback.js'),
+  'utf8'
+);
+assert(
+  feedbackModuleJs.includes("'contact-form'") && feedbackModuleJs.includes('submitFeedbackPayload'),
+  'src/footy-ui/js/feedback.js must wire #contact-form to submitFeedbackPayload'
+);
 for (const [label, html] of [
   ['contact.html', contactHtml],
   ['es/contact.html', esContactHtml],
@@ -343,8 +351,8 @@ for (const [label, html] of [
     `${label} must include BreadcrumbList JSON-LD`
   );
   assert(
-    html.includes('id="contact-form"') && html.includes('submitFeedbackPayload'),
-    `${label} must include inline contact form wired to submitFeedbackPayload`
+    html.includes('id="contact-form"') && html.includes('footy-ui.min.js'),
+    `${label} must include contact form and load footy-ui.min.js`
   );
   assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
   assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);
