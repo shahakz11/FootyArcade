@@ -149,27 +149,37 @@ function makeGeminiOkResponse(payloadObj, extraPadding = '') {
   };
 }
 
-function makeHttpErrorResponse(code, bodyText) {
-  return {
+function makeHttpErrorResponse(code, bodyText, headers = null) {
+  const resp = {
     getResponseCode: () => code,
     getContentText: () => bodyText,
   };
+  if (headers) {
+    resp.getHeaders = () => headers;
+    resp.getAllHeaders = () => headers;
+  }
+  return resp;
 }
 
 function loadGasSandbox({
   sourceFile = 'google-apps-script.js',
   geminiKey = 'test-gemini-key',
+  extraProps = {},
   sheets = {},
   cache = null,
-  fetchAllHandler = null,
+  fetchHandler = null,
   clock = null,
 } = {}) {
   const gasCode = fs.readFileSync(path.join(REPO_ROOT, sourceFile), 'utf8');
   const mockCache = cache || createMockCache();
   const fetchAllCalls = [];
   const fetchCalls = [];
+  const sleepCalls = [];
   const logs = [];
   const propStore = new Map([['GEMINI_API_KEY', geminiKey]]);
+  for (const [k, v] of Object.entries(extraProps)) {
+    propStore.set(k, String(v));
+  }
 
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
@@ -184,6 +194,14 @@ function loadGasSandbox({
     Logger: {
       log: (msg) => {
         logs.push(String(msg));
+      },
+    },
+    Utilities: {
+      sleep: (ms) => {
+        sleepCalls.push(ms);
+        if (clock) {
+          clock.now += ms;
+        }
       },
     },
     CacheService: {
@@ -220,18 +238,18 @@ function loadGasSandbox({
     UrlFetchApp: {
       fetch: (url, opts) => {
         fetchCalls.push({ url, opts });
-        throw new Error('Unexpected sequential UrlFetchApp.fetch call when fetchAll is available');
+        if (fetchHandler) {
+          return fetchHandler(url, opts, fetchCalls.length);
+        }
+        return makeGeminiOkResponse({
+          accepted: false,
+          reason: 'Default rejected verdict.',
+        });
       },
       fetchAll: (requests) => {
         fetchAllCalls.push(requests);
-        if (fetchAllHandler) {
-          return fetchAllHandler(requests, fetchAllCalls.length);
-        }
-        return requests.map(() =>
-          makeGeminiOkResponse({
-            accepted: false,
-            reason: 'Default rejected verdict.',
-          })
+        throw new Error(
+          'Unexpected parallel UrlFetchApp.fetchAll call in sequential VAR waterfall'
         );
       },
     },
@@ -258,7 +276,7 @@ function loadGasSandbox({
     vmDate.now = () => clock.now;
   }
   vm.runInContext(gasCode, sandbox, { filename: sourceFile });
-  return { sandbox, sheets, mockCache, fetchAllCalls, fetchCalls, logs };
+  return { sandbox, sheets, mockCache, fetchAllCalls, fetchCalls, sleepCalls, logs };
 }
 
 function invokeVarCheck(sandbox, payload) {
@@ -272,64 +290,47 @@ function invokeVarCheck(sandbox, payload) {
 
 function runTests() {
   console.log(
-    '=== Testing Tiered UrlFetchApp.fetchAll, Scoped Prompts, Sheets Caching & Telemetry ==='
+    '=== Testing Sequential VAR Waterfall, Retry-After Backoff, Scoped Prompts, Sheets Caching & Telemetry ==='
   );
 
-  // 1. Static verification of fetchAll / VAR_DEADLINE_MS in google-apps-script.js
+  // 1. Static verification of sequential waterfall / VAR_DEADLINE_MS in google-apps-script.js
   {
     const codeJs = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
     assert(
-      codeJs.includes('UrlFetchApp.fetchAll'),
-      'google-apps-script.js must use UrlFetchApp.fetchAll'
+      !codeJs.includes('UrlFetchApp.fetchAll'),
+      'google-apps-script.js must not use parallel UrlFetchApp.fetchAll'
     );
     assert(
       codeJs.includes('var VAR_DEADLINE_MS = 22000;'),
       'google-apps-script.js must define named VAR_DEADLINE_MS constant'
     );
-
-    // Verify handleVarCheck body itself contains zero UrlFetchApp.fetch calls
-    const handleStart = codeJs.indexOf('function handleVarCheck(');
-    const handleEnd = codeJs.indexOf('function ensurePuzzleOverridesHeaders(');
-    const handleBody = codeJs.slice(handleStart, handleEnd);
     assert(
-      !handleBody.includes('UrlFetchApp.fetch('),
-      'handleVarCheck must not call UrlFetchApp.fetch directly'
+      codeJs.includes('VAR_FALLBACK_MODEL'),
+      'google-apps-script.js must support optional VAR_FALLBACK_MODEL Script Property'
     );
-    console.log('  ✓ google-apps-script.js uses UrlFetchApp.fetchAll + VAR_DEADLINE_MS');
+    console.log(
+      '  ✓ google-apps-script.js uses sequential UrlFetchApp.fetch + VAR_DEADLINE_MS (no fetchAll)'
+    );
   }
 
-  // 2. Tier 1 parallel fetchAll: priority selection + zero-wait failover on 429 / 500 / invalid JSON
+  // 2. Sequential waterfall: 1 call on healthy appeal, 0 fetchAll calls, bounded Retry-After sleep on 429/503, immediate fallback on 404/invalid JSON
   {
-    // 2a. Both Tier 1 models succeed -> primary (gemini-2.5-flash) selected in 1 batch
-    const { sandbox, fetchAllCalls, fetchCalls, logs } = loadGasSandbox({
-      fetchAllHandler: (requests) => {
-        assert.strictEqual(
-          requests.length,
-          2,
-          'Tier 1 must dispatch 2 models in one fetchAll batch'
-        );
-        assert(requests[0].url.includes('gemini-2.5-flash:generateContent'));
-        assert(requests[1].url.includes('gemini-2.5-flash-lite:generateContent'));
-        for (const req of requests) {
-          assert.strictEqual(req.headers['x-goog-api-key'], 'test-gemini-key');
-          const body = JSON.parse(req.payload);
-          assert(
-            Array.isArray(body.tools) && body.tools[0].googleSearch,
-            'Must enable googleSearch'
-          );
-        }
-        return [
-          makeGeminiOkResponse({
-            accepted: true,
-            reason: 'Primary verdict',
-            stat: '€80.0M Transfer',
-            fee_amount: 80000000,
-            year: '2022',
-            from_club: 'Monaco',
-            to_club: 'Real Madrid',
-          }),
-          makeGeminiOkResponse({ accepted: false, reason: 'Secondary verdict' }),
-        ];
+    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-2.5-flash and 0 fetchAll calls
+    const { sandbox, fetchAllCalls, fetchCalls, sleepCalls, logs } = loadGasSandbox({
+      fetchHandler: (url, opts) => {
+        assert(url.includes('gemini-2.5-flash:generateContent'));
+        assert.strictEqual(opts.headers['x-goog-api-key'], 'test-gemini-key');
+        const body = JSON.parse(opts.payload);
+        assert(Array.isArray(body.tools) && body.tools[0].googleSearch, 'Must enable googleSearch');
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Primary verdict',
+          stat: '€80.0M Transfer',
+          fee_amount: 80000000,
+          year: '2022',
+          from_club: 'Monaco',
+          to_club: 'Real Madrid',
+        });
       },
     });
 
@@ -345,11 +346,12 @@ function runTests() {
     assert.strictEqual(res.accepted, true);
     assert.strictEqual(res.reason, 'Primary verdict');
     assert.strictEqual(
-      fetchAllCalls.length,
+      fetchCalls.length,
       1,
-      'Primary success must require only 1 fetchAll batch'
+      'Healthy appeal must perform exactly 1 sequential UrlFetchApp.fetch call'
     );
-    assert.strictEqual(fetchCalls.length, 0, 'Must perform 0 sequential UrlFetchApp.fetch calls');
+    assert.strictEqual(fetchAllCalls.length, 0, 'Must perform 0 UrlFetchApp.fetchAll calls');
+    assert.strictEqual(sleepCalls.length, 0, 'Healthy appeal must not sleep');
 
     // Verify exact 15-field HTTP response schema
     const expectedKeys = [
@@ -392,10 +394,76 @@ function runTests() {
     assert.strictEqual(typeof timingLog.sheetsElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.totalElapsedMs, 'number');
 
-    // 2b. Primary returns 429, secondary returns valid JSON -> zero extra round trips!
-    const failoverCases = [
-      { name: 'HTTP 429', primaryRes: makeHttpErrorResponse(429, 'Rate limit exceeded') },
-      { name: 'HTTP 500', primaryRes: makeHttpErrorResponse(500, 'Internal error') },
+    // 2b. HTTP 429 on gemini-2.5-flash with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-2.5-flash-lite once
+    const clock429 = { now: 1000000 };
+    const env429 = loadGasSandbox({
+      clock: clock429,
+      fetchHandler: (url, _opts, callNum) => {
+        clock429.now += 800;
+        if (callNum === 1) {
+          assert(url.includes('gemini-2.5-flash:generateContent'));
+          return makeHttpErrorResponse(429, 'Rate limit exceeded', { 'Retry-After': '2' });
+        }
+        assert(url.includes('gemini-2.5-flash-lite:generateContent'));
+        return makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Recovered via flash-lite after 429',
+          goals: 15,
+          stat: '15 Goals',
+        });
+      },
+    });
+    const res429 = invokeVarCheck(env429.sandbox, {
+      gameId: 'top_scorers',
+      puzzleNum: 7,
+      theme: 'Champions League 2023/24',
+      guess: 'Harry Kane',
+      context: 'Cutoff is 8 goals',
+      visitorId: 'v-429',
+    });
+    assert.strictEqual(res429.accepted, true);
+    assert.strictEqual(res429.isError, false);
+    assert.strictEqual(env429.fetchCalls.length, 2, 'Should call flash then flash-lite once');
+    assert.strictEqual(env429.fetchAllCalls.length, 0);
+    assert.strictEqual(env429.sleepCalls.length, 1, 'HTTP 429 must trigger 1 bounded sleep');
+    assert(
+      env429.sleepCalls[0] >= 2000 && env429.sleepCalls[0] <= 4000,
+      `Expected Retry-After=2 sleep in [2000, 4000]ms, got ${env429.sleepCalls[0]}`
+    );
+
+    // 2c. HTTP 503 with huge Retry-After: 60 -> sleep is capped at VAR_RETRY_MAX_DELAY_MS (4000ms)
+    const clock503 = { now: 1200000 };
+    const env503 = loadGasSandbox({
+      clock: clock503,
+      fetchHandler: (_url, _opts, callNum) => {
+        clock503.now += 500;
+        if (callNum === 1) {
+          return makeHttpErrorResponse(503, 'Service unavailable', { 'retry-after': '60' });
+        }
+        return makeGeminiOkResponse({
+          accepted: false,
+          reason: 'Verified rejection on flash-lite',
+        });
+      },
+    });
+    const res503 = invokeVarCheck(env503.sandbox, {
+      gameId: 'player_chain',
+      puzzleNum: 2,
+      theme: 'Arsenal & Chelsea',
+      guess: 'Test Player',
+      visitorId: 'v-503',
+    });
+    assert.strictEqual(res503.isError, false);
+    assert.strictEqual(env503.fetchCalls.length, 2);
+    assert.strictEqual(env503.sleepCalls.length, 1);
+    assert(
+      env503.sleepCalls[0] <= 4000 && env503.sleepCalls[0] >= 500,
+      `Expected capped sleep <= 4000ms, got ${env503.sleepCalls[0]}`
+    );
+
+    // 2d. HTTP 404 or invalid JSON on gemini-2.5-flash -> immediate fallback with 0 sleep
+    const immediateFailoverCases = [
+      { name: 'HTTP 404', primaryRes: makeHttpErrorResponse(404, 'Model not found') },
       {
         name: 'Invalid JSON',
         primaryRes: {
@@ -407,17 +475,21 @@ function runTests() {
         },
       },
     ];
-    for (const fc of failoverCases) {
+    for (const fc of immediateFailoverCases) {
       const env = loadGasSandbox({
-        fetchAllHandler: () => [
-          fc.primaryRes,
-          makeGeminiOkResponse({
+        fetchHandler: (url, _opts, callNum) => {
+          if (callNum === 1) {
+            assert(url.includes('gemini-2.5-flash:generateContent'));
+            return fc.primaryRes;
+          }
+          assert(url.includes('gemini-2.5-flash-lite:generateContent'));
+          return makeGeminiOkResponse({
             accepted: true,
-            reason: `Recovered via secondary after ${fc.name}`,
+            reason: `Recovered via flash-lite after ${fc.name}`,
             goals: 15,
             stat: '15 Goals',
-          }),
-        ],
+          });
+        },
       });
       const fRes = invokeVarCheck(env.sandbox, {
         gameId: 'top_scorers',
@@ -429,63 +501,122 @@ function runTests() {
       });
       assert.strictEqual(fRes.accepted, true, `Expected secondary recovery on ${fc.name}`);
       assert.strictEqual(fRes.isError, false);
+      assert.strictEqual(env.fetchCalls.length, 2);
+      assert.strictEqual(env.fetchAllCalls.length, 0);
       assert.strictEqual(
-        env.fetchAllCalls.length,
-        1,
-        `Failover on ${fc.name} must require 0 extra fetchAll batches`
+        env.sleepCalls.length,
+        0,
+        `${fc.name} must fall back immediately (0 sleep)`
       );
-      assert.strictEqual(env.fetchCalls.length, 0);
     }
     console.log(
-      '  ✓ Tier 1 fetchAll selects priority verdict and fails over on 429/500/invalid JSON with 0 extra round trips'
+      '  ✓ Sequential waterfall makes 1 call on healthy path, sleeps on 429/503 with Retry-After, and falls back immediately on 404/invalid JSON'
     );
   }
 
-  // 3. Tier 2 bounded fallback & VAR_DEADLINE_MS guard
+  // 3. No duplicate retry tier (max 2 calls by default), optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
   {
-    // 3a. Both Tier 1 models fail under deadline -> Tier 2 runs and recovers in batch #2
-    const clock = { now: 1000000 };
-    const env = loadGasSandbox({
-      clock,
-      fetchAllHandler: (_requests, batchNum) => {
-        clock.now += 4000; // 4s per batch (< 22s deadline)
-        if (batchNum === 1) {
-          return [
-            makeHttpErrorResponse(429, 'Quota exhausted'),
-            makeHttpErrorResponse(500, 'Backend error'),
-          ];
+    // 3a. Both models fail with 429 or invalid JSON -> stops after 2 calls and returns isError: true
+    const bothFailCases = [
+      {
+        name: 'both 429',
+        res1: makeHttpErrorResponse(429, 'Quota 1', { 'Retry-After': '1' }),
+        res2: makeHttpErrorResponse(429, 'Quota 2', { 'Retry-After': '1' }),
+      },
+      {
+        name: 'both invalid JSON',
+        res1: {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({ candidates: [{ content: { parts: [{ text: 'bad json 1' }] } }] }),
+        },
+        res2: {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({ candidates: [{ content: { parts: [{ text: 'bad json 2' }] } }] }),
+        },
+      },
+    ];
+    for (const bf of bothFailCases) {
+      const env = loadGasSandbox({
+        fetchHandler: (_url, _opts, callNum) => (callNum === 1 ? bf.res1 : bf.res2),
+      });
+      const res = invokeVarCheck(env.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 4,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Olivier Giroud',
+        context: 'Must have played for Arsenal & Chelsea',
+        visitorId: 'v-both-fail',
+      });
+      assert.strictEqual(res.isError, true, `${bf.name} must return isError: true`);
+      assert.strictEqual(
+        env.fetchCalls.length,
+        2,
+        `${bf.name} must stop after 2 total calls with no duplicate retry tier`
+      );
+      assert.strictEqual(env.fetchAllCalls.length, 0);
+      assert(env.fetchCalls[0].url.includes('gemini-2.5-flash:generateContent'));
+      assert(env.fetchCalls[1].url.includes('gemini-2.5-flash-lite:generateContent'));
+    }
+
+    // 3b. Optional distinct VAR_FALLBACK_MODEL Script Property adds a 3rd search-grounded model
+    const env3rd = loadGasSandbox({
+      extraProps: { VAR_FALLBACK_MODEL: 'gemini-2.5-pro' },
+      fetchHandler: (url, opts, callNum) => {
+        if (callNum < 3) {
+          return makeHttpErrorResponse(404, 'Not found');
         }
-        return [
-          makeGeminiOkResponse({ accepted: false, reason: 'Verified rejection in Tier 2' }),
-          makeHttpErrorResponse(500, 'Ignored'),
-        ];
+        assert(url.includes('gemini-2.5-pro:generateContent'));
+        const body = JSON.parse(opts.payload);
+        assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 3rd fallback model' });
       },
     });
-    const res = invokeVarCheck(env.sandbox, {
+    const res3rd = invokeVarCheck(env3rd.sandbox, {
       gameId: 'player_chain',
-      puzzleNum: 4,
+      puzzleNum: 6,
       theme: 'Arsenal & Chelsea',
-      guess: 'Olivier Giroud',
-      context: 'Must have played for Arsenal & Chelsea',
-      visitorId: 'v-tier2',
+      guess: 'Third Model Test',
+      visitorId: 'v-3rd',
     });
-    assert.strictEqual(res.isError, false);
-    assert.strictEqual(res.reason, 'Verified rejection in Tier 2');
-    assert.strictEqual(
-      env.fetchAllCalls.length,
-      2,
-      'Should run exactly 2 bounded tiers when Tier 1 fails under deadline'
-    );
-    const t2Log = env.logs.map((l) => JSON.parse(l)).find((o) => o.event === 'var_check_timing');
-    assert.strictEqual(t2Log.tierUsed, 2);
+    assert.strictEqual(res3rd.isError, false);
+    assert.strictEqual(res3rd.reason, 'Rejected by 3rd fallback model');
+    assert.strictEqual(env3rd.fetchCalls.length, 3);
 
-    // 3b. Tier 1 takes >= VAR_DEADLINE_MS (22s) -> Tier 2 is skipped immediately
-    const slowClock = { now: 2000000 };
+    // 3c. Tight budget under VAR_DEADLINE_MS skips sleep; exceeded deadline aborts step 2 completely
+    const tightClock = { now: 2000000 };
+    const tightEnv = loadGasSandbox({
+      clock: tightClock,
+      fetchHandler: (_url, _opts, callNum) => {
+        if (callNum === 1) {
+          tightClock.now += 19500; // only 2500ms left -> insufficient for sleep + next attempt
+          return makeHttpErrorResponse(429, 'Rate limited', { 'Retry-After': '2' });
+        }
+        return makeGeminiOkResponse({ accepted: false, reason: 'Recovered without sleep' });
+      },
+    });
+    const tightRes = invokeVarCheck(tightEnv.sandbox, {
+      gameId: 'player_chain',
+      puzzleNum: 7,
+      theme: 'Arsenal & Chelsea',
+      guess: 'Tight Budget Player',
+      visitorId: 'v-tight',
+    });
+    assert.strictEqual(tightRes.isError, false);
+    assert.strictEqual(tightEnv.fetchCalls.length, 2);
+    assert.strictEqual(
+      tightEnv.sleepCalls.length,
+      0,
+      'Must skip Utilities.sleep when remaining VAR_DEADLINE_MS budget is insufficient'
+    );
+
+    const slowClock = { now: 3000000 };
     const slowEnv = loadGasSandbox({
       clock: slowClock,
-      fetchAllHandler: () => {
+      fetchHandler: () => {
         slowClock.now += 22500; // exceeds 22,000 ms deadline
-        return [makeHttpErrorResponse(500, 'Timeout'), makeHttpErrorResponse(500, 'Timeout')];
+        return makeHttpErrorResponse(500, 'Timeout');
       },
     });
     const slowRes = invokeVarCheck(slowEnv.sandbox, {
@@ -497,12 +628,12 @@ function runTests() {
     });
     assert.strictEqual(slowRes.isError, true);
     assert.strictEqual(
-      slowEnv.fetchAllCalls.length,
+      slowEnv.fetchCalls.length,
       1,
-      'Tier 2 must be skipped once VAR_DEADLINE_MS is reached'
+      'Step 2 must be skipped once VAR_DEADLINE_MS is reached'
     );
     console.log(
-      '  ✓ Tier 2 recovers when Tier 1 fails under VAR_DEADLINE_MS and aborts cleanly at 22s deadline'
+      '  ✓ Stops after 2 distinct calls with no duplicate retry tier, supports optional VAR_FALLBACK_MODEL, and enforces VAR_DEADLINE_MS'
     );
   }
 
@@ -612,18 +743,16 @@ function runTests() {
 
     const { sandbox, mockCache } = loadGasSandbox({
       sheets: { 'VAR Reviews': varSheet, 'Puzzle Overrides': ovSheet },
-      fetchAllHandler: (requests) =>
-        requests.map(() =>
-          makeGeminiOkResponse({
-            accepted: true,
-            reason: 'Verified transfer record.',
-            stat: '€100.0M Transfer',
-            fee_amount: 100000000,
-            year: '2019',
-            from_club: 'Chelsea',
-            to_club: 'Real Madrid',
-          })
-        ),
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Verified transfer record.',
+          stat: '€100.0M Transfer',
+          fee_amount: 100000000,
+          year: '2019',
+          from_club: 'Chelsea',
+          to_club: 'Real Madrid',
+        }),
     });
 
     // Cold accepted appeal #1 warms VAR Reviews headers, Puzzle Overrides headers, and override_keys_v1
@@ -728,8 +857,7 @@ function runTests() {
         'Puzzle Overrides': createTrackedSheet([ovHeaders]),
       },
       cache: createMockCache({ throwOnGet: true, throwOnPut: true, throwOnRemove: true }),
-      fetchAllHandler: (requests) =>
-        requests.map(() => makeGeminiOkResponse({ accepted: true, reason: 'OK' })),
+      fetchHandler: () => makeGeminiOkResponse({ accepted: true, reason: 'OK' }),
     });
     // Direct check of ensureVarReviewsHeaders & ensurePuzzleOverridesHeaders under failing cache
     const fallbackHeaders = failEnv.sandbox.ensureVarReviewsHeaders(failEnv.sheets['VAR Reviews']);
@@ -750,12 +878,10 @@ function runTests() {
     const { sandbox } = loadGasSandbox({
       geminiKey: CANARY_KEY,
       sheets: { 'VAR Reviews': varSheet },
-      fetchAllHandler: (requests) =>
-        requests.map(() =>
-          makeGeminiOkResponse(
-            { accepted: false, reason: 'Rejected' },
-            'X'.repeat(15000) + CANARY_KEY + 'Y'.repeat(5000)
-          )
+      fetchHandler: () =>
+        makeGeminiOkResponse(
+          { accepted: false, reason: 'Rejected' },
+          'X'.repeat(15000) + CANARY_KEY + 'Y'.repeat(5000)
         ),
     });
 
@@ -810,18 +936,16 @@ function runTests() {
   {
     // 7a. top_transfers fee below cutoff
     const tEnv = loadGasSandbox({
-      fetchAllHandler: (requests) =>
-        requests.map(() =>
-          makeGeminiOkResponse({
-            accepted: true,
-            reason: 'Signed for €17.5M.',
-            stat: '€17.5M Transfer',
-            fee_amount: 17500000,
-            year: '2021',
-            from_club: 'Club A',
-            to_club: 'Real Madrid',
-          })
-        ),
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Signed for €17.5M.',
+          stat: '€17.5M Transfer',
+          fee_amount: 17500000,
+          year: '2021',
+          from_club: 'Club A',
+          to_club: 'Real Madrid',
+        }),
     });
     const tRes = invokeVarCheck(tEnv.sandbox, {
       gameId: 'top_transfers',
@@ -840,15 +964,13 @@ function runTests() {
 
     // 7b. top_scorers goals below cutoff
     const sEnv = loadGasSandbox({
-      fetchAllHandler: (requests) =>
-        requests.map(() =>
-          makeGeminiOkResponse({
-            accepted: true,
-            reason: 'Scored 9 goals.',
-            stat: '9 Goals',
-            goals: 9,
-          })
-        ),
+      fetchHandler: () =>
+        makeGeminiOkResponse({
+          accepted: true,
+          reason: 'Scored 9 goals.',
+          stat: '9 Goals',
+          goals: 9,
+        }),
     });
     const sRes = invokeVarCheck(sEnv.sandbox, {
       gameId: 'top_scorers',
@@ -941,48 +1063,25 @@ function runTests() {
     const { sandbox, logs } = loadGasSandbox({
       clock,
       sheets: { 'VAR Reviews': varSheet, 'Puzzle Overrides': ovSheet },
-      fetchAllHandler: (_requests, batchNum) => {
+      fetchHandler: (url) => {
         if (scenario === 'warmup' || scenario === 'warm_primary_ok') {
-          // fetchAll waits for max(primary, secondary)
-          clock.now += Math.max(LATENCY.geminiPrimaryOkMs, LATENCY.geminiSecondaryOkMs);
-          return [
-            makeGeminiOkResponse({
-              accepted: true,
-              reason: 'Verified',
-              stat: '€80M',
-              fee_amount: 80000000,
-            }),
-            makeGeminiOkResponse({
-              accepted: true,
-              reason: 'Verified',
-              stat: '€80M',
-              fee_amount: 80000000,
-            }),
-          ];
+          clock.now += LATENCY.geminiPrimaryOkMs;
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason: 'Verified',
+            stat: '€80M',
+            fee_amount: 80000000,
+          });
         }
         if (scenario === 'primary_429_failover') {
-          // Primary returns 429 in 900ms, secondary returns 200 in 2400ms -> fetchAll finishes in 2400ms
-          clock.now += Math.max(LATENCY.gemini429Ms, LATENCY.geminiSecondaryOkMs);
-          return [
-            makeHttpErrorResponse(429, 'Rate limited'),
-            makeGeminiOkResponse({ accepted: false, reason: 'Verified rejection' }),
-          ];
-        }
-        if (scenario === 'tier1_outage_tier2_recovery') {
-          if (batchNum === 1 || batchNum % 2 === 1) {
-            clock.now += Math.max(LATENCY.gemini429Ms, LATENCY.gemini500Ms);
-            return [
-              makeHttpErrorResponse(429, 'Rate limited'),
-              makeHttpErrorResponse(500, 'Transient 500'),
-            ];
+          if (url.includes('gemini-2.5-flash:')) {
+            clock.now += LATENCY.gemini429Ms;
+            return makeHttpErrorResponse(429, 'Rate limited', { 'Retry-After': '0' });
           }
-          clock.now += Math.max(LATENCY.geminiSecondaryOkMs, LATENCY.geminiPrimaryOkMs);
-          return [
-            makeGeminiOkResponse({ accepted: false, reason: 'Recovered in Tier 2' }),
-            makeGeminiOkResponse({ accepted: false, reason: 'Recovered in Tier 2' }),
-          ];
+          clock.now += LATENCY.geminiSecondaryOkMs;
+          return makeGeminiOkResponse({ accepted: false, reason: 'Verified rejection' });
         }
-        return [];
+        return makeHttpErrorResponse(500, 'Unexpected');
       },
     });
 
@@ -1056,16 +1155,13 @@ function runTests() {
     const b3 = loadGasSandbox({
       clock: bench3Clock,
       sheets: { 'VAR Reviews': bench3VarSheet },
-      fetchAllHandler: (_requests, batchNum) => {
-        if (batchNum === 1) {
-          bench3Clock.now += Math.max(LATENCY.gemini429Ms, LATENCY.gemini500Ms);
-          return [makeHttpErrorResponse(429, '429'), makeHttpErrorResponse(500, '500')];
+      fetchHandler: (_url, _opts, callNum) => {
+        if (callNum === 1) {
+          bench3Clock.now += LATENCY.gemini429Ms;
+          return makeHttpErrorResponse(429, '429', { 'Retry-After': '1' });
         }
-        bench3Clock.now += Math.max(LATENCY.geminiSecondaryOkMs, LATENCY.geminiPrimaryOkMs);
-        return [
-          makeGeminiOkResponse({ accepted: false, reason: 'Tier 2 ok' }),
-          makeHttpErrorResponse(500, '500'),
-        ];
+        bench3Clock.now += LATENCY.geminiSecondaryOkMs;
+        return makeGeminiOkResponse({ accepted: false, reason: 'Fallback ok' });
       },
     });
     // Warm VAR Reviews headers first
@@ -1090,11 +1186,11 @@ function runTests() {
     );
     assert(
       afterFailover.totalElapsedMs < beforeFailoverMs,
-      'Primary 429 failover must be faster than sequential baseline'
+      'Warm primary 429 failover must remain faster than legacy uncached baseline'
     );
     assert(
       afterTier2.totalElapsedMs < legacyMultiFailoverMs,
-      'Tier 2 recovery must finish well under 22s deadline'
+      'Sequential fallback recovery must finish well under 22s deadline'
     );
 
     const promptLenTopScorers = sandbox.buildVarPrompt(
@@ -1118,7 +1214,7 @@ function runTests() {
 
     console.log('\n--- Before vs After VAR Benchmark Summary ---');
     console.log(
-      `  Peak sequential LLM round trips       | 11 sequential -> <= 2 parallel fetchAll tiers`
+      `  Healthy-path upstream Gemini calls    | 2 parallel -> 1 sequential (-50% quota usage)`
     );
     console.log(
       `  Warm accepted appeal (total latency)  | ${beforePrimaryOkMs} ms -> ${afterPrimaryOk.totalElapsedMs} ms (-${Math.round((1 - afterPrimaryOk.totalElapsedMs / beforePrimaryOkMs) * 100)}%)`
@@ -1127,7 +1223,7 @@ function runTests() {
       `  Primary 429 failover (total latency)  | ${beforeFailoverMs} ms -> ${afterFailover.totalElapsedMs} ms (-${Math.round((1 - afterFailover.totalElapsedMs / beforeFailoverMs) * 100)}%)`
     );
     console.log(
-      `  Multi-model failover recovery         | ${legacyMultiFailoverMs} ms (22s cutoff) -> ${afterTier2.totalElapsedMs} ms (Tier ${afterTier2.tierUsed})`
+      `  Fallback recovery                     | ${legacyMultiFailoverMs} ms (22s cutoff) -> ${afterTier2.totalElapsedMs} ms (Attempt ${afterTier2.tierUsed})`
     );
     console.log(`  Warm Sheets read RPCs before append   | 5-6 RPCs -> 0 RPCs (-100%)`);
     console.log(
@@ -1135,7 +1231,9 @@ function runTests() {
     );
   }
 
-  console.log('\n✅ All tiered fetchAll, scoped prompt, Sheets caching & telemetry tests passed!');
+  console.log(
+    '\n✅ All sequential VAR waterfall, backoff, scoped prompt, Sheets caching & telemetry tests passed!'
+  );
 }
 
 runTests();
