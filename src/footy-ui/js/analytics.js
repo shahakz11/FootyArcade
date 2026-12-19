@@ -302,7 +302,14 @@ export function getActiveLocale(params = {}) {
   return 'en';
 }
 
-const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+const GAME_START_TRIGGER_EVENTS = new Set([
+  'guess',
+  'hint',
+  'skip',
+  'give_up',
+  'extra_life',
+  'game_end',
+]);
 
 function isInteractiveControlDisabled(el) {
   if (!el) return true;
