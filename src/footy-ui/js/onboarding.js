@@ -182,7 +182,7 @@ export function resolveOnboardingGameId() {
     typeof document !== 'undefined' &&
       $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
     window.GAME_ID,
-    ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_[dp]\d+)?\.html/i) || [])[1],
+    ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) || [])[1],
   ]) {
     const id = typeof v === 'string' && v.trim();
     if (id && ONBOARDING_REGISTRY[id]) return id;
@@ -290,7 +290,11 @@ export function initHowToPlay() {
   const gameId = resolveOnboardingGameId();
   if (gameId) hydrateHowToPlayModal(htpModal, gameId);
 
-  const closeModal = () => {
+  let openedAt = 0;
+  let openedAuto = false;
+
+  const closeModal = (method = 'close_button') => {
+    const wasVisible = !htpModal.classList.contains('hidden');
     htpModal.classList.add('hidden');
     FootyDialog.close(htpModal);
     if (gameId) {
@@ -298,12 +302,26 @@ export function initHowToPlay() {
         localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
       } catch (_) {}
     }
+    if (wasVisible) {
+      const durationMs = openedAt > 0 ? Math.max(0, Date.now() - openedAt) : 0;
+      const closeParams = {
+        method,
+        is_auto_open: openedAuto,
+        duration_ms: durationMs,
+      };
+      if (gameId) closeParams.gameId = gameId;
+      openedAt = 0;
+      openedAuto = false;
+      trackEvent('how_to_play_close', closeParams);
+    }
   };
   const openModal = (isAuto) => {
+    openedAt = Date.now();
+    openedAuto = Boolean(isAuto);
     htpModal.classList.remove('hidden');
     FootyDialog.open(htpModal, {
       triggerEl: isAuto ? null : htpBtn,
-      onRequestClose: closeModal,
+      onRequestClose: () => closeModal('escape'),
     });
     trackEvent(
       `how_to_play_${isAuto ? 'auto_' : ''}open`,
@@ -312,10 +330,10 @@ export function initHowToPlay() {
   };
 
   htpBtn?.addEventListener('click', () => openModal(false));
-  $id('close-how-to-play-btn')?.addEventListener('click', closeModal);
-  $id('close-how-to-play-btn2')?.addEventListener('click', closeModal);
+  $id('close-how-to-play-btn')?.addEventListener('click', () => closeModal('close_button'));
+  $id('close-how-to-play-btn2')?.addEventListener('click', () => closeModal('cta_button'));
   htpModal.addEventListener('click', (e) => {
-    if (e.target === htpModal) closeModal();
+    if (e.target === htpModal) closeModal('backdrop');
   });
 
   if (shouldAutoOpenHowToPlay(gameId) && window.requestAnimationFrame) {
