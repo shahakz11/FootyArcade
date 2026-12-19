@@ -12,6 +12,7 @@ Uses only the Python 3.10+ standard library.
 from __future__ import annotations
 
 import argparse
+from datetime import date, datetime, timezone
 import json
 import os
 import re
@@ -82,8 +83,13 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
 )
 
 # Default byte-size ceiling for the staged dist/ directory (80 MiB, accounting for
-# rolling _d1..d7.html pages and immutable _p{N}.html puzzle permalinks).
+# rolling _d1..d7.html pages and compact games/puzzles/{gameId}/p{N}.json archives).
 MAX_DIST_BYTES: int = 80 * 1024 * 1024
+
+# Explicitly allowlisted subdirectory inside games/ for published puzzle JSON archives.
+PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
+DEFAULT_LAUNCH_DATE: str = "2026-07-27"
+DEFAULT_CYCLE_DAYS: int = 180
 
 # Extensions that must never appear in the staged hosting bundle.
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(
@@ -129,6 +135,7 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-i18n.js",
         "footy-ui.css",
         "footy-lobby.js",
+        "footy-permalink.js",
     }
 )
 
@@ -268,6 +275,107 @@ def _extract_active_game_paths(games_json_path: Path) -> list[str]:
     return paths
 
 
+def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = None) -> int:
+    """Compute today's live 1-based puzzle number matching fetch_daily.py and registry.js."""
+    launch_str = str(game_entry.get("launchDate") or DEFAULT_LAUNCH_DATE)
+    try:
+        launch_dt = date.fromisoformat(launch_str)
+    except ValueError:
+        launch_dt = date.fromisoformat(DEFAULT_LAUNCH_DATE)
+    ref_date = (
+        today_date
+        if today_date is not None
+        else max(date.today(), datetime.now(timezone.utc).date())
+    )
+    days_diff = (ref_date - launch_dt).days
+    if days_diff < 0:
+        return 0
+    raw_cycle = game_entry.get("cycleDays")
+    try:
+        effective_cycle = (
+            int(raw_cycle) if raw_cycle is not None and int(raw_cycle) > 0 else DEFAULT_CYCLE_DAYS
+        )
+    except (TypeError, ValueError):
+        effective_cycle = DEFAULT_CYCLE_DAYS
+    return (days_diff % effective_cycle) + 1
+
+
+def _verify_puzzle_archive_dir(
+    dist_dir: Path,
+    games_json_path: Path,
+    today_date: date | None = None,
+) -> tuple[list[str], int]:
+    """Verify staged games/puzzles/{gameId}/p{N}.json files contain only published puzzles (1 <= N <= today)."""
+    puzzles_dir = dist_dir / PUZZLES_ARCHIVE_SUBDIR
+    if not puzzles_dir.is_dir():
+        return [], 0
+
+    errors: list[str] = []
+    puzzle_files_checked = 0
+
+    games_by_id: dict[str, dict] = {}
+    if games_json_path.is_file():
+        try:
+            games_data = json.loads(games_json_path.read_text(encoding="utf-8"))
+            if isinstance(games_data, list):
+                for entry in games_data:
+                    if isinstance(entry, dict) and entry.get("id"):
+                        games_by_id[str(entry["id"])] = entry
+        except (ValueError, json.JSONDecodeError) as exc:
+            return [
+                f"Cannot validate {PUZZLES_ARCHIVE_SUBDIR}/ due to invalid games.json: {exc}"
+            ], 0
+
+    for entry in sorted(puzzles_dir.iterdir(), key=lambda p: p.name):
+        if _is_hidden_or_metadata(entry.name):
+            continue
+        if not entry.is_dir():
+            errors.append(
+                f"Unexpected file directly in dist/{PUZZLES_ARCHIVE_SUBDIR}/: {entry.name}"
+            )
+            continue
+        game_id = entry.name
+        game_cfg = games_by_id.get(game_id)
+        if game_cfg is None:
+            errors.append(f"Unknown game directory in dist/{PUZZLES_ARCHIVE_SUBDIR}/: {game_id}/")
+            continue
+
+        today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
+        for pfile in sorted(entry.iterdir(), key=lambda p: p.name):
+            if _is_hidden_or_metadata(pfile.name):
+                continue
+            rel = pfile.relative_to(dist_dir).as_posix()
+            match = re.fullmatch(r"p(\d+)\.json", pfile.name)
+            if not match:
+                errors.append(f"Unexpected file in dist/{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/: {rel}")
+                continue
+            puzzle_num = int(match.group(1))
+            puzzle_files_checked += 1
+            if puzzle_num < 1:
+                errors.append(f"Invalid puzzle number (<1) in staged archive: {rel}")
+                continue
+            if puzzle_num > today_puzzle_num:
+                errors.append(
+                    f"Future/unpublished puzzle JSON staged in dist/: {rel} "
+                    f"(puzzle #{puzzle_num} > live today puzzle #{today_puzzle_num} for {game_id})"
+                )
+                continue
+            try:
+                payload = json.loads(pfile.read_text(encoding="utf-8"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"Invalid JSON in staged puzzle archive {rel}: {exc}")
+                continue
+            if not isinstance(payload, dict) or "data" not in payload:
+                errors.append(f"Malformed puzzle payload (missing 'data') in {rel}")
+                continue
+            if payload.get("puzzleNum") is not None and int(payload["puzzleNum"]) != puzzle_num:
+                errors.append(
+                    f"Mismatched puzzleNum in {rel}: payload has {payload.get('puzzleNum')}, filename has {puzzle_num}"
+                )
+
+    return errors, puzzle_files_checked
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -276,6 +384,7 @@ def verify_staged_dist(
     allowed_asset_subdirs: Iterable[str] = ALLOWED_ASSET_SUBDIRS,
     allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
     max_dist_bytes: int | None = MAX_DIST_BYTES,
+    today_date: date | None = None,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -398,12 +507,19 @@ def verify_staged_dist(
         except (ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Invalid games.json in dist/: {exc}")
 
+    # 8. Verify games/puzzles/ archive contains only published puzzles (1 <= N <= today).
+    puzzle_archive_errors, puzzle_archive_files = _verify_puzzle_archive_dir(
+        dist_dir, games_json_path, today_date=today_date
+    )
+    errors.extend(puzzle_archive_errors)
+
     return errors, {
         "files": total_files,
         "bytes": total_bytes,
         "sitemap_routes": sitemap_routes,
         "sw_assets": sw_assets,
         "active_games": active_games,
+        "puzzle_archive_files": puzzle_archive_files,
     }
 
 

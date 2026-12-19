@@ -254,33 +254,13 @@
       }
 
       // Initialize header navigation
-      let currentOffset = 0;
-      const match = window.location.pathname.match(/_d(\d+)\.html$/);
-      if (match) {
-        currentOffset = parseInt(match[1], 10);
-      }
-
-      const backBtn = document.getElementById('nav-back-btn');
-      const frontBtn = document.getElementById('nav-front-btn');
-
-      if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-        backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-        backBtn.classList.remove('hidden');
-        backBtn.style.display = '';
-      } else {
-        backBtn.classList.add('hidden');
-        backBtn.style.display = 'none';
-        backBtn.removeAttribute('href');
-      }
-
-      if (currentOffset > 1) {
-        frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-      } else if (currentOffset === 1) {
-        frontBtn.href = `${GAME_ID}.html`;
-      } else {
-        frontBtn.classList.add('opacity-30', 'pointer-events-none');
-        frontBtn.removeAttribute('href');
-      }
+      FootyUI.initDayNavigation({
+        gameId: GAME_ID,
+        puzzleNum,
+        dayOffset: config.dayOffset,
+        maxBackDays,
+        isBackInTime,
+      });
     }
 
     function renderTable() {
@@ -896,8 +876,8 @@
       if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
     }
 
-    // ── Init on DOMContentLoaded ──────────────────────────────
-    document.addEventListener('DOMContentLoaded', () => {
+    // ── Init on DOMContentLoaded (or immediately if DOM is already ready) ──
+    const onDomReady = () => {
       initialListLength = getItems().length;
 
       // Load session-modified puzzle from prior VAR overrules if present
@@ -1071,7 +1051,12 @@
       document.getElementById('add-life-btn').addEventListener('click', () => {
         if (!gameOver) livesCtrl.add();
       });
-    });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', onDomReady);
+    } else {
+      onDomReady();
+    }
 
     const instance = {
       getState: () => ({

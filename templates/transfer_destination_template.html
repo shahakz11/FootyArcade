@@ -515,6 +515,7 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.min.js?v=15"></script>
     <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
 <!-- Micro-interaction Script -->
 <script>
@@ -524,9 +525,17 @@
     const INITIAL_LIVES = 5;
 
     // ── Injected data (replaced by fetch_daily.py) ─────────────
-    const activeGameData = typeof DAILY_DESTINATION_GAME !== 'undefined'
-        ? DAILY_DESTINATION_GAME
-        : { player_name: "Cristiano Ronaldo", nationality: "Portugal", position: "Attack", transfers: [] };
+    FootyUI.bootGamePermalink({
+        gameId: GAME_ID,
+        embeddedData: typeof DAILY_DESTINATION_GAME !== 'undefined'
+            ? DAILY_DESTINATION_GAME
+            : { player_name: "Cristiano Ronaldo", nationality: "Portugal", position: "Attack", transfers: [] },
+        embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
+        embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+        embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+        maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+    }, ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
     const rawClubs      = typeof ALL_CLUBS !== 'undefined' ? ALL_CLUBS : [];
     const allClubs      = rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }));
     // Ensure all clubs from the active puzzle are guaranteed to be in allClubs (deduplicated by club_id / isClubMatch)
@@ -547,9 +556,7 @@
             ensurePuzzleClub(tr.to_club_name, tr.to_club_id);
         });
     }
-    const puzzleNum     = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
-    const puzzleId      = typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : (typeof activeGameData !== 'undefined' && activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
-    const isBackInTime  = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
+    const puzzleId      = _bootPuzzleId !== undefined ? _bootPuzzleId : (typeof activeGameData !== 'undefined' && activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
     const maxBackDays   = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const gameNote      = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
@@ -566,7 +573,7 @@
     let livesCtrl, dropdown, modal;
 
     // ── Init ───────────────────────────────────────────────────
-    document.addEventListener('DOMContentLoaded', () => {
+    (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
         livesCtrl = new FootyUI.FootyLives({
             counterId: 'lives-counter',
             heartId:   'fa-heart-icon',
@@ -800,33 +807,13 @@
         }
 
         // Initialize header navigation
-        let currentOffset = 0;
-        const match = window.location.pathname.match(/_d(\d+)\.html$/);
-        if (match) {
-            currentOffset = parseInt(match[1], 10);
-        }
-
-        const backBtn = document.getElementById('nav-back-btn');
-        const frontBtn = document.getElementById('nav-front-btn');
-
-        if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-            backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-            backBtn.classList.remove('hidden');
-            backBtn.style.display = '';
-        } else {
-            backBtn.classList.add('hidden');
-            backBtn.style.display = 'none';
-            backBtn.removeAttribute('href');
-        }
-
-        if (currentOffset > 1) {
-            frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-        } else if (currentOffset === 1) {
-            frontBtn.href = `${GAME_ID}.html`;
-        } else {
-            frontBtn.classList.add('opacity-30', 'pointer-events-none');
-            frontBtn.removeAttribute('href');
-        }
+        FootyUI.initDayNavigation({
+            gameId: GAME_ID,
+            puzzleNum,
+            dayOffset,
+            maxBackDays,
+            isBackInTime,
+        });
     }
 
     function renderTimeline() {
@@ -1149,6 +1136,7 @@
 
         if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
     }
+    });
 </script>
 </body>
 </html>
