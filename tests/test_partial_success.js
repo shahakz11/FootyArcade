@@ -337,15 +337,31 @@ const top10Templates = new Set([
 
 templates.forEach((tplPath) => {
   const fullPath = path.join(__dirname, '..', tplPath);
-  const content = fs.readFileSync(fullPath, 'utf8');
-  assert(content.includes('isPartial'), `${tplPath} must contain isPartial logic`);
+  const htmlContent = fs.readFileSync(fullPath, 'utf8');
+  const gameId = path.basename(tplPath).replace('_template.html', '');
+  const engineContent = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'engines', `${gameId}.js`),
+    'utf8'
+  );
+  assert(
+    htmlContent.includes(`engines/${gameId}.min.js?v=`),
+    `${tplPath} must load versioned engines/${gameId}.min.js`
+  );
+  assert(
+    engineContent.includes('isPartial'),
+    `src/engines/${gameId}.js must contain isPartial logic`
+  );
   if (top10Templates.has(tplPath)) {
     assert(
-      content.includes('footy-top10-engine.min.js') && content.includes('FootyTop10.init('),
-      `${tplPath} must load footy-top10-engine.min.js and call FootyTop10.init()`
+      htmlContent.includes('footy-top10-engine.min.js') &&
+        engineContent.includes('FootyTop10.init('),
+      `${tplPath} must load footy-top10-engine.min.js and its engine must call FootyTop10.init()`
     );
   } else {
-    assert(content.includes('outcome'), `${tplPath} must handle outcome property`);
+    assert(
+      engineContent.includes('outcome'),
+      `src/engines/${gameId}.js must handle outcome property`
+    );
   }
   console.log(`  ✓ Verified ${tplPath}`);
 });
@@ -353,7 +369,7 @@ templates.forEach((tplPath) => {
 // Test 5: Teammates outcome contract (won === (outcome === 'win') across all scores 0..10)
 console.log('\n[Test 5] Teammates won/outcome contract across scores 0..10');
 const teammatesTpl = fs.readFileSync(
-  path.join(__dirname, '..', 'templates', 'teammates_template.html'),
+  path.join(__dirname, '..', 'src', 'engines', 'teammates.js'),
   'utf8'
 );
 assert(

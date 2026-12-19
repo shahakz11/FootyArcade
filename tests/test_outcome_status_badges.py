@@ -161,6 +161,23 @@ class TestOutcomeStatusBadges(unittest.TestCase):
 
         top10_modes = {"top_transfers", "top_scorers"}
         for gid in FOUR_GAMES:
+            with open(
+                os.path.join(ROOT_DIR, "src", "engines", f"{gid}.js"), "r", encoding="utf-8"
+            ) as fh:
+                engine = fh.read()
+            if gid in top10_modes:
+                self.assertIn(
+                    "FootyTop10.init(",
+                    engine,
+                    f"src/engines/{gid}.js missing FootyTop10.init call",
+                )
+            else:
+                self.assertIn(
+                    "FootyUI.renderOutcomeBadge",
+                    engine,
+                    f"src/engines/{gid}.js missing FootyUI.renderOutcomeBadge",
+                )
+
             paths = [
                 os.path.join(ROOT_DIR, "templates", f"{gid}_template.html"),
                 os.path.join(ROOT_DIR, "games", f"{gid}.html"),
@@ -170,22 +187,16 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                 with open(fpath, "r", encoding="utf-8") as fh:
                     html = fh.read()
 
+                self.assertIn(
+                    f"engines/{gid}.min.js?v=",
+                    html,
+                    f"{fpath} missing versioned engines/{gid}.min.js include",
+                )
                 if gid in top10_modes:
                     self.assertIn(
                         "footy-top10-engine.min.js",
                         html,
                         f"{fpath} missing footy-top10-engine.min.js include",
-                    )
-                    self.assertIn(
-                        "FootyTop10.init(",
-                        html,
-                        f"{fpath} missing FootyTop10.init call",
-                    )
-                else:
-                    self.assertIn(
-                        "FootyUI.renderOutcomeBadge",
-                        html,
-                        f"{fpath} missing FootyUI.renderOutcomeBadge",
                     )
                 css_m = re.search(r"footy-ui\.min\.css\?v=(\d+)", html)
                 js_m = re.search(r"footy-ui\.min\.js\?v=(\d+)", html)

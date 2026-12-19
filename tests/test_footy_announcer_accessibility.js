@@ -600,21 +600,33 @@ test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic=
     const enPath = path.join(ROOT_DIR, 'games', `${g.id}.html`);
     const esPath = path.join(ROOT_DIR, 'es', 'games', `${g.id}.html`);
 
+    const engineCode = fs.readFileSync(path.join(ROOT_DIR, 'src', 'engines', `${g.id}.js`), 'utf8');
+    if (top10Games.has(g.id)) {
+      assert.ok(
+        engineCode.includes('FootyTop10.init('),
+        `src/engines/${g.id}.js must call FootyTop10.init(`
+      );
+    } else if (g.id !== 'this_and_that') {
+      assert.ok(
+        engineCode.includes('FootyUI.announce('),
+        `src/engines/${g.id}.js must route validation error through FootyUI.announce`
+      );
+    }
+
     for (const p of [tplPath, enPath, esPath]) {
       const html = fs.readFileSync(p, 'utf8');
       assert.ok(
         alertRe.test(html),
         `${p} must have role="alert" aria-atomic="true" on #error-message`
       );
+      assert.ok(
+        html.includes(`engines/${g.id}.min.js?v=`),
+        `${p} must load versioned engines/${g.id}.min.js`
+      );
       if (top10Games.has(g.id)) {
         assert.ok(
-          html.includes('footy-top10-engine.min.js') && html.includes('FootyTop10.init('),
-          `${p} must load and initialize games/footy-top10-engine.min.js`
-        );
-      } else if (g.id !== 'this_and_that') {
-        assert.ok(
-          html.includes('FootyUI.announce('),
-          `${p} must route validation error through FootyUI.announce`
+          html.includes('footy-top10-engine.min.js'),
+          `${p} must load games/footy-top10-engine.min.js`
         );
       }
     }
@@ -787,37 +799,49 @@ test('All 7 affected templates and compiled EN/ES pages use announceHint/announc
     const tplPath = path.join(ROOT_DIR, 'templates', `${entry.id}_template.html`);
     const enPath = path.join(ROOT_DIR, 'games', `${entry.id}.html`);
     const esPath = path.join(ROOT_DIR, 'es', 'games', `${entry.id}.html`);
+    const engineCode = fs.readFileSync(
+      path.join(ROOT_DIR, 'src', 'engines', `${entry.id}.js`),
+      'utf8'
+    );
+
+    if (top10Games.has(entry.id)) {
+      assert.ok(
+        engineCode.includes('FootyTop10.init('),
+        `src/engines/${entry.id}.js must call FootyTop10.init(`
+      );
+    } else {
+      for (const fnCall of entry.calls) {
+        assert.ok(engineCode.includes(fnCall), `src/engines/${entry.id}.js must call ${fnCall}`);
+      }
+    }
+    assert.strictEqual(
+      unsilencedHintToastRe.test(engineCode),
+      false,
+      `src/engines/${entry.id}.js must not pass bare toast_hint_revealed to an un-silenced FootyUI.toast call`
+    );
+    assert.strictEqual(
+      unsilencedInlineHintToastRe.test(engineCode),
+      false,
+      `src/engines/${entry.id}.js must not pass bare hint revealed message to an un-silenced FootyUI.toast call`
+    );
 
     for (const p of [tplPath, enPath, esPath]) {
       const html = fs.readFileSync(p, 'utf8');
+      assert.ok(
+        html.includes(`engines/${entry.id}.min.js?v=`),
+        `${p} must load versioned engines/${entry.id}.min.js`
+      );
       if (top10Games.has(entry.id)) {
         assert.ok(
-          html.includes('footy-top10-engine.min.js') && html.includes('FootyTop10.init('),
-          `${p} must load and initialize games/footy-top10-engine.min.js`
+          html.includes('footy-top10-engine.min.js'),
+          `${p} must load games/footy-top10-engine.min.js`
         );
-      } else {
-        for (const fnCall of entry.calls) {
-          assert.ok(html.includes(fnCall), `${p} must call ${fnCall}`);
-        }
       }
-      assert.strictEqual(
-        unsilencedHintToastRe.test(html),
-        false,
-        `${p} must not pass bare toast_hint_revealed to an un-silenced FootyUI.toast call`
-      );
-      assert.strictEqual(
-        unsilencedInlineHintToastRe.test(html),
-        false,
-        `${p} must not pass bare hint revealed message to an un-silenced FootyUI.toast call`
-      );
     }
   }
 
   // Verify this_and_that calls FootyUI.announceReveal before livesCtrl.lose()
-  const tatTpl = fs.readFileSync(
-    path.join(ROOT_DIR, 'templates', 'this_and_that_template.html'),
-    'utf8'
-  );
+  const tatTpl = fs.readFileSync(path.join(ROOT_DIR, 'src', 'engines', 'this_and_that.js'), 'utf8');
   const revealIdx = tatTpl.indexOf('FootyUI.announceReveal(name');
   const loseIdx = tatTpl.indexOf('livesCtrl.lose()', revealIdx);
   assert.ok(

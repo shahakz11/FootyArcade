@@ -227,6 +227,27 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
             )
 
     def test_linem_up_slot_hint_pill_and_formatter_wiring(self):
+        engine = read_file("src/engines/linem_up.js")
+        self.assertIn(
+            "slot-hint-btn w-full rounded-full",
+            engine,
+            "src/engines/linem_up.js missing full-width pill .slot-hint-btn",
+        )
+        self.assertIn(
+            "FootyUI.formatCompetition",
+            engine,
+            "src/engines/linem_up.js missing FootyUI.formatCompetition call",
+        )
+        self.assertIn(
+            "FootyUI.formatMatchDate",
+            engine,
+            "src/engines/linem_up.js missing FootyUI.formatMatchDate call",
+        )
+        self.assertIn(
+            "isEs ? 'PISTA' : 'HINT'",
+            engine,
+            "src/engines/linem_up.js missing bilingual HINT/PISTA label",
+        )
         for rel in (
             "templates/linem_up_template.html",
             "games/linem_up.html",
@@ -234,18 +255,9 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
         ):
             html = read_file(rel)
             self.assertIn(
-                "slot-hint-btn w-full rounded-full",
+                "engines/linem_up.min.js?v=",
                 html,
-                f"{rel} missing full-width pill .slot-hint-btn",
-            )
-            self.assertIn(
-                "FootyUI.formatCompetition", html, f"{rel} missing FootyUI.formatCompetition call"
-            )
-            self.assertIn(
-                "FootyUI.formatMatchDate", html, f"{rel} missing FootyUI.formatMatchDate call"
-            )
-            self.assertIn(
-                "isEs ? 'PISTA' : 'HINT'", html, f"{rel} missing bilingual HINT/PISTA label"
+                f"{rel} missing versioned engines/linem_up.min.js",
             )
 
     def test_format_competition_and_match_date_behavior_in_node(self):

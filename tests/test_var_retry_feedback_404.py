@@ -122,6 +122,13 @@ class TestVarRetryFeedback404(unittest.TestCase):
         ]
         for tmpl in var_templates:
             content = self._read(tmpl)
+            gid = os.path.basename(tmpl).replace("_template.html", "")
+            engine = self._read(f"src/engines/{gid}.js")
+            self.assertIn(
+                f"engines/{gid}.min.js?v=",
+                content,
+                f"Expected versioned engines/{gid}.min.js include in {tmpl}",
+            )
             if tmpl in top10_templates:
                 self.assertIn(
                     "footy-top10-engine.min.js",
@@ -130,14 +137,14 @@ class TestVarRetryFeedback404(unittest.TestCase):
                 )
                 self.assertIn(
                     "FootyTop10.init(",
-                    content,
-                    f"Expected FootyTop10.init call in {tmpl}",
+                    engine,
+                    f"Expected FootyTop10.init call in src/engines/{gid}.js",
                 )
             else:
                 self.assertIn(
                     "FootyUI.syncPuzzleOverrides(",
-                    content,
-                    f"Expected FootyUI.syncPuzzleOverrides call in {tmpl}",
+                    engine,
+                    f"Expected FootyUI.syncPuzzleOverrides call in src/engines/{gid}.js",
                 )
 
 

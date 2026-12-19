@@ -174,9 +174,9 @@ class TestVarMechanism(unittest.TestCase):
         self.assertNotIn("transfer TO or FROM that club", content)
 
     def test_top_transfers_template_directional_var_context(self):
-        """Verify templates/top_transfers_template.html builds directional VAR context and sets buying club in Club Mode."""
-        template_path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
+        """Verify src/engines/top_transfers.js builds directional VAR context and sets buying club in Club Mode."""
+        engine_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
+        with open(engine_path, "r", encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("Top record signings / incoming transfers TO", content)
@@ -196,19 +196,19 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("actualGoals < cutoffGoals", content)
 
     def test_templates_enforce_cutoff_in_handle_var_approved(self):
-        """Verify templates reject below-cutoff approvals in handleVarApproved."""
-        transfers_path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
+        """Verify top_transfers and top_scorers engines reject below-cutoff approvals in handleVarApproved."""
+        transfers_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
         with open(transfers_path, "r", encoding="utf-8") as f:
             t_content = f.read()
         self.assertIn("feeNum > 0 && feeNum < minCutoff", t_content)
 
-        scorers_path = os.path.join(REPO_ROOT, "templates", "top_scorers_template.html")
+        scorers_path = os.path.join(REPO_ROOT, "src", "engines", "top_scorers.js")
         with open(scorers_path, "r", encoding="utf-8") as f:
             s_content = f.read()
         self.assertIn("goalsNum > 0 && goalsNum < minGoals", s_content)
 
     def test_top_transfers_dynamic_var_length_and_cutoff_label(self):
-        """Verify top_transfers template, compiled EN/ES pages, and shared engine use dynamic puzzle length for VAR state, trimming, and cutoff label."""
+        """Verify top_transfers engine, template, compiled EN/ES pages, and shared engine use dynamic puzzle length for VAR state, trimming, and cutoff label."""
         engine_path = os.path.join(REPO_ROOT, "games", "footy-top10-engine.js")
         with open(engine_path, "r", encoding="utf-8") as f:
             engine_content = f.read()
@@ -227,6 +227,35 @@ class TestVarMechanism(unittest.TestCase):
             "items.length > maxListLength",
             engine_content,
             "Missing dynamic VAR trim check in footy-top10-engine.js",
+        )
+
+        tt_engine_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
+        with open(tt_engine_path, "r", encoding="utf-8") as f:
+            tt_engine_content = f.read()
+        self.assertNotIn(
+            "parsed.length === 10",
+            tt_engine_content,
+            "Hardcoded parsed.length === 10 found in top_transfers.js",
+        )
+        self.assertNotIn(
+            "10th-place cutoff fee is",
+            tt_engine_content,
+            "Hardcoded 10th-place cutoff label found in top_transfers.js",
+        )
+        self.assertNotIn(
+            "activeGameData.transfers.length > 10",
+            tt_engine_content,
+            "Hardcoded > 10 trim check found in top_transfers.js",
+        )
+        self.assertIn(
+            "FootyTop10.init(",
+            tt_engine_content,
+            "Missing FootyTop10.init call in top_transfers.js",
+        )
+        self.assertIn(
+            "${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}",
+            tt_engine_content,
+            "Missing dynamic cutoff rank label in top_transfers.js",
         )
 
         paths = [os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")]
@@ -256,14 +285,9 @@ class TestVarMechanism(unittest.TestCase):
                 f"Missing footy-top10-engine.min.js include in {fpath}",
             )
             self.assertIn(
-                "FootyTop10.init(",
+                "engines/top_transfers.min.js?v=",
                 content,
-                f"Missing FootyTop10.init call in {fpath}",
-            )
-            self.assertIn(
-                "${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}",
-                content,
-                f"Missing dynamic cutoff rank label in {fpath}",
+                f"Missing versioned engines/top_transfers.min.js include in {fpath}",
             )
 
 

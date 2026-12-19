@@ -60,7 +60,7 @@
         ]
       },
       {
-        "source": "/games/*.@(css|js)",
+        "source": "/games/**/*.@(css|js)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -224,22 +224,6 @@
     ],
     "rewrites": [
       {
-        "source": "/report-bug",
-        "destination": "/report-bug.html"
-      },
-      {
-        "source": "/contact",
-        "destination": "/contact.html"
-      },
-      {
-        "source": "/es/report-bug",
-        "destination": "/es/report-bug.html"
-      },
-      {
-        "source": "/es/contact",
-        "destination": "/es/contact.html"
-      },
-      {
         "source": "/games/top_transfers_p*.html",
         "destination": "/games/top_transfers.html"
       },
@@ -337,6 +321,26 @@
       {
         "source": "/es/index.html",
         "destination": "/es/",
+        "type": 301
+      },
+      {
+        "source": "/report-bug",
+        "destination": "/report-bug.html",
+        "type": 301
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact.html",
+        "type": 301
+      },
+      {
+        "source": "/es/report-bug",
+        "destination": "/es/report-bug.html",
+        "type": 301
+      },
+      {
+        "source": "/es/contact",
+        "destination": "/es/contact.html",
         "type": 301
       },
       {

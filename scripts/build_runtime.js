@@ -37,6 +37,20 @@ const FOOTY_UI_JS_MODULES = [
   'index.js',
 ];
 
+const ENGINE_GAMES = [
+  'anyone_but',
+  'club_connect',
+  'linem_up',
+  'passport_fc',
+  'played_with',
+  'player_chain',
+  'teammates',
+  'this_and_that',
+  'top_scorers',
+  'top_transfers',
+  'transfer_destination',
+];
+
 const STANDALONE_TARGETS = [
   {
     src: 'games/footy-i18n.js',
@@ -48,6 +62,11 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  ...ENGINE_GAMES.map((game) => ({
+    src: `src/engines/${game}.js`,
+    out: `games/engines/${game}.min.js`,
+    js: true,
+  })),
 ];
 
 function compactHtmlTemplateWhitespace(code) {
@@ -221,6 +240,7 @@ async function main() {
         `  [check] ${item.relOut}  ${kb}kb${existing === item.content ? '  OK' : '  STALE'}`
       );
     } else {
+      fs.mkdirSync(path.dirname(item.absOut), { recursive: true });
       fs.writeFileSync(item.absOut, item.content, 'utf8');
       console.log(`  ${item.relOut}  ${kb}kb`);
     }

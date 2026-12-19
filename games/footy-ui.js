@@ -5064,6 +5064,14 @@
     'extra_life',
     'game_end',
   ]);
+  const NAVIGATION_EVENTS = new Set([
+    'lobby_game_click',
+    'next_game_cta_click',
+    'all_done_hub_cta_click',
+    'archive_replay_click',
+    'game_suggestion_click',
+    'language_switch_click',
+  ]);
   const PRE_CONSENT_QUEUE_MAX = 20;
   const preConsentQueue = [];
 
@@ -5239,6 +5247,10 @@
       if (params[k] !== undefined) payload[k] = params[k];
     }
 
+    const useBeacon = Boolean(
+      NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive
+    );
+
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
@@ -5271,9 +5283,25 @@
         for (const k of EXTRA_EVENT_KEYS) {
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
         }
+        if (useBeacon) gtagParams.transport_type = 'beacon';
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
+      }
+    }
+
+    const serializedPayload = JSON.stringify(payload);
+    if (
+      useBeacon &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function'
+    ) {
+      try {
+        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) {
+          return;
+        }
+      } catch (beaconErr) {
+        // Fall back to keepalive fetch
       }
     }
 
@@ -5282,9 +5310,9 @@
       mode: 'no-cors',
       keepalive: true,
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'text/plain;charset=UTF-8',
       },
-      body: JSON.stringify(payload),
+      body: serializedPayload,
     }).catch((err) => {
       console.error('Track:', err);
     });
