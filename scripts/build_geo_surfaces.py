@@ -1453,11 +1453,6 @@ def _render_hub_and_guide_footer_lines(lang="en"):
     return lines
 
 
-def render_hub_and_guide_footer_links(lang="en", indent="        "):
-    """Renders the localized league hub, guide, trivia, and answers .fa-footer-links row."""
-    return _indent_block("\n".join(_render_hub_and_guide_footer_lines(lang=lang)), indent)
-
-
 def render_homepage_footer_links(games, lang="en", indent="        "):
     live_games = get_live_games(games)
     is_es = lang == "es"
