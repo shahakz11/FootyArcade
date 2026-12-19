@@ -313,28 +313,47 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
+        const expectedPuzzleId = String(puzzleId || '').trim();
         FootyUI.syncPuzzleOverrides('passport_fc', puzzleId, (overrides) => {
           if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
+            if (
+              ov.puzzleId &&
+              expectedPuzzleId &&
+              String(ov.puzzleId).trim() !== expectedPuzzleId
+            ) {
+              return;
+            }
 
-            const hintText = `${ov.reason || ''} ${ov.stat || ''}`.toLowerCase();
-            const stepMatch = hintText.match(/step\s*(\d+)/i);
-            const targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
+            const explicitStepNum = parseInt(ov.step_number, 10) || 0;
+            let matchedSteps = [];
 
-            let matchedSteps = activeGameData.steps.filter(
-              (s) => s.nationality && hintText.includes(String(s.nationality).toLowerCase())
-            );
-            if (matchedSteps.length === 0 && targetStepNum > 0) {
+            if (explicitStepNum > 0) {
               const byNum =
-                activeGameData.steps.find((s) => Number(s.step_number) === targetStepNum) ||
-                activeGameData.steps[targetStepNum - 1];
+                activeGameData.steps.find((s) => Number(s.step_number) === explicitStepNum) ||
+                activeGameData.steps[explicitStepNum - 1];
               if (byNum) matchedSteps = [byNum];
+            } else {
+              const hintText = `${ov.reason || ''} ${ov.stat || ''}`.toLowerCase();
+              const stepMatch = hintText.match(/step\s*(\d+)/i);
+              const targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
+              if (targetStepNum > 0) {
+                const byNum =
+                  activeGameData.steps.find((s) => Number(s.step_number) === targetStepNum) ||
+                  activeGameData.steps[targetStepNum - 1];
+                if (byNum) matchedSteps = [byNum];
+              } else if (ov.nationality) {
+                const ovNat = String(ov.nationality).trim().toLowerCase();
+                matchedSteps = activeGameData.steps.filter(
+                  (s) => s.nationality && String(s.nationality).trim().toLowerCase() === ovNat
+                );
+              }
             }
-            if (matchedSteps.length === 0) {
-              matchedSteps = activeGameData.steps;
-            }
+
+            // Skip unscoped overrides instead of injecting into all steps
+            if (matchedSteps.length === 0) return;
 
             matchedSteps.forEach((step) => {
               if (!Array.isArray(step.valid_players)) return;
@@ -347,9 +366,9 @@ FootyUI.bootGamePermalink(
             );
             if (!inPool) {
               allPlayersList.push({
-                player_id: ov.player_id != null ? ov.player_id : null,
+                player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
                 Name: playerName,
-                Nationality: '',
+                Nationality: ov.nationality || '',
                 Position: '',
               });
             }
@@ -874,6 +893,9 @@ FootyUI.bootGamePermalink(
           guess: playerName,
           gameId: 'passport_fc',
           puzzleNum: puzzleNum,
+          puzzleId: puzzleId,
+          step_number: currentStep.step_number,
+          player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
           theme: `Anchor Club: ${activeGameData.club}`,
           context: `Passport FC Step ${currentStep.step_number} (${currentStep.nationality}). Constraint: Represented ${activeGameData.club} and ${currentStep.nationality}.`,
           onVarAccepted: (res) => handleVarApproved(matchedPlayer, res),
