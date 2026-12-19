@@ -44,17 +44,7 @@ from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
 )
-from scripts.jsonld_graph import (
-    DATE_PUBLISHED,
-    ORG_ID,
-    SOCIAL_SHARE_URL,
-    WEBSITE_ID,
-    build_breadcrumb_node,
-    build_organization_node,
-    build_website_node,
-    get_stable_file_lastmod,
-    resolve_date_modified,
-)
+from scripts.jsonld_graph import get_stable_file_lastmod
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
@@ -272,20 +262,9 @@ def localize_anyone_but_label_es(label: str) -> str:
     return label
 
 
-_CACHED_SEO_METADATA = None
-
-
 def load_seo_metadata(path=None):
     """Loads the bilingual SEO metadata and JSON-LD registry from data/seo_metadata.json."""
-    global _CACHED_SEO_METADATA
-    if path is None and _CACHED_SEO_METADATA is not None:
-        return _CACHED_SEO_METADATA
-    resolved_path = path if path is not None else os.path.join(ROOT_DIR, SEO_METADATA_FILE)
-    with open(resolved_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    if path is None:
-        _CACHED_SEO_METADATA = data
-    return data
+    return build_geo_surfaces.load_seo_metadata(path=path, strict=True)
 
 
 def _escape_attr_value(value, quote='"'):
@@ -341,86 +320,16 @@ def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_
 
 
 def build_game_jsonld_from_registry(
-    game_id, lang, seo_metadata=None, games=None, date_modified=None
+    game_id, lang="en", seo_metadata=None, games=None, date_modified=None
 ):
     """Builds the canonical Organization, WebSite, VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
-    registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
-    if game_id not in registry or lang not in registry[game_id]:
-        raise ValueError(
-            f"Missing SEO metadata entry in {SEO_METADATA_FILE} for game '{game_id}' ({lang})"
-        )
-
-    entry = registry[game_id][lang]
-    ld = entry["jsonld"]
-    game_url = entry["og_url"]
-    home_url = ld["breadcrumb_home_url"]
-    all_games = games if games is not None else load_all_games()
-    game_cfg = next((g for g in all_games if g.get("id") == game_id), {})
-    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
-    resolved_date_modified = resolve_date_modified(date_modified)
-
-    return {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=all_games, lang=lang),
-            build_website_node(lang=lang),
-            {
-                "@type": "VideoGame",
-                "name": ld["video_game_name"],
-                "description": ld["video_game_description"],
-                "inLanguage": lang,
-                "url": game_url,
-                "image": SOCIAL_SHARE_URL,
-                "datePublished": date_published,
-                "dateModified": resolved_date_modified,
-                "genre": ld["genre"],
-                "gamePlatform": "Web",
-                "operatingSystem": "Web",
-                "playMode": "SinglePlayer",
-                "applicationCategory": "GameApplication",
-                "isAccessibleForFree": True,
-                "isPartOf": {"@id": WEBSITE_ID},
-                "author": {"@id": ORG_ID},
-                "publisher": {"@id": ORG_ID},
-                "offers": {
-                    "@type": "Offer",
-                    "price": "0",
-                    "priceCurrency": "USD",
-                },
-            },
-            build_breadcrumb_node(
-                [(ld["breadcrumb_home"], home_url), (ld["breadcrumb_game"], game_url)]
-            ),
-            {
-                "@type": "HowTo",
-                "name": ld["howto_name"],
-                "description": ld["howto_description"],
-                "step": [
-                    {
-                        "@type": "HowToStep",
-                        "position": idx,
-                        "name": step["name"],
-                        "text": step["text"],
-                    }
-                    for idx, step in enumerate(ld["howto_steps"], start=1)
-                ],
-            },
-            {
-                "@type": "FAQPage",
-                "mainEntity": [
-                    {
-                        "@type": "Question",
-                        "name": faq["question"],
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": faq["answer"],
-                        },
-                    }
-                    for faq in ld["faqs"]
-                ],
-            },
-        ],
-    }
+    return build_geo_surfaces.build_game_jsonld_from_registry(
+        game_id,
+        lang=lang,
+        seo_metadata=seo_metadata,
+        games=games,
+        date_modified=date_modified,
+    )
 
 
 def format_archive_title(
@@ -1969,7 +1878,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
 
     # 8. Inject canonical Spanish <article>, visible How-To/FAQ, and static sibling links in <body>
     es_html = build_geo_surfaces.inject_game_geo_blocks(
-        es_html, game_cfg, lang="es", seo_metadata=load_seo_metadata()
+        es_html, game_cfg, lang="es", seo_metadata=seo_metadata
     )
     resolved_games = all_games if all_games is not None else load_all_games()
     es_html = build_geo_surfaces.inject_game_static_links(
@@ -3795,6 +3704,7 @@ def compile_game(
             en_html,
             game_id,
             lang="en",
+            seo_metadata=seo_meta,
             puzzle_num=puzzle_num,
             day_offset=day_offset,
             is_back_in_time=is_archive_page,
