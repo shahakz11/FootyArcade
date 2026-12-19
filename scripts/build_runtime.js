@@ -37,7 +37,7 @@ const FOOTY_UI_JS_MODULES = [
 ];
 
 const STANDALONE_TARGETS = [
-  { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true },
+  { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true, charset: 'utf8' },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
 ];
 
@@ -144,6 +144,7 @@ function buildStandaloneTarget(target) {
     entryPoints: [entry],
     minify: true,
     legalComments: 'none',
+    ...(target.charset ? { charset: target.charset } : {}),
     write: false,
     outfile,
   });
