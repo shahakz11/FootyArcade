@@ -3,372 +3,931 @@
 scripts/contextual_puzzle_scheduler.py — Calendar-Aware Contextual Puzzle Scheduler
 ===================================================================================
 Generates, audits, and maintains a deterministic 365-day puzzle schedule ledger
-(`data/puzzle_schedule_ledger.json`) aligning daily puzzles with real-world football
-fixtures while strictly enforcing a >=100-day repeat freeze rule and derby alternation.
+(`data/puzzle_schedule_ledger.json`) aligning daily puzzles across all active
+`games.json` modes with real-world football fixtures while strictly enforcing
+puzzle-ID and entity repeat freeze constraints and derby alternation.
 
 Usage:
-  python scripts/contextual_puzzle_scheduler.py --generate --days 365
-  python scripts/contextual_puzzle_scheduler.py --audit-freeze
-  python scripts/contextual_puzzle_scheduler.py --show-date 2026-10-26
+  python3 scripts/contextual_puzzle_scheduler.py --generate --days 365 --freeze-before 2026-12-19
+  python3 scripts/contextual_puzzle_scheduler.py --audit-freeze
+  python3 scripts/contextual_puzzle_scheduler.py --show-date 2026-10-26
 """
 
-import os
-import sys
-import json
-import csv
 import argparse
+import csv
 import datetime
-from collections import defaultdict
+import json
+import os
+import re
+import sys
+import unicodedata
+from collections import Counter, defaultdict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 FIXTURES_FILE = os.path.join(DATA_DIR, "fixtures_calendar.json")
 LEDGER_FILE = os.path.join(DATA_DIR, "puzzle_schedule_ledger.json")
+GAMES_JSON_FILE = os.path.join(BASE_DIR, "games.json")
 
 TOTAL_PUZZLES = 180  # fallback only when cycleDays is omitted in games.json
 FREEZE_DAYS = 100
-GAMES_JSON_FILE = os.path.join(BASE_DIR, "games.json")
+
+# Base Launch Date: 2026-07-27 (Playmaker Day 1)
+DEFAULT_START_DATE = datetime.date(2026, 7, 27)
+
+# Historical cutoff through which already-published ledger entries are preserved verbatim
+# without retroactively flagging legacy pre-entity-freeze repeats.
+LEGACY_ENTITY_FREEZE_CUTOFF = datetime.date(2026, 12, 19)
+
+# Legacy pre-launch filler offsets for historical dates prior to launch when no existing ledger exists
+PRE_LAUNCH_FILLERS = {"club_connect": 121, "player_chain": 131, "passport_fc": 141}
+
+# Per-mode entity repeat freeze configuration.
+# Pools with >= 100 unique entities strictly enforce FREEZE_DAYS (100 days).
+# Smaller pools enforce a deterministic high-water minimum gap with LRU fallback.
+ENTITY_FREEZE_CONFIG = {
+    "club_connect": {
+        "entity_type": "club",
+        "min_days": FREEZE_DAYS,
+    },
+    "top_transfers_club": {
+        "entity_type": "club",
+        "min_days": FREEZE_DAYS,
+    },
+    "top_transfers_nationality": {
+        "entity_type": "nationality",
+        "min_days": 40,  # 25 unique even-slot nationalities (1 every ~2 days -> ~50d max)
+    },
+    "passport_fc": {
+        "entity_type": "club",
+        "min_days": 40,  # 45 unique clubs played daily -> 45d theoretical max
+    },
+}
+
+# Canonical club alias lookup for cross-CSV and fixture matching
+CLUB_CANONICAL_ALIASES = {
+    "arsenal": ["arsenal fc", "the gunners"],
+    "atletico madrid": [
+        "atletico de madrid",
+        "club atletico de madrid",
+        "atleti",
+        "atletico",
+    ],
+    "barcelona": ["fc barcelona", "barca"],
+    "bayern munich": [
+        "fc bayern munich",
+        "fc bayern munchen",
+        "bayern munchen",
+        "bayern",
+    ],
+    "borussia dortmund": ["bvb", "dortmund"],
+    "chelsea": ["chelsea fc", "the blues"],
+    "fenerbahce": ["fenerbahce sk", "fenerbahce istanbul"],
+    "galatasaray": ["galatasaray sk", "galatasaray istanbul"],
+    "inter": [
+        "inter milan",
+        "fc internazionale",
+        "fc internazionale milano",
+        "internazionale",
+        "fc inter",
+    ],
+    "juventus": ["juventus fc", "juve"],
+    "lazio": ["ss lazio", "societa sportiva lazio", "societa sportiva lazio s p a"],
+    "lille": ["losc lille", "lille osc"],
+    "liverpool": ["liverpool fc", "the reds"],
+    "manchester city": ["man city", "mancity"],
+    "manchester united": ["man utd", "man united", "manchester utd"],
+    "milan": ["ac milan", "acmilan"],
+    "paris saint germain": ["paris saint-germain", "psg", "paris sg", "paris saint germain fc"],
+    "porto": ["fc porto"],
+    "rangers": ["rangers fc", "glasgow rangers"],
+    "real betis": ["real betis balompie"],
+    "real madrid": ["real madrid cf", "los blancos"],
+    "real sociedad": ["real sociedad de futbol"],
+    "roma": ["as roma", "associazione sportiva roma"],
+    "tottenham": ["tottenham hotspur", "spurs"],
+}
+
+COMPETITION_CANONICAL_ALIASES = {
+    "champions league": [
+        "uefa champions league",
+        "uefa-champions-league",
+        "ucl",
+        "cl",
+    ],
+    "premier league": ["premier-league", "epl", "english premier league"],
+    "la liga": ["laliga", "primera division"],
+    "serie a": ["serie-a"],
+    "bundesliga": ["1 bundesliga"],
+    "ligue 1": ["ligue-1"],
+    "europa league": ["uefa europa league", "uefa-europa-league", "uel"],
+    "conference league": ["uefa conference league", "uefa europa conference league", "uecl"],
+    "fa cup": ["fa-cup"],
+    "nations league": ["uefa nations league", "international"],
+}
+
+INTERNATIONAL_COMPETITIONS = {
+    "international",
+    "nations league",
+}
+
+MARQUEE_CLUBS = {
+    "Real Madrid",
+    "Barcelona",
+    "Arsenal",
+    "Chelsea",
+    "Manchester City",
+    "Manchester United",
+    "Liverpool",
+    "Tottenham",
+    "Bayern Munich",
+    "Borussia Dortmund",
+    "Inter",
+    "Milan",
+    "Juventus",
+    "Paris Saint-Germain",
+    "Atletico Madrid",
+    "Roma",
+    "Lazio",
+}
+
+try:
+    from scripts.alias_utils import normalize_text as _shared_normalize_text
+except ImportError:
+    try:
+        from alias_utils import normalize_text as _shared_normalize_text
+    except ImportError:
+        _shared_normalize_text = None
+
+
+def _normalize_text(value):
+    """Normalize text to lowercase ASCII alphanumeric tokens."""
+    if not value:
+        return ""
+    if _shared_normalize_text is not None:
+        return _shared_normalize_text(
+            value,
+            strip_invisible=False,
+            latin_map=None,
+            unicode_form="NFKD",
+            ascii_only=True,
+            lowercase=True,
+            punctuation_mode="non_alnum",
+            collapse_whitespace=True,
+        )
+    text = unicodedata.normalize("NFKD", str(value))
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _build_alias_lookup(alias_map):
+    lookup = {}
+    for canonical, aliases in alias_map.items():
+        norm_canon = _normalize_text(canonical)
+        lookup[norm_canon] = norm_canon
+        for alias in aliases:
+            lookup[_normalize_text(alias)] = norm_canon
+    return lookup
+
+
+_CLUB_ALIAS_LOOKUP = _build_alias_lookup(CLUB_CANONICAL_ALIASES)
+_COMP_ALIAS_LOOKUP = _build_alias_lookup(COMPETITION_CANONICAL_ALIASES)
+
+
+def canonicalize_club_name(name):
+    """Return a canonical club key for matching across CSVs and fixtures."""
+    norm = _normalize_text(name)
+    if not norm:
+        return ""
+    if norm in _CLUB_ALIAS_LOOKUP:
+        return _CLUB_ALIAS_LOOKUP[norm]
+    return norm
+
+
+def canonicalize_nationality(name):
+    """Return a canonical nationality key."""
+    return _normalize_text(name)
+
+
+def canonicalize_competition_name(name):
+    """Return a canonical competition key across fixtures, Top Scorers, and Lin'em Up."""
+    norm = _normalize_text(name)
+    if not norm:
+        return ""
+    if norm in _COMP_ALIAS_LOOKUP:
+        return _COMP_ALIAS_LOOKUP[norm]
+    for alias_norm, canon in _COMP_ALIAS_LOOKUP.items():
+        if len(alias_norm) >= 4 and alias_norm in norm:
+            return canon
+    return norm
+
+
+def _parse_date(value):
+    """Parse a YYYY-MM-DD string or datetime.date into datetime.date."""
+    if value is None:
+        return None
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    return datetime.date.fromisoformat(str(value).strip())
+
+
+def _utc_today():
+    """Return the current UTC calendar date."""
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def _ensure_csv_field_limit():
+    """Raise CSV field size limit so large JSON columns can be parsed safely."""
+    limit = sys.maxsize
+    while True:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit = limit // 10
+
+
+def load_active_games(games_json_path=None):
+    """
+    Load all active daily modes (status != 'coming_soon') from games.json.
+    Returns a list of dicts: [{'id': str, 'launch_date': datetime.date, 'cycle_days': int}, ...].
+    """
+    path = games_json_path or GAMES_JSON_FILE
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            games = json.load(f)
+    except Exception as e:
+        print(f"⚠️ Error loading {path}: {e}")
+        return []
+
+    active = []
+    for g in games:
+        gid = g.get("id")
+        if not gid or g.get("status") == "coming_soon":
+            continue
+        raw_launch = g.get("launchDate")
+        launch_date = _parse_date(raw_launch) if raw_launch else DEFAULT_START_DATE
+        raw_cycle = g.get("cycleDays")
+        cycle_days = (
+            int(raw_cycle) if raw_cycle is not None and int(raw_cycle) > 0 else TOTAL_PUZZLES
+        )
+        active.append(
+            {
+                "id": gid,
+                "launch_date": launch_date,
+                "cycle_days": cycle_days,
+            }
+        )
+    return active
 
 
 def load_game_cycle_days(games_json_path=None):
-    """Load per-game cycleDays from games.json."""
-    path = games_json_path or GAMES_JSON_FILE
+    """Load per-game cycleDays from games.json for all active games."""
+    return {g["id"]: g["cycle_days"] for g in load_active_games(games_json_path)}
+
+
+def load_fixtures_map(fixtures_path=None):
+    """Load fixtures mapped by YYYY-MM-DD."""
+    path = fixtures_path or FIXTURES_FILE
     if not os.path.exists(path):
         return {}
     try:
         with open(path, "r", encoding="utf-8") as f:
-            games = json.load(f)
-        return {
-            g["id"]: int(g["cycleDays"])
-            for g in games
-            if g.get("id") and g.get("cycleDays") is not None and int(g["cycleDays"]) > 0
-        }
+            fixtures = json.load(f)
+            return {fx["date"]: fx for fx in fixtures if "date" in fx}
     except Exception as e:
         print(f"⚠️ Error loading {path}: {e}")
         return {}
 
 
-# Base Launch Date: 2026-07-27 (Playmaker Day 1)
-DEFAULT_START_DATE = datetime.date(2026, 7, 27)
-TODAY_DATE = datetime.date(2026, 9, 15)
-
-# Game launch dates determining historical puzzle day 1
-LAUNCH_DATES = {
-    "top_transfers": datetime.date(2026, 7, 27),
-    "transfer_destination": datetime.date(2026, 7, 27),
-    "top_scorers": datetime.date(2026, 7, 27),
-    "club_connect": datetime.date(2026, 7, 31),
-    "player_chain": datetime.date(2026, 9, 11),
-    "passport_fc": datetime.date(2026, 9, 14),
-}
-
-# Pre-launch filler offsets for dates before each game launched
-PRE_LAUNCH_FILLERS = {"club_connect": 121, "player_chain": 131, "passport_fc": 141}
-
-
-def load_fixtures_map():
-    """Load fixtures mapped by YYYY-MM-DD."""
-    if not os.path.exists(FIXTURES_FILE):
+def load_existing_ledger(ledger_path=None):
+    """Load an existing schedule ledger JSON if present."""
+    path = ledger_path or LEDGER_FILE
+    if not os.path.exists(path):
         return {}
     try:
-        with open(FIXTURES_FILE, "r", encoding="utf-8") as f:
-            fixtures = json.load(f)
-            return {f["date"]: f for f in fixtures if "date" in f}
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
     except Exception as e:
-        print(f"⚠️ Error loading {FIXTURES_FILE}: {e}")
+        print(f"⚠️ Error loading {path}: {e}")
         return {}
 
 
-def load_puzzle_metadata():
+def load_puzzle_metadata(base_dir=None):
     """
-    Scans CSVs to build indexing lookups:
-    - transfer_club_puzzles: club_name -> list of puzzle_nums in daily_transfer_games.csv
-    - transfer_nat_puzzles: nationality -> list of puzzle_nums in daily_nationality_transfer_games.csv
-    - scorers_comp_puzzles: comp_keyword -> list of puzzle_nums in daily_scorers_games.csv
+    Scans game CSVs to build deterministic metadata lookups for entity freeze
+    enforcement and matchday alignment across supported Arcade modes.
     """
+    _ensure_csv_field_limit()
+    root = base_dir or BASE_DIR
+
     transfer_club_puzzles = defaultdict(list)
+    puzzle_to_transfer_club = {}
+    puzzle_to_transfer_club_raw = {}
+
     transfer_nat_puzzles = defaultdict(list)
+    puzzle_to_transfer_nat = {}
+    puzzle_to_transfer_nat_raw = {}
+
     scorers_comp_puzzles = defaultdict(list)
 
-    # 1. daily_transfer_games.csv
-    transfers_path = os.path.join(BASE_DIR, "daily_transfer_games.csv")
+    passport_club_puzzles = defaultdict(list)
+    puzzle_to_passport_club = {}
+    puzzle_to_passport_club_raw = {}
+
+    linem_up_clash_puzzles = defaultdict(list)
+    linem_up_club_puzzles = defaultdict(list)
+    linem_up_comp_puzzles = defaultdict(list)
+
+    destination_club_puzzles = defaultdict(list)
+    played_with_club_counts = defaultdict(Counter)
+    teammates_club_counts = defaultdict(Counter)
+
+    # 1. daily_transfer_games.csv (top_transfers odd slots + club_connect)
+    transfers_path = os.path.join(root, "daily_transfer_games.csv")
     if os.path.exists(transfers_path):
         with open(transfers_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                club = r.get("selected_club", "").strip()
+                raw_club = (r.get("selected_club") or "").strip()
+                canon_club = canonicalize_club_name(raw_club)
                 pnum = int(r.get("game_day", 1))
-                if club and pnum not in transfer_club_puzzles[club]:
-                    transfer_club_puzzles[club].append(pnum)
+                if canon_club:
+                    puzzle_to_transfer_club[pnum] = canon_club
+                    puzzle_to_transfer_club_raw[pnum] = raw_club
+                    if pnum not in transfer_club_puzzles[canon_club]:
+                        transfer_club_puzzles[canon_club].append(pnum)
 
-    # 2. daily_nationality_transfer_games.csv
-    transfers_nat_path = os.path.join(BASE_DIR, "daily_nationality_transfer_games.csv")
+    # 2. daily_nationality_transfer_games.csv (top_transfers even slots)
+    transfers_nat_path = os.path.join(root, "daily_nationality_transfer_games.csv")
     if os.path.exists(transfers_nat_path):
         with open(transfers_nat_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                nat = r.get("selected_nationality", "").strip()
+                raw_nat = (r.get("selected_nationality") or "").strip()
+                canon_nat = canonicalize_nationality(raw_nat)
                 pnum = int(r.get("game_day", 1))
-                if nat and pnum not in transfer_nat_puzzles[nat]:
-                    transfer_nat_puzzles[nat].append(pnum)
+                if canon_nat:
+                    puzzle_to_transfer_nat[pnum] = canon_nat
+                    puzzle_to_transfer_nat_raw[pnum] = raw_nat
+                    if pnum not in transfer_nat_puzzles[canon_nat]:
+                        transfer_nat_puzzles[canon_nat].append(pnum)
 
-    # 3. daily_scorers_games.csv
-    scorers_path = os.path.join(BASE_DIR, "daily_scorers_games.csv")
+    # 3. daily_scorers_games.csv (top_scorers)
+    scorers_path = os.path.join(root, "daily_scorers_games.csv")
     if os.path.exists(scorers_path):
         with open(scorers_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                target = r.get("selected_target", "").strip()
+                target = (r.get("selected_target") or "").strip()
                 pnum = int(r.get("game_day", 1))
-                # Index by words (e.g. "Premier League", "Champions League", "La Liga", "Serie A", "Bundesliga", "Europa League")
-                for key in [
-                    "Premier League",
-                    "Champions League",
-                    "La Liga",
-                    "Serie A",
-                    "Bundesliga",
-                    "Europa League",
-                    "UEFA Europa League",
-                ]:
-                    if (
-                        key.lower() in target.lower()
-                        or ("europa" in key.lower() and "europa" in target.lower())
-                    ) and pnum not in scorers_comp_puzzles[key]:
-                        scorers_comp_puzzles[key].append(pnum)
+                canon_comp = canonicalize_competition_name(target)
+                if canon_comp and pnum not in scorers_comp_puzzles[canon_comp]:
+                    scorers_comp_puzzles[canon_comp].append(pnum)
 
-    return transfer_club_puzzles, transfer_nat_puzzles, scorers_comp_puzzles
+    # 4. daily_passport_fc_games.csv (passport_fc)
+    passport_path = os.path.join(root, "daily_passport_fc_games.csv")
+    if os.path.exists(passport_path):
+        with open(passport_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                raw_club = (r.get("club") or "").strip()
+                canon_club = canonicalize_club_name(raw_club)
+                pnum = int(r.get("game_day", 1))
+                if canon_club:
+                    puzzle_to_passport_club[pnum] = canon_club
+                    puzzle_to_passport_club_raw[pnum] = raw_club
+                    if pnum not in passport_club_puzzles[canon_club]:
+                        passport_club_puzzles[canon_club].append(pnum)
+
+    # 5. daily_linem_up_games.csv (linem_up)
+    linem_up_path = os.path.join(root, "daily_linem_up_games.csv")
+    if os.path.exists(linem_up_path):
+        with open(linem_up_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pnum = int(r.get("game_day", 1))
+                home = canonicalize_club_name(r.get("home_club_name", ""))
+                away = canonicalize_club_name(r.get("away_club_name", ""))
+                comp = canonicalize_competition_name(
+                    r.get("competition_name") or r.get("competition") or ""
+                )
+                if home and away:
+                    clash_key = tuple(sorted([home, away]))
+                    if pnum not in linem_up_clash_puzzles[clash_key]:
+                        linem_up_clash_puzzles[clash_key].append(pnum)
+                for c in (home, away):
+                    if c and pnum not in linem_up_club_puzzles[c]:
+                        linem_up_club_puzzles[c].append(pnum)
+                if comp and pnum not in linem_up_comp_puzzles[comp]:
+                    linem_up_comp_puzzles[comp].append(pnum)
+
+    # 6. daily_destination_games.csv (transfer_destination)
+    destination_path = os.path.join(root, "daily_destination_games.csv")
+    if os.path.exists(destination_path):
+        with open(destination_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pnum = int(r.get("game_day", 1))
+                for col in ("from_club_name", "to_club_name"):
+                    c = canonicalize_club_name(r.get(col, ""))
+                    if c and pnum not in destination_club_puzzles[c]:
+                        destination_club_puzzles[c].append(pnum)
+
+    # 7. daily_played_with_games.csv (played_with)
+    played_with_path = os.path.join(root, "daily_played_with_games.csv")
+    if os.path.exists(played_with_path):
+        with open(played_with_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pnum = int(r.get("game_day", 1))
+                raw_clubs = (r.get("shared_clubs") or "").strip()
+                if not raw_clubs:
+                    continue
+                try:
+                    clubs = json.loads(raw_clubs)
+                except json.JSONDecodeError:
+                    clubs = [raw_clubs]
+                if isinstance(clubs, list):
+                    for club in clubs:
+                        c = canonicalize_club_name(club)
+                        if c:
+                            played_with_club_counts[c][pnum] += 1
+
+    # 8. daily_teammates_games.csv (teammates)
+    teammates_path = os.path.join(root, "daily_teammates_games.csv")
+    if os.path.exists(teammates_path):
+        with open(teammates_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                pnum = int(r.get("game_day", 1))
+                raw_tm = (r.get("teammates") or "").strip()
+                if not raw_tm:
+                    continue
+                try:
+                    teammates = json.loads(raw_tm)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(teammates, list):
+                    for tm in teammates:
+                        for club in tm.get("shared_clubs", []) if isinstance(tm, dict) else []:
+                            c = canonicalize_club_name(club)
+                            if c:
+                                teammates_club_counts[c][pnum] += 1
+
+    # Deterministic sorting for every index
+    for idx_map in (
+        transfer_club_puzzles,
+        transfer_nat_puzzles,
+        scorers_comp_puzzles,
+        passport_club_puzzles,
+        linem_up_clash_puzzles,
+        linem_up_club_puzzles,
+        linem_up_comp_puzzles,
+        destination_club_puzzles,
+    ):
+        for k in idx_map:
+            idx_map[k].sort()
+
+    played_with_club_puzzles = {
+        club: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        for club, counts in played_with_club_counts.items()
+    }
+    teammates_club_puzzles = {
+        club: [p for p, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        for club, counts in teammates_club_counts.items()
+    }
+
+    return {
+        "transfer_club_puzzles": dict(transfer_club_puzzles),
+        "puzzle_to_transfer_club": puzzle_to_transfer_club,
+        "puzzle_to_transfer_club_raw": puzzle_to_transfer_club_raw,
+        "transfer_nat_puzzles": dict(transfer_nat_puzzles),
+        "puzzle_to_transfer_nat": puzzle_to_transfer_nat,
+        "puzzle_to_transfer_nat_raw": puzzle_to_transfer_nat_raw,
+        "scorers_comp_puzzles": dict(scorers_comp_puzzles),
+        "passport_club_puzzles": dict(passport_club_puzzles),
+        "puzzle_to_passport_club": puzzle_to_passport_club,
+        "puzzle_to_passport_club_raw": puzzle_to_passport_club_raw,
+        "linem_up_clash_puzzles": dict(linem_up_clash_puzzles),
+        "linem_up_club_puzzles": dict(linem_up_club_puzzles),
+        "linem_up_comp_puzzles": dict(linem_up_comp_puzzles),
+        "destination_club_puzzles": dict(destination_club_puzzles),
+        "played_with_club_puzzles": played_with_club_puzzles,
+        "teammates_club_puzzles": teammates_club_puzzles,
+    }
 
 
-def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
+def _entity_for_puzzle(game_id, pnum, metadata):
     """
-    Generates a 365-day schedule ledger enforcing:
-    1. >= 100-day repeat freeze per puzzle ID across all 6 games.
-    2. >= 100-day repeat freeze per club for club-centric games.
-    3. Derby alternation for repeat head-to-head fixtures.
-    4. Contextual matchday injection for Top Transfers, Club Connect, and Top Scorers.
-    5. Staggered starters for all games.
+    Return (entity_bucket, entity_key, entity_label) for a (game_id, pnum) pair,
+    or (None, None, None) if the game does not track featured-entity freezes.
     """
+    if game_id == "club_connect":
+        canon = metadata["puzzle_to_transfer_club"].get(pnum)
+        raw = metadata["puzzle_to_transfer_club_raw"].get(pnum, canon)
+        return ("club_connect", canon, raw) if canon else (None, None, None)
+
+    if game_id == "top_transfers":
+        if pnum % 2 == 1:
+            canon = metadata["puzzle_to_transfer_club"].get(pnum)
+            raw = metadata["puzzle_to_transfer_club_raw"].get(pnum, canon)
+            return ("top_transfers_club", canon, raw) if canon else (None, None, None)
+        canon = metadata["puzzle_to_transfer_nat"].get(pnum)
+        raw = metadata["puzzle_to_transfer_nat_raw"].get(pnum, canon)
+        return ("top_transfers_nationality", canon, raw) if canon else (None, None, None)
+
+    if game_id == "passport_fc":
+        canon = metadata["puzzle_to_passport_club"].get(pnum)
+        raw = metadata["puzzle_to_passport_club_raw"].get(pnum, canon)
+        return ("passport_fc", canon, raw) if canon else (None, None, None)
+
+    return (None, None, None)
+
+
+def _deterministic_historical_puzzle(game_id, c_date, launch_date, cycle_days):
+    """Compute a deterministic puzzle ID for a historical date when absent from existing ledger."""
+    diff = (c_date - launch_date).days
+    if diff >= 0:
+        return (diff % cycle_days) + 1
+    if game_id in PRE_LAUNCH_FILLERS:
+        return ((PRE_LAUNCH_FILLERS[game_id] + diff - 1) % cycle_days) + 1
+    return (diff % cycle_days) + 1
+
+
+def build_schedule_ledger(
+    start_date=DEFAULT_START_DATE,
+    total_days=365,
+    freeze_before=None,
+    existing_ledger=None,
+    games_json_path=None,
+):
+    """
+    Generates a deterministic schedule ledger for all active modes in games.json enforcing:
+    1. Preservation of committed historical dates (<= freeze_before) for existing modes while
+       backfilling missing active modes deterministically from launchDate and cycleDays.
+    2. >= 100-day repeat freeze per puzzle ID across all active games.
+    3. Configurable entity repeat freeze on clubs and nationalities with deterministic LRU
+       fallback for small-cardinality pools (passport_fc, top_transfers nationalities).
+    4. Derby alternation for repeat head-to-head fixtures.
+    5. Contextual matchday alignment across club_connect, top_transfers, top_scorers,
+       linem_up, transfer_destination, played_with, teammates, and passport_fc.
+    """
+    start_date = _parse_date(start_date)
+    freeze_before_date = _parse_date(freeze_before) if freeze_before is not None else _utc_today()
+
+    active_games = load_active_games(games_json_path)
+    game_ids = [g["id"] for g in active_games]
+    game_meta_map = {g["id"]: g for g in active_games}
+
     fixtures_map = load_fixtures_map()
-    club_puzzles, nat_puzzles, scorers_comp_puzzles = load_puzzle_metadata()
-    cycle_days_map = load_game_cycle_days()
+    metadata = load_puzzle_metadata()
+    prior_ledger = load_existing_ledger() if existing_ledger is None else existing_ledger
+
+    club_puzzles = metadata["transfer_club_puzzles"]
+    nat_puzzles = metadata["transfer_nat_puzzles"]
+    scorers_comp_puzzles = metadata["scorers_comp_puzzles"]
+    passport_club_puzzles = metadata["passport_club_puzzles"]
+    linem_up_clash_puzzles = metadata["linem_up_clash_puzzles"]
+    linem_up_club_puzzles = metadata["linem_up_club_puzzles"]
+    linem_up_comp_puzzles = metadata["linem_up_comp_puzzles"]
+    destination_club_puzzles = metadata["destination_club_puzzles"]
+    played_with_club_puzzles = metadata["played_with_club_puzzles"]
+    teammates_club_puzzles = metadata["teammates_club_puzzles"]
 
     def game_cycle(game_id):
-        return cycle_days_map.get(game_id, TOTAL_PUZZLES)
+        return game_meta_map[game_id]["cycle_days"]
 
     # State tracking
-    # last_used_puzzles[game_id][puzzle_id] = day_index
-    last_used_puzzles = {
-        "top_transfers": {},
-        "transfer_destination": {},
-        "top_scorers": {},
+    last_used_puzzles = {gid: {} for gid in game_ids}
+    last_used_clubs = {
         "club_connect": {},
-        "player_chain": {},
+        "top_transfers": {},
         "passport_fc": {},
     }
-    # last_used_clubs[game_id][club_name] = day_index
-    last_used_clubs = {"top_transfers": {}, "club_connect": {}}
-    # last_featured_derby[derby_key] = club_name
+    last_used_nationalities = {
+        "top_transfers": {},
+    }
     last_featured_derby = {}
 
-    # Sequential rotation cursor per game, initializing from tomorrow's linear offset
-    rotation_cursor = {}
-    for gid, ld in LAUNCH_DATES.items():
-        tom_diff = ((TODAY_DATE + datetime.timedelta(days=1)) - ld).days
-        rotation_cursor[gid] = (tom_diff % game_cycle(gid)) + 1
+    def _entity_store(bucket):
+        if bucket == "club_connect":
+            return last_used_clubs["club_connect"]
+        if bucket == "top_transfers_club":
+            return last_used_clubs["top_transfers"]
+        if bucket == "passport_fc":
+            return last_used_clubs["passport_fc"]
+        if bucket == "top_transfers_nationality":
+            return last_used_nationalities["top_transfers"]
+        return None
 
-    # Reverse lookup: puzzle_num -> club in daily_transfer_games.csv
-    puzzle_to_club = {}
-    for club, pnums in club_puzzles.items():
-        for p in pnums:
-            puzzle_to_club[p] = club
-
-    # Marquee clubs whose puzzles are reserved for matchday clashes
-    marquee_clubs = {
-        "Real Madrid",
-        "Barcelona",
-        "Arsenal",
-        "Chelsea",
-        "Manchester City",
-        "Manchester United",
-        "Liverpool",
-        "Tottenham",
-        "Bayern Munich",
-        "Borussia Dortmund",
-        "Inter",
-        "Milan",
-        "Juventus",
-        "Paris Saint-Germain",
-        "Atletico Madrid",
-        "Roma",
-        "Lazio",
-    }
+    # Marquee club puzzles reserved for matchdays on non-matchday rotation passes
     marquee_puzzles = set()
-    for c in marquee_clubs:
-        marquee_puzzles.update(club_puzzles.get(c, []))
+    for club_name in MARQUEE_CLUBS:
+        marquee_puzzles.update(club_puzzles.get(canonicalize_club_name(club_name), []))
 
     ledger = {}
-    today_idx = (TODAY_DATE - start_date).days
+    freeze_idx = max(-1, min(total_days - 1, (freeze_before_date - start_date).days))
+    last_historical_pnum = {}
 
-    # ── Phase 1: Populate Historical Dates (<= TODAY_DATE) Strictly Immutable ──
-    for d_idx in range(today_idx + 1):
+    # ── Phase 1: Preserve Historical Dates (<= freeze_before) & Backfill Missing Modes ──
+    for d_idx in range(freeze_idx + 1):
         c_date = start_date + datetime.timedelta(days=d_idx)
         d_str = c_date.strftime("%Y-%m-%d")
-        day_entry = {"puzzles": {}, "matchday_context": None}
-        for gid, ld in LAUNCH_DATES.items():
-            diff = (c_date - ld).days
-            g_cycle = game_cycle(gid)
-            if diff >= 0:
-                pnum = (diff % g_cycle) + 1
+        prior_entry = prior_ledger.get(d_str) if isinstance(prior_ledger, dict) else None
+        prior_puzzles = prior_entry.get("puzzles", {}) if isinstance(prior_entry, dict) else {}
+        prior_ctx = prior_entry.get("matchday_context") if isinstance(prior_entry, dict) else None
+
+        day_entry = {"puzzles": {}, "matchday_context": prior_ctx}
+
+        if isinstance(prior_ctx, dict):
+            p_home = canonicalize_club_name(prior_ctx.get("home_club", ""))
+            p_away = canonicalize_club_name(prior_ctx.get("away_club", ""))
+            p_feat = canonicalize_club_name(prior_ctx.get("featured_club", ""))
+            if p_home and p_away and p_feat:
+                last_featured_derby[tuple(sorted([p_home, p_away]))] = p_feat
+
+        for g in active_games:
+            gid = g["id"]
+            g_cycle = g["cycle_days"]
+            existing_pnum = prior_puzzles.get(gid)
+            if isinstance(existing_pnum, int) and 1 <= existing_pnum <= g_cycle:
+                pnum = existing_pnum
             else:
-                pnum = ((PRE_LAUNCH_FILLERS[gid] + diff - 1) % g_cycle) + 1
-            last_used_puzzles[gid][pnum] = d_idx
+                pnum = _deterministic_historical_puzzle(gid, c_date, g["launch_date"], g_cycle)
+
             day_entry["puzzles"][gid] = pnum
-            if gid in ["top_transfers", "club_connect"]:
-                c = puzzle_to_club.get(pnum)
-                if c:
-                    last_used_clubs[gid][c] = d_idx
+            last_used_puzzles[gid][pnum] = d_idx
+            last_historical_pnum[gid] = pnum
+
+            bucket, entity_key, _ = _entity_for_puzzle(gid, pnum, metadata)
+            store = _entity_store(bucket)
+            if store is not None and entity_key:
+                store[entity_key] = d_idx
+
         ledger[d_str] = day_entry
 
-    # ── Phase 2: Contextual & Freeze-Protected Scheduling Starting Tomorrow ──
-    for day_idx in range(today_idx + 1, total_days):
+    # Initialize sequential rotation cursors for Phase 2
+    rotation_cursor = {}
+    phase2_start_date = start_date + datetime.timedelta(days=freeze_idx + 1)
+    for g in active_games:
+        gid = g["id"]
+        g_cycle = g["cycle_days"]
+        if gid in last_historical_pnum:
+            rotation_cursor[gid] = (last_historical_pnum[gid] % g_cycle) + 1
+        else:
+            diff = (phase2_start_date - g["launch_date"]).days
+            rotation_cursor[gid] = (diff % g_cycle) + 1
+
+    # ── Phase 2: Contextual & Entity-Freeze-Protected Scheduling (> freeze_before) ──
+    for day_idx in range(freeze_idx + 1, total_days):
         current_date = start_date + datetime.timedelta(days=day_idx)
         date_str = current_date.strftime("%Y-%m-%d")
         fixture = fixtures_map.get(date_str)
 
         day_entry = {"puzzles": {}, "matchday_context": None}
 
-        # ── 1. Determine Matchday Context (if any) ───────────────────────────
-        target_club_top_transfers = None
-        target_club_club_connect = None
-        target_comp_scorers = None
+        chosen_club = None
+        alt_club = None
+        canon_chosen = None
+        canon_alt = None
+        canon_comp = None
+        clash_name = None
+        derby_key = None
+        home = ""
+        away = ""
+        comp = ""
+        is_international = False
 
         if fixture:
             home = fixture.get("home_club", "")
             away = fixture.get("away_club", "")
             comp = fixture.get("competition", "")
             clash_name = fixture.get("clash_name", f"{home} vs {away}")
-            derby_key = tuple(sorted([home, away]))
+            canon_home = canonicalize_club_name(home)
+            canon_away = canonicalize_club_name(away)
+            canon_comp = canonicalize_competition_name(comp)
+            is_international = canon_comp in INTERNATIONAL_COMPETITIONS
+            derby_key = tuple(sorted([canon_home, canon_away]))
 
-            # Derby alternation: pick the club NOT featured in the previous meeting
+            # Derby alternation: feature the club NOT featured in the previous meeting
             last_club = last_featured_derby.get(derby_key)
-            if last_club == home:
-                chosen_club = away
-                alt_club = home
-            elif last_club == away:
-                chosen_club = home
-                alt_club = away
+            if last_club == canon_home:
+                chosen_club, alt_club = away, home
+                canon_chosen, canon_alt = canon_away, canon_home
             else:
-                chosen_club = home
-                alt_club = away
+                chosen_club, alt_club = home, away
+                canon_chosen, canon_alt = canon_home, canon_away
 
-            target_club_club_connect = chosen_club
-            target_club_top_transfers = chosen_club
-            target_comp_scorers = comp
-
-        # ── 2. Helper to check if a puzzle ID is freeze-valid ────────────────
-        def is_puzzle_valid(game_id, pnum, target_club=None, is_matchday=False):
-            # Universal 100-day repeat freeze per puzzle ID
+        def is_puzzle_valid(
+            game_id,
+            pnum,
+            target_club=None,
+            is_matchday=False,
+            allow_marquee=False,
+            enforce_entity_freeze=True,
+        ):
+            # 1. Universal 100-day repeat freeze per puzzle ID
             last_p = last_used_puzzles[game_id].get(pnum)
             if last_p is not None and (day_idx - last_p) < FREEZE_DAYS:
                 return False
 
-            # On non-matchdays in club games, reserve marquee puzzles exclusively for matchdays
-            if not is_matchday and game_id in ["top_transfers", "club_connect"]:
-                if pnum in marquee_puzzles:
+            # 2. On non-matchdays in club transfer/connect games, reserve marquee clubs first
+            if (
+                not is_matchday
+                and not allow_marquee
+                and game_id in ("top_transfers", "club_connect")
+                and pnum in marquee_puzzles
+            ):
+                if game_id == "club_connect" or pnum % 2 == 1:
                     return False
 
-            # Specific game mode constraints:
-            # top_transfers: odd = club mode, even = nationality mode
-            if game_id == "top_transfers":
-                if target_club and pnum % 2 == 0:
-                    return False
+            # 3. top_transfers parity: odd = club mode, even = nationality mode
+            if game_id == "top_transfers" and target_club and pnum % 2 == 0:
+                return False
+
+            # 4. Entity repeat freeze enforcement (clubs & nationalities)
+            if enforce_entity_freeze:
+                bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
+                if bucket and entity_key:
+                    min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                    store = _entity_store(bucket)
+                    last_e = store.get(entity_key)
+                    if last_e is not None and (day_idx - last_e) < min_gap:
+                        return False
 
             return True
 
-        def record_selection(game_id, pnum, club=None):
+        def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx
-            if game_id in ["top_transfers", "club_connect"]:
-                c = club or puzzle_to_club.get(pnum)
-                if c:
-                    last_used_clubs[game_id][c] = day_idx
+            bucket, entity_key, _ = _entity_for_puzzle(game_id, pnum, metadata)
+            store = _entity_store(bucket)
+            if store is not None and entity_key:
+                store[entity_key] = day_idx
             day_entry["puzzles"][game_id] = pnum
 
-        # ── 3. Assign Puzzles for Each Game ──────────────────────────────────
+        def select_from_rotation(game_id, preferred_parity=None):
+            """
+            Select the next freeze-valid puzzle from the game's rotation cursor.
+            Falls back deterministically to marquee-allowed, then least-recently-used entity.
+            """
+            g_cycle = game_cycle(game_id)
+            curr = rotation_cursor[game_id]
+
+            # Build candidate scan order starting at curr
+            ordered = [((curr + offset - 1) % g_cycle) + 1 for offset in range(g_cycle)]
+            if preferred_parity is not None:
+                parity_ordered = [p for p in ordered if p % 2 == preferred_parity] + [
+                    p for p in ordered if p % 2 != preferred_parity
+                ]
+            else:
+                parity_ordered = ordered
+
+            # Pass 1: Strict freeze + marquee reservation
+            for candidate in parity_ordered:
+                if is_puzzle_valid(
+                    game_id,
+                    candidate,
+                    is_matchday=False,
+                    allow_marquee=False,
+                    enforce_entity_freeze=True,
+                ):
+                    record_selection(game_id, candidate)
+                    rotation_cursor[game_id] = (candidate % g_cycle) + 1
+                    return candidate
+
+            # Pass 2: Strict freeze, allowing marquee puzzles if non-marquee pool is exhausted
+            for candidate in parity_ordered:
+                if is_puzzle_valid(
+                    game_id,
+                    candidate,
+                    is_matchday=False,
+                    allow_marquee=True,
+                    enforce_entity_freeze=True,
+                ):
+                    record_selection(game_id, candidate)
+                    rotation_cursor[game_id] = (candidate % g_cycle) + 1
+                    return candidate
+
+            # Pass 3: Deterministic LRU entity fallback (always preserving 100-day puzzle-ID freeze)
+            lru_candidates = []
+            for idx_pos, candidate in enumerate(parity_ordered):
+                if not is_puzzle_valid(
+                    game_id,
+                    candidate,
+                    is_matchday=False,
+                    allow_marquee=True,
+                    enforce_entity_freeze=False,
+                ):
+                    continue
+                bucket, entity_key, _ = _entity_for_puzzle(game_id, candidate, metadata)
+                store = _entity_store(bucket)
+                last_e = (
+                    store.get(entity_key, -(10**9))
+                    if (store is not None and entity_key)
+                    else -(10**9)
+                )
+                lru_candidates.append((last_e, idx_pos, candidate))
+
+            if lru_candidates:
+                lru_candidates.sort()
+                chosen = lru_candidates[0][2]
+                record_selection(game_id, chosen)
+                rotation_cursor[game_id] = (chosen % g_cycle) + 1
+                return chosen
+
+            # Ultimate fallback: cursor position (should never be reached with cycle >= 100)
+            record_selection(game_id, curr)
+            rotation_cursor[game_id] = (curr % g_cycle) + 1
+            return curr
+
+        def select_first_valid(game_id, candidates, target_club=None, is_matchday=True):
+            for p in candidates:
+                if is_puzzle_valid(
+                    game_id,
+                    p,
+                    target_club=target_club,
+                    is_matchday=is_matchday,
+                    allow_marquee=True,
+                    enforce_entity_freeze=True,
+                ):
+                    record_selection(game_id, p)
+                    return p
+            return None
+
         chosen_club_actual = None
 
         # A. Club Connect (Club Matchday Target)
-        selected_cc = None
-        if target_club_club_connect:
-            for candidate in [chosen_club, alt_club]:
-                candidates = club_puzzles.get(candidate, [])
-                for p in candidates:
-                    if is_puzzle_valid("club_connect", p, candidate, is_matchday=True):
+        if "club_connect" in game_meta_map:
+            selected_cc = None
+            if fixture and not is_international:
+                for raw_c, canon_c in [(chosen_club, canon_chosen), (alt_club, canon_alt)]:
+                    if not canon_c:
+                        continue
+                    p = select_first_valid(
+                        "club_connect",
+                        club_puzzles.get(canon_c, []),
+                        target_club=raw_c,
+                        is_matchday=True,
+                    )
+                    if p is not None:
                         selected_cc = p
-                        chosen_club_actual = candidate
-                        record_selection("club_connect", p, candidate)
+                        chosen_club_actual = raw_c
                         break
-                if selected_cc:
-                    break
-
-        if not selected_cc:
-            # Fallback to rotation
-            cc_cycle = game_cycle("club_connect")
-            curr = rotation_cursor["club_connect"]
-            for offset in range(cc_cycle):
-                candidate = ((curr + offset - 1) % cc_cycle) + 1
-                if is_puzzle_valid("club_connect", candidate, is_matchday=False):
-                    selected_cc = candidate
-                    record_selection("club_connect", candidate)
-                    rotation_cursor["club_connect"] = (candidate % cc_cycle) + 1
-                    break
+            if selected_cc is None:
+                select_from_rotation("club_connect")
 
         # B. Top Transfers (Club or Nationality Matchday Target)
-        selected_tt = None
-        if target_club_top_transfers:
-            cand_list = (
-                [chosen_club_actual, alt_club] if chosen_club_actual else [chosen_club, alt_club]
-            )
-            for candidate in cand_list:
-                if not candidate:
-                    continue
-                # If international match, check nationality pool (even numbers)
-                if fixture and fixture.get("competition") in [
-                    "International",
-                    "UEFA Nations League",
-                    "Nations League",
-                ]:
-                    nat_cands = [p for p in nat_puzzles.get(candidate, []) if p % 2 == 0]
-                    for p in nat_cands:
-                        if is_puzzle_valid("top_transfers", p, is_matchday=True):
-                            selected_tt = p
-                            record_selection("top_transfers", p)
-                            break
+        if "top_transfers" in game_meta_map:
+            selected_tt = None
+            if fixture:
+                if chosen_club_actual:
+                    cand_pairs = [
+                        (chosen_club_actual, canonicalize_club_name(chosen_club_actual)),
+                        (alt_club, canon_alt),
+                    ]
                 else:
-                    # Club candidates (must be odd numbers for club mode)
-                    club_cands = [p for p in club_puzzles.get(candidate, []) if p % 2 == 1]
-                    for p in club_cands:
-                        if is_puzzle_valid("top_transfers", p, candidate, is_matchday=True):
+                    cand_pairs = [(chosen_club, canon_chosen), (alt_club, canon_alt)]
+
+                for raw_c, canon_c in cand_pairs:
+                    if not canon_c:
+                        continue
+                    if is_international:
+                        nat_cands = [
+                            p
+                            for p in nat_puzzles.get(canonicalize_nationality(raw_c), [])
+                            if p % 2 == 0
+                        ]
+                        p = select_first_valid("top_transfers", nat_cands, is_matchday=True)
+                        if p is not None:
                             selected_tt = p
                             if not chosen_club_actual:
-                                chosen_club_actual = candidate
-                            record_selection("top_transfers", p, candidate)
+                                chosen_club_actual = raw_c
                             break
-                if selected_tt:
-                    break
+                    else:
+                        club_cands = [p for p in club_puzzles.get(canon_c, []) if p % 2 == 1]
+                        p = select_first_valid(
+                            "top_transfers",
+                            club_cands,
+                            target_club=raw_c,
+                            is_matchday=True,
+                        )
+                        if p is not None:
+                            selected_tt = p
+                            if not chosen_club_actual:
+                                chosen_club_actual = raw_c
+                            break
 
-        if not selected_tt:
-            # Fallback to rotation
-            tt_cycle = game_cycle("top_transfers")
-            curr = rotation_cursor["top_transfers"]
-            for offset in range(tt_cycle):
-                candidate = ((curr + offset - 1) % tt_cycle) + 1
-                if is_puzzle_valid("top_transfers", candidate, is_matchday=False):
-                    selected_tt = candidate
-                    record_selection("top_transfers", candidate)
-                    rotation_cursor["top_transfers"] = (candidate % tt_cycle) + 1
-                    break
+            if selected_tt is None:
+                preferred_parity = rotation_cursor["top_transfers"] % 2
+                select_from_rotation("top_transfers", preferred_parity=preferred_parity)
 
-        # Set finalized matchday context if active
+        # Finalize matchday_context (preserving existing schema)
         if fixture:
-            featured = chosen_club_actual or chosen_club
-            last_featured_derby[derby_key] = featured
+            # On repeat head-to-head clashes, strictly honor derby alternation for featured_club
+            if last_featured_derby.get(derby_key) is not None:
+                featured = chosen_club
+            else:
+                featured = chosen_club_actual or chosen_club
+            last_featured_derby[derby_key] = canonicalize_club_name(featured)
             day_entry["matchday_context"] = {
                 "clash_name": clash_name,
                 "competition": comp,
@@ -381,50 +940,128 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
                 ),
             }
 
+        # Ordered club targets for secondary matchday-aligned modes
+        matchday_canon_clubs = []
+        if fixture and not is_international:
+            primary_c = canonicalize_club_name(chosen_club_actual or chosen_club)
+            for c in (primary_c, canon_chosen, canon_alt):
+                if c and c not in matchday_canon_clubs:
+                    matchday_canon_clubs.append(c)
+
         # C. Top Scorers (Competition Matchday Target)
-        selected_ts = None
-        if target_comp_scorers:
-            comp_candidates = scorers_comp_puzzles.get(target_comp_scorers, [])
-            for p in comp_candidates:
-                if is_puzzle_valid("top_scorers", p):
-                    selected_ts = p
-                    record_selection("top_scorers", p)
-                    break
+        if "top_scorers" in game_meta_map:
+            selected_ts = None
+            if fixture and canon_comp:
+                selected_ts = select_first_valid(
+                    "top_scorers",
+                    scorers_comp_puzzles.get(canon_comp, []),
+                    is_matchday=True,
+                )
+            if selected_ts is None:
+                select_from_rotation("top_scorers")
 
-        if not selected_ts:
-            # Fallback to rotation
-            ts_cycle = game_cycle("top_scorers")
-            curr = rotation_cursor["top_scorers"]
-            for offset in range(ts_cycle):
-                candidate = ((curr + offset - 1) % ts_cycle) + 1
-                if is_puzzle_valid("top_scorers", candidate):
-                    selected_ts = candidate
-                    record_selection("top_scorers", candidate)
-                    rotation_cursor["top_scorers"] = (candidate % ts_cycle) + 1
-                    break
+        # D. Lin'em Up (Clash -> Club -> Competition Matchday Target)
+        if "linem_up" in game_meta_map:
+            selected_lu = None
+            if fixture:
+                if derby_key and derby_key in linem_up_clash_puzzles:
+                    selected_lu = select_first_valid(
+                        "linem_up",
+                        linem_up_clash_puzzles[derby_key],
+                        is_matchday=True,
+                    )
+                if selected_lu is None:
+                    for c in matchday_canon_clubs:
+                        selected_lu = select_first_valid(
+                            "linem_up",
+                            linem_up_club_puzzles.get(c, []),
+                            is_matchday=True,
+                        )
+                        if selected_lu is not None:
+                            break
+                if selected_lu is None and canon_comp:
+                    selected_lu = select_first_valid(
+                        "linem_up",
+                        linem_up_comp_puzzles.get(canon_comp, []),
+                        is_matchday=True,
+                    )
+            if selected_lu is None:
+                select_from_rotation("linem_up")
 
-        # D. Standard Player Journey Games (Transfer Destination, Player Chain, Passport FC)
-        for gid in ["transfer_destination", "player_chain", "passport_fc"]:
-            g_cycle = game_cycle(gid)
-            curr = rotation_cursor[gid]
-            for offset in range(g_cycle):
-                candidate = ((curr + offset - 1) % g_cycle) + 1
-                if is_puzzle_valid(gid, candidate):
-                    record_selection(gid, candidate)
-                    rotation_cursor[gid] = (candidate % g_cycle) + 1
+        # E. Transfer Destination (from_club_name / to_club_name Matchday Target)
+        if "transfer_destination" in game_meta_map:
+            selected_td = None
+            for c in matchday_canon_clubs:
+                selected_td = select_first_valid(
+                    "transfer_destination",
+                    destination_club_puzzles.get(c, []),
+                    is_matchday=True,
+                )
+                if selected_td is not None:
                     break
+            if selected_td is None:
+                select_from_rotation("transfer_destination")
+
+        # F. Played With (shared_clubs Matchday Target)
+        if "played_with" in game_meta_map:
+            selected_pw = None
+            for c in matchday_canon_clubs:
+                selected_pw = select_first_valid(
+                    "played_with",
+                    played_with_club_puzzles.get(c, []),
+                    is_matchday=True,
+                )
+                if selected_pw is not None:
+                    break
+            if selected_pw is None:
+                select_from_rotation("played_with")
+
+        # G. Teammates (shared_clubs Matchday Target)
+        if "teammates" in game_meta_map:
+            selected_tm = None
+            for c in matchday_canon_clubs:
+                selected_tm = select_first_valid(
+                    "teammates",
+                    teammates_club_puzzles.get(c, []),
+                    is_matchday=True,
+                )
+                if selected_tm is not None:
+                    break
+            if selected_tm is None:
+                select_from_rotation("teammates")
+
+        # H. Passport FC (club Matchday Target with entity freeze + LRU fallback)
+        if "passport_fc" in game_meta_map:
+            selected_pfc = None
+            for c in matchday_canon_clubs:
+                selected_pfc = select_first_valid(
+                    "passport_fc",
+                    passport_club_puzzles.get(c, []),
+                    is_matchday=True,
+                )
+                if selected_pfc is not None:
+                    break
+            if selected_pfc is None:
+                select_from_rotation("passport_fc")
+
+        # I. All remaining active games from games.json (player_chain, this_and_that,
+        #    anyone_but, more_or_less, and any future active modes)
+        for gid in game_ids:
+            if gid not in day_entry["puzzles"]:
+                select_from_rotation(gid)
 
         ledger[date_str] = day_entry
 
     return ledger
 
 
-def audit_schedule_freeze(ledger=None):
+def audit_schedule_freeze(ledger=None, entity_freeze_after=None, games_json_path=None):
     """
-    Audits the generated schedule ledger for:
-    1. >= 100-day repeat freeze per puzzle ID.
-    2. >= 100-day repeat freeze per club for club games.
-    3. Complete 6-game coverage for all dates.
+    Audits the schedule ledger for:
+    1. Complete coverage of all active games in games.json for every date.
+    2. Valid puzzle bounds (1..cycleDays) and >= 100-day repeat freeze per puzzle ID.
+    3. Entity repeat freeze (clubs & nationalities) respecting configured per-mode
+       windows for all dates > entity_freeze_after (defaulting to LEGACY_ENTITY_FREEZE_CUTOFF).
     Returns (is_valid: bool, issues_list: list).
     """
     if ledger is None:
@@ -434,25 +1071,33 @@ def audit_schedule_freeze(ledger=None):
         with open(LEDGER_FILE, "r", encoding="utf-8") as f:
             ledger = json.load(f)
 
-    sorted_dates = sorted(ledger.keys())
-    print(
-        f"\n🔍 Auditing schedule ledger across {len(sorted_dates)} dates ({sorted_dates[0]} to {sorted_dates[-1]})..."
+    if not ledger:
+        return False, ["Ledger is empty"]
+
+    active_games = load_active_games(games_json_path)
+    games = [g["id"] for g in active_games]
+    cycle_days_map = {g["id"]: g["cycle_days"] for g in active_games}
+    metadata = load_puzzle_metadata()
+
+    cutoff_date = (
+        _parse_date(entity_freeze_after)
+        if entity_freeze_after is not None
+        else LEGACY_ENTITY_FREEZE_CUTOFF
     )
 
-    games = [
-        "top_transfers",
-        "transfer_destination",
-        "top_scorers",
-        "club_connect",
-        "player_chain",
-        "passport_fc",
-    ]
-    cycle_days_map = load_game_cycle_days()
+    sorted_dates = sorted(ledger.keys())
+    print(
+        f"\n🔍 Auditing schedule ledger across {len(sorted_dates)} dates "
+        f"({sorted_dates[0]} to {sorted_dates[-1]}) for {len(games)} active games..."
+    )
+
     last_seen_puzzles = {g: {} for g in games}
+    last_seen_entities = {bucket: {} for bucket in ENTITY_FREEZE_CONFIG}
     issues = []
     matchdays_count = 0
 
     for day_idx, date_str in enumerate(sorted_dates):
+        current_date = _parse_date(date_str)
         entry = ledger[date_str]
         puzzles = entry.get("puzzles", {})
         if entry.get("matchday_context"):
@@ -464,20 +1109,37 @@ def audit_schedule_freeze(ledger=None):
                 issues.append(f"{date_str}: Missing puzzle assignment for game '{g}'")
                 continue
             max_pnum = cycle_days_map.get(g, TOTAL_PUZZLES)
-            if not (1 <= pnum <= max_pnum):
+            if not isinstance(pnum, int) or not (1 <= pnum <= max_pnum):
                 issues.append(
                     f"{date_str}: Out-of-bounds puzzle #{pnum} for game '{g}' (expected 1..{max_pnum})"
                 )
                 continue
 
+            # 1. Puzzle-ID 100-day freeze across ALL dates
             last_day = last_seen_puzzles[g].get(pnum)
             if last_day is not None:
                 diff = day_idx - last_day
                 if diff < FREEZE_DAYS:
                     issues.append(
-                        f"🚨 Freeze Violation in {g} on {date_str}: Puzzle #{pnum} repeated after only {diff} days! (Required: >={FREEZE_DAYS})"
+                        f"🚨 Puzzle-ID Freeze Violation in {g} on {date_str}: "
+                        f"Puzzle #{pnum} repeated after only {diff} days! (Required: >={FREEZE_DAYS})"
                     )
             last_seen_puzzles[g][pnum] = day_idx
+
+            # 2. Entity repeat freeze (seeded on all dates; enforced for dates > cutoff_date)
+            bucket, entity_key, entity_label = _entity_for_puzzle(g, pnum, metadata)
+            if bucket and entity_key:
+                min_gap = ENTITY_FREEZE_CONFIG[bucket]["min_days"]
+                last_entity_day = last_seen_entities[bucket].get(entity_key)
+                if last_entity_day is not None and current_date > cutoff_date:
+                    diff = day_idx - last_entity_day
+                    if diff < min_gap:
+                        issues.append(
+                            f"🚨 Entity Freeze Violation in {bucket} on {date_str}: "
+                            f"'{entity_label}' (Puzzle #{pnum}) repeated after only {diff} days! "
+                            f"(Required: >={min_gap})"
+                        )
+                last_seen_entities[bucket][entity_key] = day_idx
 
     if issues:
         print(f"❌ Audit Failed! Found {len(issues)} freeze or assignment issues:")
@@ -486,14 +1148,15 @@ def audit_schedule_freeze(ledger=None):
         if len(issues) > 10:
             print(f"  ... and {len(issues) - 10} more.")
         return False, issues
-    else:
-        print("✅ 100% Audit Success!")
-        print(f"  • 0 freeze violations across {len(sorted_dates)} days.")
-        print(f"  • All {len(games)} games have valid puzzle assignments for every date.")
-        print(
-            f"  • {matchdays_count} active matchday derbies & special events successfully contextualized."
-        )
-        return True, []
+
+    print("✅ 100% Audit Success!")
+    print(f"  • 0 puzzle-ID freeze violations across {len(sorted_dates)} days.")
+    print(f"  • 0 entity freeze violations after {cutoff_date.isoformat()}.")
+    print(f"  • All {len(games)} active games have valid puzzle assignments for every date.")
+    print(
+        f"  • {matchdays_count} active matchday derbies & special events successfully contextualized."
+    )
+    return True, []
 
 
 def save_ledger(ledger):
@@ -511,13 +1174,22 @@ def main():
         "--days", type=int, default=365, help="Number of days to schedule (default: 365)"
     )
     parser.add_argument(
-        "--audit-freeze", action="store_true", help="Verify 100-day freeze constraint across ledger"
+        "--freeze-before",
+        type=str,
+        default=None,
+        help="Preserve committed historical dates on or before YYYY-MM-DD (default: current UTC date)",
+    )
+    parser.add_argument(
+        "--audit-freeze",
+        action="store_true",
+        help="Verify puzzle-ID and entity freeze constraints across ledger",
     )
     parser.add_argument(
         "--show-date", type=str, help="Display schedule details for a specific date (YYYY-MM-DD)"
     )
 
     args = parser.parse_args()
+    freeze_before = _parse_date(args.freeze_before) if args.freeze_before else None
 
     if args.show_date:
         if not os.path.exists(LEDGER_FILE):
@@ -544,14 +1216,18 @@ def main():
         return
 
     if args.generate:
-        print(f"\n🚀 Generating contextual puzzle schedule ledger for {args.days} days...")
-        ledger = build_schedule_ledger(total_days=args.days)
+        effective_freeze = freeze_before or _utc_today()
+        print(
+            f"\n🚀 Generating contextual puzzle schedule ledger for {args.days} days "
+            f"(freeze-before: {effective_freeze.isoformat()})..."
+        )
+        ledger = build_schedule_ledger(total_days=args.days, freeze_before=effective_freeze)
         save_ledger(ledger)
-        valid, _ = audit_schedule_freeze(ledger)
+        valid, _ = audit_schedule_freeze(ledger, entity_freeze_after=effective_freeze)
         sys.exit(0 if valid else 1)
 
     if args.audit_freeze:
-        valid, _ = audit_schedule_freeze()
+        valid, _ = audit_schedule_freeze(entity_freeze_after=freeze_before)
         sys.exit(0 if valid else 1)
 
     parser.print_help()

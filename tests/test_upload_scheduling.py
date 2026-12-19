@@ -89,7 +89,7 @@ class TestUploadScheduling(unittest.TestCase):
 
     def test_future_scheduled_slots(self):
         """When immediate_first=False, slots target future peak hours."""
-        start = datetime.datetime(2026, 9, 16, 8, 0, 0, tzinfo=datetime.timezone.utc)
+        start = datetime.datetime(2026, 9, 16, 8, 0, 0, tzinfo=datetime.UTC)
         slots = compute_scheduled_slots(
             2, start_dt=start, slot_hours=[12, 20], immediate_first=False
         )

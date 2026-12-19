@@ -221,42 +221,7 @@ FootyUI.bootGamePermalink(
   ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
     // Key playerMap by canonical player_id (falling back to name|nationality|position) so homonyms like Ronaldo and Rodri are never collapsed
     const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
-    const playerMap = new Map();
-    for (const p of rawPlayers) {
-      if (!p || !p.Name) continue;
-      const norm = FootyUI.normalizeStr(p.Name);
-      const natKey = FootyUI.normalizeStr(p.Nationality || '');
-      const posKey = FootyUI.normalizeStr(p.Position || '');
-      const key =
-        p.player_id !== undefined && p.player_id !== null && p.player_id !== ''
-          ? `pid:${p.player_id}`
-          : `${norm}|${natKey}|${posKey}`;
-      if (!playerMap.has(key)) {
-        playerMap.set(key, p);
-      } else {
-        const existing = playerMap.get(key);
-        const higherValue = Math.max(Number(p.MarketValue || 0), Number(existing.MarketValue || 0));
-        const nationality = existing.Nationality || p.Nationality || '';
-        const position =
-          existing.Position && existing.Position !== 'Player'
-            ? existing.Position
-            : p.Position || '';
-        const name =
-          // eslint-disable-next-line no-control-regex
-          /[^\x00-\x7F]/.test(p.Name) && !/[^\x00-\x7F]/.test(existing.Name)
-            ? p.Name
-            : existing.Name;
-        playerMap.set(key, {
-          ...existing,
-          Name: name,
-          Nationality: nationality,
-          Position: position,
-          MarketValue: higherValue,
-        });
-      }
-    }
-
-    const allPlayersList = Array.from(playerMap.values());
+    const allPlayersList = FootyUI.dedupePlayers(rawPlayers);
 
     const puzzleId =
       _bootPuzzleId !== undefined
@@ -293,18 +258,10 @@ FootyUI.bootGamePermalink(
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
         initial: INITIAL_LIVES,
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => {
           if (!gameOver) endGame(false);
-        },
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES && !gameOver) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
         },
       });
 
@@ -445,14 +402,6 @@ FootyUI.bootGamePermalink(
         });
       });
 
-      // Add Life button
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) {
-        addLifeBtn.addEventListener('click', () => {
-          if (!gameOver) livesCtrl.add();
-        });
-      }
-
       // Reopen Modal from summary
       document.getElementById('reopen-modal-btn').addEventListener('click', () => {
         showPassportModal(true);
@@ -474,10 +423,7 @@ FootyUI.bootGamePermalink(
       document.getElementById('total-steps').textContent = activeGameData.total_steps || 4;
 
       // Game note
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Back-in-time Prev/Next navigation
       FootyUI.initDayNavigation({
@@ -768,7 +714,7 @@ FootyUI.bootGamePermalink(
       errElem.classList.add('hidden');
 
       if (!rawVal) {
-        showError("Please type a footballer's name.");
+        FootyUI.showGuessError("Please type a footballer's name.");
         return;
       }
 
@@ -785,23 +731,13 @@ FootyUI.bootGamePermalink(
           : null);
 
       if (!matchedPlayer) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (isFetchErr) {
-          const errMsg =
-            typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-              ? FootyI18n.t('catalog_submit_error_players')
-              : 'Could not verify player — connection issue. Check your connection and try again.';
-          showError(errMsg);
-        } else {
-          showError(
-            FootyI18n.t(
-              'pf_player_not_recognized',
-              'Player not recognized. Please pick from the dropdown.'
-            )
-          );
-        }
+        FootyUI.reportCatalogError(dropdown, {
+          entity: 'players',
+          fallbackMsg: FootyI18n.t(
+            'pf_player_not_recognized',
+            'Player not recognized. Please pick from the dropdown.'
+          ),
+        });
         return;
       }
 
@@ -836,7 +772,7 @@ FootyUI.bootGamePermalink(
           maxScore: activeGameData.total_steps,
           extraDetails: 'duplicate guess',
         });
-        showError('You already used this player in an earlier step!');
+        FootyUI.showGuessError('You already used this player in an earlier step!');
         return;
       }
 
@@ -909,13 +845,13 @@ FootyUI.bootGamePermalink(
             maxScore: activeGameData.total_steps,
             extraDetails: 'duplicate wrong guess',
           });
-          showError(FootyI18n.t('pf_already_guessed_player', { player: playerName }));
+          FootyUI.showGuessError(FootyI18n.t('pf_already_guessed_player', { player: playerName }));
           return;
         }
 
         // Incorrect
         wrongGuesses.add(matchedPlayer);
-        shakeInput();
+        FootyUI.shakeElement('fa-guess-panel');
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
 
         FootyUI.trackGuess({
@@ -1111,21 +1047,6 @@ FootyUI.bootGamePermalink(
           }
         },
       });
-    }
-
-    function showError(msg) {
-      const errElem = document.getElementById('error-message');
-      errElem.textContent = msg;
-      errElem.classList.remove('hidden');
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-        FootyUI.announce(msg, 'assertive');
-      }
-    }
-
-    function shakeInput() {
-      const panel = document.getElementById('fa-guess-panel');
-      panel.classList.add('animate-shake');
-      setTimeout(() => panel.classList.remove('animate-shake'), 400);
     }
 
     function generateEmojiGrid(_won, _score, _total) {

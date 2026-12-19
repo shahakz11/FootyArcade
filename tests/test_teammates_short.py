@@ -186,9 +186,7 @@ class TestTeammatesShortRenderMP4(unittest.TestCase):
                     "json",
                     out_mp4,
                 ]
-                proc = subprocess.run(
-                    cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True
-                )
+                proc = subprocess.run(cmd, capture_output=True, check=True)
                 info = json.loads(proc.stdout.decode("utf-8"))
                 streams = info.get("streams", [])
                 video_streams = [s for s in streams if s.get("codec_type") == "video"]

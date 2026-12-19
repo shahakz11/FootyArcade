@@ -1,0 +1,508 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+/**
+ * Minimal RFC 4180 CSV parser (zero external dependencies) supporting multiline
+ * quoted fields and escaped double quotes ("").
+ */
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  if (rows.length === 0) return [];
+  const headers = rows[0];
+  return rows.slice(1).map((cols) => {
+    const obj = {};
+    for (let c = 0; c < headers.length; c++) {
+      obj[headers[c]] = cols[c] !== undefined ? cols[c] : '';
+    }
+    return obj;
+  });
+}
+
+function createMockSheet(name, initialRows = []) {
+  const rows = initialRows.map((r) => [...r]);
+
+  function makeRange(startRow, startCol, numRows, numCols) {
+    return {
+      getValue() {
+        const row = rows[startRow - 1] || [];
+        return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
+      },
+      getValues() {
+        const out = [];
+        for (let r = 0; r < numRows; r++) {
+          const row = rows[startRow - 1 + r] || [];
+          const slice = [];
+          for (let c = 0; c < numCols; c++) {
+            slice.push(row[startCol - 1 + c] !== undefined ? row[startCol - 1 + c] : '');
+          }
+          out.push(slice);
+        }
+        return out;
+      },
+      setValue(val) {
+        while (rows.length < startRow) rows.push([]);
+        while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
+        rows[startRow - 1][startCol - 1] = val;
+        return this;
+      },
+      setFontWeight() {
+        return this;
+      },
+      setBackground() {
+        return this;
+      },
+      setFontColor() {
+        return this;
+      },
+      setHorizontalAlignment() {
+        return this;
+      },
+      setDataValidation() {
+        return this;
+      },
+    };
+  }
+
+  return {
+    getName: () => name,
+    clear: () => {
+      rows.length = 0;
+    },
+    getLastRow: () => rows.length,
+    getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
+    appendRow: (row) => {
+      rows.push([...row]);
+    },
+    getDataRange: () => ({
+      getValues: () => rows.map((r) => [...r]),
+    }),
+    getRange: (r, c, nr = 1, nc = 1) => makeRange(r, c, nr, nc),
+    setFrozenRows: () => {},
+    setColumnWidth: () => {},
+  };
+}
+
+function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+  const appendedRows = [];
+
+  function wrapSheet(sheet) {
+    if (sheet._wrapped) return sheet;
+    const origAppend = sheet.appendRow;
+    sheet.appendRow = (row) => {
+      appendedRows.push({ sheet: sheet.getName(), row: [...row] });
+      return origAppend(row);
+    };
+    sheet._wrapped = true;
+    return sheet;
+  }
+
+  Object.keys(sheets).forEach((k) => wrapSheet(sheets[k]));
+
+  const mockSpreadsheet = {
+    getSheetByName: (name) => sheets[name] || null,
+    getActiveSheet: () => {
+      const first = Object.keys(sheets)[0];
+      return first ? sheets[first] : null;
+    },
+    insertSheet: (name) => {
+      sheets[name] = wrapSheet(createMockSheet(name, []));
+      return sheets[name];
+    },
+  };
+
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Logger: { log: () => {} },
+    Utilities: { sleep: () => {} },
+    PropertiesService: {
+      getScriptProperties: () => ({ getProperty: () => '' }),
+    },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => mockSpreadsheet,
+      openById: () => mockSpreadsheet,
+      newDataValidation: () => ({
+        requireValueInList() {
+          return this;
+        },
+        build() {
+          return {};
+        },
+      }),
+    },
+    UrlFetchApp: {
+      fetch: (url, opts) => {
+        if (urlFetchHandler) return urlFetchHandler(url, opts);
+        return {
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () => '',
+        };
+      },
+    },
+    GmailApp: {
+      search: () => [],
+      sendEmail: () => {},
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (text) => ({
+        setMimeType() {
+          return this;
+        },
+        getContent() {
+          return text;
+        },
+      }),
+    },
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(
+    code +
+      '\nthis.__EXPORTS = {' +
+      ' SPANISH_LEADS, ENGLISH_LEADS,' +
+      ' OUTREACH_UTM_MEDIUM, OUTREACH_UTM_CAMPAIGN_EN, OUTREACH_UTM_CAMPAIGN_ES,' +
+      ' OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES,' +
+      ' PLAYMAKER_URL_EN, PLAYMAKER_URL_ES' +
+      ' };',
+    sandbox,
+    { filename: 'gas_outreach/Code.js' }
+  );
+
+  return { sandbox, exports: sandbox.__EXPORTS, appendedRows };
+}
+
+const PLAYMAKER_URL_REGEX = /https?:\/\/playmaker\.best[^\s)"'<>]*/gi;
+const LOWERCASE_UTM_TOKEN_REGEX = /^[a-z0-9_]+$/;
+
+function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFooter, label }) {
+  const matches = body.match(PLAYMAKER_URL_REGEX) || [];
+  assert.ok(
+    matches.length >= 1,
+    `${label}: expected at least one playmaker.best URL in email body`
+  );
+
+  const expectedCampaign = isSpanish ? 'partner_outreach_es' : 'partner_outreach_en';
+
+  for (const rawUrl of matches) {
+    const cleanUrl = rawUrl.replace(/[.,;:!?]+$/, '');
+    const parsed = new URL(cleanUrl);
+    const utmSource = parsed.searchParams.get('utm_source');
+    const utmMedium = parsed.searchParams.get('utm_medium');
+    const utmCampaign = parsed.searchParams.get('utm_campaign');
+
+    assert.strictEqual(
+      utmSource,
+      expectedSlug,
+      `${label}: URL ${cleanUrl} has utm_source=${JSON.stringify(utmSource)}, expected ${JSON.stringify(expectedSlug)}`
+    );
+    assert.strictEqual(
+      utmMedium,
+      'outreach_email',
+      `${label}: URL ${cleanUrl} has utm_medium=${JSON.stringify(utmMedium)}, expected "outreach_email"`
+    );
+    assert.strictEqual(
+      utmCampaign,
+      expectedCampaign,
+      `${label}: URL ${cleanUrl} has utm_campaign=${JSON.stringify(utmCampaign)}, expected ${JSON.stringify(expectedCampaign)}`
+    );
+
+    for (const [paramName, paramVal] of [
+      ['utm_source', utmSource],
+      ['utm_medium', utmMedium],
+      ['utm_campaign', utmCampaign],
+    ]) {
+      assert.strictEqual(
+        paramVal,
+        paramVal.trim().toLowerCase(),
+        `${label}: ${paramName} must be lowercase to match analytics.js normalization`
+      );
+      assert.ok(
+        LOWERCASE_UTM_TOKEN_REGEX.test(paramVal),
+        `${label}: ${paramName}=${JSON.stringify(paramVal)} must match /^[a-z0-9_]+$/`
+      );
+    }
+  }
+
+  assert.ok(
+    body.trimEnd().endsWith(optOutFooter),
+    `${label}: email body must end with localized opt-out footer`
+  );
+}
+
+function validateCsvAndGasParity(csvRows, gasLeads, label) {
+  assert.strictEqual(
+    csvRows.length,
+    gasLeads.length,
+    `${label}: CSV row count (${csvRows.length}) must match gas_outreach/Code.js (${gasLeads.length})`
+  );
+
+  const fieldMap = [
+    ['Target Company', 'company'],
+    ['Category', 'category'],
+    ['Recipient Email', 'email'],
+    ['Fallback Channel', 'fallbackChannel'],
+    ['Fallback URL / Handle', 'fallbackUrl'],
+    ['Subject', 'subject'],
+    ['Email Body', 'body'],
+  ];
+
+  for (let i = 0; i < csvRows.length; i++) {
+    const csvRow = csvRows[i];
+    const gasLead = gasLeads[i];
+    for (const [csvKey, gasKey] of fieldMap) {
+      assert.strictEqual(
+        gasLead[gasKey],
+        csvRow[csvKey],
+        `${label} row ${i} (${csvRow['Target Company']}): field drift on "${csvKey}" vs "${gasKey}"`
+      );
+    }
+  }
+}
+
+function runTests() {
+  console.log('=== Testing Outreach UTM Builder, Opt-Out Footers & CSV/GAS Parity ===');
+
+  const { sandbox, exports: gas } = loadGasOutreach();
+
+  // 1. Unit tests for normalizeProspectSlug and buildOutreachUtmUrl
+  assert.strictEqual(sandbox.normalizeProspectSlug('FotMob'), 'fotmob');
+  assert.strictEqual(sandbox.normalizeProspectSlug('FútbolFantasy'), 'futbolfantasy');
+  assert.strictEqual(sandbox.normalizeProspectSlug('Comunio España'), 'comunio_espana');
+  assert.strictEqual(
+    sandbox.normalizeProspectSlug('BeSoccer / Resultados de Fútbol'),
+    'besoccer_resultados_de_futbol'
+  );
+  assert.strictEqual(
+    sandbox.normalizeProspectSlug('Football365 (Planet Sport)'),
+    'football365_planet_sport'
+  );
+  assert.strictEqual(sandbox.normalizeProspectSlug('365Scores'), '365scores');
+  assert.strictEqual(sandbox.normalizeProspectSlug('!!!', 'whoareya.com'), 'whoareya_com');
+  assert.strictEqual(sandbox.normalizeProspectSlug('', ''), 'partner');
+
+  assert.strictEqual(
+    sandbox.buildOutreachUtmUrl('https://playmaker.best', 'FotMob', false),
+    'https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en'
+  );
+  assert.strictEqual(
+    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/', 'Biwenger (Diario AS)', true),
+    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
+  );
+  assert.strictEqual(
+    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/?lang=es#top', 'Promiedos', true),
+    'https://playmaker.best/es/?lang=es&utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es#top'
+  );
+  console.log(
+    '  ✓ normalizeProspectSlug and buildOutreachUtmUrl produce deterministic lowercase UTMs'
+  );
+
+  // 2. Parse both CSVs and verify exact 1:1 parity with gas_outreach/Code.js
+  const enCsvRows = parseCsv(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_english_leads.csv'), 'utf8')
+  );
+  const esCsvRows = parseCsv(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
+  );
+
+  assert.strictEqual(enCsvRows.length, 9, 'Expected 9 rows in outreach_english_leads.csv');
+  assert.strictEqual(esCsvRows.length, 14, 'Expected 14 rows in outreach_spanish_leads.csv');
+
+  validateCsvAndGasParity(enCsvRows, gas.ENGLISH_LEADS, 'ENGLISH_LEADS');
+  validateCsvAndGasParity(esCsvRows, gas.SPANISH_LEADS, 'SPANISH_LEADS');
+  console.log(
+    '  ✓ Zero field drift between both outreach CSVs and gas_outreach/Code.js (23/23 leads)'
+  );
+
+  // 3. Verify 100% UTM coverage and opt-out footers across all 23 static templates
+  for (const lead of gas.ENGLISH_LEADS) {
+    validateTemplateCompliance({
+      body: lead.body,
+      expectedSlug: sandbox.normalizeProspectSlug(lead.company),
+      isSpanish: false,
+      optOutFooter: gas.OUTREACH_OPTOUT_EN,
+      label: `Static EN (${lead.company})`,
+    });
+  }
+  for (const lead of gas.SPANISH_LEADS) {
+    validateTemplateCompliance({
+      body: lead.body,
+      expectedSlug: sandbox.normalizeProspectSlug(lead.company),
+      isSpanish: true,
+      optOutFooter: gas.OUTREACH_OPTOUT_ES,
+      label: `Static ES (${lead.company})`,
+    });
+  }
+  console.log(
+    '  ✓ 100% of static EN (9) and ES (14) templates carry valid UTMs and opt-out footers'
+  );
+
+  // 4. Verify both dynamic auto-prospector templates in gas_outreach/Code.js
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [headers]),
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+    };
+
+    const { sandbox: dynSandbox, appendedRows } = loadGasOutreach({
+      sheets,
+      urlFetchHandler: (url) => {
+        if (url === 'https://whoareya.example') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><title>Who Are Ya? - Football Quiz</title><body>hello@whoareya.example</body></html>',
+          };
+        }
+        if (url === 'https://futboltotal.example') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><title>Fútbol Total - Noticias</title><body>contacto@futboltotal.example</body></html>',
+          };
+        }
+        return { getResponseCode: () => 404, getHeaders: () => ({}), getContentText: () => '' };
+      },
+    });
+
+    const enRes = dynSandbox.prospectAndAddDomain('whoareya.example', false);
+    assert.strictEqual(enRes.success, true);
+    const esRes = dynSandbox.prospectAndAddDomain('futboltotal.example', true);
+    assert.strictEqual(esRes.success, true);
+
+    assert.strictEqual(appendedRows.length, 2);
+    const enBody = appendedRows[0].row[7];
+    const esBody = appendedRows[1].row[7];
+
+    validateTemplateCompliance({
+      body: enBody,
+      expectedSlug: dynSandbox.normalizeProspectSlug(enRes.company, 'whoareya.example'),
+      isSpanish: false,
+      optOutFooter: gas.OUTREACH_OPTOUT_EN,
+      label: 'Dynamic EN (whoareya.example)',
+    });
+    validateTemplateCompliance({
+      body: esBody,
+      expectedSlug: dynSandbox.normalizeProspectSlug(esRes.company, 'futboltotal.example'),
+      isSpanish: true,
+      optOutFooter: gas.OUTREACH_OPTOUT_ES,
+      label: 'Dynamic ES (futboltotal.example)',
+    });
+    console.log(
+      '  ✓ Dynamic EN and ES auto-prospector templates emit valid UTMs and opt-out footers'
+    );
+  }
+
+  // 5. Negative checks: verify validators catch drift, missing UTMs, and missing opt-out footers
+  {
+    const driftedGas = gas.SPANISH_LEADS.map((lead, idx) =>
+      idx === 0 ? { ...lead, fallbackUrl: lead.fallbackUrl + ' (drift)' } : lead
+    );
+    assert.throws(
+      () => validateCsvAndGasParity(esCsvRows, driftedGas, 'Drifted SPANISH_LEADS'),
+      /field drift/i,
+      'Parity validator must fail when any lead field drifts'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: `Visit https://playmaker.best\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Missing UTM',
+        }),
+      /utm_source/i,
+      'Compliance validator must fail when a playmaker.best link omits UTM parameters'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Missing opt-out',
+        }),
+      /opt-out footer/i,
+      'Compliance validator must fail when a template omits the opt-out footer'
+    );
+    console.log(
+      '  ✓ Validators fail fast on field drift, missing UTMs, or missing opt-out footers'
+    );
+  }
+
+  console.log('\n✅ All outreach template, UTM, opt-out, and CSV/GAS sync tests passed!');
+}
+
+runTests();

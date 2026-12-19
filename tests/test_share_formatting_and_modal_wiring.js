@@ -840,6 +840,45 @@ async function runAsyncModalTests() {
       'Rolling ES URL must canonicalize to permanent /es/games/club_connect_p97.html'
     );
 
+    // Preserve League Mode EN ?league=...&p=... and strip stale tracking params even without window.FootyLeagueMode
+    const enLeagueUrl = FootyUIPerm.buildShareUrl(
+      'https://playmaker.best/games/top_scorers.html?league=premier-league&p=3&ref=old&utm_source=stale',
+      'share',
+      'top_scorers',
+      3
+    );
+    assert.strictEqual(
+      enLeagueUrl,
+      'https://playmaker.best/games/top_scorers.html?league=premier-league&p=3&utm_source=share&utm_medium=social_share&utm_campaign=top_scorers',
+      'EN League Mode URL must preserve league and p params and refresh UTM params'
+    );
+
+    // Preserve League Mode ES /es/games/...?league=...&p=...
+    const esLeagueUrl = FootyUIPerm.buildShareUrl(
+      'https://playmaker.best/es/games/this_and_that.html?league=world-cup&p=2&source=legacy',
+      'whatsapp',
+      'this_and_that',
+      2
+    );
+    assert.strictEqual(
+      esLeagueUrl,
+      'https://playmaker.best/es/games/this_and_that.html?league=world-cup&p=2&utm_source=whatsapp&utm_medium=social_share&utm_campaign=this_and_that',
+      'ES League Mode URL must preserve /es/ prefix, league, and p params'
+    );
+
+    // Preserve linem_up League Mode ?league=...&match=...
+    const linemUpLeagueUrl = FootyUIPerm.buildShareUrl(
+      'https://playmaker.best/games/linem_up.html?league=premier-league&match=3838015&ref=hub',
+      'copy',
+      'linem_up',
+      2
+    );
+    assert.strictEqual(
+      linemUpLeagueUrl,
+      'https://playmaker.best/games/linem_up.html?league=premier-league&match=3838015&utm_source=copy&utm_medium=social_share&utm_campaign=linem_up',
+      'linem_up League Mode URL must preserve league and match params'
+    );
+
     // buildBackInTimeLinks emits _p{puzzleNum - d}.html
     const bitLinks = FootyUIPerm.buildBackInTimeLinks('top_transfers', 3, null, 97);
     assert.strictEqual(bitLinks.length, 3);

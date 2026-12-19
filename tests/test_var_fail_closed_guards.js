@@ -773,7 +773,11 @@ function testClientFourNonTop10Engines() {
       isSpanish: () => false,
       livesCtrl: { add: () => addCalls++ },
       wrongGuessesCtrl: { delete: (x) => wrongDeleted.push(x) },
-      FootyUI: { toast: () => {}, FootyCatalog: { findCached: () => null } },
+      FootyUI: {
+        isSpanishLocale: () => false,
+        toast: () => {},
+        FootyCatalog: { findCached: () => null },
+      },
       renderTables: () => {},
       updateScoreBar: () => {},
       saveCurrentProgress: () => {},
@@ -919,7 +923,7 @@ function testClientFourNonTop10Engines() {
       createAnswerCard: () => ({}),
       revealPlayerCard: () => {},
       isSpanish: () => false,
-      FootyUI: { toast: () => {} },
+      FootyUI: { isSpanishLocale: () => false, toast: () => {} },
       saveCurrentProgress: () => {},
       endGame: () => {},
     };

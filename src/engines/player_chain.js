@@ -83,18 +83,10 @@ FootyUI.bootGamePermalink(
         initial: INITIAL_LIVES,
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => {
           endGame(false, false);
-        },
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES && !gameOver) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
         },
       });
 
@@ -296,14 +288,6 @@ FootyUI.bootGamePermalink(
         });
       });
 
-      // Add Life button
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) {
-        addLifeBtn.addEventListener('click', () => {
-          if (!gameOver) livesCtrl.add();
-        });
-      }
-
       // Reopen Modal from summary
       document.getElementById('reopen-modal-btn').addEventListener('click', () => {
         const modalEl = document.getElementById('result-modal');
@@ -415,10 +399,7 @@ FootyUI.bootGamePermalink(
       document.getElementById('mystery-pos-text').textContent = posVal;
 
       // Show game note if available
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Header Back-in-time Prev/Next navigation
       FootyUI.initDayNavigation({
@@ -820,20 +801,7 @@ FootyUI.bootGamePermalink(
       const matched = resolvedObj ? resolvedObj.Name : null;
 
       if (!matched) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
-        const errMsg = isFetchErr
-          ? typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-            ? FootyI18n.t('catalog_submit_error_players')
-            : 'Could not verify player — connection issue. Check your connection and try again.'
-          : errEl.dataset.defaultMsg;
-        errEl.textContent = errMsg;
-        errEl.classList.remove('hidden');
-        if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-          FootyUI.announce(errMsg, 'assertive');
-        }
+        FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
         return;
       }
       errEl.classList.add('hidden');

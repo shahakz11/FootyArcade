@@ -402,9 +402,17 @@ async function runTests() {
     path.join(rootDir, 'games', 'footy-top10-engine.js'),
     'utf8'
   );
+  const dropdownSrcCode = fs.readFileSync(
+    path.join(rootDir, 'src', 'footy-ui', 'js', 'dropdown.js'),
+    'utf8'
+  );
   assert(
-    top10EngineCode.includes('hasFetchError'),
-    'games/footy-top10-engine.js submit handler must check dropdown.hasFetchError()'
+    dropdownSrcCode.includes('hasFetchError') && dropdownSrcCode.includes('reportCatalogError'),
+    'src/footy-ui/js/dropdown.js must check hasFetchError() inside reportCatalogError()'
+  );
+  assert(
+    top10EngineCode.includes('reportCatalogError') || top10EngineCode.includes('hasFetchError'),
+    'games/footy-top10-engine.js submit handler must delegate to FootyUI.reportCatalogError() or check hasFetchError()'
   );
   const top10Templates = new Set(['top_transfers_template.html', 'top_scorers_template.html']);
 
@@ -441,8 +449,8 @@ async function runTests() {
       );
     } else {
       assert(
-        engineCode.includes('hasFetchError'),
-        `${file} engine submit handler must check dropdown.hasFetchError()`
+        engineCode.includes('reportCatalogError') || engineCode.includes('hasFetchError'),
+        `${file} engine submit handler must delegate to FootyUI.reportCatalogError() or check hasFetchError()`
       );
     }
   }

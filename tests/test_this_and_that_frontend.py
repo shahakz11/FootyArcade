@@ -222,7 +222,10 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("dropdown.getSelected()", self.template_html)
         self.assertIn("dropdown.getTopMatch(val)", self.template_html)
         self.assertIn("dropdown.clearSelection()", self.template_html)
-        self.assertIn("errEl.classList.remove('hidden')", self.template_html)
+        self.assertIn(
+            "FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl })",
+            self.template_html,
+        )
         self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.template_html)
         self.assertIn(
             "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.template_html
