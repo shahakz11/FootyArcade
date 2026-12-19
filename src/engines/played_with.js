@@ -94,10 +94,6 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) => Boolean(p && wrongGuessesList.some((g) => FootyUI.isPlayerMatch(g, p))),
       });
 
@@ -512,7 +508,7 @@ FootyUI.bootGamePermalink(
           name: playerName,
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
         });
-        wrongGuessesCtrl.add(playerName);
+        wrongGuessesCtrl.add(matchedPlayer);
         shakeInput();
 
         // Unlock next clue card
@@ -764,7 +760,7 @@ FootyUI.bootGamePermalink(
               ? { name: g, player_id: null }
               : { name: g.name, player_id: g.player_id != null ? g.player_id : null }
           );
-        wrongGuessesList.forEach((g) => wrongGuessesCtrl.add(g.name));
+        wrongGuessesList.forEach((g) => wrongGuessesCtrl.add(g.player_id != null ? g : g.name));
       }
       if (typeof inProgress.lives === 'number') {
         livesCtrl.set(inProgress.lives);

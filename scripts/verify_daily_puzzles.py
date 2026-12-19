@@ -3998,6 +3998,99 @@ class PuzzleVerifier:
             {"type": "teammates", "main_player": main_name, "teammates_count": len(teammates)},
         )
 
+    def audit_more_or_less(self, puzzle_num):
+        from more_or_less_generator import (
+            COMPARABLE_STAT_KEYS,
+            STAT_META_BY_KEY,
+            generate_more_or_less_puzzle,
+        )
+
+        stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+        if not os.path.exists(stats_path):
+            self.log_issue(
+                "more_or_less",
+                puzzle_num,
+                "ERROR",
+                "data/player_career_stats_summary.json not found",
+            )
+            return None, "", {}
+
+        if not hasattr(self, "_mol_stats_profiles"):
+            with open(stats_path, "r", encoding="utf-8") as f:
+                self._mol_stats_profiles = json.load(f).get("profiles") or {}
+
+        puzzle = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
+        chain = puzzle.get("chain") or []
+        total_rounds = int(puzzle.get("total_rounds") or 0)
+        if len(chain) != total_rounds + 1 or total_rounds < 1:
+            self.log_issue(
+                "more_or_less",
+                puzzle_num,
+                "ERROR",
+                f"Invalid chain length {len(chain)} for total_rounds={total_rounds}",
+            )
+
+        for idx, node in enumerate(chain):
+            pid_key = str(node.get("player_id"))
+            sk = node.get("stat_key")
+            val = node.get("stat_value")
+            if sk not in COMPARABLE_STAT_KEYS:
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} uses unsupported stat_key '{sk}'",
+                )
+            prof = self._mol_stats_profiles.get(pid_key)
+            if not prof:
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} player_id={pid_key} not found in player_career_stats_summary.json",
+                )
+            else:
+                sec, field, _, _ = STAT_META_BY_KEY[sk]
+                expected_val = (prof.get(sec) or {}).get(field)
+                if expected_val != val:
+                    self.log_issue(
+                        "more_or_less",
+                        puzzle_num,
+                        "ERROR",
+                        f"Node {idx} stat mismatch for {node.get('name')} ({sk}): got {val}, expected {expected_val}",
+                    )
+            if idx > 0:
+                prev = chain[idx - 1]
+                if str(prev.get("player_id")) == pid_key:
+                    self.log_issue(
+                        "more_or_less",
+                        puzzle_num,
+                        "ERROR",
+                        f"Consecutive duplicate player at nodes {idx - 1} and {idx}: {node.get('name')}",
+                    )
+                if prev.get("stat_key") == sk:
+                    self.log_issue(
+                        "more_or_less",
+                        puzzle_num,
+                        "ERROR",
+                        f"Consecutive duplicate stat_key at nodes {idx - 1} and {idx}: {sk}",
+                    )
+                if prev.get("stat_value") == val:
+                    self.log_issue(
+                        "more_or_less",
+                        puzzle_num,
+                        "ERROR",
+                        f"Consecutive tied stat_value at nodes {idx - 1} and {idx}: {val}",
+                    )
+
+        question = f"Are all {total_rounds} More or Less stat comparisons distinct and non-tied?"
+        summary_str = f"Chain nodes: {len(chain)} | Rounds: {total_rounds}"
+        return (
+            question,
+            summary_str,
+            {"type": "more_or_less", "rounds": total_rounds, "nodes": len(chain)},
+        )
+
     def run_deterministic_audit(self, game_id, puzzle_num):
         audit_map = {
             "top_transfers": self.audit_top_transfers,
@@ -4011,6 +4104,7 @@ class PuzzleVerifier:
             "anyone_but": self.audit_anyone_but,
             "linem_up": self.audit_linem_up,
             "teammates": self.audit_teammates,
+            "more_or_less": self.audit_more_or_less,
         }
         if game_id in audit_map:
             return audit_map[game_id](puzzle_num)

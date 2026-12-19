@@ -41,6 +41,7 @@ const ENGINE_GAMES = [
   'anyone_but',
   'club_connect',
   'linem_up',
+  'more_or_less',
   'passport_fc',
   'played_with',
   'player_chain',

@@ -84,17 +84,13 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) =>
           Boolean(
             p &&
             (guessedPlayers.has(FootyUI.normalizeStr(p.Name || '')) ||
               (wrongGuessesCtrl &&
                 typeof wrongGuessesCtrl.has === 'function' &&
-                wrongGuessesCtrl.has(p.Name)))
+                wrongGuessesCtrl.has(p)))
           ),
       });
 
@@ -595,7 +591,7 @@ FootyUI.bootGamePermalink(
       const alreadyWrong =
         wrongGuessesCtrl &&
         typeof wrongGuessesCtrl.has === 'function' &&
-        wrongGuessesCtrl.has(canonicalName);
+        wrongGuessesCtrl.has(matchCandidate);
       if (guessedPlayers.has(normCanonical) || alreadyWrong) {
         const totals = getScoreTotals();
         if (typeof FootyUI.trackGuess === 'function') {
@@ -617,7 +613,6 @@ FootyUI.bootGamePermalink(
         );
         return;
       }
-      guessedPlayers.add(normCanonical);
 
       // CHECK 3: Match against tables
       const matchedTableIndices = [];
@@ -634,6 +629,7 @@ FootyUI.bootGamePermalink(
 
       if (matchedTableIndices.length > 0) {
         // Correct guess!
+        guessedPlayers.add(normCanonical);
         const totals = getScoreTotals();
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
@@ -669,7 +665,7 @@ FootyUI.bootGamePermalink(
         checkWinCondition();
       } else {
         // Incorrect guess
-        wrongGuessesCtrl.add(canonicalName);
+        wrongGuessesCtrl.add(matchCandidate);
         const totals = getScoreTotals();
         const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
         if (typeof FootyUI.trackGuess === 'function') {

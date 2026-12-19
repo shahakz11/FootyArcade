@@ -929,7 +929,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 60, f"Expected 60 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes), 62, f"Expected 62 canonical URLs in sitemap.xml, found {len(url_nodes)}"
         )
 
         for node in url_nodes:
@@ -1253,8 +1253,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_all_live_game_pages_have_localized_h1_format_modifiers(self):
-        """Verify all 22 live EN/ES game pages include a non-branded sport or format modifier inside <h1>."""
-        self.assertEqual(len(self.live_slugs), 11, "Expected 11 live game modes (22 EN/ES pages)")
+        """Verify all 24 live EN/ES game pages include a non-branded sport or format modifier inside <h1>."""
+        self.assertEqual(len(self.live_slugs), 12, "Expected 12 live game modes (24 EN/ES pages)")
         checked = 0
         for slug in self.live_slugs:
             for lang, rel_path, keywords in (
@@ -1277,7 +1277,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     f"{rel_path} <h1> missing localized format/sport modifier keyword in '{h1_text}'",
                 )
                 checked += 1
-        self.assertEqual(checked, 22)
+        self.assertEqual(checked, 24)
 
     def test_no_internal_links_or_manifest_hit_firebase_redirects(self):
         """Scan all allowlisted public HTML files and manifest.json to ensure zero internal links or start_url hit a firebase.json redirect."""
@@ -1401,7 +1401,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 60)
+        self.assertEqual(len(url_nodes), 62)
 
         locs = []
         for node in url_nodes:

@@ -368,4 +368,38 @@ if (wg2.has('Player X') && wg2.has('Player Y')) {
   process.exit(1);
 }
 
+// Test 8: ID-aware FootyWrongGuesses persistence & legacy string-array compatibility
+console.log('\n[Test 8] ID-aware FootyWrongGuesses homonym isolation & restore');
+const wgId = new FootyUI.FootyWrongGuesses('wrong-section-id', 'wrong-container-id');
+const rodri1 = { Name: 'Rodri', player_id: 357565 };
+const rodri2 = { Name: 'Rodri', player_id: 630991 };
+wgId.add(rodri1);
+const serializedId = wgId.getAll();
+if (
+  wgId.has(rodri1) &&
+  !wgId.has(rodri2) &&
+  serializedId.length === 1 &&
+  serializedId[0].name === 'Rodri' &&
+  serializedId[0].player_id === '357565'
+) {
+  console.log('  ✓ ID-aware FootyWrongGuesses isolates distinct homonym player_ids');
+} else {
+  console.error('  ❌ FAILED: ID-aware FootyWrongGuesses mismatch:', serializedId);
+  process.exit(1);
+}
+
+const wgMixed = new FootyUI.FootyWrongGuesses('wrong-section-mixed', 'wrong-container-mixed');
+wgMixed.restore(['Legacy Player', { name: 'Rodri', player_id: '357565' }]);
+if (
+  wgMixed.has('Legacy Player') &&
+  wgMixed.has({ Name: 'Legacy Player', player_id: 999 }) &&
+  wgMixed.has(rodri1) &&
+  !wgMixed.has(rodri2)
+) {
+  console.log('  ✓ Mixed legacy string + ID-aware wrong guesses restore cleanly');
+} else {
+  console.error('  ❌ FAILED: Mixed restore check failed');
+  process.exit(1);
+}
+
 console.log('\n✅ ALL MID-GAME IN-PROGRESS STORAGE TESTS PASSED SUCCESSFULLY!');

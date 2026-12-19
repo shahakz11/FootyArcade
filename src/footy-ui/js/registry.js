@@ -106,6 +106,15 @@ export const GAMES_REGISTRY = [
     launchDate: '2026-12-16',
     cycleDays: 365,
   },
+  {
+    id: 'more_or_less',
+    icon: 'leaderboard',
+    color: '#f43f5e',
+    defaultName: 'More or Less',
+    defaultTagline: 'Compare career stats across a sliding chain of stars',
+    launchDate: '2026-12-12',
+    cycleDays: 365,
+  },
 ];
 GAMES_REGISTRY.forEach((g) => {
   g.nameKey = `game_${g.id}`;
