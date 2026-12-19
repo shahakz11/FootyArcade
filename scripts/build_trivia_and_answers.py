@@ -1563,7 +1563,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
     <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+        <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
             <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
             <span aria-hidden="true">/</span>
             <span class="text-on-background">{"Trivia de Fútbol" if is_es else "Football Trivia"}</span>
@@ -1981,7 +1981,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
     <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
-        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+        <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
             <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
             <span aria-hidden="true">/</span>
             <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>

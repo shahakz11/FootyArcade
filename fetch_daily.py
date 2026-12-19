@@ -1364,6 +1364,9 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('title="Play newer puzzle"', 'title="Jugar puzzle más reciente"'),
         ('alt="Giphy GIF"', 'alt="GIF animado de Giphy"'),
         ('alt="Player celebration GIF"', 'alt="GIF de celebración del jugador"'),
+        ('alt="Featured player portrait"', 'alt="Retrato del jugador destacado"'),
+        ('aria-label="10-round progress"', 'aria-label="Progreso de 10 rondas"'),
+        ('alt="Mystery teammate portrait"', 'alt="Retrato del compañero misterioso"'),
         # This & That How to Play Modal & UI
         (
             '<strong class="text-white">Objective:</strong> Name every footballer who matches <strong class="text-white">BOTH</strong> statements displayed at the top of the board.',

@@ -287,7 +287,7 @@
             class="bg-surface/80 border border-accent/25 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
             <div class="flex items-center gap-4">
                 <div class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
-                    <img id="main-player-img" src="" alt="Featured player portrait" width="80" height="80"
+                    <img id="main-player-img" src="" alt="Retrato del jugador destacado" width="80" height="80"
                         class="w-full h-full object-cover object-top" />
                     <div id="main-player-img-fallback"
                         class="hidden w-full h-full flex items-center justify-center bg-surface-container-high text-accent">
@@ -324,7 +324,7 @@
                     </span>
                 </div>
                 <div id="round-progress-bar" class="grid grid-cols-10 gap-1.5" role="progressbar"
-                    aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round progress">
+                    aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="Progreso de 10 rondas">
                     <!-- 10 segments rendered dynamically -->
                 </div>
             </div>
@@ -347,7 +347,7 @@
             <div class="flex flex-col items-center text-center space-y-3">
                 <div
                     class="portrait-frame w-36 h-44 sm:w-44 sm:h-52 rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative">
-                    <img id="teammate-img" src="" alt="Mystery teammate portrait" width="176" height="208"
+                    <img id="teammate-img" src="" alt="Retrato del compañero misterioso" width="176" height="208"
                         class="w-full h-full object-cover object-top" />
                     <div id="teammate-img-fallback"
                         class="hidden w-full h-full flex flex-col items-center justify-center gap-2 text-on-surface-variant p-4">
@@ -1099,7 +1099,7 @@
             const fbEl = document.getElementById(fallbackId);
             if (!imgEl || !fbEl) return;
 
-            imgEl.alt = altText || 'Player portrait';
+            imgEl.alt = altText || tr('teammates_player_portrait_alt', null, isSpanish() ? 'Retrato del jugador' : 'Player portrait');
             if (!url || /default\.jpg$/i.test(url)) {
                 imgEl.classList.add('hidden');
                 imgEl.removeAttribute('src');
@@ -1137,7 +1137,7 @@
                     cls += 'bg-white/10';
                 }
                 seg.className = cls;
-                seg.title = `Round ${i + 1}`;
+                seg.title = tr('teammates_round_title', { round: i + 1 }, isSpanish() ? `Ronda ${i + 1}` : `Round ${i + 1}`);
                 bar.appendChild(seg);
             }
 
@@ -1173,7 +1173,7 @@
             document.getElementById('round-tier-badge').textContent = tr('teammates_round_of', { round: roundNumber }, `Round ${roundNumber}/${total}`);
             document.getElementById('teammate-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(teammate.peak_value_eur) }, `Pico: €${formatPeakMillions(teammate.peak_value_eur)}M`);
 
-            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, `Teammate #${roundNumber}`);
+            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, tr('teammates_teammate_num_alt', { num: roundNumber }, isSpanish() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`));
 
             // Hint state
             const hintBtn = document.getElementById('hint-btn');

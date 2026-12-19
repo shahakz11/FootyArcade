@@ -315,8 +315,13 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn('lang="en"', data["switcherEs"])
 
     def test_spanish_pages_zero_untranslated_accessible_attributes(self):
-        """Verify es/index.html and all 10 es/games/*.html have zero untranslated English accessible attributes."""
+        """Verify all compiled es/**/*.html pages have zero untranslated English accessible attributes and Teammates runtime alt/title are localized."""
         forbidden_attributes = [
+            'aria-label="PLAYMAKER Home"',
+            'aria-label="Breadcrumb"',
+            'aria-label="10-round progress"',
+            'alt="Featured player portrait"',
+            'alt="Mystery teammate portrait"',
             'aria-label="Back to game lobby"',
             'aria-label="Game Guide and More Challenges"',
             'aria-label="Playmaker on Instagram"',
@@ -336,16 +341,48 @@ class TestSpanishLocalization(unittest.TestCase):
             'alt="Player celebration GIF"',
         ]
 
-        pages = [os.path.join(self.root_dir, "es", "index.html")] + [
-            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html") for g in self.live_games
-        ]
-        self.assertEqual(len(pages), 12, "Expected es/index.html plus 11 Spanish game pages")
+        es_root = os.path.join(self.root_dir, "es")
+        pages = []
+        for dirpath, _dirnames, filenames in os.walk(es_root):
+            for fname in sorted(filenames):
+                if fname.endswith(".html"):
+                    pages.append(os.path.join(dirpath, fname))
+        pages.sort()
 
+        self.assertGreaterEqual(
+            len(pages),
+            102,
+            f"Expected at least 102 compiled Spanish HTML pages under es/, found {len(pages)}",
+        )
+
+        expected_hub_pages = {
+            os.path.join("es", "guias", "index.html"),
+            os.path.join("es", "guias", "como-jugar", "index.html"),
+            os.path.join("es", "guias", "juegos-wordle-futbol", "index.html"),
+            os.path.join("es", "ligas", "bundesliga", "index.html"),
+            os.path.join("es", "ligas", "champions-league", "index.html"),
+            os.path.join("es", "ligas", "la-liga", "index.html"),
+            os.path.join("es", "ligas", "ligue-1", "index.html"),
+            os.path.join("es", "ligas", "mundial", "index.html"),
+            os.path.join("es", "ligas", "premier-league", "index.html"),
+            os.path.join("es", "ligas", "serie-a", "index.html"),
+            os.path.join("es", "trivia", "index.html"),
+            os.path.join("es", "respuestas", "index.html"),
+        }
+        expected_teammates_pages = {
+            os.path.join("es", "games", "teammates.html"),
+            os.path.join("es", "games", "teammates_d1.html"),
+            os.path.join("es", "games", "teammates_d2.html"),
+        }
+
+        rel_pages = set()
         for page_path in pages:
             with open(page_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
             rel_path = os.path.relpath(page_path, self.root_dir)
+            rel_pages.add(rel_path)
+
             for forbidden in forbidden_attributes:
                 self.assertNotIn(
                     forbidden,
@@ -353,14 +390,209 @@ class TestSpanishLocalization(unittest.TestCase):
                     f"{rel_path} still contains untranslated attribute: {forbidden}",
                 )
 
-            self.assertIn(
-                'title="Cambiar a Inglés"',
-                content,
-                f"{rel_path} must localize English switcher tooltip",
-            )
-            self.assertIn(
-                'lang="en"', content, f"{rel_path} must mark English switcher text with lang='en'"
-            )
+            if rel_path != os.path.join("es", "offline.html"):
+                self.assertIn(
+                    'title="Cambiar a Inglés"',
+                    content,
+                    f"{rel_path} must localize English switcher tooltip",
+                )
+                self.assertIn(
+                    'lang="en"',
+                    content,
+                    f"{rel_path} must mark English switcher text with lang='en'",
+                )
+
+            if rel_path in expected_hub_pages:
+                self.assertIn(
+                    'aria-label="Inicio de PLAYMAKER"',
+                    content,
+                    f"{rel_path} must localize header home aria-label",
+                )
+                self.assertIn(
+                    'aria-label="Ruta de navegación"',
+                    content,
+                    f"{rel_path} must localize breadcrumb nav aria-label",
+                )
+
+            if rel_path in expected_teammates_pages:
+                self.assertIn(
+                    'alt="Retrato del jugador destacado"',
+                    content,
+                    f"{rel_path} must localize featured player portrait alt",
+                )
+                self.assertIn(
+                    'aria-label="Progreso de 10 rondas"',
+                    content,
+                    f"{rel_path} must localize 10-round progress aria-label",
+                )
+                self.assertIn(
+                    'alt="Retrato del compañero misterioso"',
+                    content,
+                    f"{rel_path} must localize mystery teammate portrait alt",
+                )
+
+        self.assertTrue(
+            expected_hub_pages.issubset(rel_pages),
+            f"Missing expected Spanish hub/guide/trivia/answers pages: {expected_hub_pages - rel_pages}",
+        )
+        self.assertTrue(
+            expected_teammates_pages.issubset(rel_pages),
+            f"Missing expected Spanish Teammates pages: {expected_teammates_pages - rel_pages}",
+        )
+
+        # Verify Teammates runtime JS assigns localized Spanish alt and progress titles in Node
+        node_script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+
+        function extractFn(src, fnName) {
+            const marker = `function ${fnName}(`;
+            const start = src.indexOf(marker);
+            if (start === -1) throw new Error(`Missing ${marker}`);
+            const openBrace = src.indexOf('{', start);
+            let depth = 0;
+            for (let i = openBrace; i < src.length; i++) {
+                if (src[i] === '{') depth++;
+                else if (src[i] === '}') {
+                    depth--;
+                    if (depth === 0) return src.slice(start, i + 1);
+                }
+            }
+            throw new Error(`Unterminated ${marker}`);
+        }
+
+        function runCase(htmlPath, lang, pathname, withI18n) {
+            const html = fs.readFileSync(htmlPath, 'utf8');
+            const fns = [
+                'tr',
+                'isSpanish',
+                'formatPeakMillions',
+                'setPortraitWithFallback',
+                'renderProgressBar',
+                'renderState',
+            ].map((name) => extractFn(html, name)).join('\n');
+
+            const makeEl = (id) => ({
+                id,
+                alt: '',
+                src: '',
+                title: '',
+                textContent: '',
+                innerHTML: '',
+                className: '',
+                children: [],
+                attrs: {},
+                classList: { add() {}, remove() {} },
+                appendChild(child) { this.children.push(child); },
+                removeAttribute(k) { delete this.attrs[k]; this[k] = ''; },
+                setAttribute(k, v) { this.attrs[k] = v; },
+            });
+
+            const elements = {};
+            [
+                'main-player-img',
+                'main-player-img-fallback',
+                'teammate-img',
+                'teammate-img-fallback',
+                'round-progress-bar',
+                'current-round-num',
+                'current-score-num',
+                'active-round-card',
+                'inline-summary-card',
+                'round-tier-badge',
+                'teammate-peak-badge',
+                'hint-btn',
+                'hint-panel',
+                'hint-nat-btn',
+                'teammate-nat-badge',
+                'guess-input',
+                'autocomplete-dropdown',
+                'submit-guess-btn',
+                'skip-round-btn',
+                'round-feedback',
+                'error-message',
+            ].forEach((id) => { elements[id] = makeEl(id); });
+
+            const sandbox = {
+                console,
+                document: {
+                    documentElement: { lang },
+                    getElementById: (id) => elements[id] || null,
+                    createElement: () => makeEl('seg'),
+                },
+                location: { pathname },
+                window: {},
+                TOTAL_ROUNDS: 10,
+                roundResults: [],
+                savedResult: null,
+                gameOver: false,
+                currentRoundIdx: 0,
+                currentRoundHintRevealed: false,
+                currentRoundNatHintRevealed: false,
+                activeGameData: {
+                    teammates: Array.from({ length: 10 }, (_, idx) => ({
+                        name: `Player ${idx + 1}`,
+                        image_url: `https://example.com/p${idx + 1}.jpg`,
+                        peak_value_eur: 50000000,
+                        nationality: 'Spain',
+                    })),
+                },
+                renderHintPanel() {},
+                renderInlineSummary() {},
+                renderRoundWrongGuesses() {},
+                formatNationality: (n) => n,
+            };
+            sandbox.window = sandbox;
+            vm.createContext(sandbox);
+
+            if (withI18n) {
+                const i18nCode = fs.readFileSync('games/footy-i18n.js', 'utf8');
+                vm.runInContext(i18nCode, sandbox);
+                sandbox.FootyI18n.setLang(lang);
+            }
+
+            vm.runInContext(fns, sandbox);
+
+            sandbox.setPortraitWithFallback('main-player-img', 'main-player-img-fallback', 'https://example.com/star.jpg', '');
+            const fallbackAlt = elements['main-player-img'].alt;
+
+            sandbox.currentRoundIdx = 0;
+            sandbox.renderState();
+            const round1Alt = elements['teammate-img'].alt;
+            const round1Title = elements['round-progress-bar'].children[0].title;
+
+            sandbox.currentRoundIdx = 2;
+            sandbox.renderState();
+            const round3Alt = elements['teammate-img'].alt;
+            const round3Title = elements['round-progress-bar'].children[2].title;
+
+            return { fallbackAlt, round1Alt, round3Alt, round1Title, round3Title };
+        }
+
+        console.log(JSON.stringify({
+            esWithI18n: runCase('es/games/teammates.html', 'es', '/es/games/teammates.html', true),
+            esFallback: runCase('es/games/teammates.html', 'es', '/es/games/teammates.html', false),
+            enWithI18n: runCase('games/teammates.html', 'en', '/games/teammates.html', true),
+        }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Node Teammates runtime alt test failed: {res.stderr}")
+        runtime = json.loads(res.stdout.strip())
+
+        for key in ("esWithI18n", "esFallback"):
+            self.assertEqual(runtime[key]["fallbackAlt"], "Retrato del jugador")
+            self.assertEqual(runtime[key]["round1Alt"], "Compañero #1")
+            self.assertEqual(runtime[key]["round3Alt"], "Compañero #3")
+            self.assertEqual(runtime[key]["round1Title"], "Ronda 1")
+            self.assertEqual(runtime[key]["round3Title"], "Ronda 3")
+
+        self.assertEqual(runtime["enWithI18n"]["fallbackAlt"], "Player portrait")
+        self.assertEqual(runtime["enWithI18n"]["round1Alt"], "Teammate #1")
+        self.assertEqual(runtime["enWithI18n"]["round3Alt"], "Teammate #3")
+        self.assertEqual(runtime["enWithI18n"]["round1Title"], "Round 1")
+        self.assertEqual(runtime["enWithI18n"]["round3Title"], "Round 3")
 
     def test_spanish_legal_links_point_to_localized_pages(self):
         """Verify about.html, privacy.html, and terms.html links on Spanish pages point to localized Spanish pages without English-only cues."""

@@ -238,6 +238,9 @@
       teammates_wrong_guess: 'Not {name} — try again or use a hint!',
       teammates_skipped_toast: 'Skipped — it was {name}',
       teammates_correct_toast: 'Correct! It is {name} ⚽',
+      teammates_player_portrait_alt: 'Player portrait',
+      teammates_teammate_num_alt: 'Teammate #{num}',
+      teammates_round_title: 'Round {round}',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Eligible Players',
@@ -613,6 +616,9 @@
       teammates_wrong_guess: 'No es {name} — ¡intenta de nuevo o usa una pista!',
       teammates_skipped_toast: 'Saltado — era {name}',
       teammates_correct_toast: '¡Correcto! Es {name} ⚽',
+      teammates_player_portrait_alt: 'Retrato del jugador',
+      teammates_teammate_num_alt: 'Compañero #{num}',
+      teammates_round_title: 'Ronda {round}',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Jugadores Válidos',

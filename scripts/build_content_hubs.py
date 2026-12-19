@@ -2063,9 +2063,10 @@ def render_header(lang, asset_prefix, en_path, es_path):
     ig_aria = "Playmaker en Instagram" if is_es else "Playmaker on Instagram"
     tt_aria = "Playmaker en TikTok" if is_es else "Playmaker on TikTok"
     yt_aria = "Playmaker en YouTube" if is_es else "Playmaker on YouTube"
+    home_aria = "Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home"
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
-        <a href="{home_href}" class="flex items-center group" aria-label="PLAYMAKER Home">
+        <a href="{home_href}" class="flex items-center group" aria-label="{home_aria}">
             <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
@@ -2835,7 +2836,7 @@ def render_league_hub(cfg, records, lang, games=None):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-14">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{leagues_anchor}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
@@ -3359,7 +3360,7 @@ def render_wordle_guide(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -3686,7 +3687,7 @@ def render_how_to_play_guide(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -3950,7 +3951,7 @@ def render_guides_index(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{esc(crumb_label)}</span>

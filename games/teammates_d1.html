@@ -1118,7 +1118,7 @@
             const fbEl = document.getElementById(fallbackId);
             if (!imgEl || !fbEl) return;
 
-            imgEl.alt = altText || 'Player portrait';
+            imgEl.alt = altText || tr('teammates_player_portrait_alt', null, isSpanish() ? 'Retrato del jugador' : 'Player portrait');
             if (!url || /default\.jpg$/i.test(url)) {
                 imgEl.classList.add('hidden');
                 imgEl.removeAttribute('src');
@@ -1156,7 +1156,7 @@
                     cls += 'bg-white/10';
                 }
                 seg.className = cls;
-                seg.title = `Round ${i + 1}`;
+                seg.title = tr('teammates_round_title', { round: i + 1 }, isSpanish() ? `Ronda ${i + 1}` : `Round ${i + 1}`);
                 bar.appendChild(seg);
             }
 
@@ -1192,7 +1192,7 @@
             document.getElementById('round-tier-badge').textContent = tr('teammates_round_of', { round: roundNumber }, `Round ${roundNumber}/${total}`);
             document.getElementById('teammate-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(teammate.peak_value_eur) }, `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`);
 
-            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, `Teammate #${roundNumber}`);
+            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, tr('teammates_teammate_num_alt', { num: roundNumber }, isSpanish() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`));
 
             // Hint state
             const hintBtn = document.getElementById('hint-btn');
