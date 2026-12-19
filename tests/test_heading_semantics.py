@@ -91,9 +91,9 @@ class TestHeadingSemantics(unittest.TestCase):
         template_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
         en_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
         es_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
-        self.assertEqual(len(template_paths), 11, "Expected 11 game templates")
-        self.assertGreaterEqual(len(en_pages), 11, "Expected compiled EN game pages")
-        self.assertGreaterEqual(len(es_pages), 11, "Expected compiled ES game pages")
+        self.assertEqual(len(template_paths), 12, "Expected 12 game templates")
+        self.assertGreaterEqual(len(en_pages), 12, "Expected compiled EN game pages")
+        self.assertGreaterEqual(len(es_pages), 12, "Expected compiled ES game pages")
         return static_paths + template_paths + en_pages + es_pages
 
     def test_no_material_symbols_icons_inside_headings(self):

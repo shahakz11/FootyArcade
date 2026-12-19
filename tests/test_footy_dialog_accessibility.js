@@ -597,7 +597,7 @@ function createHarness(lang = 'en') {
       .readdirSync(templatesDir)
       .filter((f) => f.endsWith('_template.html'))
       .sort();
-    assert.strictEqual(templateFiles.length, 11, 'Expected 11 game templates');
+    assert.strictEqual(templateFiles.length, 12, 'Expected 12 game templates');
 
     for (const file of templateFiles) {
       const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');

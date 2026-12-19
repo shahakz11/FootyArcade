@@ -2,7 +2,7 @@
 <html class="dark" lang="en">
 <head>
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script src="games/footy-consent-init.js?v=17"></script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -58,7 +58,7 @@
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
           "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 11 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -313,6 +313,8 @@
             <a href="games/linem_up.html" class="hover:underline hover:text-accent transition-colors">Lin'em Up</a>
             <span aria-hidden="true">·</span>
             <a href="games/teammates.html" class="hover:underline hover:text-accent transition-colors">Teammates</a>
+            <span aria-hidden="true">·</span>
+            <a href="games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less</a>
         </div>
         <div class="fa-footer-links mt-2">
             <a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>

@@ -12,8 +12,7 @@
     <link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html" />
     <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/player_chain.html" />
     <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/player_chain.html" />
-
-    <!-- PWA Web Manifest & Favicons -->
+    
     <link rel="manifest" href="../../manifest.json"/>
     <link rel="shortcut icon" href="../../favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="../../favicon.ico"/>
@@ -21,8 +20,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="../../assets/favicon-192.png"/>
     <link rel="icon" type="image/png" sizes="512x512" href="../../assets/favicon.png"/>
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
-
-    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    
     <meta property="og:title" content="Archivo #97 | Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker"/>
     <meta property="og:description" content="Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
@@ -40,21 +38,17 @@
     <meta name="twitter:title" content="Archivo #97 | Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker"/>
     <meta name="twitter:description" content="Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
-
-    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script src="../../games/footy-consent-init.js?v=17"></script>
+    
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-
-    <!-- Tailwind & Google Fonts -->
+    
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
-    <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../../games/tailwind.min.css?v=17"/>
     <link rel="stylesheet" href="../../games/footy-ui.min.css?v=17"/>
-
     <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -79,122 +73,12 @@
             z-index: 0;
         }
     </style>
-
     <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "VideoGame",
-          "name": "Wordle de Fútbol por Clubes - Cadena de Jugadores",
-          "description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
-          "inLanguage": "es",
-          "url": "https://playmaker.best/es/games/player_chain.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "genre": [
-            "Trivia",
-            "Deportes"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": "SinglePlayer",
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/",
-            "logo": "https://playmaker.best/assets/logo.png"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Inicio",
-              "item": "https://playmaker.best/es/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Cadena de Jugadores",
-              "item": "https://playmaker.best/es/games/player_chain.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "Cómo jugar a Cadena de Jugadores",
-          "description": "Instrucciones paso a paso para jugar a Cadena de Jugadores en Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Cumple la cadena de clubes",
-              "text": "Nombra a cualquier futbolista que haya jugado en todos los clubes visibles de la cadena progresiva."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Desbloquea pistas paso a paso",
-              "text": "Cada acierto añade el siguiente club y pistas de nacionalidad o posición mientras conservas tus 5 vidas."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Adivina al Jugador Misterioso",
-              "text": "Completa todos los pasos o nombra al Jugador Misterioso del Día en cualquier momento para lograr una victoria directa."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "¿Qué es Cadena de Jugadores?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Cadena de Jugadores es un puzzle diario de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "¿Cuántas vidas tengo en Cadena de Jugadores?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Dispones de 5 vidas en Cadena de Jugadores. Cada fallo resta 1 vida, y acertar al Jugador Misterioso te da victoria directa."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "¿Qué datos respaldan Cadena de Jugadores?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Wordle de Fútbol por Clubes - Cadena de Jugadores","description":"Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.","inLanguage":"es","url":"https://playmaker.best/es/games/player_chain.html","image":"https://playmaker.best/assets/social_share.png","genre":["Trivia","Deportes"],"gamePlatform":"Web","operatingSystem":"Web","playMode":"SinglePlayer","applicationCategory":"GameApplication","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Playmaker","url":"https://playmaker.best/es/","logo":"https://playmaker.best/assets/logo.png"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Inicio","item":"https://playmaker.best/es/"},{"@type":"ListItem","position":2,"name":"Cadena de Jugadores","item":"https://playmaker.best/es/games/player_chain.html"}]},{"@type":"HowTo","name":"Cómo jugar a Cadena de Jugadores","description":"Instrucciones paso a paso para jugar a Cadena de Jugadores en Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Cumple la cadena de clubes","text":"Nombra a cualquier futbolista que haya jugado en todos los clubes visibles de la cadena progresiva."},{"@type":"HowToStep","position":2,"name":"Desbloquea pistas paso a paso","text":"Cada acierto añade el siguiente club y pistas de nacionalidad o posición mientras conservas tus 5 vidas."},{"@type":"HowToStep","position":3,"name":"Adivina al Jugador Misterioso","text":"Completa todos los pasos o nombra al Jugador Misterioso del Día en cualquier momento para lograr una victoria directa."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"¿Qué es Cadena de Jugadores?","acceptedAnswer":{"@type":"Answer","text":"Cadena de Jugadores es un puzzle diario de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."}},{"@type":"Question","name":"¿Cuántas vidas tengo en Cadena de Jugadores?","acceptedAnswer":{"@type":"Answer","text":"Dispones de 5 vidas en Cadena de Jugadores. Cada fallo resta 1 vida, y acertar al Jugador Misterioso te da victoria directa."}},{"@type":"Question","name":"¿Qué datos respaldan Cadena de Jugadores?","acceptedAnswer":{"@type":"Answer","text":"Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
-
-    <!-- Header (Matching standard Playmaker pattern) -->
+    
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
         <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Volver al lobby de juegos">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
@@ -223,11 +107,9 @@
             </a>
         </div>
     </header>
-
-    <!-- Main Content -->
+    
     <main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-3 sm:space-y-4">
-
-        <!-- Game Intro Header (Single-Row Compact Title + Puzzle Switcher) -->
+        
         <section class="flex items-center justify-between gap-2">
             <div>
                 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none">
@@ -247,8 +129,7 @@
                 </a>
             </div>
         </section>
-
-        <!-- Lives & Step Counter Bar -->
+        
         <section class="w-full">
             <div id="fa-lives-bar" class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
@@ -268,8 +149,7 @@
                 </div>
             </div>
         </section>
-
-        <!-- Mystery Player Identity Card (Compact Above-the-Fold) -->
+        
         <section id="mystery-player-card" class="text-center space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-3.5 sm:p-4 relative overflow-hidden shadow-2xl">
             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
             <div class="relative z-10 flex flex-col items-center gap-1.5 sm:gap-2">
@@ -280,10 +160,8 @@
                 <h2 id="player-name-display" class="font-headline text-3xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
                     ??? ??????
                 </h2>
-
-                <!-- Triggerable Hints: Position and Nationality (Hidden by default, triggered by user) -->
+                
                 <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                    <!-- Nationality Hint -->
                     <div id="hint-nat-container">
                         <button id="hint-nat-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Revelar nacionalidad del jugador">
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">public</span>
@@ -295,8 +173,7 @@
                             <span id="mystery-nat-text">...</span>
                         </span>
                     </div>
-
-                    <!-- Position Hint -->
+                    
                     <div id="hint-pos-container">
                         <button id="hint-pos-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Revelar posición del jugador">
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">sports_soccer</span>
@@ -309,25 +186,21 @@
                         </span>
                     </div>
                 </div>
-
                 <div class="mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 flex items-center gap-1.5 justify-center">
                     <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
                     <span><strong class="text-amber-400 font-bold uppercase tracking-wider">Victoria Directa:</strong> ¡Adivina al jugador misterioso en <em>cualquier</em> paso para ganar directamente!</span>
                 </div>
             </div>
         </section>
-
-        <!-- Guesser Input Panel (ABOVE Career Chain Progression) -->
+        
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-3.5 sm:p-4 shadow-2xl relative z-30 space-y-2.5">
             <div>
                 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">
                     PASO 1 — NOMBRA A UN JUGADOR QUE HAYA JUGADO EN:
                 </label>
                 <div id="current-clubs-tags" class="flex flex-wrap gap-1.5 py-1">
-                    <!-- Active club tags injected via JS -->
                 </div>
             </div>
-
             <div class="flex gap-2">
                 <div class="flex-grow relative">
                     <input
@@ -349,8 +222,7 @@
                 Por favor selecciona un futbolista de la lista desplegable.
             </div>
         </section>
-
-        <!-- Career Chain Progression (Steps displayed ONE AT A TIME, below Guess Bar) -->
+        
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
                 <div class="flex items-center gap-1.5">
@@ -359,13 +231,10 @@
                 </div>
                 <span class="text-[11px] font-mono text-on-surface-variant">Sin Repetir Jugadores</span>
             </div>
-
-            <!-- Steps Container (Only past steps and the current active step are revealed) -->
+            
             <div id="chain-steps-container" class="space-y-2.5 relative timeline-line">
-                <!-- Populated dynamically via JS -->
             </div>
-
-            <!-- Game Note Bar (injected by compiler via GAME_NOTE) -->
+            
             <div id="game-note-bar" class="hidden pt-1">
                 <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
                     <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -373,14 +242,12 @@
                 </div>
             </div>
         </section>
-
-        <!-- Incorrect Guesses Feed -->
+        
         <section id="wrong-guesses-section" class="space-y-2 hidden">
             <h4 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INTENTOS INCORRECTOS</h4>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
-
-        <!-- Post-Game Career Breakdown & Alternative Answers -->
+        
         <section id="endgame-summary-section" class="space-y-5 pt-6 border-t border-white/10 scroll-mt-24 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -396,8 +263,7 @@
                     <span>Ver Resultados</span>
                 </button>
             </div>
-
-            <!-- Revealed Mystery Player Card -->
+            
             <div class="bg-surface/80 border border-accent/30 rounded-2xl p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden shadow-xl">
                 <div class="w-14 h-14 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0 shadow-inner">
                     <span class="material-symbols-outlined text-3xl" aria-hidden="true">sports_soccer</span>
@@ -413,8 +279,7 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Step by Step Breakdown -->
+            
             <div class="space-y-3 pt-1">
                 <div class="flex items-center justify-between px-1">
                     <div class="flex items-center gap-1.5">
@@ -424,14 +289,11 @@
                     <span class="text-[11px] font-mono text-on-surface-variant">Haz clic en cualquier paso para ver las respuestas válidas</span>
                 </div>
                 <div id="summary-steps-container" class="space-y-3">
-                    <!-- Populated via JS -->
                 </div>
             </div>
         </section>
-
     </main>
-
-    <!-- How To Play Modal -->
+    
     <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
@@ -450,35 +312,28 @@
             <button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
         </div>
     </div>
-
-    <!-- End Game Result Modal (Matching Transfer Destination / Club Connect pattern with Giphy) -->
+    
     <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
             <div class="absolute -top-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
-
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm" aria-label="Cerrar ventana">
                 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
-
             <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-
             <div class="space-y-1 sm:space-y-2">
                 <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡COMPLETADO!</h3>
                 <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
             </div>
-
-            <!-- Player reveal card -->
+            
             <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
                 <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">EL JUGADOR MISTERIOSO ERA</span>
                 <span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
             </div>
-
-            <!-- Giphy GIF Element -->
+            
             <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
                 <img id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="GIF de celebración del jugador" />
             </div>
-
-            <!-- Stats Grid -->
+            
             <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
                 <div>
                     <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Pasos</span>
@@ -493,14 +348,12 @@
                     <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
                 </div>
             </div>
-
-            <!-- Back in Time -->
+            
             <div id="bit-wrapper" class="hidden space-y-2">
                 <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
                 <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
             </div>
-
-            <!-- Action Buttons -->
+            
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
@@ -508,10 +361,8 @@
             </div>
         </div>
     </div>
-
-    <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+    
     <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
-        <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
         <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -526,7 +377,6 @@
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
-
         <!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -620,8 +470,7 @@
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
-
-        <!-- More Daily Challenges (Directory linking all Playmaker games) -->
+        
         <div id="fa-game-suggestions" data-current-game="player_chain">
                 <!-- GEO:SUGGESTIONS_START -->
                 <section class="fa-suggestions-wrapper">
@@ -740,6 +589,17 @@
                                 <p class="fa-suggestion-tagline">Identifica a 10 compañeros de carrera de la estrella del día por sus fotos y clubes compartidos, de más fácil a más difícil.</p>
                             </div>
                         </a>
+                        <a href="more_or_less.html" class="fa-suggestion-card" data-game-id="more_or_less">
+                            <div class="fa-suggestion-icon-wrap" style="color: #f43f5e">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #f43f5e">Más o Menos</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.</p>
+                            </div>
+                        </a>
                     </div>
                     <div class="fa-suggestions-back">
                         <a href="../">← Volver a Playmaker</a>
@@ -748,8 +608,7 @@
 <!-- GEO:SUGGESTIONS_END -->
             </div>
     </section>
-
-    <!-- Footer -->
+    
     <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
         <div class="flex items-center justify-center gap-4 text-on-surface-variant">
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram">
@@ -799,6 +658,8 @@
             <a href="linem_up.html" class="hover:underline hover:text-accent transition-colors">Once Inicial</a>
             <span aria-hidden="true">·</span>
             <a href="teammates.html" class="hover:underline hover:text-accent transition-colors">Compañeros</a>
+            <span aria-hidden="true">·</span>
+            <a href="more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos</a>
         </div>
         <div class="fa-footer-links mt-2">
             <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
@@ -815,6 +676,8 @@
             <span aria-hidden="true">·</span>
             <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
             <span aria-hidden="true">·</span>
+            <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a>
+            <span aria-hidden="true">·</span>
             <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a>
             <span aria-hidden="true">·</span>
             <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a>
@@ -825,12 +688,10 @@
         </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
     </footer>
-
-    <!-- Shared component library -->
+    
     <script src="../../games/footy-i18n.min.js?v=17"></script>
     <script src="../../games/footy-ui.min.js?v=17"></script>
     <script src="../../games/footy-permalink.min.js?v=17"></script>
-
     
     <script id="daily-game-data">
         const DAILY_CHAIN_GAME = {"target_player": "Ivan Toney", "target_nationality": "England", "target_position": "Attack", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Newcastle United", "club": "Newcastle United", "active_constraints": ["Played for Newcastle United"], "active_clubs": ["Newcastle United"], "valid_players": ["Aaron Hughes", "Aaron Ramsdale", "Abdiel Arroyo", "Achraf Lazaar", "Adam Armstrong", "Adam Campbell", "Adam Collin", "Adam Taggart", "Adrian Madaschi", "Alan Shearer", "Alan Smith", "Alan Thompson", "Aleksandar Mitrović", "Aleksandar Susnjar", "Aleksandar Vrteski", "Alex Badolato", "Alex Murphy", "Alex Nassiep", "Alex Nunes", "Alexander Isak", "Allan Saint-Maximin", "Amdy Faye", "Andrew Durante", "Andrew Nabbout", "Andros Townsend", "Andy Carroll", "Andy Cole", "Andy Griffin", "Andy Petterson", "Angus Thurgate", "Anthony Elanga", "Anthony Gordon", "Antonio Barreca", "Antoñito Cordero", "Apostolos Stamatelopoulos", "Archie Goodwin", "Ayoze Pérez", "Beka Dartsmelia", "Beka Mikeltadze", "Ben Gibson", "Ben Kantarovski", "Ben Tozer", "Ben Van Dorssen", "Bernie Ibini-Isei", "Brad Friedel", "Bradley Orr", "Brandon O'Neill", "Brandon Wilson", "Brian Pinas", "Bruno Guimarães", "Callum Timmins", "Callum Wilson", "Calvin Zola", "Cammy Devlin", "Carl Finnigan", "Carl Jenkinson", "Celestine Babayaro", "Chancel Mbemba", "Chris Carr", "Chris Waddle", "Chris Wood", "Christian Bracco", "Ciaran Clark", "Clayton Taylor", "Colin McMenamin", "Connor Chapman", "Craig Bellamy", "Craig Goodwin", "Craig Moore", "Damien Duff", "Dan Barlaser", "Dan Burn", "Dan Gosling", "Dane Ingham", "Daniel Georgievski", "Daniel McBreen", "Daniel Penha", "Daniel Stynes", "Daniel Wilmering", "Danny Guthrie", "Danny Rose", "Danny Simpson", "Darren Ambrose", "Darren Peacock", "Daryl Janmaat", "Daryl Murphy", "Daryl Smylie", "David Carney", "David Cowan", "David Edgar", "David Ginola", "David Rozehnal", "David Terrier", "Davide Santon", "DeAndre Yedlin", "Demba Ba", "Devante Clut", "Didier Domi", "Diego Gavilán", "Dietmar Hamann", "Dimitri Petratos", "Dominik Ritter", "Donny de Groot", "Dwight Gayle", "Dylan Murnane", "Eli Adams", "Eli Babalj", "Elliot Anderson", "Emil Krafth", "Emmanuel Rivière", "Fabian Schär", "Fabio Vignaroli", "Fabricio Coloccini", "Facundo Ferreyra", "Faustino Asprilla", "Federico Fernández", "Fitz Hall", "Florian Lejeune", "Florian Thauvin", "Frank Wiafe", "Fraser Forster", "Freddie Woodman", "Gabriel Obertan", "Gary Caldwell", "Gary Speed", "Georginio Wijnaldum", "Giuseppe Rossi", "Glen Moss", "Grant Hanley", "Habib Beye", "Haris Vuckic", "Harrison Ashby", "Harry Sawyer", "Harvey Barnes", "Hatem Ben Arfa", "Henri Saivet", "Iain Fyfe", "Ian Bennett", "Ian Rush", "Isaac Hayden", "Islam Slimani", "Ivan Necevski", "Ivan Toney", "Ivan Vujica", "Jack Colback", "Jack Duncan", "Jacob Dowse", "Jacob Murphy", "Jacob Ramsey", "Jade North", "Jak Alnwick", "Jake Adelson", "Jamaal Lascelles", "Jamal Lewis", "James Coppinger", "James Delianov", "James Donachie", "James Holland", "James McGarry", "James Milner", "James Perch", "James Tavernier", "James Troisi", "Jamie McClen", "Jason Berthomier", "Jason Culina", "Jason Hoffman", "Jaushua Sotirio", "Javier Manquillo", "Jean-Alain Boumsong", "Jeff Hendrick", "Jeremy Brockie", "Jermaine Jenas", "Jess Kedwell Vanstrattan", "Jesús Gámez", "Jetro Willems", "Joe Champness", "Joe Ledley", "Joe Shaughnessy", "Joe White", "Joe Willock", "Joel Bertolissio", "Joel Griffiths", "Joel Theissen", "Joelinton", "Joey Barton", "John Barnes", "John Koutroumbis", "John Ruddy", "Jon Dahl Tomasson", "Jonathan Woodgate", "Jonjo Shelvey", "Jonny Brain", "Jonny Steele", "Jordan Baylis", "Jordan Elsey", "Joselu", "Joshua Brillante", "José Enrique", "Justin Pasfield", "Justin Vidic", "Jóan Símun Edmundsson", "Karl Darlow", "Kazenga LuaLua", "Keith Gillespie", "Kell Watts", "Kenedy", "Kevin Gall", "Kevin Mbabu", "Kevin Nolan", "Kew Jaliens", "Kieran Trippier", "Kieron Dyer", "Kosta Grozos", "Kostas Petratos", "Kota Mizunuma", "Kwabena Appiah-Kubi", "Lachlan Bayliss", "Lachlan Jackson", "Lachlan Rose", "Lamine Diatta", "Laurent Robert", "Lee Makel", "Leon Best", "Lewis Guy", "Lewis Hall", "Lewis Italiano", "Lewis Miley", "Liam Reddy", "Lionel Perez", "Lloyd Kelly", "Lomana LuaLua", "Loris Karius", "Louis Saha", "Loïc Rémy", "Lubomir Satka", "Lucas Mauragis", "Lucas Scicluna", "Luka Prso", "Luuk de Jong", "Malick Thiaw", "Manabu Saito", "Mapou Yanga-Mbiwa", "Marcos Flores", "Mario Shabow", "Mark Birighitti", "Mark Boyd", "Mark Gillespie", "Mark Milligan", "Mark Moric", "Mark Natta", "Mark Viduka", "Marlon Harewood", "Martin Dúbravka", "Massadio Haïdara", "Mateo Corbo", "Mathieu Debuchy", "Matt Ritchie", "Matt Targett", "Matthew Bingley", "Matthew Jurman", "Matthew Millar", "Matthew Ridenton", "Matthew Scarcella", "Matty Appleby", "Matty Longstaff", "Matz Sels", "Max Burgess", "Max Cooper", "Mehdi Abeid", "Michael Owen", "Michael Weier", "Miguel Almirón", "Mike Williamson", "Mikel Merino", "Mitchell Oxborrow", "Mohamed Al-Taay", "Mohamed Diamé", "Morten Nordstrand", "Moussa Sissoko", "Nabil Bentaleb", "Nathan Grimaldi", "Ned Zelic", "Nicholas Cowburn", "Nicholas Fitzgerald", "Nick Pope", "Nick Tsattalios", "Nick Woltemade", "Nicky Butt", "Nigel Boogaard", "Nikolai Topor-Stanley", "Nikolaos Vergos", "Nile Ranger", "Njitap Geremi", "Noah James", "Noel Spencer", "Nolberto Solano", "Obafemi Martins", "Odysseas Vlachodimos", "Oguchi Onyewu", "Ole Söderberg", "Oli Cockle", "Olivier Boumal", "Oscar Fryer", "Pato Rodríguez", "Patrick Kluivert", "Patrick Langlois", "Patrick van Aanholt", "Paul Arnison", "Paul Dummett", "Paul Gascoigne", "Paul Henderson", "Paul Huntington", "Paul Kitson", "Paul Robinson", "Paul Stephenson", "Pavel Srnicek", "Peter Løvenkrands", "Peter Ramage", "Phillip Cancar", "Ramy Najjarine", "Reno Piscopo", "Richard Johnson", "Richard Nkomo", "Richard Offiong", "Riley McGree", "Ritchie Appleby", "Rob Elliot", "Robert Middleby", "Robin Hulbert", "Rolando Aarons", "Romain Amalfitano", "Ronald Vargas", "Ronny Johnsen", "Ruben Zadkovich", "Ruel Fox", "Ryan Donaldson", "Ryan Fraser", "Ryan Kitto", "Ryan Scott", "Ryan Taylor", "Rémy Cabella", "Salomón Rondón", "Sam Gallagher", "Sam Silvera", "Sammy Ameobi", "Samuel Adjei", "Sandro Tonali", "Sasho Petrovski", "Scott Neville", "Scott Parker", "Sean Longstaff", "Severin Bikoko", "Seydou Doumbia", "Shaka Hislop", "Shane Ferguson", "Shay Given", "Shefki Kuqi", "Shola Ameobi", "Siem de Jong", "Sol Campbell", "Stephen Ireland", "Steve Guppy", "Steven Caldwell", "Steven Taylor", "Steven Ugarkovic", "Stuart Findlay", "Stuart Green", "Stuart Pearce", "Sung-hwan Byun", "Sung-yueng Ki", "Sven Botman", "Sylvain Distin", "Sylvain Marveaux", "Sébastien Bassong", "Tamás Kádár", "Tete Yengi", "Thomas Aquilina", "Tiago Calvano", "Tim Krul", "Tino Livramento", "Tom English", "Tony Caig", "Tony Dinning", "Tony Lormor", "Travis Cooper", "Trent Buhagiar", "Valentino Lazaro", "Vurnon Anita", "Warren Barton", "Wayne Brown", "Wayne Routledge", "Wellissol", "Wes Hoolahan", "Wesley Ngo Baheng", "Will Dobson", "William Osula", "Xavier Bertoncello", "Xisco", "Yankuba Minteh", "Yoan Gouffran", "Yoane Wissa", "Yohan Cabaye", "Yoshinori Muto", "Zach Clough", "Zurab Khizanishvili"]}, {"step_number": 2, "new_constraint": "Played for Wigan", "club": "Wigan", "active_constraints": ["Played for Newcastle United", "Played for Wigan"], "active_clubs": ["Newcastle United", "Wigan"], "valid_players": ["Dan Burn", "Fitz Hall", "Gabriel Obertan", "Gary Caldwell", "Haris Vuckic", "Ivan Toney", "James Perch", "James Tavernier", "Keith Gillespie", "Kell Watts", "Mohamed Diamé", "Patrick van Aanholt", "Paul Dummett", "Ryan Taylor", "Steven Caldwell", "Tony Dinning", "Zach Clough"]}, {"step_number": 3, "new_constraint": "Played for England", "club": "England", "active_constraints": ["Played for Newcastle United", "Played for Wigan", "Played for England"], "active_clubs": ["Newcastle United", "Wigan", "England"], "valid_players": ["Dan Burn", "Fitz Hall", "Ivan Toney", "James Perch", "James Tavernier", "Kell Watts", "Ryan Taylor", "Tony Dinning", "Zach Clough"]}, {"step_number": 4, "new_constraint": "Played for Barnsley", "club": "Barnsley", "active_constraints": ["Played for Newcastle United", "Played for Wigan", "Played for England", "Played for Barnsley"], "active_clubs": ["Newcastle United", "Wigan", "England", "Barnsley"], "valid_players": ["Ivan Toney"]}]};
@@ -842,7 +703,6 @@
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 3;
     </script>
-    
 <!-- Micro-interaction Script -->
     <script id="daily-game-data">
         // Default standalone fallback data
@@ -853,7 +713,6 @@
         
         
     </script>
-
     <script src="../../games/engines/player_chain.min.js?v=17"></script>
 </body>
 </html>

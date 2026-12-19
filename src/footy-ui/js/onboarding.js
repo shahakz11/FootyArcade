@@ -167,6 +167,14 @@ export const ONBOARDING_REGISTRY = {};
     [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
     r10,
   ],
+  [
+    'more_or_less',
+    5,
+    0,
+    'chain',
+    { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
+    [mkB('More or Less', 'Más o Menos'), mkB('Challenger slides left', 'Retador pasa a base'), l5],
+  ],
 ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
   ONBOARDING_REGISTRY[id] = {
     initialLives,

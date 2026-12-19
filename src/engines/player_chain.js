@@ -98,22 +98,18 @@ FootyUI.bootGamePermalink(
         },
       });
 
-      // Unified autocomplete component with proper data, labelFn, and badgeFn
+      // Unified autocomplete component with proper data and labelFn
       dropdown = new FootyUI.FootyDropdown({
         catalogType: 'players',
         inputId: 'guess-input',
         listId: 'autocomplete-list',
         data: allPlayersList,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) =>
           Boolean(
             p &&
             (guessedPlayers.some((g) => FootyUI.isPlayerMatch(g, p)) ||
-              (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name)))
+              (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p)))
           ),
       });
 
@@ -846,12 +842,16 @@ FootyUI.bootGamePermalink(
       document.getElementById('autocomplete-list').classList.add('hidden');
       dropdown.clearSelection();
 
+      const matchedEntry =
+        resolvedObj && resolvedObj.player_id != null
+          ? { Name: matched, player_id: resolvedObj.player_id }
+          : matched;
+
       // 1. Check No Repeat Guesses Rule (both correct & wrong)
-      const alreadyCorrect = guessedPlayers.some(
-        (p) => FootyUI.isPlayerMatch(p, matched) || FootyUI.isPlayerMatch(p, rawGuess)
+      const alreadyCorrect = guessedPlayers.some((p) =>
+        FootyUI.isPlayerMatch(p, resolvedObj || matched)
       );
-      const alreadyWrong =
-        wrongGuesses && (wrongGuesses.has(matched) || wrongGuesses.has(rawGuess));
+      const alreadyWrong = wrongGuesses && wrongGuesses.has(resolvedObj || matched);
       if (alreadyCorrect || alreadyWrong) {
         FootyUI.trackGuess({
           guess: matched,
@@ -871,10 +871,10 @@ FootyUI.bootGamePermalink(
       const currStep = activeGameData.steps[activeStepIndex];
 
       // 2. Check Instant Win Rule (Guessing Mystery Player of the Day)
-      if (FootyUI.isPlayerMatch(matched, activeGameData.target_player)) {
+      if (FootyUI.isPlayerMatch(resolvedObj || matched, activeGameData.target_player)) {
         // INSTANT WIN!
         didInstantWin = true;
-        guessedPlayers.push(matched);
+        guessedPlayers.push(matchedEntry);
         stepRecords[activeStepIndex] = {
           step_number: currStep.step_number,
           status: 'instant_win',
@@ -906,10 +906,12 @@ FootyUI.bootGamePermalink(
       }
 
       // 3. Check Valid Player for this Step
-      const isStepValid = currStep.valid_players.some((p) => FootyUI.isPlayerMatch(matched, p));
+      const isStepValid = currStep.valid_players.some((p) =>
+        FootyUI.isPlayerMatch(resolvedObj || matched, p)
+      );
 
       if (isStepValid) {
-        guessedPlayers.push(matched);
+        guessedPlayers.push(matchedEntry);
         stepRecords[activeStepIndex] = {
           step_number: currStep.step_number,
           status: 'correct',
@@ -945,7 +947,7 @@ FootyUI.bootGamePermalink(
         }
       } else {
         // Invalid Guess -> Lose life
-        wrongGuesses.add(matched);
+        wrongGuesses.add(resolvedObj || matched);
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched,
@@ -974,7 +976,7 @@ FootyUI.bootGamePermalink(
           theme: `Target Player: ${activeGameData.target_player}`,
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
           onVarAccepted: (res) => {
-            handleVarApproved(matched, res);
+            handleVarApproved(matchedEntry, res);
           },
         });
 
@@ -982,17 +984,21 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function handleVarApproved(matched, _res) {
+    function handleVarApproved(matchedEntry, _res) {
+      const matched =
+        matchedEntry && typeof matchedEntry === 'object'
+          ? matchedEntry.Name || matchedEntry.name || ''
+          : matchedEntry;
       livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(matched);
+        wrongGuesses.delete(matchedEntry);
       }
       const wrongEl = document.getElementById('wrong-count');
       if (wrongEl)
         wrongEl.textContent = document.querySelectorAll('#wrong-guesses-container > *').length;
 
       const currStep = activeGameData.steps[activeStepIndex];
-      guessedPlayers.push(matched);
+      guessedPlayers.push(matchedEntry);
       stepRecords[activeStepIndex] = {
         step_number: currStep.step_number,
         status: 'correct',

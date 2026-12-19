@@ -388,6 +388,21 @@ export function buildShareText(opts, source) {
           : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
       break;
     }
+    case 'more_or_less': {
+      titleLine = titleFor('More or Less', 'Más o Menos');
+      statusLine = isEs
+        ? statusFor(
+            `🏆 ¡CADENA COMPLETADA! ${score}/${maxScore}`,
+            `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} comparaciones correctas`,
+            `📊 ${score}/${maxScore} comparaciones correctas`
+          )
+        : statusFor(
+            `🏆 CHAIN CONQUERED! ${score}/${maxScore}`,
+            `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} comparisons right`,
+            `📊 ${score}/${maxScore} comparisons right`
+          );
+      break;
+    }
     default: {
       titleLine = titleFor(fallbackGameName);
       const unit = isEs ? 'correctos' : 'correct';

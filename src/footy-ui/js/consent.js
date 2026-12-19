@@ -161,6 +161,16 @@ export const FootyConsent = {
     }
 
     this._syncBannerMetrics(banner);
+    if (typeof banner.addEventListener === 'function') {
+      banner.addEventListener(
+        'animationend',
+        () => {
+          const liveBanner = $id('fa-cookie-consent-banner');
+          if (!this._hideTimer && liveBanner === banner) this._syncBannerMetrics(liveBanner);
+        },
+        { once: true }
+      );
+    }
     if (typeof window !== 'undefined') {
       if (typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => {

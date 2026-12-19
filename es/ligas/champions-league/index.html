@@ -35,7 +35,7 @@
     <meta name="twitter:description" content="Juega gratis a quizzes diarios de la Champions League con Transfermarkt: 13 temporadas de goleadores, 28 onces históricos y fichajes récord."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
-    <script src="../../../games/footy-consent-init.js?v=17"></script>
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -83,31 +83,31 @@
               "@type": "ListItem",
               "position": 1,
               "name": "MÁXIMOS GOLEADORES",
-              "url": "https://playmaker.best/es/games/top_scorers.html"
+              "url": "https://playmaker.best/es/games/top_scorers.html?league=champions-league"
             },
             {
               "@type": "ListItem",
               "position": 2,
               "name": "TOP FICHAJES",
-              "url": "https://playmaker.best/es/games/top_transfers.html"
+              "url": "https://playmaker.best/es/games/top_transfers.html?league=champions-league"
             },
             {
               "@type": "ListItem",
               "position": 3,
               "name": "ONCE INICIAL",
-              "url": "https://playmaker.best/es/games/linem_up.html"
+              "url": "https://playmaker.best/es/games/linem_up.html?league=champions-league"
             },
             {
               "@type": "ListItem",
               "position": 4,
               "name": "DESTINO DE FICHAJE",
-              "url": "https://playmaker.best/es/games/transfer_destination.html"
+              "url": "https://playmaker.best/es/games/transfer_destination.html?league=champions-league"
             },
             {
               "@type": "ListItem",
               "position": 5,
               "name": "COMPAÑEROS",
-              "url": "https://playmaker.best/es/games/teammates.html"
+              "url": "https://playmaker.best/es/games/teammates.html?league=champions-league"
             }
           ]
         },
@@ -225,7 +225,7 @@
                 <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 MODOS INSTANTÁNEOS</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <a href="/es/games/top_scorers.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/top_scorers.html?league=champions-league" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
@@ -241,7 +241,7 @@
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/top_transfers.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/top_transfers.html?league=champions-league" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
@@ -257,7 +257,7 @@
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/linem_up.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/linem_up.html?league=champions-league" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#a3e63518;border-color:#a3e63540;color:#a3e635">
@@ -273,7 +273,7 @@
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/transfer_destination.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/transfer_destination.html?league=champions-league" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
@@ -289,7 +289,7 @@
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/teammates.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/teammates.html?league=champions-league" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
@@ -484,7 +484,7 @@
                 <a href="/es/games/linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">Jugar Once Inicial</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814379" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-04-29</span>
                             <span class="text-[#a3e635]">Semi-Finals 1st Leg</span>
@@ -495,7 +495,7 @@
                             <span class="text-on-background font-bold">1–1</span>
                         </div>
                     </a>
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814378" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-04-28</span>
                             <span class="text-[#a3e635]">Semi-Finals 1st Leg</span>
@@ -506,7 +506,7 @@
                             <span class="text-on-background font-bold">5–4</span>
                         </div>
                     </a>
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814375" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-04-15</span>
                             <span class="text-[#a3e635]">Quarter-Finals 2nd Leg</span>
@@ -517,7 +517,7 @@
                             <span class="text-on-background font-bold">4–3</span>
                         </div>
                     </a>
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814374" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-04-14</span>
                             <span class="text-[#a3e635]">Quarter-Finals 2nd Leg</span>
@@ -528,7 +528,7 @@
                             <span class="text-on-background font-bold">0–2</span>
                         </div>
                     </a>
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814366" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-03-18</span>
                             <span class="text-[#a3e635]">Last 16 2nd Leg</span>
@@ -539,7 +539,7 @@
                             <span class="text-on-background font-bold">7–2</span>
                         </div>
                     </a>
-                    <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                    <a href="/es/games/linem_up.html?league=champions-league&amp;match=4814363" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>2026-03-18</span>
                             <span class="text-[#a3e635]">Last 16 2nd Leg</span>
@@ -574,11 +574,11 @@
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Por qué la experiencia en Champions decide Cadena de Jugadores, Jugó Con y Pasaporte FC</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Los clubes aspirantes a la UEFA Champions League fichan talento de todos los continentes y suelen intercambiar estrellas entre las cinco grandes ligas europeas. Por eso, tu memoria de la máxima competición continental sirve de puente en los 11 modos de Playmaker: en Cadena de Jugadores te permite encontrar futbolistas que conecten varios gigantes europeos; en Jugó Con, los partidos compartidos incluyen competiciones europeas oficiales; y en Pasaporte FC o Conexión de Clubes recordar las plantillas internacionales que pelearon por la Orejona marca la diferencia.</p>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Los clubes aspirantes a la UEFA Champions League fichan talento de todos los continentes y suelen intercambiar estrellas entre las cinco grandes ligas europeas. Por eso, tu memoria de la máxima competición continental sirve de puente en los 12 modos de Playmaker: en Cadena de Jugadores te permite encontrar futbolistas que conecten varios gigantes europeos; en Jugó Con, los partidos compartidos incluyen competiciones europeas oficiales; y en Pasaporte FC o Conexión de Clubes recordar las plantillas internacionales que pelearon por la Orejona marca la diferencia.</p>
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Verificación transparente con Transfermarkt y registros oficiales de la UEFA</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Todos los máximos goleadores de Champions, fichajes récord europeos y alineaciones históricas de esta página se generan directamente desde las bases de datos verificadas de Transfermarkt actualizadas a junio de 2026 y contrastadas con actas oficiales de la UEFA para Once Inicial. Las 13 temporadas goleadoras y los 133 partidos clásicos resumidos arriba son exactamente los mismos registros que impulsan los retos diarios. Repasar estas tablas antes o después de tu partida diaria te ayuda a distinguir rachas de fase de grupos frente a eliminatorias decisivas, memorizar cifras de traspasos en euros sin distorsiones de cesiones y llegar preparado al reinicio diario de las 00:00 UTC en cualquiera de los 11 modos gratuitos de Playmaker. Además, puedes cambiar cuando quieras entre español e inglés en la cabecera EN | ES manteniendo intacta tu racha diaria y el acceso al archivo jugable de 7 días.</p>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Todos los máximos goleadores de Champions, fichajes récord europeos y alineaciones históricas de esta página se generan directamente desde las bases de datos verificadas de Transfermarkt actualizadas a junio de 2026 y contrastadas con actas oficiales de la UEFA para Once Inicial. Las 13 temporadas goleadoras y los 133 partidos clásicos resumidos arriba son exactamente los mismos registros que impulsan los retos diarios. Repasar estas tablas antes o después de tu partida diaria te ayuda a distinguir rachas de fase de grupos frente a eliminatorias decisivas, memorizar cifras de traspasos en euros sin distorsiones de cesiones y llegar preparado al reinicio diario de las 00:00 UTC en cualquiera de los 12 modos gratuitos de Playmaker. Además, puedes cambiar cuando quieras entre español e inglés en la cabecera EN | ES manteniendo intacta tu racha diaria y el acceso al archivo jugable de 7 días.</p>
                 </div>
             </div>
         </article>
@@ -622,7 +622,7 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA MÁS LIGAS Y GUÍAS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/serie-a/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Serie A</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/mundial/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mundial</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los 11 Modos</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
+                <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/serie-a/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Serie A</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/mundial/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mundial</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los 12 Modos</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
             </div>
         </section>
     </main>

@@ -52,6 +52,7 @@ from scripts.name_normalization import (
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts import build_geo_surfaces
+from more_or_less_generator import generate_more_or_less_puzzle
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -106,6 +107,71 @@ SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "17"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
+
+
+def load_inline_consent_init_code(root_dir=ROOT_DIR):
+    """Reads games/footy-consent-init.min.js and defensively escapes closing script tags."""
+    min_path = os.path.join(root_dir, "games", "footy-consent-init.min.js")
+    with open(min_path, "r", encoding="utf-8") as f:
+        code = f.read().strip()
+    return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
+
+
+def render_inline_consent_init_tag(root_dir=ROOT_DIR):
+    """Returns the marked inline <script data-footy-consent-init> tag."""
+    return f"<script data-footy-consent-init>{load_inline_consent_init_code(root_dir)}</script>"
+
+
+def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
+    """Replaces external or existing inline consent-init script tags with the current minified snippet."""
+    inline_tag = render_inline_consent_init_tag(root_dir)
+    pattern = re.compile(
+        r'<script\b[^>]*\bsrc=["\'](?:\.\./|/)*games/footy-consent-init\.js(?:\?v=[^"\']*)?["\'][^>]*></script>'
+        r"|<script\b[^>]*\bdata-footy-consent-init\b[^>]*>.*?</script>",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    return pattern.sub(lambda _m: inline_tag, html_text, count=1)
+
+
+def compact_compiled_game_html(html_text):
+    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, collapses blank lines)."""
+    parts = re.split(
+        r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>)",
+        html_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    out = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            # Compact JSON-LD blocks safely; leave executable scripts and styles untouched
+            ld_match = re.fullmatch(
+                r'(<script\b[^>]*\btype=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
+                part,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if ld_match:
+                try:
+                    compact_json = json.dumps(
+                        json.loads(ld_match.group(2)),
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                    out.append(f"{ld_match.group(1)}{compact_json}{ld_match.group(3)}")
+                    continue
+                except Exception:
+                    pass
+            out.append(part)
+        else:
+            cleaned = re.sub(
+                r"<!--(?!\s*(?:GEO:|Micro-interaction Script)).*?-->",
+                "",
+                part,
+                flags=re.DOTALL,
+            )
+            cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
+            out.append(cleaned)
+    return "".join(out)
+
 
 from scripts import build_content_hubs
 
@@ -1533,6 +1599,37 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
             '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
+        # More or Less specific static template strings
+        (">ANCHOR<", ">BASE<"),
+        (">CHALLENGER<", ">RETADOR<"),
+        (">MORE<", ">MÁS<"),
+        (">LESS<", ">MENOS<"),
+        (">Club Goals<", ">Goles en Clubes<"),
+        (">International Caps<", ">Partidos Internacionales<"),
+        (
+            "Does the challenger have MORE or LESS?",
+            "¿Tiene el retador MÁS o MENOS?",
+        ),
+        (
+            "Keyboard: ↑ / M for More · ↓ / L for Less",
+            "Teclado: ↑ / M para Más · ↓ / L para Menos",
+        ),
+        (
+            "<p><strong class=\"text-white font-title\">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>",
+            '<p><strong class="text-white font-title">1. Objetivo:</strong> Compara la estadística revelada del jugador base frente a la estadística oculta del retador durante 10 rondas.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger\'s stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>',
+            '<p><strong class="text-white font-title">2. Elige Más o Menos:</strong> Decide si la estadística del retador es mayor o menor (o usa ↑/M y ↓/L en tu teclado).</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">3. Sliding Chain:</strong> After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat.</p>',
+            '<p><strong class="text-white font-title">3. Cadena Deslizante:</strong> Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo jugador y una nueva estadística.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">4. 5 Lives &amp; 10 Rounds:</strong> Every matchup has a clear winner with zero ties. Complete all 10 rounds before losing 5 lives!</p>',
+            '<p><strong class="text-white font-title">4. 5 Vidas y 10 Rondas:</strong> Cada duelo tiene un ganador claro sin empates. ¡Completa las 10 rondas antes de perder tus 5 vidas!</p>',
+        ),
         # Static HTML elements previously translated via js_replacements (scoped to HTML-only phase)
         (
             "STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:",
@@ -1671,6 +1768,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
         "linem_up": ("LIN'EM UP", "ONCE INICIAL"),
         "teammates": ("TEAMMATES", "COMPAÑEROS"),
+        "more_or_less": ("MORE OR LESS", "MÁS O MENOS"),
     }
     if game_id in game_titles:
         en_t, es_t = game_titles[game_id]
@@ -1721,6 +1819,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             "Daily Football &amp; Soccer Teammate Portrait Quiz",
             "Quiz Diario de Retratos de Compañeros de Fútbol",
         ),
+        "more_or_less": (
+            "Daily Football &amp; Soccer Stats Higher or Lower Quiz",
+            "Quiz Diario de Estadísticas de Fútbol: Más o Menos",
+        ),
     }
     if game_id in game_intent_subtitles:
         en_sub, es_sub = game_intent_subtitles[game_id]
@@ -1738,6 +1840,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
         "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
         "teammates": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+        "more_or_less": ("· Daily Football Stats Quiz", "· Quiz de Estadísticas de Fútbol"),
     }
     if game_id in game_h1_modifiers:
         en_mod, es_mod = game_h1_modifiers[game_id]
@@ -1783,6 +1886,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "teammates": (
             "Name 10 Teammates of Today's Star",
             "Nombra 10 Compañeros de la Estrella de Hoy",
+        ),
+        "more_or_less": (
+            "Compare Verified Career Stats Across 10 Rounds",
+            "Compara Estadísticas Verificadas en 10 Rondas",
         ),
     }
     if game_id in game_descriptions:
@@ -2504,9 +2611,9 @@ def export_static_libraries():
 
 
 def inject_asset_version(html_text, version=ASSET_VERSION):
-    """Normalizes the ?v=<version> query string on shared UI, consent, lobby, and CSS assets."""
+    """Normalizes the ?v=<version> query string on shared UI, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf"\1?v={version}\2", html_text)
 
@@ -2524,7 +2631,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -2554,6 +2661,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             with open(page_path, "r", encoding="utf-8") as f:
                 page_text = f.read()
             page_updated = inject_asset_version(page_text, version)
+            page_updated = inject_inline_consent_init(page_updated, root_dir)
             if page_updated != page_text:
                 with open(page_path, "w", encoding="utf-8") as f:
                     f.write(page_updated)
@@ -3095,6 +3203,20 @@ def load_teammates(puzzle_num):
     return game_data, {}
 
 
+def load_more_or_less(puzzle_num):
+    """Returns (game_data_dict, extra_data_dict) for the more_or_less game."""
+    stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+    if not os.path.exists(stats_path):
+        print(f"  ERROR: {stats_path} not found.")
+        return None, None
+
+    game_data = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
+    for node in game_data.get("chain", []):
+        nat = str(node.get("nationality", "") or "").strip()
+        node["flag"] = get_flag_emoji(nat) if nat else ""
+    return game_data, {}
+
+
 # Map game id → loader function
 GAME_LOADERS = {
     "top_transfers": load_top_transfers,
@@ -3108,6 +3230,7 @@ GAME_LOADERS = {
     "anyone_but": load_anyone_but,
     "linem_up": load_linem_up,
     "teammates": load_teammates,
+    "more_or_less": load_more_or_less,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -3123,6 +3246,7 @@ GAME_DATA_VAR = {
     "anyone_but": "DAILY_ANYONEBUT_GAME",
     "linem_up": "DAILY_LINEMUP_GAME",
     "teammates": "TEAMMATES_DATA",
+    "more_or_less": "DAILY_MOREORLESS_GAME",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -3231,6 +3355,15 @@ STRIP_PATTERNS = {
     "teammates": [
         r"const\s+TEAMMATES_DATA\s*=\s*\{[\s\S]*?\};",
         r"const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];",
+        r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
+        r"const\s+PUZZLE_ID\s*=\s*\d+;",
+        r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",
+        r"const\s+MAX_BACK_DAYS\s*=\s*\d+;",
+        r"const\s+DAY_OFFSET\s*=\s*\d+;",
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "more_or_less": [
+        r"const\s+DAILY_MOREORLESS_GAME\s*=\s*\{[\s\S]*?\};",
         r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
         r"const\s+PUZZLE_ID\s*=\s*\d+;",
         r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",
@@ -3579,8 +3712,9 @@ def compile_game(
             is_back_in_time=is_archive_page,
         )
 
-        # Normalize shared asset query string versions across EN and ES compiled pages
+        # Normalize shared asset query string versions and inline consent init across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
+        en_html = inject_inline_consent_init(en_html, ROOT_DIR)
 
         # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
         if is_archive_page:
@@ -3596,6 +3730,7 @@ def compile_game(
             en_html, game_cfg, puzzle_num, is_archive_page, all_games=resolved_games
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
+        es_html = inject_inline_consent_init(es_html, ROOT_DIR)
         if is_archive_page:
             es_html = re.sub(
                 r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
@@ -3604,6 +3739,8 @@ def compile_game(
                 count=1,
                 flags=re.IGNORECASE,
             )
+        en_html = compact_compiled_game_html(en_html)
+        es_html = compact_compiled_game_html(es_html)
         return en_html, es_html
 
     compiled, es_compiled = _render_en_and_es(is_back_in_time)

@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
 export default [
   {
@@ -28,6 +29,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.browser,
+        __FOOTY_PLAYERS_MANIFEST__: 'readonly',
         FootyI18n: 'writable',
         TEAMMATES_DATA: 'readonly',
         DAILY_SCORERS_GAME: 'readonly',
@@ -72,6 +74,7 @@ export default [
         DAILY_CLUBCONNECT_GAME: 'readonly',
         DAILY_LINEMUP_GAME: 'readonly',
         DAILY_THISANDTHAT_GAME: 'readonly',
+        DAILY_MOREORLESS_GAME: 'readonly',
         ALL_PLAYERS: 'readonly',
         ALL_CLUBS: 'readonly',
         ANSWER_CLUBS: 'readonly',
@@ -202,6 +205,51 @@ export default [
       globals: {
         ...globals.node,
       },
+    },
+  },
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: ['video_engine/src/**/*.{ts,tsx}', 'video_engine/remotion.config.ts'],
+  })),
+  {
+    name: 'video-engine-src',
+    files: ['video_engine/src/**/*.{ts,tsx}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+      globals: {
+        ...globals.browser,
+      },
+    },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', caughtErrors: 'none' },
+      ],
+    },
+  },
+  {
+    name: 'video-engine-config',
+    files: ['video_engine/remotion.config.ts'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', caughtErrors: 'none' },
+      ],
     },
   },
 ];

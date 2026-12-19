@@ -195,7 +195,7 @@ FootyUI.bootGamePermalink(
             });
           }
         }
-        const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && wrongGuesses.has(matched.Name);
+        const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && wrongGuesses.has(matched);
 
         return {
           alreadyCorrect,

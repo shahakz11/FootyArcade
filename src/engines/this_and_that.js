@@ -125,18 +125,6 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          const nat =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
-              ? FootyI18n.translateNationality(p.Nationality || '')
-              : p.Nationality || '';
-          const pos =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
-              ? FootyI18n.translatePosition(p.Position || '')
-              : p.Position || '';
-          return `${nat}${pos ? ' · ' + pos : ''}`;
-        },
         isUsedFn: (p) => {
           if (!p) return false;
           const normName = norm(p.Name || '');
@@ -144,7 +132,7 @@ FootyUI.bootGamePermalink(
           if (
             wrongGuessesCtrl &&
             typeof wrongGuessesCtrl.has === 'function' &&
-            wrongGuessesCtrl.has(p.Name)
+            wrongGuessesCtrl.has(p)
           )
             return true;
           if (puzzleData && Array.isArray(puzzleData.answers) && manuallyRevealed.size > 0) {
@@ -372,6 +360,7 @@ FootyUI.bootGamePermalink(
             puzzleNum,
             step: index + 1,
             target: name,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             hintType: 'card_hint',
             hintText: name,
           });
@@ -420,6 +409,7 @@ FootyUI.bootGamePermalink(
               puzzleNum,
               step: index + 1,
               target: name,
+              lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
               hintType: 'manual_reveal',
               hintText: name,
             });
@@ -616,7 +606,7 @@ FootyUI.bootGamePermalink(
         guessedPlayers.has(canonicalNorm) ||
         guessedPlayers.has(normPlayerName) ||
         (match && manuallyRevealed.has(match.index)) ||
-        (wrongGuessesCtrl && wrongGuessesCtrl.has(playerName));
+        (wrongGuessesCtrl && wrongGuessesCtrl.has(matchedPlayer));
 
       const targetLabel = `${puzzleData.statement_a} & ${puzzleData.statement_b}`;
 
@@ -673,7 +663,7 @@ FootyUI.bootGamePermalink(
         }
       } else {
         // Wrong guess
-        wrongGuessesCtrl.add(playerName);
+        wrongGuessesCtrl.add(matchedPlayer);
         const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
@@ -825,7 +815,13 @@ FootyUI.bootGamePermalink(
         isSurrender,
       };
       try {
-        const stateKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
         localStorage.setItem(stateKey, JSON.stringify(snapshot));
       } catch (e) {}
 
@@ -994,7 +990,13 @@ FootyUI.bootGamePermalink(
 
       let saved = null;
       try {
-        const stateKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
         const raw = localStorage.getItem(stateKey);
         if (raw) saved = JSON.parse(raw);
       } catch (e) {}

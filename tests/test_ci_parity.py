@@ -168,6 +168,22 @@ class TestCiParity(unittest.TestCase):
         self.assertNotIn("continue-on-error: true", verify_daily_job_block)
         self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
 
+    def test_proactive_ai_fact_check_job_condition(self):
+        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        job_start = workflow_text.index("  proactive_ai_fact_check:")
+        next_job_match = re.search(r"(?m)^  [a-zA-Z0-9_-]+:", workflow_text[job_start + 1 :])
+        job_end = job_start + 1 + next_job_match.start() if next_job_match else len(workflow_text)
+        job_block = workflow_text[job_start:job_end]
+        self.assertRegex(
+            job_block,
+            r"needs:\s*(?:\[deploy\]|\n\s*-\s*deploy\b)",
+            "proactive_ai_fact_check must declare deploy in needs",
+        )
+        self.assertIn("!cancelled()", job_block)
+        self.assertIn("github.event_name != 'pull_request'", job_block)
+        self.assertIn("needs.deploy.result == 'success'", job_block)
+        self.assertIn("continue-on-error: true", job_block)
+
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
         self.assertIn("npm run verify:ci", agents_text)

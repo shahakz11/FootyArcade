@@ -181,7 +181,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -201,7 +201,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             expected_assets = {
                 "tailwind.min.css",
                 "footy-ui.min.css",
-                "footy-consent-init.js",
                 "footy-ui.min.js",
                 "footy-i18n.min.js",
             }
@@ -241,13 +240,13 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "'./es/offline.html'",
             f"'./games/tailwind.min.css?v={expected_v}'",
             f"'./games/footy-ui.min.css?v={expected_v}'",
-            f"'./games/footy-consent-init.js?v={expected_v}'",
             f"'./games/footy-i18n.min.js?v={expected_v}'",
             f"'./games/footy-ui.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
             f"'./games/footy-top10-engine.min.js?v={expected_v}'",
         ):
             self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
+        self.assertNotIn("footy-consent-init.js", sw)
         self.assertNotIn("'./games/footy-top10-engine.js'", sw)
         self.assertIn("url.searchParams.has('v')", sw)
         self.assertIn("!isCatalogShard && !isVersionedAsset", sw)
@@ -574,7 +573,7 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
         expected_v = fetch_daily.ASSET_VERSION
         with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
             live_game_ids = [g["id"] for g in json.load(f) if g.get("status") != "coming_soon"]
-        self.assertEqual(len(live_game_ids), 11)
+        self.assertEqual(len(live_game_ids), 12)
 
         # 1. Verify shared top10 engine and all 11 per-game engines have readable + minified files
         top10_src = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
@@ -647,6 +646,111 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
             avg_gz_kb,
             13.5,
             f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 13.5 KB budget",
+        )
+
+    def test_embedded_players_manifest_parity(self):
+        """Verify games/footy-ui.js and games/footy-ui.min.js embed games/catalog/players/_manifest.json accurately."""
+        manifest_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "_manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            expected_manifest = json.load(f)
+
+        node_script = f"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+const expected = {json.dumps(expected_manifest)};
+
+async function checkBundle(bundlePath) {{
+  const fetchedUrls = [];
+  const store = {{}};
+  const storage = {{
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => {{ store[k] = String(v); }},
+    removeItem: (k) => {{ delete store[k]; }},
+  }};
+  const doc = {{
+    readyState: 'loading',
+    documentElement: {{ lang: 'en', style: {{ setProperty() {{}} }} }},
+    head: {{ appendChild() {{}} }},
+    body: {{ appendChild() {{}}, classList: {{ add() {{}}, remove() {{}} }} }},
+    scripts: [{{ getAttribute: (a) => (a === 'src' ? '../games/footy-ui.min.js?v=1' : null), src: '../games/footy-ui.min.js?v=1' }}],
+    currentScript: null,
+    addEventListener() {{}},
+    querySelector() {{ return null; }},
+    querySelectorAll() {{ return []; }},
+    getElementById() {{ return null; }},
+    createElement() {{ return {{ style: {{}}, setAttribute() {{}}, appendChild() {{}}, classList: {{ add() {{}} }} }}; }},
+  }};
+  const sandbox = {{
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    fetch: async (url) => {{
+      fetchedUrls.push(url);
+      return {{ ok: true, status: 200, json: async () => [] }};
+    }},
+    document: doc,
+    localStorage: storage,
+    sessionStorage: storage,
+    navigator: {{ language: 'en-US', userAgent: 'node-test' }},
+    location: {{ pathname: '/games/top_transfers.html', search: '', origin: 'https://playmaker.best', href: 'https://playmaker.best/games/top_transfers.html' }},
+    matchMedia: () => ({{ matches: false, addEventListener() {{}} }}),
+    addEventListener() {{}},
+  }};
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox);
+
+  const catalog = sandbox.window.FootyUI.FootyCatalog;
+  const res = await catalog.loadManifest('players');
+  assert.strictEqual(res.ok, true, bundlePath + ': loadManifest must return ok: true');
+  assert.strictEqual(res.cached, true, bundlePath + ': embedded manifest must be pre-cached');
+  assert.deepStrictEqual(
+    Array.from(res.manifest.split2).sort(),
+    expected.split2,
+    bundlePath + ': embedded split2 must match games/catalog/players/_manifest.json'
+  );
+  assert.deepStrictEqual(
+    Array.from(res.manifest.split3).sort(),
+    expected.split3,
+    bundlePath + ': embedded split3 must match games/catalog/players/_manifest.json'
+  );
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'me')).prefix, 'me');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'ma')).prefix, 'ma');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'mar')).prefix, 'mar');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'marc')).prefix, 'marc');
+  assert.strictEqual((await catalog.resolveShardPrefix('players', 'Pele')).prefix, 'pel');
+  assert.strictEqual(
+    fetchedUrls.length,
+    0,
+    bundlePath + ': manifest resolution must trigger 0 network fetches, got ' + JSON.stringify(fetchedUrls)
+  );
+}}
+
+(async () => {{
+  await checkBundle('games/footy-ui.js');
+  await checkBundle('games/footy-ui.min.js');
+}})().catch((err) => {{
+  console.error(err);
+  process.exit(1);
+}});
+"""
+        res = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            res.returncode, 0, f"Embedded manifest parity check failed:\n{res.stderr}\n{res.stdout}"
         )
 
 

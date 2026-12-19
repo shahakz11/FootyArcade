@@ -42,7 +42,7 @@ jobs:
         run: ruff format --check .
 
   javascript:
-    name: JavaScript Lint & Format (ESLint + Prettier)
+    name: JavaScript & TypeScript Lint & Format (ESLint + Prettier)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
