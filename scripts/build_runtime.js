@@ -90,6 +90,94 @@ function stripModuleSyntax(source) {
   return out.trim();
 }
 
+function compactDiacriticMapSource(rawSource) {
+  const vm = require('vm');
+  const startMarker = 'export const FAST_DIACRITIC_MAP = ';
+  const startIdx = rawSource.indexOf(startMarker);
+  const endMarker = '\n};';
+  const endIdx = startIdx === -1 ? -1 : rawSource.indexOf(endMarker, startIdx);
+  if (startIdx === -1 || endIdx === -1) return rawSource;
+
+  const objSrc = rawSource.slice(startIdx + startMarker.length, endIdx + 2);
+  let map;
+  try {
+    map = vm.runInNewContext(`(${objSrc})`, Object.create(null));
+  } catch {
+    return rawSource;
+  }
+  if (!map || typeof map !== 'object') return rawSource;
+
+  const entries = Object.entries(map);
+  if (
+    entries.some(
+      ([k, v]) =>
+        typeof v !== 'string' ||
+        k.length !== 1 ||
+        k === '|' ||
+        k === ':' ||
+        v.includes('|') ||
+        v.includes(':')
+    )
+  ) {
+    return rawSource;
+  }
+
+  const pairedByVal = new Map();
+  const singlesByVal = new Map();
+  const seen = new Set();
+  for (const [k, v] of entries) {
+    if (seen.has(k)) continue;
+    const lo = k.toLowerCase();
+    const up = lo.toUpperCase();
+    if (
+      lo !== up &&
+      lo.length === 1 &&
+      up.length === 1 &&
+      Object.prototype.hasOwnProperty.call(map, lo) &&
+      Object.prototype.hasOwnProperty.call(map, up) &&
+      map[lo] === v &&
+      map[up] === v
+    ) {
+      if (!pairedByVal.has(v)) pairedByVal.set(v, []);
+      pairedByVal.get(v).push(lo);
+      seen.add(lo);
+      seen.add(up);
+    } else {
+      if (!singlesByVal.has(v)) singlesByVal.set(v, []);
+      singlesByVal.get(v).push(k);
+      seen.add(k);
+    }
+  }
+
+  const pairedPacked = Array.from(pairedByVal.entries())
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([v, ks]) => `${v}:${ks.join('')}`)
+    .join('|');
+  const singlesPacked = Array.from(singlesByVal.entries())
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([v, ks]) => `${v}:${ks.join('')}`)
+    .join('|');
+
+  const loops = [];
+  if (pairedPacked) {
+    loops.push(
+      `for (const e of ${JSON.stringify(pairedPacked)}.split('|')) {` +
+        ` const [v, k] = e.split(':');` +
+        ` for (const c of k) m[c] = m[c.toUpperCase()] = v; }`
+    );
+  }
+  if (singlesPacked) {
+    loops.push(
+      `for (const e of ${JSON.stringify(singlesPacked)}.split('|')) {` +
+        ` const [v, k] = e.split(':');` +
+        ` for (const c of k) m[c] = v; }`
+    );
+  }
+
+  const replacement = `export const FAST_DIACRITIC_MAP = (() => { const m = {}; ${loops.join(' ')} return m; })();`;
+  return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -124,13 +212,26 @@ async function buildFootyUiJs() {
     parser: 'babel',
   });
 
-  const minResult = esbuild.buildSync({
+  const normalizationPath = path.join(jsDir, 'normalization.js');
+  const compactDiacriticPlugin = {
+    name: 'compact-diacritic-map',
+    setup(build) {
+      build.onLoad({ filter: /normalization\.js$/ }, (args) => {
+        if (path.resolve(args.path) !== normalizationPath) return null;
+        const raw = fs.readFileSync(args.path, 'utf8');
+        return { contents: compactDiacriticMapSource(raw), loader: 'js' };
+      });
+    },
+  };
+
+  const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'index.js')],
     bundle: true,
     format: 'iife',
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    plugins: [compactDiacriticPlugin],
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
