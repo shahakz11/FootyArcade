@@ -1803,6 +1803,13 @@ class PuzzleVerifier:
         if len(self.all_players) >= 1000:
             from scripts.alias_utils import normalize_entity_id
 
+            ap_name_by_id = {}
+            for p in self.all_players:
+                if isinstance(p, dict) and p.get("player_id") is not None:
+                    npid = normalize_entity_id(p.get("player_id"))
+                    if npid is not None and str(npid) not in ap_name_by_id:
+                        ap_name_by_id[str(npid)] = str(p.get("Name") or "").strip()
+
             shard_ids = self._get_shard_player_ids()
             csv_id_specs = [
                 ("daily_scorers_games.csv", [("player_id", "player_name")], None),
@@ -1857,6 +1864,22 @@ class PuzzleVerifier:
                                         "player",
                                         pname,
                                     )
+                            else:
+                                expected_name = ap_name_by_id.get(pid_key, "")
+                                clean_pname = str(pname or "").strip()
+                                if expected_name and clean_pname and clean_pname != expected_name:
+                                    key = (csv_name, "name_parity", pid_key, clean_pname)
+                                    if key not in seen_missing:
+                                        seen_missing.add(key)
+                                        self.log_issue(
+                                            "master_entities",
+                                            gday,
+                                            "ERROR",
+                                            f"{csv_name} (day {gday}): player_id={pid_key} name '{clean_pname}' "
+                                            f"does not match canonical all_players.json Name '{expected_name}'",
+                                            "player",
+                                            clean_pname,
+                                        )
                             if shard_ids and pid_key not in shard_ids:
                                 key = (csv_name, "shards", pid_key)
                                 if key not in seen_missing:
@@ -1902,6 +1925,20 @@ class PuzzleVerifier:
                             "player",
                             lname,
                         )
+                    else:
+                        canonical_hc_name = str(
+                            ap_by_id[str(expected_pid)].get("Name") or ""
+                        ).strip()
+                        if canonical_hc_name and lname != canonical_hc_name:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"historical_careers.json ('{lname}'): key name does not match canonical "
+                                f"all_players.json Name '{canonical_hc_name}' for player_id={expected_pid}",
+                                "player",
+                                lname,
+                            )
                 # Check any high-value numeric record in all_players.json matching this legend
                 for rec in players_by_norm_name.get(l_norm, []):
                     rpid = rec.get("player_id")
@@ -2895,6 +2932,15 @@ class PuzzleVerifier:
         summary_str = f"Club: {club}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "passport_fc", "club": club, "steps": step_combos}
 
+    def _get_player_resolver(self):
+        if not hasattr(self, "_player_resolver_cache") or self._player_resolver_cache is None:
+            from scripts.alias_utils import CanonicalPlayerResolver
+
+            self._player_resolver_cache = CanonicalPlayerResolver(
+                all_players=self.all_players, root_dir=PROJECT_ROOT
+            )
+        return self._player_resolver_cache
+
     def audit_anyone_but(self, puzzle_num):
         game_data, _ = load_anyone_but(puzzle_num)
         if not game_data:
@@ -2902,7 +2948,9 @@ class PuzzleVerifier:
             return None, "", {}
 
         excluded_player = game_data.get("excluded_player", "")
+        excluded_player_id = game_data.get("excluded_player_id")
         tables = game_data.get("tables", [])
+        resolver = self._get_player_resolver()
 
         if not excluded_player:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Empty excluded player in Anyone But")
@@ -2910,8 +2958,19 @@ class PuzzleVerifier:
             self.ensure_player_exists(excluded_player, "anyone_but", puzzle_num)
             if "excluded_player_id" in game_data:
                 self.verify_player_id_in_catalog(
-                    game_data.get("excluded_player_id"), excluded_player, "anyone_but", puzzle_num
+                    excluded_player_id, excluded_player, "anyone_but", puzzle_num
                 )
+                canon_ex = resolver.canonical_name_for_id(excluded_player_id)
+                if canon_ex and excluded_player.strip() != canon_ex:
+                    self.log_issue(
+                        "anyone_but",
+                        puzzle_num,
+                        "ERROR",
+                        f"excluded_player '{excluded_player}' does not match canonical "
+                        f"all_players.json Name '{canon_ex}' for excluded_player_id={excluded_player_id}",
+                        "player",
+                        excluded_player,
+                    )
 
         if not tables:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Anyone But has 0 tables")
@@ -2921,6 +2980,9 @@ class PuzzleVerifier:
             self._seen_anyone_but_nat_goals = {}
 
         excluded_norm = normalize_player_name(excluded_player)
+        resolved_ex_pid = resolver.resolve_player_id(
+            player_id=excluded_player_id, name=excluded_player
+        )
         summary_lines = []
         table_list = []
         day_nat_goals = []
@@ -2936,15 +2998,46 @@ class PuzzleVerifier:
             if not answers or len(answers) == 0:
                 self.log_issue("anyone_but", puzzle_num, "ERROR", f"Table {t_num} has 0 answers")
             else:
+                m_nc_pre = _AB_NAT_CLUB_RE.match(t_label)
+                m_ng_pre = _AB_NAT_GOALS_RE.match(t_label)
+                table_nat = None
+                if m_nc_pre:
+                    table_nat = get_nation_from_demonym(m_nc_pre.group(1).strip())
+                elif m_ng_pre:
+                    table_nat = get_nation_from_demonym(m_ng_pre.group(1).strip())
+
+                seen_ident_keys = {}
                 for a in answers:
                     self.ensure_player_exists(a, "anyone_but", puzzle_num)
-                    if excluded_norm and normalize_player_name(a) == excluded_norm:
+                    ans_pid = resolver.resolve_player_id(name=a, nationality=table_nat)
+                    is_excl_leak = bool(
+                        excluded_norm and normalize_player_name(a) == excluded_norm
+                    ) or resolver.is_same_player(
+                        pid_a=ans_pid,
+                        name_a=a,
+                        pid_b=resolved_ex_pid,
+                        name_b=excluded_player,
+                    )
+                    if is_excl_leak:
                         self.log_issue(
                             "anyone_but",
                             puzzle_num,
                             "ERROR",
-                            f"Table {t_num} contains excluded player '{excluded_player}'",
+                            f"Table {t_num} contains excluded player '{excluded_player}' (matched '{a}')",
                         )
+                    ident_key = resolver.canonical_identity_key(
+                        player_id=ans_pid, name=a, nationality=table_nat
+                    )
+                    if ident_key in seen_ident_keys:
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Table {t_num} contains duplicate player slot '{a}' "
+                            f"(same canonical player as '{seen_ident_keys[ident_key]}', key={ident_key})",
+                        )
+                    else:
+                        seen_ident_keys[ident_key] = a
 
                 # Tier 1 Check 1 & 3: Nationality validation (nat_club & nat_goals) + ID-verified nat_goals completeness
                 m_nc = _AB_NAT_CLUB_RE.match(t_label)
@@ -3496,6 +3589,7 @@ class PuzzleVerifier:
                     f"{side_label} lineup must have 11 players, found {len(lineup) if isinstance(lineup, list) else 0}",
                 )
                 return
+            resolver = self._get_player_resolver()
             lineup_norms = set()
             for idx, entry in enumerate(lineup, start=1):
                 if not isinstance(entry, dict):
@@ -3508,6 +3602,20 @@ class PuzzleVerifier:
                     continue
                 pname = (entry.get("player_name") or "").strip()
                 ac_name = (entry.get("autocomplete_name") or "").strip()
+                entry_pid = entry.get("player_id")
+                canon_ac = (
+                    resolver.canonical_name_for_id(entry_pid) if entry_pid is not None else None
+                )
+                if canon_ac and ac_name != canon_ac:
+                    self.log_issue(
+                        "linem_up",
+                        puzzle_num,
+                        "ERROR",
+                        f"{side_label} lineup entry #{idx} (player_id={entry_pid}): autocomplete_name "
+                        f"'{ac_name}' does not match canonical all_players.json Name '{canon_ac}'",
+                        "player",
+                        ac_name or pname,
+                    )
                 if not pname:
                     self.log_issue(
                         "linem_up",
@@ -3943,6 +4051,7 @@ class PuzzleVerifier:
                         "historical_careers.json: top-level JSON must be a non-empty object",
                     )
                 else:
+                    resolver = self._get_player_resolver()
                     for pname, rec in hc.items():
                         label = f"historical_careers.json['{pname}']"
                         if not isinstance(rec, dict):
@@ -3960,6 +4069,17 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"{label}: player '{pname}' missing from all_players.json",
                             )
+                        hc_pid = rec.get("player_id")
+                        if hc_pid is not None:
+                            canon_hc = resolver.canonical_name_for_id(hc_pid)
+                            if canon_hc and pname != canon_hc:
+                                self.log_issue(
+                                    "historical_careers",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: key name '{pname}' does not match canonical "
+                                    f"all_players.json Name '{canon_hc}' for player_id={hc_pid}",
+                                )
                         _check_nat(
                             "historical_careers",
                             label,
@@ -3978,6 +4098,99 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"{label}: 'clubs' must be a non-empty list of non-empty strings",
                             )
+
+        # 3. Audit all static League Mode packs under games/league-packs/ for player_id -> Name parity
+        self.audit_league_packs(root_dir=root_dir)
+
+        return len(self.issues) - issues_before
+
+    def audit_league_packs(self, root_dir=PROJECT_ROOT):
+        """Audit all JSON packs under games/league-packs/ for player_id -> canonical Name parity."""
+        packs_dir = os.path.join(root_dir, "games", "league-packs")
+        if not os.path.isdir(packs_dir):
+            return 0
+
+        from scripts.alias_utils import normalize_entity_id
+
+        resolver = self._get_player_resolver()
+        issues_before = len(self.issues)
+        pack_files = []
+        for dirpath, _dirnames, filenames in os.walk(packs_dir):
+            for fname in sorted(filenames):
+                if fname.endswith(".json"):
+                    pack_files.append(os.path.join(dirpath, fname))
+        pack_files.sort()
+
+        if os.path.abspath(root_dir) == os.path.abspath(PROJECT_ROOT) and self.strict_league_data:
+            if len(pack_files) != 74:
+                self.log_issue(
+                    "league_packs",
+                    0,
+                    "ERROR",
+                    f"Expected 74 league packs under games/league-packs/, found {len(pack_files)}",
+                )
+
+        id_name_pairs = (
+            ("player_id", "name"),
+            ("player_id", "player_name"),
+            ("player_id", "target_player"),
+            ("mystery_id", "mystery_player"),
+            ("teammate_id", "teammate_name"),
+            ("excluded_player_id", "excluded_player"),
+        )
+
+        def _walk_pack(obj, rel_path, json_path):
+            if isinstance(obj, dict):
+                if "player_id" in obj and "autocomplete_name" in obj:
+                    pid = normalize_entity_id(obj.get("player_id"))
+                    canon = resolver.canonical_name_for_id(pid) if pid is not None else None
+                    ac_name = str(obj.get("autocomplete_name") or "").strip()
+                    if canon and ac_name != canon:
+                        self.log_issue(
+                            "league_packs",
+                            0,
+                            "ERROR",
+                            f"{rel_path}{json_path}: player_id={pid} autocomplete_name '{ac_name}' "
+                            f"!= canonical all_players.json Name '{canon}'",
+                            "player",
+                            ac_name,
+                        )
+                else:
+                    for ik, nk in id_name_pairs:
+                        if ik in obj and nk in obj:
+                            pid = normalize_entity_id(obj.get(ik))
+                            canon = resolver.canonical_name_for_id(pid) if pid is not None else None
+                            nm = str(obj.get(nk) or "").strip()
+                            if canon and nm and nm != canon:
+                                self.log_issue(
+                                    "league_packs",
+                                    0,
+                                    "ERROR",
+                                    f"{rel_path}{json_path}: {ik}={pid} {nk} '{nm}' "
+                                    f"!= canonical all_players.json Name '{canon}'",
+                                    "player",
+                                    nm,
+                                )
+                for k, v in obj.items():
+                    _walk_pack(v, rel_path, f"{json_path}.{k}")
+            elif isinstance(obj, list):
+                for idx, v in enumerate(obj):
+                    _walk_pack(v, rel_path, f"{json_path}[{idx}]")
+
+        for pack_path in pack_files:
+            rel_path = os.path.relpath(pack_path, root_dir)
+            try:
+                with open(pack_path, "r", encoding="utf-8") as f:
+                    payload = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "league_packs",
+                    0,
+                    "ERROR",
+                    f"{rel_path}: failed to parse JSON ({exc})",
+                )
+                continue
+            _walk_pack(payload, rel_path, "")
 
         return len(self.issues) - issues_before
 

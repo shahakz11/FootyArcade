@@ -257,6 +257,78 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"{rel_path} missing footy-league-mode.min.js script",
                 )
 
+    def test_all_74_league_packs_match_fresh_builder_output(self):
+        fresh_payloads = build_league_packs.build_all_league_pack_payloads(str(REPO_ROOT))
+        self.assertEqual(len(fresh_payloads), 74)
+
+        mismatched = []
+        for (slug, game_id), expected_payload in sorted(fresh_payloads.items()):
+            pack_path = PACKS_ROOT / slug / f"{game_id}.json"
+            self.assertTrue(pack_path.is_file(), f"Missing league pack: {pack_path}")
+            committed = json.loads(pack_path.read_text(encoding="utf-8"))
+            if committed != expected_payload:
+                mismatched.append(f"{slug}/{game_id}.json")
+
+        self.assertEqual(
+            mismatched,
+            [],
+            f"League packs out of sync with scripts/build_league_packs.py: {mismatched}. "
+            "Run `python3 scripts/build_league_packs.py` to regenerate.",
+        )
+
+    def test_all_74_league_packs_have_zero_player_id_catalog_mismatches(self):
+        from scripts.alias_utils import get_canonical_player_resolver, normalize_entity_id
+
+        resolver = get_canonical_player_resolver(str(REPO_ROOT))
+        id_name_pairs = (
+            ("player_id", "name"),
+            ("player_id", "player_name"),
+            ("player_id", "target_player"),
+            ("mystery_id", "mystery_player"),
+            ("teammate_id", "teammate_name"),
+            ("excluded_player_id", "excluded_player"),
+        )
+        mismatches = []
+
+        def _walk(obj, rel_path, json_path):
+            if isinstance(obj, dict):
+                if "player_id" in obj and "autocomplete_name" in obj:
+                    pid = normalize_entity_id(obj.get("player_id"))
+                    canon = resolver.canonical_name_for_id(pid) if pid is not None else None
+                    ac_name = str(obj.get("autocomplete_name") or "").strip()
+                    if canon and ac_name != canon:
+                        mismatches.append(
+                            f"{rel_path}{json_path}: player_id={pid} autocomplete_name={ac_name!r} != {canon!r}"
+                        )
+                else:
+                    for ik, nk in id_name_pairs:
+                        if ik in obj and nk in obj:
+                            pid = normalize_entity_id(obj.get(ik))
+                            canon = resolver.canonical_name_for_id(pid) if pid is not None else None
+                            nm = str(obj.get(nk) or "").strip()
+                            if canon and nm and nm != canon:
+                                mismatches.append(
+                                    f"{rel_path}{json_path}: {ik}={pid} {nk}={nm!r} != {canon!r}"
+                                )
+                for k, v in obj.items():
+                    _walk(v, rel_path, f"{json_path}.{k}")
+            elif isinstance(obj, list):
+                for idx, v in enumerate(obj):
+                    _walk(v, rel_path, f"{json_path}[{idx}]")
+
+        pack_files = sorted(PACKS_ROOT.glob("*/*.json"))
+        self.assertEqual(len(pack_files), 74)
+        for pack_path in pack_files:
+            rel_path = str(pack_path.relative_to(REPO_ROOT))
+            payload = json.loads(pack_path.read_text(encoding="utf-8"))
+            _walk(payload, rel_path, "")
+
+        self.assertEqual(
+            mismatches,
+            [],
+            f"Found {len(mismatches)} player_id->Name mismatches in league packs: {mismatches[:10]}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

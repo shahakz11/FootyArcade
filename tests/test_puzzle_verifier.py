@@ -2977,5 +2977,155 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertIn("Single-model AI check unconfirmed", warnings[0]["message"])
 
 
+class TestCanonicalPlayerParityGates(unittest.TestCase):
+    """Synthetic drift tests verifying blocking Tier-1 player_id -> Name parity gates."""
+
+    def test_audit_supporting_datasets_flags_historical_careers_key_name_mismatch(self):
+        """historical_careers.json entry whose key disagrees with all_players.json Name for its player_id must fail with ERROR."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            os.symlink(
+                os.path.join(repo_root, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            # 138927 is canonically "Daniel Carvajal" in all_players.json
+            careers = {
+                "Dani Carvajal": {
+                    "player_id": 138927,
+                    "nationality": "Spain",
+                    "clubs": [{"club": "Real Madrid", "years": "2013-2025"}],
+                }
+            }
+            with open(os.path.join(tmpdir, "historical_careers.json"), "w", encoding="utf-8") as f:
+                json.dump(careers, f)
+
+            verifier = PuzzleVerifier()
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+
+            errors = [
+                i
+                for i in verifier.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
+            ]
+            self.assertTrue(
+                any("138927" in i["message"] and "Daniel Carvajal" in i["message"] for i in errors),
+                f"Expected historical_careers key mismatch ERROR for player_id=138927, got: {errors}",
+            )
+
+    def test_audit_linem_up_flags_autocomplete_name_mismatch_for_player_id(self):
+        """linem_up lineup entry whose autocomplete_name disagrees with all_players.json Name for player_id must fail with ERROR."""
+        sample_slot = {
+            "player_id": 138927,
+            "player_name": "Dani Carvajal",
+            "autocomplete_name": "Dani Carvajal",  # Drifted: canonical is "Daniel Carvajal"
+            "position": "RB",
+            "nationality": "Spain",
+            "x": 80,
+            "y": 50,
+            "hidden": True,
+        }
+        valid_slot = {
+            "player_id": 28003,
+            "player_name": "Lionel Messi",
+            "autocomplete_name": "Lionel Messi",
+            "position": "RW",
+            "nationality": "Argentina",
+            "x": 50,
+            "y": 50,
+            "hidden": False,
+        }
+        fake_game = {
+            "home_club_name": "Real Madrid",
+            "away_club_name": "Barcelona",
+            "home_hidden_players": ["Dani Carvajal", "Lionel Messi", "Lionel Messi"],
+            "away_hidden_players": ["Lionel Messi", "Lionel Messi", "Lionel Messi"],
+            "home_lineup": [sample_slot] + [dict(valid_slot) for _ in range(10)],
+            "away_lineup": [dict(valid_slot) for _ in range(11)],
+        }
+        verifier = PuzzleVerifier()
+        with patch(
+            "scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_game, "synthetic")
+        ):
+            verifier.audit_linem_up(999)
+
+        errors = [
+            i for i in verifier.issues if i["severity"] == "ERROR" and i["game_id"] == "linem_up"
+        ]
+        self.assertTrue(
+            any("138927" in i["message"] and "Daniel Carvajal" in i["message"] for i in errors),
+            f"Expected linem_up autocomplete_name mismatch ERROR for player_id=138927, got: {errors}",
+        )
+
+    def test_audit_anyone_but_flags_excluded_player_leak_and_duplicate_slots(self):
+        """audit_anyone_but must flag both excluded-player alias/ID leaks and duplicate canonical player slots."""
+        # 50935 is canonically "Chicharito", alias "Javier Hernández"
+        # 138927 is canonically "Daniel Carvajal", alias "Dani Carvajal"
+        fake_game = {
+            "excluded_player": "Chicharito",
+            "excluded_player_id": 50935,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Played for Real Madrid",
+                    "answers": [
+                        "Javier Hernández",  # Excluded player leak via alias/ID
+                        "Daniel Carvajal",
+                        "Dani Carvajal",  # Duplicate canonical slot for 138927
+                    ],
+                }
+            ],
+        }
+        verifier = PuzzleVerifier()
+        with patch(
+            "scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, "synthetic")
+        ):
+            verifier.audit_anyone_but(999)
+
+        errors = [
+            i for i in verifier.issues if i["severity"] == "ERROR" and i["game_id"] == "anyone_but"
+        ]
+        self.assertTrue(
+            any("contains excluded player" in i["message"] for i in errors),
+            f"Expected excluded player leak ERROR, got: {errors}",
+        )
+        self.assertTrue(
+            any("duplicate player slot" in i["message"] for i in errors),
+            f"Expected duplicate player slot ERROR, got: {errors}",
+        )
+
+    def test_audit_league_packs_flags_player_id_name_mismatch(self):
+        """audit_league_packs must emit an ERROR when any pack JSON contains a drifted player_id -> Name pair."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pack_dir = os.path.join(tmpdir, "games", "league-packs", "test_league")
+            os.makedirs(pack_dir, exist_ok=True)
+            pack_payload = {
+                "league": "test_league",
+                "game": "teammates",
+                "puzzles": [
+                    {
+                        "player_id": 138927,
+                        "player_name": "Dani Carvajal",  # Drifted: canonical is "Daniel Carvajal"
+                        "teammates": [],
+                    }
+                ],
+            }
+            with open(os.path.join(pack_dir, "teammates.json"), "w", encoding="utf-8") as f:
+                json.dump(pack_payload, f)
+
+            verifier = PuzzleVerifier()
+            verifier.audit_league_packs(root_dir=tmpdir)
+
+            errors = [
+                i
+                for i in verifier.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "league_packs"
+            ]
+            self.assertTrue(
+                any("138927" in i["message"] and "Daniel Carvajal" in i["message"] for i in errors),
+                f"Expected league_packs player_id mismatch ERROR for 138927, got: {errors}",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

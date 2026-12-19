@@ -2236,7 +2236,7 @@
     ],
     "away_hidden_players": [
       "Robert Lewandowski",
-      "Thiago",
+      "Thiago Alcántara",
       "Joshua Kimmich"
     ],
     "total_missing": 6,
@@ -2486,7 +2486,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Defensive Midfield",
         "zone": "MID",
@@ -2966,7 +2966,7 @@
     "away_club_score": 1,
     "away_club_formation": "4-3-3 Attacking",
     "home_hidden_players": [
-      "Thiago",
+      "Thiago Alcántara",
       "Mohamed Salah",
       "Trent Alexander-Arnold"
     ],
@@ -2980,7 +2980,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -3515,7 +3515,7 @@
       {
         "player_id": 28396,
         "player_name": "Edin Dzeko",
-        "autocomplete_name": "Edin Džeko",
+        "autocomplete_name": "Edin Dzeko",
         "number": 9,
         "position": "Centre-Forward",
         "zone": "FWD",
@@ -5203,7 +5203,7 @@
       {
         "player_id": 28396,
         "player_name": "Edin Dzeko",
-        "autocomplete_name": "Edin Džeko",
+        "autocomplete_name": "Edin Dzeko",
         "number": 9,
         "position": "Centre-Forward",
         "zone": "FWD",
@@ -5548,7 +5548,7 @@
     ],
     "away_hidden_players": [
       "Robert Lewandowski",
-      "Thiago",
+      "Thiago Alcántara",
       "Joshua Kimmich"
     ],
     "total_missing": 6,
@@ -5813,7 +5813,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -7757,7 +7757,7 @@
     "away_hidden_players": [
       "Jérôme Boateng",
       "Robert Lewandowski",
-      "Thiago"
+      "Thiago Alcántara"
     ],
     "total_missing": 6,
     "home_lineup": [
@@ -8066,7 +8066,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Right Midfield",
         "zone": "MID",
@@ -14876,7 +14876,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel Magalhães",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -15117,7 +15117,7 @@
     "away_hidden_players": [
       "Martin Ødegaard",
       "Bukayo Saka",
-      "Gabriel"
+      "Gabriel Magalhães"
     ],
     "total_missing": 6,
     "home_lineup": [
@@ -15426,7 +15426,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel Magalhães",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -16318,7 +16318,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -16778,7 +16778,7 @@
       {
         "player_id": 48859,
         "player_name": "Simon Kjaer",
-        "autocomplete_name": "Simon Kjær",
+        "autocomplete_name": "Simon Kjaer",
         "number": 24,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -18708,7 +18708,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -22840,7 +22840,7 @@
     "home_hidden_players": [
       "Declan Rice",
       "Bukayo Saka",
-      "Gabriel"
+      "Gabriel Magalhães"
     ],
     "away_hidden_players": [
       "Mohamed Salah",
@@ -22987,7 +22987,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -26346,7 +26346,7 @@
       {
         "player_id": 181778,
         "player_name": "Emerson",
-        "autocomplete_name": "Emerson",
+        "autocomplete_name": "Emerson Palmieri",
         "number": 33,
         "position": "Left-Back",
         "zone": "DEF",
@@ -29718,7 +29718,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -31941,7 +31941,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -36091,7 +36091,7 @@
       "Aymeric Laporte"
     ],
     "away_hidden_players": [
-      "Thiago",
+      "Thiago Alcántara",
       "Mohamed Salah",
       "Trent Alexander-Arnold"
     ],
@@ -36267,7 +36267,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -37587,7 +37587,7 @@
       {
         "player_id": 48859,
         "player_name": "Simon Kjaer",
-        "autocomplete_name": "Simon Kjær",
+        "autocomplete_name": "Simon Kjaer",
         "number": 24,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -39517,7 +39517,7 @@
       {
         "player_id": 371256,
         "player_name": "Tetê",
-        "autocomplete_name": "Tete",
+        "autocomplete_name": "Tetê",
         "number": 11,
         "position": "Right Winger",
         "zone": "FWD",
@@ -42710,7 +42710,7 @@
     "away_club_score": 4,
     "away_club_formation": "4-3-3 Attacking",
     "home_hidden_players": [
-      "Thiago",
+      "Thiago Alcántara",
       "Mohamed Salah",
       "Trent Alexander-Arnold"
     ],
@@ -42739,7 +42739,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -47442,7 +47442,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel Magalhães",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -48471,7 +48471,7 @@
       {
         "player_id": 181778,
         "player_name": "Emerson Palmieri",
-        "autocomplete_name": "Emerson",
+        "autocomplete_name": "Emerson Palmieri",
         "number": 3,
         "position": "Left-Back",
         "zone": "DEF",
@@ -49334,7 +49334,7 @@
     "away_club_score": 0,
     "away_club_formation": "3-5-2 flat",
     "home_hidden_players": [
-      "Thiago",
+      "Thiago Alcántara",
       "Virgil van Dijk",
       "Mohamed Salah"
     ],
@@ -49363,7 +49363,7 @@
       {
         "player_id": 60444,
         "player_name": "Thiago",
-        "autocomplete_name": "Thiago",
+        "autocomplete_name": "Thiago Alcántara",
         "number": 6,
         "position": "Central Midfield",
         "zone": "MID",
@@ -51676,7 +51676,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel Magalhães",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -53043,7 +53043,7 @@
       {
         "player_id": 28396,
         "player_name": "Edin Dzeko",
-        "autocomplete_name": "Edin Džeko",
+        "autocomplete_name": "Edin Dzeko",
         "number": 9,
         "position": "Centre-Forward",
         "zone": "FWD",
@@ -56828,7 +56828,7 @@
       {
         "player_id": 435338,
         "player_name": "Gabriel Magalhães",
-        "autocomplete_name": "Gabriel",
+        "autocomplete_name": "Gabriel Magalhães",
         "number": 6,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -58730,7 +58730,7 @@
       {
         "player_id": 28396,
         "player_name": "Edin Dzeko",
-        "autocomplete_name": "Edin Džeko",
+        "autocomplete_name": "Edin Dzeko",
         "number": 9,
         "position": "Centre-Forward",
         "zone": "FWD",
@@ -60020,7 +60020,7 @@
       {
         "player_id": 48859,
         "player_name": "Simon Kjaer",
-        "autocomplete_name": "Simon Kjær",
+        "autocomplete_name": "Simon Kjaer",
         "number": 24,
         "position": "Centre-Back",
         "zone": "DEF",
@@ -89490,7 +89490,7 @@
       {
         "player_id": 71271,
         "player_name": "Adrián",
-        "autocomplete_name": "Adrian",
+        "autocomplete_name": "Adrián San Miguel",
         "number": 13,
         "position": "Goalkeeper",
         "zone": "GK",
@@ -118224,7 +118224,7 @@
       {
         "player_id": 238055,
         "player_name": "Rafa",
-        "autocomplete_name": "Rafa",
+        "autocomplete_name": "Rafa Silva",
         "number": 27,
         "position": "Second Striker",
         "zone": "FWD",
@@ -122792,7 +122792,7 @@
       {
         "player_id": 181778,
         "player_name": "Emerson",
-        "autocomplete_name": "Emerson",
+        "autocomplete_name": "Emerson Palmieri",
         "number": 33,
         "position": "Left-Back",
         "zone": "DEF",
@@ -125512,7 +125512,7 @@
     "home_hidden_players": [
       "Ademola Lookman",
       "Isak Hien",
-      "Ederson"
+      "Éderson"
     ],
     "away_hidden_players": [
       "Kylian Mbappé",
@@ -125659,7 +125659,7 @@
       {
         "player_id": 607854,
         "player_name": "Éderson",
-        "autocomplete_name": "Ederson",
+        "autocomplete_name": "Éderson",
         "number": 13,
         "position": "Central Midfield",
         "zone": "MID",

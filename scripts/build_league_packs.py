@@ -29,6 +29,7 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 import fetch_daily
+from scripts.alias_utils import get_canonical_player_resolver
 
 WORLD_CUP_CHAMPION_NATIONS: tuple[str, ...] = (
     "Brazil",
@@ -1266,10 +1267,140 @@ def _load_anyone_but_packs(
     return results
 
 
-def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
-    """Generate all 74 deterministic static JSON league packs under games/league-packs/."""
+def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
+    """Canonicalize all player display names in a league pack puzzle dict by player_id."""
+    if not isinstance(data, dict):
+        return
+
+    if game_id == "top_scorers":
+        for sc in data.get("scorers", []):
+            if isinstance(sc, dict) and sc.get("player_id") is not None:
+                canon = resolver.canonical_name_for_id(sc.get("player_id"))
+                if canon:
+                    sc["name"] = canon
+    elif game_id == "linem_up":
+        for side_key, hidden_key in (
+            ("home_lineup", "home_hidden_players"),
+            ("away_lineup", "away_hidden_players"),
+        ):
+            lineup = data.get(side_key, [])
+            if isinstance(lineup, list):
+                for p in lineup:
+                    if isinstance(p, dict) and p.get("player_id") is not None:
+                        canon = resolver.canonical_name_for_id(p.get("player_id"))
+                        if canon:
+                            p["autocomplete_name"] = canon
+                            p["in_autocomplete"] = True
+                data[hidden_key] = [
+                    p["autocomplete_name"]
+                    for p in lineup
+                    if isinstance(p, dict) and p.get("is_hidden")
+                ]
+    elif game_id == "transfer_destination":
+        if data.get("player_id") is not None:
+            canon = resolver.canonical_name_for_id(data.get("player_id"))
+            if canon:
+                data["player_name"] = canon
+    elif game_id == "teammates":
+        mp = data.get("main_player")
+        if isinstance(mp, dict) and mp.get("player_id") is not None:
+            canon = resolver.canonical_name_for_id(mp.get("player_id"))
+            if canon:
+                mp["name"] = canon
+        for tm in data.get("teammates", []):
+            if isinstance(tm, dict) and tm.get("player_id") is not None:
+                canon = resolver.canonical_name_for_id(tm.get("player_id"))
+                if canon:
+                    tm["name"] = canon
+    elif game_id == "played_with":
+        if data.get("mystery_id") is not None:
+            canon = resolver.canonical_name_for_id(data.get("mystery_id"))
+            if canon:
+                data["mystery_player"] = canon
+        for st in data.get("steps", []):
+            if isinstance(st, dict) and st.get("teammate_id") is not None:
+                canon = resolver.canonical_name_for_id(st.get("teammate_id"))
+                if canon:
+                    st["teammate_name"] = canon
+    elif game_id == "anyone_but":
+        ex_pid = data.get("excluded_player_id")
+        ex_name = data.get("excluded_player", "")
+        if ex_pid:
+            canon_ex = resolver.canonical_name_for_id(ex_pid)
+            if canon_ex:
+                data["excluded_player"] = canon_ex
+                ex_name = canon_ex
+        for tbl in data.get("tables", []):
+            if not isinstance(tbl, dict):
+                continue
+            seen_keys: set[str] = set()
+            clean_ans: list[str] = []
+            for raw_a in tbl.get("answers", []):
+                ans_pid = resolver.resolve_player_id(name=raw_a)
+                canon_a = resolver.resolve_name(player_id=ans_pid, name=raw_a)
+                if not canon_a:
+                    continue
+                if resolver.is_same_player(
+                    pid_a=ans_pid, name_a=canon_a, pid_b=ex_pid or None, name_b=ex_name
+                ):
+                    continue
+                ikey = resolver.canonical_identity_key(player_id=ans_pid, name=canon_a)
+                if ikey in seen_keys:
+                    continue
+                seen_keys.add(ikey)
+                clean_ans.append(canon_a)
+            clean_ans = sorted(fetch_daily._dedupe_canonical_names(clean_ans))
+            tbl["answers"] = clean_ans
+            tbl["answer_count"] = len(clean_ans)
+    elif game_id == "passport_fc":
+        for st in data.get("steps", []):
+            if not isinstance(st, dict):
+                continue
+            nat = st.get("nationality", "")
+            for field in ("valid_players", "sample_players"):
+                if not isinstance(st.get(field), list):
+                    continue
+                seen_keys: set[str] = set()
+                deduped: list[str] = []
+                for raw_p in st[field]:
+                    pid = resolver.resolve_player_id(name=raw_p, nationality=nat)
+                    canon_p = resolver.resolve_name(player_id=pid, name=raw_p, nationality=nat)
+                    ikey = resolver.canonical_identity_key(
+                        player_id=pid, name=canon_p, nationality=nat
+                    )
+                    if ikey not in seen_keys:
+                        seen_keys.add(ikey)
+                        deduped.append(canon_p)
+                st[field] = deduped
+            if isinstance(st.get("valid_players"), list):
+                st["pool_size"] = len(st["valid_players"])
+    elif game_id == "player_chain":
+        tp = data.get("target_player", "")
+        if tp and tp not in resolver.exact_name_to_records:
+            data["target_player"] = resolver.resolve_name(
+                name=tp, nationality=data.get("target_nationality")
+            )
+        for st in data.get("steps", []):
+            if isinstance(st, dict) and isinstance(st.get("valid_players"), list):
+                seen_vp: set[str] = set()
+                new_vp: list[str] = []
+                for vp in st["valid_players"]:
+                    cvp = (
+                        vp
+                        if vp in resolver.exact_name_to_records
+                        else resolver.resolve_name(name=vp)
+                    )
+                    if cvp not in seen_vp:
+                        seen_vp.add(cvp)
+                        new_vp.append(cvp)
+                st["valid_players"] = new_vp
+
+
+def build_all_league_pack_payloads(root_dir: str = _ROOT_DIR) -> dict[tuple[str, str], dict]:
+    """Build all 74 deterministic league pack payloads in memory without writing to disk."""
     from scripts import build_content_hubs
 
+    resolver = get_canonical_player_resolver(root_dir=root_dir)
     league_configs = build_content_hubs.LEAGUE_CONFIGS
     alias_map = _build_expanded_alias_map(root_dir)
     league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
@@ -1298,9 +1429,7 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
     )
     anyone_but_packs = _load_anyone_but_packs(root_dir, league_configs, alias_map, league_matchers)
 
-    out_root = os.path.join(root_dir, "games", "league-packs")
-    written: list[str] = []
-
+    payloads: dict[tuple[str, str], dict] = {}
     for cfg in league_configs:
         slug = cfg["slug"]
         is_intl = cfg.get("hub_type") == "international"
@@ -1330,11 +1459,11 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
                 "anyone_but": anyone_but_packs.get(slug, []),
             }
 
-        league_dir = os.path.join(out_root, slug)
-        os.makedirs(league_dir, exist_ok=True)
-
         for game_id, puzzles in mode_map.items():
-            payload = {
+            for entry in puzzles:
+                if isinstance(entry, dict) and isinstance(entry.get("data"), dict):
+                    _canonicalize_pack_puzzle_data(game_id, entry["data"], resolver)
+            payloads[(slug, game_id)] = {
                 "league": slug,
                 "name_en": cfg["name_en"],
                 "name_es": cfg["name_es"],
@@ -1344,10 +1473,23 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
                 "count": len(puzzles),
                 "puzzles": puzzles,
             }
-            out_path = os.path.join(league_dir, f"{game_id}.json")
-            with open(out_path, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
-            written.append(out_path)
+
+    return payloads
+
+
+def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
+    """Generate all 74 deterministic static JSON league packs under games/league-packs/."""
+    payloads = build_all_league_pack_payloads(root_dir=root_dir)
+    out_root = os.path.join(root_dir, "games", "league-packs")
+    written: list[str] = []
+
+    for (slug, game_id), payload in payloads.items():
+        league_dir = os.path.join(out_root, slug)
+        os.makedirs(league_dir, exist_ok=True)
+        out_path = os.path.join(league_dir, f"{game_id}.json")
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        written.append(out_path)
 
     return written
 

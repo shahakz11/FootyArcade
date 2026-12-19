@@ -34,6 +34,7 @@ from scripts.name_normalization import (
 from scripts.alias_utils import (
     canonicalize_country,
     filter_and_canonicalize_players,
+    get_canonical_player_resolver,
     load_aliases_config,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
@@ -980,9 +981,11 @@ def build_player_career_database():
     entity_position = {}
     club_to_entities = defaultdict(set)
 
+    resolver = get_canonical_player_resolver()
     KNOWN_HOMONYM_ENTITIES = {
-        129473: "Rafael Alcântara",
-        33947: "Rafinha",
+        pid: resolver.canonical_name_for_id(pid)
+        for pid in (129473, 33947)
+        if resolver.canonical_name_for_id(pid)
     }
 
     # 1. Davidcariboo transfers
@@ -1374,9 +1377,10 @@ def reconcile_cached_career_db(cache_path=None):
         with open(hist_file, "r", encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
 
+    resolver = get_canonical_player_resolver(root_dir=base_dir)
     for eid, disp in old_entity_name.items():
         if isinstance(eid, int):
-            clean_disp = strip_invisible_chars(disp)
+            clean_disp = resolver.canonical_name_for_id(eid) or strip_invisible_chars(disp)
             if not clean_disp:
                 continue
             entity_name[eid] = clean_disp
