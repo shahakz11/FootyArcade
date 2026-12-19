@@ -329,6 +329,50 @@ class TestStageHostingDist(unittest.TestCase):
         }
         self.assertIn("dist/", gitignore_lines)
         self.assertIn(".firebase/", gitignore_lines)
+        self.assertIn("games/puzzles/", gitignore_lines)
+
+    def test_verify_puzzle_archive_staging_and_rejects_future_puzzles(self):
+        """Verification accepts published puzzle JSONs and fails if any future puzzle (N > today) is staged."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            puzzles_dir = dist_dir / "games" / "puzzles" / "club_connect"
+            puzzles_dir.mkdir(parents=True, exist_ok=True)
+            (puzzles_dir / "p1.json").write_text(
+                json.dumps({"puzzleNum": 1, "puzzleId": 1, "data": {"clubs": []}}),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertEqual(errors, [], f"Valid p1.json should pass verification, got: {errors}")
+
+            # Future puzzle JSON (N > today) must fail staging verification
+            future_file = puzzles_dir / "p9999.json"
+            future_file.write_text(
+                json.dumps({"puzzleNum": 9999, "puzzleId": 9999, "data": {"clubs": []}}),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Future/unpublished puzzle JSON" in err and "p9999.json" in err
+                    for err in errors
+                ),
+                f"Expected future puzzle leak error, got: {errors}",
+            )
+            future_file.unlink()
+
+            # Mismatched puzzleNum inside JSON must fail staging verification
+            bad_file = puzzles_dir / "p2.json"
+            bad_file.write_text(
+                json.dumps({"puzzleNum": 3, "puzzleId": 3, "data": {}}),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Mismatched puzzleNum" in err for err in errors),
+                f"Expected mismatched puzzleNum error, got: {errors}",
+            )
 
 
 if __name__ == "__main__":

@@ -218,6 +218,11 @@ function extractSetupNavButtons(html) {
     return html.slice(start, end);
 }
 
+const permalinkRuntimeCode = fs.readFileSync(
+    path.join(process.cwd(), 'games', 'footy-permalink.js'),
+    'utf8'
+);
+
 function runSetupNavButtons(fnSource, { pathname, dayOffset, puzzleNum, maxBackDays, isBackInTime }) {
     const backBtn = makeAnchor();
     const frontBtn = makeAnchor();
@@ -239,6 +244,8 @@ function runSetupNavButtons(fnSource, { pathname, dayOffset, puzzleNum, maxBackD
         sandbox.DAY_OFFSET = dayOffset;
     }
     vm.createContext(sandbox);
+    vm.runInContext(permalinkRuntimeCode, sandbox);
+    sandbox.FootyUI = sandbox.window.FootyUI;
     vm.runInContext(fnSource + '\nsetupNavButtons();', sandbox);
     return { backBtn, frontBtn };
 }
