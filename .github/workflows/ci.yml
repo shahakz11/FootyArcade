@@ -32,7 +32,7 @@ jobs:
 
       - name: Run Python stdlib test suites
         run: |
-          python3 -m unittest \
+          python3 scripts/run_unittest.py --fail-on-skip \
             tests/test_anyone_but_archive_nav.py \
             tests/test_anyone_but_dataset.py \
             tests/test_anyone_but_frontend.py \
@@ -43,11 +43,11 @@ jobs:
             tests/test_canonical_builders_and_verifier.py \
             tests/test_canonical_entity_ids.py \
             tests/test_ci_state_sync.py \
-            tests/test_contrast_accessibility.py \
-            tests/test_csv_prefix_utils.py \
+            tests.test_csv_prefix_utils.TestReadExistingCsvPrefix \
+            tests.test_csv_prefix_utils.TestReadExistingCsvPrefixDfStub \
+            tests.test_csv_prefix_utils.TestBuilderCallbackWrappers \
             tests/test_fetch_daily_csv_cache.py \
             tests/test_firebase_security_headers.py \
-            tests/test_focus_indicator_accessibility.py \
             tests/test_google_apps_script_feedback.py \
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
@@ -64,7 +64,6 @@ jobs:
             tests/test_passport_fc_add_life.py \
             tests/test_passport_fc_disambiguation.py \
             tests/test_passport_fc_frontend.py \
-            tests/test_passport_fc_initial_load.py \
             tests/test_passport_fc_pool_visibility.py \
             tests/test_pipeline_expansion_and_copy.py \
             tests/test_played_with_dataset.py \
@@ -73,14 +72,12 @@ jobs:
             tests/test_player_disambiguation.py \
             tests/test_reduced_motion.py \
             tests/test_repo_hygiene.py \
-            tests/test_responsive_reflow.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
             tests/test_shared_text_normalizer.py \
             tests/test_sharded_catalogs_and_assets.py \
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
-            tests/test_text_spacing.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
             tests/test_this_and_that_verifier.py \
@@ -229,6 +226,8 @@ jobs:
             tests/test_transfer_destination_filtering.py \
             tests/test_upload_daily_shorts.py \
             tests/test_upload_scheduling.py
+          python3 scripts/run_unittest.py --fail-on-skip \
+            tests.test_seo_robots_sitemap.TestSocialSharePngHelper
 
   playwright-e2e-tests:
     name: Playwright E2E Tests
@@ -244,6 +243,15 @@ jobs:
           python-version-file: '.python-version'
           cache: 'pip'
           cache-dependency-path: 'requirements.txt'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root Node dependencies (pinned axe-core)
+        run: npm ci --no-audit --no-fund
 
       - name: Install Playwright
         run: |
@@ -277,7 +285,16 @@ jobs:
           fi
 
       - name: Run Playwright E2E test suites
+        env:
+          AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
         run: |
           python3 tests/test_played_with_e2e.py
           python3 tests/test_teammates_e2e.py
-          python3 -m unittest tests/test_hint_focus_preservation.py
+          python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_hint_focus_preservation.py \
+            tests/test_contrast_accessibility.py \
+            tests/test_text_spacing.py \
+            tests/test_responsive_reflow.py \
+            tests/test_focus_indicator_accessibility.py \
+            tests/test_passport_fc_initial_load.py \
+            tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
