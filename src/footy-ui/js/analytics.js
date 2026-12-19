@@ -480,6 +480,7 @@ export function trackEvent(eventName, params = {}) {
   fetch(FEEDBACK_WEBHOOK_URL, {
     method: 'POST',
     mode: 'no-cors',
+    keepalive: true,
     headers: {
       'Content-Type': 'application/json',
     },
@@ -669,7 +670,86 @@ function handleLanguageSwitcherClick(linkEl, event) {
   });
 }
 
-function findClosestAnchor(target, selector) {
+const HEADER_ARCHIVE_NAV_SELECTOR =
+  '#nav-back-btn, #nav-front-btn, #prev-puzzle-btn, #next-puzzle-btn';
+const HEADER_PREV_IDS = new Set(['nav-back-btn', 'prev-puzzle-btn']);
+const HEADER_NEXT_IDS = new Set(['nav-front-btn', 'next-puzzle-btn']);
+
+function hasCssClass(el, token) {
+  if (el.classList && typeof el.classList.contains === 'function') {
+    return el.classList.contains(token);
+  }
+  if (typeof el.className === 'string' && el.className) {
+    return el.className.trim().split(/\s+/).includes(token);
+  }
+  return false;
+}
+
+function getControlTargetHref(el) {
+  if (!el) return '';
+  const tag = String(el.tagName || '').toUpperCase();
+  const getAttr = (name) => (typeof el.getAttribute === 'function' ? el.getAttribute(name) : null);
+  if (tag === 'A') {
+    const rawHref = getAttr('href');
+    return String(rawHref ?? el.href ?? '').trim();
+  }
+  const rawBtnHref = getAttr('data-href') ?? el.dataset?.href ?? getAttr('href');
+  return String(rawBtnHref ?? '').trim();
+}
+
+function isHeaderArchiveControlInactive(el) {
+  if (!el) return true;
+  if (isInteractiveControlDisabled(el)) return true;
+  if (el.hidden === true || (typeof el.hasAttribute === 'function' && el.hasAttribute('hidden'))) {
+    return true;
+  }
+  if (hasCssClass(el, 'hidden') || hasCssClass(el, 'pointer-events-none')) return true;
+  const tag = String(el.tagName || '').toUpperCase();
+  if (tag === 'A') {
+    const href = getControlTargetHref(el);
+    if (!href || href === '#' || /^javascript:/i.test(href)) return true;
+  }
+  return false;
+}
+
+function resolveHeaderArchiveDaysAgo(control, direction) {
+  const targetHref = getControlTargetHref(control);
+  const dTargetMatch = targetHref.match(/_d(\d+)\.html(?:[?#].*)?$/i);
+  if (dTargetMatch) {
+    return parseInt(dTargetMatch[1], 10);
+  }
+  if (
+    direction === 'next' &&
+    targetHref &&
+    /(?:^|\/)(?:es\/)?(?:games\/)?[a-zA-Z0-9_-]+\.html(?:[?#].*)?$/i.test(targetHref) &&
+    !/_(?:d|p)\d+\.html(?:[?#].*)?$/i.test(targetHref)
+  ) {
+    return 0;
+  }
+
+  const pathname =
+    typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string'
+      ? window.location.pathname
+      : '';
+  const dCurrentMatch = pathname.match(/_d(\d+)\.html$/i);
+  let currentOffset = 0;
+  if (dCurrentMatch) {
+    currentOffset = parseInt(dCurrentMatch[1], 10);
+  } else if (
+    typeof window !== 'undefined' &&
+    window.DAY_OFFSET !== undefined &&
+    window.DAY_OFFSET !== null &&
+    window.DAY_OFFSET !== ''
+  ) {
+    const parsedOffset = Number(window.DAY_OFFSET);
+    if (Number.isFinite(parsedOffset) && parsedOffset >= 0) {
+      currentOffset = parsedOffset;
+    }
+  }
+  return direction === 'prev' ? currentOffset + 1 : Math.max(0, currentOffset - 1);
+}
+
+function findClosestControl(target, selector) {
   if (!target) return null;
   if (typeof target.closest === 'function') {
     return target.closest(selector);
@@ -678,7 +758,14 @@ function findClosestAnchor(target, selector) {
   let guard = 0;
   while (node && guard < 12) {
     const tag = String(node.tagName || '').toUpperCase();
-    if (tag === 'A') {
+    if (selector === HEADER_ARCHIVE_NAV_SELECTOR) {
+      if (
+        (tag === 'A' || tag === 'BUTTON') &&
+        (HEADER_PREV_IDS.has(node.id) || HEADER_NEXT_IDS.has(node.id))
+      ) {
+        return node;
+      }
+    } else if (tag === 'A') {
       if (selector === 'a[href]') {
         const href =
           typeof node.getAttribute === 'function' ? node.getAttribute('href') : node.href;
@@ -709,39 +796,68 @@ export function initDelegatedAnalyticsTracking() {
   if (!delegateRoot) return;
   hasBoundDelegatedAnalyticsTracking = true;
 
-  delegateRoot.addEventListener('click', (event) => {
-    const target = event?.target;
-    if (!target) return;
+  delegateRoot.addEventListener(
+    'click',
+    (event) => {
+      const target = event?.target;
+      if (!target) return;
 
-    const langLink = findClosestAnchor(target, '#lang-switcher a');
-    if (langLink) {
-      handleLanguageSwitcherClick(langLink, event);
-      return;
-    }
+      const langLink = findClosestControl(target, '#lang-switcher a');
+      if (langLink) {
+        handleLanguageSwitcherClick(langLink, event);
+        return;
+      }
 
-    if (getActiveGameMetadata().gameId !== 'answers') return;
+      const meta = getActiveGameMetadata();
+      if (meta.gameId === 'answers') {
+        const anchor = findClosestControl(target, 'a[href]');
+        if (!anchor) return;
+        const href = anchor.getAttribute?.('href') || anchor.href || '';
+        const archiveMatch = String(href).match(
+          /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
+        );
+        if (!archiveMatch) return;
 
-    const anchor = findClosestAnchor(target, 'a[href]');
-    if (!anchor) return;
-    const href = anchor.getAttribute?.('href') || anchor.href || '';
-    const archiveMatch = String(href).match(
-      /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
-    );
-    if (!archiveMatch) return;
+        const routeType = archiveMatch[2].toLowerCase();
+        const routeNum = parseInt(archiveMatch[3], 10);
+        const payload = {
+          game_id: archiveMatch[1],
+          extraDetails: 'surface: answers_hub',
+        };
+        if (routeType === 'd') {
+          payload.days_ago = routeNum;
+        } else {
+          payload.puzzle_num = routeNum;
+        }
+        trackEvent('archive_replay_click', payload);
+        return;
+      }
 
-    const routeType = archiveMatch[2].toLowerCase();
-    const routeNum = parseInt(archiveMatch[3], 10);
-    const payload = {
-      game_id: archiveMatch[1],
-      extraDetails: 'surface: answers_hub',
-    };
-    if (routeType === 'd') {
-      payload.days_ago = routeNum;
-    } else {
-      payload.puzzle_num = routeNum;
-    }
-    trackEvent('archive_replay_click', payload);
-  });
+      const pathname =
+        typeof window !== 'undefined' &&
+        window.location &&
+        typeof window.location.pathname === 'string'
+          ? window.location.pathname
+          : '';
+      if (!/\/games\/[a-zA-Z0-9_-]+(?:_(?:d|p)\d+)?\.html/i.test(pathname)) return;
+
+      const navControl = findClosestControl(target, HEADER_ARCHIVE_NAV_SELECTOR);
+      if (!navControl || isHeaderArchiveControlInactive(navControl)) return;
+      if (event && event.__faArchiveTracked) return;
+      if (event && typeof event === 'object') {
+        event.__faArchiveTracked = true;
+      }
+
+      const direction = HEADER_PREV_IDS.has(navControl.id) ? 'prev' : 'next';
+      const daysAgo = resolveHeaderArchiveDaysAgo(navControl, direction);
+      trackEvent('archive_replay_click', {
+        game_id: meta.gameId,
+        days_ago: daysAgo,
+        extraDetails: `surface: header_nav | direction: ${direction}`,
+      });
+    },
+    true
+  );
 }
 
 export function initLanguageSwitcher(containerId = 'lang-switcher') {

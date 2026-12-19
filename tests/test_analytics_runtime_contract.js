@@ -41,10 +41,15 @@ function createMockElement(id = '', tagName = 'DIV') {
     setAttribute: () => {},
     querySelector: (sel) => createMockElement(sel || '', 'DIV'),
     querySelectorAll: () => [],
-    addEventListener: (ev, fn) => {
+    addEventListener: (ev, fn, opts) => {
       if (!listeners[ev]) listeners[ev] = [];
       listeners[ev].push(fn);
+      if (opts === true || (opts && opts.capture === true)) {
+        if (!listeners[`__capture_${ev}`]) listeners[`__capture_${ev}`] = [];
+        listeners[`__capture_${ev}`].push(fn);
+      }
     },
+    hasCaptureListener: (ev) => Boolean(listeners[`__capture_${ev}`]?.length),
     removeEventListener: (ev, fn) => {
       if (!listeners[ev]) return;
       listeners[ev] = listeners[ev].filter((h) => h !== fn);
@@ -63,6 +68,7 @@ function createRuntimeEnv({
   puzzleNum = 42,
   puzzleId = 1042,
   puzzleDate = undefined,
+  dayOffset = undefined,
   includeI18n = true,
 } = {}) {
   const parsedUrl = new URL(url);
@@ -142,6 +148,7 @@ function createRuntimeEnv({
     PUZZLE_NUMBER: puzzleNum,
     PUZZLE_ID: puzzleId,
     ...(puzzleDate !== undefined ? { PUZZLE_DATE: puzzleDate } : {}),
+    ...(dayOffset !== undefined ? { DAY_OFFSET: dayOffset } : {}),
     gtag: mockGtag,
     dataLayer: [],
     fetch: mockFetch,
@@ -2122,6 +2129,340 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 9 Passed: Same-day vs next-day _p{N}.html classification, FootyStorage normalization, daily progress, and telemetry'
+    );
+  }
+
+  // ── Test 10: Centralized header archive click tracking, surface tags, capture phase & keepalive ─
+  {
+    function makeNavControl({
+      id,
+      tagName = 'A',
+      href = null,
+      dataHref = null,
+      disabled = false,
+      ariaDisabled = null,
+      hidden = false,
+      classes = [],
+      className = '',
+      withClosest = true,
+    }) {
+      const classSet = new Set(classes);
+      const attrs = {};
+      if (href !== null) attrs.href = href;
+      if (dataHref !== null) attrs['data-href'] = dataHref;
+      if (disabled) attrs.disabled = '';
+      if (ariaDisabled !== null) attrs['aria-disabled'] = ariaDisabled;
+      if (hidden) attrs.hidden = '';
+
+      const el = {
+        id,
+        tagName: tagName.toUpperCase(),
+        href: href || '',
+        disabled: Boolean(disabled),
+        hidden: Boolean(hidden),
+        dataset: dataHref !== null ? { href: dataHref } : {},
+        className: className || classes.join(' '),
+        classList: {
+          contains: (c) => classSet.has(c),
+        },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        parentNode: null,
+        parentElement: null,
+      };
+      if (withClosest) {
+        el.closest = (sel) => {
+          if (
+            sel.includes('#nav-back-btn') &&
+            ['nav-back-btn', 'nav-front-btn', 'prev-puzzle-btn', 'next-puzzle-btn'].includes(el.id)
+          ) {
+            return el;
+          }
+          if (sel === 'a[href]' && el.tagName === 'A' && el.getAttribute('href')) return el;
+          return null;
+        };
+      }
+      return el;
+    }
+
+    // 10a. Capture-phase listener registration on document.body + anchor-based _d<N>.html modes
+    for (const scenario of [
+      {
+        label: 'Top Scorers today -> prev (_d1)',
+        url: 'https://playmaker.best/games/top_scorers.html',
+        control: { id: 'nav-back-btn', tagName: 'A', href: 'top_scorers_d1.html' },
+        expectedGame: 'top_scorers',
+        expectedDays: 1,
+        expectedDir: 'prev',
+        expectedLocale: 'en',
+      },
+      {
+        label: 'Top Transfers _d2 -> next (_d1)',
+        url: 'https://playmaker.best/games/top_transfers_d2.html',
+        control: { id: 'nav-front-btn', tagName: 'A', href: 'top_transfers_d1.html' },
+        expectedGame: 'top_transfers',
+        expectedDays: 1,
+        expectedDir: 'next',
+        expectedLocale: 'en',
+      },
+      {
+        label: 'Anyone But ES _d1 -> next (today, days_ago=0)',
+        url: 'https://playmaker.best/es/games/anyone_but_d1.html',
+        control: { id: 'nav-front-btn', tagName: 'A', href: 'anyone_but.html' },
+        expectedGame: 'anyone_but',
+        expectedDays: 0,
+        expectedDir: 'next',
+        expectedLocale: 'es',
+      },
+      {
+        label: 'Linem Up _p10 (DAY_OFFSET=3) -> prev (_p9, days_ago=4)',
+        url: 'https://playmaker.best/games/linem_up_p10.html',
+        dayOffset: 3,
+        control: { id: 'nav-back-btn', tagName: 'A', href: 'linem_up_p9.html' },
+        expectedGame: 'linem_up',
+        expectedDays: 4,
+        expectedDir: 'prev',
+        expectedLocale: 'en',
+      },
+      {
+        label: 'Linem Up _p10 (DAY_OFFSET=3) -> next (_p11, days_ago=2)',
+        url: 'https://playmaker.best/games/linem_up_p10.html',
+        dayOffset: 3,
+        control: { id: 'nav-front-btn', tagName: 'A', href: 'linem_up_p11.html' },
+        expectedGame: 'linem_up',
+        expectedDays: 2,
+        expectedDir: 'next',
+        expectedLocale: 'en',
+      },
+      {
+        label: 'Linem Up _p12 (DAY_OFFSET=1) -> next (today, days_ago=0)',
+        url: 'https://playmaker.best/games/linem_up_p12.html',
+        dayOffset: 1,
+        control: { id: 'nav-front-btn', tagName: 'A', href: 'linem_up.html' },
+        expectedGame: 'linem_up',
+        expectedDays: 0,
+        expectedDir: 'next',
+        expectedLocale: 'en',
+      },
+    ]) {
+      const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: scenario.url,
+        consent: 'granted',
+        dayOffset: scenario.dayOffset,
+      });
+      assert.strictEqual(
+        doc.body.hasCaptureListener('click'),
+        true,
+        'Delegated analytics click listener must register in capture phase'
+      );
+
+      const navEl = makeNavControl(scenario.control);
+      // Click a nested child icon inside the control to verify delegation
+      const childIcon = {
+        tagName: 'SPAN',
+        parentNode: navEl,
+        parentElement: navEl,
+        closest: (sel) => navEl.closest(sel),
+      };
+      doc.body.dispatchEvent('click', { target: childIcon });
+
+      const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click');
+      assert.strictEqual(wh.length, 1, `${scenario.label} must emit exactly 1 webhook event`);
+      assert.strictEqual(wh[0].body.gameId, scenario.expectedGame);
+      assert.strictEqual(wh[0].body.days_ago, scenario.expectedDays);
+      assert.strictEqual(wh[0].body.locale, scenario.expectedLocale);
+      assert.ok(
+        String(wh[0].body.extraDetails).includes('surface: header_nav'),
+        `${scenario.label} must include surface: header_nav`
+      );
+      assert.ok(
+        String(wh[0].body.extraDetails).includes(`direction: ${scenario.expectedDir}`),
+        `${scenario.label} must include direction: ${scenario.expectedDir}`
+      );
+      assert.strictEqual(
+        wh[0].opts && wh[0].opts.keepalive,
+        true,
+        `${scenario.label} webhook fetch must use keepalive: true`
+      );
+
+      const gt = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'archive_replay_click');
+      assert.strictEqual(gt.length, 1, `${scenario.label} must bridge to gtag`);
+      assert.strictEqual(gt[0][2].game_id, scenario.expectedGame);
+      assert.strictEqual(gt[0][2].days_ago, scenario.expectedDays);
+      assert.ok(String(gt[0][2].extra_details).includes('surface: header_nav'));
+      assert.ok(String(gt[0][2].extra_details).includes(`direction: ${scenario.expectedDir}`));
+    }
+
+    // 10b. Button-based This & That (EN + ES), without href/closest fallback, and capture-before-navigation
+    for (const scenario of [
+      {
+        label:
+          'This & That EN today -> #prev-puzzle-btn (no href, no closest, Tailwind disabled:pointer-events-none)',
+        url: 'https://playmaker.best/games/this_and_that.html',
+        control: {
+          id: 'prev-puzzle-btn',
+          tagName: 'BUTTON',
+          classes: ['disabled:opacity-30', 'disabled:pointer-events-none'],
+          withClosest: false,
+        },
+        expectedDays: 1,
+        expectedDir: 'prev',
+        expectedLocale: 'en',
+      },
+      {
+        label: 'This & That ES _d1 -> #next-puzzle-btn (no href, returns to today=0)',
+        url: 'https://playmaker.best/es/games/this_and_that_d1.html',
+        control: {
+          id: 'next-puzzle-btn',
+          tagName: 'BUTTON',
+          classes: ['disabled:opacity-30', 'disabled:pointer-events-none'],
+          withClosest: false,
+        },
+        expectedDays: 0,
+        expectedDir: 'next',
+        expectedLocale: 'es',
+      },
+      {
+        label: 'This & That EN _d2 -> #prev-puzzle-btn with data-href=_d3',
+        url: 'https://playmaker.best/games/this_and_that_d2.html',
+        control: {
+          id: 'prev-puzzle-btn',
+          tagName: 'BUTTON',
+          dataHref: 'this_and_that_d3.html',
+          withClosest: true,
+        },
+        expectedDays: 3,
+        expectedDir: 'prev',
+        expectedLocale: 'en',
+      },
+    ]) {
+      const { doc, fetchCalls } = createRuntimeEnv({
+        url: scenario.url,
+        consent: 'granted',
+      });
+      const btn = makeNavControl(scenario.control);
+      const childSpan = {
+        tagName: 'SPAN',
+        parentNode: btn,
+        parentElement: btn,
+      };
+      const order = [];
+      const origFetchPush = fetchCalls.push.bind(fetchCalls);
+      fetchCalls.push = (...args) => {
+        if (args[0] && args[0].body && args[0].body.eventName === 'archive_replay_click') {
+          order.push('analytics_capture');
+        }
+        return origFetchPush(...args);
+      };
+
+      // Simulate capture phase on document.body firing before button target click navigation
+      doc.body.dispatchEvent('click', { target: childSpan });
+      order.push('button_navigation');
+
+      const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click');
+      assert.strictEqual(wh.length, 1, `${scenario.label} must emit 1 archive_replay_click`);
+      assert.deepStrictEqual(
+        order,
+        ['analytics_capture', 'button_navigation'],
+        `${scenario.label} must emit analytics before navigation`
+      );
+      assert.strictEqual(wh[0].body.gameId, 'this_and_that');
+      assert.strictEqual(wh[0].body.days_ago, scenario.expectedDays);
+      assert.strictEqual(wh[0].body.locale, scenario.expectedLocale);
+      assert.ok(String(wh[0].body.extraDetails).includes('surface: header_nav'));
+      assert.ok(String(wh[0].body.extraDetails).includes(`direction: ${scenario.expectedDir}`));
+      assert.strictEqual(wh[0].opts && wh[0].opts.keepalive, true);
+    }
+
+    // 10c. Disabled / inactive controls emit zero events
+    {
+      const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+      });
+      fetchCalls.length = 0;
+      gtagCalls.length = 0;
+
+      const inactiveControls = [
+        makeNavControl({ id: 'prev-puzzle-btn', tagName: 'BUTTON', disabled: true }),
+        makeNavControl({
+          id: 'next-puzzle-btn',
+          tagName: 'BUTTON',
+          ariaDisabled: 'true',
+        }),
+        makeNavControl({
+          id: 'nav-back-btn',
+          tagName: 'A',
+          href: 'linem_up_d1.html',
+          hidden: true,
+        }),
+        makeNavControl({
+          id: 'nav-back-btn',
+          tagName: 'A',
+          href: 'linem_up_d1.html',
+          classes: ['hidden'],
+        }),
+        makeNavControl({
+          id: 'nav-front-btn',
+          tagName: 'A',
+          href: 'linem_up.html',
+          classes: ['pointer-events-none'],
+        }),
+        makeNavControl({
+          id: 'nav-front-btn',
+          tagName: 'A',
+          href: null,
+        }),
+        makeNavControl({
+          id: 'nav-front-btn',
+          tagName: 'A',
+          href: '',
+        }),
+      ];
+
+      for (const ctrl of inactiveControls) {
+        doc.body.dispatchEvent('click', { target: ctrl });
+      }
+      assert.strictEqual(
+        fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click').length,
+        0,
+        'Inactive or disabled header archive controls must emit 0 webhook events'
+      );
+      assert.strictEqual(
+        gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'archive_replay_click').length,
+        0,
+        'Inactive or disabled header archive controls must emit 0 gtag events'
+      );
+    }
+
+    // 10d. Consent unset or denied blocks header archive clicks
+    for (const consent of [null, 'denied']) {
+      const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/this_and_that.html',
+        consent,
+      });
+      const prevBtn = makeNavControl({ id: 'prev-puzzle-btn', tagName: 'BUTTON' });
+      const backAnchor = makeNavControl({
+        id: 'nav-back-btn',
+        tagName: 'A',
+        href: 'this_and_that_d1.html',
+      });
+      doc.body.dispatchEvent('click', { target: prevBtn });
+      doc.body.dispatchEvent('click', { target: backAnchor });
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        `Header archive clicks must emit 0 webhook events when consent=${consent}`
+      );
+      assert.strictEqual(
+        gtagCalls.filter((a) => a[0] === 'event').length,
+        0,
+        `Header archive clicks must emit 0 GA4 events when consent=${consent}`
+      );
+    }
+
+    console.log(
+      '  ✓ Test 10 Passed: Header archive tracking (anchor + button + _p/_d + capture + inactive guards + keepalive + consent)'
     );
   }
 
