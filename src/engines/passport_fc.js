@@ -947,34 +947,30 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function handleVarApproved(matchedObjOrName, _res) {
-      const matched =
-        matchedObjOrName && typeof matchedObjOrName === 'object'
-          ? matchedObjOrName.Name || matchedObjOrName.name || ''
-          : matchedObjOrName;
+    function handleVarApproved(matched, _res) {
+      const matchedName =
+        matched && typeof matched === 'object' ? matched.Name || matched.name || '' : matched;
       livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(matchedObjOrName);
+        wrongGuesses.delete(matched);
       }
 
       const currentStep = activeGameData.steps[activeStepIndex];
       guessedPlayers.push(
-        matchedObjOrName &&
-          typeof matchedObjOrName === 'object' &&
-          matchedObjOrName.player_id != null
-          ? { Name: matched, player_id: matchedObjOrName.player_id }
-          : matched
+        matched && typeof matched === 'object' && matched.player_id != null
+          ? { Name: matchedName, player_id: matched.player_id }
+          : matchedName
       );
       stepRecords[activeStepIndex] = {
         step: activeStepIndex,
         won: true,
-        guessed: matched,
+        guessed: matchedName,
         skipped: false,
         isVar: true,
       };
 
       FootyUI.toast(
-        FootyI18n.t('pf_var_overruled_msg', { nat: currentStep.nationality, player: matched }),
+        FootyI18n.t('pf_var_overruled_msg', { nat: currentStep.nationality, player: matchedName }),
         'success'
       );
 
