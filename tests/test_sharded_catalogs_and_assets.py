@@ -245,8 +245,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"'./games/footy-i18n.min.js?v={expected_v}'",
             f"'./games/footy-ui.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
+            f"'./games/footy-top10-engine.min.js?v={expected_v}'",
         ):
             self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
+        self.assertNotIn("'./games/footy-top10-engine.js'", sw)
+        self.assertIn("url.searchParams.has('v')", sw)
+        self.assertIn("!isCatalogShard && !isVersionedAsset", sw)
 
         # scripts/build_content_hubs.py must share fetch_daily.ASSET_VERSION
         from scripts import build_content_hubs
@@ -281,7 +285,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
-            header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
+            header_map.get("/games/**/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
         )
         self.assertEqual(
@@ -565,6 +569,85 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
             self.assertIsNotNone(
                 min_tag_re.search(html), f"Expected minified runtime asset tag in {rel}"
             )
+
+    def test_extracted_minified_game_engines_and_html_budgets(self):
+        expected_v = fetch_daily.ASSET_VERSION
+        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+            live_game_ids = [g["id"] for g in json.load(f) if g.get("status") != "coming_soon"]
+        self.assertEqual(len(live_game_ids), 11)
+
+        # 1. Verify shared top10 engine and all 11 per-game engines have readable + minified files
+        top10_src = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
+        top10_min = os.path.join(ROOT_DIR, "games", "footy-top10-engine.min.js")
+        self.assertTrue(os.path.isfile(top10_src))
+        self.assertTrue(os.path.isfile(top10_min))
+        self.assertLess(os.path.getsize(top10_min), os.path.getsize(top10_src))
+
+        for gid in live_game_ids:
+            src_path = os.path.join(ROOT_DIR, "src", "engines", f"{gid}.js")
+            min_path = os.path.join(ROOT_DIR, "games", "engines", f"{gid}.min.js")
+            self.assertTrue(os.path.isfile(src_path), f"Missing {src_path}")
+            self.assertTrue(os.path.isfile(min_path), f"Missing {min_path}")
+            self.assertLess(
+                os.path.getsize(min_path),
+                os.path.getsize(src_path),
+                f"Expected minified {gid}.min.js to be smaller than src/engines/{gid}.js",
+            )
+
+        # 2. Verify all compiled EN/ES game pages reference versioned minified engines,
+        #    have zero inline engine scripts > 2 KB, and stay under the 13.5 KB avg gz6 budget
+        game_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html"))) + sorted(
+            glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html"))
+        )
+        self.assertGreaterEqual(len(game_pages), 22)
+
+        script_re = re.compile(r"<script([^>]*)>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+        gz_sizes = []
+        for path in game_pages:
+            rel = os.path.relpath(path, ROOT_DIR)
+            base = os.path.basename(path)
+            gid = re.sub(r"_(?:d\d+|p\d+)\.html$", "", base).removesuffix(".html")
+            with open(path, "rb") as f:
+                raw_bytes = f.read()
+            gz_sizes.append(len(gzip.compress(raw_bytes, compresslevel=6)))
+            html = raw_bytes.decode("utf-8")
+
+            self.assertIn(
+                f"games/engines/{gid}.min.js?v={expected_v}",
+                html,
+                f"{rel} missing versioned engines/{gid}.min.js?v={expected_v}",
+            )
+            self.assertNotIn(
+                "footy-top10-engine.js",
+                html,
+                f"{rel} must not load unminified footy-top10-engine.js",
+            )
+            if gid in ("top_transfers", "top_scorers"):
+                self.assertIn(
+                    f"games/footy-top10-engine.min.js?v={expected_v}",
+                    html,
+                    f"{rel} missing versioned footy-top10-engine.min.js?v={expected_v}",
+                )
+
+            for attrs, body in script_re.findall(html):
+                if re.search(r"\bsrc\s*=", attrs, re.I):
+                    continue
+                if re.search(r'\bid\s*=\s*["\']daily-game-data["\']', attrs, re.I):
+                    continue
+                if re.search(r'\btype\s*=\s*["\']application/ld\+json["\']', attrs, re.I):
+                    continue
+                self.assertLessEqual(
+                    len(body.encode("utf-8")),
+                    2048,
+                    f"{rel} has oversized inline script ({len(body.encode('utf-8'))} bytes)",
+                )
+
+        avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
+        self.assertLess(
+            avg_gz_kb,
+            13.5,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 13.5 KB budget",
+        )
 
 
 if __name__ == "__main__":

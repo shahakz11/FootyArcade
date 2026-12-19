@@ -51,7 +51,7 @@
         ]
       },
       {
-        "source": "/games/*.@(css|js)",
+        "source": "/games/**/*.@(css|js)",
         "headers": [
           {
             "key": "Cache-Control",

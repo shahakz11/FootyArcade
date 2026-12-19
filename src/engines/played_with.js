@@ -1,0 +1,846 @@
+const GAME_ID = 'played_with';
+const ACCENT_HEX = '#f97316';
+const INITIAL_LIVES = 5;
+
+FootyUI.bootGamePermalink(
+  {
+    gameId: GAME_ID,
+    embeddedData: typeof DAILY_PLAYEDWITH_GAME !== 'undefined' ? DAILY_PLAYEDWITH_GAME : null,
+    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
+    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+  },
+  ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
+    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
+    const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
+
+    // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
+    const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
+    const playerMap = new Map();
+    for (let i = 0; i < rawPlayers.length; i++) {
+      const p = rawPlayers[i];
+      if (!p) continue;
+      const pName = p.Name || p.name;
+      if (!pName) continue;
+      const norm = FootyUI.normalizeStr(pName);
+      if (!playerMap.has(norm)) {
+        playerMap.set(norm, {
+          Name: pName,
+          Nationality: p.Nationality || p.country || '',
+          Position: p.Position || p.position || '',
+          MarketValue: Number(p.MarketValue || p.market_value || 0) || 0,
+        });
+      }
+    }
+    const allPlayersList = Array.from(playerMap.values());
+    if (activeGameData && activeGameData.mystery_player) {
+      const normTarget = FootyUI.normalizeStr(activeGameData.mystery_player);
+      if (!playerMap.has(normTarget)) {
+        allPlayersList.push({
+          Name: activeGameData.mystery_player,
+          Nationality: activeGameData.mystery_nationality || '',
+          Position: activeGameData.mystery_position || 'Player',
+          MarketValue: 50000000,
+        });
+      }
+    }
+
+    // Session State
+    let revealedClues = [0]; // clue 1 is unlocked initially
+    let revealedMatchHints = new Set();
+    let revealedMysteryHints = [];
+    let wrongGuessesList = [];
+    let gameOver = false;
+    let isWon = false;
+
+    // FootyUI Controller Instances
+    let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
+
+    (document.readyState === 'loading'
+      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
+      : (fn) => fn())(() => {
+      FootyUI.initAccentColor(ACCENT_HEX);
+
+      storage = new FootyUI.FootyStorage(GAME_ID);
+      wrongGuessesCtrl = new FootyUI.FootyWrongGuesses(
+        'wrong-guesses-section',
+        'wrong-guesses-container'
+      );
+      livesCtrl = new FootyUI.FootyLives({
+        counterId: 'lives-counter',
+        heartId: 'fa-heart-icon',
+        initial: INITIAL_LIVES,
+        onDead: () => {
+          endGame(false);
+        },
+        onChange: (val) => {
+          const addLifeBtn = document.getElementById('add-life-btn');
+          if (addLifeBtn) {
+            if (val < INITIAL_LIVES && !gameOver) {
+              addLifeBtn.classList.remove('hidden');
+            } else {
+              addLifeBtn.classList.add('hidden');
+            }
+          }
+        },
+      });
+
+      dropdown = new FootyUI.FootyDropdown({
+        catalogType: 'players',
+        inputId: 'guess-input',
+        listId: 'autocomplete-list',
+        data: allPlayersList,
+        maxResults: 25,
+        labelFn: (p) => p.Name,
+        badgeFn: (p) => {
+          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
+          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+        },
+        isUsedFn: (p) => Boolean(p && wrongGuessesList.some((g) => FootyUI.isPlayerMatch(g, p))),
+      });
+
+      modal = new FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+        extraInfoId: 'modal-mystery-player',
+        gifContainerId: 'modal-gif-container',
+        gifId: 'modal-gif',
+        backInTimeContainerId: 'back-in-time-container',
+      });
+
+      setupEvents();
+      initUI();
+      checkAlreadyPlayed();
+      if (!gameOver) {
+        restoreInProgressState();
+      }
+    });
+
+    function setupEvents() {
+      document.getElementById('submit-btn').addEventListener('click', submitGuess);
+      document.getElementById('skip-clue-btn').addEventListener('click', skipClue);
+
+      document.getElementById('guess-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const list = document.getElementById('autocomplete-list');
+          if (list && !list.classList.contains('hidden') && dropdown) {
+            dropdown.selectHighlightedOrTop();
+          }
+          submitGuess();
+        }
+      });
+
+      // Mystery Player Triggerable Hints: Nationality & Position
+      document.getElementById('hint-nat-btn')?.addEventListener('click', () => {
+        if (!revealedMysteryHints.includes('nat')) {
+          revealedMysteryHints.push('nat');
+        }
+        const natVal =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+            ? FootyI18n.translateNationality(
+                activeGameData ? activeGameData.mystery_nationality : ''
+              )
+            : activeGameData
+              ? activeGameData.mystery_nationality
+              : '';
+        const natEl = document.getElementById('mystery-nat-text');
+        if (natEl) natEl.textContent = natVal;
+        const natBtn = document.getElementById('hint-nat-btn');
+        const mutateNatHint = () => {
+          natBtn?.classList.add('hidden');
+          document.getElementById('player-nat-badge')?.classList.remove('hidden');
+        };
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.preserveFocusOnRemoval === 'function'
+        ) {
+          FootyUI.preserveFocusOnRemoval(natBtn, mutateNatHint, {
+            preferredTarget: '#hint-pos-btn',
+            fallbackSelectors: ['#guess-input'],
+          });
+        } else {
+          mutateNatHint();
+        }
+        saveCurrentProgress();
+        FootyUI.trackHint({
+          hintType: 'nationality',
+          hintText: activeGameData ? activeGameData.mystery_nationality : '',
+          step: revealedClues.length,
+          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        });
+        const isEs =
+          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
+          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
+          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const msg = isEs
+          ? `¡Nacionalidad revelada: ${natVal}! 💡`
+          : `Nationality revealed: ${natVal} 💡`;
+        FootyUI.toast(msg, 'info');
+      });
+
+      document.getElementById('hint-pos-btn')?.addEventListener('click', () => {
+        if (!revealedMysteryHints.includes('pos')) {
+          revealedMysteryHints.push('pos');
+        }
+        const posVal =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
+            ? FootyI18n.translatePosition(activeGameData ? activeGameData.mystery_position : '')
+            : activeGameData
+              ? activeGameData.mystery_position
+              : '';
+        const posEl = document.getElementById('mystery-pos-text');
+        if (posEl) posEl.textContent = posVal;
+        const posBtn = document.getElementById('hint-pos-btn');
+        const mutatePosHint = () => {
+          posBtn?.classList.add('hidden');
+          document.getElementById('player-pos-badge')?.classList.remove('hidden');
+        };
+        if (
+          typeof FootyUI !== 'undefined' &&
+          typeof FootyUI.preserveFocusOnRemoval === 'function'
+        ) {
+          FootyUI.preserveFocusOnRemoval(posBtn, mutatePosHint, {
+            preferredTarget: '#hint-nat-btn',
+            fallbackSelectors: ['#guess-input'],
+          });
+        } else {
+          mutatePosHint();
+        }
+        saveCurrentProgress();
+        FootyUI.trackHint({
+          hintType: 'position',
+          hintText: activeGameData ? activeGameData.mystery_position : '',
+          step: revealedClues.length,
+          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        });
+        const isEs =
+          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
+          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
+          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        const msg = isEs ? `¡Posición revelada: ${posVal}! 💡` : `Position revealed: ${posVal} 💡`;
+        FootyUI.toast(msg, 'info');
+      });
+
+      // Delegate click for reveal matches hint buttons
+      document.getElementById('clue-cards-section').addEventListener('click', (e) => {
+        const btn = e.target.closest('.reveal-matches-btn');
+        if (!btn) return;
+        const idx = parseInt(btn.getAttribute('data-step-idx'), 10);
+        if (!isNaN(idx) && activeGameData && activeGameData.steps && activeGameData.steps[idx]) {
+          const step = activeGameData.steps[idx];
+          revealedMatchHints.add(idx);
+          if (
+            typeof FootyUI !== 'undefined' &&
+            typeof FootyUI.preserveFocusOnRemoval === 'function'
+          ) {
+            FootyUI.preserveFocusOnRemoval(
+              btn,
+              () => {
+                renderClueCards();
+              },
+              {
+                container: '#clue-cards-section',
+                itemSelector: '.reveal-matches-btn',
+                fallbackSelectors: ['#guess-input'],
+              }
+            );
+          } else {
+            renderClueCards();
+          }
+          saveCurrentProgress();
+          FootyUI.trackHint({
+            step: idx + 1,
+            target: activeGameData.mystery_player || '',
+          });
+          FootyUI.toast(
+            FootyI18n.t('pw_matches_together_toast', {
+              name: step.teammate_name,
+              count: step.appearances_together,
+            }),
+            'info'
+          );
+        }
+      });
+
+      document.getElementById('give-up-btn').addEventListener('click', () => {
+        if (gameOver) return;
+        FootyUI.confirm({
+          title: FootyI18n.t('top10_give_up_title', 'GIVE UP?'),
+          message: FootyI18n.t(
+            'pw_give_up_msg',
+            'Are you sure you want to give up? The mystery player will be revealed.'
+          ),
+          confirmText: FootyI18n.t('top10_give_up_confirm', 'GIVE UP'),
+          cancelText: FootyI18n.t('top10_give_up_cancel', 'KEEP PLAYING'),
+          onConfirm: () => {
+            FootyUI.trackGiveUp({
+              step: revealedClues.length,
+              score: 0,
+              maxScore: 5,
+              lives: livesCtrl.get(),
+              target: activeGameData ? activeGameData.mystery_player : '',
+            });
+            endGame(false);
+          },
+        });
+      });
+
+      const addLifeBtn = document.getElementById('add-life-btn');
+      if (addLifeBtn) {
+        addLifeBtn.addEventListener('click', () => {
+          if (gameOver || livesCtrl.get() >= INITIAL_LIVES) return;
+          livesCtrl.add(1);
+          FootyUI.toast(FootyI18n.t('pw_life_restored_toast', '+1 Life restored!'), 'success');
+        });
+      }
+    }
+
+    function initUI() {
+      document.getElementById('puzzle-badge').textContent = `PUZZLE #${puzzleNum}`;
+
+      if (gameNote) {
+        document.getElementById('game-note-text').textContent = gameNote;
+        document.getElementById('game-note-bar').classList.remove('hidden');
+      }
+
+      // Back-in-time Prev/Next navigation
+      FootyUI.initDayNavigation({
+        gameId: GAME_ID,
+        puzzleNum,
+        dayOffset,
+        maxBackDays,
+        isBackInTime,
+      });
+
+      renderClueCards();
+      FootyUI.initLanguageSwitcher();
+      FootyUI.initGameSuggestions();
+    }
+
+    function renderClueCards() {
+      const container = document.getElementById('clue-cards-section');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const steps = activeGameData && activeGameData.steps ? activeGameData.steps : [];
+
+      const tierLabels = [
+        FootyI18n.t('pw_clue_1', 'CLUE 1 · 20TH MOST FREQUENT 🔥'),
+        FootyI18n.t('pw_clue_2', 'CLUE 2 · 10TH MOST FREQUENT 🧠'),
+        FootyI18n.t('pw_clue_3', 'CLUE 3 · 5TH MOST FREQUENT ⚡'),
+        FootyI18n.t('pw_clue_4', 'CLUE 4 · 2ND MOST FREQUENT 🎯'),
+        FootyI18n.t('pw_clue_5', 'CLUE 5 · #1 MOST FREQUENT 🎁'),
+      ];
+
+      steps.forEach((step, idx) => {
+        const isUnlocked = revealedClues.includes(idx);
+        const card = document.createElement('div');
+        card.className = `teammate-card rounded-2xl p-4 sm:p-5 border ${isUnlocked ? 'unlocked animate-fadeIn' : 'locked'}`;
+
+        if (isUnlocked) {
+          const isHintRevealed = revealedMatchHints.has(idx) || gameOver;
+          const revealBtnText =
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+              ? FootyI18n.t('reveal_matches_btn')
+              : 'Reveal Matches';
+          const rawRevealAria =
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+              ? FootyI18n.t('reveal_matches_aria', { name: step.teammate_name || '', num: idx + 1 })
+              : `Reveal Matches for ${step.teammate_name || ''} (Clue #${idx + 1})`;
+          const escapedRevealAria =
+            typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr
+              ? FootyI18n.escapeAttr(rawRevealAria)
+              : String(rawRevealAria).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+          const matchesDisplay = isHintRevealed
+            ? `<div class="inline-flex flex-col items-center px-3.5 py-1.5 bg-accent/15 border border-accent/40 rounded-xl shadow-lg animate-fadeIn">
+                       <span class="font-headline text-2xl text-accent leading-none">${step.appearances_together}</span>
+                       <span class="text-[9px] font-mono text-accent uppercase font-bold tracking-tight">${FootyI18n.t('pw_matches_label', 'Matches')}</span>
+                   </div>`
+            : `<button type="button" class="reveal-matches-btn px-3 py-2 bg-white/5 hover:bg-accent/15 border border-white/10 hover:border-accent/50 rounded-xl text-xs font-mono text-on-surface hover:text-accent flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm" data-step-idx="${idx}" title="${FootyI18n.escapeAttr(FootyI18n.t('pw_reveal_matches_title', 'Reveal matches together'))}" aria-label="${escapedRevealAria}">
+                       <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
+                       <span class="font-bold">${revealBtnText}</span>
+                   </button>`;
+
+          card.innerHTML = `
+                <div class="flex items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-accent">
+                            ${tierLabels[idx] || FootyI18n.t('pw_clue_fallback', { num: idx + 1 })}
+                        </div>
+                        <div class="font-title font-bold text-lg sm:text-xl text-white flex items-center gap-2">
+                            <span>${step.teammate_name}</span>
+                        </div>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        ${matchesDisplay}
+                    </div>
+                </div>
+            `;
+        } else {
+          card.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center fa-locked-text">
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
+                        </div>
+                        <div>
+                            <div class="text-xs font-mono uppercase tracking-wider fa-locked-text font-bold">
+                                ${tierLabels[idx] || FootyI18n.t('pw_clue_fallback', { num: idx + 1 })}
+                            </div>
+                            <div class="text-[11px] font-body fa-locked-text">
+                                ${FootyI18n.t('pw_reveals_after', 'Reveals after incorrect guess or skip')}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="font-headline text-xl fa-locked-text">?</span>
+                </div>
+            `;
+        }
+
+        container.appendChild(card);
+      });
+
+      const progressEl = document.getElementById('progress-step');
+      if (progressEl) {
+        progressEl.textContent = revealedClues.length;
+      }
+    }
+
+    window.submitGuess = submitGuess;
+    async function submitGuess() {
+      if (gameOver || !activeGameData) return;
+
+      const input = document.getElementById('guess-input');
+      const rawVal = input.value.trim();
+      if (!rawVal) return;
+
+      const normVal = FootyUI.normalizeStr(rawVal);
+      const selected =
+        dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      const matchedPlayer =
+        selected ||
+        allPlayersList.find((p) => FootyUI.normalizeStr(p.Name) === normVal) ||
+        (dropdown && typeof dropdown.resolveMatch === 'function'
+          ? await dropdown.resolveMatch(rawVal)
+          : null) ||
+        (dropdown && typeof dropdown.getTopMatch === 'function'
+          ? dropdown.getTopMatch(rawVal)
+          : null);
+
+      if (!matchedPlayer) {
+        const isFetchErr = Boolean(
+          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
+        );
+        if (isFetchErr) {
+          const errMsg =
+            typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+              ? FootyI18n.t('catalog_submit_error_players')
+              : 'Could not verify player — connection issue. Check your connection and try again.';
+          showError(errMsg);
+        } else {
+          showError(
+            FootyI18n.t(
+              'pf_player_not_recognized',
+              'Player not recognized. Please pick from the dropdown.'
+            )
+          );
+        }
+        return;
+      }
+
+      input.value = '';
+      const list = document.getElementById('autocomplete-list');
+      if (list) list.classList.add('hidden');
+      if (dropdown && typeof dropdown.clearSelection === 'function') {
+        dropdown.clearSelection();
+      }
+
+      const playerName = matchedPlayer.Name;
+      const targetMystery = activeGameData.mystery_player;
+      const targetObj = {
+        player_id: activeGameData.mystery_id,
+        name: activeGameData.mystery_player,
+        nationality: activeGameData.mystery_nationality,
+      };
+
+      if (wrongGuessesList.some((p) => FootyUI.isPlayerMatch(p, matchedPlayer))) {
+        FootyUI.toast(FootyI18n.t('pf_already_guessed_player', { player: playerName }), 'warning');
+        showError(FootyI18n.t('pw_already_guessed_err', 'You already guessed this player!'));
+        return;
+      }
+
+      const isCorrect = FootyUI.isPlayerMatch(matchedPlayer, targetObj);
+
+      if (isCorrect) {
+        revealedClues = [0, 1, 2, 3, 4];
+        renderClueCards();
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: true,
+          step: revealedClues.length,
+          target: targetMystery,
+          lives: livesCtrl.get(),
+          score: 6 - (wrongGuessesList.length + 1),
+          maxScore: 5,
+        });
+        FootyUI.showFeedback({
+          isCorrect: true,
+          title: FootyI18n.t('pw_brilliant_title', 'BRILLIANT!'),
+          message: FootyI18n.t('pw_mystery_player_match', { player: playerName }),
+        });
+        endGame(true);
+      } else {
+        wrongGuessesList.push({
+          name: playerName,
+          player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
+        });
+        wrongGuessesCtrl.add(playerName);
+        shakeInput();
+
+        // Unlock next clue card
+        const nextClue = revealedClues.length;
+        if (nextClue < 5) {
+          revealedClues.push(nextClue);
+          renderClueCards();
+        }
+
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: false,
+          step: revealedClues.length,
+          target: targetMystery,
+          lives: remainingLives,
+          score: 0,
+          maxScore: 5,
+        });
+
+        livesCtrl.lose(1);
+        saveCurrentProgress();
+
+        FootyUI.showFeedback({
+          isCorrect: false,
+          title: FootyI18n.t('pf_incorrect_guess_title', 'INCORRECT GUESS'),
+          message: FootyI18n.t('pw_not_mystery_player', { player: playerName }),
+          guess: playerName,
+          canVar: false,
+        });
+
+        if (livesCtrl.isDead()) {
+          endGame(false);
+        }
+      }
+    }
+
+    function skipClue() {
+      if (gameOver) return;
+      const nextClue = revealedClues.length;
+      if (nextClue >= 5) {
+        FootyUI.toast(
+          FootyI18n.t('pw_all_clues_revealed', 'All 5 teammate clues are already revealed!'),
+          'info'
+        );
+        return;
+      }
+
+      FootyUI.confirm({
+        title: FootyI18n.t('pw_skip_clue_title', 'SKIP CLUE?'),
+        message: FootyI18n.t('pw_skip_clue_msg', { num: nextClue + 1 }),
+        confirmText: FootyI18n.t('pw_skip_clue_confirm', 'SKIP CLUE'),
+        cancelText: FootyI18n.t('pw_keep_guessing', 'KEEP GUESSING'),
+        onConfirm: () => {
+          revealedClues.push(nextClue);
+          renderClueCards();
+          saveCurrentProgress();
+          FootyUI.trackSkip({
+            step: nextClue + 1,
+            puzzleNum,
+          });
+          FootyUI.toast(FootyI18n.t('pw_clue_revealed_toast', { num: nextClue + 1 }), 'info');
+        },
+      });
+    }
+
+    function showError(msg) {
+      const errElem = document.getElementById('error-message');
+      errElem.textContent = msg;
+      errElem.classList.remove('hidden');
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+        FootyUI.announce(msg, 'assertive');
+      }
+    }
+
+    function shakeInput() {
+      const panel = document.getElementById('fa-guess-panel');
+      panel.classList.add('animate-shake');
+      setTimeout(() => panel.classList.remove('animate-shake'), 400);
+    }
+
+    function generateEmojiGrid(won, score, total) {
+      const slots = total || 5;
+      const wrongCount =
+        wrongGuessesList.length > 0
+          ? wrongGuessesList.length
+          : won
+            ? Math.max(0, slots - (score || 0))
+            : slots;
+      let row = '';
+      for (let i = 0; i < slots; i++) {
+        if (won && i === wrongCount) {
+          row += '🟩';
+        } else if (i < wrongCount) {
+          row += '🟥';
+        } else {
+          row += '⬛';
+        }
+      }
+      return row;
+    }
+
+    function endGame(won) {
+      if (gameOver) return;
+      gameOver = true;
+      isWon = won;
+      revealedClues = [0, 1, 2, 3, 4];
+      renderClueCards();
+
+      document.getElementById('fa-guess-panel').classList.add('hidden');
+      const addLifeBtn = document.getElementById('add-life-btn');
+      if (addLifeBtn) addLifeBtn.classList.add('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+
+      const cluesNeeded = wrongGuessesList.length + 1;
+      const score = won ? Math.max(1, 6 - cluesNeeded) : 0;
+      const total = 5;
+      const outcome = won ? 'win' : 'loss';
+
+      storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome);
+      const stats = storage.getStats();
+
+      const pName = activeGameData ? activeGameData.mystery_player : 'Mystery Player';
+      const pNat = activeGameData ? activeGameData.mystery_nationality : '';
+      const pPos = activeGameData ? activeGameData.mystery_position : '';
+      const pVal = activeGameData ? activeGameData.mystery_peak_value : 0;
+
+      const heroDisplay = document.getElementById('mystery-player-display');
+      if (heroDisplay) {
+        heroDisplay.textContent = pName;
+        heroDisplay.classList.add('text-accent');
+      }
+      const heroMeta = document.getElementById('mystery-player-meta-display');
+      const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+      if (heroMeta) {
+        heroMeta.textContent = `${pNat} · ${pPos} · ${peakStr}`;
+        heroMeta.classList.remove('hidden');
+      }
+
+      // Reveal hint badges
+      const natVal =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+          ? FootyI18n.translateNationality(pNat)
+          : pNat;
+      const posVal =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
+          ? FootyI18n.translatePosition(pPos)
+          : pPos;
+      const natEl = document.getElementById('mystery-nat-text');
+      if (natEl) natEl.textContent = natVal;
+      const posEl = document.getElementById('mystery-pos-text');
+      if (posEl) posEl.textContent = posVal;
+      document.getElementById('hint-nat-btn')?.classList.add('hidden');
+      document.getElementById('player-nat-badge')?.classList.remove('hidden');
+      document.getElementById('hint-pos-btn')?.classList.add('hidden');
+      document.getElementById('player-pos-badge')?.classList.remove('hidden');
+
+      document.getElementById('modal-mystery-player').textContent = pName;
+      document.getElementById('modal-player-meta').textContent = `${pNat} · ${pPos} · ${peakStr}`;
+      document.getElementById('modal-best').textContent = stats.bestStreak || 0;
+
+      const bitLinks = isBackInTime
+        ? []
+        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+
+      modal.show({
+        gameId: GAME_ID,
+        puzzleNum: puzzleNum,
+        won: won,
+        outcome: outcome,
+        score: score,
+        maxScore: total,
+        lives: livesCtrl ? livesCtrl.get() : 0,
+        initialLives: INITIAL_LIVES,
+        streak: stats.streak || 0,
+        title: won
+          ? FootyI18n.t('pw_magnificent_title', 'MAGNIFICENT!')
+          : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
+        message: won
+          ? FootyI18n.t('pw_deduced_in_clues', { player: pName, count: cluesNeeded })
+          : FootyI18n.t('pw_loss_tomorrow', { player: pName }),
+        extraText: pName,
+        playerName: pName,
+        targetName: pName,
+        customEmojiGrid: generateEmojiGrid(won, score, total),
+        backInTimeLinks: bitLinks,
+      });
+    }
+
+    function saveCurrentProgress() {
+      if (gameOver) return;
+      storage.saveInProgress(
+        puzzleNum,
+        {
+          revealedClues: revealedClues,
+          revealedMatchHints: Array.from(revealedMatchHints),
+          revealedMysteryHints: revealedMysteryHints,
+          wrongGuessesList: wrongGuessesList,
+          lives: livesCtrl.get(),
+        },
+        isBackInTime
+      );
+    }
+
+    function restoreInProgressState() {
+      const inProgress = storage.getInProgress(puzzleNum, isBackInTime);
+      if (!inProgress) return;
+      if (Array.isArray(inProgress.revealedClues)) {
+        revealedClues = inProgress.revealedClues;
+      }
+      if (Array.isArray(inProgress.revealedMatchHints)) {
+        revealedMatchHints = new Set(inProgress.revealedMatchHints);
+      }
+      if (Array.isArray(inProgress.revealedMysteryHints)) {
+        revealedMysteryHints = inProgress.revealedMysteryHints;
+        if (revealedMysteryHints.includes('nat')) {
+          const natVal =
+            typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+              ? FootyI18n.translateNationality(
+                  activeGameData ? activeGameData.mystery_nationality : ''
+                )
+              : activeGameData
+                ? activeGameData.mystery_nationality
+                : '';
+          const natEl = document.getElementById('mystery-nat-text');
+          if (natEl) natEl.textContent = natVal;
+          document.getElementById('hint-nat-btn')?.classList.add('hidden');
+          document.getElementById('player-nat-badge')?.classList.remove('hidden');
+        }
+        if (revealedMysteryHints.includes('pos')) {
+          const posVal =
+            typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
+              ? FootyI18n.translatePosition(activeGameData ? activeGameData.mystery_position : '')
+              : activeGameData
+                ? activeGameData.mystery_position
+                : '';
+          const posEl = document.getElementById('mystery-pos-text');
+          if (posEl) posEl.textContent = posVal;
+          document.getElementById('hint-pos-btn')?.classList.add('hidden');
+          document.getElementById('player-pos-badge')?.classList.remove('hidden');
+        }
+      }
+      if (Array.isArray(inProgress.wrongGuessesList)) {
+        wrongGuessesList = inProgress.wrongGuessesList
+          .filter((g) => g && (typeof g === 'string' || typeof g.name === 'string'))
+          .map((g) =>
+            typeof g === 'string'
+              ? { name: g, player_id: null }
+              : { name: g.name, player_id: g.player_id != null ? g.player_id : null }
+          );
+        wrongGuessesList.forEach((g) => wrongGuessesCtrl.add(g.name));
+      }
+      if (typeof inProgress.lives === 'number') {
+        livesCtrl.set(inProgress.lives);
+      }
+      renderClueCards();
+    }
+
+    function checkAlreadyPlayed() {
+      const res = storage.getPuzzleResult(puzzleNum, isBackInTime);
+      if (!res) return;
+
+      gameOver = true;
+      isWon = res.won || res.outcome === 'win';
+      revealedClues = [0, 1, 2, 3, 4];
+      renderClueCards();
+
+      document.getElementById('fa-guess-panel').classList.add('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+
+      const pName = activeGameData ? activeGameData.mystery_player : 'Mystery Player';
+      const pNat = activeGameData ? activeGameData.mystery_nationality : '';
+      const pPos = activeGameData ? activeGameData.mystery_position : '';
+      const pVal = activeGameData ? activeGameData.mystery_peak_value : 0;
+
+      const heroDisplay = document.getElementById('mystery-player-display');
+      if (heroDisplay) {
+        heroDisplay.textContent = pName;
+        heroDisplay.classList.add('text-accent');
+      }
+      const heroMeta = document.getElementById('mystery-player-meta-display');
+      const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+      if (heroMeta) {
+        heroMeta.textContent = `${pNat} · ${pPos} · ${peakStr}`;
+        heroMeta.classList.remove('hidden');
+      }
+
+      // Reveal hint badges
+      const natVal =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+          ? FootyI18n.translateNationality(pNat)
+          : pNat;
+      const posVal =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
+          ? FootyI18n.translatePosition(pPos)
+          : pPos;
+      const natEl = document.getElementById('mystery-nat-text');
+      if (natEl) natEl.textContent = natVal;
+      const posEl = document.getElementById('mystery-pos-text');
+      if (posEl) posEl.textContent = posVal;
+      document.getElementById('hint-nat-btn')?.classList.add('hidden');
+      document.getElementById('player-nat-badge')?.classList.remove('hidden');
+      document.getElementById('hint-pos-btn')?.classList.add('hidden');
+      document.getElementById('player-pos-badge')?.classList.remove('hidden');
+
+      document.getElementById('modal-mystery-player').textContent = pName;
+      document.getElementById('modal-player-meta').textContent = `${pNat} · ${pPos} · ${peakStr}`;
+
+      const stats = storage.getStats();
+      document.getElementById('modal-best').textContent = stats.bestStreak || 0;
+      const bitLinks = isBackInTime
+        ? []
+        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+
+      modal.show({
+        gameId: GAME_ID,
+        puzzleNum: puzzleNum,
+        won: isWon,
+        outcome: res.outcome || (isWon ? 'win' : 'loss'),
+        score: res.score,
+        maxScore: res.maxScore || 5,
+        lives: livesCtrl ? livesCtrl.get() : 0,
+        initialLives: INITIAL_LIVES,
+        streak: stats.streak || 0,
+        isRestore: true,
+        title: isWon
+          ? FootyI18n.t('pw_magnificent_title', 'MAGNIFICENT!')
+          : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
+        message: isWon
+          ? FootyI18n.t('pw_deduced_restore', { player: pName })
+          : FootyI18n.t('pw_loss_restore', { player: pName }),
+        extraText: pName,
+        playerName: pName,
+        targetName: pName,
+        customEmojiGrid: generateEmojiGrid(isWon, res.score, res.maxScore || 5),
+        backInTimeLinks: bitLinks,
+      });
+    }
+  }
+);
