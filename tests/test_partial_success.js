@@ -341,8 +341,8 @@ templates.forEach((tplPath) => {
   assert(content.includes('isPartial'), `${tplPath} must contain isPartial logic`);
   if (top10Templates.has(tplPath)) {
     assert(
-      content.includes('footy-top10-engine.js') && content.includes('FootyTop10.init('),
-      `${tplPath} must load footy-top10-engine.js and call FootyTop10.init()`
+      content.includes('footy-top10-engine.min.js') && content.includes('FootyTop10.init('),
+      `${tplPath} must load footy-top10-engine.min.js and call FootyTop10.init()`
     );
   } else {
     assert(content.includes('outcome'), `${tplPath} must handle outcome property`);

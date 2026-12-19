@@ -608,8 +608,8 @@ test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic=
       );
       if (top10Games.has(g.id)) {
         assert.ok(
-          html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
-          `${p} must load and initialize games/footy-top10-engine.js`
+          html.includes('footy-top10-engine.min.js') && html.includes('FootyTop10.init('),
+          `${p} must load and initialize games/footy-top10-engine.min.js`
         );
       } else if (g.id !== 'this_and_that') {
         assert.ok(
@@ -792,8 +792,8 @@ test('All 7 affected templates and compiled EN/ES pages use announceHint/announc
       const html = fs.readFileSync(p, 'utf8');
       if (top10Games.has(entry.id)) {
         assert.ok(
-          html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
-          `${p} must load and initialize games/footy-top10-engine.js`
+          html.includes('footy-top10-engine.min.js') && html.includes('FootyTop10.init('),
+          `${p} must load and initialize games/footy-top10-engine.min.js`
         );
       } else {
         for (const fnCall of entry.calls) {

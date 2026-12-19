@@ -172,9 +172,9 @@ class TestOutcomeStatusBadges(unittest.TestCase):
 
                 if gid in top10_modes:
                     self.assertIn(
-                        "footy-top10-engine.js",
+                        "footy-top10-engine.min.js",
                         html,
-                        f"{fpath} missing footy-top10-engine.js include",
+                        f"{fpath} missing footy-top10-engine.min.js include",
                     )
                     self.assertIn(
                         "FootyTop10.init(",

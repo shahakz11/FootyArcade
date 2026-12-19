@@ -500,11 +500,11 @@ class TestIconAccessibility(unittest.TestCase):
                 "FootyI18n.t('slot_hint_aria', { label:",
             ],
             "top_transfers": [
-                "footy-top10-engine.js",
+                "footy-top10-engine.min.js",
                 "FootyTop10.init(",
             ],
             "top_scorers": [
-                "footy-top10-engine.js",
+                "footy-top10-engine.min.js",
                 "FootyTop10.init(",
             ],
             "linem_up": [

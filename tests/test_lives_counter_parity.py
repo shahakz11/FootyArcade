@@ -28,7 +28,7 @@ LIVES_COUNTER_RE = re.compile(
 )
 INITIAL_LIVES_RE = re.compile(r"\bconst\s+INITIAL_LIVES\s*=\s*(\d+)\s*;")
 TOP10_ENGINE_SCRIPT_RE = re.compile(
-    r'<script\b[^>]*\bsrc=["\'][^"\']*footy-top10-engine\.js(?:\?[^"\']*)?["\']',
+    r'<script\b[^>]*\bsrc=["\'][^"\']*footy-top10-engine\.min\.js(?:\?[^"\']*)?["\']',
 )
 TOP10_INIT_LIVES_RE = re.compile(
     r"\bFootyTop10\.init\s*\(\s*\{[\s\S]*?(?<![A-Za-z0-9_$])initialLives\s*:\s*(\d+)\b",
@@ -185,7 +185,7 @@ class TestLivesCounterParity(unittest.TestCase):
         self.assertEqual(extract_runtime_initial_lives(inline_html), 5)
 
         top10_html = (
-            '<script src="../games/footy-top10-engine.js?v=1"></script>\n'
+            '<script src="../games/footy-top10-engine.min.js?v=17"></script>\n'
             "<script>FootyTop10.init({ gameId: 'top_scorers', initialLives: 6 });</script>"
         )
         self.assertEqual(extract_runtime_initial_lives(top10_html), 6)
@@ -196,7 +196,7 @@ class TestLivesCounterParity(unittest.TestCase):
         self.assertIsNone(extract_runtime_initial_lives(missing_engine_script))
 
         corrupted_es_html = (
-            '<script src="../../games/footy-top10-engine.js?v=1"></script>\n'
+            '<script src="../../games/footy-top10-engine.min.js?v=17"></script>\n'
             "<script>FootyTop10.init({ gameId: 'top_scorers', initialVidas: 6 });</script>"
         )
         self.assertIsNone(extract_runtime_initial_lives(corrupted_es_html))

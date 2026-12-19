@@ -124,9 +124,9 @@ class TestVarRetryFeedback404(unittest.TestCase):
             content = self._read(tmpl)
             if tmpl in top10_templates:
                 self.assertIn(
-                    "footy-top10-engine.js",
+                    "footy-top10-engine.min.js",
                     content,
-                    f"Expected footy-top10-engine.js include in {tmpl}",
+                    f"Expected footy-top10-engine.min.js include in {tmpl}",
                 )
                 self.assertIn(
                     "FootyTop10.init(",

@@ -20,11 +20,10 @@ const PRECACHE_ASSETS = [
   './assets/favicon-192.png',
   './games/tailwind.min.css?v=17',
   './games/footy-ui.min.css?v=17',
-  './games/footy-consent-init.js?v=17',
   './games/footy-i18n.min.js?v=17',
   './games/footy-ui.min.js?v=17',
   './games/footy-permalink.min.js?v=17',
-  './games/footy-top10-engine.js',
+  './games/footy-top10-engine.min.js?v=17',
   './games/footy-lobby.min.js?v=17',
 ];
 

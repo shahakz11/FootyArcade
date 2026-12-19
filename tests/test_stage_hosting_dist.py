@@ -121,12 +121,19 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-ui.min.js",
                 "footy-i18n.min.js",
                 "footy-lobby.min.js",
+                "footy-top10-engine.min.js",
                 "footy-ui.min.css",
             ):
                 self.assertTrue(
                     (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
                 )
-            for src_name in ("footy-ui.js", "footy-i18n.js", "footy-lobby.js", "footy-ui.css"):
+            for src_name in (
+                "footy-ui.js",
+                "footy-i18n.js",
+                "footy-lobby.js",
+                "footy-top10-engine.js",
+                "footy-ui.css",
+            ):
                 self.assertFalse(
                     (dist_dir / "games" / src_name).exists(),
                     f"Leaked unminified games/{src_name} in dist/",

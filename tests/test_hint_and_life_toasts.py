@@ -66,19 +66,19 @@ class TestHintAndLifeToasts(unittest.TestCase):
         with open(template_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("footy-top10-engine.js", content)
+        self.assertIn("footy-top10-engine.min.js", content)
         self.assertIn("FootyTop10.init(", content)
         self.assertIn("hintElementIds", content)
         self.assertIn("getHintAnnouncementParts", content)
 
     def test_top_scorers_hint_toast(self):
-        """Verify top_scorers uses footy-top10-engine.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
+        """Verify top_scorers uses footy-top10-engine.min.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
         self._assert_top10_engine_hint_toast()
         template_path = os.path.join(self.templates_dir, "top_scorers_template.html")
         with open(template_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("footy-top10-engine.js", content)
+        self.assertIn("footy-top10-engine.min.js", content)
         self.assertIn("FootyTop10.init(", content)
         self.assertIn("hintElementIds", content)
         self.assertIn("getHintAnnouncementParts", content)

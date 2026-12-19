@@ -251,9 +251,9 @@ class TestVarMechanism(unittest.TestCase):
                 f"Hardcoded > 10 trim check found in {fpath}",
             )
             self.assertIn(
-                "footy-top10-engine.js",
+                "footy-top10-engine.min.js",
                 content,
-                f"Missing footy-top10-engine.js include in {fpath}",
+                f"Missing footy-top10-engine.min.js include in {fpath}",
             )
             self.assertIn(
                 "FootyTop10.init(",

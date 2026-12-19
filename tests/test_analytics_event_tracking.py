@@ -394,9 +394,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
                 if mode in TOP10_ENGINE_MODES:
                     self.assertIn(
-                        "footy-top10-engine.js",
+                        "footy-top10-engine.min.js",
                         content,
-                        f"{rel_path} missing footy-top10-engine.js include",
+                        f"{rel_path} missing footy-top10-engine.min.js include",
                     )
                     self.assertIn(
                         "FootyTop10.init(",
@@ -495,9 +495,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
                     if game_id in TOP10_ENGINE_MODES:
                         self.assertIn(
-                            "footy-top10-engine.js",
+                            "footy-top10-engine.min.js",
                             content,
-                            f"{rel_path} missing footy-top10-engine.js include",
+                            f"{rel_path} missing footy-top10-engine.min.js include",
                         )
                         self.assertIn(
                             "FootyTop10.init(",

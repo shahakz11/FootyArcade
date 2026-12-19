@@ -107,22 +107,27 @@ for (const page of trustPages) {
   const html = htmlByRel[page.rel];
   assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
   assert(
-    !html.includes("gtag('consent', 'default'"),
-    `${page.rel} must not contain inline gtag('consent', 'default') block`
+    !/<script\b[^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*><\/script>/i.test(
+      html
+    ),
+    `${page.rel} must not load external games/footy-consent-init.js`
   );
   const initTagMatch = html.match(
-    /<script\b([^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*)><\/script>/i
+    /<script\b([^>]*\bdata-footy-consent-init\b[^>]*)>([^\n]+)<\/script>/i
   );
-  assert(initTagMatch, `${page.rel} must load games/footy-consent-init.js`);
   assert(
-    !/\b(?:async|defer)\b/i.test(initTagMatch[1]),
-    `${page.rel} must load footy-consent-init.js synchronously (no async/defer)`
+    initTagMatch,
+    `${page.rel} must contain single-line inline <script data-footy-consent-init>...</script>`
+  );
+  assert(
+    !/\b(?:src|async|defer)\b/i.test(initTagMatch[1]),
+    `${page.rel} must execute inline consent bootstrap synchronously (no src/async/defer)`
   );
   const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
   assert(gtagIdx !== -1, `${page.rel} must load gtag.js`);
   assert(
     initTagMatch.index < gtagIdx,
-    `${page.rel} must load footy-consent-init.js before gtag.js`
+    `${page.rel} must execute inline consent bootstrap before gtag.js`
   );
   assert(
     html.includes('data-action="open-cookie-settings"'),

@@ -52,6 +52,7 @@ from scripts.name_normalization import (
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts import build_geo_surfaces
+from scripts.consent_inline import inject_inline_consent
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -3021,12 +3022,13 @@ def export_static_libraries():
             print(f"  ✓ Removed legacy monolithic catalog {legacy_path}")
 
 
-def inject_asset_version(html_text, version=ASSET_VERSION):
-    """Normalizes the ?v=<version> query string on shared UI, consent, lobby, and CSS assets."""
+def inject_asset_version(html_text, version=ASSET_VERSION, root_dir=ROOT_DIR):
+    """Normalizes ?v=<version> on shared UI, engine, lobby, and CSS assets and inlines consent init."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-top10-engine\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
-    return pattern.sub(rf"\1?v={version}\2", html_text)
+    updated = pattern.sub(rf"\1?v={version}\2", html_text)
+    return inject_inline_consent(updated, root_dir=root_dir)
 
 
 def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
@@ -3042,7 +3044,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-top10-engine\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -3071,7 +3073,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
         if os.path.exists(page_path):
             with open(page_path, "r", encoding="utf-8") as f:
                 page_text = f.read()
-            page_updated = inject_asset_version(page_text, version)
+            page_updated = inject_asset_version(page_text, version, root_dir=root_dir)
             if page_updated != page_text:
                 with open(page_path, "w", encoding="utf-8") as f:
                     f.write(page_updated)

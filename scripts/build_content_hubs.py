@@ -46,6 +46,7 @@ if _ROOT_DIR not in sys.path:
 
 from fetch_daily import ASSET_VERSION
 from scripts.build_geo_surfaces import format_lives_label
+from scripts.consent_inline import render_inline_consent_tag
 
 SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
@@ -2061,7 +2062,7 @@ def render_head(
     <meta name="twitter:description" content="{esc_attr(description)}"/>
     <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
 
-    <script src="{asset_prefix}games/footy-consent-init.js?v={ASSET_VERSION}"></script>
+    {render_inline_consent_tag()}
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>

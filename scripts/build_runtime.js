@@ -47,6 +47,7 @@ const STANDALONE_TARGETS = [
   },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
+  { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
 ];
 
 function compactHtmlTemplateWhitespace(code) {

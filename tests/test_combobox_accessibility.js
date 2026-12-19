@@ -427,8 +427,8 @@ async function runTests() {
     );
     if (top10Templates.has(file)) {
       assert(
-        html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
-        `${file} must load footy-top10-engine.js and call FootyTop10.init()`
+        html.includes('footy-top10-engine.min.js') && html.includes('FootyTop10.init('),
+        `${file} must load footy-top10-engine.min.js and call FootyTop10.init()`
       );
     } else {
       assert(
