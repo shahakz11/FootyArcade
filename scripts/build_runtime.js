@@ -62,7 +62,7 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
+  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, charset: 'utf8' },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -125,6 +125,47 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function compactRegistrySource(rawSource) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const regExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const games = vm.runInNewContext(`(${regExpr})`);
+  if (
+    !Array.isArray(games) ||
+    !games.every(
+      (g) =>
+        typeof g.color === 'string' &&
+        g.color.startsWith('#') &&
+        typeof g.launchDate === 'string' &&
+        g.launchDate.startsWith('2026-') &&
+        ![g.id, g.icon, g.color, g.defaultName, g.defaultTagline, g.launchDate].some(
+          (v) => String(v).includes('|') || String(v).includes('\n')
+        )
+    )
+  ) {
+    return rawSource;
+  }
+  const packed = games
+    .map((g) =>
+      [
+        g.id,
+        g.icon,
+        g.color.slice(1),
+        g.defaultName,
+        g.defaultTagline,
+        g.launchDate.slice(5),
+        g.cycleDays === 360 ? '' : String(g.cycleDays),
+      ].join('|')
+    )
+    .join('\n');
+  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((r) => {
+  const [id, icon, c, defaultName, defaultTagline, d, cy] = r.split('|');
+  return { id, icon, color: '#' + c, defaultName, defaultTagline, launchDate: '2026-' + d, cycleDays: cy ? +cy : 360 };
+});`;
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -166,6 +207,7 @@ async function buildFootyUiJs() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    charset: 'utf8',
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
@@ -175,6 +217,10 @@ async function buildFootyUiJs() {
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
@@ -215,7 +261,11 @@ function buildFootyUiCss() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = minResult.outputFiles[0].text;
+  const monoStack = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
+  let minContent = minResult.outputFiles[0].text;
+  if (minContent.split(monoStack).length > 4) {
+    minContent = `:root{--_fm:${monoStack}}` + minContent.replaceAll(monoStack, 'var(--_fm)');
+  }
 
   return [
     { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },
@@ -243,17 +293,15 @@ function compactI18nSource(rawSource) {
   );
   let replacement;
   if (canPack) {
-    let prevPrefix = '';
+    let prevSegs = [];
     const packedKeys = keys.map((k) => {
-      const idx = k.indexOf('_');
-      if (idx > 0) {
-        const prefix = k.slice(0, idx);
-        if (prefix === prevPrefix) return `_${k.slice(idx + 1)}`;
-        prevPrefix = prefix;
-      } else {
-        prevPrefix = '';
+      const segs = k.split('_');
+      let m = 0;
+      while (m < prevSegs.length - 1 && m < segs.length - 1 && prevSegs[m] === segs[m]) {
+        m++;
       }
-      return k;
+      prevSegs = segs;
+      return m > 0 ? '_'.repeat(m) + segs.slice(m).join('_') : k;
     });
     const parts = [
       ...packedKeys,
@@ -269,14 +317,13 @@ function compactI18nSource(rawSource) {
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
       `  const _n = _p.length / 3;\n` +
-      `  let _pre = '';\n` +
+      `  let _s = [];\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
-      `    let k = _p[i];\n` +
-      `    if (k[0] === '_') k = _pre + k;\n` +
-      `    else {\n` +
-      `      const u = k.indexOf('_');\n` +
-      `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
-      `    }\n` +
+      `    let k = _p[i],\n` +
+      `      m = 0;\n` +
+      `    while (k[m] === '_') m++;\n` +
+      `    if (m) k = _s.slice(0, m).join('_') + '_' + k.slice(m);\n` +
+      `    _s = k.split('_');\n` +
       `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
       `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;
