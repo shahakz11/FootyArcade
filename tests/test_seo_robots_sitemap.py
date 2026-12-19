@@ -1531,7 +1531,19 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     perm10_es_day0,
                     "ES _p10.html permalink must emit noindex, follow",
                 )
-                self.assertIn("const IS_BACK_IN_TIME  = true;", perm10_en_day0)
+                self.assertRegex(
+                    perm10_en_day0,
+                    r'const PUZZLE_DATE\s*=\s*"\d{4}-\d{2}-\d{2}";',
+                    "EN _p10.html permalink must inject PUZZLE_DATE",
+                )
+                self.assertIn(
+                    "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
+                    perm10_en_day0,
+                )
+                self.assertIn(
+                    "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
+                    perm10_es_day0,
+                )
                 self.assertIn("const PUZZLE_NUMBER    = 10;", perm10_en_day0)
 
                 # Add a sentinel comment to _p10.html to verify non-force runs skip overwriting it

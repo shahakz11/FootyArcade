@@ -62,6 +62,7 @@ function createRuntimeEnv({
   consent = null,
   puzzleNum = 42,
   puzzleId = 1042,
+  puzzleDate = undefined,
   includeI18n = true,
 } = {}) {
   const parsedUrl = new URL(url);
@@ -140,6 +141,7 @@ function createRuntimeEnv({
     document: mockDoc,
     PUZZLE_NUMBER: puzzleNum,
     PUZZLE_ID: puzzleId,
+    ...(puzzleDate !== undefined ? { PUZZLE_DATE: puzzleDate } : {}),
     gtag: mockGtag,
     dataLayer: [],
     fetch: mockFetch,
@@ -1971,6 +1973,158 @@ async function runSupportFormTests() {
   console.log(
     '  ✓ Test 8 Passed: contact.html, es/contact.html, report-bug.html, and es/report-bug.html emit accurate feedback_submit payloads'
   );
+
+  // ── Test 9: Same-day vs next-day _p{N}.html classification, storage, progress, and telemetry ──
+  {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    // Probe today's live puzzle number for top_transfers
+    const probeEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+    });
+    const todayNum = probeEnv.FootyUI.getGamePuzzleNum('top_transfers');
+    assert.ok(todayNum > 0, 'top_transfers must have a positive live puzzle number');
+
+    // 9a. Same-day EN & ES _p{todayNum}.html share URLs classify as live (isBackInTime: false)
+    for (const [locale, prefix] of [
+      ['en', '/games/'],
+      ['es', '/es/games/'],
+    ]) {
+      const env = createRuntimeEnv({
+        url: `https://playmaker.best${prefix}top_transfers_p${todayNum}.html?utm_source=whatsapp&utm_medium=social_share&utm_campaign=top_transfers`,
+        consent: 'granted',
+        puzzleNum: todayNum,
+        puzzleId: todayNum,
+      });
+      const { FootyUI, fetchCalls, gtagCalls } = env;
+
+      const meta = FootyUI.getActiveGameMetadata();
+      assert.strictEqual(meta.gameId, 'top_transfers');
+      assert.strictEqual(meta.locale, locale);
+      assert.strictEqual(meta.puzzleNum, todayNum);
+      assert.strictEqual(
+        meta.isBackInTime,
+        false,
+        `${locale.toUpperCase()} same-day _p${todayNum}.html must classify as isBackInTime=false`
+      );
+
+      // Simulate a cached page calling FootyStorage with isBackInTime=true on same-day _p{N}.html
+      const storage = new FootyUI.FootyStorage('top_transfers');
+      storage.saveInProgress(todayNum, { guessed: ['Neymar'] }, true);
+      assert.deepStrictEqual(
+        storage.getInProgress(todayNum, true),
+        { guessed: ['Neymar'] },
+        'Same-day _p{N}.html in-progress state must normalize to live storage'
+      );
+      assert.strictEqual(storage.hasInProgressToday(), true);
+
+      const stats = storage.recordResult(todayNum, true, 10, 10, true, 'win');
+      assert.strictEqual(stats.played, 1, 'Same-day _p{N}.html win must increment played');
+      assert.strictEqual(stats.won, 1, 'Same-day _p{N}.html win must increment won');
+      assert.strictEqual(stats.streak, 1, 'Same-day _p{N}.html win must increment streak');
+      assert.strictEqual(stats.bestStreak, 1, 'Same-day _p{N}.html win must update bestStreak');
+      assert.ok(
+        stats.history[String(todayNum)],
+        'Same-day _p{N}.html must write to history[String(puzzleNum)]'
+      );
+      assert.strictEqual(
+        stats.history[`bit_${todayNum}`],
+        undefined,
+        'Same-day _p{N}.html must NOT write to history["bit_" + puzzleNum]'
+      );
+      assert.strictEqual(storage.hasPlayedToday(), true);
+      assert.strictEqual(storage.hasPlayedPuzzle(todayNum, true), true);
+      assert.ok(storage.getPuzzleResult(todayNum, true));
+      assert.strictEqual(
+        FootyUI.FootyDailyProgress.getSnapshot().completed,
+        1,
+        'Same-day _p{N}.html completion must increment FootyDailyProgress.getSnapshot().completed'
+      );
+
+      // Telemetry forwards isBackInTime: false to webhook and is_back_in_time: false to GA4
+      FootyUI.trackGameEnd({
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        streak: stats.streak,
+        is_returning_player: false,
+      });
+      const endWebhook = fetchCalls.filter((c) => c.body && c.body.eventName === 'game_end').pop();
+      assert.ok(endWebhook, 'game_end webhook call expected');
+      assert.strictEqual(endWebhook.body.isBackInTime, false);
+      assert.strictEqual(endWebhook.body.streak, 1);
+
+      const endGtag = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'game_end').pop();
+      assert.ok(endGtag, 'game_end gtag call expected');
+      assert.strictEqual(endGtag[2].is_back_in_time, false);
+      assert.strictEqual(endGtag[2].streak, 1);
+    }
+
+    // 9b. Next-day _p{todayNum}.html (PUZZLE_DATE = yesterday) classifies as archive replay
+    {
+      const envNext = createRuntimeEnv({
+        url: `https://playmaker.best/games/top_transfers_p${todayNum}.html`,
+        consent: 'granted',
+        puzzleNum: todayNum,
+        puzzleId: todayNum,
+        puzzleDate: yesterdayUtc,
+      });
+      const { FootyUI, fetchCalls, gtagCalls } = envNext;
+
+      assert.strictEqual(
+        FootyUI.getActiveGameMetadata().isBackInTime,
+        true,
+        'Next-day _p{N}.html must classify as isBackInTime=true'
+      );
+
+      const storage = new FootyUI.FootyStorage('top_transfers');
+      const stats = storage.recordResult(todayNum, true, 10, 10, true, 'win');
+      assert.strictEqual(stats.played, 0, 'Next-day _p{N}.html must not increment played');
+      assert.strictEqual(stats.streak, 0, 'Next-day _p{N}.html must not increment streak');
+      assert.ok(
+        stats.history[`bit_${todayNum}`],
+        'Next-day _p{N}.html must write to history["bit_" + puzzleNum]'
+      );
+      assert.strictEqual(stats.history[String(todayNum)], undefined);
+      assert.strictEqual(storage.hasPlayedToday(), false);
+      assert.strictEqual(FootyUI.FootyDailyProgress.getSnapshot().completed, 0);
+
+      FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 10, maxScore: 10 });
+      const endWebhook = fetchCalls.filter((c) => c.body && c.body.eventName === 'game_end').pop();
+      const endGtag = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'game_end').pop();
+      assert.strictEqual(endWebhook.body.isBackInTime, true);
+      assert.strictEqual(endGtag[2].is_back_in_time, true);
+    }
+
+    // 9c. Rolling _d1.html archive always classifies as isBackInTime: true even with today's PUZZLE_DATE
+    {
+      const envD1 = createRuntimeEnv({
+        url: 'https://playmaker.best/games/top_transfers_d1.html',
+        consent: 'granted',
+        puzzleNum: todayNum,
+        puzzleId: todayNum,
+        puzzleDate: todayUtc,
+      });
+      const { FootyUI } = envD1;
+      assert.strictEqual(
+        FootyUI.getActiveGameMetadata().isBackInTime,
+        true,
+        '_d1.html must always classify as isBackInTime=true'
+      );
+      const storage = new FootyUI.FootyStorage('top_transfers');
+      const stats = storage.recordResult(todayNum, true, 10, 10, true, 'win');
+      assert.strictEqual(stats.played, 0);
+      assert.ok(stats.history[`bit_${todayNum}`]);
+    }
+
+    console.log(
+      '  ✓ Test 9 Passed: Same-day vs next-day _p{N}.html classification, FootyStorage normalization, daily progress, and telemetry'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
