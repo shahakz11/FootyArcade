@@ -28,5 +28,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-19_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-19",
+    "publish_id": "v_inbox_file~v2.7721015737841780737",
+    "target_name": "Martin \u00d8degaard",
+    "posted_at": "2026-12-19T14:04:58.694852+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
