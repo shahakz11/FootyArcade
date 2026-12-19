@@ -659,7 +659,7 @@
     }
 
     function handleVarApproved(playerName, res) {
-      livesCtrl.add(1);
+      livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
         wrongGuesses.delete(playerName);
       }

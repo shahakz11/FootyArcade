@@ -367,7 +367,14 @@ FootyUI.bootGamePermalink(
           'info'
         );
         if (typeof FootyUI.trackHint === 'function') {
-          FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name });
+          FootyUI.trackHint({
+            gameId: GAME_ID,
+            puzzleNum,
+            step: index + 1,
+            target: name,
+            hintType: 'card_hint',
+            hintText: name,
+          });
         }
         saveCurrentProgress();
       }
@@ -411,9 +418,10 @@ FootyUI.bootGamePermalink(
             FootyUI.trackHint({
               gameId: GAME_ID,
               puzzleNum,
-              index,
-              player: name,
-              type: 'manual_reveal',
+              step: index + 1,
+              target: name,
+              hintType: 'manual_reveal',
+              hintText: name,
             });
           }
 
