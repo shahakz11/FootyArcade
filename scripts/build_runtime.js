@@ -31,6 +31,7 @@ const FOOTY_UI_JS_MODULES = [
   'daily-progress.js',
   'stats.js',
   'settings.js',
+  'challenge.js',
   'share.js',
   'var.js',
   'modal.js',

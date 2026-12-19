@@ -5,6 +5,7 @@ import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { getDisplayPrefs } from './settings.js';
+import { encodeChallengePayload, getChallengeName } from './challenge.js';
 
 // ────────────────────────────────────────────────────────
 // 4. FootyShare — Standardised Game-Specific Share Cards
@@ -14,7 +15,8 @@ import { getDisplayPrefs } from './settings.js';
  * and utm_campaign=<gameId>. Canonicalizes same-origin rolling URLs to /games/{gameId}_p{puzzleNum}.html
  * (or /es/games/...) when puzzleNum is known, and strips existing tracking parameters to prevent compounding.
  */
-export function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
+export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayload) {
+  const encodedChallenge = challengePayload ? encodeChallengePayload(challengePayload) : '';
   let base = rawUrl;
   if (!base) {
     if (typeof window !== 'undefined' && window.location) {
@@ -75,13 +77,16 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
         ? new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum))
         : parsed;
 
-    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source'].forEach((k) =>
+    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
       targetUrl.searchParams.delete(k)
     );
     if (source) {
       targetUrl.searchParams.set('utm_source', source);
       targetUrl.searchParams.set('utm_medium', 'social_share');
       if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+    }
+    if (encodedChallenge) {
+      targetUrl.searchParams.set('c', encodedChallenge);
     }
     return targetUrl.toString();
   } catch (e) {
@@ -92,12 +97,36 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
       resolvedGameId && resolvedPuzzleNum > 0
         ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
         : clean;
-    if (!source) return finalBase;
-    const query =
-      `utm_source=${encodeURIComponent(source)}&utm_medium=social_share` +
-      (resolvedGameId ? `&utm_campaign=${encodeURIComponent(resolvedGameId)}` : '');
-    return `${finalBase}?${query}`;
+    const parts = [];
+    if (source) {
+      parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
+      if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
+    }
+    if (encodedChallenge) parts.push(`c=${encodeURIComponent(encodedChallenge)}`);
+    return parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
   }
+}
+
+function _buildChallengePayloadFromOpts(opts) {
+  if (!opts || opts.includeChallenge === false) return null;
+  if (opts.challengePayload && typeof opts.challengePayload === 'object') {
+    return opts.challengePayload;
+  }
+  const score = opts.score;
+  const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
+  if (
+    score === undefined ||
+    score === null ||
+    !Number.isInteger(Number(maxScore)) ||
+    Number(maxScore) < 1
+  ) {
+    return null;
+  }
+  const won = !!opts.won;
+  const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+  const lives = opts.lives !== undefined && opts.lives !== null ? opts.lives : 0;
+  const name = opts.challengerName !== undefined ? opts.challengerName : getChallengeName();
+  return { score, maxScore, lives, outcome, name };
 }
 
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
@@ -132,7 +161,8 @@ export function buildShareText(opts, source) {
   const isPartial = outcome === 'partial';
   const lives = opts.lives !== undefined ? opts.lives : 0;
   const shareSource = source || opts.shareSource || opts.source || 'share';
-  const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum);
+  const challengePayload = _buildChallengePayloadFromOpts(opts);
+  const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
   const isEs = isSpanishLocale();
 
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
@@ -437,7 +467,14 @@ function isMobileOrTouchDevice() {
 
 function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
   const text = buildShareText(opts, shareSource);
-  const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
+  const challengePayload = _buildChallengePayloadFromOpts(opts);
+  const shareUrl = buildShareUrl(
+    opts.url,
+    shareSource,
+    resolvedGameId,
+    resolvedPuzzleNum,
+    challengePayload
+  );
   const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
   const runFallback = () => {
     const copied = _fallbackShare(text);
@@ -489,7 +526,14 @@ export function share(opts) {
   ) {
     const webShareSource = opts.source || opts.shareSource || 'web_share';
     const fullText = buildShareText(opts, webShareSource);
-    const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
+    const challengePayload = _buildChallengePayloadFromOpts(opts);
+    const shareUrl = buildShareUrl(
+      opts.url,
+      webShareSource,
+      resolvedGameId,
+      resolvedPuzzleNum,
+      challengePayload
+    );
     const lines = fullText.split('\n');
     const title = lines[0] || 'Playmaker';
     const lastLine = lines[lines.length - 1].trim();
@@ -545,7 +589,14 @@ export function shareWhatsApp(opts) {
   const resolvedGameId = opts.gameId || meta.gameId;
   const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
   const text = buildShareText(opts, shareSource);
-  const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
+  const challengePayload = _buildChallengePayloadFromOpts(opts);
+  const shareUrl = buildShareUrl(
+    opts.url,
+    shareSource,
+    resolvedGameId,
+    resolvedPuzzleNum,
+    challengePayload
+  );
   _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
   window.open(
     'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
