@@ -21,6 +21,7 @@ from scripts.render_linemup_short import (
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
     create_argument_parser,
+    get_default_gl_renderer,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
@@ -46,6 +47,8 @@ class TestArgumentParsing(unittest.TestCase):
         self.assertIsNone(args.props_file)
         self.assertEqual(args.timeout, 600)
         self.assertIsNone(args.frames)
+        self.assertIsNone(args.gl)
+        self.assertIsNone(args.concurrency)
 
     def test_custom_arguments(self):
         cli_args = [
@@ -64,6 +67,10 @@ class TestArgumentParsing(unittest.TestCase):
             "120",
             "--frames",
             "0-30",
+            "--gl",
+            "swangle",
+            "--concurrency",
+            "2",
         ]
         args = self.parser.parse_args(cli_args)
         self.assertEqual(args.day, 3)
@@ -75,6 +82,8 @@ class TestArgumentParsing(unittest.TestCase):
         self.assertEqual(args.props_file, "data/video_payloads/linemup_day_1.json")
         self.assertEqual(args.timeout, 120)
         self.assertEqual(args.frames, "0-30")
+        self.assertEqual(args.gl, "swangle")
+        self.assertEqual(args.concurrency, 2)
 
     def test_hardware_accel_explicit_flag(self):
         args_enabled = self.parser.parse_args(["--hardware-accel"])
@@ -227,9 +236,44 @@ class TestAssetValidation(unittest.TestCase):
             self.assertTrue(is_valid)
             self.assertEqual(len(missing), 0)
 
+    def test_validate_assets_missing_local_portrait(self):
+        payload = {
+            "home_club": {},
+            "away_club": {},
+            "rounds": [
+                {
+                    "player_left": {"image_url": "assets/portraits/tm_present.jpg"},
+                    "player_right": {"image_url": "assets/portraits/tm_missing.jpg"},
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            temp_root = Path(tmpdir)
+            for a in REQUIRED_AVATAR_ASSETS + REQUIRED_AUDIO_ASSETS:
+                p = temp_root / a
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("fake")
+            present_portrait = temp_root / "assets/portraits/tm_present.jpg"
+            present_portrait.parent.mkdir(parents=True, exist_ok=True)
+            present_portrait.write_bytes(b"\xff\xd8\xff\xe0test")
+
+            is_valid, missing = validate_assets(payload, workspace_root=temp_root)
+            self.assertFalse(is_valid)
+            self.assertIn("assets/portraits/tm_missing.jpg", missing)
+            self.assertNotIn("assets/portraits/tm_present.jpg", missing)
+
 
 class TestRemotionCommandGeneration(unittest.TestCase):
     """Verifies construction of Remotion CLI commands and options."""
+
+    def test_platform_aware_gl_renderer_selection(self):
+        self.assertEqual(get_default_gl_renderer("darwin", {}), "angle")
+        self.assertEqual(get_default_gl_renderer("darwin", {"CI": "true"}), "angle")
+        self.assertEqual(get_default_gl_renderer("linux", {}), "swangle")
+        self.assertEqual(
+            get_default_gl_renderer("linux", {"CI": "true", "DISPLAY": ":99"}), "swangle"
+        )
+        self.assertEqual(get_default_gl_renderer("linux", {"DISPLAY": ":0"}), "swangle")
 
     def test_default_command_generation(self):
         out_path = Path("/tmp/out.mp4")
@@ -246,9 +290,21 @@ class TestRemotionCommandGeneration(unittest.TestCase):
         self.assertEqual(cmd[3], "LineMUpMatch")
         self.assertEqual(cmd[4], str(out_path.resolve()))
         self.assertEqual(cmd[5], f"--props={props_path.resolve()}")
-        self.assertIn("--gl=angle", cmd)
+        self.assertIn(f"--gl={get_default_gl_renderer()}", cmd)
         self.assertIn("--codec=h264", cmd)
         self.assertNotIn("--overwrite", cmd)
+
+    def test_command_with_gl_override_and_concurrency(self):
+        cmd = build_remotion_command(
+            output_path="/tmp/out.mp4",
+            payload_path="/tmp/props.json",
+            hardware_accel=True,
+            gl="swangle",
+            concurrency=2,
+        )
+        self.assertIn("--gl=swangle", cmd)
+        self.assertIn("--concurrency=2", cmd)
+        self.assertIn("--codec=h264", cmd)
 
     def test_command_without_hardware_accel(self):
         cmd = build_remotion_command(
@@ -257,7 +313,7 @@ class TestRemotionCommandGeneration(unittest.TestCase):
             hardware_accel=False,
             overwrite=False,
         )
-        self.assertNotIn("--gl=angle", cmd)
+        self.assertFalse(any(arg.startswith("--gl=") for arg in cmd))
         self.assertNotIn("--codec=h264", cmd)
 
     def test_command_with_overwrite(self):

@@ -47,7 +47,9 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertIn("overrideWidth(1080)", config_content)
         self.assertIn("overrideHeight(1920)", config_content)
         self.assertIn("overrideFps(30)", config_content)
+        self.assertIn("swangle", config_content.lower())
         self.assertIn("angle", config_content.lower())
+        self.assertIn("setChromiumOpenGlRenderer", config_content)
 
         # Public symlinks
         public_assets = VIDEO_ENGINE_DIR / "public" / "assets"
@@ -87,24 +89,24 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertIn("Decision", content)
         self.assertIn("OutroCTA", content)
 
-        # Check required audio files
+        # Check required active audio files
         audio_dir = WORKSPACE_ROOT / "assets" / "audio"
         for sfx in [
             "brazilian_phonk_drift.wav",
-            "whoosh_sound.wav",
-            "tick_sound.wav",
-            "correct_chime.wav",
+            "modern_whoosh.wav",
+            "modern_impact.wav",
         ]:
             self.assertTrue(
                 (audio_dir / sfx).exists(), f"Audio asset {sfx} must exist in assets/audio/"
             )
 
-        # Check avatar clips
+        # Check active avatar clips
         avatar_dir = WORKSPACE_ROOT / "assets" / "avatar_clips"
         for clip in [
             "avatar_point_up_idle.mp4",
-            "avatar_walk_off_left.mp4",
-            "avatar_walk_off_right.mp4",
+            "avatar_point_left.mp4",
+            "avatar_point_right.mp4",
+            "avatar_neutral_idle.mp4",
         ]:
             self.assertTrue(
                 (avatar_dir / clip).exists(),
@@ -288,6 +290,100 @@ class TestRemotionComposition(unittest.TestCase):
             10.0,
             f"Rendered test frame Marco torso should have detailed clothing structure (std > 10.0), got {torso_std:.2f}",
         )
+
+    def test_07_dynamic_payload_metadata_and_source_contracts(self):
+        """Verify Root.tsx, LineMUpComposition.tsx, ComparisonCard.tsx, and AudioMixer.tsx implement dynamic contracts."""
+        root_code = (VIDEO_ENGINE_DIR / "src" / "Root.tsx").read_text(encoding="utf-8")
+        self.assertIn("calculateMetadata", root_code)
+
+        comp_code = (VIDEO_ENGINE_DIR / "src" / "LineMUpComposition.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("8-ROUND HISTORIC CLASH", comp_code)
+        self.assertIn("-ROUND HISTORIC CLASH", comp_code)
+        self.assertIn("decisionOffsetFrames", comp_code)
+
+        card_code = (VIDEO_ENGINE_DIR / "src" / "components" / "ComparisonCard.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("decisionOffsetFrames", card_code)
+        self.assertNotIn("localFrame - 36", card_code)
+        self.assertIn("onError", card_code)
+        self.assertIn("staticFile(", card_code)
+
+        audio_code = (VIDEO_ENGINE_DIR / "src" / "components" / "AudioMixer.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("totalDurationFrames", audio_code)
+        self.assertIn("interpolate(", audio_code)
+
+    def test_08_dynamic_round_count_and_broken_portrait_fallback(self):
+        """Verify a 5-round payload with a local cached portrait and broken portrait URL renders cleanly."""
+        day1_path = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
+        with open(day1_path, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+
+        payload["rounds"] = payload["rounds"][:5]
+        for idx, r in enumerate(payload["rounds"], 1):
+            start = round(2.0 + (idx - 1) * 3.6, 2)
+            decision = round(start + 0.8, 2)
+            end = round(start + 3.6, 2)
+            r["start_sec"] = r["startSec"] = start
+            r["decision_sec"] = r["decisionSec"] = decision
+            r["end_sec"] = r["endSec"] = end
+            # Left uses an existing local portrait asset; right uses a broken URL to test silhouette fallback
+            for key in ("player_left", "playerLeft"):
+                r[key]["image_url"] = "assets/portraits/tm_288230.jpg"
+                r[key]["imageUrl"] = "assets/portraits/tm_288230.jpg"
+            for key in ("player_right", "playerRight"):
+                r[key]["image_url"] = "assets/portraits/nonexistent_portrait_404.jpg"
+                r[key]["imageUrl"] = "assets/portraits/nonexistent_portrait_404.jpg"
+
+        payload["outro_cta"]["start_sec"] = payload["outro_cta"]["startSec"] = 20.0
+        payload["outro_cta"]["duration_sec"] = payload["outro_cta"]["durationSec"] = 3.0
+        payload["outroCta"] = payload["outro_cta"]
+        payload["duration_sec"] = payload["durationSec"] = 23.0
+
+        props_path = OUTPUT_DIR / "test_dynamic_5rounds.json"
+        out_frame = OUTPUT_DIR / "test_dynamic_decision_frame.png"
+        props_path.write_text(json.dumps(payload), encoding="utf-8")
+        if out_frame.exists():
+            out_frame.unlink()
+
+        try:
+            cmd = [
+                "npx",
+                "remotion",
+                "still",
+                "src/index.ts",
+                "LineMUpMatch",
+                str(out_frame),
+                "--frame=90",
+                f"--props={props_path}",
+            ]
+            env = {**os.environ, "CI": "true"}
+            res = subprocess.run(
+                cmd,
+                cwd=str(VIDEO_ENGINE_DIR),
+                input="n\n",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=env,
+                timeout=120,
+            )
+            self.assertEqual(
+                res.returncode,
+                0,
+                f"Dynamic 5-round render with broken portrait fallback failed:\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}",
+            )
+            self.assertTrue(out_frame.exists(), "Dynamic decision frame must be created")
+            self.assertGreater(out_frame.stat().st_size, 50000)
+        finally:
+            if props_path.exists():
+                props_path.unlink()
+            if out_frame.exists():
+                out_frame.unlink()
 
 
 if __name__ == "__main__":

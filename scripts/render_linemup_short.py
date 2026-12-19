@@ -199,33 +199,35 @@ def validate_assets(
         if not full_path.exists():
             missing.append(audio_rel)
 
-    # 3. Club badges referenced in payload
-    def check_crest(crest_path: Optional[str]) -> None:
-        if not crest_path:
+    # 3. Club badges & cached local player portraits referenced in payload
+    def check_local_asset(asset_path: Optional[str]) -> None:
+        if not asset_path:
             return
         if (
-            crest_path.startswith("http://")
-            or crest_path.startswith("https://")
-            or crest_path.startswith("data:")
+            asset_path.startswith("http://")
+            or asset_path.startswith("https://")
+            or asset_path.startswith("data:")
         ):
             return  # Remote CDN URL or data URI
-        local_path = (workspace_root / crest_path).resolve()
+        local_path = (workspace_root / asset_path).resolve()
         if not local_path.exists():
             # Check public directory symlink as secondary fallback
-            public_path = (workspace_root / "video_engine" / "public" / crest_path).resolve()
+            public_path = (workspace_root / "video_engine" / "public" / asset_path).resolve()
             if not public_path.exists():
-                missing.append(crest_path)
+                missing.append(asset_path)
 
     home_club = payload.get("home_club") or payload.get("homeClub") or {}
     away_club = payload.get("away_club") or payload.get("awayClub") or {}
-    check_crest(home_club.get("crest_path") or home_club.get("crestPath"))
-    check_crest(away_club.get("crest_path") or away_club.get("crestPath"))
+    check_local_asset(home_club.get("crest_path") or home_club.get("crestPath"))
+    check_local_asset(away_club.get("crest_path") or away_club.get("crestPath"))
 
     for r in payload.get("rounds", []):
         left = r.get("player_left") or r.get("playerLeft") or {}
         right = r.get("player_right") or r.get("playerRight") or {}
-        check_crest(left.get("club_crest") or left.get("clubCrest"))
-        check_crest(right.get("club_crest") or right.get("clubCrest"))
+        check_local_asset(left.get("club_crest") or left.get("clubCrest"))
+        check_local_asset(right.get("club_crest") or right.get("clubCrest"))
+        check_local_asset(left.get("image_url") or left.get("imageUrl"))
+        check_local_asset(right.get("image_url") or right.get("imageUrl"))
 
     # De-duplicate while preserving order
     seen = set()
@@ -238,12 +240,28 @@ def validate_assets(
     return len(deduped_missing) == 0, deduped_missing
 
 
+def get_default_gl_renderer(
+    platform_name: Optional[str] = None,
+    env: Optional[dict[str, str]] = None,
+) -> str:
+    """Selects platform-aware Chromium OpenGL renderer ('swangle' on Linux/CI, 'angle' on macOS)."""
+    plat = (platform_name or sys.platform).lower()
+    _ = env if env is not None else os.environ
+    if plat == "darwin":
+        return "angle"
+    if plat.startswith("linux"):
+        return "swangle"
+    return "angle"
+
+
 def build_remotion_command(
     output_path: Union[str, Path],
     payload_path: Union[str, Path],
     hardware_accel: bool = True,
     overwrite: bool = False,
     extra_args: Optional[list[str]] = None,
+    gl: Optional[str] = None,
+    concurrency: Optional[int] = None,
 ) -> list[str]:
     """
     Constructs the Remotion CLI render command.
@@ -260,8 +278,15 @@ def build_remotion_command(
         f"--props={abs_props}",
     ]
 
+    resolved_gl = gl or (get_default_gl_renderer() if hardware_accel else None)
+    if resolved_gl:
+        cmd.append(f"--gl={resolved_gl}")
+
     if hardware_accel:
-        cmd.extend(["--gl=angle", "--codec=h264"])
+        cmd.append("--codec=h264")
+
+    if concurrency is not None:
+        cmd.append(f"--concurrency={concurrency}")
 
     if overwrite:
         cmd.append("--overwrite")
@@ -316,6 +341,8 @@ def render_linemup_short(
     extra_args: Optional[list[str]] = None,
     workspace_root: Path = WORKSPACE_ROOT,
     render_runner: Optional[Any] = None,
+    gl: Optional[str] = None,
+    concurrency: Optional[int] = None,
 ) -> int:
     """
     Main orchestration entrypoint for rendering a Line'm Up vertical short.
@@ -388,13 +415,19 @@ def render_linemup_short(
         print(f"  Video Duration:    {duration_sec:.1f}s ({frames} frames @ 30fps)")
         print(f"  Payload File:      {payload_path}")
         print(f"  Output MP4 Target: {out_path}")
+        resolved_gl = gl or (get_default_gl_renderer() if hardware_accel else None)
+        accel_summary = (
+            f"Enabled (--gl={resolved_gl}, --codec=h264)"
+            if hardware_accel
+            else (f"Disabled (--gl={resolved_gl})" if resolved_gl else "Disabled")
+        )
         print("  Asset Verification:")
         print("    [✓] 4/4 Master avatar clips & still anchor present")
-        print("    [✓] 4/4 Procedural Phonk and SFX audio tracks present")
-        print("    [✓] Club crest badges verified")
-        print(
-            f"  Hardware Accel:    {'Enabled (--gl=angle, --codec=h264)' if hardware_accel else 'Disabled'}"
-        )
+        print("    [✓] 3/3 Procedural Phonk and SFX audio tracks present")
+        print("    [✓] Club crest badges & local player portraits verified")
+        print(f"  Hardware Accel:    {accel_summary}")
+        if concurrency is not None:
+            print(f"  Concurrency:       {concurrency}")
         print(f"  Overwrite Mode:    {'Enabled' if overwrite else 'Disabled'}")
         print("------------------------------------------------------------------")
         print("  ✓ Dry-run validation SUCCESSFUL. Ready for video render.")
@@ -418,6 +451,8 @@ def render_linemup_short(
         hardware_accel=hardware_accel,
         overwrite=overwrite,
         extra_args=extra_args,
+        gl=gl,
+        concurrency=concurrency,
     )
 
     print(f"[RENDER START] Launching Remotion CLI render for Day {resolved_day}...")
@@ -508,7 +543,21 @@ def create_argument_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         default=True,
         dest="hardware_accel",
-        help="Pass hardware acceleration flags to Remotion (--gl=angle, --codec=h264)",
+        help="Pass hardware acceleration flags to Remotion (platform-aware --gl and --codec=h264)",
+    )
+    parser.add_argument(
+        "--gl",
+        type=str,
+        default=None,
+        dest="gl",
+        help="Override Chromium OpenGL renderer (default: swangle on headless Linux/CI, angle on macOS)",
+    )
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=None,
+        dest="concurrency",
+        help="Optional Remotion render concurrency (number of browser tabs/threads)",
     )
     parser.add_argument(
         "--overwrite",
@@ -555,6 +604,8 @@ def main() -> None:
         props_file=args.props_file,
         timeout=args.timeout,
         frames=args.frames,
+        gl=args.gl,
+        concurrency=args.concurrency,
     )
     sys.exit(exit_code)
 
