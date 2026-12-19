@@ -90,6 +90,40 @@ function stripModuleSyntax(source) {
   return out.trim();
 }
 
+function compactDiacriticMapSource(rawSource) {
+  const match = rawSource.match(/export const FAST_DIACRITIC_MAP = \{[\s\S]*?\n\};/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const mapExpr = match[0].replace(/^export const FAST_DIACRITIC_MAP = /, '').replace(/;$/, '');
+  const origMap = vm.runInNewContext(`(${mapExpr})`);
+  const byVal = {};
+  for (const [k, v] of Object.entries(origMap)) {
+    const lo = k.toLowerCase();
+    if (k !== lo && origMap[lo] === v && lo.toUpperCase() === k && k.charCodeAt(0) > 127) {
+      continue;
+    }
+    if (!byVal[v]) byVal[v] = [];
+    byVal[v].push(k);
+  }
+  const packed = Object.entries(byVal)
+    .map(([v, ks]) => `${v}:${ks.join('')}`)
+    .join('|');
+  const replacement = [
+    'export const FAST_DIACRITIC_MAP = {};',
+    `for (const _p of ${JSON.stringify(packed)}.split('|')) {`,
+    "  const [_v, _ks] = _p.split(':');",
+    '  for (const _ch of _ks) {',
+    '    FAST_DIACRITIC_MAP[_ch] = _v;',
+    '    const _u = _ch.toUpperCase();',
+    '    if (_u.length === 1 && _u !== _ch && _u.charCodeAt(0) > 127) {',
+    '      FAST_DIACRITIC_MAP[_u] = _v;',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -124,7 +158,7 @@ async function buildFootyUiJs() {
     parser: 'babel',
   });
 
-  const minResult = esbuild.buildSync({
+  const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'index.js')],
     bundle: true,
     format: 'iife',
@@ -134,6 +168,17 @@ async function buildFootyUiJs() {
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
+    plugins: [
+      {
+        name: 'compact-diacritic-map',
+        setup(build) {
+          build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
+            contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
     write: false,
     outfile: minOutfile,
   });
