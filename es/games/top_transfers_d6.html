@@ -79,6 +79,9 @@
             "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -322,6 +325,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Datos Clave de Top Fichajes
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Top 10 histórico de fichajes con pistas de coste y año</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Cómo jugar a Top Fichajes
@@ -672,7 +706,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Colombia", "transfers": [{"player_name": "Jhon Durán", "from_club_name": "Aston Villa", "to_club_name": "Al-Nassr", "transfer_fee": "77000000.0", "transfer_date": "2025-01-31"}, {"player_name": "James Rodríguez", "from_club_name": "Monaco", "to_club_name": "Real Madrid", "transfer_fee": "75000000.0", "transfer_date": "2014-07-22"}, {"player_name": "Luis Díaz", "from_club_name": "Liverpool", "to_club_name": "Bayern Munich", "transfer_fee": "70000000.0", "transfer_date": "2025-07-30"}, {"player_name": "Radamel Falcao", "from_club_name": "Atletico Madrid", "to_club_name": "Monaco", "transfer_fee": "43000000.0", "transfer_date": "2013-07-01"}, {"player_name": "Jackson Martínez", "from_club_name": "Atletico Madrid", "to_club_name": "GZ Evergrande", "transfer_fee": "42000000.0", "transfer_date": "2016-02-03"}, {"player_name": "Davinson Sánchez", "from_club_name": "Ajax", "to_club_name": "Tottenham Hotspur", "transfer_fee": "42000000.0", "transfer_date": "2017-08-23"}, {"player_name": "Carlos Bacca", "from_club_name": "Sevilla", "to_club_name": "AC Milan", "transfer_fee": "33300000.0", "transfer_date": "2015-07-03"}, {"player_name": "Juan Cuadrado", "from_club_name": "Fiorentina", "to_club_name": "Chelsea", "transfer_fee": "31000000.0", "transfer_date": "2015-02-02"}, {"player_name": "Jefferson Lerma", "from_club_name": "Levante", "to_club_name": "Bournemouth", "transfer_fee": "30500000.0", "transfer_date": "2018-08-07"}, {"player_name": "Yerry Mina", "from_club_name": "Barcelona", "to_club_name": "Everton", "transfer_fee": "30250000.0", "transfer_date": "2018-08-09"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Colombia", "transfers": [{"player_name": "Jhon Durán", "from_club_name": "Aston Villa", "to_club_name": "Al-Nassr", "transfer_fee": "77000000.0", "transfer_date": "2025-01-31"}, {"player_name": "James Rodríguez", "from_club_name": "AS Monaco", "to_club_name": "Real Madrid", "transfer_fee": "75000000.0", "transfer_date": "2014-07-22"}, {"player_name": "Luis Díaz", "from_club_name": "Liverpool", "to_club_name": "Bayern Munich", "transfer_fee": "70000000.0", "transfer_date": "2025-07-30"}, {"player_name": "Radamel Falcao", "from_club_name": "Atletico Madrid", "to_club_name": "AS Monaco", "transfer_fee": "43000000.0", "transfer_date": "2013-07-01"}, {"player_name": "Jackson Martínez", "from_club_name": "Atletico Madrid", "to_club_name": "GZ Evergrande", "transfer_fee": "42000000.0", "transfer_date": "2016-02-03"}, {"player_name": "Davinson Sánchez", "from_club_name": "Ajax", "to_club_name": "Tottenham", "transfer_fee": "42000000.0", "transfer_date": "2017-08-23"}, {"player_name": "Carlos Bacca", "from_club_name": "Sevilla", "to_club_name": "Milan", "transfer_fee": "33300000.0", "transfer_date": "2015-07-03"}, {"player_name": "Juan Cuadrado", "from_club_name": "Fiorentina", "to_club_name": "Chelsea", "transfer_fee": "31000000.0", "transfer_date": "2015-02-02"}, {"player_name": "Jefferson Lerma", "from_club_name": "Levante", "to_club_name": "Bournemouth", "transfer_fee": "30500000.0", "transfer_date": "2018-08-07"}, {"player_name": "Yerry Mina", "from_club_name": "Barcelona", "to_club_name": "Everton", "transfer_fee": "30250000.0", "transfer_date": "2018-08-09"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
         const PUZZLE_NUMBER    = 140;
         const PUZZLE_ID        = 140;

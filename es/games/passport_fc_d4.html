@@ -113,6 +113,9 @@
             "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -486,6 +489,37 @@
 <!-- GEO:ARTICLE_END -->
 
         <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Datos Clave de Pasaporte FC
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Cómo jugar a Pasaporte FC
@@ -760,7 +794,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Chelsea", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 23, "sample_players": ["N'Golo Kanté", "Marcel Desailly", "Didier Deschamps"], "valid_players": ["N'Golo Kanté", "Marcel Desailly", "Didier Deschamps", "Nicolas Anelka", "Claude Makélélé", "Christopher Nkunku", "Wesley Fofana", "Axel Disasi", "Benoît Badiashile", "Tiemoué Bakayoko", "Malo Gusto", "Kurt Zouma", "Lesley Ugochukwu", "Olivier Giroud", "Lassana Diarra", "Malang Sarr", "William Gallas", "Loïc Rémy", "Mathis Amougou", "Claudio Gomes", "Bernard Lambourde", "Jean-Yves Anis", "Frank Leboeuf"], "valid_player_ids": [225083, 3154, "custom:player:didier-deschamps-france-midfield", 3226, 4182, 344381, 475411, 386047, 463603, 182618, 620322, 157509, 711999, 82442, 23914, 1052884, 344596, 3156, 45121, 1010854, 395239, 5580, 10373, 5314]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Germany", "pool_size": 8, "sample_players": ["Michael Ballack", "Kai Havertz", "Timo Werner"], "valid_players": ["Michael Ballack", "Kai Havertz", "Timo Werner", "Antonio Rüdiger", "André Schürrle", "Marko Marin", "Robert Huth", "Sebastian Kneißl"], "valid_player_ids": [63, 309400, 170527, 86202, 58205, "custom:player:marko-marin-germany-midfield", 2998, 2902]}, {"step_number": 3, "difficulty": "Hard", "nationality": "United States", "pool_size": 5, "sample_players": ["Christian Pulisic", "Gabriel Slonina", "Caleb Wiley"], "valid_players": ["Christian Pulisic", "Gabriel Slonina", "Caleb Wiley", "Matt Miazga", "Kyle Scott"], "valid_player_ids": [315779, 656316, 746833, 245893, 258888]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Morocco", "pool_size": 1, "sample_players": ["Hakim Ziyech"], "valid_players": ["Hakim Ziyech"], "valid_player_ids": [217111]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Chelsea", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 23, "sample_players": ["N'Golo Kanté", "Christopher Nkunku", "Claude Makélélé"], "valid_players": ["N'Golo Kanté", "Christopher Nkunku", "Claude Makélélé", "Didier Deschamps", "Marcel Desailly", "Nicolas Anelka", "Wesley Fofana", "Axel Disasi", "Benoît Badiashile", "Tiemoué Bakayoko", "Kurt Zouma", "Malo Gusto", "Olivier Giroud", "Lesley Ugochukwu", "Lassana Diarra", "Malang Sarr", "Loïc Rémy", "William Gallas", "Mathis Amougou", "Claudio Gomes", "Bernard Lambourde", "Frank Leboeuf", "Jean-Yves Anis"], "valid_player_ids": [225083, 344381, 4182, "custom:player:didier-deschamps-france-midfield", 3154, 3226, 475411, 386047, 463603, 182618, 157509, 620322, 82442, 711999, 23914, 1052884, 344596, 45121, 3156, 1010854, 395239, 5580, 5314, 10373]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Germany", "pool_size": 8, "sample_players": ["Michael Ballack", "Kai Havertz", "Timo Werner"], "valid_players": ["Michael Ballack", "Kai Havertz", "Timo Werner", "Antonio Rüdiger", "André Schürrle", "Marko Marin", "Robert Huth", "Sebastian Kneißl"], "valid_player_ids": [63, 309400, 170527, 86202, 58205, "custom:player:marko-marin-germany-midfield", 2998, 2902]}, {"step_number": 3, "difficulty": "Hard", "nationality": "United States", "pool_size": 5, "sample_players": ["Christian Pulisic", "Gabriel Slonina", "Caleb Wiley"], "valid_players": ["Christian Pulisic", "Gabriel Slonina", "Caleb Wiley", "Matt Miazga", "Kyle Scott"], "valid_player_ids": [315779, 656316, 746833, 245893, 258888]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Morocco", "pool_size": 1, "sample_players": ["Hakim Ziyech"], "valid_players": ["Hakim Ziyech"], "valid_player_ids": [217111]}]};
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
         const PUZZLE_NUMBER    = 93;
         const PUZZLE_ID        = 93;
