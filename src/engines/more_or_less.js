@@ -361,6 +361,15 @@ FootyUI.bootGamePermalink(
       const isMore = challenger.stat_value > anchor.stat_value;
       const isCorrect = (choice === 'more' && isMore) || (choice === 'less' && !isMore);
 
+      if (typeof FootyUI.trackGuess === 'function') {
+        FootyUI.trackGuess({
+          guess: choice,
+          isCorrect,
+          step: currentRoundIdx + 1,
+          target: challenger.name,
+        });
+      }
+
       const valEl = document.getElementById('challenger-stat-value');
       valEl.textContent = formatNumber(challenger.stat_value);
       const challengerCard = document.getElementById('challenger-card');
@@ -539,6 +548,7 @@ FootyUI.bootGamePermalink(
         gameId: GAME_ID,
         puzzleNum,
         skipConfetti: reopen,
+        isRestore: Boolean(reopen),
       });
     }
 
