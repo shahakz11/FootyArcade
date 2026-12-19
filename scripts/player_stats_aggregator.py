@@ -9,6 +9,7 @@ Powers Head-to-Head (H2H) comparison carousels, video shorts, and daily game mod
 
 import copy
 import os
+import re
 import json
 import pandas as pd
 from typing import Optional, Union
@@ -20,11 +21,34 @@ try:
 except ImportError:
     from alias_utils import normalize_search_text
 
+try:
+    from scripts.nationality_utils import normalize_nationality
+except ImportError:
+    try:
+        from nationality_utils import normalize_nationality
+    except ImportError:
+
+        def normalize_nationality(value: str, **_kwargs) -> str:
+            return value
+
+
 MIN_PLAUSIBLE_MINS_PER_APP = 40.0
 MAX_PLAUSIBLE_MINS_PER_APP = 95.0
 MIN_APPS_FOR_RATIO_CHECK = 20
 MIN_DC_COVERAGE_RATIO = 0.85
 MIN_PARTIAL_WINDOW_MINUTES = 450.0
+MIN_ROW_PLAUSIBLE_MINS_PER_APP = 15.0
+MAX_ROW_PLAUSIBLE_MINS_PER_APP = 105.0
+MIN_PLAUSIBLE_MINS_PER_GA = 50.0
+
+YOUTH_TEAM_NAME_RE = re.compile(
+    r"(?:\bU\s?(?:1[5-9]|2[0-3])\b|\bUnder[- ]?(?:1[5-9]|2[0-3])\b|\bOlympic\b)",
+    re.IGNORECASE,
+)
+
+# Verified senior players whose genuine senior international goals exceed caps
+# (418560: Erling Haaland 45 caps / 48 goals; 647384: Thelo Aasgaard 3 caps / 5 goals)
+SENIOR_GOALS_EXCEED_CAPS_ALLOWLIST: frozenset[int] = frozenset({418560, 647384})
 
 CURATED_LEGEND_OVERRIDES: dict[int, dict] = {
     3207: {
@@ -86,7 +110,10 @@ def _resolve_kaggle_dataset_dir(
     home: str, dataset_slug: str, preferred_versions: list[str]
 ) -> Optional[str]:
     """Resolves a local kagglehub dataset directory, falling back to latest cached version."""
-    base_dir = os.path.join(home, ".cache", "kagglehub", "datasets", dataset_slug, "versions")
+    kaggle_cache_root = os.environ.get("KAGGLEHUB_CACHE") or os.path.join(
+        home, ".cache", "kagglehub"
+    )
+    base_dir = os.path.join(kaggle_cache_root, "datasets", dataset_slug, "versions")
     for version in preferred_versions:
         candidate = os.path.join(base_dir, version)
         if os.path.exists(candidate):
@@ -104,6 +131,41 @@ def _resolve_kaggle_dataset_dir(
     return None
 
 
+def _is_youth_team_name(team_name: object) -> bool:
+    """Returns True if a national team name represents a youth or Olympic squad."""
+    if team_name is None or (isinstance(team_name, float) and pd.isna(team_name)):
+        return False
+    return bool(YOUTH_TEAM_NAME_RE.search(str(team_name)))
+
+
+def _compute_plausible_perf_window(group: pd.DataFrame) -> Optional[dict]:
+    """Computes a verified partial window from plausible rows of player_performances.csv."""
+    valid = group[(group["nb_on_pitch"] > 0) & (group["minutes_played"] > 0)]
+    if valid.empty:
+        return None
+    row_ratio = valid["minutes_played"] / valid["nb_on_pitch"]
+    plausible = valid[
+        (row_ratio >= MIN_ROW_PLAUSIBLE_MINS_PER_APP)
+        & (row_ratio <= MAX_ROW_PLAUSIBLE_MINS_PER_APP)
+    ]
+    if plausible.empty:
+        return None
+    sub_apps = int(plausible["nb_on_pitch"].sum())
+    sub_mins = float(plausible["minutes_played"].sum())
+    sub_ga = int(plausible["goals"].sum() + plausible["assists"].sum())
+    if sub_mins < MIN_PARTIAL_WINDOW_MINUTES or sub_ga <= 0:
+        return None
+    if not _is_plausible_club_minutes(sub_mins, sub_apps):
+        return None
+    if (sub_mins / sub_ga) < MIN_PLAUSIBLE_MINS_PER_GA:
+        return None
+    return {
+        "appearances": sub_apps,
+        "minutes_played": sub_mins,
+        "ga": sub_ga,
+    }
+
+
 class PlayerStatsAggregator:
     def __init__(self, data_cache_dir: Optional[str] = None, lazy_load: bool = True):
         self.data_cache_dir = data_cache_dir
@@ -112,8 +174,10 @@ class PlayerStatsAggregator:
         self._club_stats_map: dict[int, dict] = {}
         self._dc_appearances_map: dict[int, dict] = {}
         self._senior_nat_map: dict[int, dict] = {}
+        self._nat_perf_seen_ids: set[int] = set()
         self._intl_goals_df: Optional[pd.DataFrame] = None
         self._name_country_to_id: dict[tuple[str, str], int] = {}
+        self._name_country_to_ids: dict[tuple[str, str], list[int]] = defaultdict(list)
         self._name_to_ids: dict[str, list[int]] = defaultdict(list)
         self._cached_profiles: dict[int, dict] = {}
 
@@ -137,14 +201,18 @@ class PlayerStatsAggregator:
             home, "martj42/international-football-results-from-1872-to-2017", ["137", "1"]
         )
 
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         return {
             "cache_json": os.path.join(
-                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                repo_root,
                 "data",
                 "player_career_stats_summary.json",
             ),
             "players_csv": os.path.join(dc_path, "players.csv") if dc_path else None,
             "appearances_csv": os.path.join(dc_path, "appearances.csv") if dc_path else None,
+            "clubs_csv": os.path.join(dc_path, "clubs.csv") if dc_path else None,
+            "all_clubs_json": os.path.join(repo_root, "all_clubs.json"),
+            "all_players_json": os.path.join(repo_root, "all_players.json"),
             "player_performances_csv": os.path.join(
                 salimt_path, "player_performances", "player_performances.csv"
             )
@@ -172,8 +240,10 @@ class PlayerStatsAggregator:
             self._club_stats_map = {}
             self._dc_appearances_map = {}
             self._senior_nat_map = {}
+            self._nat_perf_seen_ids = set()
             self._intl_goals_df = None
             self._name_country_to_id = {}
+            self._name_country_to_ids = defaultdict(list)
             self._name_to_ids = defaultdict(list)
             self._cached_profiles = {}
 
@@ -201,59 +271,171 @@ class PlayerStatsAggregator:
                 pass
 
         # 1. Load Player Profiles (players.csv)
+        known_senior_nat_team_ids: set[int] = set()
         if paths["players_csv"] and os.path.exists(paths["players_csv"]):
+            avail_player_cols = list(pd.read_csv(paths["players_csv"], nrows=0).columns)
+            base_player_cols = [
+                "player_id",
+                "name",
+                "country_of_citizenship",
+                "position",
+                "sub_position",
+                "highest_market_value_in_eur",
+                "image_url",
+                "international_caps",
+                "international_goals",
+            ]
+            optional_player_cols = [
+                c for c in ("current_national_team_id", "date_of_birth") if c in avail_player_cols
+            ]
             self._players_df = pd.read_csv(
                 paths["players_csv"],
-                usecols=[
-                    "player_id",
-                    "name",
-                    "country_of_citizenship",
-                    "position",
-                    "sub_position",
-                    "highest_market_value_in_eur",
-                    "image_url",
-                    "international_caps",
-                    "international_goals",
-                ],
+                usecols=base_player_cols + optional_player_cols,
                 low_memory=False,
             )
+            if "current_national_team_id" in self._players_df.columns:
+                known_senior_nat_team_ids = set(
+                    pd.to_numeric(self._players_df["current_national_team_id"], errors="coerce")
+                    .dropna()
+                    .astype(int)
+                )
             # Index players by ID, (norm_name, norm_country), and norm_name
             for _, row in self._players_df.iterrows():
                 p_id = int(row["player_id"])
                 name = str(row["name"])
-                country = (
+                raw_country = (
                     str(row["country_of_citizenship"])
                     if pd.notna(row["country_of_citizenship"])
                     else ""
                 )
+                country = normalize_nationality(raw_country) if raw_country else ""
 
                 norm_name = normalize_search_text(name)
                 norm_country = normalize_search_text(country)
 
                 if norm_name and norm_country:
                     self._name_country_to_id[(norm_name, norm_country)] = p_id
+                    self._name_country_to_ids[(norm_name, norm_country)].append(p_id)
                 if norm_name:
                     self._name_to_ids[norm_name].append(p_id)
 
-        # 2. Load Senior National Performances (caps and goals)
+        # 2. Load Senior National Performances (caps and goals, excluding youth/Olympic teams)
         if paths["player_national_performances_csv"] and os.path.exists(
             paths["player_national_performances_csv"]
         ):
+            nat_cols = list(pd.read_csv(paths["player_national_performances_csv"], nrows=0).columns)
+            team_name_col = next(
+                (c for c in ("team_name", "national_team", "team") if c in nat_cols),
+                None,
+            )
+            use_nat_cols = [
+                c for c in ("player_id", "matches", "goals", "career_state") if c in nat_cols
+            ]
+            if "team_id" in nat_cols:
+                use_nat_cols.append("team_id")
+            if team_name_col:
+                use_nat_cols.append(team_name_col)
+
             df_nat = pd.read_csv(
                 paths["player_national_performances_csv"],
-                usecols=["player_id", "matches", "goals", "career_state"],
+                usecols=use_nat_cols,
                 low_memory=False,
             )
-            for p_id, group in df_nat.groupby("player_id"):
-                max_matches = int(group["matches"].max()) if pd.notna(group["matches"].max()) else 0
-                max_goals = int(group["goals"].max()) if pd.notna(group["goals"].max()) else 0
-                self._senior_nat_map[int(p_id)] = {"caps": max_matches, "goals": max_goals}
+            df_nat["player_id"] = pd.to_numeric(df_nat["player_id"], errors="coerce")
+            df_nat["matches"] = pd.to_numeric(df_nat["matches"], errors="coerce").fillna(0)
+            df_nat["goals"] = pd.to_numeric(df_nat["goals"], errors="coerce").fillna(0)
+            df_nat = df_nat[df_nat["player_id"].notna()]
+            self._nat_perf_seen_ids = set(df_nat["player_id"].astype(int))
 
-        # 3a. Load Verified Match-Level Club Appearances (davidcariboo/player-scores appearances.csv)
+            # Filter out youth/Olympic rows by team name when available
+            if team_name_col:
+                df_nat = df_nat[~df_nat[team_name_col].apply(_is_youth_team_name)]
+            elif "team_id" in df_nat.columns and not df_nat.empty:
+                df_nat["team_id"] = pd.to_numeric(df_nat["team_id"], errors="coerce")
+                # Identify senior national team_ids via players.csv current_national_team_id
+                # union team_ids whose senior cap distribution exceeds youth-team limits
+                tid_stats = (
+                    df_nat.dropna(subset=["team_id"])
+                    .groupby("team_id")
+                    .agg(
+                        max_matches=("matches", "max"),
+                        mean_matches=("matches", "mean"),
+                    )
+                )
+                inferred_senior_tids = set(
+                    tid_stats[
+                        (tid_stats["max_matches"] >= 50) & (tid_stats["mean_matches"] >= 8.0)
+                    ].index.astype(int)
+                )
+                senior_tids = known_senior_nat_team_ids | inferred_senior_tids
+                if senior_tids:
+                    df_nat = df_nat[df_nat["team_id"].isin(senior_tids)]
+
+            # Select matches and goals from the same senior row with maximum matches
+            if not df_nat.empty:
+                if "career_state" in df_nat.columns:
+                    df_nat["_is_current"] = (
+                        df_nat["career_state"].astype(str) == "CURRENT_NATIONAL_PLAYER"
+                    ).astype(int)
+                else:
+                    df_nat["_is_current"] = 0
+                df_nat_sorted = df_nat.sort_values(
+                    by=["player_id", "matches", "goals", "_is_current"],
+                    ascending=[True, False, False, False],
+                )
+                top_rows = df_nat_sorted.drop_duplicates(subset=["player_id"], keep="first")
+                for row in top_rows.itertuples():
+                    self._senior_nat_map[int(row.player_id)] = {
+                        "caps": int(row.matches),
+                        "goals": int(row.goals),
+                    }
+
+        # 3a. Load Club ID -> Name lookup (clubs.csv + all_clubs.json) and Verified Match-Level Club Appearances
+        club_id_to_name: dict[int, str] = {}
+        if paths.get("clubs_csv") and os.path.exists(paths["clubs_csv"]):
+            clubs_cols = list(pd.read_csv(paths["clubs_csv"], nrows=0).columns)
+            if "club_id" in clubs_cols and "name" in clubs_cols:
+                df_clubs = pd.read_csv(
+                    paths["clubs_csv"], usecols=["club_id", "name"], low_memory=False
+                )
+                df_clubs["club_id"] = pd.to_numeric(df_clubs["club_id"], errors="coerce")
+                for row in df_clubs.dropna(subset=["club_id", "name"]).itertuples():
+                    cname = str(row.name).strip()
+                    if cname:
+                        club_id_to_name[int(row.club_id)] = cname
+
+        if paths.get("all_clubs_json") and os.path.exists(paths["all_clubs_json"]):
+            try:
+                with open(paths["all_clubs_json"], "r", encoding="utf-8") as f:
+                    all_clubs_data = json.load(f)
+                if isinstance(all_clubs_data, list):
+                    for entry in all_clubs_data:
+                        if not isinstance(entry, dict):
+                            continue
+                        raw_cid = entry.get("club_id")
+                        cname = str(entry.get("name", "")).strip()
+                        if (
+                            cname
+                            and (
+                                isinstance(raw_cid, int)
+                                or (isinstance(raw_cid, str) and raw_cid.isdigit())
+                            )
+                            and int(raw_cid) not in club_id_to_name
+                        ):
+                            club_id_to_name[int(raw_cid)] = cname
+            except Exception:
+                pass
+
         if paths.get("appearances_csv") and os.path.exists(paths["appearances_csv"]):
+            app_avail_cols = list(pd.read_csv(paths["appearances_csv"], nrows=0).columns)
+            app_usecols = ["player_id", "minutes_played", "goals", "assists"]
+            has_club_id = "player_club_id" in app_avail_cols
+            if has_club_id:
+                app_usecols.append("player_club_id")
+
             df_app = pd.read_csv(
                 paths["appearances_csv"],
-                usecols=["player_id", "minutes_played", "goals", "assists"],
+                usecols=app_usecols,
                 low_memory=False,
             )
             df_app["player_id"] = pd.to_numeric(df_app["player_id"], errors="coerce")
@@ -263,6 +445,21 @@ class PlayerStatsAggregator:
             df_app["goals"] = pd.to_numeric(df_app["goals"], errors="coerce").fillna(0)
             df_app["assists"] = pd.to_numeric(df_app["assists"], errors="coerce").fillna(0)
             df_app = df_app[df_app["player_id"].notna() & (df_app["minutes_played"] > 0)]
+
+            dc_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
+            if has_club_id and club_id_to_name:
+                df_app["player_club_id"] = pd.to_numeric(df_app["player_club_id"], errors="coerce")
+                seen_pairs: set[tuple[int, str]] = set()
+                for pid_val, cid_val in zip(
+                    df_app["player_id"], df_app["player_club_id"], strict=False
+                ):
+                    if pd.notna(cid_val):
+                        cname = club_id_to_name.get(int(cid_val))
+                        if cname:
+                            pair = (int(pid_val), cname)
+                            if pair not in seen_pairs:
+                                seen_pairs.add(pair)
+                                dc_clubs_by_pid[int(pid_val)].append(cname)
 
             dc_grouped = df_app.groupby("player_id").agg(
                 appearances=("minutes_played", "count"),
@@ -280,6 +477,7 @@ class PlayerStatsAggregator:
                     "goals": dc_goals,
                     "assists": dc_assists,
                     "ga": dc_goals + dc_assists,
+                    "clubs": dc_clubs_by_pid.get(p_id, []),
                 }
 
         # 3b. Load Club Career Performances (player_performances.csv)
@@ -309,6 +507,7 @@ class PlayerStatsAggregator:
 
                 verified_minutes: Optional[float] = None
                 dc_window: Optional[dict] = None
+                perf_window: Optional[dict] = None
 
                 if _is_plausible_club_minutes(raw_minutes, total_apps):
                     verified_minutes = raw_minutes
@@ -326,6 +525,12 @@ class PlayerStatsAggregator:
                                 "minutes_played": dc_stats["minutes_played"],
                                 "ga": dc_stats["ga"],
                             }
+                    if verified_minutes is None and (
+                        not dc_window
+                        or dc_window["minutes_played"] < MIN_PARTIAL_WINDOW_MINUTES
+                        or dc_window["ga"] <= 0
+                    ):
+                        perf_window = _compute_plausible_perf_window(group)
 
                 self._club_stats_map[pid_int] = {
                     "appearances": total_apps,
@@ -333,6 +538,7 @@ class PlayerStatsAggregator:
                     "assists": total_assists,
                     "minutes_played": verified_minutes,
                     "dc_window": dc_window,
+                    "perf_window": perf_window,
                     "clubs": unique_clubs,
                 }
 
@@ -344,12 +550,18 @@ class PlayerStatsAggregator:
                 df_res = pd.read_csv(
                     paths["results_csv"], usecols=["date", "home_team", "away_team", "tournament"]
                 )
+                df_res = df_res.drop_duplicates(
+                    subset=["date", "home_team", "away_team"], keep="first"
+                )
                 df_goals = pd.merge(
                     df_goals, df_res, on=["date", "home_team", "away_team"], how="left"
                 )
             else:
                 df_goals["tournament"] = "Unknown"
 
+            df_goals["goal_year"] = pd.to_numeric(
+                df_goals["date"].astype(str).str.slice(0, 4), errors="coerce"
+            )
             df_goals["norm_scorer"] = df_goals["scorer"].apply(
                 lambda x: normalize_search_text(str(x))
             )
@@ -418,10 +630,13 @@ class PlayerStatsAggregator:
 
         p_row = self._players_df[self._players_df["player_id"] == p_id].iloc[0]
         canonical_name = str(p_row["name"])
-        nationality = (
+        raw_nationality = (
             str(p_row["country_of_citizenship"])
             if pd.notna(p_row["country_of_citizenship"])
             else "Unknown"
+        )
+        nationality = (
+            normalize_nationality(raw_nationality) if raw_nationality != "Unknown" else "Unknown"
         )
         position = str(p_row["position"]) if pd.notna(p_row["position"]) else "Unknown"
         sub_position = str(p_row["sub_position"]) if pd.notna(p_row["sub_position"]) else position
@@ -432,33 +647,70 @@ class PlayerStatsAggregator:
         )
         image_url = str(p_row["image_url"]) if pd.notna(p_row["image_url"]) else ""
 
-        # 1. Club Career Stats
-        club_data = self._club_stats_map.get(
-            p_id,
-            {
-                "appearances": 0,
-                "goals": 0,
-                "assists": 0,
-                "minutes_played": None,
-                "dc_window": None,
-                "clubs": [],
-            },
-        )
+        # 1. Club Career Stats (fall back to _dc_appearances_map when absent from player_performances.csv)
+        club_data = self._club_stats_map.get(p_id)
+        if club_data is None:
+            dc_stats = self._dc_appearances_map.get(p_id)
+            if dc_stats and dc_stats["appearances"] > 0:
+                dc_apps = dc_stats["appearances"]
+                dc_mins = dc_stats["minutes_played"]
+                verified_dc_mins = dc_mins if _is_plausible_club_minutes(dc_mins, dc_apps) else None
+                club_data = {
+                    "appearances": dc_apps,
+                    "goals": dc_stats["goals"],
+                    "assists": dc_stats["assists"],
+                    "minutes_played": verified_dc_mins,
+                    "dc_window": {
+                        "appearances": dc_apps,
+                        "minutes_played": dc_mins,
+                        "ga": dc_stats["ga"],
+                    },
+                    "perf_window": None,
+                    "clubs": list(dc_stats.get("clubs", [])),
+                }
+            else:
+                club_data = {
+                    "appearances": 0,
+                    "goals": 0,
+                    "assists": 0,
+                    "minutes_played": None,
+                    "dc_window": None,
+                    "perf_window": None,
+                    "clubs": [],
+                }
 
         # 2. Senior International Caps & Goals
+        has_current_nat_team = "current_national_team_id" in p_row.index and pd.notna(
+            p_row["current_national_team_id"]
+        )
         senior_nat = self._senior_nat_map.get(p_id, None)
         if senior_nat and senior_nat["caps"] > 0:
             intl_caps = senior_nat["caps"]
             intl_goals = senior_nat["goals"]
+        elif p_id in self._nat_perf_seen_ids and not has_current_nat_team:
+            # Player appeared in player_national_performances.csv exclusively for youth teams
+            intl_caps = 0
+            intl_goals = 0
         else:
-            intl_caps = (
+            p_caps = (
                 int(p_row["international_caps"]) if pd.notna(p_row["international_caps"]) else 0
             )
-            intl_goals = (
+            p_goals = (
                 int(p_row["international_goals"]) if pd.notna(p_row["international_goals"]) else 0
             )
+            if (
+                p_goals > p_caps
+                and p_id not in SENIOR_GOALS_EXCEED_CAPS_ALLOWLIST
+                and not has_current_nat_team
+            ):
+                # Guard against unverified youth international records leaked into players.csv
+                intl_caps = 0
+                intl_goals = 0
+            else:
+                intl_caps = p_caps
+                intl_goals = p_goals
 
-        # 3. martj42 Tournament Breakdown
+        # 3. martj42 Tournament Breakdown (guarded against zero-goal profiles, homonyms & over-counting)
         wc_goals = 0
         euro_goals = 0
         copa_goals = 0
@@ -466,13 +718,34 @@ class PlayerStatsAggregator:
         friendly_goals = 0
         penalties_scored = 0
 
-        if self._intl_goals_df is not None:
+        if self._intl_goals_df is not None and intl_goals > 0 and intl_caps > 0:
             norm_n = normalize_search_text(canonical_name)
             norm_c = normalize_search_text(nationality)
+            same_name_country_ids = self._name_country_to_ids.get((norm_n, norm_c), [p_id])
+            is_homonym = len(same_name_country_ids) > 1
+
             m_goals = self._intl_goals_df[
                 (self._intl_goals_df["norm_scorer"] == norm_n)
                 & (self._intl_goals_df["norm_team"] == norm_c)
             ]
+
+            # Guard against historical homonyms using date_of_birth when available
+            if (
+                not m_goals.empty
+                and "date_of_birth" in p_row.index
+                and pd.notna(p_row["date_of_birth"])
+            ):
+                dob_str = str(p_row["date_of_birth"]).strip()
+                if len(dob_str) >= 4 and dob_str[:4].isdigit():
+                    birth_year = int(dob_str[:4])
+                    m_goals = m_goals[
+                        m_goals["goal_year"].isna()
+                        | (
+                            (m_goals["goal_year"] >= birth_year + 15)
+                            & (m_goals["goal_year"] <= birth_year + 45)
+                        )
+                    ]
+
             if not m_goals.empty:
                 wc_goals = int(len(m_goals[m_goals["tournament"] == "FIFA World Cup"]))
                 euro_goals = int(len(m_goals[m_goals["tournament"] == "UEFA Euro"]))
@@ -489,7 +762,25 @@ class PlayerStatsAggregator:
                 friendly_goals = int(len(m_goals[m_goals["tournament"] == "Friendly"]))
                 penalties_scored = int(len(m_goals[m_goals["penalty"] == True]))
 
-        # 4. Overall Unified Totals & Club-Aligned Efficiency
+                sub_sum = wc_goals + euro_goals + copa_goals + qual_goals + friendly_goals
+                if sub_sum > intl_goals:
+                    if not is_homonym and (
+                        sub_sum <= intl_caps or p_id in SENIOR_GOALS_EXCEED_CAPS_ALLOWLIST
+                    ):
+                        # Reconcile stale Salimt international.goals with verified martj42 totals
+                        intl_goals = sub_sum
+                    else:
+                        # Homonym collision or impossible goal count: reject ambiguous attribution
+                        wc_goals = 0
+                        euro_goals = 0
+                        copa_goals = 0
+                        qual_goals = 0
+                        friendly_goals = 0
+                        penalties_scored = 0
+
+                penalties_scored = min(penalties_scored, intl_goals)
+
+        # 4. Overall Unified Totals & Club-Aligned Efficiency (computed after reconciliation)
         tot_apps = club_data["appearances"] + intl_caps
         tot_goals = club_data["goals"] + intl_goals
         tot_assists = club_data["assists"]
@@ -499,15 +790,24 @@ class PlayerStatsAggregator:
         club_ga = club_data["goals"] + club_data["assists"]
         verified_club_minutes = club_data.get("minutes_played")
         dc_window = club_data.get("dc_window")
+        perf_window = club_data.get("perf_window")
 
-        if verified_club_minutes is not None and verified_club_minutes > 0:
-            mins_per_ga = round(verified_club_minutes / club_ga, 1) if club_ga > 0 else None
+        if club_ga <= 0:
+            mins_per_ga = None
+        elif verified_club_minutes is not None and verified_club_minutes > 0:
+            mins_per_ga = round(verified_club_minutes / club_ga, 1)
         elif (
             dc_window
             and dc_window["minutes_played"] >= MIN_PARTIAL_WINDOW_MINUTES
             and dc_window["ga"] > 0
         ):
             mins_per_ga = round(dc_window["minutes_played"] / dc_window["ga"], 1)
+        elif (
+            perf_window
+            and perf_window["minutes_played"] >= MIN_PARTIAL_WINDOW_MINUTES
+            and perf_window["ga"] > 0
+        ):
+            mins_per_ga = round(perf_window["minutes_played"] / perf_window["ga"], 1)
         else:
             mins_per_ga = None
 
@@ -758,11 +1058,38 @@ class PlayerStatsAggregator:
             | (self._players_df["international_goals"] >= 5)
         ]["player_id"].unique()
 
+        paths = self._resolve_paths()
+        known_player_ids: Optional[set[int]] = None
+        all_players_path = paths.get("all_players_json")
+        if all_players_path and os.path.exists(all_players_path):
+            try:
+                with open(all_players_path, "r", encoding="utf-8") as f:
+                    all_players_data = json.load(f)
+                if isinstance(all_players_data, list):
+                    known_player_ids = {
+                        int(p["player_id"])
+                        for p in all_players_data
+                        if isinstance(p, dict)
+                        and (
+                            isinstance(p.get("player_id"), int)
+                            or (isinstance(p.get("player_id"), str) and p["player_id"].isdigit())
+                        )
+                    }
+            except Exception:
+                known_player_ids = None
+
         cached_profiles = {}
         for p_id in eligible_ids:
-            prof = self.get_player_career_stats(int(p_id))
-            if prof and prof["overall"]["total_appearances"] >= min_appearances:
-                cached_profiles[int(p_id)] = prof
+            pid_int = int(p_id)
+            if known_player_ids is not None and pid_int not in known_player_ids:
+                continue
+            prof = self.get_player_career_stats(pid_int)
+            if (
+                prof
+                and prof["club"]["appearances"] > 0
+                and prof["overall"]["total_appearances"] >= min_appearances
+            ):
+                cached_profiles[pid_int] = prof
 
         # Preserve verified curated legend overrides (e.g., Thierry Henry player_id=3207)
         for override_id, override_profile in CURATED_LEGEND_OVERRIDES.items():
