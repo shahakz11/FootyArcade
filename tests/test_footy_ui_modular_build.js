@@ -33,6 +33,7 @@ const EXPECTED_JS_MODULES = [
   'daily-progress.js',
   'stats.js',
   'settings.js',
+  'challenge.js',
   'share.js',
   'var.js',
   'modal.js',
@@ -57,6 +58,7 @@ const EXPECTED_CSS_PARTIALS = [
   'daily-progress.css',
   'onboarding.css',
   'settings.css',
+  'challenge.css',
 ];
 
 function loadFootyUiInSandbox(relPath) {

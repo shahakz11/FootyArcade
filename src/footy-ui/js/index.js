@@ -82,6 +82,20 @@ import {
   closeSettingsModal,
 } from './settings.js';
 import {
+  CHALLENGE_SCHEMA_VERSION,
+  CHALLENGE_NAME_STORAGE_KEY,
+  sanitizeChallengeName,
+  getChallengeName,
+  setChallengeName,
+  encodeChallengePayload,
+  decodeChallengePayload,
+  compareChallengeResults,
+  getActiveChallenge,
+  dismissChallengeBanner,
+  renderChallengeBanner,
+  initChallenge,
+} from './challenge.js';
+import {
   share,
   shareWhatsApp,
   buildShareText,
@@ -181,6 +195,18 @@ function initFootyUIRuntime(global) {
     initDisplaySettings,
     openSettingsModal,
     closeSettingsModal,
+    CHALLENGE_SCHEMA_VERSION,
+    CHALLENGE_NAME_STORAGE_KEY,
+    sanitizeChallengeName,
+    getChallengeName,
+    setChallengeName,
+    encodeChallengePayload,
+    decodeChallengePayload,
+    compareChallengeResults,
+    getActiveChallenge,
+    dismissChallengeBanner,
+    renderChallengeBanner,
+    initChallenge,
     initGameSuggestions,
     GAMES_REGISTRY,
     FootyDailyProgress,
@@ -205,6 +231,7 @@ function initFootyUIRuntime(global) {
     initHowToPlay();
     initStatsModal();
     initDisplaySettings();
+    initChallenge();
     autoInitSuggestions();
     trackEvent('page_view');
   };

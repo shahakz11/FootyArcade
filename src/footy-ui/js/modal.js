@@ -1,10 +1,17 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
-import { $id, $el, isSpanishLocale, _tKey, fetchGiphyGif } from './core.js';
+import { $id, $el, isSpanishLocale, _tKey, fetchGiphyGif, escapeStatsHtml } from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
+import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
+import {
+  getActiveChallenge,
+  compareChallengeResults,
+  getChallengeName,
+  setChallengeName,
+} from './challenge.js';
 import { share, shareWhatsApp, buildEmojiGrid, remapEmojiGrid } from './share.js';
 
 // ────────────────────────────────────────────────────────
@@ -26,6 +33,7 @@ import { share, shareWhatsApp, buildEmojiGrid, remapEmojiGrid } from './share.js
 export function FootyModal(cfg) {
   const modal = $id(cfg.modalId || 'result-modal');
   let hasTrackedGameEnd = false;
+  let hasTrackedChallengeEnd = false;
   let stopDailyCountdown = null;
 
   function clearDailyCountdown() {
@@ -157,6 +165,7 @@ export function FootyModal(cfg) {
 
   this.resetTracking = () => {
     hasTrackedGameEnd = false;
+    hasTrackedChallengeEnd = false;
   };
 
   this.hide = () => {
@@ -531,7 +540,162 @@ export function FootyModal(cfg) {
           modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
         }
       }
+
+      // Optional Display Name input stored in localStorage for outgoing challenge links
+      if (modalCard && typeof document.createElement === 'function') {
+        let nameWrap = $id('fa-challenge-name-wrap');
+        if (!nameWrap) {
+          nameWrap = $el('div');
+          nameWrap.id = 'fa-challenge-name-wrap';
+          nameWrap.className = 'fa-challenge-name-wrap';
+        }
+        const nameLabel = _tKey(
+          'challenge_name_label',
+          isEs ? 'Tu nombre' : 'Your name',
+          {},
+          langCode
+        );
+        const namePlaceholder = _tKey(
+          'challenge_name_placeholder',
+          isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)',
+          {},
+          langCode
+        );
+        nameWrap.innerHTML =
+          `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
+          `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
+        if (modalCard.insertBefore && shareActionRow.parentElement === modalCard) {
+          modalCard.insertBefore(nameWrap, shareActionRow);
+        } else if (!nameWrap.parentElement) {
+          modalCard.appendChild?.(nameWrap);
+        }
+        const nameInput =
+          $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
+        if (nameInput) {
+          nameInput.value = getChallengeName();
+          const syncName = () => {
+            setChallengeName(nameInput.value);
+          };
+          nameInput.oninput = syncName;
+          nameInput.onchange = syncName;
+          nameInput.addEventListener?.('input', syncName);
+        }
+      }
     }
+
+    // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
+    try {
+      const meta = getActiveGameMetadata();
+      const activeGameId = opts.gameId || meta.gameId || '';
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
+      const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
+      const comparison =
+        activeChallenge && opts.score !== undefined
+          ? compareChallengeResults(
+              { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+              activeChallenge
+            )
+          : null;
+
+      let h2hEl = $id('fa-modal-h2h');
+      if (comparison && modal && modalCard && typeof document.createElement === 'function') {
+        const isEs = isSpanishLocale();
+        const lang = isEs ? 'es' : 'en';
+        const safeFriendName = comparison.challengerName
+          ? escapeStatsHtml(comparison.challengerName)
+          : '';
+        const friendLabel =
+          safeFriendName || _tKey('challenge_friend', isEs ? 'Amigo' : 'Friend', {}, lang);
+        const youLabel = _tKey('challenge_you', isEs ? 'Tú' : 'You', {}, lang);
+        let verdictText;
+        if (comparison.verdict === 'win') {
+          verdictText = safeFriendName
+            ? _tKey(
+                'challenge_h2h_win_named',
+                isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`,
+                { name: safeFriendName },
+                lang
+              )
+            : _tKey(
+                'challenge_h2h_win',
+                isEs ? '¡Ganaste el reto!' : 'You won the challenge!',
+                {},
+                lang
+              );
+        } else if (comparison.verdict === 'tie') {
+          verdictText = _tKey('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!", {}, lang);
+        } else {
+          verdictText = safeFriendName
+            ? _tKey(
+                'challenge_h2h_loss_named',
+                isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`,
+                { name: safeFriendName },
+                lang
+              )
+            : _tKey('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!', {}, lang);
+        }
+        const challengeBackLabel = _tKey(
+          'challenge_back_btn',
+          isEs ? 'Retar de Vuelta' : 'Challenge Back',
+          {},
+          lang
+        );
+
+        if (!h2hEl) {
+          h2hEl = $el('div');
+          h2hEl.id = 'fa-modal-h2h';
+          h2hEl.setAttribute?.('role', 'region');
+          if (modalCard.insertBefore) {
+            if (emojiPreviewEl?.parentElement === modalCard) {
+              modalCard.insertBefore(h2hEl, emojiPreviewEl);
+            } else if (shareActionRow?.parentElement === modalCard) {
+              modalCard.insertBefore(h2hEl, shareActionRow);
+            } else {
+              modalCard.appendChild?.(h2hEl);
+            }
+          }
+        }
+        h2hEl.className = `is-${comparison.verdict}`;
+        h2hEl.setAttribute?.('data-verdict', comparison.verdict);
+        h2hEl.setAttribute?.('aria-label', verdictText);
+        h2hEl.innerHTML =
+          `<div class="fa-h2h-verdict">${verdictText}</div>` +
+          `<div class="fa-h2h-grid">` +
+          `<div class="fa-h2h-col"><div class="fa-h2h-label">${escapeStatsHtml(youLabel)}</div><div class="fa-h2h-score">${comparison.playerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.playerLives}</div></div>` +
+          `<div class="fa-h2h-vs">VS</div>` +
+          `<div class="fa-h2h-col"><div class="fa-h2h-label">${friendLabel}</div><div class="fa-h2h-score">${comparison.challengerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.challengerLives}</div></div>` +
+          `</div>` +
+          `<button id="fa-challenge-back-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+
+        const challengeBackBtn =
+          $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
+        if (challengeBackBtn) {
+          challengeBackBtn.onclick = (e) => {
+            e?.preventDefault?.();
+            share(Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' }));
+          };
+        }
+
+        if (!isRestore && !hasTrackedChallengeEnd) {
+          hasTrackedChallengeEnd = true;
+          if (FootyConsent.getConsent() === 'granted') {
+            trackEvent('challenge_completed', {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              lives: opts.lives,
+              won: opts.won,
+              outcome,
+              challenge_result: comparison.verdict,
+            });
+          }
+        }
+      } else if (h2hEl) {
+        h2hEl.classList?.add('hidden');
+      }
+    } catch (_) {}
 
     if (waBtn) {
       waBtn.onclick = (e) => {

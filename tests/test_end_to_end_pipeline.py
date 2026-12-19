@@ -443,13 +443,14 @@ class TestCLIExecutionAndOptions(unittest.TestCase):
 
     def test_build_remotion_command_flags(self):
         """Tests that build_remotion_command accurately assembles hardware acceleration and overwrite flags."""
+        expected_gl = f"--gl={get_default_gl_renderer()}"
         cmd_accel = build_remotion_command(
             output_path="out.mp4",
             payload_path="props.json",
             hardware_accel=True,
             overwrite=True,
         )
-        self.assertIn(f"--gl={get_default_gl_renderer()}", cmd_accel)
+        self.assertIn(expected_gl, cmd_accel)
         self.assertIn("--codec=h264", cmd_accel)
         self.assertIn("--overwrite", cmd_accel)
 

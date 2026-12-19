@@ -325,7 +325,7 @@ it('2. Stable sort preserves relative order for tied statuses', () => {
 
 // Test 3: In-game suggestions ordering and badges
 it('3. initGameSuggestions sorts remaining games by priority status and renders badges (with new game boosted first)', () => {
-  withMockUtcDate('2026-12-17T12:00:00Z', () => {
+  withMockUtcDate('2026-12-19T12:00:00Z', () => {
     global.localStorage.clear();
     for (let k in mockElements) delete mockElements[k];
 
@@ -333,8 +333,8 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
     setupMockGameState('top_scorers', 'won');
     setupMockGameState('club_connect', 'in_progress');
     setupMockGameState('passport_fc', 'partial');
-    // player_chain, played_with, this_and_that, anyone_but, linem_up, teammates are unplayed;
-    // linem_up and teammates are NEW (puzzle <= 30) on 2026-12-17.
+    // player_chain, played_with, this_and_that, anyone_but, linem_up, teammates, more_or_less are unplayed;
+    // more_or_less (#1), teammates (#4), and linem_up (#27) are NEW (puzzle <= 30) on 2026-12-19.
 
     const container = getMockElement('fa-game-suggestions');
     FootyUI.initGameSuggestions({
@@ -347,8 +347,8 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
 
     const cardGameIds = cards.map((c) => c.getAttribute('data-game-id'));
     assert.deepStrictEqual(cardGameIds, [
-      'teammates', // unplayed + NEW (newest)
-      'more_or_less', // unplayed + NEW
+      'more_or_less', // unplayed + NEW (newest)
+      'teammates', // unplayed + NEW
       'linem_up', // unplayed + NEW
       'player_chain', // unplayed
       'played_with', // unplayed
@@ -534,7 +534,7 @@ it('6. New games tag appears until puzzle #30 per game', () => {
 
 // Test 7: Completed new games sort below unplayed and in-progress older games in initGameSuggestions
 it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed and in-progress older games', () => {
-  withMockUtcDate('2026-12-17T12:00:00Z', () => {
+  withMockUtcDate('2026-12-19T12:00:00Z', () => {
     const completedCases = [
       { status: 'won', badgeClass: 'fa-suggestion-badge-solved' },
       { status: 'partial', badgeClass: 'fa-suggestion-badge-partial' },
@@ -569,17 +569,24 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
           'this_and_that', // unplayed
           'anyone_but', // unplayed
           'club_connect', // in_progress
-          'teammates', // completed + NEW (lower puzzleNum)
-          'more_or_less', // completed + NEW
+          'more_or_less', // completed + NEW (lower puzzleNum)
+          'teammates', // completed + NEW
           'linem_up', // completed + NEW
         ],
         `Unexpected suggestion order when new games are ${status}`
       );
 
-      const teammatesCard = cards[8];
-      const linemUpCard = cards[9];
+      const moreOrLessCard = cards[8];
+      const teammatesCard = cards[9];
+      const linemUpCard = cards[10];
+      assert.strictEqual(moreOrLessCard.getAttribute('data-status'), status);
       assert.strictEqual(teammatesCard.getAttribute('data-status'), status);
       assert.strictEqual(linemUpCard.getAttribute('data-status'), status);
+      assert(
+        moreOrLessCard.innerHTML.includes('fa-suggestion-badge-new') &&
+          moreOrLessCard.innerHTML.includes(badgeClass),
+        `more_or_less (${status}) must retain both NEW and status badges`
+      );
       assert(
         teammatesCard.innerHTML.includes('fa-suggestion-badge-new') &&
           teammatesCard.innerHTML.includes(badgeClass),
@@ -631,7 +638,7 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
   const vm = require('vm');
   const lobbyCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
-  withMockUtcDate('2026-12-17T12:00:00Z', () => {
+  withMockUtcDate('2026-12-19T12:00:00Z', () => {
     const runLobby = (lang) => {
       const grid = createMockElement('games-grid');
       const strip = createMockElement('fa-daily-progress-strip');
@@ -674,12 +681,12 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
       return grid.children;
     };
 
-    // Unplayed state: teammates, more_or_less, and linem_up remain at positions 0, 1, 2
+    // Unplayed state: more_or_less, teammates, and linem_up remain at positions 0, 1, 2
     global.localStorage.clear();
     const unplayedCards = runLobby('en');
     const unplayedIds = unplayedCards.map((c) => c.getAttribute('data-game-id'));
-    assert.strictEqual(unplayedIds[0], 'teammates');
-    assert.strictEqual(unplayedIds[1], 'more_or_less');
+    assert.strictEqual(unplayedIds[0], 'more_or_less');
+    assert.strictEqual(unplayedIds[1], 'teammates');
     assert.strictEqual(unplayedIds[2], 'linem_up');
 
     // Completed states: won, partial, loss

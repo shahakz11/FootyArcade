@@ -1,0 +1,708 @@
+'use strict';
+
+/**
+ * Zero-dependency unit tests for stateless URL challenge links:
+ * - Compact payload encoding/decoding (ASCII + UTF-8 Spanish names + anonymous)
+ * - Validation & rejection of non-numeric, negative, out-of-range, truncated, tampered payloads
+ * - XSS sanitization & safe DOM rendering (no reflected script/HTML execution)
+ * - Head-to-head tie-breaking (score first, remaining lives second)
+ * - Tab-scoped sessionStorage persistence keyed by {gameId}_{puzzleNum}
+ * - Arrival banner (#fa-challenge-banner) rendering and dismissal in EN & ES
+ * - FootyModal H2H comparison card (#fa-modal-h2h), display-name input, and Challenge Back
+ * - Consent-gated, non-PII analytics (challenge_link_opened & challenge_completed)
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const FOOTY_I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+
+function createMockElement(id = '', tagName = 'div') {
+  const classes = new Set();
+  const attrs = new Map();
+  const children = [];
+  const listeners = {};
+  let text = '';
+  let html = '';
+
+  const el = {
+    id,
+    tagName: tagName.toUpperCase(),
+    nodeType: 1,
+    style: {},
+    value: '',
+    onclick: null,
+    oninput: null,
+    onchange: null,
+    parentNode: null,
+    get parentElement() {
+      return el.parentNode;
+    },
+    children,
+    get firstChild() {
+      return children[0] || null;
+    },
+    get firstElementChild() {
+      return children[0] || null;
+    },
+    get nextSibling() {
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx >= 0 && idx + 1 < el.parentNode.children.length
+        ? el.parentNode.children[idx + 1]
+        : null;
+    },
+    classList: {
+      add: (...cls) => cls.forEach((c) => classes.add(c)),
+      remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+      contains: (c) => classes.has(c),
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
+    set className(str) {
+      classes.clear();
+      String(str || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
+    },
+    get textContent() {
+      return text;
+    },
+    set textContent(v) {
+      text = String(v);
+    },
+    get innerHTML() {
+      return html;
+    },
+    set innerHTML(v) {
+      html = String(v);
+      children.length = 0;
+      const tagRe = /<(form|select|textarea|h[1-6]|p|button|input|label|span|div|a)\b([^>]*)>/gi;
+      let m;
+      while ((m = tagRe.exec(html)) !== null) {
+        const child = createMockElement('', m[1]);
+        const attrRe = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
+        let am;
+        while ((am = attrRe.exec(m[2])) !== null) {
+          if (am[1] === 'id') child.id = am[2];
+          else if (am[1] === 'class') child.className = am[2];
+          else child.setAttribute(am[1], am[2]);
+        }
+        child.parentNode = el;
+        children.push(child);
+      }
+    },
+    appendChild(child) {
+      child.parentNode = el;
+      children.push(child);
+      return child;
+    },
+    insertBefore(child, ref) {
+      child.parentNode = el;
+      const idx = ref ? children.indexOf(ref) : -1;
+      if (idx >= 0) children.splice(idx, 0, child);
+      else children.push(child);
+      return child;
+    },
+    remove() {
+      if (el.parentNode) {
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+        el.parentNode = null;
+      }
+    },
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    setAttribute: (k, v) => {
+      attrs.set(k, String(v));
+      if (k === 'id') el.id = String(v);
+    },
+    hasAttribute: (k) => attrs.has(k),
+    removeAttribute: (k) => attrs.delete(k),
+    addEventListener(ev, fn) {
+      if (!listeners[ev]) listeners[ev] = [];
+      listeners[ev].push(fn);
+    },
+    removeEventListener() {},
+    dispatchEvent(ev, evtObj = {}) {
+      const payload = Object.assign({ target: el, preventDefault: () => {} }, evtObj);
+      if (ev === 'input' && typeof el.oninput === 'function') el.oninput(payload);
+      if (ev === 'change' && typeof el.onchange === 'function') el.onchange(payload);
+      if (ev === 'click' && typeof el.onclick === 'function') el.onclick(payload);
+      (listeners[ev] || []).forEach((fn) => fn(payload));
+    },
+    querySelector(sel) {
+      if (!sel) return null;
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (
+            (sel.startsWith('#') && c.id === sel.slice(1)) ||
+            (sel.startsWith('.') && c.classList.contains(sel.slice(1))) ||
+            c.tagName.toLowerCase() === sel.toLowerCase()
+          ) {
+            return c;
+          }
+          const nested = walk(c);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    querySelectorAll: () => [],
+    focus() {},
+    select() {},
+  };
+  return el;
+}
+
+function createEnv({
+  url = 'https://playmaker.best/games/top_transfers_p97.html',
+  lang = 'en',
+  consent = null,
+  sessionStore = {},
+  localStore = {},
+  includeLivesBar = true,
+} = {}) {
+  const parsedUrl = new URL(url);
+  const fetchCalls = [];
+  const gtagCalls = [];
+  const clipboardWrites = [];
+  const openedUrls = [];
+
+  const localStorageStore = Object.assign({ footy_lang: lang }, localStore);
+  if (consent) localStorageStore.playmaker_cookie_consent = consent;
+  const sessionStorageStore = Object.assign({}, sessionStore);
+
+  const body = createMockElement('body', 'body');
+  const main = createMockElement('main-root', 'main');
+  const introSection = createMockElement('intro-sec', 'section');
+  main.appendChild(introSection);
+  const livesSection = createMockElement('lives-sec', 'section');
+  if (includeLivesBar) {
+    const livesBar = createMockElement('fa-lives-bar', 'div');
+    livesSection.appendChild(livesBar);
+  }
+  main.appendChild(livesSection);
+  body.appendChild(main);
+
+  // Modal DOM
+  const modal = createMockElement('result-modal', 'div');
+  modal.classList.add('hidden');
+  const modalCard = createMockElement('modal-card', 'div');
+  modalCard.classList.add('fa-modal-card');
+  const modalTitle = createMockElement('modal-title', 'h3');
+  const modalMsg = createMockElement('modal-message', 'p');
+  const modalIcon = createMockElement('modal-icon', 'span');
+  const modalScore = createMockElement('modal-score', 'span');
+  const modalStreak = createMockElement('modal-streak', 'span');
+  const shareRow = createMockElement('share-row', 'div');
+  const shareBtn = createMockElement('modal-share-btn', 'button');
+  const closeBtn2 = createMockElement('modal-close-btn2', 'button');
+  shareRow.appendChild(shareBtn);
+  shareRow.appendChild(closeBtn2);
+  modalCard.appendChild(modalIcon);
+  modalCard.appendChild(modalTitle);
+  modalCard.appendChild(modalMsg);
+  modalCard.appendChild(modalScore);
+  modalCard.appendChild(modalStreak);
+  modalCard.appendChild(shareRow);
+  modal.appendChild(modalCard);
+  body.appendChild(modal);
+
+  const findById = (root, targetId) => {
+    if (root.id === targetId) return root;
+    for (const c of root.children) {
+      const hit = findById(c, targetId);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const mockDoc = {
+    nodeType: 9,
+    readyState: 'complete',
+    referrer: '',
+    documentElement: { lang, style: { setProperty() {} } },
+    head: createMockElement('head', 'head'),
+    body,
+    createElement: (tag) => createMockElement('', tag),
+    getElementById: (id) => findById(body, id),
+    querySelector: (sel) => {
+      if (sel === 'main') return main;
+      if (sel && sel.startsWith('#')) return findById(body, sel.slice(1));
+      return body.querySelector(sel);
+    },
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+    execCommand: () => true,
+  };
+
+  let fakeNow = 2000000;
+  const FakeDate = class extends Date {
+    static now() {
+      return fakeNow;
+    }
+  };
+
+  const sandbox = {
+    console,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    Date: FakeDate,
+    Math,
+    JSON,
+    Promise,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    document: mockDoc,
+    location: {
+      href: url,
+      origin: parsedUrl.origin,
+      hostname: parsedUrl.hostname,
+      pathname: parsedUrl.pathname,
+      search: parsedUrl.search,
+      hash: parsedUrl.hash,
+    },
+    localStorage: {
+      getItem: (k) => (k in localStorageStore ? localStorageStore[k] : null),
+      setItem: (k, v) => {
+        localStorageStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete localStorageStore[k];
+      },
+    },
+    sessionStorage: {
+      getItem: (k) => (k in sessionStorageStore ? sessionStorageStore[k] : null),
+      setItem: (k, v) => {
+        sessionStorageStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete sessionStorageStore[k];
+      },
+    },
+    navigator: {
+      language: lang === 'es' ? 'es-ES' : 'en-US',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+      clipboard: {
+        writeText: (txt) => {
+          clipboardWrites.push(txt);
+          return Promise.resolve();
+        },
+      },
+    },
+    fetch: (u, init) => {
+      fetchCalls.push({ url: u, init });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    open: (u) => openedUrls.push(u),
+    gtag: (...args) => gtagCalls.push(args),
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+    crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'games/footy-i18n.js' });
+  vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'games/footy-ui.js' });
+
+  return {
+    sandbox,
+    FootyUI: sandbox.window.FootyUI,
+    doc: mockDoc,
+    fetchCalls,
+    gtagCalls,
+    clipboardWrites,
+    openedUrls,
+    localStorageStore,
+    sessionStorageStore,
+    advanceTime: (ms) => {
+      fakeNow += ms;
+    },
+  };
+}
+
+// 1. Payload encode/decode round-trip (ASCII, UTF-8 accents, anonymous, trimming)
+{
+  const { FootyUI } = createEnv();
+
+  const encodedNamed = FootyUI.encodeChallengePayload({
+    score: 8,
+    maxScore: 10,
+    lives: 3,
+    outcome: 'partial',
+    name: '  José María Pérez Rodríguez  ',
+  });
+  assert.ok(
+    encodedNamed && /^[A-Za-z0-9_-]+$/.test(encodedNamed),
+    'Encoded payload must be base64url'
+  );
+  const decodedNamed = FootyUI.decodeChallengePayload(encodedNamed);
+  assert.deepStrictEqual(Object.assign({}, decodedNamed), {
+    version: 1,
+    score: 8,
+    maxScore: 10,
+    lives: 3,
+    outcome: 'partial',
+    name: 'José María Pérez',
+  });
+  assert.ok(decodedNamed.name.length <= 16, 'Display name must be trimmed to <= 16 chars');
+
+  const encodedAnon = FootyUI.encodeChallengePayload({
+    score: 10,
+    maxScore: 10,
+    lives: 5,
+    won: true,
+  });
+  const decodedAnon = FootyUI.decodeChallengePayload(encodedAnon);
+  assert.deepStrictEqual(Object.assign({}, decodedAnon), {
+    version: 1,
+    score: 10,
+    maxScore: 10,
+    lives: 5,
+    outcome: 'win',
+    name: '',
+  });
+  console.log('✓ 1. Payload encode/decode round-trips (ASCII, UTF-8, anonymous, 16-char cap)');
+}
+
+// 2. Validation rejects malformed, negative, non-numeric, out-of-range, truncated, tampered payloads
+{
+  const { FootyUI } = createEnv();
+  assert.strictEqual(FootyUI.encodeChallengePayload({ score: -1, maxScore: 10, lives: 3 }), '');
+  assert.strictEqual(FootyUI.encodeChallengePayload({ score: 11, maxScore: 10, lives: 3 }), '');
+  assert.strictEqual(FootyUI.encodeChallengePayload({ score: 'abc', maxScore: 10, lives: 3 }), '');
+  assert.strictEqual(FootyUI.encodeChallengePayload({ score: 5, maxScore: 0, lives: 3 }), '');
+  assert.strictEqual(FootyUI.encodeChallengePayload({ score: 5, maxScore: 10, lives: -2 }), '');
+
+  const badInputs = [
+    '',
+    null,
+    undefined,
+    '!!!not-base64!!!',
+    'eyJ2IjoxLCJzIjo1', // truncated JSON
+    Buffer.from(JSON.stringify({ v: 2, s: 5, m: 10, l: 3, o: 'w' })).toString('base64url'), // bad version
+    Buffer.from(JSON.stringify({ v: 1, s: -1, m: 10, l: 3, o: 'w' })).toString('base64url'), // negative score
+    Buffer.from(JSON.stringify({ v: 1, s: 12, m: 10, l: 3, o: 'w' })).toString('base64url'), // score > maxScore
+    Buffer.from(JSON.stringify({ v: 1, s: '9', m: 10, l: 3, o: 'w' })).toString('base64url'), // non-numeric score
+    Buffer.from(JSON.stringify({ v: 1, s: 5, m: 10, l: 99, o: 'w' })).toString('base64url'), // lives out of bounds
+    Buffer.from(JSON.stringify({ v: 1, s: 5, m: 10, l: 3, o: 'hack' })).toString('base64url'), // invalid outcome
+    'A'.repeat(250), // oversized
+  ];
+  for (const bad of badInputs) {
+    assert.strictEqual(
+      FootyUI.decodeChallengePayload(bad),
+      null,
+      `Expected null for invalid payload: ${String(bad).slice(0, 40)}`
+    );
+  }
+  console.log('✓ 2. Validation rejects invalid, negative, out-of-range, and tampered payloads');
+}
+
+// 3. Tie-breaking logic: score first, remaining lives second
+{
+  const { FootyUI } = createEnv();
+  const base = { version: 1, score: 8, maxScore: 10, lives: 3, outcome: 'partial', name: 'Alex' };
+
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 9, maxScore: 10, lives: 0 }, base).verdict,
+    'win',
+    'Higher score must win even with fewer lives'
+  );
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 7, maxScore: 10, lives: 5 }, base).verdict,
+    'loss',
+    'Lower score must lose even with more lives'
+  );
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 8, maxScore: 10, lives: 4 }, base).verdict,
+    'win',
+    'Equal score with more remaining lives must win'
+  );
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 8, maxScore: 10, lives: 2 }, base).verdict,
+    'loss',
+    'Equal score with fewer remaining lives must lose'
+  );
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 8, maxScore: 10, lives: 3 }, base).verdict,
+    'tie',
+    'Equal score and equal remaining lives must tie'
+  );
+  assert.strictEqual(
+    FootyUI.compareChallengeResults({ score: 8, maxScore: 5, lives: 3 }, base),
+    null,
+    'Mismatched maxScore bounds must return null'
+  );
+  console.log(
+    '✓ 3. Tie-breaking compares score first, remaining lives second, rejects bound mismatch'
+  );
+}
+
+// 4. XSS sanitization & safe arrival banner rendering + dismissal + sessionStorage scoping
+{
+  const xssRaw = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      s: 7,
+      m: 10,
+      l: 2,
+      o: 'p',
+      n: '<script>alert(1)</script><b>Sam</b>',
+    })
+  ).toString('base64url');
+
+  const env = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html?c=${xssRaw}`,
+    lang: 'en',
+    consent: 'granted',
+  });
+
+  const banner = env.doc.getElementById('fa-challenge-banner');
+  assert.ok(banner, 'Arrival banner must render for valid ?c= link');
+  assert.ok(!banner.innerHTML.includes('<script'), 'Banner HTML must never contain <script');
+  assert.ok(!banner.innerHTML.includes('alert(1)'), 'Banner HTML must strip script body');
+  assert.ok(banner.innerHTML.includes('Sam'), 'Sanitized challenger name must render');
+  assert.ok(banner.innerHTML.includes('7/10'), 'Challenger score must render');
+  assert.ok(banner.innerHTML.includes('2 ❤️'), 'Challenger lives must render');
+
+  // Verify consent-gated challenge_link_opened event contains no display name
+  const openEvents = env.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_opened');
+  assert.strictEqual(
+    openEvents.length,
+    1,
+    'challenge_link_opened must fire once when consent granted'
+  );
+  assert.ok(
+    !JSON.stringify(openEvents[0]).includes('Sam'),
+    'Analytics payload must never contain display name'
+  );
+
+  // Reload without ?c= on same puzzle preserves active challenge from sessionStorage
+  const reloadSame = createEnv({
+    url: 'https://playmaker.best/games/top_transfers_p97.html',
+    lang: 'en',
+    consent: 'granted',
+    sessionStore: env.sessionStorageStore,
+  });
+  assert.ok(
+    reloadSame.doc.getElementById('fa-challenge-banner'),
+    'Reload on same puzzle preserves banner'
+  );
+  const reloadOpenEvents = reloadSame.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_opened');
+  assert.strictEqual(
+    reloadOpenEvents.length,
+    0,
+    'Reload must not double-fire challenge_link_opened'
+  );
+
+  // Navigating to a different puzzle does NOT leak the challenge
+  const otherPuzzle = createEnv({
+    url: 'https://playmaker.best/games/top_transfers_p98.html',
+    lang: 'en',
+    sessionStore: env.sessionStorageStore,
+  });
+  assert.strictEqual(
+    otherPuzzle.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Challenge must not leak to a different puzzle number'
+  );
+
+  // Dismissing banner hides/removes it and persists dismissal
+  const dismissBtn = env.doc.getElementById('fa-challenge-dismiss-btn');
+  assert.ok(dismissBtn, 'Dismiss button must exist');
+  dismissBtn.onclick();
+  assert.strictEqual(
+    env.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Banner must be removed on dismiss'
+  );
+
+  const reloadDismissed = createEnv({
+    url: 'https://playmaker.best/games/top_transfers_p97.html',
+    lang: 'en',
+    sessionStore: env.sessionStorageStore,
+  });
+  assert.strictEqual(
+    reloadDismissed.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Dismissed banner must stay hidden after reload'
+  );
+  console.log(
+    '✓ 4. XSS sanitization, arrival banner, dismissal, and sessionStorage scoping verified'
+  );
+}
+
+// 5. Malformed ?c= renders no banner and fires no analytics
+{
+  const envBad = createEnv({
+    url: 'https://playmaker.best/games/top_transfers_p97.html?c=%3Cscript%3Ealert(1)%3C/script%3E',
+    lang: 'en',
+    consent: 'granted',
+  });
+  assert.strictEqual(
+    envBad.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Tampered ?c= must not render banner'
+  );
+  assert.strictEqual(
+    envBad.FootyUI.getActiveChallenge(),
+    null,
+    'Tampered ?c= must leave activeChallenge null'
+  );
+  const openEvents = envBad.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_opened');
+  assert.strictEqual(openEvents.length, 0, 'Tampered ?c= must not track challenge_link_opened');
+  console.log('✓ 5. Malformed/XSS ?c= falls back silently to solo mode');
+}
+
+// 6. FootyModal H2H verdict card, Challenge Back, display name persistence, and consent gating (EN & ES)
+{
+  const seed = createEnv();
+  const cParam = seed.FootyUI.encodeChallengePayload({
+    score: 8,
+    maxScore: 10,
+    lives: 3,
+    outcome: 'partial',
+    name: 'Lucía',
+  });
+
+  // Spanish locale, consent granted, player wins 9/10 vs 8/10
+  const envEs = createEnv({
+    url: `https://playmaker.best/es/games/top_transfers_p97.html?c=${cParam}`,
+    lang: 'es',
+    consent: 'granted',
+  });
+
+  const bannerEs = envEs.doc.getElementById('fa-challenge-banner');
+  assert.ok(
+    bannerEs && bannerEs.innerHTML.includes('Lucía te retó'),
+    'Spanish arrival banner must render'
+  );
+
+  const modalCtrl = new envEs.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalCtrl.show({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: true,
+    outcome: 'win',
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    streak: 3,
+    url: 'https://playmaker.best/es/games/top_transfers_p97.html',
+  });
+
+  const h2h = envEs.doc.getElementById('fa-modal-h2h');
+  assert.ok(h2h, 'H2H comparison card must render in FootyModal');
+  assert.strictEqual(h2h.getAttribute('data-verdict'), 'win', 'Verdict must be win');
+  assert.ok(h2h.innerHTML.includes('¡SUPERASTE A Lucía!'), 'Spanish named win verdict must render');
+  assert.ok(h2h.innerHTML.includes('Retar de Vuelta'), 'Spanish Challenge Back label must render');
+
+  // Verify challenge_completed analytics event (consent granted, no PII)
+  const completedEvents = envEs.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_completed');
+  assert.strictEqual(completedEvents.length, 1, 'challenge_completed must fire once');
+  assert.strictEqual(completedEvents[0].challenge_result, 'win');
+  assert.ok(
+    !JSON.stringify(completedEvents[0]).includes('Lucía'),
+    'challenge_completed must never log display name'
+  );
+
+  // Enter player display name and click Challenge Back -> encodes player's score & name into ?c=
+  const nameInput = envEs.doc.getElementById('fa-challenge-name-input');
+  assert.ok(nameInput, 'Optional display-name input must render in FootyModal');
+  nameInput.value = 'Diego';
+  nameInput.dispatchEvent('input');
+  assert.strictEqual(
+    envEs.localStorageStore.fa_challenge_name,
+    'Diego',
+    'Name must persist in localStorage'
+  );
+
+  const challengeBackBtn = envEs.doc.getElementById('fa-challenge-back-btn');
+  assert.ok(challengeBackBtn, 'Challenge Back button must exist');
+  challengeBackBtn.onclick();
+  assert.strictEqual(envEs.clipboardWrites.length, 1, 'Challenge Back must trigger share');
+  const urlMatch = envEs.clipboardWrites[0].match(/https:\/\/\S+/);
+  assert.ok(urlMatch, 'Shared text must include canonical permalink');
+  const sharedParsed = new URL(urlMatch[0]);
+  assert.strictEqual(sharedParsed.pathname, '/es/games/top_transfers_p97.html');
+  assert.strictEqual(sharedParsed.searchParams.get('utm_source'), 'share');
+  const backDecoded = envEs.FootyUI.decodeChallengePayload(sharedParsed.searchParams.get('c'));
+  assert.deepStrictEqual(Object.assign({}, backDecoded), {
+    version: 1,
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    outcome: 'win',
+    name: 'Diego',
+  });
+
+  // Consent denied must fire 0 challenge analytics events
+  const envDenied = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html?c=${cParam}`,
+    lang: 'en',
+    consent: 'denied',
+  });
+  const modalDenied = new envDenied.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalDenied.show({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: false,
+    outcome: 'loss',
+    score: 5,
+    maxScore: 10,
+    lives: 0,
+    streak: 0,
+  });
+  const deniedAnalyticsCalls = envDenied.fetchCalls.filter(
+    (c) => c.init && c.init.method === 'POST'
+  );
+  assert.strictEqual(
+    deniedAnalyticsCalls.length,
+    0,
+    'Consent denied must send zero analytics events'
+  );
+  assert.strictEqual(
+    envDenied.doc.getElementById('fa-modal-h2h').getAttribute('data-verdict'),
+    'loss'
+  );
+
+  // Fallback banner injection works for games without #fa-lives-bar (e.g. more_or_less)
+  const envMol = createEnv({
+    url: `https://playmaker.best/games/more_or_less_p12.html?c=${cParam}`,
+    lang: 'en',
+    includeLivesBar: false,
+  });
+  assert.ok(
+    envMol.doc.getElementById('fa-challenge-banner'),
+    'Banner must inject cleanly even when #fa-lives-bar is absent'
+  );
+
+  console.log(
+    '✓ 6. FootyModal H2H card, Challenge Back, localStorage name, consent gate, and <main> fallback verified'
+  );
+}
+
+console.log('ALL CHALLENGE LINK TESTS PASSED!');

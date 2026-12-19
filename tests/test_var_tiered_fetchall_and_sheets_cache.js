@@ -696,17 +696,17 @@ function runTests() {
       'Warm Puzzle Overrides must perform 0 read RPCs before appendRow'
     );
 
-    // Duplicate accepted appeal (same player, different case, puzzleId=0 so ruling cache doesn't short-circuit):
+    // Duplicate accepted appeal (same player & puzzleId, different case and context so ruling cache doesn't short-circuit):
     // Hits override_keys_v1 -> 0 getDataRange reads AND 0 duplicate appendRow writes!
     const ovAppendsBeforeDup = ovSheet.stats.appendCalls;
     const ovScansBeforeDup = ovSheet.stats.getDataRangeCalls;
     const dupRes = invokeVarCheck(sandbox, {
       gameId: 'top_transfers',
       puzzleNum: 10,
-      puzzleId: 0,
+      puzzleId: 'tt-10',
       theme: 'Real Madrid',
       guess: 'gareth bale',
-      context: 'Cutoff fee is €30.0M',
+      context: 'Cutoff fee is €30.0M (appeal 2)',
       visitorId: 'v-warm-2',
     });
     assert.strictEqual(dupRes.accepted, true);
