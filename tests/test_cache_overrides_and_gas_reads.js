@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const crypto = require('crypto');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
@@ -206,6 +207,8 @@ function loadGasSandbox({
   cache = null,
   cacheService = null,
   urlFetchHandler = null,
+  urlFetchAllHandler = null,
+  utilities = null,
 } = {}) {
   const gasCode = fs.readFileSync(path.join(REPO_ROOT, sourceFile), 'utf8');
   const mockCache = cache || createMockCache();
@@ -257,36 +260,39 @@ function loadGasSandbox({
         },
       }),
     },
-    UrlFetchApp: {
-      fetch: (url, opts) => {
-        if (urlFetchHandler) return urlFetchHandler(url, opts);
-        return {
-          getResponseCode: () => 200,
-          getContentText: () =>
-            JSON.stringify({
-              candidates: [
-                {
-                  content: {
-                    parts: [
-                      {
-                        text: JSON.stringify({
-                          accepted: true,
-                          reason: 'Verified transfer record.',
-                          stat: '€100.0M Transfer',
-                          fee_amount: 100000000,
-                          year: '2019',
-                          from_club: 'Chelsea',
-                          to_club: 'Real Madrid',
-                        }),
-                      },
-                    ],
+    UrlFetchApp: Object.assign(
+      {
+        fetch: (url, opts) => {
+          if (urlFetchHandler) return urlFetchHandler(url, opts);
+          return {
+            getResponseCode: () => 200,
+            getContentText: () =>
+              JSON.stringify({
+                candidates: [
+                  {
+                    content: {
+                      parts: [
+                        {
+                          text: JSON.stringify({
+                            accepted: true,
+                            reason: 'Verified transfer record.',
+                            stat: '€100.0M Transfer',
+                            fee_amount: 100000000,
+                            year: '2019',
+                            from_club: 'Chelsea',
+                            to_club: 'Real Madrid',
+                          }),
+                        },
+                      ],
+                    },
                   },
-                },
-              ],
-            }),
-        };
+                ],
+              }),
+          };
+        },
       },
-    },
+      urlFetchAllHandler ? { fetchAll: urlFetchAllHandler } : {}
+    ),
     ContentService: {
       MimeType: { JSON: 'application/json' },
       createTextOutput: (text) => ({
@@ -303,6 +309,9 @@ function loadGasSandbox({
       createHtmlOutput: (html) => ({ html }),
     },
   };
+  if (utilities) {
+    sandbox.Utilities = utilities;
+  }
 
   vm.createContext(sandbox);
   vm.runInContext(gasCode, sandbox, { filename: sourceFile });
@@ -1381,6 +1390,235 @@ async function runTests() {
     assert.strictEqual(fbRes.status, 'success');
     console.log(
       '  ✓ CacheService errors degrade safely to direct spreadsheet access across doGet and doPost'
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 8b. GAS: VAR ruling cache key binds hashed theme and context (prevents cache poisoning)
+  // ------------------------------------------------------------------
+  {
+    let fetchAllCalls = 0;
+    const { sandbox, mockCache } = loadGasSandbox({
+      urlFetchAllHandler: (requests) => {
+        fetchAllCalls++;
+        return requests.map((req) => {
+          const payloadStr = String((req && req.payload) || '');
+          const isRealMadrid = payloadStr.includes('- Puzzle Theme / Target: Real Madrid');
+          const verdict = isRealMadrid
+            ? {
+                accepted: true,
+                reason: 'Verified transfer record for Real Madrid.',
+                stat: '€80.0M Transfer',
+                fee_amount: 80000000,
+                year: '2020',
+                from_club: 'Club X',
+                to_club: 'Real Madrid',
+              }
+            : {
+                accepted: false,
+                reason: 'No transfer found for Marker Club Alpha.',
+              };
+          return {
+            getResponseCode: () => 200,
+            getContentText: () =>
+              JSON.stringify({
+                candidates: [
+                  {
+                    content: {
+                      parts: [{ text: JSON.stringify(verdict) }],
+                    },
+                  },
+                ],
+              }),
+          };
+        });
+      },
+    });
+
+    // Verify pure-JS SHA-256 fallback matches Node crypto.createHash('sha256') across ASCII, UTF-8, and long strings
+    for (const sample of [
+      '',
+      'abc',
+      '["real madrid","cutoff fee: 50000000"]',
+      '["kylian mbappé ⚽","€180m transfer"]',
+      'x'.repeat(200),
+    ]) {
+      const expectedHex = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
+      assert.strictEqual(
+        sandbox.computeSha256Hex_(sample),
+        expectedHex,
+        `computeSha256Hex_ fallback must match SHA-256 for sample "${sample.slice(0, 32)}"`
+      );
+    }
+
+    // Verify Utilities.computeDigest path produces identical hex digest
+    let utilitiesDigestCalls = 0;
+    const gasWithUtilities = loadGasSandbox({
+      utilities: {
+        DigestAlgorithm: { SHA_256: 'SHA_256' },
+        Charset: { UTF_8: 'UTF_8' },
+        computeDigest: (_algo, str) => {
+          utilitiesDigestCalls++;
+          return Array.from(crypto.createHash('sha256').update(str, 'utf8').digest()).map((b) =>
+            b > 127 ? b - 256 : b
+          );
+        },
+      },
+    });
+    const utilDigest = gasWithUtilities.sandbox.computeSha256Hex_(
+      '["real madrid","cutoff fee: 50000000"]'
+    );
+    assert.strictEqual(
+      utilitiesDigestCalls,
+      1,
+      'Utilities.computeDigest should be used when present'
+    );
+    assert.strictEqual(
+      utilDigest,
+      sandbox.computeSha256Hex_('["real madrid","cutoff fee: 50000000"]'),
+      'Utilities.computeDigest path must match pure-JS fallback digest'
+    );
+
+    // Verify key versioning, length ceiling (<250 chars), boundary collision resistance, and missing theme/context handling
+    const keyEmptyA = sandbox.buildVarRulingCacheKey_('top_transfers', 12, 'Test Player');
+    const keyEmptyB = sandbox.buildVarRulingCacheKey_('top_transfers', 12, 'Test Player', '', null);
+    assert(
+      keyEmptyA && keyEmptyA.startsWith('var_ruling_v2_'),
+      'Key must use var_ruling_v2_ prefix'
+    );
+    assert.strictEqual(
+      keyEmptyA,
+      keyEmptyB,
+      'Missing/null/empty theme and context must normalize identically without throwing'
+    );
+    const keyBoundary1 = sandbox.buildVarRulingCacheKey_(
+      'top_transfers',
+      12,
+      'Test Player',
+      'a',
+      'bc'
+    );
+    const keyBoundary2 = sandbox.buildVarRulingCacheKey_(
+      'top_transfers',
+      12,
+      'Test Player',
+      'ab',
+      'c'
+    );
+    assert.notStrictEqual(
+      keyBoundary1,
+      keyBoundary2,
+      'Different (theme, context) splits must not collide'
+    );
+    const keyMaxLen = sandbox.buildVarRulingCacheKey_(
+      'a'.repeat(80),
+      'p'.repeat(80),
+      'g'.repeat(200),
+      't'.repeat(300),
+      'c'.repeat(800)
+    );
+    assert(
+      keyMaxLen && keyMaxLen.length < 250,
+      `Cache key length (${keyMaxLen ? keyMaxLen.length : 0}) must stay under 250 chars`
+    );
+
+    const invokeDoPost = (payload) =>
+      JSON.parse(
+        sandbox
+          .doPost({
+            postData: { contents: JSON.stringify(payload) },
+          })
+          .getContent()
+      );
+
+    // Request 1: attacker sends forged theme & context for (top_transfers, 12, Test Player)
+    const poisonPayload = {
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 12,
+      puzzleId: 12,
+      guess: 'Test Player',
+      theme: 'Marker Club Alpha',
+      context: 'Cutoff fee: 999999999',
+      visitorId: 'visitor-alpha',
+      sessionId: 'session-alpha',
+    };
+    const resp1 = invokeDoPost(poisonPayload);
+    assert.strictEqual(resp1.status, 'success');
+    assert.strictEqual(resp1.accepted, false);
+    assert.strictEqual(fetchAllCalls, 1);
+
+    // Request 2: legitimate player with same (gameId, puzzleId, guess) but real theme & context
+    const legitPayload = {
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 12,
+      puzzleId: 12,
+      guess: 'Test Player',
+      theme: 'Real Madrid',
+      context: 'Cutoff fee: 50000000',
+      visitorId: 'visitor-beta',
+      sessionId: 'session-beta',
+    };
+    const resp2 = invokeDoPost(legitPayload);
+    assert.strictEqual(resp2.status, 'success');
+    assert.strictEqual(
+      resp2.accepted,
+      true,
+      'Legitimate request with different theme/context must not receive poisoned cached rejection'
+    );
+    assert(
+      resp2.reason.includes('Real Madrid'),
+      `Expected reason to include "Real Madrid", got "${resp2.reason}"`
+    );
+    assert.strictEqual(
+      fetchAllCalls,
+      2,
+      'Different theme/context must miss cache and invoke Gemini independently'
+    );
+
+    // Request 3: different context with same theme also misses cache
+    const diffContextPayload = {
+      ...legitPayload,
+      context: 'Cutoff fee: 90000000',
+      visitorId: 'visitor-gamma',
+      sessionId: 'session-gamma',
+    };
+    invokeDoPost(diffContextPayload);
+    assert.strictEqual(
+      fetchAllCalls,
+      3,
+      'Different context with same theme must produce a distinct cache key'
+    );
+
+    // Request 4: identical (gameId, puzzleId, guess, theme, context) with whitespace/case variation hits cache
+    const repeatLegitPayload = {
+      ...legitPayload,
+      theme: '  REAL   madrid ',
+      context: '  cutoff   FEE: 50000000 ',
+      visitorId: 'visitor-delta',
+      sessionId: 'session-delta',
+    };
+    const resp4 = invokeDoPost(repeatLegitPayload);
+    assert.strictEqual(resp4.status, 'success');
+    assert.strictEqual(resp4.accepted, true);
+    assert(resp4.reason.includes('Real Madrid'));
+    assert.strictEqual(
+      fetchAllCalls,
+      3,
+      'Identical normalized (gameId, puzzleId, guess, theme, context) must hit ScriptCache'
+    );
+
+    const varCacheKeys = Array.from(mockCache.store.keys()).filter((k) =>
+      k.startsWith('var_ruling_v2_')
+    );
+    assert.strictEqual(
+      varCacheKeys.length,
+      3,
+      'Three distinct (theme, context) appeals should occupy 3 distinct var_ruling_v2_ keys'
+    );
+    console.log(
+      '  ✓ GAS VAR ruling cache keys include hashed theme & context (prevents cross-prompt cache poisoning)'
     );
   }
 
