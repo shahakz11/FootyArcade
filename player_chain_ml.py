@@ -11,6 +11,8 @@ import os
 import math
 import pandas as pd
 
+from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+
 # Elite & Tier 1/2 club hubs that football trivia fans recognize
 TIER_1_CLUBS = {
     "Real Madrid",
@@ -80,42 +82,39 @@ def build_recognizability_index(p_clubs, p_meta):
     print("Building ML player recognizability index...")
 
     # 1. Load Transfermarkt valuation features if available
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
+    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores")
     val_map = {}
     caps_map = {}
-    if os.path.exists(dc_dir):
-        versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        if versions:
-            dc_path = os.path.join(dc_dir, versions[-1])
-            players_csv = os.path.join(dc_path, "players.csv")
-            if os.path.exists(players_csv):
-                df_p = pd.read_csv(
-                    players_csv,
-                    usecols=[
-                        "name",
-                        "market_value_in_eur",
-                        "highest_market_value_in_eur",
-                        "international_caps",
-                    ],
-                    low_memory=False,
+    if dc_path:
+        players_csv = os.path.join(dc_path, "players.csv")
+        if os.path.exists(players_csv):
+            df_p = pd.read_csv(
+                players_csv,
+                usecols=[
+                    "name",
+                    "market_value_in_eur",
+                    "highest_market_value_in_eur",
+                    "international_caps",
+                ],
+                low_memory=False,
+            )
+            for r in df_p.itertuples(index=False):
+                name = str(r.name).strip() if pd.notna(r.name) else ""
+                if not name:
+                    continue
+                mv = (
+                    float(r.highest_market_value_in_eur)
+                    if pd.notna(r.highest_market_value_in_eur)
+                    else 0.0
                 )
-                for r in df_p.itertuples(index=False):
-                    name = str(r.name).strip() if pd.notna(r.name) else ""
-                    if not name:
-                        continue
-                    mv = (
-                        float(r.highest_market_value_in_eur)
-                        if pd.notna(r.highest_market_value_in_eur)
-                        else 0.0
-                    )
-                    cmv = float(r.market_value_in_eur) if pd.notna(r.market_value_in_eur) else 0.0
-                    peak = max(mv, cmv)
-                    if peak > val_map.get(name, 0):
-                        val_map[name] = peak
+                cmv = float(r.market_value_in_eur) if pd.notna(r.market_value_in_eur) else 0.0
+                peak = max(mv, cmv)
+                if peak > val_map.get(name, 0):
+                    val_map[name] = peak
 
-                    caps = int(r.international_caps) if pd.notna(r.international_caps) else 0
-                    if caps > caps_map.get(name, 0):
-                        caps_map[name] = caps
+                caps = int(r.international_caps) if pd.notna(r.international_caps) else 0
+                if caps > caps_map.get(name, 0):
+                    caps_map[name] = caps
 
     # 2. Historical superstars / Ballon d'Or winners prior
     legend_boost = {

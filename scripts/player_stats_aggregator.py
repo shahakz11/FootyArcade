@@ -21,6 +21,11 @@ except ImportError:
     from alias_utils import normalize_search_text
 
 try:
+    from scripts.kaggle_cache import resolve_kaggle_dataset_dir
+except ImportError:
+    from kaggle_cache import resolve_kaggle_dataset_dir
+
+try:
     from scripts.nationality_utils import normalize_nationality
 except ImportError:
     try:
@@ -109,25 +114,12 @@ def _resolve_kaggle_dataset_dir(
     home: str, dataset_slug: str, preferred_versions: list[str]
 ) -> str | None:
     """Resolves a local kagglehub dataset directory, falling back to latest cached version."""
-    kaggle_cache_root = os.environ.get("KAGGLEHUB_CACHE") or os.path.join(
-        home, ".cache", "kagglehub"
+    return resolve_kaggle_dataset_dir(
+        dataset_slug,
+        preferred_versions=preferred_versions,
+        default_version=None,
+        home=home,
     )
-    base_dir = os.path.join(kaggle_cache_root, "datasets", dataset_slug, "versions")
-    for version in preferred_versions:
-        candidate = os.path.join(base_dir, version)
-        if os.path.exists(candidate):
-            return candidate
-    if os.path.isdir(base_dir):
-        version_dirs = []
-        for entry in os.listdir(base_dir):
-            full_path = os.path.join(base_dir, entry)
-            if os.path.isdir(full_path):
-                sort_key = (1, int(entry)) if entry.isdigit() else (0, entry)
-                version_dirs.append((sort_key, full_path))
-        if version_dirs:
-            version_dirs.sort(key=lambda item: item[0], reverse=True)
-            return version_dirs[0][1]
-    return None
 
 
 def _is_youth_team_name(team_name: object) -> bool:

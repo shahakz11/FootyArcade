@@ -38,6 +38,7 @@ from scripts.alias_utils import (
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
+from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
@@ -986,12 +987,7 @@ def build_player_career_database():
 
     # 1. Davidcariboo transfers
     today_str = datetime.now().strftime("%Y-%m-%d")
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    if os.path.exists(dc_dir):
-        versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
-    else:
-        dc_path = os.path.join(dc_dir, "679")
+    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
 
     dc_id_map = {}
     if os.path.exists(dc_path):
@@ -1140,16 +1136,7 @@ def build_player_career_database():
                     club_to_entities[c2].add(pid)
 
     # 2. Salimt transfers (using unified ID map so players like Chivu are mapped)
-    salimt_dir = os.path.expanduser(
-        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
-    )
-    if os.path.exists(salimt_dir):
-        versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-        salimt_path = (
-            os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, "2")
-        )
-    else:
-        salimt_path = os.path.join(salimt_dir, "2")
+    salimt_path = resolve_kaggle_dataset_dir("xfkzujqjvx97n/football-datasets", default_version="2")
 
     if os.path.exists(salimt_path):
         print(f"Reading Salimt profiles & transfers from {salimt_path}...")

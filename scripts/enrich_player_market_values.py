@@ -1,7 +1,6 @@
 import argparse
 import collections
 import csv
-import glob
 import json
 import os
 import pickle
@@ -33,6 +32,10 @@ except ImportError:
         normalize_entity_id,
         normalize_search_text,
     )
+try:
+    from scripts.kaggle_cache import resolve_kaggle_dataset_file
+except ImportError:
+    from kaggle_cache import resolve_kaggle_dataset_file
 from scripts.name_normalization import strip_invisible_chars
 from scripts.nationality_utils import normalize_nationality
 
@@ -797,20 +800,23 @@ def main(argv=None):
     print(f"Total existing players: {len(existing_players)}")
 
     # 1. Ingest davidcariboo players, transfers & salimt profiles (if Kaggle cache + pandas available)
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    player_files = (
-        sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True)) if pd is not None else []
-    )
-    transfer_files = (
-        sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True)) if pd is not None else []
-    )
-    salimt_dir = os.path.expanduser(
-        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
-    )
-    salimt_profile_files = (
-        sorted(glob.glob(salimt_dir + "/**/player_profiles.csv", recursive=True))
+    latest_player_file = (
+        resolve_kaggle_dataset_file("davidcariboo/player-scores", "players.csv")
         if pd is not None
-        else []
+        else None
+    )
+    latest_transfer_file = (
+        resolve_kaggle_dataset_file("davidcariboo/player-scores", "transfers.csv")
+        if pd is not None
+        else None
+    )
+    latest_salimt_file = (
+        resolve_kaggle_dataset_file(
+            "xfkzujqjvx97n/football-datasets",
+            os.path.join("player_profiles", "player_profiles.csv"),
+        )
+        if pd is not None
+        else None
     )
 
     market_val_by_id = {}  # strict player_id -> authoritative valuation
@@ -831,8 +837,7 @@ def main(argv=None):
                 nat_lookup_by_name_pos.setdefault((n_key, p_key), set()).add(canon_nat)
 
     df_players = None
-    if player_files:
-        latest_player_file = player_files[-1]
+    if latest_player_file:
         print(f"Loading players from {latest_player_file}...")
         df_players = pd.read_csv(latest_player_file, low_memory=False)
         for _, row in df_players.iterrows():
@@ -862,8 +867,7 @@ def main(argv=None):
             macro_pos = to_macro_pos(raw_pos)
             _record_known_nat(raw_name, canon_nat, macro_pos)
 
-    if salimt_profile_files:
-        latest_salimt_file = salimt_profile_files[-1]
+    if latest_salimt_file:
         print(f"Loading salimt profiles from {latest_salimt_file}...")
         df_salimt = pd.read_csv(
             latest_salimt_file, usecols=["player_name", "citizenship", "position"], low_memory=False
@@ -877,8 +881,7 @@ def main(argv=None):
             _record_known_nat(raw_name, raw_nat, raw_pos)
 
     # 2. Ingest davidcariboo transfers (transfer_fee as valuation floor, keyed strictly by player_id)
-    if transfer_files:
-        latest_transfer_file = transfer_files[-1]
+    if latest_transfer_file:
         print(f"Loading transfer fees from {latest_transfer_file}...")
         df_transfers = pd.read_csv(latest_transfer_file, low_memory=False)
         df_transfers["transfer_fee"] = pd.to_numeric(

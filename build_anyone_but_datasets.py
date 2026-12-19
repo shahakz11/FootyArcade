@@ -41,6 +41,7 @@ sys.stdout.reconfigure(line_buffering=True)
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
+from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
@@ -264,12 +265,7 @@ def load_player_whitelist(whitelist_file=None):
 
 def load_dc_market_values(whitelist):
     """Augment with Transfermarkt peak values from Davidcariboo for value criteria."""
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    if os.path.exists(dc_dir):
-        versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
-    else:
-        dc_path = os.path.join(dc_dir, "679")
+    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
 
     p_file = os.path.join(dc_path, "players.csv")
     if pd is None or not os.path.exists(p_file):
@@ -368,10 +364,8 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
     id_goals = {}
 
     # 1. Davidcariboo appearances (keyed by player_id + country_of_citizenship)
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    if pd is not None and os.path.exists(dc_dir):
-        versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
+    dc_path = resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
+    if pd is not None and os.path.exists(dc_path):
         p_file = os.path.join(dc_path, "players.csv")
         app_file = os.path.join(dc_path, "appearances.csv")
         if os.path.exists(p_file) and os.path.exists(app_file):
@@ -408,14 +402,8 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
                     _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
     # 2. Salimt performances (keyed by player_id + citizenship)
-    salimt_dir = os.path.expanduser(
-        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
-    )
-    if pd is not None and os.path.exists(salimt_dir):
-        versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-        salimt_path = (
-            os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, "2")
-        )
+    salimt_path = resolve_kaggle_dataset_dir("xfkzujqjvx97n/football-datasets", default_version="2")
+    if pd is not None and os.path.exists(salimt_path):
         prof_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")
         perf_file = os.path.join(salimt_path, "player_performances", "player_performances.csv")
         if os.path.exists(prof_file) and os.path.exists(perf_file):
