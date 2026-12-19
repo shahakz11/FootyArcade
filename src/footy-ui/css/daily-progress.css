@@ -274,12 +274,10 @@
     font-size: 0.75rem;
     line-height: 1.4;
     resize: none;
-    outline: none;
 }
 
 .fa-manual-copy-textarea:focus {
     border-color: rgb(var(--fa-accent-rgb, 0, 229, 255));
-    box-shadow: 0 0 0 2px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.25);
 }
 
 .fa-modal-secondary-actions {
