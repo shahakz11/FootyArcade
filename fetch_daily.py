@@ -3854,6 +3854,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("guides/", "es/guias/", "monthly", "0.85"),
         ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
         ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
+        (
+            "guides/transfer-trivia-fact-check/",
+            "es/guias/verificacion-datos-fichajes/",
+            "monthly",
+            "0.85",
+        ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
