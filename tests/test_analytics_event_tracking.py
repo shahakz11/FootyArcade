@@ -293,6 +293,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Is Returning Player",
             "UTM Medium",
             "UTM Campaign",
+            "Share Method",
+            "Share Channel",
+            "Share Surface",
+            "Share URL",
+            "Source Locale",
+            "Target Locale",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -306,7 +312,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v2_events", gas_content)
+        self.assertIn("sheet_headers_v3_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -328,6 +334,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.days_ago",
             "payload.streak",
             "payload.is_returning_player",
+            "payload.share_surface",
+            "payload.source_locale",
+            "payload.target_locale",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
