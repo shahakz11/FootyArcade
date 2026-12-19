@@ -38,6 +38,7 @@ from scripts.render_helpers import (
     draw_text_with_outline_and_shadow,
     get_font,
     get_n_minus_2_date,
+    open_rawvideo_ffmpeg_pipe,
 )
 
 WIDTH = 1080
@@ -584,47 +585,31 @@ def render_played_with_video(
         f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
     )
 
-    proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-    )
-    stderr_output = b""
     try:
-        for f_idx in range(total_frames):
-            ret, frame = cap.read()
-            if not ret:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+            for f_idx in range(total_frames):
                 ret, frame = cap.read()
-            if not ret:
-                raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
+                if not ret:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = cap.read()
+                if not ret:
+                    raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
 
-            pil_frame = render_played_with_frame(
-                frame,
-                puzzle_data,
-                frame_idx=f_idx,
-                total_frames=total_frames,
-                font_size=adaptive_size,
-            )
+                pil_frame = render_played_with_frame(
+                    frame,
+                    puzzle_data,
+                    frame_idx=f_idx,
+                    total_frames=total_frames,
+                    font_size=adaptive_size,
+                )
 
-            try:
-                proc.stdin.write(pil_frame.convert("RGB").tobytes())
-            except BrokenPipeError:
-                break
+                pipe_stdin.write(pil_frame.convert("RGB").tobytes())
 
-            if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
+                if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
+                    pct = ((f_idx + 1) / float(total_frames)) * 100.0
+                    print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
     finally:
         cap.release()
-        if proc.stdin and not proc.stdin.closed:
-            proc.stdin.close()
-        if proc.stderr:
-            stderr_output = proc.stderr.read()
-            proc.stderr.close()
-        proc.wait()
-
-    if proc.returncode != 0:
-        err_msg = stderr_output.decode("utf-8", errors="ignore")
-        raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
     print(
         f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"
