@@ -8,5 +8,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-19_linem_up": {
+    "game_id": "linem_up",
+    "date": "2026-12-19",
+    "publish_id": "v_inbox_file~v2.7720846143776933895",
+    "target_name": "Manchester City vs AS Monaco",
+    "posted_at": "2026-12-19T03:08:54.415125+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
