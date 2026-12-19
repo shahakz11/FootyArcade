@@ -174,16 +174,6 @@ textarea.fa-feedback-input:focus,
         padding: 10px;
     }
 }
-@media (max-width: 480px) {
-    header:not(.fa-game-header) .fa-social-link,
-    header:not(.fa-game-header) .fa-header-report-btn,
-    header:not(.fa-game-header) #stats-btn,
-    header:not(.fa-game-header) #how-to-play-btn {
-        min-width: 28px;
-        min-height: 44px;
-        padding: 6px 3px;
-    }
-}
 .fa-header-report-btn:focus-visible {
     outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
     outline-offset: 2px;
