@@ -438,6 +438,336 @@ console.log('PASS');
         )
         self.assertIn("PASS", proc.stdout)
 
+    def test_all_compiled_pages_restore_modal_and_lives_on_reload(self):
+        """Verify template and all 16 compiled EN/ES pages guard onDead, save lives, and restore lives + modal on reload."""
+        en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
+        es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
+        self.assertEqual(
+            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
+        )
+        self.assertEqual(
+            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
+        )
+
+        required_snippets = [
+            "if (!gameOver) endGame(false);",
+            "lives: livesCtrl ? livesCtrl.get() : 0",
+            "livesCtrl.set(restoredLives, { silent: true });",
+            "showPassportModal(true);",
+        ]
+
+        for path in [self.template_path] + en_files + es_files:
+            with open(path, "r", encoding="utf-8") as f:
+                html = f.read()
+            for snippet in required_snippets:
+                self.assertIn(snippet, html, f"{path} missing expected snippet: {snippet}")
+
+    def test_behavioral_reload_restores_modal_lives_and_share_text(self):
+        """Verify saved lives persistence, safe 0-lives reload restore with isRestore=true, accurate share text, and legacy fallbacks."""
+        script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
+const templateHtml = fs.readFileSync(path.join(process.cwd(), 'templates', 'passport_fc_template.html'), 'utf8');
+
+function extractFn(name, signature) {
+    const startIdx = templateHtml.indexOf(signature);
+    if (startIdx < 0) throw new Error(`Could not find ${name} in templates/passport_fc_template.html`);
+    const endIdx = templateHtml.indexOf('\n        }', startIdx);
+    if (endIdx < 0) throw new Error(`Could not find end of ${name}`);
+    return templateHtml.slice(startIdx, endIdx + '\n        }'.length);
+}
+
+const showPassportModalSrc = extractFn('showPassportModal', 'function showPassportModal(isRestore = false) {');
+const endGameSrc = extractFn('endGame', 'function endGame(won) {');
+const checkAlreadyPlayedSrc = extractFn('checkAlreadyPlayed', 'function checkAlreadyPlayed() {');
+
+function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+        add: (...cls) => cls.forEach(c => set.add(c)),
+        remove: (...cls) => cls.forEach(c => set.delete(c)),
+        contains: (c) => set.has(c),
+        toggle: (c, force) => force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))
+    };
+}
+
+function makeEl(id, initialClasses = []) {
+    return {
+        id,
+        className: initialClasses.join(' '),
+        classList: makeClassList(initialClasses),
+        style: {},
+        textContent: '',
+        innerHTML: '',
+        children: [],
+        attributes: {},
+        parentElement: null,
+        offsetWidth: 0,
+        setAttribute(k, v) { this.attributes[k] = v; },
+        getAttribute(k) { return this.attributes[k] ?? null; },
+        appendChild(child) { child.parentElement = this; this.children.push(child); return child; },
+        insertBefore(child, ref) { child.parentElement = this; this.children.push(child); return child; },
+        get firstElementChild() { return this.children[0] || null; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        focus: () => {}
+    };
+}
+
+function createMemoryStorage(initialEntries = {}) {
+    const store = new Map(Object.entries(initialEntries));
+    return {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => { store.set(k, String(v)); },
+        removeItem: (k) => { store.delete(k); },
+        dump: () => Object.fromEntries(store.entries())
+    };
+}
+
+function createHarness(memStorage, { puzzleNum = 96, isBackInTime = false, stepRecords = [] } = {}) {
+    const bitWrapper = makeEl('bit-wrapper', ['hidden']);
+    const bitContainer = makeEl('back-in-time-container');
+    bitWrapper.appendChild(bitContainer);
+
+    const resultModal = makeEl('result-modal', ['hidden']);
+    resultModal.appendChild(makeEl('modal-card'));
+
+    const elements = {
+        'result-modal': resultModal,
+        'modal-icon': makeEl('modal-icon'),
+        'modal-title': makeEl('modal-title'),
+        'modal-message': makeEl('modal-message'),
+        'modal-score': makeEl('modal-score'),
+        'modal-streak': makeEl('modal-streak'),
+        'modal-club-name': makeEl('modal-club-name'),
+        'modal-gif-container': makeEl('modal-gif-container', ['hidden']),
+        'modal-gif': makeEl('modal-gif'),
+        'bit-wrapper': bitWrapper,
+        'back-in-time-container': bitContainer,
+        'lives-counter': makeEl('lives-counter'),
+        'fa-heart-icon': makeEl('fa-heart-icon'),
+        'add-life-btn': makeEl('add-life-btn', ['hidden']),
+        'fa-guess-panel': makeEl('fa-guess-panel'),
+        'endgame-summary-section': makeEl('endgame-summary-section', ['hidden'])
+    };
+
+    const sandbox = {
+        console,
+        window: {},
+        document: {
+            readyState: 'loading',
+            head: { appendChild() {} },
+            body: { appendChild() {}, classList: makeClassList() },
+            getElementById: (id) => elements[id] || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            createElement: (tag) => makeEl(tag),
+            documentElement: { lang: 'en' },
+            addEventListener: () => {}
+        },
+        localStorage: memStorage,
+        navigator: { userAgent: '' },
+        location: { pathname: '/games/passport_fc.html', search: '', href: 'https://playmaker.best/games/passport_fc.html' },
+        addEventListener: () => {},
+        fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+        setTimeout: () => 0,
+        clearTimeout: () => {}
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(footyUiCode, sandbox);
+
+    sandbox.GAME_ID = 'passport_fc';
+    sandbox.INITIAL_LIVES = 5;
+    sandbox.maxBackDays = 7;
+    sandbox.isBackInTime = isBackInTime;
+    sandbox.puzzleNum = puzzleNum;
+    sandbox.gameOver = false;
+    sandbox.guessedPlayers = [];
+    sandbox.stepRecords = stepRecords;
+    sandbox.activeGameData = { club: 'Lyon', total_steps: 4, steps: [] };
+    sandbox.generateEmojiGrid = () => '🟩 Step 1: 🇩🇿 Algeria';
+    sandbox.populateSummaryBreakdown = () => {};
+    sandbox.renderLadderUI = () => {};
+    sandbox.storage = new sandbox.FootyUI.FootyStorage('passport_fc');
+
+    const realModal = new sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+        extraInfoId: 'modal-club-name',
+        gifContainerId: 'modal-gif-container',
+        gifId: 'modal-gif',
+        backInTimeContainerId: 'back-in-time-container'
+    });
+
+    const modalCalls = [];
+    sandbox.modal = {
+        show: (opts) => {
+            modalCalls.push(opts);
+            return realModal.show(opts);
+        }
+    };
+
+    vm.runInContext(
+        `${showPassportModalSrc}\n${endGameSrc}\n${checkAlreadyPlayedSrc}`,
+        sandbox
+    );
+
+    let endGameCalls = 0;
+    const origEndGame = sandbox.endGame;
+    sandbox.endGame = (won) => {
+        endGameCalls += 1;
+        return origEndGame(won);
+    };
+
+    sandbox.livesCtrl = new sandbox.FootyUI.FootyLives({
+        counterId: 'lives-counter',
+        heartId: 'fa-heart-icon',
+        initial: sandbox.INITIAL_LIVES,
+        onDead: () => {
+            if (!sandbox.gameOver) sandbox.endGame(false);
+        },
+        onChange: (val) => {
+            const addLifeBtn = elements['add-life-btn'];
+            if (val < sandbox.INITIAL_LIVES && !sandbox.gameOver) {
+                addLifeBtn.classList.remove('hidden');
+            } else {
+                addLifeBtn.classList.add('hidden');
+            }
+        }
+    });
+
+    return {
+        sandbox,
+        elements,
+        modalCalls,
+        getEndGameCalls: () => endGameCalls
+    };
+}
+
+// 1. Loss completion saves lives: 0; reload restores 0 lives silently without re-calling endGame, opens modal with isRestore=true, and share text says "0 left"
+const lossMem = createMemoryStorage();
+const lossPlay = createHarness(lossMem, {
+    puzzleNum: 96,
+    stepRecords: [{ step: 0, won: true, guessed: 'Houssem Aouar', skipped: false }]
+});
+for (let i = 0; i < 5; i++) lossPlay.sandbox.livesCtrl.lose(1);
+if (lossPlay.getEndGameCalls() !== 1) throw new Error(`Expected 1 endGame call on loss, got ${lossPlay.getEndGameCalls()}`);
+
+const savedLoss = lossPlay.sandbox.storage.getPuzzleResult(96, false);
+if (!savedLoss || savedLoss.lives !== 0 || savedLoss.outcome !== 'loss') {
+    throw new Error(`Expected saved loss with lives=0, got ${JSON.stringify(savedLoss)}`);
+}
+
+const lossReload = createHarness(lossMem, { puzzleNum: 96 });
+lossReload.sandbox.checkAlreadyPlayed();
+if (lossReload.getEndGameCalls() !== 0) {
+    throw new Error(`Reloading 0-lives loss must not re-run endGame, got ${lossReload.getEndGameCalls()} calls`);
+}
+if (lossReload.sandbox.livesCtrl.get() !== 0) {
+    throw new Error(`Expected restored lives=0, got ${lossReload.sandbox.livesCtrl.get()}`);
+}
+if (String(lossReload.elements['lives-counter'].textContent) !== '0') {
+    throw new Error(`Expected #lives-counter='0', got '${lossReload.elements['lives-counter'].textContent}'`);
+}
+if (lossReload.elements['result-modal'].classList.contains('hidden')) {
+    throw new Error('Expected #result-modal to be open after checkAlreadyPlayed()');
+}
+if (lossReload.modalCalls.length !== 1 || lossReload.modalCalls[0].isRestore !== true || lossReload.modalCalls[0].lives !== 0) {
+    throw new Error(`Expected modal.show with isRestore=true and lives=0, got ${JSON.stringify(lossReload.modalCalls)}`);
+}
+const lossShareText = lossReload.sandbox.FootyUI.buildShareText(lossReload.modalCalls[0]);
+if (!lossShareText.includes('❤️ 0 left')) {
+    throw new Error(`Expected loss share text to contain '❤️ 0 left', got:\n${lossShareText}`);
+}
+
+// 2. Win completion saves remaining lives (3); reload restores 3 lives and share text says "3 left"
+const winMem = createMemoryStorage();
+const winPlay = createHarness(winMem, {
+    puzzleNum: 96,
+    stepRecords: [
+        { step: 0, won: true, guessed: 'P1', skipped: false },
+        { step: 1, won: true, guessed: 'P2', skipped: false },
+        { step: 2, won: true, guessed: 'P3', skipped: false },
+        { step: 3, won: true, guessed: 'P4', skipped: false }
+    ]
+});
+winPlay.sandbox.livesCtrl.lose(2);
+winPlay.sandbox.endGame(true);
+const savedWin = winPlay.sandbox.storage.getPuzzleResult(96, false);
+if (!savedWin || savedWin.lives !== 3 || savedWin.won !== true) {
+    throw new Error(`Expected saved win with lives=3, got ${JSON.stringify(savedWin)}`);
+}
+
+const winReload = createHarness(winMem, { puzzleNum: 96 });
+winReload.sandbox.checkAlreadyPlayed();
+if (winReload.sandbox.livesCtrl.get() !== 3) {
+    throw new Error(`Expected restored win lives=3, got ${winReload.sandbox.livesCtrl.get()}`);
+}
+if (winReload.modalCalls.length !== 1 || winReload.modalCalls[0].isRestore !== true || winReload.modalCalls[0].lives !== 3) {
+    throw new Error(`Expected win modal.show with isRestore=true and lives=3, got ${JSON.stringify(winReload.modalCalls)}`);
+}
+const winShareText = winReload.sandbox.FootyUI.buildShareText(winReload.modalCalls[0]);
+if (!winShareText.includes('❤️ 3 left')) {
+    throw new Error(`Expected win share text to contain '❤️ 3 left', got:\n${winShareText}`);
+}
+
+// 3. Legacy records without `lives`: losses fall back to 0, wins & partials fall back to INITIAL_LIVES (5)
+const today = new Date().toISOString().slice(0, 10);
+function testLegacyRecord(historyEntry, expectedLives, label) {
+    const mem = createMemoryStorage();
+    const setup = createHarness(mem, { puzzleNum: 96 });
+    setup.sandbox.storage.recordResult(
+        96,
+        !!historyEntry.won,
+        historyEntry.score,
+        4,
+        false,
+        historyEntry.outcome
+    );
+    // Strip any `lives` field if present and optionally remove `outcome` to test true legacy payloads
+    const rawKey = Object.keys(mem.dump()).find(k => k.includes('passport_fc'));
+    const parsed = JSON.parse(mem.getItem(rawKey));
+    parsed.history['96'] = Object.assign({ date: today, maxScore: 4 }, historyEntry);
+    mem.setItem(rawKey, JSON.stringify(parsed));
+
+    const reload = createHarness(mem, { puzzleNum: 96 });
+    reload.sandbox.checkAlreadyPlayed();
+    if (reload.getEndGameCalls() !== 0) {
+        throw new Error(`${label}: expected 0 endGame calls on reload, got ${reload.getEndGameCalls()}`);
+    }
+    if (reload.sandbox.livesCtrl.get() !== expectedLives) {
+        throw new Error(`${label}: expected lives=${expectedLives}, got ${reload.sandbox.livesCtrl.get()}`);
+    }
+    if (reload.modalCalls.length !== 1 || reload.modalCalls[0].isRestore !== true) {
+        throw new Error(`${label}: expected restored modal call, got ${JSON.stringify(reload.modalCalls)}`);
+    }
+}
+
+testLegacyRecord({ won: false, outcome: 'loss', score: 1 }, 0, 'legacy explicit loss');
+testLegacyRecord({ won: false, score: 1 }, 0, 'legacy loss without outcome');
+testLegacyRecord({ won: false, outcome: 'partial', score: 2 }, 5, 'legacy partial');
+testLegacyRecord({ won: true, outcome: 'win', score: 4 }, 5, 'legacy win');
+
+console.log('PASS');
+"""
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("PASS", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
