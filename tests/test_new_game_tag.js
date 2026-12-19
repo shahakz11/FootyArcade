@@ -621,6 +621,198 @@ it('6. Homepage markup and shared lobby module support new game badge and priori
   );
 });
 
+function withMockDate(isoStr, fn) {
+  const RealDate = global.Date;
+  const fixedTime = new RealDate(isoStr).getTime();
+  class MockDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) {
+        super(fixedTime);
+      } else {
+        super(...args);
+      }
+    }
+    static now() {
+      return fixedTime;
+    }
+  }
+  global.Date = MockDate;
+  try {
+    return fn();
+  } finally {
+    global.Date = RealDate;
+  }
+}
+
+it('7. Completed new games (won, partial, loss) sort below unplayed older games in FootyUI.initGameSuggestions', () => {
+  withMockDate('2026-12-17T12:00:00Z', () => {
+    const cases = [
+      { outcome: 'win', won: true, score: 5, status: 'won', badge: 'fa-suggestion-badge-solved' },
+      {
+        outcome: 'partial',
+        won: false,
+        score: 3,
+        status: 'partial',
+        badge: 'fa-suggestion-badge-partial',
+      },
+      {
+        outcome: 'loss',
+        won: false,
+        score: 0,
+        status: 'loss',
+        badge: 'fa-suggestion-badge-failed',
+      },
+    ];
+
+    for (const c of cases) {
+      global.localStorage.clear();
+      for (let k in mockElements) delete mockElements[k];
+
+      new FootyUI.FootyStorage('teammates').recordResult(2, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('linem_up').recordResult(25, c.won, c.score, 5, false, c.outcome);
+
+      FootyUI.initGameSuggestions({
+        containerId: 'fa-game-suggestions',
+        currentGame: 'club_connect',
+      });
+      const cards = getMockElement('fa-game-suggestions').querySelectorAll('.fa-suggestion-card');
+      const ids = cards.map((card) => card.getAttribute('data-game-id'));
+      const teammatesIdx = ids.indexOf('teammates');
+      const linemUpIdx = ids.indexOf('linem_up');
+
+      assert.strictEqual(
+        cards[0].getAttribute('data-status'),
+        'unplayed',
+        `Card 0 must be unplayed when new games are ${c.status}`
+      );
+      assert.strictEqual(
+        teammatesIdx,
+        cards.length - 2,
+        `teammates (${c.status}) must sort after all unplayed older games`
+      );
+      assert.strictEqual(
+        linemUpIdx,
+        cards.length - 1,
+        `linem_up (${c.status}) must sort last after teammates`
+      );
+      assert.ok(
+        cards[teammatesIdx].innerHTML.includes('fa-suggestion-badge-new') &&
+          cards[teammatesIdx].innerHTML.includes(c.badge),
+        `teammates (${c.status}) must keep NEW badge alongside ${c.badge}`
+      );
+      assert.ok(
+        cards[linemUpIdx].innerHTML.includes('fa-suggestion-badge-new') &&
+          cards[linemUpIdx].innerHTML.includes(c.badge),
+        `linem_up (${c.status}) must keep NEW badge alongside ${c.badge}`
+      );
+    }
+  });
+});
+
+it('8. FootyLobby sorts completed new games below unplayed older games and matches PLAY NEXT priority', () => {
+  const lobbyCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
+
+  withMockDate('2026-12-17T12:00:00Z', () => {
+    const renderLobbyCards = (lang) => {
+      const grid = createMockElement('games-grid');
+      const strip = createMockElement('fa-daily-progress-strip');
+      const els = {
+        'games-grid': grid,
+        'fa-daily-progress-strip': strip,
+        'global-played': createMockElement('global-played'),
+        'global-wins': createMockElement('global-wins'),
+        'global-streak': createMockElement('global-streak'),
+      };
+      const sandbox = {
+        window: { FootyUI, FootyI18n: global.FootyI18n, location: global.window.location },
+        document: {
+          readyState: 'complete',
+          documentElement: { lang, style: { setProperty: () => {} } },
+          getElementById: (id) => els[id] || null,
+          createElement: (tag) => createMockElement(`card_${Math.random()}`, tag),
+          addEventListener: () => {},
+        },
+        localStorage: global.localStorage,
+        FootyUI,
+        FootyI18n: global.FootyI18n,
+        console,
+        Date: global.Date,
+        Math,
+        Number,
+        parseInt,
+        isNaN,
+        JSON,
+        Map,
+        Set,
+        Object,
+        Array,
+        String,
+        Boolean,
+      };
+      sandbox.globalThis = sandbox.window;
+      vm.runInNewContext(lobbyCode, sandbox);
+      sandbox.window.FootyLobby.loadGames({ lang });
+      return grid.children;
+    };
+
+    // When all games are unplayed, teammates & linem_up stay at positions 0 and 1
+    global.localStorage.clear();
+    const unplayedCards = renderLobbyCards('en');
+    assert.strictEqual(unplayedCards[0].getAttribute('data-game-id'), 'teammates');
+    assert.strictEqual(unplayedCards[1].getAttribute('data-game-id'), 'linem_up');
+
+    // When teammates & linem_up are won, partial, or loss, unplayed older games render first
+    const cases = [
+      { outcome: 'win', won: true, score: 5, status: 'won', badge: 'fa-status-badge-won' },
+      {
+        outcome: 'partial',
+        won: false,
+        score: 3,
+        status: 'partial',
+        badge: 'fa-status-badge-partial',
+      },
+      { outcome: 'loss', won: false, score: 0, status: 'loss', badge: 'fa-status-badge-loss' },
+    ];
+
+    for (const c of cases) {
+      global.localStorage.clear();
+      new FootyUI.FootyStorage('teammates').recordResult(2, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('linem_up').recordResult(25, c.won, c.score, 5, false, c.outcome);
+
+      const snapshot = FootyUI.FootyDailyProgress.getSnapshot();
+      for (const lang of ['en', 'es']) {
+        const cards = renderLobbyCards(lang);
+        const ids = cards.map((card) => card.getAttribute('data-game-id'));
+        assert.strictEqual(
+          ids[0],
+          snapshot.nextGame.id,
+          `${lang} lobby (${c.status}): first card must match PLAY NEXT (${snapshot.nextGame.id})`
+        );
+        assert.strictEqual(
+          ids[ids.length - 2],
+          'teammates',
+          `${lang} lobby (${c.status}): teammates must move after unplayed games`
+        );
+        assert.strictEqual(
+          ids[ids.length - 1],
+          'linem_up',
+          `${lang} lobby (${c.status}): linem_up must move after teammates`
+        );
+        assert.ok(
+          cards[ids.length - 2].innerHTML.includes('fa-new-game-tag') &&
+            cards[ids.length - 2].innerHTML.includes(c.badge),
+          `${lang} lobby (${c.status}): teammates keeps NEW and status badges`
+        );
+        assert.ok(
+          cards[ids.length - 1].innerHTML.includes('fa-new-game-tag') &&
+            cards[ids.length - 1].innerHTML.includes(c.badge),
+          `${lang} lobby (${c.status}): linem_up keeps NEW and status badges`
+        );
+      }
+    }
+  });
+});
+
 if (failed > 0) {
   console.error(`\nFAILED: ${failed} tests failed.`);
   process.exit(1);

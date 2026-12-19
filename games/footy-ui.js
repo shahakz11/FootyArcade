@@ -6861,16 +6861,17 @@
       };
     });
 
-    // Boost new games (puzzles #1 to #30) so they appear first during that time.
-    // Ties break by status priority rank, then newer puzzle, then original order.
+    // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
+    // Ties break by newer puzzle (lower puzzleNum), then original order.
     otherGames.sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
       const newA = a.isNew ? 0 : 1;
       const newB = b.isNew ? 0 : 1;
       if (newA !== newB) return newA - newB;
-      if (a.isNew && b.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
+      if (a.isNew && b.isNew && a.puzzleNum !== b.puzzleNum) {
         return a.puzzleNum - b.puzzleNum;
       }
-      return a.rank - b.rank || a.originalIndex - b.originalIndex;
+      return a.originalIndex - b.originalIndex;
     });
 
     let cardsHtml = '';
