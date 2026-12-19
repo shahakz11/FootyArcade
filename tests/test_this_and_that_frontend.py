@@ -69,11 +69,70 @@ class TestThisAndThatFrontend(unittest.TestCase):
 
     def test_previous_day_navigation_disabled_on_day_1(self):
         """Verify navigation logic disables prev button when puzzleNum <= 1."""
-        self.assertIn("puzzleNum <= 1", self.template_html)
-        self.assertIn("prevBtn.disabled = true;", self.template_html)
-        self.assertIn(
-            "prevBtn.classList.add('opacity-30', 'pointer-events-none')", self.template_html
+        self.assertIn("FootyUI.initDayNavigation", self.template_html)
+        self.assertIn("backBtnId: 'prev-puzzle-btn'", self.template_html)
+        self.assertIn("frontBtnId: 'next-puzzle-btn'", self.template_html)
+
+        import subprocess
+
+        node_script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const permalinkJs = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-permalink.js'), 'utf8');
+
+function makeBtn() {
+    const attrs = {};
+    const classes = new Set();
+    return {
+        tagName: 'BUTTON',
+        disabled: false,
+        onclick: null,
+        setAttribute(k, v) { attrs[k] = String(v); },
+        removeAttribute(k) { delete attrs[k]; },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        classList: {
+            add: (...cls) => cls.forEach(c => classes.add(c)),
+            remove: (...cls) => cls.forEach(c => classes.delete(c)),
+            contains: (c) => classes.has(c),
+        },
+    };
+}
+
+const prevBtn = makeBtn();
+const nextBtn = makeBtn();
+const ctx = {
+    window: { location: { pathname: '/games/this_and_that.html' } },
+    document: {
+        getElementById: (id) => (id === 'prev-puzzle-btn' ? prevBtn : id === 'next-puzzle-btn' ? nextBtn : null),
+    },
+};
+vm.createContext(ctx);
+vm.runInContext(permalinkJs, ctx);
+ctx.window.FootyUI.initDayNavigation({
+    gameId: 'this_and_that',
+    puzzleNum: 1,
+    dayOffset: 0,
+    maxBackDays: 7,
+    isBackInTime: false,
+    backBtnId: 'prev-puzzle-btn',
+    frontBtnId: 'next-puzzle-btn',
+});
+assert.strictEqual(prevBtn.disabled, true);
+assert.strictEqual(prevBtn.classList.contains('opacity-30'), true);
+assert.strictEqual(prevBtn.classList.contains('pointer-events-none'), true);
+console.log('DAY1_NAV_PASS');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
         )
+        self.assertIn("DAY1_NAV_PASS", proc.stdout)
 
     def test_partial_win_and_streak_recording(self):
         """Verify partial win (50%+ without surrender) and streak recording via storage.recordResult."""

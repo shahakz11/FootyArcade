@@ -848,13 +848,14 @@
     <!-- Shared component libraries -->
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const TEAMMATES_DATA = {"game_day": 3, "main_player": {"player_id": 364135, "name": "Moise Kean", "nationality": "Italy", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/364135-1725532147.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 31, "flag": "🇫🇷"}, {"player_id": 362842, "name": "Arthur Melo", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362842-1692880101.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 24, "flag": "🇧🇷"}, {"player_id": 661053, "name": "Jarrad Branthwaite", "nationality": "England", "position": "Defender", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/661053-1687975679.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 3, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 119296, "name": "Emre Can", "nationality": "Germany", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/119296-1709561046.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 14, "flag": "🇩🇪"}, {"player_id": 44716, "name": "Claudio Marchisio", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 31000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44716-1557249476.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 2, "flag": "🇮🇹"}, {"player_id": 29260, "name": "Giorgio Chiellini", "nationality": "Italy", "position": "Defender", "peak_value_eur": 28500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/29260-1678025858.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 32, "flag": "🇮🇹"}, {"player_id": 45671, "name": "Cenk Tosun", "nationality": "Turkey", "position": "Attack", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/45671-1765459685.png?lm=1", "shared_clubs": ["Everton"], "matches_together": 2, "flag": "🇹🇷"}, {"player_id": 68390, "name": "Séamus Coleman", "nationality": "Ireland", "position": "Defender", "peak_value_eur": 19000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/68390-1774469102.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 26, "flag": "🇮🇪"}, {"player_id": 50362, "name": "Fabian Delph", "nationality": "England", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/50362-1583252426.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 15, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 167859, "name": "Stefano Sturaro", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/167859-1701772192.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 3, "flag": "🇮🇹"}]};
+        const TEAMMATES_DATA = {"game_day": 4, "main_player": {"player_id": 288230, "name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "peak_value_eur": 120000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/288230-1684148641.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 37, "flag": "🇫🇷"}, {"player_id": 646740, "name": "Gavi", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/646740-1682685701.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 63, "flag": "🇪🇸"}, {"player_id": 69751, "name": "Jordi Alba", "nationality": "Spain", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69751-1740774854.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 110, "flag": "🇪🇸"}, {"player_id": 636688, "name": "Alejandro Balde", "nationality": "Spain", "position": "Defender", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/636688-1662836200.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 31, "flag": "🇪🇸"}, {"player_id": 112515, "name": "Marcos Alonso", "nationality": "Spain", "position": "Defender", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/112515-1694505734.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 25, "flag": "🇪🇸"}, {"player_id": 282041, "name": "Presnel Kimpembe", "nationality": "France", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/282041-1672304083.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 2, "flag": "🇫🇷"}, {"player_id": 284854, "name": "Carles Aleñá", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/284854-1669364902.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 16, "flag": "🇪🇸"}, {"player_id": 16922, "name": "Kevin-Prince Boateng", "nationality": "Ghana", "position": "Midfield", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/16922-1657098909.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 3, "flag": "🇬🇭"}, {"player_id": 111819, "name": "Neto", "nationality": "Brazil", "position": "Goalkeeper", "peak_value_eur": 18000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/111819-1725051877.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 12, "flag": "🇧🇷"}, {"player_id": 223725, "name": "Munir El Haddadi", "nationality": "Morocco", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/223725-1687272900.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 8, "flag": "🇲🇦"}]};
         const GAME_NOTE = "Player portraits and co-appearances sourced from Transfermarkt records.";
-        const PUZZLE_NUMBER    = 3;
-        const PUZZLE_ID        = 3;
+        const PUZZLE_NUMBER    = 4;
+        const PUZZLE_ID        = 4;
         const IS_BACK_IN_TIME  = false;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 0;
@@ -876,8 +877,15 @@
         const ACCENT_HEX = '#38bdf8';
         const TOTAL_ROUNDS = 10;
 
-        const puzzleNum = (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1;
-        const isBackInTime = (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: (typeof TEAMMATES_DATA !== 'undefined') ? TEAMMATES_DATA : null,
+            embeddedPuzzleNum: (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: (typeof PUZZLE_ID !== 'undefined') ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: (typeof DAY_OFFSET !== 'undefined') ? DAY_OFFSET : 0,
+            maxBackDays: (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: rawTeammatesData, puzzleNum, isBackInTime, dayOffset }) => {
         const maxBackDays = (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7;
         const gameNote = (typeof GAME_NOTE !== 'undefined') ? GAME_NOTE : '';
 
@@ -946,7 +954,7 @@
             return { main_player: mainPlayer, teammates };
         }
 
-        const activeGameData = normalizeGameData((typeof TEAMMATES_DATA !== 'undefined') ? TEAMMATES_DATA : null);
+        const activeGameData = normalizeGameData(rawTeammatesData);
 
         // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
         const rawPlayers = (typeof ALL_PLAYERS !== 'undefined') ? ALL_PLAYERS : [];
@@ -980,7 +988,7 @@
         // FootyUI Controller Instances
         let dropdown, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor(ACCENT_HEX);
             storage = new FootyUI.FootyStorage(GAME_ID);
 
@@ -1071,29 +1079,13 @@
             }
 
             // Back-in-time Prev/Next navigation
-            let currentOffset = 0;
-            const match = window.location.pathname.match(/_d(\d+)\.html$/);
-            if (match) currentOffset = parseInt(match[1], 10);
-
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-                backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                backBtn.classList.remove('hidden');
-            } else {
-                backBtn.classList.add('hidden');
-                backBtn.removeAttribute('href');
-            }
-
-            if (currentOffset > 1) {
-                frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-            } else if (currentOffset === 1) {
-                frontBtn.href = `${GAME_ID}.html`;
-            } else {
-                frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                frontBtn.removeAttribute('href');
-            }
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset,
+                maxBackDays,
+                isBackInTime,
+            });
 
             // Render Main Player header
             if (activeGameData && activeGameData.main_player) {
@@ -1118,7 +1110,7 @@
             const fbEl = document.getElementById(fallbackId);
             if (!imgEl || !fbEl) return;
 
-            imgEl.alt = altText || 'Player portrait';
+            imgEl.alt = altText || tr('teammates_player_portrait_alt', null, isSpanish() ? 'Retrato del jugador' : 'Player portrait');
             if (!url || /default\.jpg$/i.test(url)) {
                 imgEl.classList.add('hidden');
                 imgEl.removeAttribute('src');
@@ -1156,7 +1148,7 @@
                     cls += 'bg-white/10';
                 }
                 seg.className = cls;
-                seg.title = `Round ${i + 1}`;
+                seg.title = tr('teammates_round_title', { round: i + 1 }, isSpanish() ? `Ronda ${i + 1}` : `Round ${i + 1}`);
                 bar.appendChild(seg);
             }
 
@@ -1192,7 +1184,7 @@
             document.getElementById('round-tier-badge').textContent = tr('teammates_round_of', { round: roundNumber }, `Round ${roundNumber}/${total}`);
             document.getElementById('teammate-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(teammate.peak_value_eur) }, `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`);
 
-            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, `Teammate #${roundNumber}`);
+            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, tr('teammates_teammate_num_alt', { num: roundNumber }, isSpanish() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`));
 
             // Hint state
             const hintBtn = document.getElementById('hint-btn');
@@ -1695,6 +1687,7 @@
             renderState();
             showEndModal(true);
         }
+        });
     </script>
 </body>
 

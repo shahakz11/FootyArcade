@@ -679,6 +679,7 @@ const vm = require('vm');
 const assert = require('assert');
 
 const baseDir = process.argv[1];
+const permalinkJs = fs.readFileSync(path.join(baseDir, 'games', 'footy-permalink.js'), 'utf8');
 
 function runStartupCheck(relPath, overridePuzzleData) {
     const html = fs.readFileSync(path.join(baseDir, relPath), 'utf8');
@@ -688,6 +689,7 @@ function runStartupCheck(relPath, overridePuzzleData) {
     assert(!gameScript.includes('activeGameData'), `${relPath} must not reference undeclared activeGameData`);
 
     let capturedDropdownOpts = null;
+    let domReadyCb = null;
     const elements = {};
     function makeEl(id) {
         return {
@@ -695,7 +697,9 @@ function runStartupCheck(relPath, overridePuzzleData) {
             classList: { add() {}, remove() {}, contains() { return false; } },
             addEventListener() {},
             setAttribute() {},
+            removeAttribute() {},
             getAttribute() { return null; },
+            appendChild() {},
             style: {},
             value: '',
             textContent: '',
@@ -706,6 +710,26 @@ function runStartupCheck(relPath, overridePuzzleData) {
         };
     }
 
+    const footyUI = {
+        initAccentColor() {},
+        normalizeStr: s => String(s || '').replace(/[\u0131\u0130]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim(),
+        FootyLives: class { constructor(opts) { this.opts = opts; } get() { return 5; } set() {} },
+        FootyWrongGuesses: class { constructor() {} restore() {} },
+        FootyStorage: class {
+            constructor() {}
+            getPuzzleResult() { return null; }
+            getInProgress() { return null; }
+            saveInProgress() {}
+            getStats() { return { streak: 0, bestStreak: 0 }; }
+        },
+        FootyModal: class { constructor() {} show() {} },
+        FootyDropdown: class {
+            constructor(opts) {
+                capturedDropdownOpts = opts;
+                this.opts = opts;
+            }
+        },
+    };
     const ctx = {
         console,
         Math,
@@ -722,14 +746,17 @@ function runStartupCheck(relPath, overridePuzzleData) {
         Error,
         setTimeout: () => 0,
         clearTimeout: () => {},
+        localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
         DAILY_LINEMUP_GAME: overridePuzzleData,
         PUZZLE_NUMBER: 23,
         IS_BACK_IN_TIME: false,
         MAX_BACK_DAYS: 7,
         ALL_PLAYERS: [{ Name: 'Lionel Messi', Nationality: 'Argentina', Position: 'Attack', MarketValue: 180000000 }],
-        window: { location: { pathname: '/' + relPath, href: 'https://playmaker.best/' + relPath }, addEventListener() {} },
+        window: { location: { pathname: '/' + relPath, href: 'https://playmaker.best/' + relPath }, addEventListener() {}, FootyUI: footyUI },
         document: {
-            addEventListener() {},
+            readyState: 'loading',
+            addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') domReadyCb = fn; },
+            createElement(tag) { return makeEl(tag); },
             getElementById(id) {
                 if (!elements[id]) elements[id] = makeEl(id);
                 return elements[id];
@@ -742,23 +769,16 @@ function runStartupCheck(relPath, overridePuzzleData) {
             translateNationality: s => s,
             translatePosition: s => s,
         },
-        FootyUI: {
-            normalizeStr: s => String(s || '').replace(/[\u0131\u0130]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim(),
-            FootyLives: class { constructor(opts) { this.opts = opts; } },
-            FootyWrongGuesses: class { constructor() {} },
-            FootyStorage: class { constructor() {} },
-            FootyModal: class { constructor() {} },
-            FootyDropdown: class {
-                constructor(opts) {
-                    capturedDropdownOpts = opts;
-                    this.opts = opts;
-                }
-            },
-        },
+        FootyUI: footyUI,
     };
     vm.createContext(ctx);
+    vm.runInContext(permalinkJs, ctx);
     vm.runInContext(gameScript, ctx);
-    ctx.initFootyUI();
+    if (typeof ctx.initFootyUI === 'function') {
+        ctx.initFootyUI();
+    } else if (typeof domReadyCb === 'function') {
+        domReadyCb();
+    }
     return capturedDropdownOpts;
 }
 

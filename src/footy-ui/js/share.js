@@ -338,7 +338,7 @@ export function buildShareText(opts, source) {
       break;
     }
     case 'linem_up': {
-      titleLine = titleFor("Lin'em Up");
+      titleLine = titleFor("Lin'em Up", 'Once Inicial');
       const clash =
         opts.targetName ||
         (typeof DAILY_LINEM_UP_GAME !== 'undefined'
@@ -457,10 +457,13 @@ export function share(opts) {
     const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
     const lines = fullText.split('\n');
     const title = lines[0] || 'Playmaker';
-    const shareBody =
-      lines.length > 1 && lines[lines.length - 1].trim() === shareUrl
+    const lastLine = lines[lines.length - 1].trim();
+    const normalizedLastLine = lastLine.replace(/^🔗\s*/, '');
+    const strippedBody =
+      lines.length > 1 && normalizedLastLine === shareUrl
         ? lines.slice(0, -1).join('\n').trim()
-        : fullText;
+        : '';
+    const shareBody = strippedBody || fullText;
 
     try {
       Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))

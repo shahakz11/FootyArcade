@@ -1,0 +1,368 @@
+/*
+ * Playmaker / FootyArcade — Shared Permalink Bootstrap Helper
+ * Loaded on game pages after footy-ui.min.js to hydrate _p{N}.html routes
+ * from compact published JSON archives (games/puzzles/{gameId}/p{N}.json).
+ */
+(function () {
+  'use strict';
+
+  function parsePermalinkRoute(pathname) {
+    const path =
+      typeof pathname === 'string'
+        ? pathname
+        : typeof window !== 'undefined' && window.location && window.location.pathname
+          ? window.location.pathname
+          : '';
+    const match = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)_p(\d+)\.html$/i);
+    if (!match) return null;
+    const puzzleNum = parseInt(match[2], 10);
+    return Number.isFinite(puzzleNum) ? { gameId: match[1], puzzleNum } : null;
+  }
+
+  function resolvePuzzleJsonUrl(gameId, puzzleNum) {
+    let base = '../games/puzzles';
+    try {
+      const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
+      const catBase = cat && typeof cat.getConfig === 'function' ? cat.getConfig().baseUrl : '';
+      if (catBase) {
+        base = catBase.replace(/\/catalog$/, '/puzzles');
+      } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+        base = window.location.pathname.includes('/es/games/')
+          ? '../../games/puzzles'
+          : '../games/puzzles';
+      }
+    } catch (_) {}
+    return `${base}/${gameId}/p${puzzleNum}.json`;
+  }
+
+  function isSpanish() {
+    if (
+      typeof window !== 'undefined' &&
+      window.FootyI18n &&
+      typeof window.FootyI18n.getLang === 'function'
+    ) {
+      return window.FootyI18n.getLang() === 'es';
+    }
+    if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+      return window.location.pathname.startsWith('/es/');
+    }
+    return false;
+  }
+
+  function setPermalinkHead(puzzleNum) {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.head) {
+        let meta = document.querySelector && document.querySelector('meta[name="robots"]');
+        if (!meta && typeof document.createElement === 'function') {
+          meta = document.createElement('meta');
+          meta.setAttribute('name', 'robots');
+          document.head.appendChild(meta);
+        }
+        if (meta && typeof meta.setAttribute === 'function') {
+          meta.setAttribute('content', 'noindex, follow');
+        }
+      }
+      if (typeof document.title === 'string' && document.title) {
+        const s = `Puzzle #${puzzleNum}`;
+        if (!document.title.includes(s)) {
+          document.title = /Puzzle\s*#\d+/i.test(document.title)
+            ? document.title.replace(/Puzzle\s*#\d+/i, s)
+            : document.title.includes('|')
+              ? document.title.replace(/\s*\|/, ` — ${s} |`)
+              : `${document.title} — ${s}`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  function renderPermalinkRecovery(opts = {}) {
+    const gameId = opts.gameId || '';
+    const puzzleNum = opts.puzzleNum;
+    const isFuture = opts.reason === 'future';
+    const es = isSpanish();
+    const title = isFuture
+      ? es
+        ? `El Puzzle #${puzzleNum} aún no está disponible`
+        : `Puzzle #${puzzleNum} isn't available yet`
+      : es
+        ? `No se encontró el Puzzle #${puzzleNum}`
+        : `Puzzle #${puzzleNum} could not be found`;
+    const body = isFuture
+      ? es
+        ? 'Este reto todavía no se ha publicado. Vuelve más adelante o juega el reto de hoy.'
+        : 'This challenge has not been published yet. Come back later or play today\u2019s live puzzle.'
+      : es
+        ? 'Este puzzle no está disponible o el enlace no es válido. Juega el reto de hoy.'
+        : 'This link may be invalid or unavailable right now. Jump straight into today\u2019s puzzle.';
+    const cta = es ? 'Jugar el puzzle de hoy' : "Play Today's Puzzle";
+    const badgeTxt = es
+      ? `PUZZLE #${puzzleNum} — NO DISPONIBLE`
+      : `PUZZLE #${puzzleNum} — UNAVAILABLE`;
+
+    const mount = () => {
+      const badge =
+        typeof document !== 'undefined' ? document.getElementById('puzzle-badge') : null;
+      if (badge) badge.textContent = badgeTxt;
+      const panel =
+        typeof document !== 'undefined' ? document.getElementById('fa-guess-panel') : null;
+      if (panel && panel.style) panel.style.display = 'none';
+
+      if (
+        typeof window !== 'undefined' &&
+        window.FootyUI &&
+        typeof window.FootyUI.initDayNavigation === 'function'
+      ) {
+        window.FootyUI.initDayNavigation({
+          gameId,
+          puzzleNum: typeof opts.todayPuzzleNum === 'number' ? opts.todayPuzzleNum : 1,
+          todayPuzzleNum: opts.todayPuzzleNum,
+          maxBackDays: opts.maxBackDays,
+        });
+      }
+
+      const main =
+        (typeof document !== 'undefined' &&
+          document.querySelector &&
+          document.querySelector('main')) ||
+        (typeof document !== 'undefined' ? document.body : null);
+      if (!main) return;
+
+      const card = document.createElement('section');
+      card.id = 'fa-permalink-recovery';
+      card.className =
+        'w-full max-w-lg mx-auto my-8 p-6 rounded-2xl border border-white/10 bg-surface/90 text-center shadow-xl';
+      card.setAttribute('role', 'alert');
+      card.innerHTML =
+        `<div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-accent/15 text-accent mb-4">` +
+        `<span class="material-symbols-outlined text-2xl" aria-hidden="true">history</span></div>` +
+        `<h2 class="text-xl font-bold text-white mb-2">${title}</h2>` +
+        `<p class="text-sm text-on-surface-variant mb-6 leading-relaxed">${body}</p>` +
+        `<a href="${gameId}.html" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
+        `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
+
+      if (typeof main.innerHTML === 'string') {
+        main.innerHTML = '';
+        main.appendChild(card);
+      } else if (typeof main.appendChild === 'function') {
+        main.appendChild(card);
+      }
+    };
+
+    if (typeof document === 'undefined' || document.readyState !== 'loading') {
+      mount();
+    } else {
+      document.addEventListener('DOMContentLoaded', mount, { once: true });
+    }
+  }
+
+  function bootGamePermalink(opts, startFn) {
+    const gameId = opts.gameId;
+    const embeddedData = opts.embeddedData;
+    const embeddedPuzzleNum =
+      typeof opts.embeddedPuzzleNum === 'number' ? opts.embeddedPuzzleNum : 0;
+    const embeddedPuzzleId =
+      typeof opts.embeddedPuzzleId === 'number' ? opts.embeddedPuzzleId : embeddedPuzzleNum;
+    const embeddedIsBackInTime = Boolean(opts.embeddedIsBackInTime);
+    const embeddedDayOffset =
+      typeof opts.embeddedDayOffset === 'number' ? opts.embeddedDayOffset : 0;
+    const maxBackDays = typeof opts.maxBackDays === 'number' ? opts.maxBackDays : 7;
+
+    const route = parsePermalinkRoute(opts.pathname);
+    if (!route || (gameId && route.gameId !== gameId)) {
+      return startFn({
+        gameData: embeddedData,
+        puzzleNum: embeddedPuzzleNum,
+        puzzleId: embeddedPuzzleId,
+        isBackInTime: embeddedIsBackInTime,
+        dayOffset: embeddedDayOffset,
+      });
+    }
+
+    const requestedNum = route.puzzleNum;
+    const getPuzzleNum =
+      typeof window !== 'undefined' &&
+      window.FootyUI &&
+      typeof window.FootyUI.getGamePuzzleNum === 'function'
+        ? window.FootyUI.getGamePuzzleNum
+        : null;
+    const liveTodayNum =
+      typeof opts.todayPuzzleNum === 'number' && opts.todayPuzzleNum > 0
+        ? opts.todayPuzzleNum
+        : (getPuzzleNum ? getPuzzleNum(gameId) : 0) ||
+          (embeddedDayOffset === 0 ? embeddedPuzzleNum : 0);
+
+    const fail = (reason) => {
+      setPermalinkHead(requestedNum);
+      renderPermalinkRecovery({
+        gameId,
+        puzzleNum: requestedNum,
+        todayPuzzleNum: liveTodayNum,
+        maxBackDays,
+        reason,
+      });
+      return null;
+    };
+
+    if (requestedNum < 1 || (liveTodayNum > 0 && requestedNum > liveTodayNum)) {
+      return fail(liveTodayNum > 0 && requestedNum > liveTodayNum ? 'future' : 'invalid');
+    }
+
+    const launch = (data, puzzleId, isSameDay, dayOffset) => {
+      setPermalinkHead(requestedNum);
+      if (typeof window !== 'undefined') {
+        window.PUZZLE_NUMBER = requestedNum;
+        window.PUZZLE_ID = puzzleId;
+        window.IS_BACK_IN_TIME = !isSameDay;
+        window.DAY_OFFSET = dayOffset;
+      }
+      return startFn({
+        gameData: data,
+        puzzleNum: requestedNum,
+        puzzleId,
+        isBackInTime: !isSameDay,
+        dayOffset,
+      });
+    };
+
+    if (requestedNum === embeddedPuzzleNum && embeddedData) {
+      const isSameDay = liveTodayNum > 0 ? requestedNum === liveTodayNum : !embeddedIsBackInTime;
+      const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 0;
+      return launch(embeddedData, embeddedPuzzleId, isSameDay, offset);
+    }
+
+    const fetchFn =
+      typeof opts.fetchFn === 'function'
+        ? opts.fetchFn
+        : typeof fetch === 'function'
+          ? fetch
+          : null;
+    if (!fetchFn) return fail('unavailable');
+
+    return fetchFn(resolvePuzzleJsonUrl(gameId, requestedNum))
+      .then((resp) => {
+        if (!resp || !resp.ok) throw new Error('HTTP error');
+        return resp.json();
+      })
+      .then((payload) => {
+        const data = payload && payload.data !== undefined ? payload.data : payload;
+        if (!data || typeof data !== 'object') throw new Error('Invalid payload');
+        const pid = payload && payload.puzzleId !== undefined ? payload.puzzleId : requestedNum;
+        const isSameDay = liveTodayNum > 0 && requestedNum === liveTodayNum;
+        const offset = liveTodayNum > 0 ? Math.max(0, liveTodayNum - requestedNum) : 1;
+        return launch(data, pid, isSameDay, offset);
+      })
+      .catch(() => fail('unavailable'));
+  }
+
+  function _setNavButtonState(btn, href) {
+    if (!btn) return;
+    const isBtn = typeof btn.tagName === 'string' && btn.tagName.toUpperCase() === 'BUTTON';
+    const setAttr = (k, v) => btn.setAttribute && btn.setAttribute(k, v);
+    const rmAttr = (k) => btn.removeAttribute && btn.removeAttribute(k);
+    if (href) {
+      if (isBtn) {
+        btn.disabled = false;
+        btn.onclick = () => {
+          if (typeof window !== 'undefined' && window.location) window.location.href = href;
+        };
+        setAttr('data-href', href);
+      } else if (btn.setAttribute) {
+        btn.setAttribute('href', href);
+      } else {
+        btn.href = href;
+      }
+      if (btn.classList) btn.classList.remove('hidden', 'opacity-30', 'pointer-events-none');
+      rmAttr('aria-disabled');
+      rmAttr('tabindex');
+    } else {
+      if (isBtn) {
+        btn.disabled = true;
+        btn.onclick = null;
+        rmAttr('data-href');
+      } else if (btn.removeAttribute) {
+        btn.removeAttribute('href');
+      } else {
+        delete btn.href;
+      }
+      setAttr('aria-disabled', 'true');
+      if (!isBtn) setAttr('tabindex', '-1');
+      if (btn.classList) {
+        btn.classList.remove('hidden');
+        btn.classList.add('opacity-30', 'pointer-events-none');
+      }
+    }
+    if (btn.style) btn.style.display = '';
+  }
+
+  function initDayNavigation(opts = {}) {
+    const gameId = opts.gameId || (typeof window !== 'undefined' ? window.GAME_ID : '') || '';
+    const maxBackDays = Number.isFinite(opts.maxBackDays) ? opts.maxBackDays : 7;
+    const pathname =
+      typeof opts.pathname === 'string'
+        ? opts.pathname
+        : (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+    const byId = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+    const backBtn =
+      opts.backBtn ||
+      byId(opts.backBtnId || 'nav-back-btn') ||
+      (!opts.backBtnId ? byId('prev-puzzle-btn') : null);
+    const frontBtn =
+      opts.frontBtn ||
+      byId(opts.frontBtnId || 'nav-front-btn') ||
+      (!opts.frontBtnId ? byId('next-puzzle-btn') : null);
+
+    const pMatch = pathname.match(/_p(\d+)(?:\.html)?$/i);
+    const dMatch = pathname.match(/_d(\d+)(?:\.html)?$/i);
+    let backHref = null;
+    let frontHref = null;
+    let mode;
+
+    if (pMatch) {
+      mode = 'permalink';
+      const cur = opts.puzzleNum > 0 ? opts.puzzleNum : parseInt(pMatch[1], 10);
+      const getPuzzleNum =
+        typeof window !== 'undefined' &&
+        window.FootyUI &&
+        typeof window.FootyUI.getGamePuzzleNum === 'function'
+          ? window.FootyUI.getGamePuzzleNum
+          : null;
+      const today =
+        opts.todayPuzzleNum > 0
+          ? opts.todayPuzzleNum
+          : (getPuzzleNum ? getPuzzleNum(gameId) : 0) || cur;
+      if (cur > 1) backHref = `${gameId}_p${cur - 1}.html`;
+      if (today > 0 && cur < today - 1) frontHref = `${gameId}_p${cur + 1}.html`;
+      else if (today > 0 && cur === today - 1) frontHref = `${gameId}.html`;
+    } else {
+      const off =
+        Number.isFinite(opts.dayOffset) && opts.dayOffset >= 0
+          ? opts.dayOffset
+          : dMatch
+            ? parseInt(dMatch[1], 10)
+            : opts.isBackInTime
+              ? 1
+              : 0;
+      mode = off > 0 ? 'offset' : 'daily';
+      const pNum = opts.puzzleNum > 0 ? opts.puzzleNum : 0;
+      if (off + 1 <= maxBackDays && (pNum === 0 || pNum > 1))
+        backHref = `${gameId}_d${off + 1}.html`;
+      if (off > 1) frontHref = `${gameId}_d${off - 1}.html`;
+      else if (off === 1) frontHref = `${gameId}.html`;
+    }
+
+    _setNavButtonState(backBtn, backHref);
+    _setNavButtonState(frontBtn, frontHref);
+    return { backHref, frontHref, mode };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.FootyUI = window.FootyUI || {};
+    window.FootyUI.initDayNavigation = initDayNavigation;
+    window.FootyUI.parsePermalinkRoute = parsePermalinkRoute;
+    window.FootyUI.resolvePuzzleJsonUrl = resolvePuzzleJsonUrl;
+    window.FootyUI.renderPermalinkRecovery = renderPermalinkRecovery;
+    window.FootyUI.bootGamePermalink = bootGamePermalink;
+  }
+})();

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Archivo #42 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker</title>
+    <title>Archivo #43 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker</title>
     <meta name="description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta name="keywords" content="anyone but, football trivia, soccer quiz, daily football puzzle, transfer quiz, inverse trivia, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archivo #42 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
+    <meta property="og:title" content="Archivo #43 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
     <meta property="og:description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,7 +37,7 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Archivo #42 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #43 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
     <meta name="twitter:description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -683,13 +683,14 @@
     <!-- Shared component libraries -->
     <script src="../../games/footy-i18n.min.js?v=17"></script>
     <script src="../../games/footy-ui.min.js?v=17"></script>
+    <script src="../../games/footy-permalink.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Darwin Núñez", "excluded_player_id": 546543, "total_tables": 3, "tables": [{"table_number": 1, "label": "Jugó en Al-Hilal (valor de mercado máx. ≥ €30M)", "answer_count": 9, "answers": ["João Cancelo", "Kalidou Koulibaly", "Karim Benzema", "Malcom", "Neymar", "Renan Lodi", "Rúben Neves", "Sergej Milinković-Savić", "Theo Hernández"]}, {"table_number": 2, "label": "Uruguayo con 30+ goles en su carrera", "answer_count": 18, "answers": ["Cristhian Stuani", "Diego Godín", "Diego Rossi", "Edinson Cavani", "Facundo Torres", "Federico Valverde", "Gastón Pereiro", "Gastón Ramírez", "Giorgian de Arrascaeta", "Lucas Torreira", "Luis Suárez", "Matías Vecino", "Maxi Gómez", "Maximiliano Pereira", "Nicolás Lodeiro", "Rodrigo Zalazar", "Sebastián Coates", "Álvaro Rodríguez"]}, {"table_number": 3, "label": "Uruguayo con 50+ goles en su carrera", "answer_count": 11, "answers": ["Cristhian Stuani", "Diego Rossi", "Edinson Cavani", "Facundo Torres", "Gastón Pereiro", "Gastón Ramírez", "Giorgian de Arrascaeta", "Luis Suárez", "Maxi Gómez", "Nicolás Lodeiro", "Sebastián Coates"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Frenkie de Jong", "excluded_player_id": 326330, "total_tables": 3, "tables": [{"table_number": 1, "label": "Neerlandés que jugó en Barcelona", "answer_count": 17, "answers": ["Boudewijn Zenden", "Douglas", "Edgar Davids", "Frank de Boer", "Giovanni van Bronckhorst", "Ibrahim Afellay", "Jasper Cillessen", "Johan Cruyff", "Luuk de Jong", "Marc Overmars", "Mark van Bommel", "Memphis Depay", "Patrick Kluivert", "Phillip Cocu", "Ronald Koeman", "Ronald de Boer", "Winston Bogarde"]}, {"table_number": 2, "label": "Played for BOTH Ajax \u0026 Barcelona", "answer_count": 21, "answers": ["André Onana", "Bojan Krkic", "Edgar Davids", "Frank de Boer", "Gabri", "Isaac Cuenca", "Jari Litmanen", "Jasper Cillessen", "Johan Cruyff", "Luis Suárez", "Marc Overmars", "Maxwell", "Michael Laudrup", "Oleguer", "Patrick Kluivert", "Ronald Koeman", "Ronald de Boer", "Sergiño Dest", "Thomas Vermaelen", "Winston Bogarde", "Zlatan Ibrahimović"]}, {"table_number": 3, "label": "Jugó en Ajax (valor de mercado máx. ≥ €80M)", "answer_count": 3, "answers": ["Christian Eriksen", "Luis Suárez", "Ryan Gravenberch"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
-        const PUZZLE_NUMBER    = 42;
-        const PUZZLE_ID        = 42;
+        const PUZZLE_NUMBER    = 43;
+        const PUZZLE_ID        = 43;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -702,9 +703,15 @@
         const ACCENT_HEX    = '#ff6699';
         const INITIAL_LIVES = 5;
 
-        const activeGameData = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : null;
-        const puzzleNum      = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1;
-        const isBackInTime   = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : null,
+            embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+            maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
         const maxBackDays    = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
         const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
         if (activeGameData) {
@@ -736,7 +743,7 @@
         // FootyUI Controller Instances
         let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor(ACCENT_HEX);
 
             storage = new FootyUI.FootyStorage(GAME_ID);
@@ -866,38 +873,17 @@
         }
 
         function setupNavButtons() {
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            let currentOffset = 0;
-            if (typeof DAY_OFFSET === 'number' && !Number.isNaN(DAY_OFFSET)) {
-                currentOffset = DAY_OFFSET;
-            } else {
-                const match = window.location.pathname.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
-                if (match) {
-                    currentOffset = parseInt(match[1], 10);
-                }
-            }
-
-            if (backBtn) {
-                if (currentOffset < maxBackDays && puzzleNum > 1) {
-                    backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                    backBtn.classList.remove('opacity-30', 'pointer-events-none');
-                } else {
-                    backBtn.removeAttribute('href');
-                    backBtn.classList.add('opacity-30', 'pointer-events-none');
-                }
-            }
-
-            if (frontBtn) {
-                if (currentOffset > 0) {
-                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_d${currentOffset - 1}.html`;
-                    frontBtn.classList.remove('opacity-30', 'pointer-events-none');
-                } else {
-                    frontBtn.removeAttribute('href');
-                    frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                }
-            }
+            const resolvedOffset =
+                typeof dayOffset === 'number' && !Number.isNaN(dayOffset)
+                    ? dayOffset
+                    : (typeof DAY_OFFSET === 'number' && !Number.isNaN(DAY_OFFSET) ? DAY_OFFSET : undefined);
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset: resolvedOffset,
+                maxBackDays,
+                isBackInTime,
+            });
         }
 
         function getHintText(name) {
@@ -1805,6 +1791,7 @@
                 return '⬛';
             }).join('');
         }
+        });
     </script>
 </body>
 </html>

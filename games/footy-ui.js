@@ -1440,6 +1440,7 @@
       getLoadedItems,
       findCached,
       resolveMatch,
+      getConfig,
       configure,
       clearCache,
     };
@@ -4092,10 +4093,25 @@
       return typeof key === 'string' && key.startsWith('bit_');
     }
 
-    function normBit(puzzleNum, isBackInTime) {
+    /**
+     * Dynamically resolves whether a puzzle interaction should use archive ('bit_') storage
+     * or today's live daily storage. Same-day _p{today} links resolve to daily mode even if
+     * the caller passed isBackInTime=true.
+     */
+    function resolveArchiveMode(puzzleNum, isBackInTime) {
       if (!isBackInTime) return false;
       const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-      return /_p\d+\.html$/.test(p) ? resolveIsBackInTime(p, gameId, puzzleNum) : true;
+      if (/_p\d+\.html$/.test(p)) {
+        return resolveIsBackInTime(p, gameId, puzzleNum);
+      }
+      if (/_d\d+\.html$/.test(p)) return true;
+      const numericPuzzle = Number(puzzleNum);
+      if (!Number.isFinite(numericPuzzle) || numericPuzzle <= 0) return true;
+      const liveTodayNum = getGamePuzzleNum(gameId);
+      if (liveTodayNum > 0 && numericPuzzle === liveTodayNum) {
+        return false;
+      }
+      return true;
     }
 
     /**
@@ -4182,12 +4198,12 @@
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !isBackInTime && res.date !== todayStr()) {
+      if (res && !archiveMode && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -4195,12 +4211,12 @@
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
     this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       if (d.history[histKey]) {
         delete d.history[histKey];
-        if (!isBackInTime && String(d.lastPuzzleNum) === String(puzzleNum)) {
+        if (!archiveMode && String(d.lastPuzzleNum) === String(puzzleNum)) {
           d.lastPlayedDate = null;
           d.lastPuzzleNum = null;
         }
@@ -4268,8 +4284,8 @@
 
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         const map = loadArchiveInProgressMap();
         const key = String(puzzleNum);
@@ -4291,9 +4307,9 @@
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
-      if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         try {
           const map = loadArchiveInProgressMap();
@@ -4327,9 +4343,9 @@
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
-      if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return null;
         try {
           const map = loadArchiveInProgressMap();
@@ -4389,19 +4405,19 @@
       outcome = null,
       extra = null
     ) => {
-      isBackInTime = normBit(puzzleNum, isBackInTime);
-      this.clearInProgress(puzzleNum, isBackInTime);
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (isBackInTime || existing.date === today)) {
+      if (existing && (archiveMode || existing.date === today)) {
         return Object.assign({}, d, { streak: getActiveStreak(d) });
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
-      if (!isBackInTime) {
+      if (!archiveMode) {
         const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
         d.played++;
         if (won) {
@@ -5491,15 +5507,22 @@
       if (!anchor) return;
       const href = anchor.getAttribute?.('href') || anchor.href || '';
       const archiveMatch = String(href).match(
-        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
+        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
       );
       if (!archiveMatch) return;
 
-      trackEvent('archive_replay_click', {
+      const routeType = archiveMatch[2].toLowerCase();
+      const routeNum = parseInt(archiveMatch[3], 10);
+      const payload = {
         game_id: archiveMatch[1],
-        days_ago: parseInt(archiveMatch[2], 10),
         extraDetails: 'surface: answers_hub',
-      });
+      };
+      if (routeType === 'd') {
+        payload.days_ago = routeNum;
+      } else {
+        payload.puzzle_num = routeNum;
+      }
+      trackEvent('archive_replay_click', payload);
     });
   }
 
@@ -6250,8 +6273,7 @@
       typeof document !== 'undefined' &&
         $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
       window.GAME_ID,
-      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) ||
-        [])[1],
+      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_[dp]\d+)?\.html/i) || [])[1],
     ]) {
       const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;
@@ -7759,7 +7781,7 @@
         break;
       }
       case 'linem_up': {
-        titleLine = titleFor("Lin'em Up");
+        titleLine = titleFor("Lin'em Up", 'Once Inicial');
         const clash =
           opts.targetName ||
           (typeof DAILY_LINEM_UP_GAME !== 'undefined'
@@ -7878,10 +7900,13 @@
       const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
       const lines = fullText.split('\n');
       const title = lines[0] || 'Playmaker';
-      const shareBody =
-        lines.length > 1 && lines[lines.length - 1].trim() === shareUrl
+      const lastLine = lines[lines.length - 1].trim();
+      const normalizedLastLine = lastLine.replace(/^🔗\s*/, '');
+      const strippedBody =
+        lines.length > 1 && normalizedLastLine === shareUrl
           ? lines.slice(0, -1).join('\n').trim()
-          : fullText;
+          : '';
+      const shareBody = strippedBody || fullText;
 
       try {
         Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
@@ -8941,18 +8966,11 @@
       }
 
       const isEs = isSpanishLocale();
-      const statusText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('post_game_completed')
-          : isEs
-            ? 'Juego Completado'
-            : 'Game Completed';
-      const reopenText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('view_results_share')
-          : isEs
-            ? 'Ver Resultados y Compartir'
-            : 'View Results & Share';
+      const statusText = _tKey('post_game_completed', isEs ? 'Juego Completado' : 'Game Completed');
+      const reopenText = _tKey(
+        'view_results_share',
+        isEs ? 'Ver Resultados y Compartir' : 'View Results & Share'
+      );
 
       let bar = existingBar;
       if (!bar) {
@@ -8980,11 +8998,7 @@
               </button>
           `;
 
-      const reopenBtn =
-        $id('fa-reopen-modal-btn') ||
-        (typeof bar.querySelector === 'function'
-          ? bar.querySelector('#fa-reopen-modal-btn')
-          : null);
+      const reopenBtn = $id('fa-reopen-modal-btn') || bar.querySelector?.('#fa-reopen-modal-btn');
       if (reopenBtn) {
         reopenBtn.onclick = () => {
           const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
@@ -9025,23 +9039,16 @@
     if (modal && !modal._faDialogCloseBound && typeof modal.querySelector === 'function') {
       modal._faDialogCloseBound = true;
       ['#modal-close-btn', '#modal-close-btn2'].forEach((sel) => {
-        const btn = modal.querySelector(sel);
-        if (btn && typeof btn.addEventListener === 'function') {
-          btn.addEventListener('click', () => {
-            if (FootyDialog.isOpen(modal)) {
-              this.hide();
-              if (sel === '#modal-close-btn2' && typeof cfg.onSecondaryClose === 'function') {
-                cfg.onSecondaryClose();
-              }
-            }
-          });
-        }
-      });
-      if (cfg.closeOnBackdrop && typeof modal.addEventListener === 'function') {
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal && FootyDialog.isOpen(modal)) {
+        modal.querySelector(sel)?.addEventListener?.('click', () => {
+          if (FootyDialog.isOpen(modal)) {
             this.hide();
+            if (sel === '#modal-close-btn2') cfg.onSecondaryClose?.();
           }
+        });
+      });
+      if (cfg.closeOnBackdrop) {
+        modal.addEventListener?.('click', (e) => {
+          if (e.target === modal && FootyDialog.isOpen(modal)) this.hide();
         });
       }
     }
@@ -9161,14 +9168,12 @@
         iconEl.setAttribute('aria-hidden', 'true');
         if (isWin) {
           iconEl.textContent = 'emoji_events';
-          iconEl.className = 'material-symbols-outlined text-6xl text-accent';
         } else if (isPartial) {
           iconEl.textContent = 'military_tech';
-          iconEl.className = 'material-symbols-outlined text-6xl text-amber-400';
         } else {
           iconEl.textContent = 'dangerous';
-          iconEl.className = 'material-symbols-outlined text-6xl text-error';
         }
+        iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
       }
       const defaultTitle = isWin
         ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -9195,13 +9200,7 @@
       }
       if (scoreEl) {
         scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
-        if (isPartial) {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-amber-400';
-        } else if (isWin) {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-correct';
-        } else {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-on-surface-variant';
-        }
+        scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
       }
       if (streakEl) streakEl.textContent = opts.streak;
 
@@ -9214,28 +9213,29 @@
       let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
       let gifEl = $id(cfg.gifId || 'modal-gif');
 
-      if (!gifContainer && modal) {
-        if (modalCard) {
-          gifContainer = $el('div');
-          gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
-          gifContainer.className =
-            'w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden';
-          gifEl = $el('img');
-          gifEl.id = cfg.gifId || 'modal-gif';
-          gifEl.className =
-            'max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl';
-          gifContainer.appendChild(gifEl);
+      if (!gifContainer && modal && modalCard) {
+        gifContainer = $el('div');
+        gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
+        gifContainer.className =
+          'w-full rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3';
+        gifEl = $el('img');
+        gifEl.id = cfg.gifId || 'modal-gif';
+        gifEl.className = 'max-w-full rounded-xl';
+        gifContainer.appendChild(gifEl);
 
-          const msgElParent = msgEl?.parentElement || titleEl?.parentElement;
-          if (msgElParent && msgElParent.nextSibling) {
-            modalCard.insertBefore(gifContainer, msgElParent.nextSibling);
-          } else {
-            modalCard.appendChild(gifContainer);
-          }
+        const msgElParent = msgEl?.parentElement || titleEl?.parentElement;
+        if (msgElParent && msgElParent.nextSibling) {
+          modalCard.insertBefore(gifContainer, msgElParent.nextSibling);
+        } else {
+          modalCard.appendChild(gifContainer);
         }
       }
 
       if (gifContainer && gifEl) {
+        if (gifEl.getAttribute?.('alt') == null) {
+          gifEl.alt = '';
+          gifEl.setAttribute?.('alt', '');
+        }
         gifContainer.classList.add('hidden');
         gifEl.src = '';
         // Ensure responsive non-crop classes if HTML already had fixed object-cover
@@ -9252,26 +9252,21 @@
         );
 
         const query = buildGiphyQuery(opts);
+        const showGif = (url) => {
+          if (url) {
+            gifEl.src = url;
+            gifContainer.classList.remove('hidden');
+          }
+        };
 
         fetchGiphyGif(query, (gifUrl) => {
           if (gifUrl) {
-            gifEl.src = gifUrl;
-            gifContainer.classList.remove('hidden');
+            showGif(gifUrl);
           } else if (isPartial && query !== 'football applause') {
-            fetchGiphyGif('football applause', (fallbackUrl) => {
-              if (fallbackUrl) {
-                gifEl.src = fallbackUrl;
-                gifContainer.classList.remove('hidden');
-              }
-            });
+            fetchGiphyGif('football applause', showGif);
           } else if (opts.won && query !== 'soccer celebration') {
             // Fallback search if specific GIF not found
-            fetchGiphyGif('soccer celebration', (fallbackUrl) => {
-              if (fallbackUrl) {
-                gifEl.src = fallbackUrl;
-                gifContainer.classList.remove('hidden');
-              }
-            });
+            fetchGiphyGif('soccer celebration', showGif);
           }
         });
       }
@@ -9535,19 +9530,15 @@
             ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =
-              (typeof ctaWrap.querySelector === 'function'
-                ? ctaWrap.querySelector('#fa-modal-all-done-cta')
-                : null) || $id('fa-modal-all-done-cta');
-            if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
-              allDoneCtaEl.addEventListener('click', () => {
-                trackEvent('all_done_hub_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  to_game: 'lobby',
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                });
+              ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
+            allDoneCtaEl?.addEventListener?.('click', () => {
+              trackEvent('all_done_hub_cta_click', {
+                from_game: activeGameId || 'unknown',
+                to_game: 'lobby',
+                daily_completed: snapshot.completed,
+                locale: snapshot.locale,
               });
-            }
+            });
           }
         }
       } catch (_) {}
@@ -9570,18 +9561,14 @@
                     const m = String(link.href || '').match(/_d(\d+)\.html/i);
                     return m ? parseInt(m[1], 10) : idx + 1;
                   })();
-            if (typeof a.setAttribute === 'function') {
-              if (archiveGameId) a.setAttribute('data-game-id', archiveGameId);
-              a.setAttribute('data-days-ago', String(daysAgo));
-            }
-            if (typeof a.addEventListener === 'function') {
-              a.addEventListener('click', () => {
-                trackEvent('archive_replay_click', {
-                  game_id: archiveGameId,
-                  days_ago: daysAgo,
-                });
+            if (archiveGameId) a.setAttribute?.('data-game-id', archiveGameId);
+            a.setAttribute?.('data-days-ago', String(daysAgo));
+            a.addEventListener?.('click', () => {
+              trackEvent('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
               });
-            }
+            });
             container.appendChild(a);
           });
           container.parentElement?.classList.remove('hidden');
@@ -9604,13 +9591,15 @@
         const isEs = isSpanishLocale();
         const parts = [resolvedTitle];
         if (opts.score !== undefined && opts.maxScore !== undefined) {
-          const scoreAnnouncement =
-            typeof FootyI18n !== 'undefined' && FootyI18n.t
-              ? FootyI18n.t('a11y_modal_score', { score: opts.score, maxScore: opts.maxScore })
-              : isEs
+          parts.push(
+            _tKey(
+              'a11y_modal_score',
+              isEs
                 ? `Puntuación final ${opts.score} de ${opts.maxScore}.`
-                : `Final score ${opts.score} out of ${opts.maxScore}.`;
-          parts.push(scoreAnnouncement);
+                : `Final score ${opts.score} out of ${opts.maxScore}.`,
+              { score: opts.score, maxScore: opts.maxScore }
+            )
+          );
         } else if (resolvedMsg) {
           parts.push(resolvedMsg);
         }

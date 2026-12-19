@@ -220,6 +220,15 @@ function createTemplateSandbox({ scriptCode, gameDataVar, gameData, playersList,
     trackSkip: () => {},
     trackGiveUp: () => {},
     confirm: () => {},
+    bootGamePermalink: (opts, startFn) =>
+      startFn({
+        gameData: opts.embeddedData,
+        puzzleNum: opts.embeddedPuzzleNum,
+        puzzleId: opts.embeddedPuzzleId,
+        isBackInTime: Boolean(opts.embeddedIsBackInTime),
+        dayOffset: opts.embeddedDayOffset || 0,
+      }),
+    initDayNavigation: () => {},
     FootyDropdown: function MockDropdown(opts) {
       capturedDropdownOpts = opts;
       this.getSelected = () => selectedPlayer;
@@ -579,6 +588,7 @@ async function testTop10FallbackAliasMatching() {
     trackGuess: () => {},
     trackGameEnd: () => {},
     confirm: () => {},
+    initDayNavigation: () => {},
     syncPuzzleOverrides: null,
     FootyDropdown: function MockDropdown(opts) {
       capturedDropdownOpts = opts;
