@@ -933,6 +933,11 @@ class PuzzleVerifier:
             for p in self.all_players
             if isinstance(p, dict) and p.get("player_id") is not None
         }
+        self.players_by_id = {
+            str(p.get("player_id")): p
+            for p in self.all_players
+            if isinstance(p, dict) and p.get("player_id") is not None
+        }
         self._shard_player_ids = None
         self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(
             self.all_clubs
@@ -1229,6 +1234,27 @@ class PuzzleVerifier:
                 player_name,
             )
             ok = False
+
+        catalog_rec = self.players_by_id.get(pid_key)
+        norm_csv_name = normalize_search_text(player_name) if player_name else ""
+        if catalog_rec and norm_csv_name:
+            catalog_name = catalog_rec.get("Name") or ""
+            catalog_aliases = catalog_rec.get("Aliases") or catalog_rec.get("aliases") or []
+            accepted_norms = {normalize_search_text(catalog_name)}
+            for alias in catalog_aliases:
+                norm_alias = normalize_search_text(alias)
+                if norm_alias:
+                    accepted_norms.add(norm_alias)
+            if norm_csv_name not in accepted_norms:
+                self.log_issue(
+                    game_id,
+                    puzzle_num,
+                    "ERROR",
+                    f"Player '{player_name}' (player_id={pid_key}) does not match catalog Name '{catalog_name}' or Aliases {catalog_aliases!r}",
+                    "player",
+                    player_name,
+                )
+                ok = False
         return ok
 
     def ensure_player_exists(
