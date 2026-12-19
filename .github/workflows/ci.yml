@@ -75,6 +75,7 @@ jobs:
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
             tests/test_shared_text_normalizer.py \
+            tests/test_rarity_build.py \
             tests/test_sharded_catalogs_and_assets.py \
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \

@@ -352,6 +352,91 @@ export function FootyModal(cfg) {
       if (el) el.textContent = opts.extraText;
     }
 
+    // Rarity Score Row (open-answer modes only)
+    let rarityRow = $id('modal-rarity-row');
+    const hasRarity = typeof opts.rarityScore === 'number' && Number.isFinite(opts.rarityScore);
+    if (hasRarity && modalCard) {
+      if (!rarityRow) {
+        rarityRow = $el('div');
+        rarityRow.id = 'modal-rarity-row';
+        rarityRow.className =
+          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1';
+        const statsBox = scoreEl && scoreEl.parentElement && scoreEl.parentElement.parentElement;
+        if (statsBox && statsBox.parentElement === modalCard && statsBox.nextSibling) {
+          modalCard.insertBefore(rarityRow, statsBox.nextSibling);
+        } else if (statsBox && statsBox.parentElement === modalCard) {
+          modalCard.appendChild(rarityRow);
+        } else {
+          modalCard.appendChild(rarityRow);
+        }
+      }
+      rarityRow.classList.remove('hidden');
+      const isEsRarity = isSpanishLocale();
+      const rarityLabel = _tKey(
+        'rarity_score',
+        isEsRarity ? 'Puntuación de Rareza' : 'Rarity Score'
+      );
+      const rarityTooltip = _tKey(
+        'rarity_tooltip',
+        isEsRarity
+          ? 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)'
+          : 'Lower is rarer (1–99 per pick, +100 per missed slot)'
+      );
+      const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+      const tierIconMap = {
+        rarity_tier_unicorn: '🦄',
+        rarity_tier_deep_cut: '💎',
+        rarity_tier_cult_hero: '🎯',
+        rarity_tier_crowd_fav: '⭐',
+        rarity_tier_household: '🏟️',
+      };
+      const tierIcon = tierIconMap[opts.rarityTierKey] || '💎';
+      rarityRow.title = rarityTooltip;
+      rarityRow.textContent = '';
+
+      const topLine = $el('div');
+      topLine.className = 'flex items-center justify-between gap-2 flex-wrap';
+      const labelWrap = $el('div');
+      labelWrap.className = 'flex items-center gap-2';
+      const lblSpan = $el('span');
+      lblSpan.className =
+        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant';
+      lblSpan.textContent = rarityLabel;
+      const valSpan = $el('span');
+      valSpan.id = 'modal-rarity-score';
+      valSpan.className = 'font-headline text-xl sm:text-2xl text-accent leading-none';
+      valSpan.textContent = String(Math.round(opts.rarityScore));
+      labelWrap.appendChild(lblSpan);
+      labelWrap.appendChild(valSpan);
+      topLine.appendChild(labelWrap);
+
+      if (tierText) {
+        const badge = $el('span');
+        badge.id = 'modal-rarity-tier';
+        badge.className = 'fa-rarity-badge font-mono';
+        badge.textContent = `${tierIcon} ${tierText}`;
+        topLine.appendChild(badge);
+      }
+      rarityRow.appendChild(topLine);
+
+      if (opts.rarestPick && opts.rarestPick.name) {
+        const pickLine = $el('div');
+        pickLine.id = 'modal-rarest-pick';
+        pickLine.className =
+          'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap';
+        const pickLbl = $el('span');
+        pickLbl.textContent = `${_tKey('rarity_rarest_pick', isEsRarity ? 'Elección más rara' : 'Rarest Pick')}:`;
+        const pickVal = $el('span');
+        pickVal.className = 'text-white font-semibold';
+        pickVal.textContent = `${opts.rarestPick.name} (${opts.rarestPick.weight})`;
+        pickLine.appendChild(pickLbl);
+        pickLine.appendChild(pickVal);
+        rarityRow.appendChild(pickLine);
+      }
+    } else if (rarityRow && rarityRow.classList) {
+      rarityRow.classList.add('hidden');
+    }
+
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
     let gifEl = $id(cfg.gifId || 'modal-gif');

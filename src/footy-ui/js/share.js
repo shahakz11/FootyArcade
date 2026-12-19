@@ -489,7 +489,31 @@ export function buildShareText(opts, source) {
     }
   }
 
-  return [titleLine, subLine, emojiGrid, statusLine, challengeLine, `🔗 ${url}`]
+  let rarityLine = '';
+  if (
+    (gameId === 'passport_fc' ||
+      gameId === 'this_and_that' ||
+      gameId === 'anyone_but' ||
+      gameId === 'player_chain') &&
+    typeof opts.rarityScore === 'number' &&
+    Number.isFinite(opts.rarityScore)
+  ) {
+    const roundedRarity = Math.round(opts.rarityScore);
+    const tierLabel = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+    if (tierLabel) {
+      rarityLine = _tKey(
+        'rarity_share_line',
+        isEs
+          ? `💎 Rareza: ${roundedRarity} (${tierLabel})`
+          : `💎 Rarity Score: ${roundedRarity} (${tierLabel})`,
+        { score: roundedRarity, tier: tierLabel }
+      );
+    } else {
+      rarityLine = isEs ? `💎 Rareza: ${roundedRarity}` : `💎 Rarity Score: ${roundedRarity}`;
+    }
+  }
+
+  return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
     .filter(Boolean)
     .join('\n');
 }

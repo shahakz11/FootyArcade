@@ -110,3 +110,22 @@
 .border-partial {
     border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.35) !important;
 }
+
+/* ── Result Modal Rarity Score Row ───────────────────────── */
+#modal-rarity-row {
+    overflow-wrap: anywhere;
+}
+.fa-rarity-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.14);
+    border: 1px solid rgba(var(--fa-accent-rgb, 16, 185, 129), 0.35);
+    color: var(--fa-accent, #10b981);
+}
