@@ -12,12 +12,17 @@ Shared rendering utilities for FootyArcade / Playmaker vertical short video scri
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import datetime
 from functools import lru_cache
 import os
+import subprocess
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from typing import IO
+
     from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -284,3 +289,31 @@ def build_rawvideo_pipe_cmd(
         crf=crf,
         audio_bitrate=audio_bitrate,
     )
+
+
+@contextmanager
+def open_rawvideo_ffmpeg_pipe(cmd: list[str]) -> Iterator[IO[bytes] | None]:
+    """Spawns an FFmpeg rawvideo stdin pipe and guarantees clean teardown and exit checking."""
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    stderr_output = b""
+    try:
+        try:
+            yield proc.stdin
+        except BrokenPipeError:
+            pass
+    finally:
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()
+        if proc.stderr:
+            stderr_output = proc.stderr.read()
+            proc.stderr.close()
+        proc.wait()
+
+    if proc.returncode != 0:
+        err_msg = stderr_output.decode("utf-8", errors="ignore")
+        raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
