@@ -18,5 +18,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-19_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-19",
+    "publish_id": "v_inbox_file~v2.7720907553374341141",
+    "target_name": "Tiemou\u00e9 Bakayoko",
+    "posted_at": "2026-12-19T07:05:35.521284+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
