@@ -154,7 +154,7 @@ async function runTests() {
   assert.strictEqual(fetchCalls.length, 0, 'Zero catalog requests should occur on initial load');
   console.log('✓ Test 1 passed: Zero catalog fetches on initial load');
 
-  // 2. Typing accented/alias queries fetches _manifest.json and the matching adaptive shard
+  // 2. Typing accented/alias and 2-char cold queries uses embedded manifest with zero _manifest.json or _seed.json fetches
   pInput.value = 'Pele';
   pInput.dispatchEvent({ type: 'input' });
   await new Promise((r) => setTimeout(r, 80));
@@ -165,15 +165,47 @@ async function runTests() {
     `Expected Pelé as #1, got ${peleItems[0].Name}`
   );
   assert(
-    fetchCalls.some((u) => u.includes('/players/_manifest.json?v=13')),
-    'Should fetch versioned _manifest.json'
+    !fetchCalls.some((u) => u.includes('_manifest.json')),
+    'Cold query must use embedded manifest instead of fetching _manifest.json'
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_seed.json')),
+    'Cold shard query must not eagerly fetch _seed.json'
   );
   assert(
     fetchCalls.some((u) => u.includes('/players/pel.json?v=13')),
     'Should fetch versioned adaptive pel.json shard'
   );
+  assert.strictEqual(
+    fetchCalls.length,
+    1,
+    `Cold query "Pele" should make exactly 1 fetch, got ${JSON.stringify(fetchCalls)}`
+  );
+
+  fetchCalls = [];
+  pInput.value = 'me';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const meItems = playerDropdown.getCurrentItems();
+  assert(
+    meItems.length > 0 && meItems.some((p) => /Messi/i.test(p.Name)),
+    'Cold 2-char query "me" should return Lionel Messi'
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_manifest.json')),
+    'Cold 2-char query must not fetch _manifest.json'
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_seed.json')),
+    'Cold 2-char query must not fetch _seed.json'
+  );
+  assert.deepStrictEqual(
+    fetchCalls,
+    ['../games/catalog/players/me.json?v=13'],
+    `Cold 2-char query "me" should only fetch me.json?v=13, got ${JSON.stringify(fetchCalls)}`
+  );
   console.log(
-    `✓ Test 2 passed: Accented query "Pele" fetches _manifest.json + pel.json?v=13 and ranks ${peleItems[0].Name} #1`
+    `✓ Test 2 passed: Cold queries "Pele" and "me" use embedded manifest (0 _manifest.json, 0 _seed.json) and rank ${peleItems[0].Name} #1`
   );
 
   // 3. Club alias query ("Barca" -> Barcelona)
@@ -196,6 +228,10 @@ async function runTests() {
     barcaItems[0].name,
     'Barcelona',
     `Expected Barcelona as #1 for Barca, got ${barcaItems[0].name}`
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_seed.json')),
+    'Club shard query must not eagerly fetch _seed.json'
   );
   assert(
     fetchCalls.some((u) => u.includes('/clubs/ba.json?v=13')),
@@ -558,7 +594,11 @@ async function runTests() {
   await new Promise((r) => setTimeout(r, 80));
   assert(
     fetchCalls.some((u) => u.includes('/players/_manifest.json?v=13')),
-    'Hot 2-char query should load _manifest.json'
+    'After clearCache(), hot 2-char query should fall back to fetching _manifest.json'
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_seed.json')),
+    'Hot 2-char query must not eagerly fetch _seed.json'
   );
   assert(
     fetchCalls.some((u) => u.includes('/players/ma.json?v=13')),
@@ -581,6 +621,10 @@ async function runTests() {
   assert(
     !fetchCalls.some((u) => u.includes('_manifest.json')),
     '_manifest.json must be cached for the session'
+  );
+  assert(
+    !fetchCalls.some((u) => u.includes('_seed.json')),
+    '3-char split query must not eagerly fetch _seed.json'
   );
   assert(
     fetchCalls.some((u) => u.includes('/players/mar.json?v=13')),
