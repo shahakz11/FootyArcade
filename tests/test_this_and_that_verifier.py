@@ -400,6 +400,53 @@ class TestThisAndThatVerifier(unittest.TestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test_env_key_12345"}):
             self.assertEqual(get_gemini_api_key(), "test_env_key_12345")
 
+    def test_update_puzzle_in_csv_uses_atomic_write_and_preserves_file_on_error(self):
+        """Test that update_puzzle_in_csv calls atomic_write_csv and leaves CSV intact on write error."""
+        initial_answers = ["Frank Lampard"]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "Won the UEFA Champions League",
+                "statement_b": "Played for West Ham United",
+                "statement_a_es": "Ganó la UEFA Champions League",
+                "statement_b_es": "Jugó en el West Ham United",
+                "total_answers": "1",
+                "answer_names": json.dumps(initial_answers),
+                "answer_details": json.dumps([{"name": "Frank Lampard"}]),
+            }
+        ]
+        csv_path = self._create_temp_csv(csv_rows)
+        with open(csv_path, "r", encoding="utf-8") as f:
+            original_contents = f.read()
+
+        # Verify atomic_write_csv is invoked on successful update
+        from scripts.llm_verify_utils import atomic_write_csv as real_atomic_write
+
+        with patch(
+            "scripts.verify_this_and_that_llm.atomic_write_csv", wraps=real_atomic_write
+        ) as mock_atomic:
+            updated, added = update_puzzle_in_csv(
+                1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
+            )
+        self.assertTrue(updated)
+        self.assertEqual(added, ["Joe Cole"])
+        self.assertEqual(mock_atomic.call_count, 1)
+
+        # Reset file and simulate write error during atomic replace -> original CSV must stay intact
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            f.write(original_contents)
+
+        with patch("os.replace", side_effect=OSError("Simulated disk failure")):
+            with self.assertRaises(OSError):
+                update_puzzle_in_csv(
+                    1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
+                )
+
+        with open(csv_path, "r", encoding="utf-8") as f:
+            after_error_contents = f.read()
+        self.assertEqual(after_error_contents, original_contents)
+
 
 if __name__ == "__main__":
     unittest.main()

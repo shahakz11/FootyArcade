@@ -701,14 +701,15 @@ def cross_examine_pool_with_ai(
     rate_limiter=None,
     concurrency_semaphore=None,
     consensus_max_workers=3,
+    max_candidates=8,
 ):
     """
-    Proactive Pool Verification for Player Chain & Passport FC (from Step 2 onward):
-    1. Query Model 1: 'Which professional footballers played for [teams / club + nationality]?'
+    Proactive Pool Verification for Player Chain, Passport FC, Anyone But, and This & That:
+    1. Query Model 1: 'Which professional footballers played for [teams / club + nationality / criteria]?'
     2. Compare returned players against existing_players in database.
     3. If Model 1 suggests missing players:
-       Query Model 2 with strict senior appearance verification: 'Did [Player X] factually make official senior first-team appearances for [Criteria]?'
-    4. If Model 2 agrees with Model 1 -> populate player into puzzle pool and all_players.json!
+       Query Model 2 with strict senior appearance verification (up to max_candidates).
+    4. If Model 2 agrees with Model 1 -> return confirmed additions and any overflow_count.
     """
     system_prompt = (
         "You are an exhaustive senior football database researcher for Playmaker trivia.\n"
@@ -757,13 +758,17 @@ def cross_examine_pool_with_ai(
         return {
             "status": "complete",
             "missing_added": [],
+            "overflow_count": 0,
             "notes": f"All qualifying players identified by {res1.get('model_used')} already exist in pool.",
         }
 
-    # Step 2: Double-check up to 3 missing players concurrently against Model 2
-    candidates = potential_missing[:3]
+    # Step 2: Double-check up to max_candidates missing players concurrently against Model 2
+    candidate_cap = max(1, int(max_candidates or 8))
+    candidates = potential_missing[:candidate_cap]
+    overflow_count = max(0, len(potential_missing) - len(candidates))
     print(
-        f"  🤖 Step {step_num}: Model 1 found potential missing players: {potential_missing}. Cross-verifying with Model 2..."
+        f"  🤖 Step {step_num}: Model 1 found {len(potential_missing)} potential missing player(s) "
+        f"(verifying {len(candidates)}, overflow={overflow_count}): {candidates}. Cross-verifying with Model 2..."
     )
 
     verify_sys = (
@@ -810,6 +815,7 @@ def cross_examine_pool_with_ai(
     return {
         "status": "success",
         "missing_added": confirmed_additions,
+        "overflow_count": overflow_count,
         "primary_model": res1.get("model_used"),
         "notes": f"Added {len(confirmed_additions)} missing qualifying player(s) confirmed by 2 models.",
     }
@@ -4250,7 +4256,115 @@ def update_anyone_but_pool(puzzle_num, table_num, new_players):
     )
 
 
-def build_tier2_tasks(game_meta):
+def _build_player_catalog_lookup(all_players):
+    """Build a normalized name/alias -> player record lookup from all_players.json entries."""
+    lookup = {}
+    for item in all_players or []:
+        if not isinstance(item, dict):
+            continue
+        raw_name = (item.get("Name") or "").strip()
+        if not raw_name:
+            continue
+        norm_name = normalize_str(raw_name)
+        if norm_name and norm_name not in lookup:
+            lookup[norm_name] = item
+        for alias in item.get("Aliases") or item.get("aliases") or []:
+            if isinstance(alias, str) and alias.strip():
+                norm_alias = normalize_str(alias)
+                if norm_alias and norm_alias not in lookup:
+                    lookup[norm_alias] = item
+    return lookup
+
+
+def update_this_and_that_pools(
+    updates, csv_path="daily_this_and_that_games.csv", catalog_lookup=None
+):
+    """
+    Apply multiple (puzzle_num, new_players) updates to daily_this_and_that_games.csv
+    in a single read and single atomic write pass, enforcing the maximum pool size of 9.
+    """
+    if not updates or not os.path.exists(csv_path):
+        return False
+
+    updates_by_day = {}
+    for puzzle_num, new_players in updates:
+        if not new_players:
+            continue
+        updates_by_day.setdefault(int(puzzle_num), []).extend(new_players)
+    if not updates_by_day:
+        return False
+
+    lookup = catalog_lookup if isinstance(catalog_lookup, dict) else {}
+    rows = []
+    updated = False
+    with open(csv_path, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        for r in reader:
+            try:
+                day = int(r.get("game_day", 0))
+            except (TypeError, ValueError):
+                day = None
+            if day in updates_by_day:
+                try:
+                    cur_names = json.loads(r.get("answer_names", "[]"))
+                    if not isinstance(cur_names, list):
+                        cur_names = []
+                except Exception:
+                    cur_names = []
+                try:
+                    cur_details = json.loads(r.get("answer_details", "[]"))
+                    if not isinstance(cur_details, list):
+                        cur_details = []
+                except Exception:
+                    cur_details = []
+
+                existing_norms = {normalize_str(n) for n in cur_names if isinstance(n, str)}
+                slots = max(0, 9 - len(cur_names))
+                to_add = []
+                for p_name in updates_by_day[day]:
+                    if slots <= 0:
+                        break
+                    if not p_name or not isinstance(p_name, str):
+                        continue
+                    norm_p = normalize_str(p_name)
+                    if not norm_p or norm_p in existing_norms:
+                        continue
+                    existing_norms.add(norm_p)
+                    to_add.append(p_name)
+                    slots -= 1
+
+                if to_add:
+                    for p_name in to_add:
+                        cur_names.append(p_name)
+                        p_entry = lookup.get(normalize_str(p_name), {})
+                        if not isinstance(p_entry, dict):
+                            p_entry = {}
+                        cur_details.append(
+                            {
+                                "name": p_name,
+                                "nationality": p_entry.get("Nationality", ""),
+                                "position": p_entry.get("Position", ""),
+                                "market_value": p_entry.get("MarketValue", 0),
+                                "detail_a": r.get("statement_a", ""),
+                                "detail_b": r.get("statement_b", ""),
+                                "detail_a_es": r.get("statement_a_es", ""),
+                                "detail_b_es": r.get("statement_b_es", ""),
+                            }
+                        )
+                    r["answer_names"] = json.dumps(cur_names, ensure_ascii=False)
+                    r["answer_details"] = json.dumps(cur_details, ensure_ascii=False)
+                    r["total_answers"] = str(len(cur_names))
+                    updated = True
+            rows.append(r)
+
+    if updated:
+        _atomic_write_csv(csv_path, fieldnames, rows)
+        return True
+    return False
+
+
+def build_tier2_tasks(game_meta, include_step1=False):
     """
     Build a flat, deterministically ordered list of independent Tier 2 AI verification tasks
     from Phase 1 game metadata. Each task represents one standard game fact-check or one
@@ -4262,39 +4376,51 @@ def build_tier2_tasks(game_meta):
         if m_type == "player_chain":
             for st in meta.get("steps", []):
                 s_num = st["step_number"]
-                if s_num >= 2:
-                    c_clubs = " & ".join(st["active_clubs"])
-                    c_desc = f"Played for all of these clubs during their career: {c_clubs}"
-                    tasks.append(
-                        {
-                            "order": len(tasks),
-                            "kind": "player_chain_step",
-                            "game_id": gid,
-                            "puzzle_num": p_num,
-                            "step_num": s_num,
-                            "criteria_desc": c_desc,
-                            "existing_players": list(st["valid_players"]),
-                        }
+                existing = list(st["valid_players"])
+                if s_num < 2 and not include_step1 and len(existing) >= 10:
+                    print(
+                        f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
+                        f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
                     )
+                    continue
+                c_clubs = " & ".join(st["active_clubs"])
+                c_desc = f"Played for all of these clubs during their career: {c_clubs}"
+                tasks.append(
+                    {
+                        "order": len(tasks),
+                        "kind": "player_chain_step",
+                        "game_id": gid,
+                        "puzzle_num": p_num,
+                        "step_num": s_num,
+                        "criteria_desc": c_desc,
+                        "existing_players": existing,
+                    }
+                )
         elif m_type == "passport_fc":
             pfc_club = meta.get("club", "")
             for st in meta.get("steps", []):
                 s_num = st["step_number"]
-                if s_num >= 2:
-                    pfc_nat = st["nationality"]
-                    c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
-                    tasks.append(
-                        {
-                            "order": len(tasks),
-                            "kind": "passport_fc_step",
-                            "game_id": gid,
-                            "puzzle_num": p_num,
-                            "step_num": s_num,
-                            "nationality": pfc_nat,
-                            "criteria_desc": c_desc,
-                            "existing_players": list(st["valid_players"]),
-                        }
+                existing = list(st["valid_players"])
+                if s_num < 2 and not include_step1 and len(existing) >= 10:
+                    print(
+                        f"  ℹ️  Skipping [{gid} #{p_num}] Step {s_num} "
+                        f"(pool size {len(existing)} >= 10; pass --include-step1 to verify)"
                     )
+                    continue
+                pfc_nat = st["nationality"]
+                c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
+                tasks.append(
+                    {
+                        "order": len(tasks),
+                        "kind": "passport_fc_step",
+                        "game_id": gid,
+                        "puzzle_num": p_num,
+                        "step_num": s_num,
+                        "nationality": pfc_nat,
+                        "criteria_desc": c_desc,
+                        "existing_players": existing,
+                    }
+                )
         elif m_type == "anyone_but":
             excluded_star = meta.get("excluded_player", "")
             for tbl in meta.get("tables", []):
@@ -4313,6 +4439,23 @@ def build_tier2_tasks(game_meta):
                         "existing_players": list(t_answers),
                     }
                 )
+        elif m_type == "this_and_that":
+            st_a = (meta.get("statement_a") or "").strip()
+            st_b = (meta.get("statement_b") or "").strip()
+            answers = list(meta.get("answers") or [])
+            c_desc = f"Satisfies BOTH: {st_a} AND {st_b}"
+            tasks.append(
+                {
+                    "order": len(tasks),
+                    "kind": "this_and_that_pool",
+                    "game_id": gid,
+                    "puzzle_num": p_num,
+                    "statement_a": st_a,
+                    "statement_b": st_b,
+                    "criteria_desc": c_desc,
+                    "existing_players": answers,
+                }
+            )
         else:
             tasks.append(
                 {
@@ -4335,17 +4478,20 @@ def execute_tier2_tasks(
     fix_mode=True,
     health_tracker=None,
     rate_limiter=None,
+    max_pool_candidates=8,
+    include_step1=False,
 ):
     """
     Execute independent Tier 2 AI verification tasks concurrently using a bounded
     ThreadPoolExecutor, collect results in deterministic task order on the main thread,
     mutate verifier state sequentially, and flush batched CSV pool updates once per file.
     """
-    tasks = build_tier2_tasks(game_meta)
+    tasks = build_tier2_tasks(game_meta, include_step1=include_step1)
     if not tasks:
         return []
 
     worker_count = max(1, int(max_workers or 1))
+    pool_candidate_cap = max(1, int(max_pool_candidates or 8))
     concurrency_sem = threading.Semaphore(worker_count)
 
     def _run_task(task):
@@ -4362,6 +4508,7 @@ def execute_tier2_tasks(
                     rate_limiter=rate_limiter,
                     concurrency_semaphore=concurrency_sem,
                     consensus_max_workers=min(3, worker_count),
+                    max_candidates=pool_candidate_cap,
                 )
             elif kind == "anyone_but_table":
                 return cross_examine_pool_with_ai(
@@ -4374,6 +4521,20 @@ def execute_tier2_tasks(
                     rate_limiter=rate_limiter,
                     concurrency_semaphore=concurrency_sem,
                     consensus_max_workers=min(3, worker_count),
+                    max_candidates=pool_candidate_cap,
+                )
+            elif kind == "this_and_that_pool":
+                return cross_examine_pool_with_ai(
+                    task["game_id"],
+                    task["puzzle_num"],
+                    1,
+                    task["criteria_desc"],
+                    task["existing_players"],
+                    health_tracker=health_tracker,
+                    rate_limiter=rate_limiter,
+                    concurrency_semaphore=concurrency_sem,
+                    consensus_max_workers=min(3, worker_count),
+                    max_candidates=pool_candidate_cap,
                 )
             else:
                 return cross_examine_fact_with_ai(
@@ -4406,7 +4567,21 @@ def execute_tier2_tasks(
     pending_player_chain_updates = []
     pending_passport_fc_updates = []
     pending_anyone_but_updates = []
+    pending_this_and_that_updates = []
+    player_catalog_lookup = None
     announced_games = set()
+
+    def _log_overflow_warning(gid, p_num, scope_label, res):
+        overflow = int(res.get("overflow_count") or 0)
+        if overflow > 0:
+            verifier.log_issue(
+                gid,
+                p_num,
+                "WARNING",
+                f"Pool candidate cap ({pool_candidate_cap}) reached for {scope_label}: "
+                f"{overflow} additional Model 1 candidate(s) were not cross-examined "
+                f"(raise --max-pool-candidates to inspect more)",
+            )
 
     for task, res in zip(tasks, results_by_order):
         kind = task["kind"]
@@ -4415,12 +4590,11 @@ def execute_tier2_tasks(
 
         if kind == "player_chain_step":
             if (gid, p_num) not in announced_games:
-                print(
-                    f"  Checking [{gid} #{p_num}] Player Chain combination teams from Step 2 onward..."
-                )
+                print(f"  Checking [{gid} #{p_num}] Player Chain combination teams...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
             verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num)
@@ -4435,13 +4609,12 @@ def execute_tier2_tasks(
 
         elif kind == "passport_fc_step":
             if (gid, p_num) not in announced_games:
-                print(
-                    f"  Checking [{gid} #{p_num}] Passport FC club + nationality from Step 2 onward..."
-                )
+                print(f"  Checking [{gid} #{p_num}] Passport FC club + nationality...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
             pfc_nat = task["nationality"]
             verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num, nationality=pfc_nat)
@@ -4460,6 +4633,7 @@ def execute_tier2_tasks(
                 announced_games.add((gid, p_num))
             t_num = task["table_num"]
             verifier.ai_checks.append({"game": gid, "table": t_num, "result": res})
+            _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num)
@@ -4471,6 +4645,55 @@ def execute_tier2_tasks(
                     )
                 if not dry_run and fix_mode:
                     pending_anyone_but_updates.append((p_num, t_num, res["missing_added"]))
+
+        elif kind == "this_and_that_pool":
+            if (gid, p_num) not in announced_games:
+                print(f"  Checking [{gid} #{p_num}] This & That pool for missing answers...")
+                announced_games.add((gid, p_num))
+            verifier.ai_checks.append(
+                {"game": gid, "game_id": gid, "puzzle_num": p_num, "result": res}
+            )
+            _log_overflow_warning(gid, p_num, "This & That pool", res)
+            if res.get("missing_added"):
+                if player_catalog_lookup is None:
+                    player_catalog_lookup = _build_player_catalog_lookup(verifier.all_players)
+                existing_players = task.get("existing_players") or []
+                existing_norms = {normalize_str(p) for p in existing_players if isinstance(p, str)}
+                for p in existing_players:
+                    rec = player_catalog_lookup.get(normalize_str(p))
+                    if isinstance(rec, dict):
+                        if rec.get("Name"):
+                            existing_norms.add(normalize_str(rec["Name"]))
+                        for al in rec.get("Aliases") or rec.get("aliases") or []:
+                            existing_norms.add(normalize_str(al))
+                slots = max(0, 9 - len(existing_players))
+                approved_additions = []
+                for add_p in res["missing_added"]:
+                    if slots <= 0:
+                        break
+                    if not add_p or not isinstance(add_p, str):
+                        continue
+                    rec = player_catalog_lookup.get(normalize_str(add_p))
+                    if not isinstance(rec, dict):
+                        print(
+                            f"    ⚠️  Skipped unindexed This & That candidate not in all_players.json: {add_p}"
+                        )
+                        continue
+                    canonical_name = re.sub(r"\s*\(All\)$", "", rec.get("Name", add_p)).strip()
+                    norm_canonical = normalize_str(canonical_name)
+                    if not norm_canonical or norm_canonical in existing_norms:
+                        continue
+                    existing_norms.add(norm_canonical)
+                    approved_additions.append(canonical_name)
+                    slots -= 1
+                    verifier.log_fix(
+                        gid,
+                        p_num,
+                        "expand_pool",
+                        f"Added verified player '{canonical_name}' to This & That pool",
+                    )
+                if approved_additions and not dry_run and fix_mode:
+                    pending_this_and_that_updates.append((p_num, approved_additions))
 
         else:
             print(f"  Checking [{gid} #{p_num}] with Primary Model...")
@@ -4494,6 +4717,10 @@ def execute_tier2_tasks(
             update_passport_fc_pools(pending_passport_fc_updates)
         if pending_anyone_but_updates:
             update_anyone_but_pools(pending_anyone_but_updates)
+        if pending_this_and_that_updates:
+            update_this_and_that_pools(
+                pending_this_and_that_updates, catalog_lookup=player_catalog_lookup
+            )
 
     return results_by_order
 
@@ -5763,6 +5990,18 @@ def main():
         help="Maximum concurrent worker threads for Tier 2 AI verification (default: 4).",
     )
     parser.add_argument(
+        "--max-pool-candidates",
+        type=int,
+        default=8,
+        help="Maximum Model 1 candidate players cross-examined per pool step/table (default: 8).",
+    )
+    parser.add_argument(
+        "--include-step1",
+        action="store_true",
+        default=False,
+        help="Always include Step 1 for player_chain and passport_fc in Tier 2 pool checks (pools < 10 are included automatically).",
+    )
+    parser.add_argument(
         "--report-sheet",
         action="store_true",
         default=True,
@@ -5952,9 +6191,11 @@ def main():
             )
         else:
             max_workers = max(1, int(args.max_workers))
+            max_pool_candidates = max(1, int(args.max_pool_candidates))
             reset_ai_runtime_state()
             print(
-                f"\n🤖 [Tier 2 AI Guard] Running proactive 2-Model Consensus Verification (max_workers={max_workers})..."
+                f"\n🤖 [Tier 2 AI Guard] Running proactive 2-Model Consensus Verification "
+                f"(max_workers={max_workers}, max_pool_candidates={max_pool_candidates}, include_step1={args.include_step1})..."
             )
             execute_tier2_tasks(
                 verifier,
@@ -5962,6 +6203,8 @@ def main():
                 max_workers=max_workers,
                 dry_run=args.dry_run,
                 fix_mode=args.fix,
+                max_pool_candidates=max_pool_candidates,
+                include_step1=args.include_step1,
             )
 
     # Phase 3: Save database fixes
