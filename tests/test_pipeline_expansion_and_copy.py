@@ -215,6 +215,162 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         self.assertIn("desde 2012", pw["note_es"].lower())
         self.assertNotIn("selecciones", pw["note_es"].lower())
 
+    def test_sync_fixtures_ttl_refresh_and_offline_safety(self):
+        """Verify per-competition fetched_at TTL refresh, --refresh all-6, and offline/no-key safety."""
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._data = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            seeded = {
+                "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            # 1. TTL refresh only fetches expired CL
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch(
+                    "urllib.request.urlopen",
+                    side_effect=lambda *a, **kw: FakeResp({"matches": []}),
+                ) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24
+                )
+            self.assertEqual(mock_open.call_count, 1)
+            self.assertIn("/competitions/CL/matches", mock_open.call_args[0][0].full_url)
+            mock_sleep.assert_called_with(6.5)
+
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                after_ttl = json.load(f)
+            self.assertNotEqual(after_ttl["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
+
+            # 2. --refresh forces all 6 competitions to refresh and updates fetched_at
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch(
+                    "urllib.request.urlopen",
+                    side_effect=lambda *a, **kw: FakeResp({"matches": []}),
+                ) as mock_open_all,
+                mock.patch("time.sleep") as mock_sleep_all,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache, refresh=True
+                )
+            self.assertEqual(mock_open_all.call_count, 6)
+            self.assertEqual(mock_sleep_all.call_count, 6)
+            fetched_urls = [c[0][0].full_url for c in mock_open_all.call_args_list]
+            for comp in ("CL", "PD", "SA", "BL1", "PL", "FL1"):
+                self.assertTrue(any(f"/competitions/{comp}/matches" in u for u in fetched_urls))
+
+            # 3. Missing API key or offline error exits cleanly without corrupting cache
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                before_offline = f.read()
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.dict(os.environ, {}, clear=False),
+            ):
+                os.environ.pop("FOOTBALL_DATA_API_KEY", None)
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key=None, raw_cache_path=raw_cache, refresh=True
+                )
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read(), before_offline)
+
+    def test_all_raw_api_clubs_map_to_canonical_all_clubs(self):
+        """Every team in data/raw_api/football_data_raw.json must map to an all_clubs.json name."""
+        with open(os.path.join(ROOT_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+            canonical_names = {
+                c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
+            }
+        with open(
+            os.path.join(ROOT_DIR, "data", "raw_api", "football_data_raw.json"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            raw_data = json.load(f)
+
+        unmapped = set()
+        for comp_data in raw_data.values():
+            if not isinstance(comp_data, dict):
+                continue
+            for m in comp_data.get("matches", []):
+                for side in ("homeTeam", "awayTeam"):
+                    raw_name = (m.get(side) or {}).get("name", "")
+                    if raw_name:
+                        norm = sync_fixtures_calendar.normalize_club_name(raw_name)
+                        if norm not in canonical_names:
+                            unmapped.add((raw_name, norm))
+        self.assertEqual(
+            sorted(unmapped),
+            [],
+            f"Found unmapped clubs in football_data_raw.json: {sorted(unmapped)}",
+        )
+
+    def test_multi_fixture_collision_dates_preserved_in_priority_order(self):
+        """data/fixtures_calendar.json preserves colliding marquee clashes and passes validation."""
+        fixtures = sync_fixtures_calendar.load_fixtures()
+        self.assertTrue(sync_fixtures_calendar.validate_fixtures(fixtures))
+
+        by_date = {}
+        for ev in fixtures:
+            by_date.setdefault(ev["date"], []).append(ev)
+
+        collision_dates = {d: evs for d, evs in by_date.items() if len(evs) > 1}
+        self.assertGreaterEqual(
+            len(collision_dates),
+            16,
+            f"Expected >= 16 collision dates preserved, found {len(collision_dates)}",
+        )
+        secondary_count = sum(len(evs) - 1 for evs in collision_dates.values())
+        self.assertGreaterEqual(
+            secondary_count,
+            17,
+            f"Expected >= 17 colliding marquee clashes preserved, found {secondary_count}",
+        )
+
+        # Verify newly added TOP_TEAMS clubs participate in calendar fixtures
+        clubs_in_cal = {ev["home_club"] for ev in fixtures} | {ev["away_club"] for ev in fixtures}
+        for club in ("Napoli", "Bayer Leverkusen", "Leipzig"):
+            self.assertIn(club, clubs_in_cal, f"Expected {club} in fixtures_calendar.json")
+
+    def test_weekly_fixtures_sync_workflow_exists_and_configured(self):
+        """Verify weekly fixtures sync workflow schedules sync, ledger regen, tests, and verifier."""
+        wf_path = os.path.join(ROOT_DIR, ".github", "workflows", "weekly_fixtures_sync.yml")
+        self.assertTrue(os.path.exists(wf_path), "weekly_fixtures_sync.yml must exist")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        for token in (
+            "schedule:",
+            "workflow_dispatch:",
+            "scripts/sync_fixtures_calendar.py",
+            "scripts/contextual_puzzle_scheduler.py",
+            "tests/test_contextual_scheduler.py",
+            "scripts/verify_daily_puzzles.py",
+            "FOOTBALL_DATA_API_KEY",
+        ):
+            self.assertIn(token, content, f"weekly_fixtures_sync.yml missing {token!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

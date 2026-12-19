@@ -1,0 +1,138 @@
+name: Weekly Fixtures & Schedule Sync
+
+on:
+  schedule:
+    # Every Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: 'Force refresh all 6 competitions ignoring cache TTL'
+        required: false
+        default: false
+        type: boolean
+      ttl_hours:
+        description: 'Cache TTL in hours (default: 144h for weekly refresh)'
+        required: false
+        default: '144'
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-fixtures-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-fixtures-and-ledger:
+    name: Sync Fixtures Calendar & Puzzle Schedule Ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+          cache: 'pip'
+          cache-dependency-path: 'requirements.txt'
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Sync fixtures from Football-Data.org API (fail-safe)
+        env:
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          INPUT_REFRESH: ${{ github.event.inputs.refresh }}
+          INPUT_TTL_HOURS: ${{ github.event.inputs.ttl_hours }}
+        run: |
+          TTL_HOURS="${INPUT_TTL_HOURS:-144}"
+          if [[ ! "$TTL_HOURS" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+            echo "❌ Invalid ttl_hours input: '$TTL_HOURS'" >&2
+            exit 1
+          fi
+
+          if [ -z "$FOOTBALL_DATA_API_KEY" ]; then
+            echo "⚠️ FOOTBALL_DATA_API_KEY secret is not configured; skipping live API refresh to avoid corrupting committed JSON."
+          fi
+
+          CMD=(python3 scripts/sync_fixtures_calendar.py --sync-api --ttl-hours "$TTL_HOURS")
+          if [ "$INPUT_REFRESH" = "true" ]; then
+            CMD+=(--refresh)
+          fi
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"
+
+          python3 scripts/sync_fixtures_calendar.py --validate
+
+      - name: Regenerate contextual puzzle schedule ledger
+        run: |
+          python3 scripts/contextual_puzzle_scheduler.py --generate --days 365
+          python3 scripts/contextual_puzzle_scheduler.py --audit-freeze
+
+      - name: Run scheduler and pipeline tests
+        run: |
+          python3 -m unittest \
+            tests/test_contextual_scheduler.py \
+            tests/test_pipeline_expansion_and_copy.py
+
+      - name: Verify daily puzzles and canonical entities
+        run: |
+          python3 scripts/verify_daily_puzzles.py \
+            --offsets 0-7 \
+            --no-ai-guard \
+            --no-fix \
+            --no-report-sheet \
+            --dry-run
+
+      - name: Check for tracked data changes
+        id: changes
+        run: |
+          CHANGED="$(git status --porcelain -- \
+            data/raw_api/football_data_raw.json \
+            data/fixtures_calendar.json \
+            data/puzzle_schedule_ledger.json)"
+          if [ -n "$CHANGED" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "Detected fixture/ledger updates:"
+            echo "$CHANGED"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No fixture or ledger changes detected."
+          fi
+
+      - name: Commit and open pull request when data files changed
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/weekly-fixtures-sync"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add \
+            data/raw_api/football_data_raw.json \
+            data/fixtures_calendar.json \
+            data/puzzle_schedule_ledger.json
+          git commit -m "chore(fixtures): weekly fixture calendar and schedule ledger sync"
+          git push --force-with-lease origin "$BRANCH"
+
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(fixtures): weekly fixture calendar & schedule ledger sync" \
+              --body "Automated weekly sync of \`data/raw_api/football_data_raw.json\`, \`data/fixtures_calendar.json\`, and \`data/puzzle_schedule_ledger.json\`.\n\nVerified with:\n- \`scripts/sync_fixtures_calendar.py --validate\`\n- \`scripts/contextual_puzzle_scheduler.py --audit-freeze\`\n- \`tests/test_contextual_scheduler.py\` & \`tests/test_pipeline_expansion_and_copy.py\`\n- \`scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run\`"
+          fi
