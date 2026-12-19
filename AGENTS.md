@@ -75,7 +75,7 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Pre-Commit, Linting, Formatting & Typechecking
 
-All Python, JavaScript, and TypeScript code is checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml`.
+All Python, JavaScript, TypeScript, and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs).
 
 ### One-Time Setup
 
@@ -105,7 +105,8 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+| `actionlint .github/workflows/*.yml` | GitHub Actions workflow syntax & expression check (`repo-hygiene` CI job) | `.github/workflows/*.yml` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer`; plus `actionlint`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
 
 Auto-formatting helpers (run before committing when format checks fail):
 
@@ -210,13 +211,14 @@ pip-compile --output-file=requirements.txt requirements.in
 
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
-- **Validating GitHub Actions workflow YAML locally**:
+- **Validating GitHub Actions workflow YAML and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
 ```bash
 actionlint .github/workflows/*.yml
+pre-commit run --all-files
 ```
 
-If `actionlint` is not installed locally, you can also verify basic YAML syntax with:
+If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax with:
 
 ```bash
 python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml')]; print('YAML OK')"
