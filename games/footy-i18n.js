@@ -179,6 +179,20 @@
 
       // Share Card Titles & Descriptions
       share_challenge: 'Can you beat my score?',
+      challenge_banner_aria: 'Friend challenge',
+      challenge_dismiss_aria: 'Dismiss challenge',
+      challenge_banner_named: '{name} challenged you · Beat {score}/{maxScore} ({lives} ❤️)',
+      challenge_banner_anon: 'Friend Challenge · Beat {score}/{maxScore} ({lives} ❤️)',
+      challenge_h2h_win: 'YOU WON THE CHALLENGE!',
+      challenge_h2h_win_named: 'YOU BEAT {name}!',
+      challenge_h2h_tie: "IT'S A TIE!",
+      challenge_h2h_loss: 'CHALLENGER WINS!',
+      challenge_h2h_loss_named: '{name} WINS!',
+      challenge_you: 'You',
+      challenge_friend: 'Friend',
+      challenge_back_btn: 'Challenge Back',
+      challenge_name_label: 'Your name',
+      challenge_name_placeholder: 'Optional (max 16)',
 
       // Teammates Game
       teammates_title: 'TEAMMATES',
@@ -664,6 +678,20 @@
 
       // Share Card Titles & Descriptions
       share_challenge: '¿Puedes superar mi puntuación?',
+      challenge_banner_aria: 'Reto de un amigo',
+      challenge_dismiss_aria: 'Ocultar reto',
+      challenge_banner_named: '{name} te retó · Supera {score}/{maxScore} ({lives} ❤️)',
+      challenge_banner_anon: 'Reto de amigo · Supera {score}/{maxScore} ({lives} ❤️)',
+      challenge_h2h_win: '¡GANASTE EL RETO!',
+      challenge_h2h_win_named: '¡SUPERASTE A {name}!',
+      challenge_h2h_tie: '¡EMPATE!',
+      challenge_h2h_loss: '¡TE SUPERARON!',
+      challenge_h2h_loss_named: '¡GANA {name}!',
+      challenge_you: 'Tú',
+      challenge_friend: 'Amigo',
+      challenge_back_btn: 'Retar de Vuelta',
+      challenge_name_label: 'Tu nombre',
+      challenge_name_placeholder: 'Opcional (máx. 16)',
 
       // Teammates Game
       teammates_title: 'COMPAÑEROS',

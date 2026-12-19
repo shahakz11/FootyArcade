@@ -504,6 +504,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     'is_auto_open',
     'duration_ms',
     'share_surface',
+    'challenge_result',
   ];
   if (shareChannel) payload.shareChannel = shareChannel;
   if (shareSurface) payload.share_surface = shareSurface;
