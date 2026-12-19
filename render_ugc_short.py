@@ -29,6 +29,7 @@ from scripts.render_helpers import (
     center_crop_and_fill,
     draw_text_with_outline_and_shadow,
     get_font,
+    open_rawvideo_ffmpeg_pipe,
 )
 
 WIDTH = 1080
@@ -339,45 +340,31 @@ def render_ugc_video(
 
     print(f"🎬 Rendering {total_frames} frames (UGC Minimalist Style) -> {output_path}")
 
-    proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-    )
-    stderr_output = b""
     try:
-        for frame_idx in range(total_frames):
-            if frame_idx % 45 == 0:
-                print(f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)")
+        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+            for frame_idx in range(total_frames):
+                if frame_idx % 45 == 0:
+                    print(
+                        f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)"
+                    )
 
-            ret, frame = cap.read()
-            if not ret:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 ret, frame = cap.read()
+                if not ret:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = cap.read()
 
-            if not ret:
-                raise OSError("❌ Failed to read frame from background video")
+                if not ret:
+                    raise OSError("❌ Failed to read frame from background video")
 
-            # Smart center-crop to 1080x1920
-            cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
-            frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
-            bg_img = Image.fromarray(frame_rgb)
-            bg_img.paste(static_overlay, (0, 0), static_overlay)
+                # Smart center-crop to 1080x1920
+                cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
+                frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
+                bg_img = Image.fromarray(frame_rgb)
+                bg_img.paste(static_overlay, (0, 0), static_overlay)
 
-            try:
-                proc.stdin.write(bg_img.tobytes())
-            except BrokenPipeError:
-                break
+                pipe_stdin.write(bg_img.tobytes())
     finally:
         cap.release()
-        if proc.stdin and not proc.stdin.closed:
-            proc.stdin.close()
-        if proc.stderr:
-            stderr_output = proc.stderr.read()
-            proc.stderr.close()
-        proc.wait()
-
-    if proc.returncode != 0:
-        err_msg = stderr_output.decode("utf-8", errors="ignore")
-        raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
     print(
         f"🎉 Successfully generated UGC video: {output_path} (Music: {os.path.basename(audio_path) if audio_path else 'None'})"
