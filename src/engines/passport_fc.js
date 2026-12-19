@@ -1131,7 +1131,13 @@ FootyUI.bootGamePermalink(
         lives: livesCtrl ? livesCtrl.get() : 0,
       });
       try {
-        const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         localStorage.setItem(stepKey, JSON.stringify(stepRecords));
       } catch (_) {}
 
@@ -1279,7 +1285,13 @@ FootyUI.bootGamePermalink(
       }
 
       try {
-        const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         const raw = localStorage.getItem(stepKey);
         if (raw) stepRecords = JSON.parse(raw) || [];
       } catch (_) {}
