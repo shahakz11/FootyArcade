@@ -1960,14 +1960,25 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
 }
 
 // ── Test 8: contact.html, es/contact.html, report-bug.html, es/report-bug.html ─
-function extractInlineScript(relFile) {
-  const html = fs.readFileSync(path.join(REPO_ROOT, relFile), 'utf8');
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.ok(scripts.length > 0, `Expected inline <script> in ${relFile}`);
-  return scripts[scripts.length - 1][1];
-}
-
 async function runSupportFormTests() {
+  for (const relFile of [
+    'contact.html',
+    'es/contact.html',
+    'report-bug.html',
+    'es/report-bug.html',
+  ]) {
+    const html = fs.readFileSync(path.join(REPO_ROOT, relFile), 'utf8');
+    const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    for (const block of inlineScripts) {
+      assert.ok(
+        !block.includes('contact-form') &&
+          !block.includes('report-bug-form') &&
+          !block.includes('submitFeedbackPayload'),
+        `${relFile} must not embed inline support form controller script`
+      );
+    }
+  }
+
   // 8a. contact.html & es/contact.html
   for (const scenario of [
     {
@@ -1976,6 +1987,7 @@ async function runSupportFormTests() {
       expectedGameId: 'contact',
       expectedPuzzleNum: 0,
       category: 'General Contact',
+      expectedStatus: 'Message received! Thank you for contacting Playmaker.',
     },
     {
       file: 'es/contact.html',
@@ -1983,16 +1995,16 @@ async function runSupportFormTests() {
       expectedGameId: 'top_transfers',
       expectedPuzzleNum: 143,
       category: 'Suggestion',
+      expectedStatus: '¡Mensaje recibido! Gracias por contactar con Playmaker.',
     },
   ]) {
-    const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+    const { FootyUI, doc, fetchCalls, gtagCalls } = createRuntimeEnv({
       url: scenario.url,
       consent: 'granted',
       puzzleNum: 0,
       puzzleId: 0,
     });
-    const script = extractInlineScript(scenario.file);
-    let submitHandler = null;
+    const submitHandlers = [];
     const categoryEl = {
       value: 'General Contact',
       options: [{ value: 'General Contact' }, { value: 'Suggestion' }],
@@ -2002,8 +2014,9 @@ async function runSupportFormTests() {
     const statusEl = createMockElement('contact-status', 'DIV');
     const submitBtn = { disabled: false };
     const formEl = {
+      dataset: {},
       addEventListener: (ev, fn) => {
-        if (ev === 'submit') submitHandler = fn;
+        if (ev === 'submit') submitHandlers.push(fn);
       },
     };
     const elements = {
@@ -2014,24 +2027,29 @@ async function runSupportFormTests() {
       'contact-status': statusEl,
       'contact-submit': submitBtn,
     };
-    const parsed = new URL(scenario.url);
-    const wrappedFootyUI = Object.assign({}, FootyUI, {
-      submitFeedbackPayload: () => Promise.resolve({ ok: true }),
-    });
-    const formCtx = vm.createContext({
-      window: {
-        location: { search: parsed.search, pathname: parsed.pathname, href: scenario.url },
-      },
-      document: { getElementById: (id) => elements[id] || null },
-      FootyUI: wrappedFootyUI,
-      URLSearchParams,
-      Promise,
-      console,
-    });
-    vm.runInContext(script, formCtx);
-    assert.ok(submitHandler, `${scenario.file} must bind form submit handler`);
-    submitHandler({ preventDefault: () => {} });
+    const origGetById = doc.getElementById;
+    doc.getElementById = (id) =>
+      Object.prototype.hasOwnProperty.call(elements, id) ? elements[id] : origGetById(id);
+    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+
+    FootyUI.initContactForm();
+    FootyUI.initContactForm();
+    assert.strictEqual(
+      submitHandlers.length,
+      1,
+      `${scenario.file} must bind form submit handler exactly once`
+    );
+    assert.strictEqual(
+      categoryEl.value,
+      scenario.category,
+      `${scenario.file} must hydrate category query param`
+    );
+    submitHandlers[0]({ preventDefault: () => {} });
     await new Promise((r) => setImmediate(r));
+
+    assert.strictEqual(statusEl.textContent, scenario.expectedStatus);
+    assert.strictEqual(messageEl.value, '');
+    assert.strictEqual(submitBtn.disabled, false);
 
     const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
     assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
@@ -2053,6 +2071,9 @@ async function runSupportFormTests() {
       expectedPuzzleNum: 24,
       expectedPuzzleId: 524,
       expectedBit: true,
+      expectedPill: "Lin'em Up · Puzzle #24 · Archive · Guess: Luka Modric",
+      expectedStatus: 'Report submitted! Thank you for helping keep Playmaker accurate.',
+      expectedSubmitLabel: 'SUBMIT REPORT',
     },
     {
       file: 'es/report-bug.html',
@@ -2062,16 +2083,18 @@ async function runSupportFormTests() {
       expectedPuzzleNum: 0,
       expectedPuzzleId: 0,
       expectedBit: false,
+      expectedPill: '',
+      expectedStatus: '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.',
+      expectedSubmitLabel: 'ENVIAR REPORTE',
     },
   ]) {
-    const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+    const { FootyUI, doc, fetchCalls, gtagCalls } = createRuntimeEnv({
       url: scenario.url,
       consent: 'granted',
       puzzleNum: 0,
       puzzleId: 0,
     });
-    const script = extractInlineScript(scenario.file);
-    let submitHandler = null;
+    const submitHandlers = [];
     const gameOptions = [
       { value: 'lobby', textContent: 'General / Lobby' },
       { value: 'linem_up', textContent: "Lin'em Up" },
@@ -2092,10 +2115,11 @@ async function runSupportFormTests() {
     const emailEl = { value: '' };
     const statusEl = createMockElement('rb-status', 'DIV');
     const pillEl = createMockElement('rb-context-pill', 'DIV');
-    const submitBtn = { disabled: false, textContent: 'SUBMIT REPORT' };
+    const submitBtn = { disabled: false, textContent: scenario.expectedSubmitLabel };
     const formEl = {
+      dataset: {},
       addEventListener: (ev, fn) => {
-        if (ev === 'submit') submitHandler = fn;
+        if (ev === 'submit') submitHandlers.push(fn);
       },
     };
     const elements = {
@@ -2110,24 +2134,24 @@ async function runSupportFormTests() {
       'rb-context-pill': pillEl,
       'rb-submit': submitBtn,
     };
-    const parsed = new URL(scenario.url);
-    const wrappedFootyUI = Object.assign({}, FootyUI, {
-      submitFeedbackPayload: () => Promise.resolve({ ok: true }),
-    });
-    const formCtx = vm.createContext({
-      window: {
-        location: { search: parsed.search, pathname: parsed.pathname, href: scenario.url },
-      },
-      document: { getElementById: (id) => elements[id] || null },
-      FootyUI: wrappedFootyUI,
-      URLSearchParams,
-      Array,
-      Promise,
-      console,
-    });
-    vm.runInContext(script, formCtx);
-    assert.ok(submitHandler, `${scenario.file} must bind form submit handler`);
-    await submitHandler({ preventDefault: () => {} });
+    const origGetById = doc.getElementById;
+    doc.getElementById = (id) =>
+      Object.prototype.hasOwnProperty.call(elements, id) ? elements[id] : origGetById(id);
+    FootyUI.submitFeedbackPayload = () => Promise.resolve({ ok: true });
+
+    FootyUI.initReportBugForm();
+    FootyUI.initReportBugForm();
+    assert.strictEqual(
+      submitHandlers.length,
+      1,
+      `${scenario.file} must bind form submit handler exactly once`
+    );
+    assert.strictEqual(pillEl.textContent, scenario.expectedPill);
+    await submitHandlers[0]({ preventDefault: () => {} });
+
+    assert.strictEqual(statusEl.textContent, scenario.expectedStatus);
+    assert.strictEqual(submitBtn.textContent, scenario.expectedSubmitLabel);
+    assert.strictEqual(submitBtn.disabled, false);
 
     const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
     assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
