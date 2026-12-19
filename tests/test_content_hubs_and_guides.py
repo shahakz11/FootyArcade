@@ -528,14 +528,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             en_footer = en_footer_match.group(1)
             for href, label in (
                 ("/about.html", "About"),
+                ("/report-bug.html", "Report Bug"),
+                ("/contact.html", "Contact"),
                 ("/privacy.html", "Privacy Policy"),
                 ("/terms.html", "Terms &amp; Conditions"),
+                ("/guides/", "All Guides"),
             ):
                 self.assertIn(f'href="{href}"', en_footer, f"{en_rel} footer missing {href}")
                 self.assertIn(label, en_footer, f"{en_rel} footer missing {label}")
-                self.assertTrue(
-                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
-                )
+                target = href.lstrip("/")
+                if target.endswith("/"):
+                    target = f"{target}index.html"
+                self.assertTrue((REPO_ROOT / target).exists(), f"Missing target file for {href}")
             self.assertIn('data-action="open-cookie-settings"', en_footer)
 
             es_html = (REPO_ROOT / es_rel).read_text(encoding="utf-8")
@@ -544,14 +548,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             es_footer = es_footer_match.group(1)
             for href, label in (
                 ("/es/about.html", "Acerca de"),
+                ("/es/report-bug.html", "Reportar Error"),
+                ("/es/contact.html", "Contacto"),
                 ("/es/privacy.html", "Política de Privacidad"),
                 ("/es/terms.html", "Términos y Condiciones"),
+                ("/es/guias/", "Todas las Guías"),
             ):
                 self.assertIn(f'href="{href}"', es_footer, f"{es_rel} footer missing {href}")
                 self.assertIn(label, es_footer, f"{es_rel} footer missing {label}")
-                self.assertTrue(
-                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
-                )
+                target = href.lstrip("/")
+                if target.endswith("/"):
+                    target = f"{target}index.html"
+                self.assertTrue((REPO_ROOT / target).exists(), f"Missing target file for {href}")
             self.assertIn('data-action="open-cookie-settings"', es_footer)
             self.assertIn("Preferencias de Cookies", es_footer)
             self.assertNotIn(
@@ -560,8 +568,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 f"{es_rel} footer must not include hreflang='en' on Spanish legal links",
             )
             self.assertNotIn('href="/about.html"', es_footer)
+            self.assertNotIn('href="/report-bug.html"', es_footer)
+            self.assertNotIn('href="/contact.html"', es_footer)
             self.assertNotIn('href="/privacy.html"', es_footer)
             self.assertNotIn('href="/terms.html"', es_footer)
+            self.assertNotIn('href="/guides/"', es_footer)
 
     def test_league_hub_tables_have_accessible_scroll_region_wrappers(self):
         class _LeagueTableParser(HTMLParser):
