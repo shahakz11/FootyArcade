@@ -272,7 +272,10 @@ jobs:
   proactive_ai_fact_check:
     name: Proactive AI Fact-Check (Advisory)
     needs: [deploy]
-    if: github.event_name != 'pull_request'
+    if: >-
+      !cancelled() &&
+      github.event_name != 'pull_request' &&
+      needs.deploy.result == 'success'
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 15

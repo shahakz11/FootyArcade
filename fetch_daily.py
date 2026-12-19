@@ -2611,7 +2611,7 @@ def export_static_libraries():
 
 
 def inject_asset_version(html_text, version=ASSET_VERSION):
-    """Normalizes the ?v=<version> query string on shared UI, lobby, and CSS assets."""
+    """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
         r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
