@@ -467,11 +467,22 @@ FootyUI.bootGamePermalink(
       };
 
       if (wrongGuessesList.some((p) => FootyUI.isPlayerMatch(p, matchedPlayer))) {
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: false,
+          isDuplicate: true,
+          step: revealedClues.length,
+          target: targetMystery,
+          lives: livesCtrl.get(),
+          score: 0,
+          maxScore: 5,
+        });
         FootyUI.toast(FootyI18n.t('pf_already_guessed_player', { player: playerName }), 'warning');
         showError(FootyI18n.t('pw_already_guessed_err', 'You already guessed this player!'));
         return;
       }
 
+      const clueStep = revealedClues.length;
       const isCorrect = FootyUI.isPlayerMatch(matchedPlayer, targetObj);
 
       if (isCorrect) {
@@ -480,7 +491,7 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: true,
-          step: revealedClues.length,
+          step: clueStep,
           target: targetMystery,
           lives: livesCtrl.get(),
           score: 6 - (wrongGuessesList.length + 1),
@@ -511,7 +522,7 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: false,
-          step: revealedClues.length,
+          step: clueStep,
           target: targetMystery,
           lives: remainingLives,
           score: 0,

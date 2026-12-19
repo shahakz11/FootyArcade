@@ -360,6 +360,7 @@ FootyUI.bootGamePermalink(
             puzzleNum,
             step: index + 1,
             target: name,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             hintType: 'card_hint',
             hintText: name,
           });
@@ -408,6 +409,7 @@ FootyUI.bootGamePermalink(
               puzzleNum,
               step: index + 1,
               target: name,
+              lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
               hintType: 'manual_reveal',
               hintText: name,
             });
