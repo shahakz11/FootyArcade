@@ -101,9 +101,20 @@ function createTrackedSheet(initialRows = []) {
     rangeReads: 0,
     appendCalls: 0,
     setValueCalls: 0,
+    setValuesCalls: 0,
+    getLastColumnCalls: 0,
+    getLastRowCalls: 0,
+    setDataValidationCalls: 0,
+    setFontWeightCalls: 0,
+    setFontColorCalls: 0,
+    setValuesRanges: [],
+    validationRanges: [],
+    fontWeightRanges: [],
+    fontColorRanges: [],
   };
 
   function makeRange(startRow, startCol, numRows, numCols) {
+    const rangeMeta = { startRow, startCol, numRows, numCols };
     return {
       getValues() {
         stats.rangeReads++;
@@ -128,16 +139,46 @@ function createTrackedSheet(initialRows = []) {
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
+      setValues(values) {
+        stats.setValuesCalls++;
+        stats.setValuesRanges.push(rangeMeta);
+        assert.strictEqual(
+          values.length,
+          numRows,
+          `setValues row count (${values.length}) must match range numRows (${numRows})`
+        );
+        for (let r = 0; r < numRows; r++) {
+          assert.strictEqual(
+            values[r].length,
+            numCols,
+            `setValues col count (${values[r].length}) must match range numCols (${numCols})`
+          );
+          while (rows.length < startRow + r) rows.push([]);
+          while (rows[startRow - 1 + r].length < startCol - 1 + numCols) {
+            rows[startRow - 1 + r].push('');
+          }
+          for (let c = 0; c < numCols; c++) {
+            rows[startRow - 1 + r][startCol - 1 + c] = values[r][c];
+          }
+        }
+        return this;
+      },
       setFontWeight() {
+        stats.setFontWeightCalls++;
+        stats.fontWeightRanges.push(rangeMeta);
         return this;
       },
       setBackground() {
         return this;
       },
       setFontColor() {
+        stats.setFontColorCalls++;
+        stats.fontColorRanges.push(rangeMeta);
         return this;
       },
       setDataValidation() {
+        stats.setDataValidationCalls++;
+        stats.validationRanges.push(rangeMeta);
         return this;
       },
     };
@@ -146,8 +187,14 @@ function createTrackedSheet(initialRows = []) {
   return {
     _rows: rows,
     stats,
-    getLastRow: () => rows.length,
-    getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
+    getLastRow: () => {
+      stats.getLastRowCalls++;
+      return rows.length;
+    },
+    getLastColumn: () => {
+      stats.getLastColumnCalls++;
+      return rows.reduce((m, r) => Math.max(m, r.length), 0);
+    },
     appendRow: (row) => {
       stats.appendCalls++;
       rows.push([...row]);
@@ -1197,6 +1244,7 @@ async function runTests() {
     );
 
     const fbReadsBeforeWarm = feedbackSheet.stats.row1HeaderReads;
+    const fbLastColBeforeWarm = feedbackSheet.stats.getLastColumnCalls;
     for (let i = 0; i < 4; i++) {
       assert.strictEqual(sendFeedback(`Warm feedback ${i}`).status, 'success');
     }
@@ -1206,8 +1254,13 @@ async function runTests() {
       0,
       'Warm feedback doPost writes must perform 0 Row 1 header reads'
     );
+    assert.strictEqual(
+      feedbackSheet.stats.getLastColumnCalls - fbLastColBeforeWarm,
+      0,
+      'Warm feedback doPost writes must perform 0 getLastColumn() calls'
+    );
 
-    // 7b. Events writes: 1st call warms cache; calls 2..5 perform 0 Row 1 reads
+    // 7b. Events writes: 1st call warms cache; calls 2..5 perform 0 Row 1 reads and 0 getLastColumn() calls
     const sendEvent = (name) =>
       JSON.parse(
         sandbox
@@ -1229,6 +1282,7 @@ async function runTests() {
     assert.strictEqual(mockCache.ttls.get('sheet_headers_v3_events'), 21600);
 
     const evReadsBeforeWarm = eventsSheet.stats.row1HeaderReads;
+    const evLastColBeforeWarm = eventsSheet.stats.getLastColumnCalls;
     for (let i = 0; i < 4; i++) {
       assert.strictEqual(sendEvent(`guess_${i}`).status, 'success');
     }
@@ -1237,6 +1291,11 @@ async function runTests() {
       warmEventsHeaderReads,
       0,
       'Warm event doPost writes must perform 0 Row 1 header reads'
+    );
+    assert.strictEqual(
+      eventsSheet.stats.getLastColumnCalls - evLastColBeforeWarm,
+      0,
+      'Warm event doPost writes must perform 0 getLastColumn() calls'
     );
 
     // 7c. VAR check writes: 1st call warms cache; calls 2..4 perform 0 Row 1 reads
@@ -1619,6 +1678,180 @@ async function runTests() {
     );
     console.log(
       '  ✓ GAS VAR ruling cache keys include hashed theme & context (prevents cross-prompt cache poisoning)'
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // 8c. GAS: handlePuzzleAudit batches flaggedReviews writes and styling in O(1) Sheets calls
+  // ------------------------------------------------------------------
+  {
+    const auditSheet = createTrackedSheet([
+      [
+        'Timestamp',
+        'Target Date',
+        'Puzzle Number',
+        'Status',
+        'Games Audited',
+        'Issues Detected',
+        'Auto-Fixes Applied',
+        'Execution Time (s)',
+        'Details / Summary',
+      ],
+    ]);
+    const reviewSheet = createTrackedSheet([
+      [
+        'Timestamp',
+        'Target Date',
+        'Game ID',
+        'Puzzle #',
+        'Field / Player',
+        'Current Value',
+        'Suggested / Correct',
+        'Reason / Note',
+        'Status (Action)',
+        'Applied Date',
+      ],
+      [
+        '2026-12-18T00:00:00Z',
+        '2026-12-18',
+        'top_transfers',
+        10,
+        'Existing Player',
+        '€50M',
+        '€55M',
+        'Prior review row',
+        'Approved',
+        '',
+      ],
+    ]);
+    const mockCache = createMockCache();
+    mockCache.put('approved_reviews_v1', JSON.stringify([{ rowIndex: 2 }]), 300);
+
+    const { sandbox } = loadGasSandbox({
+      sheets: {
+        'Puzzle Audits': auditSheet,
+        'Puzzle Review': reviewSheet,
+      },
+      cache: mockCache,
+    });
+
+    const flaggedReviews = Array.from({ length: 25 }, (_, i) => ({
+      game_id: i % 2 === 0 ? 'top_transfers' : 'career_flight',
+      puzzle_num: 100 + i,
+      field: i === 0 ? '=SUM(A1:A2)' : `Player ${i}`,
+      current: `old_${i}`,
+      correct: `new_${i}`,
+      reason: `Discrepancy #${i}`,
+    }));
+
+    const resp = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'puzzle_audit',
+              adminToken: 'test-admin-token',
+              targetDate: '2026-12-19',
+              puzzleNum: 100,
+              status: 'ISSUES_FOUND',
+              gamesAudited: 'top_transfers,career_flight',
+              issuesCount: 25,
+              fixesCount: 0,
+              execTimeSec: 1.4,
+              summary: '25 discrepancies flagged',
+              flaggedReviews,
+            }),
+          },
+        })
+        .getContent()
+    );
+
+    assert.strictEqual(resp.status, 'success');
+    assert.strictEqual(resp.message, 'Puzzle audit logged successfully');
+    assert.strictEqual(auditSheet._rows.length, 2, 'Audit summary row should be appended');
+    assert.strictEqual(
+      reviewSheet._rows.length,
+      27,
+      'Puzzle Review should contain header + 1 existing row + 25 batched flagged rows'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.getLastRowCalls,
+      1,
+      'handlePuzzleAudit must call reviewSheet.getLastRow() exactly once for 25 flagged reviews'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.setValuesCalls,
+      1,
+      'handlePuzzleAudit must write all 25 flagged reviews in 1 setValues() call'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.appendCalls,
+      0,
+      'handlePuzzleAudit must not call appendRow() per flagged review'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.setDataValidationCalls,
+      1,
+      'handlePuzzleAudit must apply data validation in 1 contiguous range call'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.setFontWeightCalls,
+      1,
+      'handlePuzzleAudit must apply font weight in 1 contiguous range call'
+    );
+    assert.strictEqual(
+      reviewSheet.stats.setFontColorCalls,
+      1,
+      'handlePuzzleAudit must apply font color in 1 contiguous range call'
+    );
+    assert.deepStrictEqual(
+      reviewSheet.stats.setValuesRanges[0],
+      { startRow: 3, startCol: 1, numRows: 25, numCols: 10 },
+      'setValues must target the exact contiguous 25x10 range starting at row 3'
+    );
+    assert.deepStrictEqual(
+      reviewSheet.stats.validationRanges[0],
+      { startRow: 3, startCol: 9, numRows: 25, numCols: 1 },
+      'setDataValidation must target the contiguous Column 9 range (startRow=3, numRows=25, numCols=1)'
+    );
+    assert.deepStrictEqual(
+      reviewSheet.stats.fontWeightRanges[0],
+      { startRow: 3, startCol: 9, numRows: 25, numCols: 1 },
+      'setFontWeight must target the contiguous Column 9 range'
+    );
+    assert.deepStrictEqual(
+      reviewSheet.stats.fontColorRanges[0],
+      { startRow: 3, startCol: 9, numRows: 25, numCols: 1 },
+      'setFontColor must target the contiguous Column 9 range'
+    );
+    // Verify column order, Pending status, and formula-injection sanitization
+    const firstWritten = reviewSheet._rows[2];
+    assert.strictEqual(firstWritten.length, 10);
+    assert.strictEqual(firstWritten[1], '2026-12-19');
+    assert.strictEqual(firstWritten[2], 'top_transfers');
+    assert.strictEqual(firstWritten[3], 100);
+    assert.strictEqual(
+      firstWritten[4],
+      "'=SUM(A1:A2)",
+      'sanitizeRow must neutralize leading = formula injection in batched rows'
+    );
+    assert.strictEqual(firstWritten[8], 'Pending');
+    assert.strictEqual(firstWritten[9], '');
+
+    const lastWritten = reviewSheet._rows[26];
+    assert.strictEqual(lastWritten[2], 'top_transfers');
+    assert.strictEqual(lastWritten[3], 124);
+    assert.strictEqual(lastWritten[4], 'Player 24');
+    assert.strictEqual(lastWritten[8], 'Pending');
+    assert.strictEqual(lastWritten[9], '');
+
+    assert.strictEqual(
+      mockCache.store.has('approved_reviews_v1'),
+      false,
+      'handlePuzzleAudit must still invalidate approved_reviews_v1 cache after batch write'
+    );
+    console.log(
+      '  ✓ GAS handlePuzzleAudit batches 25 flagged reviews into 1 getLastRow + 1 setValues + 1 contiguous validation/style call'
     );
   }
 
