@@ -1,5 +1,6 @@
 """Tests for scripts/stage_hosting_dist.py and Firebase Hosting allowlist staging."""
 
+import gzip
 import json
 import tempfile
 import unittest
@@ -9,8 +10,10 @@ from scripts.stage_hosting_dist import (
     ALLOWED_ASSET_SUBDIRS,
     ALLOWED_PUBLIC_DIRS,
     ALLOWED_ROOT_FILES,
+    ALLOWED_RUNTIME_GAMES_JSON_KEYS,
     FORBIDDEN_EXTENSIONS,
     MAX_DIST_BYTES,
+    MAX_STAGED_GAMES_JSON_BYTES,
     main,
     stage_hosting_dist,
     verify_staged_dist,
@@ -372,6 +375,120 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertTrue(
                 any("Mismatched puzzleNum" in err for err in errors),
                 f"Expected mismatched puzzleNum error, got: {errors}",
+            )
+
+    def test_stage_games_json_strips_build_only_fields_and_preserves_runtime_keys(self):
+        """Staging dist/games.json strips build-only SEO fields, preserves runtime keys, and minifies."""
+        expected_runtime_keys = {
+            "id",
+            "name",
+            "name_es",
+            "description",
+            "description_es",
+            "link",
+            "link_es",
+            "icon",
+            "accentHex",
+            "launchDate",
+            "cycleDays",
+        }
+        build_only_keys = {
+            "articleBody",
+            "articleBody_es",
+            "faqs",
+            "faqs_es",
+            "howToSteps",
+            "howToSteps_es",
+            "geoSummary",
+            "geoSummary_es",
+            "databaseCoverage",
+            "rulesSummary",
+            "difficultyFormat",
+            "templateFile",
+            "dataVariable",
+            "storageKey",
+        }
+
+        source_games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            staged_path = dist_dir / "games.json"
+            staged_bytes = staged_path.read_bytes()
+            staged_gzip_bytes = gzip.compress(staged_bytes)
+            staged_games = json.loads(staged_bytes.decode("utf-8"))
+
+            self.assertEqual(len(staged_games), len(source_games))
+            self.assertEqual(
+                [g["id"] for g in staged_games],
+                [g["id"] for g in source_games],
+            )
+            self.assertLessEqual(len(staged_bytes), 5500)
+            self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
+            self.assertLessEqual(len(staged_gzip_bytes), 2000)
+
+            for src_entry, staged_entry in zip(source_games, staged_games):
+                staged_keys = set(staged_entry.keys())
+                self.assertTrue(
+                    staged_keys.issubset(ALLOWED_RUNTIME_GAMES_JSON_KEYS),
+                    f"Unexpected keys in staged entry {staged_entry.get('id')}: "
+                    f"{sorted(staged_keys - ALLOWED_RUNTIME_GAMES_JSON_KEYS)}",
+                )
+                self.assertEqual(staged_keys & build_only_keys, set())
+                for key in expected_runtime_keys:
+                    self.assertIn(key, staged_entry)
+                    self.assertEqual(staged_entry[key], src_entry[key])
+
+    def test_stage_games_json_is_idempotent(self):
+        """Re-running stage_hosting_dist() on already-staged output produces byte-identical games.json."""
+        with tempfile.TemporaryDirectory() as tmp:
+            first_dist = Path(tmp) / "dist_pass1"
+            second_dist = Path(tmp) / "dist_pass2"
+
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=first_dist)
+            stage_hosting_dist(repo_root=first_dist, dist_dir=second_dist)
+
+            self.assertEqual(
+                (first_dist / "games.json").read_bytes(),
+                (second_dist / "games.json").read_bytes(),
+            )
+            errors, _ = verify_staged_dist(second_dist)
+            self.assertEqual(errors, [], f"Idempotent re-stage failed verification: {errors}")
+
+    def test_verify_rejects_leaked_build_only_fields_and_oversized_games_json(self):
+        """Verification fails if build-only SEO fields leak into dist/games.json or size exceeds ceiling."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            games_path = dist_dir / "games.json"
+            original_bytes = games_path.read_bytes()
+
+            for leaked_key, leaked_value in (
+                ("articleBody", "Build-only SEO prose"),
+                ("faqs", [{"question": "Q", "answer": "A"}]),
+            ):
+                entries = json.loads(original_bytes.decode("utf-8"))
+                entries[0][leaked_key] = leaked_value
+                games_path.write_text(
+                    json.dumps(entries, separators=(",", ":"), ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                errors, _ = verify_staged_dist(dist_dir)
+                self.assertTrue(
+                    any(leaked_key in err and "dist/games.json" in err for err in errors),
+                    f"Expected disallowed key error for {leaked_key}, got: {errors}",
+                )
+                exit_code = main(["--output", str(dist_dir), "--verify-only"])
+                self.assertNotEqual(exit_code, 0)
+
+            games_path.write_bytes(original_bytes)
+            errors, _ = verify_staged_dist(dist_dir, max_staged_games_json_bytes=1024)
+            self.assertTrue(
+                any("dist/games.json" in err and "exceeds ceiling" in err for err in errors),
+                f"Expected dist/games.json size ceiling error, got: {errors}",
             )
 
 
