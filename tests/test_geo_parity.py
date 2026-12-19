@@ -75,7 +75,7 @@ class TestGeoParity(unittest.TestCase):
         cls.live_games = [g for g in cls.games if g.get("status") != "coming_soon"]
 
     def test_games_json_geo_registry_completeness(self):
-        self.assertEqual(len(self.live_games), 11, "Expected 11 live modes in games.json")
+        self.assertEqual(len(self.live_games), 12, "Expected 12 live modes in games.json")
         required_keys = [
             "freshnessDate",
             "freshnessDate_es",
@@ -193,10 +193,10 @@ class TestGeoParity(unittest.TestCase):
                 "?q=", ld_blocks[0], f"{rel} JSON-LD must not contain unhandled ?q= target"
             )
 
-            # 3. ItemList lists all 11 live modes with canonical URLs and localized names
+            # 3. ItemList lists all 12 live modes with canonical URLs and localized names
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
             items = item_list.get("itemListElement", [])
-            self.assertEqual(len(items), 11, f"{rel} ItemList must list all 11 live game modes")
+            self.assertEqual(len(items), 12, f"{rel} ItemList must list all 12 live game modes")
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
                 expected_url = (
@@ -248,7 +248,7 @@ class TestGeoParity(unittest.TestCase):
             tbody = table_match.group(1) or table_match.group(2)
             rows = re.findall(r"<tr>[\s\S]*?</tr>", tbody, flags=re.IGNORECASE)
             self.assertEqual(
-                len(rows), 11, f"{rel} overview table must cover all 11 live game modes"
+                len(rows), 12, f"{rel} overview table must cover all 12 live game modes"
             )
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
@@ -955,15 +955,21 @@ class TestGeoParity(unittest.TestCase):
                     "../report-bug.html", html, f"{rel} missing ../report-bug.html footer link"
                 )
 
-        # Verify firebase.json clean support route rewrites
+        # Verify firebase.json clean support route 301 redirects (not HTTP 200 rewrites)
         with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
             fb = json.load(f)
         rewrites = fb.get("hosting", {}).get("rewrites", [])
-        rewrite_map = {r.get("source"): r.get("destination") for r in rewrites}
-        self.assertEqual(rewrite_map.get("/report-bug"), "/report-bug.html")
-        self.assertEqual(rewrite_map.get("/contact"), "/contact.html")
-        self.assertEqual(rewrite_map.get("/es/report-bug"), "/es/report-bug.html")
-        self.assertEqual(rewrite_map.get("/es/contact"), "/es/contact.html")
+        rewrite_sources = {r.get("source") for r in rewrites}
+        redirects = fb.get("hosting", {}).get("redirects", [])
+        redirect_map = {r.get("source"): (r.get("destination"), r.get("type")) for r in redirects}
+        for src, dest in (
+            ("/report-bug", "/report-bug.html"),
+            ("/contact", "/contact.html"),
+            ("/es/report-bug", "/es/report-bug.html"),
+            ("/es/contact", "/es/contact.html"),
+        ):
+            self.assertNotIn(src, rewrite_sources, f"{src} must not be a rewrite")
+            self.assertEqual(redirect_map.get(src), (dest, 301))
 
     def test_dynamic_mode_count_and_spanish_entity_parity(self):
         """Verify zero stale 10-mode claims, localized Spanish Organization.description, zero Lin'em Up on ES pages, and answers schema parity."""

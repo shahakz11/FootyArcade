@@ -367,8 +367,12 @@ body.fa-consent-open {
   transition: background 0.15s ease, border-color 0.15s ease;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.fa-dropdown-row > span:first-child {
+  margin-right: auto;
+  min-width: 0;
 }
 .fa-dropdown-row:last-child {
   border-bottom: none;
@@ -393,10 +397,12 @@ body.fa-consent-open {
 }
 @media (max-width: 480px) {
   .fa-dropdown-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    gap: 4px 6px;
     padding: 10px 12px;
+  }
+  .fa-dropdown-row > span:first-child {
+    flex: 1 0 100%;
+    margin-right: 0;
   }
   .fa-dropdown-row .fa-row-badge {
     white-space: normal;
@@ -968,7 +974,7 @@ body.fa-consent-open {
 }
 #fa-toast-container {
   position: fixed;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--fa-consent-height, 0px) + 24px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 100001;
@@ -978,6 +984,7 @@ body.fa-consent-open {
   pointer-events: none;
   max-width: 92vw;
   width: max-content;
+  transition: bottom 0.2s ease;
 }
 .fa-toast-item {
   background: rgba(20, 20, 20, 0.95);
@@ -1693,7 +1700,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
 /* src/footy-ui/css/pwa.css */
 .fa-pwa-banner-wrap {
   position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + var(--fa-consent-height, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 32px);

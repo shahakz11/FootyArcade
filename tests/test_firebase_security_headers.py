@@ -65,10 +65,10 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
             {
                 "'self'",
                 "'unsafe-inline'",
-                "https://cdn.tailwindcss.com",
                 "https://www.googletagmanager.com",
             }.issubset(script_src)
         )
+        self.assertNotIn("https://cdn.tailwindcss.com", script_src)
 
         # Verified external style & font origins
         style_src = set(csp.get("style-src", []))
@@ -114,6 +114,7 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
 
         sources = {r.get("source") for r in self.header_rules}
         for expected_source in (
+            "/assets/**",
             "/games/catalog/**",
             "/sw.js",
             "**/*.html",
@@ -123,6 +124,11 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
             "/es/games/*_d[1-7].html",
         ):
             self.assertIn(expected_source, sources)
+
+        assets_rules = [r for r in self.header_rules if r.get("source") == "/assets/**"]
+        self.assertEqual(len(assets_rules), 1)
+        assets_headers = {h["key"]: h["value"] for h in assets_rules[0].get("headers", [])}
+        self.assertEqual(assets_headers.get("Cache-Control"), "public, max-age=2592000")
 
 
 if __name__ == "__main__":

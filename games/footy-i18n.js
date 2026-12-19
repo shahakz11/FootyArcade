@@ -65,6 +65,7 @@
       game_anyone_but: 'Anyone But',
       game_linem_up: "Lin'em Up",
       game_teammates: 'Teammates',
+      game_more_or_less: 'More or Less',
 
       // More Daily Challenges suggestions
       more_daily_challenges: 'MORE DAILY CHALLENGES',
@@ -79,6 +80,7 @@
       tagline_anyone_but: 'Inverse trivia: guess anyone except the star',
       tagline_linem_up: 'Guess the missing starters from historic matches',
       tagline_teammates: "Name 10 teammates of today's star from photos",
+      tagline_more_or_less: 'Compare career stats across a sliding chain of stars',
       badge_new: 'NEW ✨',
       badge_solved: 'SOLVED ✅',
       badge_partial: 'PARTIAL ⚡',
@@ -200,6 +202,33 @@
       teammates_player_portrait_alt: 'Player portrait',
       teammates_teammate_num_alt: 'Teammate #{num}',
       teammates_round_title: 'Round {round}',
+
+      // More or Less Game
+      mol_title: 'MORE OR LESS',
+      mol_subtitle: 'Compare Verified Career Stats Across 10 Rounds',
+      mol_anchor_badge: 'ANCHOR',
+      mol_challenger_badge: 'CHALLENGER',
+      mol_more_btn: 'MORE',
+      mol_less_btn: 'LESS',
+      mol_round_of: 'Round {round}/{total}',
+      mol_score_of: 'Score: {score}/{total}',
+      mol_prompt:
+        'Does {challenger} have MORE or LESS {challengerStat} than {anchor} has {anchorStat} ({anchorVal})?',
+      mol_kbd_hint: 'Keyboard: ↑ / M for More · ↓ / L for Less',
+      mol_correct_toast: 'Correct! {name} has {val} {stat} ✅',
+      mol_wrong_toast: 'Wrong! {name} has {val} {stat} — lost 1 life',
+      mol_win_msg: 'You conquered the {total}-round chain with {lives} lives left!',
+      mol_partial_msg: 'You completed all {total} rounds with {score}/{total} right!',
+      mol_loss_msg: 'Out of lives on Round {round}! Final score: {score}/{total}.',
+      mol_breakdown_title: 'ROUND BREAKDOWN',
+      mol_stat_club_goals: 'Club Goals',
+      mol_stat_club_appearances: 'Club Appearances',
+      mol_stat_club_assists: 'Club Assists',
+      mol_stat_international_caps: 'International Caps',
+      mol_stat_international_goals: 'International Goals',
+      mol_stat_overall_total_appearances: 'Career Appearances',
+      mol_stat_overall_total_goals: 'Career Goals',
+      mol_stat_overall_total_assists: 'Career Assists',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Eligible Players',
@@ -523,6 +552,7 @@
       game_anyone_but: 'Cualquiera Menos',
       game_linem_up: 'Once Inicial',
       game_teammates: 'Compañeros',
+      game_more_or_less: 'Más o Menos',
 
       // More Daily Challenges suggestions
       more_daily_challenges: 'MÁS DESAFÍOS DIARIOS',
@@ -537,6 +567,7 @@
       tagline_anyone_but: 'Trivia inversa: adivina a todos excepto a la estrella',
       tagline_linem_up: 'Adivina los titulares faltantes de partidos históricos',
       tagline_teammates: 'Nombra a 10 compañeros de la estrella de hoy por su foto',
+      tagline_more_or_less: 'Compara estadísticas verificadas en una cadena deslizante',
       badge_new: 'NUEVO ✨',
       badge_solved: 'RESUELTO ✅',
       badge_partial: 'PARCIAL ⚡',
@@ -657,6 +688,33 @@
       teammates_player_portrait_alt: 'Retrato del jugador',
       teammates_teammate_num_alt: 'Compañero #{num}',
       teammates_round_title: 'Ronda {round}',
+
+      // More or Less Game
+      mol_title: 'MÁS O MENOS',
+      mol_subtitle: 'Compara Estadísticas Verificadas en 10 Rondas',
+      mol_anchor_badge: 'BASE',
+      mol_challenger_badge: 'RETADOR',
+      mol_more_btn: 'MÁS',
+      mol_less_btn: 'MENOS',
+      mol_round_of: 'Ronda {round}/{total}',
+      mol_score_of: 'Puntos: {score}/{total}',
+      mol_prompt:
+        '¿Tiene {challenger} MÁS o MENOS {challengerStat} que {anchor} en {anchorStat} ({anchorVal})?',
+      mol_kbd_hint: 'Teclado: ↑ / M para Más · ↓ / L para Menos',
+      mol_correct_toast: '¡Correcto! {name} tiene {val} en {stat} ✅',
+      mol_wrong_toast: '¡Incorrecto! {name} tiene {val} en {stat} — pierdes 1 vida',
+      mol_win_msg: '¡Completaste la cadena de {total} rondas con {lives} vidas restantes!',
+      mol_partial_msg: '¡Completaste las {total} rondas con {score}/{total} aciertos!',
+      mol_loss_msg: '¡Sin vidas en la Ronda {round}! Puntuación final: {score}/{total}.',
+      mol_breakdown_title: 'RESUMEN POR RONDA',
+      mol_stat_club_goals: 'Goles en Clubes',
+      mol_stat_club_appearances: 'Partidos en Clubes',
+      mol_stat_club_assists: 'Asistencias en Clubes',
+      mol_stat_international_caps: 'Partidos Internacionales',
+      mol_stat_international_goals: 'Goles Internacionales',
+      mol_stat_overall_total_appearances: 'Partidos Totales',
+      mol_stat_overall_total_goals: 'Goles Totales',
+      mol_stat_overall_total_assists: 'Asistencias Totales',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Jugadores Válidos',

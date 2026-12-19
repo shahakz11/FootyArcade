@@ -28,7 +28,16 @@
           },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://media.giphy.com https://*.giphy.com https://img.a.transfermarkt.technology https://www.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.giphy.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://media.giphy.com https://*.giphy.com https://img.a.transfermarkt.technology https://www.google-analytics.com https://www.googletagmanager.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.giphy.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=2592000"
           }
         ]
       },
@@ -215,22 +224,6 @@
     ],
     "rewrites": [
       {
-        "source": "/report-bug",
-        "destination": "/report-bug.html"
-      },
-      {
-        "source": "/contact",
-        "destination": "/contact.html"
-      },
-      {
-        "source": "/es/report-bug",
-        "destination": "/es/report-bug.html"
-      },
-      {
-        "source": "/es/contact",
-        "destination": "/es/contact.html"
-      },
-      {
         "source": "/games/top_transfers_p*.html",
         "destination": "/games/top_transfers.html"
       },
@@ -317,6 +310,14 @@
       {
         "source": "/es/games/teammates_p*.html",
         "destination": "/es/games/teammates.html"
+      },
+      {
+        "source": "/games/more_or_less_p*.html",
+        "destination": "/games/more_or_less.html"
+      },
+      {
+        "source": "/es/games/more_or_less_p*.html",
+        "destination": "/es/games/more_or_less.html"
       }
     ],
     "redirects": [
@@ -328,6 +329,26 @@
       {
         "source": "/es/index.html",
         "destination": "/es/",
+        "type": 301
+      },
+      {
+        "source": "/report-bug",
+        "destination": "/report-bug.html",
+        "type": 301
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact.html",
+        "type": 301
+      },
+      {
+        "source": "/es/report-bug",
+        "destination": "/es/report-bug.html",
+        "type": 301
+      },
+      {
+        "source": "/es/contact",
+        "destination": "/es/contact.html",
         "type": 301
       },
       {
@@ -383,6 +404,11 @@
       {
         "source": "/templates/teammates_template.html",
         "destination": "/games/teammates.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/more_or_less_template.html",
+        "destination": "/games/more_or_less.html",
         "type": 301
       },
       {

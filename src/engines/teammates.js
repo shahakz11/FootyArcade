@@ -103,13 +103,16 @@ FootyUI.bootGamePermalink(
       const pName = p.Name || p.name;
       if (!pName) continue;
       const norm = FootyUI.normalizeStr(pName);
-      if (!playerMap.has(norm)) {
-        playerMap.set(norm, {
+      const mapKey = p.player_id != null ? `id:${p.player_id}` : norm;
+      if (!playerMap.has(mapKey)) {
+        const entry = {
           Name: pName,
           Nationality: p.Nationality || p.country || '',
           Position: p.Position || p.position || '',
           MarketValue: Number(p.MarketValue || p.market_value || 0) || 0,
-        });
+        };
+        if (p.player_id != null) entry.player_id = p.player_id;
+        playerMap.set(mapKey, entry);
       }
     }
     const allPlayersList = Array.from(playerMap.values());
@@ -139,10 +142,6 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) =>
           Boolean(
             p &&
@@ -695,7 +694,7 @@ FootyUI.bootGamePermalink(
 
       FootyUI.trackSkip({
         step: currentRoundIdx + 1,
-        puzzle: puzzleNum,
+        puzzleNum,
         target: teammate.name,
       });
 

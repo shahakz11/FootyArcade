@@ -178,6 +178,21 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
     },
+    {
+      id: 'more_or_less',
+      name: 'More or Less',
+      name_es: 'Más o Menos',
+      description:
+        'Compare verified career stats across a sliding chain of football stars — predict More or Less across 10 rounds before your 5 lives run out.',
+      description_es:
+        'Compara estadísticas verificadas en una cadena deslizante de estrellas del fútbol: predice Más o Menos en 10 rondas con 5 vidas.',
+      link: 'games/more_or_less.html',
+      link_es: 'es/games/more_or_less.html',
+      icon: 'leaderboard',
+      accentHex: '#f43f5e',
+      launchDate: '2026-12-12',
+      cycleDays: 365,
+    },
   ];
 
   const LOCALE_STRINGS = {

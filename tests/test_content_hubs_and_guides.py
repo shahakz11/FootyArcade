@@ -273,13 +273,14 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     f"{rel_path} missing required schema types; found {types}",
                 )
 
-                # ItemList includes teammates.html and matches the instant-play mode pill count
+                # ItemList includes teammates.html?league={slug} and matches the instant-play mode pill count
+                league_slug = en_path.strip("/").split("/")[-1]
                 item_list = next(b for b in blocks if b.get("@type") == "ItemList")
                 item_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
                 self.assertIn(
-                    f"{SITE_ORIGIN}{game_prefix}teammates.html",
+                    f"{SITE_ORIGIN}{game_prefix}teammates.html?league={league_slug}",
                     item_urls,
-                    f"{rel_path} ItemList JSON-LD missing teammates.html",
+                    f"{rel_path} ItemList JSON-LD missing teammates.html?league={league_slug}",
                 )
                 expected_pill = (
                     f"{len(item_urls)} MODOS INSTANTÁNEOS"
@@ -304,7 +305,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
     def test_guides_exist_have_valid_schema_and_cover_all_active_modes(self):
         games_manifest = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         active_games = [g for g in games_manifest if g.get("active", True)]
-        self.assertEqual(len(active_games), 11, "Expected 11 active games in games.json")
+        self.assertEqual(len(active_games), 12, "Expected 12 active games in games.json")
 
         for en_rel, es_rel, en_path, es_path in GUIDE_PAIRS:
             en_url = f"{SITE_ORIGIN}{en_path}"
@@ -430,7 +431,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 60, f"Expected 60 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 62, f"Expected 62 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -528,14 +529,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             en_footer = en_footer_match.group(1)
             for href, label in (
                 ("/about.html", "About"),
+                ("/report-bug.html", "Report Bug"),
+                ("/contact.html", "Contact"),
                 ("/privacy.html", "Privacy Policy"),
                 ("/terms.html", "Terms &amp; Conditions"),
+                ("/guides/", "All Guides"),
             ):
                 self.assertIn(f'href="{href}"', en_footer, f"{en_rel} footer missing {href}")
                 self.assertIn(label, en_footer, f"{en_rel} footer missing {label}")
-                self.assertTrue(
-                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
-                )
+                target = href.lstrip("/")
+                if target.endswith("/"):
+                    target = f"{target}index.html"
+                self.assertTrue((REPO_ROOT / target).exists(), f"Missing target file for {href}")
             self.assertIn('data-action="open-cookie-settings"', en_footer)
 
             es_html = (REPO_ROOT / es_rel).read_text(encoding="utf-8")
@@ -544,14 +549,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             es_footer = es_footer_match.group(1)
             for href, label in (
                 ("/es/about.html", "Acerca de"),
+                ("/es/report-bug.html", "Reportar Error"),
+                ("/es/contact.html", "Contacto"),
                 ("/es/privacy.html", "Política de Privacidad"),
                 ("/es/terms.html", "Términos y Condiciones"),
+                ("/es/guias/", "Todas las Guías"),
             ):
                 self.assertIn(f'href="{href}"', es_footer, f"{es_rel} footer missing {href}")
                 self.assertIn(label, es_footer, f"{es_rel} footer missing {label}")
-                self.assertTrue(
-                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
-                )
+                target = href.lstrip("/")
+                if target.endswith("/"):
+                    target = f"{target}index.html"
+                self.assertTrue((REPO_ROOT / target).exists(), f"Missing target file for {href}")
             self.assertIn('data-action="open-cookie-settings"', es_footer)
             self.assertIn("Preferencias de Cookies", es_footer)
             self.assertNotIn(
@@ -560,8 +569,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 f"{es_rel} footer must not include hreflang='en' on Spanish legal links",
             )
             self.assertNotIn('href="/about.html"', es_footer)
+            self.assertNotIn('href="/report-bug.html"', es_footer)
+            self.assertNotIn('href="/contact.html"', es_footer)
             self.assertNotIn('href="/privacy.html"', es_footer)
             self.assertNotIn('href="/terms.html"', es_footer)
+            self.assertNotIn('href="/guides/"', es_footer)
 
     def test_league_hub_tables_have_accessible_scroll_region_wrappers(self):
         class _LeagueTableParser(HTMLParser):

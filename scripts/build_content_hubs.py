@@ -44,7 +44,7 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-from fetch_daily import ASSET_VERSION
+from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
 from scripts.build_geo_surfaces import format_lives_label
 
 SITE_URL = "https://playmaker.best"
@@ -1679,6 +1679,10 @@ MODE_STRATEGY_TIPS = {
         "en": "Match each portrait's era with today's featured star first, sweep the high-value early rounds, and save shared-club hints for Rounds 7–10 when peak market values drop.",
         "es": "Relaciona primero la época del retrato con la estrella del día, supera rápido las primeras rondas de mayor valor de mercado y reserva las pistas de clubes compartidos para las rondas 7 a 10.",
     },
+    "more_or_less": {
+        "en": "Compare the active stat category carefully on both cards — career appearances are usually much larger than international goals or club assists, and every revealed Challenger becomes the next Anchor.",
+        "es": "Fíjate bien en la estadística activa de ambas cartas: los partidos totales suelen superar con claridad a los goles internacionales o asistencias, y cada retador revelado pasa a ser la siguiente base.",
+    },
 }
 
 
@@ -2061,7 +2065,7 @@ def render_head(
     <meta name="twitter:description" content="{esc_attr(description)}"/>
     <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
 
-    <script src="{asset_prefix}games/footy-consent-init.js?v={ASSET_VERSION}"></script>
+    {render_inline_consent_init_tag()}
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -2145,6 +2149,10 @@ def render_footer(lang, asset_prefix):
         legal = (
             '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
+            '<a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a>'
+            '<span aria-hidden="true">·</span>'
             '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
@@ -2161,6 +2169,7 @@ def render_footer(lang, asset_prefix):
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
@@ -2171,6 +2180,10 @@ def render_footer(lang, asset_prefix):
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
             '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
@@ -2188,6 +2201,7 @@ def render_footer(lang, asset_prefix):
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
@@ -2259,6 +2273,8 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     description = cfg["desc_es"] if is_es else cfg["desc_en"]
     hero_sub = cfg["hero_sub_es"] if is_es else cfg["hero_sub_en"]
     game_prefix = "/es/games/" if is_es else "/games/"
+    league_slug = cfg["slug"]
+    league_qs = f"?league={league_slug}"
 
     is_intl = bool(records.get("is_international"))
     top_transfer_nation = records["top_transfer"].get("nation", "")
@@ -2293,7 +2309,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         challenges = [
             {
                 "id": "top_transfers",
-                "href": f"{game_prefix}top_transfers.html",
+                "href": f"{game_prefix}top_transfers.html{league_qs}",
                 "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
                 "badge": f"{records['nationality_count']} NACIONALIDADES"
                 if is_es
@@ -2308,7 +2324,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "passport_fc",
-                "href": f"{game_prefix}passport_fc.html",
+                "href": f"{game_prefix}passport_fc.html{league_qs}",
                 "title": "PASAPORTE FC" if is_es else "PASSPORT FC",
                 "badge": f"{records['passport_total_rows']} SELLOS"
                 if is_es
@@ -2323,7 +2339,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "transfer_destination",
-                "href": f"{game_prefix}transfer_destination.html",
+                "href": f"{game_prefix}transfer_destination.html{league_qs}",
                 "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
                 "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
                 "icon": "alt_route",
@@ -2336,7 +2352,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "this_and_that",
-                "href": f"{game_prefix}this_and_that.html",
+                "href": f"{game_prefix}this_and_that.html{league_qs}",
                 "title": "ESTO Y AQUELLO" if is_es else "THIS & THAT",
                 "badge": "CRUCE INTERNACIONAL" if is_es else "CLUB × NATION",
                 "icon": "join_inner",
@@ -2349,7 +2365,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "teammates",
-                "href": f"{game_prefix}teammates.html",
+                "href": f"{game_prefix}teammates.html{league_qs}",
                 "title": teammates_name.upper(),
                 "badge": "10 RONDAS" if is_es else "10 ROUNDS",
                 "icon": teammates_icon,
@@ -2398,7 +2414,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         challenges = [
             {
                 "id": "top_scorers",
-                "href": f"{game_prefix}top_scorers.html",
+                "href": f"{game_prefix}top_scorers.html{league_qs}",
                 "title": "MÁXIMOS GOLEADORES" if is_es else "TOP SCORERS",
                 "badge": award_name.upper(),
                 "icon": "emoji_events",
@@ -2411,7 +2427,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "top_transfers",
-                "href": f"{game_prefix}top_transfers.html",
+                "href": f"{game_prefix}top_transfers.html{league_qs}",
                 "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
                 "badge": "RÉCORDS DE CLUB" if is_es else "CLUB RECORDS",
                 "icon": "payments",
@@ -2424,7 +2440,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "linem_up",
-                "href": f"{game_prefix}linem_up.html",
+                "href": f"{game_prefix}linem_up.html{league_qs}",
                 "title": linem_name.upper(),
                 "badge": match_badge_es if is_es else match_badge_en,
                 "icon": "scoreboard",
@@ -2433,7 +2449,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "transfer_destination",
-                "href": f"{game_prefix}transfer_destination.html",
+                "href": f"{game_prefix}transfer_destination.html{league_qs}",
                 "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
                 "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
                 "icon": "alt_route",
@@ -2446,7 +2462,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             },
             {
                 "id": "teammates",
-                "href": f"{game_prefix}teammates.html",
+                "href": f"{game_prefix}teammates.html{league_qs}",
                 "title": teammates_name.upper(),
                 "badge": "10 RONDAS" if is_es else "10 ROUNDS",
                 "icon": teammates_icon,
@@ -2682,7 +2698,13 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         if records["linem_count"] > 0:
             match_cards_html = []
             for m in records["linem_matches"][:6]:
-                match_cards_html.append(f"""                    <a href="{game_prefix}linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                match_gid = m.get("game_id", "")
+                match_href = (
+                    f"{game_prefix}linem_up.html?league={league_slug}&amp;match={match_gid}"
+                    if match_gid
+                    else f"{game_prefix}linem_up.html?league={league_slug}"
+                )
+                match_cards_html.append(f"""                    <a href="{match_href}" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>{esc(m.get("date", ""))}</span>
                             <span class="text-[#a3e635]">{esc(m.get("round", ""))}</span>
@@ -4814,7 +4836,9 @@ def write_page(root_dir, url_path, html_content):
 
 
 def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
-    from scripts import build_trivia_and_answers
+    from scripts import build_league_packs, build_trivia_and_answers
+
+    build_league_packs.generate_all_league_packs(root_dir)
 
     (
         games,

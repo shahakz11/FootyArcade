@@ -55,13 +55,17 @@ FootyUI.bootGamePermalink(
           const nl = tr.player_name.toLowerCase();
           if (!addedNames.has(nl)) {
             addedNames.add(nl);
-            pool.push({
+            const entry = {
               Name: tr.player_name,
-              Nationality: '',
-              Position: 'Player',
+              Nationality: tr.nationality || '',
+              Position: tr.position || 'Player',
               Age: 0,
               MarketValue: parseFloat(tr.transfer_fee) || 50000000,
-            });
+            };
+            if (tr.player_id != null && String(tr.player_id).trim() !== '') {
+              entry.player_id = tr.player_id;
+            }
+            pool.push(entry);
           }
         });
         return pool;

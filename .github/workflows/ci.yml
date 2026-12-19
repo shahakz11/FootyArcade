@@ -49,9 +49,11 @@ jobs:
             tests/test_google_apps_script_feedback.py \
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
+            tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_llm_verify_utils.py \
+            tests/test_more_or_less.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_outcome_status_badges.py \
@@ -138,10 +140,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'video_engine/package-lock.json'
 
-      - name: Set up Python 3.12
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version-file: '.python-version'
 
       - name: Ensure FFmpeg is installed
         run: |
@@ -163,7 +165,7 @@ jobs:
 
       - name: Run Remotion composition unit tests
         run: |
-          pip install --no-cache-dir numpy Pillow
+          pip install --no-cache-dir -c requirements.txt numpy Pillow
           python3 -m unittest tests/test_remotion_composition.py
 
   python-pipeline-tests:
@@ -182,17 +184,17 @@ jobs:
           fi
           ffmpeg -version | head -n 1
 
-      - name: Set up Python 3.12
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version-file: '.python-version'
           cache: 'pip'
           cache-dependency-path: 'requirements.txt'
 
       - name: Install Python pipeline dependencies
         run: |
           pip install --upgrade pip
-          pip install -r requirements.txt flask kagglehub
+          pip install -r requirements.txt
 
       - name: Run Python pipeline test suites
         run: |
@@ -229,26 +231,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Python 3.12
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.12'
+          python-version-file: '.python-version'
           cache: 'pip'
           cache-dependency-path: 'requirements.txt'
 
       - name: Install Playwright
-        id: install-playwright
         run: |
           pip install --upgrade pip
-          pip install playwright
-          echo "version=$(python3 -c "import importlib.metadata; print(importlib.metadata.version('playwright'))")" >> "$GITHUB_OUTPUT"
+          pip install -c requirements.txt playwright
+
+      - name: Extract pinned Playwright version
+        id: playwright-version
+        run: |
+          PLAYWRIGHT_VERSION="$(grep -iE '^playwright==' requirements.txt | head -n 1 | sed -E 's/^playwright==([^ ;#]+).*/\1/I')"
+          if [ -z "$PLAYWRIGHT_VERSION" ]; then
+            echo "❌ Error: Could not determine pinned playwright version from requirements.txt" >&2
+            exit 1
+          fi
+          echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION}"
 
       - name: Cache Playwright Chromium browser
         id: playwright-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.install-playwright.outputs.version }}
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium dependencies
         run: |

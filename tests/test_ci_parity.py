@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import shlex
 import subprocess
 import sys
 import unittest
@@ -16,9 +17,12 @@ from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
+LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
+REQUIREMENTS_IN_PATH = REPO_ROOT / "requirements.in"
+REQUIREMENTS_TXT_PATH = REPO_ROOT / "requirements.txt"
 
 # Minimum major versions that target Node.js 24 (rejecting deprecated Node.js 20 pins).
 MIN_NODE24_ACTION_MAJORS: dict[str, int] = {
@@ -39,6 +43,77 @@ EXPECTED_CI_JOBS = (
     "python-pipeline-tests",
     "playwright-e2e-tests",
 )
+
+EXPECTED_LINT_JOBS = (
+    "python",
+    "javascript",
+    "typescript",
+)
+
+_BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
+_JOB_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(?:#.*)?$")
+_TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
+
+
+def _parse_workflow_job_timeouts(workflow_text: str) -> dict[str, int | None]:
+    """Extract job IDs and their job-level timeout-minutes from workflow YAML (stdlib only)."""
+    jobs: dict[str, int | None] = {}
+    in_jobs = False
+    job_indent: int | None = None
+    prop_indent: int | None = None
+    current_job: str | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for raw_line in workflow_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if indent > block_scalar_parent_indent:
+                continue
+            block_scalar_parent_indent = None
+
+        if indent == 0:
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                break
+            continue
+
+        if not in_jobs:
+            continue
+
+        if job_indent is None:
+            job_indent = indent
+
+        if indent == job_indent:
+            job_match = _JOB_KEY_RE.match(stripped)
+            if job_match:
+                current_job = job_match.group(1)
+                jobs[current_job] = None
+                prop_indent = None
+            continue
+
+        if current_job is None or indent < job_indent:
+            continue
+
+        if prop_indent is None:
+            prop_indent = indent
+
+        if indent == prop_indent:
+            timeout_match = _TIMEOUT_MINUTES_RE.match(stripped)
+            if timeout_match:
+                jobs[current_job] = int(timeout_match.group(1))
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+        elif _BLOCK_SCALAR_RE.search(stripped):
+            block_scalar_parent_indent = indent
+
+    return jobs
 
 
 class TestCiParity(unittest.TestCase):
@@ -92,6 +167,22 @@ class TestCiParity(unittest.TestCase):
         verify_daily_job_block = workflow_text[job_start:job_end]
         self.assertNotIn("continue-on-error: true", verify_daily_job_block)
         self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
+
+    def test_proactive_ai_fact_check_job_condition(self):
+        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        job_start = workflow_text.index("  proactive_ai_fact_check:")
+        next_job_match = re.search(r"(?m)^  [a-zA-Z0-9_-]+:", workflow_text[job_start + 1 :])
+        job_end = job_start + 1 + next_job_match.start() if next_job_match else len(workflow_text)
+        job_block = workflow_text[job_start:job_end]
+        self.assertRegex(
+            job_block,
+            r"needs:\s*(?:\[deploy\]|\n\s*-\s*deploy\b)",
+            "proactive_ai_fact_check must declare deploy in needs",
+        )
+        self.assertIn("!cancelled()", job_block)
+        self.assertIn("github.event_name != 'pull_request'", job_block)
+        self.assertIn("needs.deploy.result == 'success'", job_block)
+        self.assertIn("continue-on-error: true", job_block)
 
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
@@ -292,6 +383,245 @@ class TestCiParity(unittest.TestCase):
                 1,
                 f"Action {action_path!r} has mismatched pins across workflows: {pin_map}",
             )
+
+    def test_all_workflows_define_job_timeouts(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
+
+        for workflow_path in workflow_files:
+            jobs = _parse_workflow_job_timeouts(workflow_path.read_text(encoding="utf-8"))
+            self.assertGreater(
+                len(jobs),
+                0,
+                f".github/workflows/{workflow_path.name} must define at least one job",
+            )
+            for job_id, timeout_minutes in jobs.items():
+                self.assertIsNotNone(
+                    timeout_minutes,
+                    (
+                        f".github/workflows/{workflow_path.name} job {job_id!r} "
+                        "must define timeout-minutes"
+                    ),
+                )
+                assert timeout_minutes is not None
+                self.assertGreater(
+                    timeout_minutes,
+                    0,
+                    (
+                        f".github/workflows/{workflow_path.name} job {job_id!r} "
+                        "must define a positive timeout-minutes value"
+                    ),
+                )
+
+    def test_workflow_job_timeout_parser_ignores_steps_and_comments(self):
+        sample_workflow = """
+name: Sample
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # Job with valid timeout and inline comment
+  with_timeout:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch'
+    timeout-minutes: 10 # fast job
+    steps:
+      - name: Run check
+        run: |
+          echo "timeout-minutes: 99"
+
+  missing_job_timeout:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Step timeout does not satisfy job timeout
+        timeout-minutes: 5
+        run: echo ok
+"""
+        self.assertEqual(
+            _parse_workflow_job_timeouts(sample_workflow),
+            {"with_timeout": 10, "missing_job_timeout": None},
+        )
+
+    def test_lint_workflow_defines_jobs_manual_trigger_and_pip_cache(self):
+        self.assertTrue(
+            LINT_WORKFLOW_PATH.is_file(),
+            ".github/workflows/lint.yml must exist",
+        )
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        jobs = _parse_workflow_job_timeouts(lint_text)
+        self.assertEqual(
+            tuple(jobs.keys()),
+            EXPECTED_LINT_JOBS,
+            f".github/workflows/lint.yml must define jobs {EXPECTED_LINT_JOBS!r}",
+        )
+        for job_id in EXPECTED_LINT_JOBS:
+            self.assertEqual(
+                jobs[job_id],
+                10,
+                f".github/workflows/lint.yml job {job_id!r} must set timeout-minutes: 10",
+            )
+        self.assertIn("  workflow_dispatch:", lint_text)
+        self.assertIn("cache: 'pip'", lint_text)
+        self.assertIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+
+    def test_ci_workflow_python_jobs_use_python_version_file(self):
+        ci_lines = CI_WORKFLOW_PATH.read_text(encoding="utf-8").splitlines()
+        setup_python_indices = [
+            idx
+            for idx, line in enumerate(ci_lines)
+            if re.search(r"uses:\s*['\"]?actions/setup-python@", line)
+        ]
+        self.assertGreaterEqual(
+            len(setup_python_indices),
+            4,
+            "Expected at least 4 actions/setup-python steps in .github/workflows/ci.yml",
+        )
+
+        # Ensure no step in ci.yml hardcodes python-version:
+        for line_no, line in enumerate(ci_lines, start=1):
+            self.assertIsNone(
+                re.match(r"^\s*python-version\s*:", line),
+                f".github/workflows/ci.yml:{line_no} must use python-version-file: '.python-version', "
+                f"not hardcoded python-version",
+            )
+
+        for start_idx in setup_python_indices:
+            step_indent = len(ci_lines[start_idx]) - len(ci_lines[start_idx].lstrip())
+            block_lines = [ci_lines[start_idx]]
+            for next_line in ci_lines[start_idx + 1 :]:
+                stripped = next_line.lstrip()
+                if stripped and not stripped.startswith("#"):
+                    indent = len(next_line) - len(stripped)
+                    if indent < step_indent or (
+                        indent == step_indent and stripped.startswith("- ")
+                    ):
+                        break
+                block_lines.append(next_line)
+            block_text = "\n".join(block_lines)
+            self.assertRegex(
+                block_text,
+                r"python-version-file:\s*['\"]?\.python-version['\"]?",
+                f"actions/setup-python at .github/workflows/ci.yml:{start_idx + 1} "
+                f"must specify python-version-file: '.python-version'",
+            )
+
+    def test_ci_workflow_pip_installs_are_pinned_to_requirements_txt(self):
+        def normalize_pkg(name: str) -> str:
+            return re.sub(r"[-_.]+", "-", name).lower()
+
+        req_in_pkgs = {
+            normalize_pkg(line.split("#", 1)[0].strip().split("[", 1)[0])
+            for line in REQUIREMENTS_IN_PATH.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+        for required_direct in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+            self.assertIn(
+                required_direct,
+                req_in_pkgs,
+                f"requirements.in must list direct dependency {required_direct!r}",
+            )
+
+        pinned_pkgs: set[str] = set()
+        for line in REQUIREMENTS_TXT_PATH.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"^([A-Za-z0-9_.-]+)==", line.strip())
+            if match:
+                pinned_pkgs.add(normalize_pkg(match.group(1)))
+
+        for required_pinned in ("flask", "kagglehub", "numpy", "pillow", "playwright"):
+            self.assertIn(
+                required_pinned,
+                pinned_pkgs,
+                f"requirements.txt must pin {required_pinned!r}",
+            )
+
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        pip_cmd_re = re.compile(r"(?:^|[;&|]\s*)(?:python3?\s+-m\s+)?pip\s+install\s+(.+)$")
+        pip_commands: list[tuple[int, str]] = []
+        for line_no, raw_line in enumerate(ci_text.splitlines(), start=1):
+            stripped = raw_line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            match = pip_cmd_re.search(stripped)
+            if match:
+                pip_commands.append((line_no, match.group(1)))
+
+        self.assertGreater(
+            len(pip_commands),
+            0,
+            "Expected at least one pip install command in .github/workflows/ci.yml",
+        )
+
+        value_flags = {"-r", "--requirement", "-c", "--constraint"}
+        for line_no, args_str in pip_commands:
+            tokens = shlex.split(args_str)
+            req_files: list[str] = []
+            constraint_files: list[str] = []
+            positional: list[str] = []
+            is_upgrade = False
+
+            idx = 0
+            while idx < len(tokens):
+                tok = tokens[idx]
+                if tok in value_flags and idx + 1 < len(tokens):
+                    target = tokens[idx + 1]
+                    if tok in {"-r", "--requirement"}:
+                        req_files.append(target)
+                    else:
+                        constraint_files.append(target)
+                    idx += 2
+                    continue
+                if tok in {"-U", "--upgrade"}:
+                    is_upgrade = True
+                    idx += 1
+                    continue
+                if tok.startswith("-"):
+                    idx += 1
+                    continue
+                positional.append(tok)
+                idx += 1
+
+            # Allow `pip install --upgrade pip`
+            if is_upgrade and positional == ["pip"] and not req_files and not constraint_files:
+                continue
+
+            # Allow `pip install -r requirements.txt` with no extra unpinned packages
+            if req_files == ["requirements.txt"] and not positional:
+                continue
+
+            # Allow `pip install ... -c requirements.txt <pkgs...>` when every pkg is pinned
+            if constraint_files == ["requirements.txt"] and positional:
+                for pkg in positional:
+                    base_pkg = pkg.split("[", 1)[0]
+                    self.assertIn(
+                        normalize_pkg(base_pkg),
+                        pinned_pkgs,
+                        f".github/workflows/ci.yml:{line_no} installs {pkg!r} with -c requirements.txt, "
+                        f"but it is not pinned in requirements.txt",
+                    )
+                continue
+
+            self.fail(
+                f".github/workflows/ci.yml:{line_no} has an unpinned pip install command: "
+                f"`pip install {args_str}`"
+            )
+
+        # Verify playwright-e2e-tests derives its Chromium cache key from requirements.txt
+        playwright_job_start = ci_text.index("  playwright-e2e-tests:")
+        playwright_job_block = ci_text[playwright_job_start:]
+        self.assertIn(
+            "grep -iE '^playwright==' requirements.txt",
+            playwright_job_block,
+            "playwright-e2e-tests must extract the pinned playwright version from requirements.txt",
+        )
+        self.assertIn(
+            "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            playwright_job_block,
+            "playwright-e2e-tests must key its Playwright Chromium cache on requirements.txt",
+        )
 
 
 if __name__ == "__main__":
