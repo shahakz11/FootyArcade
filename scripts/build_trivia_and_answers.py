@@ -164,6 +164,9 @@ def collect_today_exclusion_context(games, puzzle_for_offset_fn):
             mode_targets.add(_norm(main_p.get("name")))
             for tm in gd.get("teammates") or []:
                 mode_targets.add(_norm(tm.get("name")))
+        elif gid == "more_or_less":
+            for node in gd.get("chain") or []:
+                mode_targets.add(_norm(node.get("name")))
 
         mode_targets.discard("")
         today_targets_by_mode[gid] = mode_targets
@@ -1170,6 +1173,38 @@ def _summarize_yesterday_mode(gid, gd, is_es):
             lbl = "partidos juntos" if is_es else "shared matches"
             club_part = f" — {clubs}" if clubs else ""
             bullets.append(f"#{idx} {m.get('name', '')}{club_part} ({matches} {lbl})")
+        return prompt, bullets
+
+    if gid == "more_or_less":
+        from more_or_less_generator import STAT_META_BY_KEY
+
+        chain = gd.get("chain") or []
+        total_rounds = int(gd.get("total_rounds") or max(0, len(chain) - 1))
+        prompt = (
+            f"Cadena deslizante de {total_rounds} comparaciones de estadísticas verificadas"
+            if is_es
+            else f"{total_rounds}-round sliding chain of verified career football stats"
+        )
+        bullets = []
+        for idx in range(min(total_rounds, max(0, len(chain) - 1))):
+            a = chain[idx]
+            b = chain[idx + 1]
+            a_meta = STAT_META_BY_KEY.get(
+                a.get("stat_key", ""), ("", "", a.get("stat_key", ""), a.get("stat_key", ""))
+            )
+            b_meta = STAT_META_BY_KEY.get(
+                b.get("stat_key", ""), ("", "", b.get("stat_key", ""), b.get("stat_key", ""))
+            )
+            a_lbl = a_meta[3] if is_es else a_meta[2]
+            b_lbl = b_meta[3] if is_es else b_meta[2]
+            ans = (
+                ("MÁS" if is_es else "MORE")
+                if b.get("stat_value", 0) > a.get("stat_value", 0)
+                else ("MENOS" if is_es else "LESS")
+            )
+            bullets.append(
+                f"R{idx + 1}: {b.get('name', '')} ({b_lbl}: {b.get('stat_value', 0)}) vs {a.get('name', '')} ({a_lbl}: {a.get('stat_value', 0)}) → {ans}"
+            )
         return prompt, bullets
 
     return "", []

@@ -756,7 +756,7 @@ async function runTests() {
     .readdirSync(templatesDir)
     .filter((f) => f.endsWith('_template.html'))
     .sort();
-  assert.strictEqual(templateFiles.length, 11, 'Expected 11 game templates');
+  assert.strictEqual(templateFiles.length, 12, 'Expected 12 game templates');
 
   const top10EngineContent = fs.readFileSync(
     path.join(rootDir, 'games', 'footy-top10-engine.js'),
@@ -769,8 +769,12 @@ async function runTests() {
     'games/footy-top10-engine.js must wire isUsedFn in FootyUI.FootyDropdown config'
   );
 
+  const nonDropdownGames = new Set(['more_or_less']);
   for (const file of templateFiles) {
     const gameId = file.replace('_template.html', '');
+    if (nonDropdownGames.has(gameId)) {
+      continue;
+    }
     const content = fs.readFileSync(path.join(rootDir, 'src', 'engines', `${gameId}.js`), 'utf8');
     if (content.includes('FootyTop10.init(')) {
       continue;

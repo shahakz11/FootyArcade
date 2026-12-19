@@ -110,6 +110,15 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html"/>
   </url>
+  <url>
+    <loc>https://playmaker.best/games/more_or_less.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/more_or_less.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/more_or_less.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
+  </url>
 
   <!-- English League Hubs & Evergreen Guides -->
   <url>
@@ -339,6 +348,15 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html"/>
   </url>
+  <url>
+    <loc>https://playmaker.best/es/games/more_or_less.html</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/games/more_or_less.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/more_or_less.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/more_or_less.html"/>
+  </url>
 
   <!-- Spanish League Hubs & Evergreen Guides -->
   <url>
@@ -516,7 +534,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/privacy.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -525,7 +543,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/privacy.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -534,7 +552,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/terms.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
@@ -543,7 +561,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/terms.html</loc>
-    <lastmod>2026-12-18</lastmod>
+    <lastmod>2026-12-19</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>

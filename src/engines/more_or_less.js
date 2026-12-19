@@ -1,0 +1,617 @@
+const GAME_ID = 'more_or_less';
+const ACCENT_HEX = '#f43f5e';
+const INITIAL_LIVES = 5;
+
+const STAT_I18N_MAP = {
+  'club.goals': ['mol_stat_club_goals', 'Club Goals'],
+  'club.appearances': ['mol_stat_club_appearances', 'Club Appearances'],
+  'club.assists': ['mol_stat_club_assists', 'Club Assists'],
+  'international.caps': ['mol_stat_international_caps', 'International Caps'],
+  'international.goals': ['mol_stat_international_goals', 'International Goals'],
+  'overall.total_appearances': ['mol_stat_overall_total_appearances', 'Career Appearances'],
+  'overall.total_goals': ['mol_stat_overall_total_goals', 'Career Goals'],
+  'overall.total_assists': ['mol_stat_overall_total_assists', 'Career Assists'],
+};
+
+FootyUI.bootGamePermalink(
+  {
+    gameId: GAME_ID,
+    embeddedData: typeof DAILY_MOREORLESS_GAME !== 'undefined' ? DAILY_MOREORLESS_GAME : null,
+    embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
+    embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+    embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+    embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+    maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+  },
+  ({ gameData: rawGameData, puzzleNum, isBackInTime, dayOffset }) => {
+    const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
+    const gameNote = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
+
+    function tr(key, params, fallback) {
+      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+        const val = FootyI18n.t(key, params);
+        if (val && val !== key) return val;
+      }
+      let out = fallback || key;
+      if (params && typeof params === 'object') {
+        Object.keys(params).forEach((k) => {
+          out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
+        });
+      }
+      return out;
+    }
+
+    function statLabel(statKey) {
+      const entry = STAT_I18N_MAP[statKey];
+      if (!entry) return String(statKey || '');
+      return tr(entry[0], null, entry[1]);
+    }
+
+    function formatNumber(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return '0';
+      return num.toLocaleString();
+    }
+
+    function prefersReducedMotion() {
+      return (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+    }
+
+    const chain = Array.isArray(rawGameData?.chain) ? rawGameData.chain : [];
+    const totalRounds = Math.max(
+      0,
+      Math.min(Number(rawGameData?.total_rounds) || 10, chain.length - 1)
+    );
+
+    // Session state
+    let currentRoundIdx = 0; // 0 .. totalRounds - 1
+    let roundResults = []; // [{ round, anchor, challenger, choice, isCorrect }]
+    let isRevealing = false;
+    let gameOver = false;
+    let savedResult = null;
+    let livesCtrl, modal, storage;
+
+    function renderLivesHearts(remaining) {
+      const container = document.getElementById('lives-container');
+      if (!container) return;
+      container.innerHTML = '';
+      for (let i = 0; i < INITIAL_LIVES; i++) {
+        const pip = document.createElement('span');
+        const alive = i < remaining;
+        pip.setAttribute('data-alive', alive ? 'true' : 'false');
+        pip.className = alive
+          ? 'inline-block w-2.5 h-2.5 rounded-full bg-rose-500 shadow-sm'
+          : 'inline-block w-2.5 h-2.5 rounded-full bg-white/15';
+        container.appendChild(pip);
+      }
+    }
+
+    (document.readyState === 'loading'
+      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
+      : (fn) => fn())(() => {
+      FootyUI.initAccentColor(ACCENT_HEX);
+      storage = new FootyUI.FootyStorage(GAME_ID);
+      livesCtrl = new FootyUI.FootyLives({
+        counterId: 'lives-counter',
+        heartId: 'fa-heart-icon',
+        initial: INITIAL_LIVES,
+        onChange: (val) => renderLivesHearts(val),
+      });
+      renderLivesHearts(INITIAL_LIVES);
+      modal = new FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+        backInTimeContainerId: 'back-in-time-container',
+      });
+
+      setupEvents();
+      initUI();
+      checkAlreadyPlayed();
+      if (!gameOver) {
+        restoreInProgressState();
+      }
+      renderState();
+    });
+
+    function setupEvents() {
+      document.getElementById('btn-more').addEventListener('click', () => handleGuess('more'));
+      document.getElementById('btn-less').addEventListener('click', () => handleGuess('less'));
+      document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
+      document
+        .getElementById('inline-modal-btn')
+        .addEventListener('click', () => showEndModal(true));
+
+      document.addEventListener('keydown', (e) => {
+        if (gameOver || isRevealing) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        const htpModal = document.getElementById('how-to-play-modal');
+        const resModal = document.getElementById('result-modal');
+        if (
+          (htpModal && !htpModal.classList.contains('hidden')) ||
+          (resModal && !resModal.classList.contains('hidden'))
+        ) {
+          return;
+        }
+        if (e.key === 'ArrowUp' || e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          handleGuess('more');
+        } else if (e.key === 'ArrowDown' || e.key === 'l' || e.key === 'L') {
+          e.preventDefault();
+          handleGuess('less');
+        }
+      });
+    }
+
+    function initUI() {
+      document.getElementById('puzzle-badge').textContent =
+        `${tr('puzzle', null, 'PUZZLE')} #${puzzleNum}`;
+
+      const titleEl = document.getElementById('game-title-heading');
+      if (titleEl) titleEl.textContent = tr('mol_title', null, 'MORE OR LESS');
+      const subEl = document.getElementById('game-subtitle-heading');
+      if (subEl)
+        subEl.textContent = tr(
+          'mol_subtitle',
+          null,
+          'Compare Verified Career Stats Across 10 Rounds'
+        );
+      const anchorBadge = document.getElementById('anchor-role-badge');
+      if (anchorBadge) anchorBadge.textContent = tr('mol_anchor_badge', null, 'ANCHOR');
+      const challengerBadge = document.getElementById('challenger-role-badge');
+      if (challengerBadge)
+        challengerBadge.textContent = tr('mol_challenger_badge', null, 'CHALLENGER');
+      const moreLbl = document.getElementById('btn-more-label');
+      if (moreLbl) moreLbl.textContent = tr('mol_more_btn', null, 'MORE');
+      const lessLbl = document.getElementById('btn-less-label');
+      if (lessLbl) lessLbl.textContent = tr('mol_less_btn', null, 'LESS');
+      const kbdHint = document.getElementById('kbd-hint');
+      if (kbdHint)
+        kbdHint.textContent = tr('mol_kbd_hint', null, 'Keyboard: ↑ / M for More · ↓ / L for Less');
+      const livesLbl = document.getElementById('lives-label');
+      if (livesLbl) livesLbl.textContent = `${tr('lives', null, 'Lives')}:`;
+      const breakdownHeading = document.getElementById('modal-breakdown-heading');
+      if (breakdownHeading)
+        breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
+
+      if (gameNote) {
+        document.getElementById('game-note-text').textContent = gameNote;
+        document.getElementById('game-note-bar').classList.remove('hidden');
+      }
+
+      FootyUI.initDayNavigation({
+        gameId: GAME_ID,
+        puzzleNum,
+        dayOffset,
+        maxBackDays,
+        isBackInTime,
+      });
+    }
+
+    function getScore() {
+      return roundResults.filter((r) => r && r.isCorrect).length;
+    }
+
+    function setCardImage(imgId, fallbackId, url, altText) {
+      const img = document.getElementById(imgId);
+      const fb = document.getElementById(fallbackId);
+      if (!img || !fb) return;
+      img.alt = altText;
+      if (url) {
+        img.onerror = () => {
+          img.classList.add('hidden');
+          fb.classList.remove('hidden');
+        };
+        img.onload = () => {
+          img.classList.remove('hidden');
+          fb.classList.add('hidden');
+        };
+        img.src = url;
+      } else {
+        img.classList.add('hidden');
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function formatPlayerMeta(node) {
+      const nat =
+        typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
+          ? FootyI18n.translateNationality(node.nationality || '')
+          : node.nationality || '';
+      const pos =
+        typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
+          ? FootyI18n.translatePosition(node.position || '')
+          : node.position || '';
+      return [nat, pos].filter(Boolean).join(' · ');
+    }
+
+    function renderProgressBar() {
+      const bar = document.getElementById('round-progress-bar');
+      if (!bar) return;
+      bar.innerHTML = '';
+      bar.setAttribute('aria-valuemax', String(totalRounds));
+      bar.setAttribute('aria-valuenow', String(Math.min(currentRoundIdx + 1, totalRounds)));
+      for (let i = 0; i < totalRounds; i++) {
+        const seg = document.createElement('div');
+        const res = roundResults[i];
+        let cls = 'h-2 rounded-full transition-all ';
+        if (res) {
+          cls += res.isCorrect ? 'bg-emerald-400' : 'bg-rose-500';
+        } else if (i === currentRoundIdx && !gameOver) {
+          cls += 'bg-accent animate-pulse';
+        } else {
+          cls += 'bg-white/10';
+        }
+        seg.className = cls;
+        bar.appendChild(seg);
+      }
+    }
+
+    function renderState(animateSlide = false) {
+      const score = getScore();
+      const roundDisplay = Math.min(currentRoundIdx + 1, totalRounds);
+      document.getElementById('round-counter-label').textContent = tr(
+        'mol_round_of',
+        { round: roundDisplay, total: totalRounds },
+        `Round ${roundDisplay}/${totalRounds}`
+      );
+      document.getElementById('score-counter-label').textContent = tr(
+        'mol_score_of',
+        { score, total: totalRounds },
+        `Score: ${score}/${totalRounds}`
+      );
+      renderProgressBar();
+
+      const arena = document.getElementById('arena-section');
+      const inlineSummary = document.getElementById('inline-summary-card');
+
+      if (gameOver || currentRoundIdx >= totalRounds) {
+        if (arena) arena.classList.add('hidden');
+        if (inlineSummary) {
+          inlineSummary.classList.remove('hidden');
+          document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
+          renderBreakdown('inline-breakdown-list');
+        }
+        return;
+      }
+
+      if (arena) arena.classList.remove('hidden');
+      if (inlineSummary) inlineSummary.classList.add('hidden');
+
+      const anchor = chain[currentRoundIdx];
+      const challenger = chain[currentRoundIdx + 1];
+      if (!anchor || !challenger) return;
+
+      const anchorCard = document.getElementById('anchor-card');
+      const challengerCard = document.getElementById('challenger-card');
+      challengerCard.classList.remove('border-emerald-400', 'border-rose-500');
+      challengerCard.classList.add('border-accent/35');
+
+      if (animateSlide && !prefersReducedMotion()) {
+        anchorCard.classList.remove('mol-card-enter');
+        challengerCard.classList.remove('mol-card-enter');
+        void anchorCard.offsetWidth;
+        anchorCard.classList.add('mol-card-enter');
+        challengerCard.classList.add('mol-card-enter');
+      }
+
+      // Anchor card (revealed)
+      document.getElementById('anchor-name').textContent = anchor.name;
+      document.getElementById('anchor-meta').textContent = formatPlayerMeta(anchor);
+      document.getElementById('anchor-flag').textContent = anchor.flag || '';
+      document.getElementById('anchor-stat-label').textContent = statLabel(anchor.stat_key);
+      document.getElementById('anchor-stat-value').textContent = formatNumber(anchor.stat_value);
+      setCardImage('anchor-img', 'anchor-img-fallback', anchor.image_url, anchor.name);
+
+      // Challenger card (hidden)
+      document.getElementById('challenger-name').textContent = challenger.name;
+      document.getElementById('challenger-meta').textContent = formatPlayerMeta(challenger);
+      document.getElementById('challenger-flag').textContent = challenger.flag || '';
+      document.getElementById('challenger-stat-label').textContent = statLabel(challenger.stat_key);
+      const valEl = document.getElementById('challenger-stat-value');
+      valEl.textContent = '?';
+      valEl.className = 'font-headline text-4xl sm:text-5xl text-accent tracking-wide tabular-nums';
+      setCardImage(
+        'challenger-img',
+        'challenger-img-fallback',
+        challenger.image_url,
+        challenger.name
+      );
+
+      document.getElementById('comparison-prompt').textContent = tr(
+        'mol_prompt',
+        {
+          challenger: challenger.name,
+          challengerStat: statLabel(challenger.stat_key),
+          anchor: anchor.name,
+          anchorStat: statLabel(anchor.stat_key),
+          anchorVal: formatNumber(anchor.stat_value),
+        },
+        `Does ${challenger.name} have MORE or LESS ${statLabel(challenger.stat_key)} than ${anchor.name} has ${statLabel(anchor.stat_key)} (${formatNumber(anchor.stat_value)})?`
+      );
+
+      setControlsDisabled(false);
+    }
+
+    function setControlsDisabled(disabled) {
+      const moreBtn = document.getElementById('btn-more');
+      const lessBtn = document.getElementById('btn-less');
+      if (moreBtn) moreBtn.disabled = disabled;
+      if (lessBtn) lessBtn.disabled = disabled;
+    }
+
+    function handleGuess(choice) {
+      if (gameOver || isRevealing || currentRoundIdx >= totalRounds) return;
+      const anchor = chain[currentRoundIdx];
+      const challenger = chain[currentRoundIdx + 1];
+      if (!anchor || !challenger) return;
+
+      isRevealing = true;
+      setControlsDisabled(true);
+
+      const isMore = challenger.stat_value > anchor.stat_value;
+      const isCorrect = (choice === 'more' && isMore) || (choice === 'less' && !isMore);
+
+      const valEl = document.getElementById('challenger-stat-value');
+      valEl.textContent = formatNumber(challenger.stat_value);
+      const challengerCard = document.getElementById('challenger-card');
+      challengerCard.classList.remove('border-accent/35');
+
+      if (isCorrect) {
+        valEl.className =
+          'font-headline text-4xl sm:text-5xl text-emerald-400 tracking-wide tabular-nums';
+        challengerCard.classList.add('border-emerald-400');
+        const msg = tr(
+          'mol_correct_toast',
+          {
+            name: challenger.name,
+            val: formatNumber(challenger.stat_value),
+            stat: statLabel(challenger.stat_key),
+          },
+          `Correct! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} ✅`
+        );
+        FootyUI.toast(msg, 'success');
+        if (typeof FootyUI.announce === 'function') FootyUI.announce(msg);
+      } else {
+        valEl.className =
+          'font-headline text-4xl sm:text-5xl text-rose-400 tracking-wide tabular-nums';
+        challengerCard.classList.add('border-rose-500');
+        livesCtrl.loseLife();
+        const msg = tr(
+          'mol_wrong_toast',
+          {
+            name: challenger.name,
+            val: formatNumber(challenger.stat_value),
+            stat: statLabel(challenger.stat_key),
+          },
+          `Wrong! ${challenger.name} has ${formatNumber(challenger.stat_value)} ${statLabel(challenger.stat_key)} — lost 1 life`
+        );
+        FootyUI.toast(msg, 'error');
+        if (typeof FootyUI.announce === 'function') FootyUI.announce(msg, { assertive: true });
+      }
+
+      roundResults.push({
+        round: currentRoundIdx + 1,
+        anchorName: anchor.name,
+        anchorStatKey: anchor.stat_key,
+        anchorVal: anchor.stat_value,
+        challengerName: challenger.name,
+        challengerStatKey: challenger.stat_key,
+        challengerVal: challenger.stat_value,
+        choice,
+        isCorrect,
+      });
+
+      const outOfLives = livesCtrl.get() <= 0;
+      const completedAll = currentRoundIdx + 1 >= totalRounds;
+      renderProgressBar();
+
+      if (outOfLives || completedAll) {
+        const delayMs = prefersReducedMotion() ? 150 : 900;
+        setTimeout(() => {
+          isRevealing = false;
+          finishGame(!outOfLives);
+        }, delayMs);
+      } else {
+        currentRoundIdx += 1;
+        saveInProgressState();
+        const delayMs = prefersReducedMotion() ? 200 : 950;
+        setTimeout(() => {
+          isRevealing = false;
+          renderState(true);
+        }, delayMs);
+      }
+    }
+
+    function finishGame(survived) {
+      gameOver = true;
+      const score = getScore();
+      const livesLeft = livesCtrl.get();
+      const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
+
+      const payload = {
+        score,
+        maxScore: totalRounds,
+        livesLeft,
+        won: survived,
+        outcome,
+        rounds: roundResults,
+      };
+
+      storage.recordResult(puzzleNum, survived, score, totalRounds, isBackInTime, outcome, {
+        livesLeft,
+        rounds: roundResults,
+      });
+      savedResult = payload;
+
+      if (typeof FootyUI.trackEvent === 'function') {
+        FootyUI.trackEvent('game_complete', {
+          game_id: GAME_ID,
+          puzzle_num: puzzleNum,
+          score,
+          max_score: totalRounds,
+          lives_left: livesLeft,
+          outcome,
+        });
+      }
+
+      renderState();
+      showEndModal(false);
+    }
+
+    function renderBreakdown(containerId) {
+      const list = document.getElementById(containerId);
+      if (!list) return;
+      list.innerHTML = '';
+      roundResults.forEach((r) => {
+        const row = document.createElement('div');
+        row.className =
+          'flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/5 text-xs';
+        const statusIcon = r.isCorrect ? '✅' : '❌';
+        const left = document.createElement('div');
+        left.className = 'min-w-0 text-left';
+        left.innerHTML = `<div class="font-bold text-white truncate">#${r.round} ${FootyUI.escapeHtml ? FootyUI.escapeHtml(r.challengerName) : r.challengerName}</div><div class="text-[11px] font-mono text-on-surface-variant truncate">${statLabel(r.challengerStatKey)}: ${formatNumber(r.challengerVal)} vs ${formatNumber(r.anchorVal)}</div>`;
+        const right = document.createElement('span');
+        right.className = 'shrink-0 text-sm';
+        right.textContent = statusIcon;
+        row.appendChild(left);
+        row.appendChild(right);
+        list.appendChild(row);
+      });
+    }
+
+    function showEndModal(reopen) {
+      const score = getScore();
+      const livesLeft = livesCtrl.get();
+      const survived = savedResult ? Boolean(savedResult.won) : livesLeft > 0;
+      const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
+      const stats = storage.getStats();
+
+      const bestEl = document.getElementById('modal-best');
+      if (bestEl) bestEl.textContent = String(stats.bestStreak || 0);
+      renderBreakdown('modal-breakdown-list');
+
+      const msg =
+        outcome === 'win'
+          ? tr(
+              'mol_win_msg',
+              { total: totalRounds, lives: livesLeft },
+              `You conquered the ${totalRounds}-round chain with ${livesLeft} lives left!`
+            )
+          : outcome === 'partial'
+            ? tr(
+                'mol_partial_msg',
+                { total: totalRounds, score },
+                `You completed all ${totalRounds} rounds with ${score}/${totalRounds} right!`
+              )
+            : tr(
+                'mol_loss_msg',
+                { round: roundResults.length, score, total: totalRounds },
+                `Out of lives on Round ${roundResults.length}! Final score: ${score}/${totalRounds}.`
+              );
+
+      modal.show({
+        won: survived,
+        outcome,
+        title:
+          outcome === 'win'
+            ? tr('outcome_perfect_title', null, 'MASTERMIND!')
+            : outcome === 'partial'
+              ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
+              : tr('outcome_loss_title', null, 'GAME OVER'),
+        message: msg,
+        score,
+        maxScore: totalRounds,
+        streak: stats.streak || 0,
+        shareText: buildShareText(survived, outcome, score, livesLeft),
+        isBackInTime,
+        dayOffset,
+        maxBackDays,
+        gameId: GAME_ID,
+        puzzleNum,
+        skipConfetti: reopen,
+      });
+    }
+
+    function buildShareText(survived, outcome, score, livesLeft) {
+      const grid = roundResults.map((r) => (r.isCorrect ? '🟩' : '🟥')).join('');
+      if (
+        typeof FootyUI.FootyShare === 'function' ||
+        (FootyUI.FootyShare && FootyUI.FootyShare.format)
+      ) {
+        return FootyUI.FootyShare.format({
+          gameId: GAME_ID,
+          puzzleNum,
+          won: survived,
+          outcome,
+          score,
+          maxScore: totalRounds,
+          livesLeft,
+          maxLives: INITIAL_LIVES,
+          extraLines: grid ? [grid] : [],
+        });
+      }
+      return `Playmaker — More or Less #${puzzleNum}\n${score}/${totalRounds}\n${grid}\nhttps://playmaker.best/games/more_or_less.html`;
+    }
+
+    function triggerShare() {
+      const score = getScore();
+      const livesLeft = livesCtrl.get();
+      const survived = savedResult ? Boolean(savedResult.won) : livesLeft > 0;
+      const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
+      const text = buildShareText(survived, outcome, score, livesLeft);
+      if (FootyUI.FootyShare && typeof FootyUI.FootyShare.share === 'function') {
+        FootyUI.FootyShare.share(text, { gameId: GAME_ID, puzzleNum });
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        FootyUI.toast(tr('copied_to_clipboard', null, 'Copied to clipboard!'), 'success');
+      }
+    }
+
+    function saveInProgressState() {
+      const state = {
+        puzzleNum,
+        currentRoundIdx,
+        roundResults,
+        livesLeft: livesCtrl.get(),
+      };
+      storage.saveInProgress(puzzleNum, state, isBackInTime);
+    }
+
+    function restoreInProgressState() {
+      const saved = storage.getInProgress(puzzleNum, isBackInTime);
+      if (!saved || saved.puzzleNum !== puzzleNum) return;
+      if (Array.isArray(saved.roundResults)) {
+        roundResults = saved.roundResults;
+        currentRoundIdx = Number(saved.currentRoundIdx) || roundResults.length;
+        const livesLeft = Number(saved.livesLeft);
+        if (Number.isFinite(livesLeft) && livesLeft >= 0 && livesLeft <= INITIAL_LIVES) {
+          livesCtrl.set(livesLeft, { silent: true });
+        }
+      }
+    }
+
+    function checkAlreadyPlayed() {
+      const rec = storage.getPuzzleResult(puzzleNum, isBackInTime);
+      if (!rec) return;
+      gameOver = true;
+      savedResult = rec;
+      if (Array.isArray(rec.rounds)) {
+        roundResults = rec.rounds;
+        currentRoundIdx = roundResults.length;
+      }
+      if (typeof rec.livesLeft === 'number') {
+        livesCtrl.set(rec.livesLeft, { silent: true });
+      }
+    }
+  }
+);

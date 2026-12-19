@@ -880,6 +880,15 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
     },
+    {
+      id: 'more_or_less',
+      icon: 'leaderboard',
+      color: '#f43f5e',
+      defaultName: 'More or Less',
+      defaultTagline: 'Compare career stats across a sliding chain of stars',
+      launchDate: '2026-12-12',
+      cycleDays: 365,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -6455,6 +6464,18 @@
       [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
       r10,
     ],
+    [
+      'more_or_less',
+      5,
+      0,
+      'chain',
+      { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
+      [
+        mkB('More or Less', 'Más o Menos'),
+        mkB('Challenger slides left', 'Retador pasa a base'),
+        l5,
+      ],
+    ],
   ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
@@ -8055,6 +8076,21 @@
           : isFullWin
             ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
             : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
+        break;
+      }
+      case 'more_or_less': {
+        titleLine = titleFor('More or Less', 'Más o Menos');
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡CADENA COMPLETADA! ${score}/${maxScore}`,
+              `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} comparaciones correctas`,
+              `📊 ${score}/${maxScore} comparaciones correctas`
+            )
+          : statusFor(
+              `🏆 CHAIN CONQUERED! ${score}/${maxScore}`,
+              `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} comparisons right`,
+              `📊 ${score}/${maxScore} comparisons right`
+            );
         break;
       }
       default: {

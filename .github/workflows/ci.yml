@@ -52,6 +52,7 @@ jobs:
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_llm_verify_utils.py \
+            tests/test_more_or_less.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_outcome_status_badges.py \

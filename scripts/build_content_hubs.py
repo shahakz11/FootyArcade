@@ -1679,6 +1679,10 @@ MODE_STRATEGY_TIPS = {
         "en": "Match each portrait's era with today's featured star first, sweep the high-value early rounds, and save shared-club hints for Rounds 7–10 when peak market values drop.",
         "es": "Relaciona primero la época del retrato con la estrella del día, supera rápido las primeras rondas de mayor valor de mercado y reserva las pistas de clubes compartidos para las rondas 7 a 10.",
     },
+    "more_or_less": {
+        "en": "Compare the active stat category carefully on both cards — career appearances are usually much larger than international goals or club assists, and every revealed Challenger becomes the next Anchor.",
+        "es": "Fíjate bien en la estadística activa de ambas cartas: los partidos totales suelen superar con claridad a los goles internacionales o asistencias, y cada retador revelado pasa a ser la siguiente base.",
+    },
 }
 
 
