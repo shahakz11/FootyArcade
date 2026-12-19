@@ -314,11 +314,16 @@ def main():
     for item in existing_clubs:
         name = item["name"]
         ckey = canonicalize_club_key(name)
-        cid = item.get("club_id")
+        orig_cid = item.get("club_id")
+        cid = orig_cid
+        item_aliases = list(item.get("aliases") or [])
         is_auth_senior = False
         if ckey in local_club_ids:
-            cid = local_club_ids[ckey][0]
+            cid, auth_name = local_club_ids[ckey]
             is_auth_senior = True
+            if not is_numeric_entity_id(orig_cid) and auth_name and auth_name != name:
+                item_aliases.append(name)
+                name = auth_name
         val = int(item.get("market_value") or 0)
         if is_numeric_entity_id(cid) and cid in market_val_by_cid:
             val = max(val, int(market_val_by_cid[cid]))
@@ -329,7 +334,7 @@ def main():
                 "club_id": cid,
                 "name": name,
                 "market_value": val,
-                "aliases": item.get("aliases") or [],
+                "aliases": item_aliases,
                 "authoritative_senior_id": is_auth_senior,
             }
         )

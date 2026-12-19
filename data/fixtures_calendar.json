@@ -43,10 +43,10 @@
   },
   {
     "date": "2026-09-12",
-    "clash_name": "Lazio vs AC Milan",
+    "clash_name": "Lazio vs Milan",
     "competition": "Serie A",
     "home_club": "Lazio",
-    "away_club": "AC Milan",
+    "away_club": "Milan",
     "hashtags": [
       "#Lazio",
       "#ACMilan",
@@ -97,9 +97,9 @@
   },
   {
     "date": "2026-09-24",
-    "clash_name": "Tottenham Hotspur vs Roma",
+    "clash_name": "Tottenham vs Roma",
     "competition": "UEFA Europa League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Roma",
     "hashtags": [
       "#UEL",
@@ -167,10 +167,10 @@
   },
   {
     "date": "2026-10-13",
-    "clash_name": "Arsenal vs LOSC Lille",
+    "clash_name": "Arsenal vs Lille",
     "competition": "Champions League",
     "home_club": "Arsenal",
-    "away_club": "LOSC Lille",
+    "away_club": "Lille",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -236,9 +236,9 @@
   },
   {
     "date": "2026-10-22",
-    "clash_name": "Fenerbahce vs Manchester United",
+    "clash_name": "Fenerbahçe vs Manchester United",
     "competition": "UEFA Europa League",
-    "home_club": "Fenerbahce",
+    "home_club": "Fenerbahçe",
     "away_club": "Manchester United",
     "hashtags": [
       "#UEL",
@@ -250,10 +250,10 @@
   },
   {
     "date": "2026-10-24",
-    "clash_name": "Chelsea vs Tottenham Hotspur",
+    "clash_name": "Chelsea vs Tottenham",
     "competition": "Premier League",
     "home_club": "Chelsea",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#LondonDerby",
       "#Chelsea",
@@ -295,7 +295,7 @@
     "date": "2026-11-01",
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
-    "home_club": "AC Milan",
+    "home_club": "Milan",
     "away_club": "Inter",
     "hashtags": [
       "#InterMilan",
@@ -322,10 +322,10 @@
   },
   {
     "date": "2026-11-05",
-    "clash_name": "Galatasaray vs Tottenham Hotspur",
+    "clash_name": "Galatasaray vs Tottenham",
     "competition": "UEFA Europa League",
     "home_club": "Galatasaray",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#UEL",
       "#EuropaLeague",
@@ -406,9 +406,9 @@
   },
   {
     "date": "2026-11-25",
-    "clash_name": "LOSC Lille vs Bayern Munich",
+    "clash_name": "Lille vs Bayern Munich",
     "competition": "Champions League",
-    "home_club": "LOSC Lille",
+    "home_club": "Lille",
     "away_club": "Bayern Munich",
     "hashtags": [
       "#UCL",
@@ -420,9 +420,9 @@
   },
   {
     "date": "2026-11-26",
-    "clash_name": "Tottenham Hotspur vs Roma",
+    "clash_name": "Tottenham vs Roma",
     "competition": "UEFA Europa League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Roma",
     "hashtags": [
       "#UEL",
@@ -450,7 +450,7 @@
     "date": "2026-12-05",
     "clash_name": "North London Derby",
     "competition": "Premier League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Arsenal",
     "hashtags": [
       "#NorthLondonDerby",
@@ -504,10 +504,10 @@
   },
   {
     "date": "2026-12-10",
-    "clash_name": "Rangers vs Tottenham Hotspur",
+    "clash_name": "Rangers vs Tottenham",
     "competition": "UEFA Europa League",
     "home_club": "Rangers",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#UEL",
       "#EuropaLeague",
@@ -546,10 +546,10 @@
   },
   {
     "date": "2026-12-19",
-    "clash_name": "Tottenham Hotspur vs Liverpool",
+    "clash_name": "Tottenham vs Liverpool",
     "competition": "Premier League",
     "home_club": "Liverpool",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#TOTLIV",
       "#COYS",
@@ -573,10 +573,10 @@
   },
   {
     "date": "2027-01-03",
-    "clash_name": "Tottenham Hotspur vs Manchester City",
+    "clash_name": "Tottenham vs Manchester City",
     "competition": "Premier League",
     "home_club": "Manchester City",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#TOTMCI",
       "#COYS",
@@ -671,10 +671,10 @@
   },
   {
     "date": "2027-01-27",
-    "clash_name": "Roma vs LOSC Lille",
+    "clash_name": "Roma vs Lille",
     "competition": "Champions League",
     "home_club": "Roma",
-    "away_club": "LOSC Lille",
+    "away_club": "Lille",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
@@ -713,9 +713,9 @@
   },
   {
     "date": "2027-01-31",
-    "clash_name": "AC Milan vs Juventus",
+    "clash_name": "Milan vs Juventus",
     "competition": "Serie A",
-    "home_club": "AC Milan",
+    "home_club": "Milan",
     "away_club": "Juventus",
     "hashtags": [
       "#MilanJuve",
@@ -755,9 +755,9 @@
   },
   {
     "date": "2027-02-10",
-    "clash_name": "Tottenham Hotspur vs Manchester City",
+    "clash_name": "Tottenham vs Manchester City",
     "competition": "Premier League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Manchester City",
     "hashtags": [
       "#TOTMCI",
@@ -772,7 +772,7 @@
     "clash_name": "Derby della Madonnina",
     "competition": "Serie A",
     "home_club": "Inter",
-    "away_club": "AC Milan",
+    "away_club": "Milan",
     "hashtags": [
       "#InterMilan",
       "#DerbyMilano",
@@ -784,9 +784,9 @@
   },
   {
     "date": "2027-02-27",
-    "clash_name": "Tottenham Hotspur vs Liverpool",
+    "clash_name": "Tottenham vs Liverpool",
     "competition": "Premier League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Liverpool",
     "hashtags": [
       "#TOTLIV",
@@ -953,7 +953,7 @@
     "clash_name": "North London Derby",
     "competition": "Premier League",
     "home_club": "Arsenal",
-    "away_club": "Tottenham Hotspur",
+    "away_club": "Tottenham",
     "hashtags": [
       "#NorthLondonDerby",
       "#Arsenal",
@@ -978,9 +978,9 @@
   },
   {
     "date": "2027-05-08",
-    "clash_name": "Chelsea vs Tottenham Hotspur",
+    "clash_name": "Chelsea vs Tottenham",
     "competition": "Premier League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Chelsea",
     "hashtags": [
       "#LondonDerby",
@@ -1021,9 +1021,9 @@
   },
   {
     "date": "2027-05-23",
-    "clash_name": "Tottenham Hotspur vs Manchester United",
+    "clash_name": "Tottenham vs Manchester United",
     "competition": "Premier League",
-    "home_club": "Tottenham Hotspur",
+    "home_club": "Tottenham",
     "away_club": "Manchester United",
     "hashtags": [
       "#TOTMUN",

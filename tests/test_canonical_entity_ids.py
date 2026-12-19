@@ -1237,6 +1237,90 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
             err_msgs,
         )
 
+    def test_legal_name_club_duplicates_merged_and_higher_market_values_preserved(self):
+        by_id = {c["club_id"]: c for c in self.all_clubs}
+        by_name = {c["name"]: c for c in self.all_clubs}
+
+        # Salzburg (409) and Parma (130) must retain canonical names, higher market values, and legal aliases
+        salzburg = by_id[409]
+        self.assertEqual(salzburg["name"], "Salzburg")
+        self.assertGreaterEqual(salzburg["market_value"], 203800000)
+        self.assertIn("Fußballclub Red Bull Salzburg", salzburg.get("aliases", []))
+
+        parma = by_id[130]
+        self.assertEqual(parma["name"], "Parma")
+        self.assertGreaterEqual(parma["market_value"], 167285000)
+        self.assertIn("Parma Calcio 1913", parma.get("aliases", []))
+
+        # Legal-name custom:club:* duplicates must no longer exist as standalone entries
+        for removed_legal_name in (
+            "Fußballclub Red Bull Salzburg",
+            "Parma Calcio 1913",
+            "Udinese Calcio",
+            "Cagliari Calcio",
+            "Associazione Calcio Milan",
+            "Associazione Calcio Fiorentina",
+            "Società Sportiva Calcio Napoli",
+            "Sport-Club Freiburg",
+            "Sportverein Werder Bremen von 1899",
+            "Verein für Leibesübungen Wolfsburg",
+            "Verein für Bewegungsspiele Stuttgart 1893",
+            "Turn- und Sportgemeinschaft 1899 Hoffenheim Fußball-Spielbetriebs",
+            "Unione Sportiva Cremonese S.p.A",
+            "Unione Sportiva Sassuolo Calcio",
+            "Atlético de Madrid S.A.D",
+            "Villarreal S.A.D",
+            "Girona S. A. D",
+            "Elche S.A.D",
+        ):
+            self.assertNotIn(
+                removed_legal_name,
+                by_name,
+                f"Unmerged legal-name duplicate still present in all_clubs.json: {removed_legal_name}",
+            )
+
+    def test_aliases_config_and_fixtures_calendar_have_zero_collisions_or_drift(self):
+        from scripts import sync_fixtures_calendar
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        # Verify shared fixture club normalization resolves variants to canonical all_clubs.json names
+        expected_mappings = {
+            "Tottenham Hotspur": "Tottenham",
+            "Tottenham Hotspur FC": "Tottenham",
+            "Spurs": "Tottenham",
+            "AC Milan": "Milan",
+            "Olympique de Marseille": "Marseille",
+            "OM": "Marseille",
+            "Olympique Lyonnais": "Lyon",
+            "OL": "Lyon",
+            "LOSC Lille": "Lille",
+            "Lille OSC": "Lille",
+            "Fenerbahce": "Fenerbahçe",
+        }
+        for raw_name, canonical_name in expected_mappings.items():
+            self.assertEqual(
+                sync_fixtures_calendar.normalize_club_name(raw_name),
+                canonical_name,
+                f"Expected {raw_name!r} -> {canonical_name!r}",
+            )
+
+        # Verify pruned colliding aliases are absent from all_clubs.json entries
+        by_id = {c["club_id"]: c for c in self.all_clubs}
+        self.assertNotIn("Paris", by_id[583].get("aliases", []))
+        self.assertNotIn("Miami", by_id[69261].get("aliases", []))
+        self.assertNotIn("Miami FC", by_id[69261].get("aliases", []))
+        self.assertNotIn("Eindhoven", by_id[383].get("aliases", []))
+        self.assertNotIn("Leicester Road", by_id[1003].get("aliases", []))
+        self.assertNotIn("Al-Hilal Obeid", by_id[1114].get("aliases", []))
+        self.assertNotIn("Lyon La Duchère", by_id[1041].get("aliases", []))
+        self.assertNotIn("Lyon-Duchère", by_id[1041].get("aliases", []))
+
+        # Verify audit_master_entities passes cleanly with zero errors
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v.audit_master_entities()
+        errors = [i for i in v.issues if i["severity"] == "ERROR"]
+        self.assertEqual(errors, [], f"audit_master_entities reported errors: {errors}")
+
 
 if __name__ == "__main__":
     unittest.main()

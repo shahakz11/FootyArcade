@@ -1155,6 +1155,87 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                         f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
                     )
 
+        # Puzzle-level bounding pass: keep total unique answers across the 3 tables <= MAX_TOTAL_UNIQUE
+        for _ in range(len(processed)):
+            total_unique = len(set().union(*(p["answers"] for p in processed)))
+            if total_unique <= MAX_TOTAL_UNIQUE:
+                break
+            fixed_unique = False
+            for idx in sorted(range(len(processed)), key=lambda i: -len(processed[i]["answers"])):
+                item = processed[idx]
+                lbl = item["label"]
+                answers = item["answers"]
+                excluded = item["row"]["excluded_player"]
+                other_tables = [p for j, p in enumerate(processed) if j != idx]
+                other_labels = {p["label"] for p in other_tables}
+                other_union = set().union(*(p["answers"] for p in other_tables))
+
+                m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
+                if m_ng:
+                    adj = m_ng.group(1).strip()
+                    cur_n = int(m_ng.group(2))
+                    nat = get_nation_from_demonym(adj)
+                    if nat:
+                        excl_goals = get_player_goals_by_identity(
+                            excluded, nat, player_goals, by_norm_name_nat
+                        )
+                        for next_t in GOAL_THRESHOLDS:
+                            if next_t <= cur_n:
+                                continue
+                            if excl_goals < next_t:
+                                break
+                            new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                            if (
+                                MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
+                                and new_lbl not in other_labels
+                                and len(other_union | set(new_ans)) <= MAX_TOTAL_UNIQUE
+                            ):
+                                print(
+                                    f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)}) to cap unique <= {MAX_TOTAL_UNIQUE}"
+                                )
+                                item["label"] = new_lbl
+                                item["answers"] = sorted(new_ans)
+                                rebound_count += 1
+                                fixed_unique = True
+                                break
+                if fixed_unique:
+                    break
+
+                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                if sub is not None:
+                    new_lbl, new_ans = sub
+                    print(
+                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)}) to cap unique <= {MAX_TOTAL_UNIQUE}"
+                    )
+                    item["label"] = new_lbl
+                    item["answers"] = new_ans
+                    rebound_count += 1
+                    fixed_unique = True
+                    break
+            if not fixed_unique:
+                break
+
+        # Keep same-nationality nat_goals tables in ascending threshold order within a puzzle
+        nat_goal_slots = []
+        for idx, item in enumerate(processed):
+            m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", item["label"])
+            if m_ng:
+                nat_goal_slots.append((idx, m_ng.group(1).strip(), int(m_ng.group(2))))
+        if len(nat_goal_slots) >= 2:
+            by_adj = defaultdict(list)
+            for idx, adj, thresh in nat_goal_slots:
+                by_adj[adj].append((idx, thresh))
+            for adj, group in by_adj.items():
+                if len(group) >= 2:
+                    indices = [idx for idx, _ in group]
+                    sorted_payloads = [
+                        (processed[idx]["label"], processed[idx]["answers"])
+                        for idx, _ in sorted(group, key=lambda pair: pair[1])
+                    ]
+                    for idx, (new_lbl, new_ans) in zip(indices, sorted_payloads):
+                        processed[idx]["label"] = new_lbl
+                        processed[idx]["answers"] = new_ans
+
         for item in processed:
             r = item["row"]
             sorted_ans = item["answers"]
