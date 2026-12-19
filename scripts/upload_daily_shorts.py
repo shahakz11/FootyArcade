@@ -7,12 +7,14 @@ import asyncio
 import datetime
 import argparse
 import subprocess
-from zoneinfo import ZoneInfo
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
+try:
+    from scripts.social_uploader_utils import PLAYMAKER_TZ
+except ImportError:
+    from social_uploader_utils import PLAYMAKER_TZ
 
 
 def get_operational_date(date_override=None):
