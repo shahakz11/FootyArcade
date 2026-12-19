@@ -32,6 +32,7 @@ from scripts.render_linemup_short import (
     REQUIRED_AUDIO_ASSETS,
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
+    get_default_gl_renderer,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
@@ -254,13 +255,16 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     )
                     self.assertIn(p["zone"], {"GK", "DEF", "MID", "FWD"})
                     self.assertTrue(p["position"], f"Day {day} R{idx} {side} position missing")
-                    # Transfermarkt photo check
+                    # Portrait image path check (locally cached under assets/portraits/ or TM CDN fallback)
                     img = p.get("image_url") or p.get("imageUrl")
+                    is_local_portrait = bool(img) and img.startswith("assets/portraits/")
+                    is_tm_cdn = (
+                        bool(img) and img.startswith("http") and "transfermarkt" in img.lower()
+                    )
                     self.assertTrue(
-                        img.startswith("http"),
+                        is_local_portrait or is_tm_cdn,
                         f"Day {day} R{idx} {side} image URL missing or invalid: {img}",
                     )
-                    self.assertIn("transfermarkt", img.lower())
                     # Market value check
                     mv = p.get("market_value_eur") or p.get("marketValueEur")
                     self.assertGreaterEqual(mv, 0.0)
@@ -443,7 +447,7 @@ class TestCLIExecutionAndOptions(unittest.TestCase):
             hardware_accel=True,
             overwrite=True,
         )
-        self.assertIn("--gl=angle", cmd_accel)
+        self.assertIn(f"--gl={get_default_gl_renderer()}", cmd_accel)
         self.assertIn("--codec=h264", cmd_accel)
         self.assertIn("--overwrite", cmd_accel)
 
@@ -453,7 +457,7 @@ class TestCLIExecutionAndOptions(unittest.TestCase):
             hardware_accel=False,
             overwrite=False,
         )
-        self.assertNotIn("--gl=angle", cmd_no_accel)
+        self.assertFalse(any(arg.startswith("--gl=") for arg in cmd_no_accel))
         self.assertNotIn("--overwrite", cmd_no_accel)
 
 
