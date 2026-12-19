@@ -1770,7 +1770,78 @@ class TestPuzzleVerifier(unittest.TestCase):
                         "club": {"appearances": -1, "clubs": ["", 123]},
                         "international": {"caps": 0, "goals": -2},
                         "overall": {"total_goals": 0},
-                    }
+                    },
+                    "28003": {
+                        "player_id": 28003,
+                        "name": "Zero Club Contradiction",
+                        "nationality": "Argentina",
+                        "peak_market_value": 10000000,
+                        "club": {"appearances": 0, "goals": 0, "assists": 0, "clubs": []},
+                        "international": {
+                            "caps": 60,
+                            "goals": 5,
+                            "world_cup_goals": 4,
+                            "euro_goals": 0,
+                            "copa_america_goals": 0,
+                            "qualifier_goals": 3,
+                            "friendly_goals": 0,
+                        },
+                        "overall": {
+                            "total_appearances": 99,
+                            "total_goals": 99,
+                            "total_assists": 0,
+                            "total_ga": 100,
+                        },
+                    },
+                    "8198": {
+                        "player_id": 8198,
+                        "name": "Unallowlisted Youth Leak",
+                        "nationality": "Portugal",
+                        "peak_market_value": 10000000,
+                        "club": {"appearances": 100, "goals": 20, "assists": 10, "clubs": ["Club"]},
+                        "international": {
+                            "caps": 10,
+                            "goals": 12,
+                            "world_cup_goals": 0,
+                            "euro_goals": 0,
+                            "copa_america_goals": 0,
+                            "qualifier_goals": 0,
+                            "friendly_goals": 0,
+                        },
+                        "overall": {
+                            "total_appearances": 110,
+                            "total_goals": 32,
+                            "total_assists": 10,
+                            "total_ga": 42,
+                        },
+                    },
+                    "418560": {
+                        "player_id": 418560,
+                        "name": "Erling Haaland",
+                        "nationality": "Norway",
+                        "peak_market_value": 200000000,
+                        "club": {
+                            "appearances": 332,
+                            "goals": 250,
+                            "assists": 50,
+                            "clubs": ["Man City"],
+                        },
+                        "international": {
+                            "caps": 45,
+                            "goals": 48,
+                            "world_cup_goals": 7,
+                            "euro_goals": 0,
+                            "copa_america_goals": 0,
+                            "qualifier_goals": 27,
+                            "friendly_goals": 0,
+                        },
+                        "overall": {
+                            "total_appearances": 377,
+                            "total_goals": 298,
+                            "total_assists": 50,
+                            "total_ga": 348,
+                        },
+                    },
                 },
             }
             with open(
@@ -1792,7 +1863,7 @@ class TestPuzzleVerifier(unittest.TestCase):
 
             v.issues.clear()
             found = v.audit_supporting_datasets(root_dir=tmp_dir)
-            self.assertGreaterEqual(found, 6)
+            self.assertGreaterEqual(found, 12)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(any("does not match len(profiles)" in m for m in messages), messages)
             self.assertTrue(any("missing from all_players.json" in m for m in messages), messages)
@@ -1800,6 +1871,53 @@ class TestPuzzleVerifier(unittest.TestCase):
             self.assertTrue(any("negative peak_market_value" in m for m in messages), messages)
             self.assertTrue(any("negative stat club.appearances" in m for m in messages), messages)
             self.assertTrue(any("club.clubs must be a list" in m for m in messages), messages)
+            self.assertTrue(
+                any("zero club appearances with 60 international caps" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "international tournament/qualifier sub-total (7) exceeds international.goals (5)"
+                    in m
+                    for m in messages
+                ),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "overall.total_appearances (99) != club.appearances + international.caps (60)"
+                    in m
+                    for m in messages
+                ),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "overall.total_goals (99) != club.goals + international.goals (5)" in m
+                    for m in messages
+                ),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "overall.total_ga (100) != overall.total_goals + overall.total_assists (99)"
+                    in m
+                    for m in messages
+                ),
+                messages,
+            )
+            self.assertTrue(
+                any(
+                    "unallowlisted international.goals (12) > international.caps (10)" in m
+                    for m in messages
+                ),
+                messages,
+            )
+            # Verified senior allowlist (Erling Haaland 418560) must NOT be flagged
+            self.assertFalse(
+                any("418560" in m for m in messages),
+                f"Allowlisted Erling Haaland (418560) should not be flagged: {messages}",
+            )
             self.assertTrue(any("Nonexistent Legend XYZ" in m for m in messages), messages)
             self.assertTrue(any("unmapped nationality 'Atlantis'" in m for m in messages), messages)
             self.assertTrue(

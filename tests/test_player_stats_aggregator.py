@@ -236,6 +236,257 @@ class TestMinutesAndEfficiencyAggregation(unittest.TestCase):
             self.assertEqual(henry["club"]["mins_per_ga"], 120.2)
 
 
+class TestHardenedCareerStatsAggregation(unittest.TestCase):
+    """Synthetic fixture regression tests for youth filtering, club fallback, per-row mins_per_ga, and martj42 reconciliation."""
+
+    def test_youth_team_filtering_and_same_row_selection(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            nat_csv = os.path.join(tmpdir, "player_national_performances.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals,current_national_team_id\n"
+                    "201,Senior Youth Mix,Australia,Attack,Right Winger,15000000,,17,6,3433\n"
+                    "202,Youth Only Striker,France,Attack,Centre-Forward,20000000,,14,17,\n"
+                    "203,PlayersCsv Fallback,Spain,Midfield,Central Midfield,25000000,,30,5,3375\n"
+                    "204,PlayersCsv Youth Leak,Germany,Attack,Centre-Forward,12000000,,11,12,\n"
+                    "418560,Erling Haaland,Norway,Attack,Centre-Forward,200000000,,54,62,\n"
+                )
+
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "201,Club A,80,15,10,6400\n"
+                    "202,Club B,120,40,12,9600\n"
+                    "203,Club C,150,20,25,12000\n"
+                    "204,Club D,60,12,4,4800\n"
+                    "418560,Man City,200,180,30,16000\n"
+                )
+
+            # Includes youth/Olympic rows with higher goals than senior row to catch independent max() bugs
+            with open(nat_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,matches,goals,career_state\n"
+                    "201,Australia,5,1,CURRENT_NATIONAL_PLAYER\n"
+                    "201,Australia U17,7,11,FORMER_NATIONAL_PLAYER\n"
+                    "201,Australia Olympic,4,5,FORMER_NATIONAL_PLAYER\n"
+                    "202,France U21,14,17,FORMER_NATIONAL_PLAYER\n"
+                    "202,France Under-19,15,17,FORMER_NATIONAL_PLAYER\n"
+                    "418560,Norway,45,48,CURRENT_NATIONAL_PLAYER\n"
+                    "418560,Norway U20,5,11,FORMER_NATIONAL_PLAYER\n"
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": None,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": nat_csv,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+
+            # 201: Only senior Australia row (5 caps, 1 goal), youth U17/Olympic excluded
+            p201 = agg.get_player_career_stats(201)
+            self.assertEqual(p201["international"]["caps"], 5)
+            self.assertEqual(p201["international"]["goals"], 1)
+
+            # 202: Exclusively youth rows in nat_csv -> 0 senior caps/goals (no youth leakage from players.csv)
+            p202 = agg.get_player_career_stats(202)
+            self.assertEqual(p202["international"]["caps"], 0)
+            self.assertEqual(p202["international"]["goals"], 0)
+
+            # 203: Absent from nat_csv -> falls back to valid players.csv senior totals
+            p203 = agg.get_player_career_stats(203)
+            self.assertEqual(p203["international"]["caps"], 30)
+            self.assertEqual(p203["international"]["goals"], 5)
+
+            # 204: Absent from nat_csv, unallowlisted goals > caps without current_national_team_id -> 0/0
+            p204 = agg.get_player_career_stats(204)
+            self.assertEqual(p204["international"]["caps"], 0)
+            self.assertEqual(p204["international"]["goals"], 0)
+
+            # 418560: Erling Haaland genuine senior goals > caps preserved
+            haaland = agg.get_player_career_stats(418560)
+            self.assertEqual(haaland["international"]["caps"], 45)
+            self.assertEqual(haaland["international"]["goals"], 48)
+
+    def test_dc_club_fallback_per_row_perf_window_and_export_guard(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            app_csv = os.path.join(tmpdir, "appearances.csv")
+            clubs_csv = os.path.join(tmpdir, "clubs.csv")
+            all_clubs_json = os.path.join(tmpdir, "all_clubs.json")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals\n"
+                    "301,DC Fallback Star,Netherlands,Attack,Centre-Forward,20000000,,76,42\n"
+                    "302,Zero Club Capped,India,Attack,Centre-Forward,500000,,150,94\n"
+                    "303,Partial Perf Window,Brazil,Midfield,Attacking Midfield,30000000,,20,5\n"
+                )
+
+            # 301 & 302 absent from player_performances.csv; 303 has one corrupted row + one plausible row
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "303,Old Club,100,20,10,0\n"
+                    "303,Modern Club,30,10,5,2400\n"
+                )
+
+            # 301 has 60 appearances across club 10 (in clubs.csv) and club 20 (in all_clubs.json)
+            app_rows = ["player_id,player_club_id,minutes_played,goals,assists"]
+            for i in range(60):
+                cid = 10 if i < 30 else 20
+                g = 1 if i < 25 else 0
+                a = 1 if i < 10 else 0
+                app_rows.append(f"301,{cid},80,{g},{a}")
+            with open(app_csv, "w", encoding="utf-8") as f:
+                f.write("\n".join(app_rows) + "\n")
+
+            with open(clubs_csv, "w", encoding="utf-8") as f:
+                f.write("club_id,name\n10,Ajax\n")
+
+            with open(all_clubs_json, "w", encoding="utf-8") as f:
+                json.dump([{"club_id": 20, "name": "Schalke 04"}], f)
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": app_csv,
+                "clubs_csv": clubs_csv,
+                "all_clubs_json": all_clubs_json,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+
+                # 301 falls back to _dc_appearances_map with club names resolved from clubs.csv & all_clubs.json
+                p301 = agg.get_player_career_stats(301)
+                self.assertEqual(p301["club"]["appearances"], 60)
+                self.assertEqual(p301["club"]["goals"], 25)
+                self.assertEqual(p301["club"]["assists"], 10)
+                self.assertEqual(p301["club"]["minutes_played"], 4800.0)
+                self.assertEqual(p301["club"]["clubs"], ["Ajax", "Schalke 04"])
+                self.assertEqual(p301["club"]["distinct_clubs_count"], 2)
+
+                # 303 computes mins_per_ga from plausible per-row subset (2400 / 15 = 160.0) without fabricating minutes_played
+                p303 = agg.get_player_career_stats(303)
+                self.assertIsNone(p303["club"]["minutes_played"])
+                self.assertEqual(p303["club"]["mins_per_ga"], 160.0)
+                self.assertEqual(p303["overall"]["mins_per_ga"], 160.0)
+
+                # export_summary_cache excludes 302 (0 club appearances despite 150 intl caps)
+                out_json = os.path.join(tmpdir, "summary.json")
+                agg.export_summary_cache(output_path=out_json)
+                with open(out_json, "r", encoding="utf-8") as f:
+                    payload = json.load(f)
+                self.assertIn("301", payload["profiles"])
+                self.assertIn("303", payload["profiles"])
+                self.assertNotIn("302", payload["profiles"])
+
+    def test_martj42_dedup_homonym_guard_and_reconciliation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            goals_csv = os.path.join(tmpdir, "goalscorers.csv")
+            results_csv = os.path.join(tmpdir, "results.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals,date_of_birth\n"
+                    "34495,Adriano,Brazil,Defender,Left-Back,15000000,,17,0,1984-10-26\n"
+                    "191614,Fred,Brazil,Midfield,Central Midfield,40000000,,32,0,1993-03-05\n"
+                    "401,Unique Scorer,England,Attack,Right Winger,80000000,,40,2,2001-09-05\n"
+                )
+
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "34495,Sevilla,200,20,30,16000\n"
+                    "191614,Man Utd,250,15,25,20000\n"
+                    "401,Arsenal,200,50,40,16000\n"
+                )
+
+            # Duplicate match row in results.csv should not double-count Unique Scorer's World Cup goal
+            with open(results_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "date,home_team,away_team,tournament\n"
+                    "2022-11-21,England,Iran,FIFA World Cup\n"
+                    "2022-11-21,England,Iran,FIFA World Cup\n"
+                    "2023-06-19,England,North Macedonia,UEFA Euro qualification\n"
+                    "2024-07-06,England,Switzerland,UEFA Euro\n"
+                    "2006-06-18,Brazil,Australia,FIFA World Cup\n"
+                    "2014-06-23,Brazil,Cameroon,FIFA World Cup\n"
+                )
+
+            with open(goals_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "date,home_team,away_team,team,scorer,minute,own_goal,penalty\n"
+                    "2022-11-21,England,Iran,England,Unique Scorer,43,False,False\n"
+                    "2023-06-19,England,North Macedonia,England,Unique Scorer,38,False,False\n"
+                    "2024-07-06,England,Switzerland,England,Unique Scorer,80,False,False\n"
+                    "2006-06-18,Brazil,Australia,Brazil,Adriano,49,False,False\n"
+                    "2014-06-23,Brazil,Cameroon,Brazil,Fred,49,False,False\n"
+                )
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": None,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": goals_csv,
+                "results_csv": results_csv,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+
+            # Zero-goal senior profiles (Adriano 34495, Fred 191614) must get 0 tournament goals
+            adriano = agg.get_player_career_stats(34495)
+            self.assertEqual(adriano["international"]["goals"], 0)
+            self.assertEqual(adriano["international"]["world_cup_goals"], 0)
+
+            fred = agg.get_player_career_stats(191614)
+            self.assertEqual(fred["international"]["goals"], 0)
+            self.assertEqual(fred["international"]["world_cup_goals"], 0)
+
+            # Unique Scorer: results.csv deduplicated (1 WC + 1 Euro + 1 Qual = 3 goals),
+            # reconciled against stale international.goals=2 -> 3, and overall totals recomputed
+            scorer = agg.get_player_career_stats(401)
+            self.assertEqual(scorer["international"]["world_cup_goals"], 1)
+            self.assertEqual(scorer["international"]["euro_goals"], 1)
+            self.assertEqual(scorer["international"]["qualifier_goals"], 1)
+            self.assertEqual(scorer["international"]["goals"], 3)
+            self.assertEqual(scorer["overall"]["total_goals"], 53)
+            self.assertEqual(scorer["overall"]["total_ga"], 93)
+            self.assertEqual(scorer["overall"]["goals_per_game"], round(53 / 240, 2))
+
+
 class TestSummaryDatasetIntegrity(unittest.TestCase):
     """Dataset integrity audit over committed data/player_career_stats_summary.json."""
 
@@ -303,6 +554,87 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
             self.assertEqual(prof["club"]["mins_per_ga"], mpg)
             self.assertGreaterEqual(mpg, 50.0)
             self.assertLessEqual(mpg, 200.0)
+
+    def test_no_zero_club_capped_profiles(self):
+        zero_club_capped = [
+            (pid, prof["name"], prof["international"]["caps"])
+            for pid, prof in self.profiles.items()
+            if prof["club"].get("appearances", 0) == 0
+            and prof["international"].get("caps", 0) >= 50
+        ]
+        self.assertEqual(
+            zero_club_capped,
+            [],
+            f"Found zero-club profiles with >=50 caps: {zero_club_capped[:10]}",
+        )
+
+    def test_international_subtotals_and_overall_sum_consistency(self):
+        for pid, prof in self.profiles.items():
+            club = prof["club"]
+            intl = prof["international"]
+            overall = prof["overall"]
+            sub_sum = (
+                intl.get("world_cup_goals", 0)
+                + intl.get("euro_goals", 0)
+                + intl.get("copa_america_goals", 0)
+                + intl.get("qualifier_goals", 0)
+                + intl.get("friendly_goals", 0)
+            )
+            self.assertLessEqual(
+                sub_sum,
+                intl.get("goals", 0),
+                f"Player {prof['name']} ({pid}) has intl sub-total {sub_sum} > intl.goals {intl.get('goals', 0)}",
+            )
+            self.assertEqual(
+                overall["total_appearances"],
+                club["appearances"] + intl["caps"],
+                f"Player {prof['name']} ({pid}) total_appearances mismatch",
+            )
+            self.assertEqual(
+                overall["total_goals"],
+                club["goals"] + intl["goals"],
+                f"Player {prof['name']} ({pid}) total_goals mismatch",
+            )
+            self.assertGreaterEqual(
+                overall["total_assists"],
+                club["assists"],
+                f"Player {prof['name']} ({pid}) total_assists < club.assists",
+            )
+            self.assertEqual(
+                overall["total_ga"],
+                overall["total_goals"] + overall["total_assists"],
+                f"Player {prof['name']} ({pid}) total_ga mismatch",
+            )
+
+    def test_no_unallowlisted_international_goals_exceeding_caps(self):
+        allowlist = {"418560", "647384"}
+        offenders = [
+            (pid, prof["name"], prof["international"]["caps"], prof["international"]["goals"])
+            for pid, prof in self.profiles.items()
+            if prof["international"].get("goals", 0) > prof["international"].get("caps", 0)
+            and pid not in allowlist
+        ]
+        self.assertEqual(
+            offenders,
+            [],
+            f"Found unallowlisted profiles with international.goals > caps: {offenders}",
+        )
+        # Verified senior exception Erling Haaland (418560) must be preserved
+        haaland = self.profiles["418560"]
+        self.assertGreater(haaland["international"]["goals"], haaland["international"]["caps"])
+
+    def test_known_homonym_and_youth_leakage_regressions_fixed(self):
+        # Zero-goal Brazilian players must not inherit homonym World Cup goals
+        for pid in ("34495", "191614"):
+            if pid in self.profiles:
+                intl = self.profiles[pid]["international"]
+                self.assertEqual(intl["goals"], 0)
+                self.assertEqual(intl["world_cup_goals"], 0)
+        # Odsonne Edouard (344152) and Otto Stange (1058520) must not have youth goals > caps
+        for pid in ("344152", "1058520", "956920"):
+            if pid in self.profiles:
+                intl = self.profiles[pid]["international"]
+                self.assertLessEqual(intl["goals"], intl["caps"])
 
 
 if __name__ == "__main__":

@@ -3561,6 +3561,126 @@ class PuzzleVerifier:
                                                 f"{label}: negative stat {sec_name}.{stat_k}={stat_v}",
                                             )
 
+                            intl_sec = prof.get("international")
+                            overall_sec = prof.get("overall")
+                            if isinstance(club_sec, dict) and isinstance(intl_sec, dict):
+                                club_apps = club_sec.get("appearances", 0)
+                                intl_caps = intl_sec.get("caps", 0)
+                                intl_goals = intl_sec.get("goals", 0)
+
+                                if (
+                                    isinstance(club_apps, (int, float))
+                                    and isinstance(intl_caps, (int, float))
+                                    and club_apps == 0
+                                    and intl_caps >= 50
+                                ):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): zero club appearances with {intl_caps} international caps",
+                                    )
+
+                                sub_keys = (
+                                    "world_cup_goals",
+                                    "euro_goals",
+                                    "copa_america_goals",
+                                    "qualifier_goals",
+                                    "friendly_goals",
+                                )
+                                sub_vals = [
+                                    intl_sec.get(k, 0)
+                                    for k in sub_keys
+                                    if isinstance(intl_sec.get(k, 0), (int, float))
+                                    and not isinstance(intl_sec.get(k, 0), bool)
+                                ]
+                                sub_total = sum(sub_vals)
+                                if (
+                                    isinstance(intl_goals, (int, float))
+                                    and not isinstance(intl_goals, bool)
+                                    and sub_total > intl_goals
+                                ):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): international tournament/qualifier sub-total ({sub_total}) exceeds international.goals ({intl_goals})",
+                                    )
+
+                                # Verified senior exceptions whose genuine senior goals exceed caps
+                                # (418560: Erling Haaland, 647384: Thelo Aasgaard)
+                                senior_goals_gt_caps_allowlist = {"418560", "647384"}
+                                if (
+                                    isinstance(intl_goals, (int, float))
+                                    and isinstance(intl_caps, (int, float))
+                                    and not isinstance(intl_goals, bool)
+                                    and not isinstance(intl_caps, bool)
+                                    and intl_goals > intl_caps
+                                    and pid_str not in senior_goals_gt_caps_allowlist
+                                ):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): unallowlisted international.goals ({intl_goals}) > international.caps ({intl_caps})",
+                                    )
+
+                                if isinstance(overall_sec, dict):
+                                    club_goals = club_sec.get("goals", 0)
+                                    club_assists = club_sec.get("assists", 0)
+                                    tot_apps = overall_sec.get("total_appearances")
+                                    tot_goals = overall_sec.get("total_goals")
+                                    tot_assists = overall_sec.get("total_assists")
+                                    tot_ga = overall_sec.get("total_ga")
+
+                                    if (
+                                        isinstance(tot_apps, (int, float))
+                                        and isinstance(club_apps, (int, float))
+                                        and isinstance(intl_caps, (int, float))
+                                        and tot_apps != club_apps + intl_caps
+                                    ):
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): overall.total_appearances ({tot_apps}) != club.appearances + international.caps ({club_apps + intl_caps})",
+                                        )
+                                    if (
+                                        isinstance(tot_goals, (int, float))
+                                        and isinstance(club_goals, (int, float))
+                                        and isinstance(intl_goals, (int, float))
+                                        and tot_goals != club_goals + intl_goals
+                                    ):
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): overall.total_goals ({tot_goals}) != club.goals + international.goals ({club_goals + intl_goals})",
+                                        )
+                                    if (
+                                        isinstance(tot_assists, (int, float))
+                                        and isinstance(club_assists, (int, float))
+                                        and tot_assists < club_assists
+                                    ):
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): overall.total_assists ({tot_assists}) < club.assists ({club_assists})",
+                                        )
+                                    if (
+                                        isinstance(tot_ga, (int, float))
+                                        and isinstance(tot_goals, (int, float))
+                                        and isinstance(tot_assists, (int, float))
+                                        and tot_ga != tot_goals + tot_assists
+                                    ):
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): overall.total_ga ({tot_ga}) != overall.total_goals + overall.total_assists ({tot_goals + tot_assists})",
+                                        )
+
         # 2. Audit historical_careers.json
         hc_path = os.path.join(root_dir, "historical_careers.json")
         if os.path.exists(hc_path):
