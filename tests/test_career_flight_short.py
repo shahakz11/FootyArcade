@@ -350,6 +350,38 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertEqual(frame_img.size, (1080, 1920))
         self.assertEqual(frame_img.mode, "RGB")
 
+    def test_render_career_flight_enables_faststart_mp4(self):
+        """Verifies render_career_flight_short.py passes faststart=True so FFmpeg emits -movflags +faststart."""
+        import ast
+        from scripts.render_helpers import build_rawvideo_pipe_cmd
+
+        src_path = os.path.join(BASE_DIR, "render_career_flight_short.py")
+        with open(src_path, "r", encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename=src_path)
+
+        pipe_calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "build_rawvideo_pipe_cmd"
+        ]
+        self.assertEqual(len(pipe_calls), 1, "Expected one build_rawvideo_pipe_cmd call")
+        faststart_kw = {kw.arg: kw.value for kw in pipe_calls[0].keywords}.get("faststart")
+        self.assertIsInstance(faststart_kw, ast.Constant)
+        self.assertIs(faststart_kw.value, True)
+
+        cmd = build_rawvideo_pipe_cmd(
+            "/tmp/out.mp4",
+            width=1080,
+            height=1920,
+            fps=30,
+            audio_input="/tmp/audio.wav",
+            faststart=True,
+        )
+        self.assertIn("-movflags", cmd)
+        self.assertEqual(cmd[cmd.index("-movflags") + 1], "+faststart")
+
 
 if __name__ == "__main__":
     unittest.main()

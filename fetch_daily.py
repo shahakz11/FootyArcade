@@ -29,7 +29,6 @@ import json
 import csv
 import html as html_lib
 import argparse
-import subprocess
 import random as rand_mod
 from datetime import datetime, timedelta, UTC
 from scripts.alias_utils import (
@@ -44,6 +43,17 @@ from scripts.alias_utils import (
     make_custom_player_id,
     normalize_entity_id,
     normalize_search_text,
+)
+from scripts.jsonld_graph import (
+    DATE_PUBLISHED,
+    ORG_ID,
+    SOCIAL_SHARE_URL,
+    WEBSITE_ID,
+    build_breadcrumb_node,
+    build_organization_node,
+    build_website_node,
+    get_stable_file_lastmod,
+    resolve_date_modified,
 )
 from scripts.name_normalization import (
     dedupe_canonical_names,
@@ -330,8 +340,10 @@ def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_
     return updated
 
 
-def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
-    """Builds the canonical VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
+def build_game_jsonld_from_registry(
+    game_id, lang, seo_metadata=None, games=None, date_modified=None
+):
+    """Builds the canonical Organization, WebSite, VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
     registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
     if game_id not in registry or lang not in registry[game_id]:
         raise ValueError(
@@ -342,55 +354,43 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
     ld = entry["jsonld"]
     game_url = entry["og_url"]
     home_url = ld["breadcrumb_home_url"]
-    logo_url = "https://playmaker.best/assets/logo.png"
-    social_share_url = "https://playmaker.best/assets/social_share.png"
+    all_games = games if games is not None else load_all_games()
+    game_cfg = next((g for g in all_games if g.get("id") == game_id), {})
+    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
+    resolved_date_modified = resolve_date_modified(date_modified)
 
     return {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=all_games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "VideoGame",
                 "name": ld["video_game_name"],
                 "description": ld["video_game_description"],
                 "inLanguage": lang,
                 "url": game_url,
-                "image": social_share_url,
+                "image": SOCIAL_SHARE_URL,
+                "datePublished": date_published,
+                "dateModified": resolved_date_modified,
                 "genre": ld["genre"],
                 "gamePlatform": "Web",
                 "operatingSystem": "Web",
                 "playMode": "SinglePlayer",
                 "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
-                "author": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "url": home_url,
-                    "logo": logo_url,
-                },
-                "publisher": {"@id": build_geo_surfaces.ORG_ID},
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
                 "offers": {
                     "@type": "Offer",
                     "price": "0",
                     "priceCurrency": "USD",
                 },
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": ld["breadcrumb_home"],
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": ld["breadcrumb_game"],
-                        "item": game_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [(ld["breadcrumb_home"], home_url), (ld["breadcrumb_game"], game_url)]
+            ),
             {
                 "@type": "HowTo",
                 "name": ld["howto_name"],
@@ -607,7 +607,26 @@ def _split_script_segments(html_body):
     return re.split(r"(<script\b[^>]*>[\s\S]*?</script>)", html_body, flags=re.IGNORECASE)
 
 
-def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None):
+def _rewrite_lang_switcher_archive_hrefs(html, game_id, day_offset):
+    """Preserve _d{N}.html archive suffix on static #lang-switcher links when day_offset > 0."""
+    if not day_offset or int(day_offset) <= 0:
+        return html
+    offset_int = int(day_offset)
+    href_re = re.compile(rf'href="(/es)?/games/{re.escape(game_id)}\.html"')
+
+    def _replace_switcher(match):
+        return href_re.sub(rf'href="\1/games/{game_id}_d{offset_int}.html"', match.group(0))
+
+    return re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        _replace_switcher,
+        html,
+        count=1,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+
+
+def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
     """
     Transforms English compiled HTML into a fully localized Spanish game page:
     - lang="es", canonical URL, and <head> metadata + JSON-LD rendered from data/seo_metadata.json
@@ -709,6 +728,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     )
 
     # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
+    es_html = _rewrite_lang_switcher_archive_hrefs(es_html, game_id, day_offset)
     es_html = re.sub(
         r'class="px-2 py-0\.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"\s+title="Switch to English">EN</a>',
         'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>',
@@ -3446,25 +3466,7 @@ def load_all_games(games_json_path=None):
 
 def _get_stable_file_lastmod(rel_path, root_dir=ROOT_DIR):
     """Returns a stable YYYY-MM-DD modification date for a utility page (git commit date or file mtime)."""
-    abs_path = os.path.join(root_dir, rel_path)
-    try:
-        res = subprocess.run(
-            ["git", "log", "-1", "--format=%cs", "--", rel_path],
-            cwd=root_dir,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if res.returncode == 0:
-            git_date = res.stdout.strip()
-            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", git_date):
-                return git_date
-    except Exception:
-        pass
-
-    if os.path.exists(abs_path):
-        return datetime.fromtimestamp(os.path.getmtime(abs_path), tz=UTC).strftime("%Y-%m-%d")
-    return datetime.now(UTC).strftime("%Y-%m-%d")
+    return get_stable_file_lastmod(rel_path, root_dir=root_dir)
 
 
 def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
@@ -3773,9 +3775,16 @@ def compile_game(
                 count=1,
                 flags=re.IGNORECASE,
             )
+            if not is_permalink_page and day_offset > 0:
+                en_html = _rewrite_lang_switcher_archive_hrefs(en_html, game_id, day_offset)
 
         es_html = localize_for_spanish(
-            en_html, game_cfg, puzzle_num, is_archive_page, all_games=resolved_games
+            en_html,
+            game_cfg,
+            puzzle_num,
+            is_archive_page,
+            all_games=resolved_games,
+            day_offset=0 if is_permalink_page else day_offset,
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
@@ -3905,7 +3914,7 @@ def puzzle_for_offset(
 ):
     """Resolve `(chronological_puzzle_num, content_puzzle_id)` for a target date offset."""
     if base_date is None:
-        base_dt = datetime.today().date()
+        base_dt = datetime.now(UTC).date()
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
@@ -3984,6 +3993,8 @@ def main():
 
     cycle_days_by_game = load_game_cycle_days(games=all_games)
 
+    utc_now = datetime.now(UTC)
+
     # Determine (chronological_puzzle_num, content_puzzle_id) for target date and game
     def _puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
         return puzzle_for_offset(
@@ -3991,6 +4002,7 @@ def main():
             launch_date_str=launch_date_str,
             game_id=game_id,
             cycle_days=cycle_days,
+            base_date=utc_now.date(),
             date_offset=args.offset,
             forced_puzzle=args.puzzle,
             random_puzzle=args.random,
@@ -4000,7 +4012,7 @@ def main():
 
     max_back = args.max_back_days
 
-    print(f"\n=== Playmaker Compiler — {datetime.today().strftime('%Y-%m-%d')} ===")
+    print(f"\n=== Playmaker Compiler — {utc_now.strftime('%Y-%m-%d')} ===")
     print(f"Compiling {len(games)} game(s), today + {max_back} back-in-time days\n")
 
     # Export standalone player and club libraries
@@ -4030,9 +4042,7 @@ def main():
             0, g_launch, game_id=gid, cycle_days=g_cycle_days
         )
         if pnum_today is not None:
-            today_puzzle_date = (datetime.today() + timedelta(days=args.offset)).strftime(
-                "%Y-%m-%d"
-            )
+            today_puzzle_date = (utc_now + timedelta(days=args.offset)).strftime("%Y-%m-%d")
             compile_game(
                 game_cfg,
                 pnum_today,
@@ -4058,9 +4068,7 @@ def main():
                 if os.path.exists(es_out_path):
                     os.remove(es_out_path)
                 continue
-            past_puzzle_date = (datetime.today() + timedelta(days=args.offset - d)).strftime(
-                "%Y-%m-%d"
-            )
+            past_puzzle_date = (utc_now + timedelta(days=args.offset - d)).strftime("%Y-%m-%d")
             compile_game(
                 game_cfg,
                 pnum_past,
@@ -4089,11 +4097,13 @@ def main():
 
         print()
 
-    build_base_date = (datetime.now(UTC) + timedelta(days=args.offset)).date()
+    build_base_date = (utc_now + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
-        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
+        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+        )
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         sitemap_path = generate_sitemap_xml(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()

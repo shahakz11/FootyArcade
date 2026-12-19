@@ -15,7 +15,7 @@ PACKS_ROOT = REPO_ROOT / "games" / "league-packs"
 
 
 class TestLeagueModePacksAndHubs(unittest.TestCase):
-    def test_all_35_league_packs_exist_and_contain_verified_league_puzzles(self):
+    def test_all_74_league_packs_exist_and_contain_verified_league_puzzles(self):
         configs = build_content_hubs.LEAGUE_CONFIGS
         self.assertEqual(len(configs), 7)
 
@@ -30,7 +30,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 if is_intl
                 else build_league_packs.DOMESTIC_MODES
             )
-            self.assertEqual(len(modes), 5)
+            self.assertEqual(len(modes), 8 if is_intl else 11)
 
             for mode in modes:
                 pack_path = PACKS_ROOT / slug / f"{mode}.json"
@@ -74,19 +74,79 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         )
                 elif mode == "top_transfers":
                     expected_mode = "nationality" if is_intl else "club"
+                    if not is_intl:
+                        self.assertGreaterEqual(
+                            len(puzzles),
+                            9,
+                            f"{slug}/top_transfers should have >= 9 expanded clubs, got {len(puzzles)}",
+                        )
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertEqual(data.get("mode"), expected_mode)
                         self.assertGreater(len(data.get("transfers", [])), 0)
+                    if slug == "bundesliga":
+                        club_names = {entry["data"]["name"] for entry in puzzles}
+                        self.assertIn(
+                            "Leipzig",
+                            club_names,
+                            f"bundesliga/top_transfers missing Leipzig: {sorted(club_names)}",
+                        )
+                elif mode == "club_connect":
+                    self.assertFalse(is_intl)
+                    self.assertGreaterEqual(len(puzzles), 9)
+                    for entry in puzzles:
+                        data = entry["data"]
+                        self.assertTrue(data.get("club"))
+                        self.assertGreater(len(data.get("players", [])), 0)
                 elif mode == "this_and_that":
                     for entry in puzzles:
                         data = entry["data"]
-                        self.assertEqual(data.get("category"), "club_nation")
+                        if is_intl:
+                            self.assertEqual(data.get("category"), "club_nation")
                         self.assertGreater(len(data.get("answer_names", [])), 0)
                 elif mode == "passport_fc":
+                    prev_champ_hits = None
                     for entry in puzzles:
                         data = entry["data"]
+                        steps = data.get("steps", [])
+                        self.assertGreater(len(steps), 0)
+                        if is_intl:
+                            champ_hits = sum(1 for s in steps if s.get("nationality") in champ_set)
+                            self.assertGreater(
+                                champ_hits,
+                                0,
+                                f"world-cup/passport_fc contains zero-champion-nation puzzle: {data.get('club')}",
+                            )
+                            if prev_champ_hits is not None:
+                                self.assertLessEqual(
+                                    champ_hits,
+                                    prev_champ_hits,
+                                    "world-cup/passport_fc must be ordered by descending champion-nation count",
+                                )
+                            prev_champ_hits = champ_hits
+                elif mode == "player_chain":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE,
+                    )
+                    for entry in puzzles:
+                        data = entry["data"]
+                        self.assertTrue(data.get("target_player"))
                         self.assertGreater(len(data.get("steps", [])), 0)
+                        if is_intl:
+                            self.assertIn(data.get("target_nationality"), champ_set)
+                elif mode == "played_with":
+                    for entry in puzzles:
+                        data = entry["data"]
+                        self.assertTrue(data.get("mystery_player"))
+                        self.assertGreater(len(data.get("steps", [])), 0)
+                        if is_intl:
+                            self.assertIn(data.get("mystery_nationality"), champ_set)
+                elif mode == "anyone_but":
+                    for entry in puzzles:
+                        data = entry["data"]
+                        self.assertTrue(data.get("excluded_player"))
+                        self.assertGreater(len(data.get("tables", [])), 0)
                 elif mode == "transfer_destination" and is_intl:
                     for entry in puzzles:
                         data = entry["data"]
@@ -104,16 +164,16 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             f"world-cup/teammates has non-champion nation: {data['main_player'].get('nationality')}",
                         )
 
-        self.assertEqual(pack_count, 35)
+        self.assertEqual(pack_count, 74)
 
     def test_all_14_league_hubs_link_challenge_cards_and_iconic_matches_with_league_params(self):
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             slug = cfg["slug"]
             is_intl = cfg.get("hub_type") == "international"
             modes = (
-                build_league_packs.INTERNATIONAL_MODES
+                build_league_packs.HUB_INTERNATIONAL_MODES
                 if is_intl
-                else build_league_packs.DOMESTIC_MODES
+                else build_league_packs.HUB_DOMESTIC_MODES
             )
 
             linem_match_ids = set()
@@ -178,15 +238,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         )
 
     def test_game_canonical_urls_remain_bare_and_load_league_mode_helper(self):
-        hub_modes = (
-            "top_scorers",
-            "top_transfers",
-            "linem_up",
-            "transfer_destination",
-            "teammates",
-            "passport_fc",
-            "this_and_that",
-        )
+        hub_modes = build_league_packs.DOMESTIC_MODES
+        self.assertEqual(len(hub_modes), 11)
         for mode in hub_modes:
             for rel_path, expected_canonical in (
                 (f"games/{mode}.html", f"https://playmaker.best/games/{mode}.html"),

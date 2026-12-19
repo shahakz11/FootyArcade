@@ -959,7 +959,13 @@ FootyUI.bootGamePermalink(
         isPartial: isPartial,
       };
       try {
-        const stateKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
         localStorage.setItem(stateKey, JSON.stringify(completedSnapshot));
       } catch (e) {
         console.warn('Could not save completed state', e);
@@ -1086,7 +1092,13 @@ FootyUI.bootGamePermalink(
       // Retrieve saved completed state
       let saved = null;
       try {
-        const stateKey = `footy_v2_${GAME_ID}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
         const raw = localStorage.getItem(stateKey);
         if (raw) saved = JSON.parse(raw);
       } catch (e) {

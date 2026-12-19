@@ -35,6 +35,7 @@ from scripts.alias_utils import (
     load_aliases_config,
     normalize_search_text,
 )
+from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.name_normalization import (
     dedupe_canonical_names,
 )
@@ -521,31 +522,7 @@ def load_data():
 
 
 def _read_existing_passport_prefix(csv_path, preserve_max_day=180):
-    if not os.path.exists(csv_path) or preserve_max_day <= 0:
-        return "", None, 0, pd.DataFrame()
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
-        raw_lines = f.readlines()
-    if not raw_lines:
-        return "", None, 0, pd.DataFrame()
-    header = next(csv.reader([raw_lines[0]]))
-    gday_idx = header.index("game_day")
-    kept_lines = [raw_lines[0]]
-    max_day = 0
-    for line in raw_lines[1:]:
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
-        day = int(float(row[gday_idx]))
-        if day <= preserve_max_day:
-            kept_lines.append(line)
-            if day > max_day:
-                max_day = day
-    raw_prefix = "".join(kept_lines)
-    if raw_prefix and not raw_prefix.endswith("\n"):
-        raw_prefix += "\n"
-    existing_df = pd.read_csv(csv_path)
-    existing_df = existing_df[existing_df["game_day"] <= preserve_max_day].copy()
-    return raw_prefix, header, max_day, existing_df
+    return read_existing_csv_prefix_df(csv_path, preserve_max_day=preserve_max_day)
 
 
 def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserve_days=180):

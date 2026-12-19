@@ -62,7 +62,46 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "CollectionPage",
+          "@id": "https://playmaker.best/es/respuestas/",
           "name": "Respuestas de Ayer (2026-12-18) y Archivo 7 Días",
           "description": "Respuestas verificadas de ayer (2026-12-18 UTC) para los 11 juegos diarios de fútbol de Playmaker sin spoilers de hoy, más el archivo jugable de 7 días.",
           "url": "https://playmaker.best/es/respuestas/",
@@ -70,13 +109,21 @@
           "datePublished": "2026-06-01",
           "dateModified": "2026-12-19",
           "isPartOf": {
-            "@type": "WebSite",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/"
+            "@id": "https://playmaker.best/#website"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "mainEntity": {
+            "@id": "https://playmaker.best/es/respuestas/#itemlist"
+          },
+          "breadcrumb": {
+            "@id": "https://playmaker.best/es/respuestas/#breadcrumb"
           }
         },
         {
           "@type": "ItemList",
+          "@id": "https://playmaker.best/es/respuestas/#itemlist",
           "name": "Respuestas de Playmaker (2026-12-18)",
           "numberOfItems": 11,
           "itemListElement": [
@@ -163,7 +210,8 @@
               "name": "Respuestas de Ayer",
               "item": "https://playmaker.best/es/respuestas/"
             }
-          ]
+          ],
+          "@id": "https://playmaker.best/es/respuestas/#breadcrumb"
         },
         {
           "@type": "FAQPage",

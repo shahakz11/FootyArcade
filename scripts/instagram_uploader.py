@@ -17,30 +17,32 @@ import base64
 import datetime
 import argparse
 import subprocess
-from zoneinfo import ZoneInfo
 
 try:
     from scripts.social_config import build_utm_url, get_active_mode_count
 except ImportError:
     from social_config import build_utm_url, get_active_mode_count
 
-PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
-
-
-def _to_playmaker_date_str(iso_timestamp):
-    """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
-    if not iso_timestamp:
-        return ""
-    raw = str(iso_timestamp).strip()
-    try:
-        normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
-        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
-        dt = datetime.datetime.fromisoformat(normalized)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.UTC)
-        return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
-    except Exception:
-        return raw[:10]
+try:
+    from scripts.social_uploader_utils import (
+        PLAYMAKER_TZ as PLAYMAKER_TZ,
+        load_json_config,
+        load_json_file,
+        load_matchday_context_for_date,
+        log_uploader_message,
+        save_json_file,
+        to_playmaker_date_str as _to_playmaker_date_str,
+    )
+except ImportError:
+    from social_uploader_utils import (
+        PLAYMAKER_TZ as PLAYMAKER_TZ,
+        load_json_config,
+        load_json_file,
+        load_matchday_context_for_date,
+        log_uploader_message,
+        save_json_file,
+        to_playmaker_date_str as _to_playmaker_date_str,
+    )
 
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,25 +55,15 @@ PID_FILE = os.path.join(PRIVATE_DIR, "instagram_daemon.pid")
 
 
 def log_message(msg):
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    formatted = f"[{timestamp}] {msg}"
-    print(formatted)
-    try:
-        os.makedirs(PRIVATE_DIR, exist_ok=True)
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(formatted + "\n")
-    except Exception:
-        pass
+    log_uploader_message(msg, LOG_FILE, log_dir=PRIVATE_DIR)
 
 
 def load_config():
-    if not os.path.exists(CONFIG_FILE):
-        raise FileNotFoundError(
-            f"❌ Instagram configuration not found at {CONFIG_FILE}!\n"
-            "Please ensure private/instagram_config.json exists with your Meta tokens."
-        )
-    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return load_json_config(
+        CONFIG_FILE,
+        f"❌ Instagram configuration not found at {CONFIG_FILE}!\n"
+        "Please ensure private/instagram_config.json exists with your Meta tokens.",
+    )
 
 
 def check_connection(silent=False):
@@ -105,21 +97,6 @@ def check_connection(silent=False):
         raise RuntimeError(f"Meta Graph API authentication failed (HTTP {e.code}): {err_msg}")
     except Exception as e:
         raise RuntimeError(f"Could not connect to Instagram: {e}")
-
-
-def load_matchday_context_for_date(date_str=None):
-    """Loads matchday context for the given date (default today) from the schedule ledger."""
-    if not date_str:
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
-    ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
-    if os.path.exists(ledger_path):
-        try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
-                ledger = json.load(f)
-                return ledger.get(date_str, {}).get("matchday_context")
-        except Exception:
-            pass
-    return None
 
 
 def build_instagram_caption(
@@ -186,19 +163,11 @@ def build_instagram_caption(
 
 
 def _load_ledger():
-    if os.path.exists(LEDGER_FILE):
-        try:
-            with open(LEDGER_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
+    return load_json_file(LEDGER_FILE, default={})
 
 
 def _save_ledger(ledger):
-    os.makedirs(PRIVATE_DIR, exist_ok=True)
-    with open(LEDGER_FILE, "w", encoding="utf-8") as f:
-        json.dump(ledger, f, indent=2)
+    save_json_file(LEDGER_FILE, ledger, parent_dir=PRIVATE_DIR)
 
 
 def is_already_posted(game_id, date_str, target_name=""):
@@ -538,19 +507,11 @@ def upload_reel_now(
 
 
 def _load_queue():
-    if os.path.exists(QUEUE_FILE):
-        try:
-            with open(QUEUE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return []
-    return []
+    return load_json_file(QUEUE_FILE, default=[])
 
 
 def _save_queue(queue):
-    os.makedirs(PRIVATE_DIR, exist_ok=True)
-    with open(QUEUE_FILE, "w", encoding="utf-8") as f:
-        json.dump(queue, f, indent=2)
+    save_json_file(QUEUE_FILE, queue, parent_dir=PRIVATE_DIR)
 
 
 def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target_name=""):

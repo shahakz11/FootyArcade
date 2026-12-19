@@ -62,20 +62,68 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "CollectionPage",
+          "@id": "https://playmaker.best/es/guias/",
           "name": "Guías y Reglas de Trivia de Fútbol",
           "description": "Explora las guías de trivia de fútbol de Playmaker: compara 6 formatos Wordle diarios y domina reglas, vidas y VAR en los 12 modos.",
           "url": "https://playmaker.best/es/guias/",
           "inLanguage": "es",
+          "datePublished": "2026-06-01",
           "dateModified": "2026-12-19",
           "isPartOf": {
-            "@type": "WebSite",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/"
+            "@id": "https://playmaker.best/#website"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "mainEntity": {
+            "@id": "https://playmaker.best/es/guias/#itemlist"
+          },
+          "breadcrumb": {
+            "@id": "https://playmaker.best/es/guias/#breadcrumb"
           }
         },
         {
           "@type": "ItemList",
+          "@id": "https://playmaker.best/es/guias/#itemlist",
           "name": "Guías de Playmaker",
           "numberOfItems": 3,
           "itemListElement": [
@@ -114,7 +162,8 @@
               "name": "Guías",
               "item": "https://playmaker.best/es/guias/"
             }
-          ]
+          ],
+          "@id": "https://playmaker.best/es/guias/#breadcrumb"
         }
       ]
     }

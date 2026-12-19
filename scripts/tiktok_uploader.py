@@ -25,6 +25,21 @@ try:
 except ImportError:
     from social_config import build_utm_url, rewrite_utm_params
 
+try:
+    from scripts.social_uploader_utils import (
+        load_json_config,
+        load_json_file,
+        log_uploader_message,
+        save_json_file,
+    )
+except ImportError:
+    from social_uploader_utils import (
+        load_json_config,
+        load_json_file,
+        log_uploader_message,
+        save_json_file,
+    )
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_config.json")
@@ -38,15 +53,7 @@ DEFAULT_CHUNK_SIZE = (
 
 def log_message(msg):
     """Logs message with timestamp to stdout and private/tiktok_uploader.log."""
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    formatted = f"[{timestamp}] {msg}"
-    print(formatted)
-    try:
-        os.makedirs(PRIVATE_DIR, exist_ok=True)
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(formatted + "\n")
-    except Exception:
-        pass
+    log_uploader_message(msg, LOG_FILE, log_dir=PRIVATE_DIR)
 
 
 # ── Configuration Management & Token Refresh ──────────────────────────────────
@@ -54,20 +61,16 @@ def log_message(msg):
 
 def load_config():
     """Loads TikTok configuration from private/tiktok_config.json."""
-    if not os.path.exists(CONFIG_FILE):
-        raise FileNotFoundError(
-            f"❌ TikTok configuration not found at {CONFIG_FILE}!\n"
-            "Please run scripts/exchange_tiktok_token.py or configure private/tiktok_config.json."
-        )
-    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-        return json.load(f)
+    return load_json_config(
+        CONFIG_FILE,
+        f"❌ TikTok configuration not found at {CONFIG_FILE}!\n"
+        "Please run scripts/exchange_tiktok_token.py or configure private/tiktok_config.json.",
+    )
 
 
 def save_config(config):
     """Saves TikTok configuration to private/tiktok_config.json."""
-    os.makedirs(PRIVATE_DIR, exist_ok=True)
-    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-        json.dump(config, f, indent=2)
+    save_json_file(CONFIG_FILE, config, parent_dir=PRIVATE_DIR)
 
 
 def refresh_access_token(config=None):
@@ -544,19 +547,11 @@ def upload_tiktok_now(
 
 
 def _load_ledger():
-    if os.path.exists(LEDGER_FILE):
-        try:
-            with open(LEDGER_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
+    return load_json_file(LEDGER_FILE, default={})
 
 
 def _save_ledger(ledger):
-    os.makedirs(PRIVATE_DIR, exist_ok=True)
-    with open(LEDGER_FILE, "w", encoding="utf-8") as f:
-        json.dump(ledger, f, indent=2)
+    save_json_file(LEDGER_FILE, ledger, parent_dir=PRIVATE_DIR)
 
 
 def is_already_posted(game_id, date_str, target_name=""):

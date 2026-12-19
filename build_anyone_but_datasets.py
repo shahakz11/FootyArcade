@@ -45,6 +45,7 @@ from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
 )
+from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.nationality_utils import (
     normalize_nationality,
@@ -1259,31 +1260,14 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
 
 
 def _read_existing_anyone_but_prefix(csv_path, preserve_max_day=180):
-    if not os.path.exists(csv_path) or preserve_max_day <= 0:
-        return "", None, 0, set()
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
-        raw_lines = f.readlines()
-    if not raw_lines:
-        return "", None, 0, set()
-    header = next(csv.reader([raw_lines[0]]))
-    gday_idx = header.index("game_day")
-    excl_idx = header.index("excluded_player")
-    kept_lines = [raw_lines[0]]
-    max_day = 0
     used_excluded = set()
-    for line in raw_lines[1:]:
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
-        day = int(float(row[gday_idx]))
-        if day <= preserve_max_day:
-            kept_lines.append(line)
-            if day > max_day:
-                max_day = day
-            used_excluded.add(normalize_player_name(row[excl_idx]).lower())
-    raw_prefix = "".join(kept_lines)
-    if raw_prefix and not raw_prefix.endswith("\n"):
-        raw_prefix += "\n"
+
+    def _collect_excluded(row, col_index):
+        used_excluded.add(normalize_player_name(row[col_index["excluded_player"]]).lower())
+
+    raw_prefix, header, max_day = read_existing_csv_prefix(
+        csv_path, preserve_max_day=preserve_max_day, on_row=_collect_excluded
+    )
     return raw_prefix, header, max_day, used_excluded
 
 

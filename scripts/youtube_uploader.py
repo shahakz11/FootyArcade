@@ -8,7 +8,6 @@ import json
 import pickle
 import argparse
 import datetime
-from zoneinfo import ZoneInfo
 import google_auth_oauthlib.flow
 import googleapiclient.discovery
 import googleapiclient.errors
@@ -17,8 +16,18 @@ from google.auth.transport.requests import Request
 
 try:
     from scripts.alias_utils import normalize_text
+    from scripts.social_uploader_utils import (
+        PLAYMAKER_TZ,
+        load_matchday_context_for_date,
+        to_playmaker_date_str as _to_playmaker_date_str,
+    )
 except ImportError:
     from alias_utils import normalize_text
+    from social_uploader_utils import (
+        PLAYMAKER_TZ,
+        load_matchday_context_for_date,
+        to_playmaker_date_str as _to_playmaker_date_str,
+    )
 
 try:
     from scripts.social_config import build_utm_url
@@ -122,23 +131,6 @@ def get_authenticated_service():
             pass
 
     return googleapiclient.discovery.build("youtube", "v3", credentials=credentials)
-
-
-def load_matchday_context_for_date(date_str=None):
-    """Loads matchday context for the given date (default today) from the schedule ledger."""
-    import datetime
-
-    if not date_str:
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
-    ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
-    if os.path.exists(ledger_path):
-        try:
-            with open(ledger_path, "r", encoding="utf-8") as f:
-                ledger = json.load(f)
-                return ledger.get(date_str, {}).get("matchday_context")
-        except Exception:
-            pass
-    return None
 
 
 CLUB_ALIASES = {
@@ -351,25 +343,6 @@ def get_channel_info(youtube=None):
     except Exception as e:
         print(f"⚠️ Could not fetch channel info: {e}")
         return None, None
-
-
-PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
-
-
-def _to_playmaker_date_str(iso_timestamp):
-    """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
-    if not iso_timestamp:
-        return ""
-    raw = str(iso_timestamp).strip()
-    try:
-        normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
-        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
-        dt = datetime.datetime.fromisoformat(normalized)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.UTC)
-        return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
-    except Exception:
-        return raw[:10]
 
 
 def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=None):

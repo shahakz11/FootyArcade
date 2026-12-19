@@ -44,6 +44,7 @@ jobs:
             tests/test_canonical_entity_ids.py \
             tests/test_ci_state_sync.py \
             tests/test_contrast_accessibility.py \
+            tests/test_csv_prefix_utils.py \
             tests/test_fetch_daily_csv_cache.py \
             tests/test_firebase_security_headers.py \
             tests/test_focus_indicator_accessibility.py \
@@ -77,6 +78,7 @@ jobs:
             tests/test_shared_text_normalizer.py \
             tests/test_sharded_catalogs_and_assets.py \
             tests/test_social_config_and_brand_alignment.py \
+            tests/test_social_uploader_utils.py \
             tests/test_text_spacing.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
@@ -206,6 +208,7 @@ jobs:
             tests/test_avatar_assets.py \
             tests/test_career_flight_short.py \
             tests/test_contextual_scheduler.py \
+            tests/test_csv_prefix_utils.py \
             tests/test_end_to_end_pipeline.py \
             tests/test_extract_linem_up_video_payload.py \
             tests/test_h2h_carousel_pipeline.py \
@@ -217,6 +220,7 @@ jobs:
             tests/test_render_helpers.py \
             tests/test_render_linemup_short.py \
             tests/test_short_video_timing.py \
+            tests/test_shorts_pipeline_reliability.py \
             tests/test_single_pass_and_broll_gating.py \
             tests/test_teammates_dataset.py \
             tests/test_teammates_short.py \
