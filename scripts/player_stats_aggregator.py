@@ -1033,7 +1033,7 @@ class PlayerStatsAggregator:
     def export_summary_cache(
         self,
         output_path: Optional[str] = None,
-        min_market_value: float = 10_000_000,
+        min_market_value: float = 15_000_000,
         min_appearances: int = 50,
         force_reload: bool = False,
     ) -> str:
