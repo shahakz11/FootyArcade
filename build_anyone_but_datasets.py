@@ -850,6 +850,7 @@ FIELDS = [
     "total_tables",
     "table_label",
     "answers",
+    "answer_player_ids",
     "answer_count",
 ]
 
@@ -869,9 +870,15 @@ def write_csv(puzzles, path):
                         "total_tables": len(p["tables"]),
                         "table_label": tbl["label"],
                         "answers": json.dumps(tbl["answers"], ensure_ascii=False),
+                        "answer_player_ids": json.dumps(
+                            tbl.get("answer_player_ids", []), ensure_ascii=False
+                        ),
                         "answer_count": len(tbl["answers"]),
                     }
                 )
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(path)
 
 
 # ── Holistic Enrichment Engine ───────────────────────────────────────────
@@ -1237,9 +1244,12 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             updated_rows.append(r)
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(updated_rows)
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)"
@@ -1354,8 +1364,11 @@ def append_expand_dataset(
 
     with open(csv_path, "w", encoding="utf-8", newline="") as f_out:
         f_out.write(raw_prefix)
-        writer = csv.DictWriter(f_out, fieldnames=cols)
+        writer = csv.DictWriter(f_out, fieldnames=cols, extrasaction="ignore")
         writer.writerows(new_rows)
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}"

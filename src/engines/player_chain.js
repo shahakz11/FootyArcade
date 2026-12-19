@@ -14,32 +14,61 @@ FootyUI.bootGamePermalink(
   ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
     const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
     if (activeGameData) {
+      const existingIds = new Set(
+        allPlayersList
+          .filter((p) => p && p.player_id != null && String(p.player_id).trim() !== '')
+          .map((p) => String(p.player_id).trim())
+      );
       const existingNames = new Set(allPlayersList.map((p) => FootyUI.normalizeStr(p.Name)));
+      const targetPid =
+        activeGameData.target_player_id != null &&
+        String(activeGameData.target_player_id).trim() !== ''
+          ? activeGameData.target_player_id
+          : null;
       if (
         activeGameData.target_player &&
-        !existingNames.has(FootyUI.normalizeStr(activeGameData.target_player))
+        (targetPid !== null
+          ? !existingIds.has(String(targetPid).trim())
+          : !existingNames.has(FootyUI.normalizeStr(activeGameData.target_player)))
       ) {
+        if (targetPid !== null) existingIds.add(String(targetPid).trim());
         existingNames.add(FootyUI.normalizeStr(activeGameData.target_player));
-        allPlayersList.push({
+        const targetEntry = {
           Name: activeGameData.target_player,
           Nationality: activeGameData.target_nationality || '',
           Position: activeGameData.target_position || 'Player',
           MarketValue: 50000000,
-        });
+        };
+        if (targetPid !== null) targetEntry.player_id = targetPid;
+        allPlayersList.push(targetEntry);
       }
       if (Array.isArray(activeGameData.steps)) {
         activeGameData.steps.forEach((st) => {
           if (Array.isArray(st.valid_players)) {
-            st.valid_players.forEach((vp) => {
+            const vpIds = Array.isArray(st.valid_player_ids) ? st.valid_player_ids : null;
+            st.valid_players.forEach((vp, idx) => {
               const normVp = FootyUI.normalizeStr(vp);
-              if (vp && !existingNames.has(normVp)) {
+              const vpid =
+                vpIds &&
+                idx < vpIds.length &&
+                vpIds[idx] != null &&
+                String(vpIds[idx]).trim() !== ''
+                  ? vpIds[idx]
+                  : null;
+              if (
+                vp &&
+                (vpid !== null ? !existingIds.has(String(vpid).trim()) : !existingNames.has(normVp))
+              ) {
+                if (vpid !== null) existingIds.add(String(vpid).trim());
                 existingNames.add(normVp);
-                allPlayersList.push({
+                const vpEntry = {
                   Name: vp,
                   Nationality: '',
                   Position: 'Player',
                   MarketValue: 50000000,
-                });
+                };
+                if (vpid !== null) vpEntry.player_id = vpid;
+                allPlayersList.push(vpEntry);
               }
             });
           }
@@ -795,7 +824,12 @@ FootyUI.bootGamePermalink(
       const currStep = activeGameData.steps[activeStepIndex];
 
       // 2. Check Instant Win Rule (Guessing Mystery Player of the Day)
-      if (FootyUI.isPlayerMatch(resolvedObj || matched, activeGameData.target_player)) {
+      const targetPlayerObj =
+        activeGameData.target_player_id != null &&
+        String(activeGameData.target_player_id).trim() !== ''
+          ? { Name: activeGameData.target_player, player_id: activeGameData.target_player_id }
+          : activeGameData.target_player;
+      if (FootyUI.isPlayerMatch(resolvedObj || matched, targetPlayerObj)) {
         // INSTANT WIN!
         didInstantWin = true;
         guessedPlayers.push(matchedEntry);
@@ -830,9 +864,18 @@ FootyUI.bootGamePermalink(
       }
 
       // 3. Check Valid Player for this Step
-      const isStepValid = currStep.valid_players.some((p) =>
-        FootyUI.isPlayerMatch(resolvedObj || matched, p)
-      );
+      const validIds = Array.isArray(currStep.valid_player_ids) ? currStep.valid_player_ids : null;
+      const isStepValid = currStep.valid_players.some((p, idx) => {
+        const vpid =
+          validIds &&
+          idx < validIds.length &&
+          validIds[idx] != null &&
+          String(validIds[idx]).trim() !== ''
+            ? validIds[idx]
+            : null;
+        const stepPlayerObj = vpid !== null ? { Name: p, player_id: vpid } : p;
+        return FootyUI.isPlayerMatch(resolvedObj || matched, stepPlayerObj);
+      });
 
       if (isStepValid) {
         guessedPlayers.push(matchedEntry);

@@ -1373,7 +1373,9 @@ class PuzzleVerifier:
         self._career_db_entities_cache = result
         return result
 
-    def verify_player_id_in_catalog(self, player_id, player_name, game_id, puzzle_num):
+    def verify_player_id_in_catalog(
+        self, player_id, player_name, game_id, puzzle_num, check_legend_hijack=None
+    ):
         """
         Tier-1 check: verify that a CSV player_id is non-empty, positive (if numeric),
         exists in both all_players.json and exported games/catalog/players/*.json shards,
@@ -1423,7 +1425,9 @@ class PuzzleVerifier:
         # top_scorers, played_with, and teammates use raw Transfermarkt match/transfer
         # player_ids where same-name modern players like Luis Suárez 424784, Aílton
         # 32860, or Ronaldo 866670 are legitimate distinct entities).
-        if game_id == "anyone_but" and player_name and is_numeric_entity_id(norm_pid):
+        if check_legend_hijack is None:
+            check_legend_hijack = game_id == "anyone_but"
+        if check_legend_hijack and player_name and is_numeric_entity_id(norm_pid):
             hc = self._get_legend_crosswalk()
             norm_pname = normalize_search_text(player_name)
             # Collect all verified crosswalk IDs so another legend (e.g. Rafael Alcântara 129473) is never flagged
@@ -2241,6 +2245,9 @@ class PuzzleVerifier:
                     puzzle_num,
                     market_value=int(fee) if fee > 0 else 10000000,
                 )
+                self.verify_player_id_in_catalog(
+                    tr.get("player_id"), p_name, "top_transfers", puzzle_num
+                )
                 if self.player_exact_names and p_name not in self.player_exact_names:
                     self.log_issue(
                         "top_transfers",
@@ -2710,6 +2717,7 @@ class PuzzleVerifier:
             return None, "", {}
 
         target = game_data.get("target_player", "")
+        target_player_id = game_data.get("target_player_id")
         steps = game_data.get("steps", [])
 
         if not target:
@@ -2721,6 +2729,7 @@ class PuzzleVerifier:
                 puzzle_num,
                 nationality=game_data.get("target_nationality", ""),
             )
+            self.verify_player_id_in_catalog(target_player_id, target, "player_chain", puzzle_num)
 
         if not steps:
             self.log_issue("player_chain", puzzle_num, "ERROR", "Player Chain has 0 steps")
@@ -2755,6 +2764,35 @@ class PuzzleVerifier:
                 for vp in valid:
                     self.ensure_player_exists(vp, "player_chain", puzzle_num)
                     valid_norms.add(normalize_str(vp))
+                valid_ids = st.get("valid_player_ids")
+                if not isinstance(valid_ids, list) or len(valid_ids) != len(valid):
+                    self.log_issue(
+                        "player_chain",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
+                        f"does not match valid_players count ({len(valid)})",
+                    )
+                else:
+                    valid_id_keys = set()
+                    for vp, vpid in zip(valid, valid_ids):
+                        self.verify_player_id_in_catalog(vpid, vp, "player_chain", puzzle_num)
+                        if vpid is not None and str(vpid).strip():
+                            valid_id_keys.add(str(vpid).strip())
+                    target_pid_key = (
+                        str(target_player_id).strip()
+                        if target_player_id is not None and str(target_player_id).strip()
+                        else ""
+                    )
+                    if target_pid_key and target_pid_key not in valid_id_keys:
+                        self.log_issue(
+                            "player_chain",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} valid_player_ids does not include target_player_id '{target_pid_key}' for '{target}'",
+                            "player",
+                            target,
+                        )
                 if target_norm and target_norm not in valid_norms:
                     self.log_issue(
                         "player_chain",
@@ -2902,16 +2940,21 @@ class PuzzleVerifier:
             return None, "", {}
 
         excluded_player = game_data.get("excluded_player", "")
+        excluded_player_id = game_data.get("excluded_player_id")
+        excluded_pid_key = (
+            str(excluded_player_id).strip()
+            if excluded_player_id is not None and str(excluded_player_id).strip()
+            else ""
+        )
         tables = game_data.get("tables", [])
 
         if not excluded_player:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Empty excluded player in Anyone But")
         else:
             self.ensure_player_exists(excluded_player, "anyone_but", puzzle_num)
-            if "excluded_player_id" in game_data:
-                self.verify_player_id_in_catalog(
-                    game_data.get("excluded_player_id"), excluded_player, "anyone_but", puzzle_num
-                )
+            self.verify_player_id_in_catalog(
+                excluded_player_id, excluded_player, "anyone_but", puzzle_num
+            )
 
         if not tables:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Anyone But has 0 tables")
@@ -2945,6 +2988,30 @@ class PuzzleVerifier:
                             "ERROR",
                             f"Table {t_num} contains excluded player '{excluded_player}'",
                         )
+                answer_ids = tbl.get("answer_player_ids")
+                if not isinstance(answer_ids, list) or len(answer_ids) != len(answers):
+                    self.log_issue(
+                        "anyone_but",
+                        puzzle_num,
+                        "ERROR",
+                        f"Table {t_num} answer_player_ids count ({len(answer_ids) if isinstance(answer_ids, list) else 0}) "
+                        f"does not match answers count ({len(answers)})",
+                    )
+                else:
+                    for a, aid in zip(answers, answer_ids):
+                        self.verify_player_id_in_catalog(
+                            aid, a, "anyone_but", puzzle_num, check_legend_hijack=False
+                        )
+                        aid_key = str(aid).strip() if aid is not None else ""
+                        if excluded_pid_key and aid_key and aid_key == excluded_pid_key:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "WARNING",
+                                f"Table {t_num} answer_player_ids contains excluded_player_id '{excluded_pid_key}' ('{excluded_player}' via alias '{a}')",
+                                "player",
+                                a,
+                            )
 
                 # Tier 1 Check 1 & 3: Nationality validation (nat_club & nat_goals) + ID-verified nat_goals completeness
                 m_nc = _AB_NAT_CLUB_RE.match(t_label)
@@ -3296,6 +3363,12 @@ class PuzzleVerifier:
         for idx, detail in enumerate(game_data.get("answer_details") or [], start=1):
             if not isinstance(detail, dict):
                 continue
+            self.verify_player_id_in_catalog(
+                detail.get("player_id"),
+                (detail.get("name") or "").strip(),
+                "this_and_that",
+                puzzle_num,
+            )
             d_nat = (detail.get("nationality") or "").strip()
             if d_nat and d_nat not in self.canonical_nationalities:
                 expected_nat = normalize_nationality(d_nat)
@@ -3332,6 +3405,18 @@ class PuzzleVerifier:
                             f"Duplicate answer '{ans}' in This & That",
                         )
                     seen_norms.add(anorm)
+            valid_ids = game_data.get("valid_player_ids")
+            if not isinstance(valid_ids, list) or len(valid_ids) != len(answers):
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num,
+                    "ERROR",
+                    f"This & That valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
+                    f"does not match answer_names count ({len(answers)})",
+                )
+            else:
+                for ans, vpid in zip(answers, valid_ids):
+                    self.verify_player_id_in_catalog(vpid, ans, "this_and_that", puzzle_num)
 
             # Tier-1 single-entity check on This & That trophy ∩ club rows
             if st_a and st_b:
@@ -3530,6 +3615,9 @@ class PuzzleVerifier:
                             nationality=entry.get("nationality", ""),
                             position=entry.get("position", "Player"),
                         )
+                    self.verify_player_id_in_catalog(
+                        entry.get("player_id"), pname, "linem_up", puzzle_num
+                    )
                     lineup_norms.add(normalize_str(pname))
                     if ac_name:
                         lineup_norms.add(normalize_str(ac_name))
