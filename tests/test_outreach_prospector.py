@@ -1,10 +1,14 @@
+import csv
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import unicodedata
 import unittest
 import urllib.error
+import urllib.parse
 from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -307,6 +311,74 @@ class TestOutreachProspector(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         outreach_prospector.scan_prospect_domain(bad_domain)
             mock_fetch.assert_not_called()
+
+
+PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
+OUTREACH_OPTOUT_EN = (
+    "If you prefer not to receive future emails from us, simply reply with "
+    '"unsubscribe" and we will remove you immediately.'
+)
+OUTREACH_OPTOUT_ES = (
+    "Si prefieres no recibir más correos nuestros, simplemente responde con "
+    '"baja" y te eliminaremos de inmediato.'
+)
+
+
+def _normalize_prospect_slug(raw_name: str) -> str:
+    nfd = unicodedata.normalize("NFD", str(raw_name or ""))
+    ascii_only = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "_", ascii_only.lower()).strip("_") or "partner"
+
+
+class TestOutreachCsvCompliance(unittest.TestCase):
+    def _assert_csv_compliance(
+        self, csv_filename: str, expected_count: int, expected_campaign: str, expected_optout: str
+    ):
+        csv_path = REPO_ROOT / csv_filename
+        with csv_path.open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+
+        self.assertEqual(len(rows), expected_count, f"{csv_filename} row count mismatch")
+        for row in rows:
+            company = row["Target Company"]
+            body = row["Email Body"]
+            expected_slug = _normalize_prospect_slug(company)
+            urls = PLAYMAKER_URL_RE.findall(body)
+            self.assertGreaterEqual(
+                len(urls), 1, f"{csv_filename} ({company}) must include a playmaker.best URL"
+            )
+            for raw_url in urls:
+                clean_url = raw_url.rstrip(".,;:!?")
+                params = urllib.parse.parse_qs(urllib.parse.urlparse(clean_url).query)
+                self.assertEqual(
+                    params.get("utm_source"),
+                    [expected_slug],
+                    f"{csv_filename} ({company}) URL {clean_url} has wrong utm_source",
+                )
+                self.assertEqual(
+                    params.get("utm_medium"),
+                    ["outreach_email"],
+                    f"{csv_filename} ({company}) URL {clean_url} has wrong utm_medium",
+                )
+                self.assertEqual(
+                    params.get("utm_campaign"),
+                    [expected_campaign],
+                    f"{csv_filename} ({company}) URL {clean_url} has wrong utm_campaign",
+                )
+            self.assertTrue(
+                body.rstrip().endswith(expected_optout),
+                f"{csv_filename} ({company}) must end with localized opt-out footer",
+            )
+
+    def test_english_leads_csv_utm_and_optout_compliance(self):
+        self._assert_csv_compliance(
+            "outreach_english_leads.csv", 9, "partner_outreach_en", OUTREACH_OPTOUT_EN
+        )
+
+    def test_spanish_leads_csv_utm_and_optout_compliance(self):
+        self._assert_csv_compliance(
+            "outreach_spanish_leads.csv", 14, "partner_outreach_es", OUTREACH_OPTOUT_ES
+        )
 
 
 if __name__ == "__main__":

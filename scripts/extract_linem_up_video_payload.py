@@ -17,7 +17,7 @@ import os
 import sys
 import json
 import argparse
-from typing import Any, Optional
+from typing import Any
 
 try:
     from scripts.alias_utils import normalize_text
@@ -349,8 +349,8 @@ class LineUpVideoExtractor:
     def __init__(self, games_path: str = GAMES_JSON_PATH, stats_path: str = STATS_SUMMARY_PATH):
         self.games_path = games_path
         self.stats_path = stats_path
-        self._games_cache: Optional[list[dict[str, Any]]] = None
-        self._stats_cache: Optional[dict[str, Any]] = None
+        self._games_cache: list[dict[str, Any]] | None = None
+        self._stats_cache: dict[str, Any] | None = None
 
     def _load_games(self) -> list[dict[str, Any]]:
         if self._games_cache is None:
@@ -838,7 +838,7 @@ class LineUpVideoExtractor:
 
 
 def extract_lineup_video_payload(
-    game_day: int = 1, out_path: Optional[str] = None, print_stdout: bool = False
+    game_day: int = 1, out_path: str | None = None, print_stdout: bool = False
 ) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
     extractor = LineUpVideoExtractor()

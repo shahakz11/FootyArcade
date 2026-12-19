@@ -7,6 +7,7 @@ to narrate daily football shorts and reels.
 
 import os
 import re
+import math
 import asyncio
 import tempfile
 import subprocess
@@ -17,6 +18,8 @@ import imageio_ffmpeg
 SAMPLE_RATE = 44100
 DEFAULT_VOICE = "en-GB-RyanNeural"  # Energetic British sports commentator tone
 DEFAULT_RATE = "+28%"
+DEFAULT_MIN_CUE_GAP_SEC = 0.15
+DEFAULT_TTS_CONCURRENCY = 4
 
 
 def _clean_text_for_speech(text):
@@ -67,7 +70,7 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=DEFAULT_VOICE, rat
             "1",
             output_wav_path,
         ]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        res = subprocess.run(cmd, capture_output=True)
         if res.returncode == 0 and os.path.exists(output_wav_path):
             return output_wav_path
         else:
@@ -87,11 +90,14 @@ def format_fee_spoken(fee):
     """Formats numeric transfer fees into natural spoken phrases."""
     try:
         f = float(fee)
+        if math.isnan(f) or math.isinf(f):
+            return "record fee"
         if f <= 0:
             return "free"
-        m = round(f / 1000000.0)
-        if m >= 100:
-            return f"{m} million"
+        if f <= 500_000:
+            k = max(1, round(f / 1000.0))
+            return f"{k} thousand"
+        m = max(1, round(f / 1_000_000.0))
         return f"{m} million"
     except Exception:
         return "record fee"
@@ -100,7 +106,7 @@ def format_fee_spoken(fee):
 def get_game_voice_script(game_id, target_name="", extra_data=None):
     """
     Generates a structured commentary script tailored to today's specific puzzle data.
-    Ultra-condensed 3-6 word phrases designed for concurrent audio-visual staging and circular looping.
+    Concise phrases (<= 16 words) designed for non-overlapping, spoiler-free staging.
     """
     extra_data = extra_data or {}
     clean_target = str(target_name or "").strip()
@@ -141,8 +147,10 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
 
         return {
             "intro": f"Can you guess {clean_target or 'this club'}'s record signings? Only real ballers know number one!",
-            "guess_5": f"Number five: from {t5_from} for {t5_fee}... {p5_name}!",
-            "guess_2": f"Number two: from {t2_from} for {t2_fee}... {p2_name}!",
+            "guess_5": f"Number five: signed from {t5_from} for {t5_fee}. Who is it?",
+            "guess_5_reveal": f"It's {p5_name}!",
+            "guess_2": f"Number two: signed from {t2_from} for {t2_fee}. Who is it?",
+            "guess_2_reveal": f"It's {p2_name}!",
             "cliffhanger": f"Now the big one! Number one for {t1_fee}! Who is this superstar? Guess now!",
             "outro": "Drop your guess in the comments right now! Check your answer on playmaker.best!",
         }
@@ -179,8 +187,10 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
 
         return {
             "intro": f"Guess {target_player}'s career backwards! Let's test your ball knowledge!",
-            "step_1": f"He played for {step1_to}... before that, {step1_from}!",
-            "step_2": f"Before that, {step2_from}!",
+            "step_1": f"He played for {step1_to}. Which club did he join from?",
+            "step_1_reveal": f"Before that, {step1_from}!",
+            "step_2": "Going one step further back! Which club came before that?",
+            "step_2_reveal": f"Before that, {step2_from}!",
             "cliffhanger": "Before that... which club did he start at? Guess before it loops!",
             "outro": "Drop the mystery club in the comments! Check your score on playmaker.best!",
         }
@@ -223,6 +233,101 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
             "step_2": f"Name a {n2} star for this club!",
             "cliffhanger": "Name the remaining stars! Comment before it loops!",
         }
+    elif game_id == "anyone_but":
+        excluded = clean_target or str(extra_data.get("excluded_player", "")).strip() or "this star"
+        categories = extra_data.get("categories", [])
+        if categories and isinstance(categories[0], dict):
+            cat1 = categories[0].get("title", "category one")
+        elif categories:
+            cat1 = str(categories[0])
+        else:
+            cat1 = "category one"
+        if len(categories) > 1 and isinstance(categories[1], dict):
+            cat2 = categories[1].get("title", "category two")
+        elif len(categories) > 1:
+            cat2 = str(categories[1])
+        else:
+            cat2 = "category two"
+
+        return {
+            "intro": f"Anyone but {excluded}! Can you fill all three tables?",
+            "clue_1": f"First table: {cat1}. Don't pick {excluded}!",
+            "clue_2": f"Next up: {cat2}. Find a combo baller!",
+            "cliffhanger": "Who sweeps all three tables? Drop your guess before it loops!",
+            "outro": "Comment your best combo! Play daily at playmaker.best!",
+        }
+    elif game_id == "linem_up":
+        match_title = (
+            clean_target
+            or str(extra_data.get("match_title") or extra_data.get("fixture") or "").strip()
+            or "this classic match"
+        )
+        home_team = str(extra_data.get("home_team", "")).strip() or "the home side"
+        away_team = str(extra_data.get("away_team", "")).strip() or "the away side"
+
+        return {
+            "intro": f"Lin'em Up! Name the missing starters from {match_title}!",
+            "clue_1": f"Three starters missing for {home_team}. Who made the eleven?",
+            "clue_2": f"Now check {away_team}'s lineup. Who started this classic?",
+            "cliffhanger": "Can you complete both starting elevens? Guess before it loops!",
+            "outro": "Drop the missing starters in the comments! Play on playmaker.best!",
+        }
+    elif game_id == "played_with":
+        teammates = extra_data.get("teammates", [])
+        if teammates and isinstance(teammates[0], dict):
+            tm1 = teammates[0].get("name", "this teammate")
+        elif teammates:
+            tm1 = str(teammates[0])
+        else:
+            tm1 = "this teammate"
+        if len(teammates) > 1 and isinstance(teammates[1], dict):
+            tm2 = teammates[1].get("name", "another star")
+        elif len(teammates) > 1:
+            tm2 = str(teammates[1])
+        else:
+            tm2 = "another star"
+
+        return {
+            "intro": "Played With! Guess the mystery baller from his teammates!",
+            "clue_1": f"First teammate clue: he shared the pitch with {tm1}!",
+            "clue_2": f"Getting closer! He also played alongside {tm2}!",
+            "cliffhanger": "Who played with all five stars? Comment your guess before it loops!",
+            "outro": "Drop the mystery player in the comments! Play on playmaker.best!",
+        }
+    elif game_id == "teammates":
+        main_player = extra_data.get("main_player")
+        star = (
+            clean_target
+            or (main_player.get("name", "") if isinstance(main_player, dict) else "")
+            or "today's star"
+        )
+        teammates = extra_data.get("teammates", [])
+        shared_clubs = (
+            teammates[0].get("shared_clubs", [])
+            if teammates and isinstance(teammates[0], dict)
+            else []
+        )
+        club_hint = shared_clubs[0] if shared_clubs else "a top club"
+
+        return {
+            "intro": f"Guess {star}'s career teammates from their portraits!",
+            "clue_1": f"Round one! They shared a dressing room at {club_hint}!",
+            "clue_2": "Spot the face! Every round gets harder to name!",
+            "cliffhanger": f"Can you name all ten of {star}'s teammates? Guess before it loops!",
+            "outro": "Comment your score out of ten! Play daily at playmaker.best!",
+        }
+    elif game_id == "this_and_that":
+        stmt_a = str(extra_data.get("statement_a", "")).strip() or "club one"
+        stmt_b = str(extra_data.get("statement_b", "")).strip() or "club two"
+        headline = clean_target or f"{stmt_a} and {stmt_b}"
+
+        return {
+            "intro": f"This and That! Name players matching {headline}!",
+            "clue_1": f"Condition one: {stmt_a}. Who comes to mind?",
+            "clue_2": f"Condition two: {stmt_b}. They must match both!",
+            "cliffhanger": "Who ticks both boxes? Drop your best guess before it loops!",
+            "outro": "Comment every crossover star you know! Play at playmaker.best!",
+        }
     else:
         return {
             "intro": "Daily Football Quiz! Guess the answer!",
@@ -230,72 +335,171 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
         }
 
 
+def schedule_cue_placements(cue_items, min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC):
+    """
+    Duration-aware non-overlapping scheduler.
+    cue_items: iterable of dicts with keys:
+      - 'requested_start': float (seconds)
+      - 'duration': float (seconds)
+      - optional metadata keys ('key', 'wav_path', etc.)
+    Sorts cues by requested_start (stable on original index), tracks active cursor end
+    sample + min_gap_sec, and shifts any colliding cue forward instead of overlapping.
+    Returns a list of resolved placement dicts with 'start', 'end', and 'duration' in seconds.
+    """
+    gap_samples = max(0, int(round(max(0.0, float(min_gap_sec)) * SAMPLE_RATE)))
+    indexed = []
+    for idx, item in enumerate(cue_items):
+        req_start = float(item.get("requested_start", -1.0))
+        duration = float(item.get("duration", 0.0))
+        if req_start < 0 or duration <= 0:
+            continue
+        indexed.append((req_start, idx, item))
+
+    indexed.sort(key=lambda x: (x[0], x[1]))
+
+    resolved = []
+    cursor_end_sample = None
+    for req_start, _, item in indexed:
+        req_sample = max(0, int(round(req_start * SAMPLE_RATE)))
+        dur_samples = max(1, int(round(float(item["duration"]) * SAMPLE_RATE)))
+        if cursor_end_sample is None:
+            actual_start_sample = req_sample
+        else:
+            actual_start_sample = max(req_sample, cursor_end_sample + gap_samples)
+        actual_end_sample = actual_start_sample + dur_samples
+        cursor_end_sample = actual_end_sample
+
+        entry = dict(item)
+        entry["requested_start"] = req_start
+        entry["start"] = actual_start_sample / float(SAMPLE_RATE)
+        entry["end"] = actual_end_sample / float(SAMPLE_RATE)
+        entry["duration"] = dur_samples / float(SAMPLE_RATE)
+        entry["start_sample"] = actual_start_sample
+        entry["end_sample"] = actual_end_sample
+        resolved.append(entry)
+
+    return resolved
+
+
 async def pre_synthesize_voice_script(
-    script_dict, temp_dir, voice=DEFAULT_VOICE, rate=DEFAULT_RATE
+    script_dict,
+    temp_dir,
+    voice=DEFAULT_VOICE,
+    rate=DEFAULT_RATE,
+    max_concurrency=DEFAULT_TTS_CONCURRENCY,
 ):
     """
-    Synthesizes each cue in script_dict to temp_dir and returns:
-    { cue_key: {"text": text, "wav_path": path, "duration": dur_sec} }
+    Concurrently synthesizes each cue in script_dict to temp_dir with bounded concurrency
+    and returns: { cue_key: {"text": text, "wav_path": path, "duration": dur_sec} }
     """
-    results = {}
-    for key, text in script_dict.items():
-        if not text:
-            continue
-        out_wav = os.path.join(temp_dir, f"cue_{key}.wav")
-        res = await synthesize_text_to_wav(text, out_wav, voice=voice, rate=rate)
-        if res and os.path.exists(res):
-            try:
-                sr, data = wavfile.read(res)
-                dur = len(data) / float(sr)
-                results[key] = {"text": text, "wav_path": res, "duration": dur}
-            except Exception:
-                results[key] = {"text": text, "wav_path": res, "duration": 2.0}
-        else:
-            results[key] = {"text": text, "wav_path": None, "duration": 2.0}
-    return results
+    items = [(key, text) for key, text in script_dict.items() if text]
+    if not items:
+        return {}
+
+    semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
+
+    async def _synth_cue(key, text):
+        async with semaphore:
+            out_wav = os.path.join(temp_dir, f"cue_{key}.wav")
+            res = await synthesize_text_to_wav(text, out_wav, voice=voice, rate=rate)
+            if res and os.path.exists(res):
+                try:
+                    sr, data = wavfile.read(res)
+                    dur = len(data) / float(sr)
+                    return key, {"text": text, "wav_path": res, "duration": dur}
+                except Exception:
+                    return key, {"text": text, "wav_path": res, "duration": 2.0}
+            return key, {"text": text, "wav_path": None, "duration": 2.0}
+
+    pairs = await asyncio.gather(*(_synth_cue(key, text) for key, text in items))
+    return dict(pairs)
 
 
-def generate_narration_audio_track_from_cues(cue_placements, total_duration, output_wav_path):
+def _load_wav_as_mono_float32(wav_path):
+    """Loads a WAV file and normalizes it to 1D float32 mono."""
+    sr, data = wavfile.read(wav_path)
+    if data.dtype == np.int16:
+        clip_float = data.astype(np.float32) / 32768.0
+    elif data.dtype == np.int32:
+        clip_float = data.astype(np.float32) / 2147483648.0
+    else:
+        clip_float = data.astype(np.float32)
+
+    if len(clip_float.shape) > 1:
+        clip_float = np.mean(clip_float, axis=1)
+
+    return sr, clip_float
+
+
+def generate_narration_audio_track_from_cues(
+    cue_placements,
+    total_duration,
+    output_wav_path,
+    min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC,
+    return_timeline=False,
+):
     """
-    Assembles synthesized audio cue files placed at specific timestamps into a single WAV track.
+    Assembles synthesized audio cue files placed at specific timestamps into a single WAV track
+    using a duration-aware scheduler so voice clips never overlap.
     cue_placements: list of (wav_path, timestamp_sec)
+    Returns output_wav_path (or (output_wav_path, resolved_timeline) when return_timeline=True).
     """
-    total_samples = int(SAMPLE_RATE * (total_duration + 1.0))
-    master_audio = np.zeros(total_samples, dtype=np.float32)
-    any_success = False
-
-    for wav_path, time_sec in cue_placements:
-        if (
-            not wav_path
-            or not os.path.exists(wav_path)
-            or time_sec < 0
-            or time_sec >= total_duration
-        ):
+    loaded_cues = []
+    for idx, (wav_path, time_sec) in enumerate(cue_placements):
+        if not wav_path or not os.path.exists(wav_path) or time_sec < 0:
             continue
         try:
-            sr, data = wavfile.read(wav_path)
-            if data.dtype == np.int16:
-                clip_float = data.astype(np.float32) / 32768.0
-            elif data.dtype == np.int32:
-                clip_float = data.astype(np.float32) / 2147483648.0
-            else:
-                clip_float = data.astype(np.float32)
-
-            if len(clip_float.shape) > 1:
-                clip_float = np.mean(clip_float, axis=1)
-
-            start_sample = int(time_sec * SAMPLE_RATE)
-            end_sample = min(start_sample + len(clip_float), total_samples)
-            valid_len = end_sample - start_sample
-
-            if valid_len > 0:
-                master_audio[start_sample:end_sample] += clip_float[:valid_len]
-                any_success = True
+            sr, clip_float = _load_wav_as_mono_float32(wav_path)
+            if len(clip_float) == 0:
+                continue
+            loaded_cues.append(
+                {
+                    "idx": idx,
+                    "wav_path": wav_path,
+                    "requested_start": float(time_sec),
+                    "duration": len(clip_float) / float(sr),
+                    "clip_float": clip_float,
+                }
+            )
         except Exception as e:
             print(f"⚠️ Error loading cue {wav_path}: {e}")
 
-    if not any_success:
-        return None
+    if not loaded_cues:
+        return (None, []) if return_timeline else None
+
+    loaded_cues.sort(key=lambda c: (c["requested_start"], c["idx"]))
+    gap_samples = max(0, int(round(max(0.0, float(min_gap_sec)) * SAMPLE_RATE)))
+
+    scheduled = []
+    cursor_end_sample = None
+    for cue in loaded_cues:
+        clip_float = cue["clip_float"]
+        req_sample = max(0, int(round(cue["requested_start"] * SAMPLE_RATE)))
+        if cursor_end_sample is None:
+            start_sample = req_sample
+        else:
+            start_sample = max(req_sample, cursor_end_sample + gap_samples)
+        end_sample = start_sample + len(clip_float)
+        cursor_end_sample = end_sample
+        scheduled.append((start_sample, end_sample, cue))
+
+    base_samples = int(SAMPLE_RATE * (total_duration + 1.0))
+    total_samples = max(base_samples, cursor_end_sample)
+    master_audio = np.zeros(total_samples, dtype=np.float32)
+
+    resolved_timeline = []
+    for start_sample, end_sample, cue in scheduled:
+        clip_float = cue["clip_float"]
+        master_audio[start_sample:end_sample] = clip_float
+        resolved_timeline.append(
+            {
+                "wav_path": cue["wav_path"],
+                "requested_start": cue["requested_start"],
+                "start": start_sample / float(SAMPLE_RATE),
+                "end": end_sample / float(SAMPLE_RATE),
+                "duration": len(clip_float) / float(SAMPLE_RATE),
+            }
+        )
 
     max_val = np.max(np.abs(master_audio))
     if max_val > 0.95:
@@ -303,68 +507,64 @@ def generate_narration_audio_track_from_cues(cue_placements, total_duration, out
 
     audio_pcm = (master_audio * 32767).astype(np.int16)
     wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
+    if return_timeline:
+        return output_wav_path, resolved_timeline
     return output_wav_path
 
 
 async def generate_narration_audio_track(
-    voice_events, total_duration, output_wav_path, voice=DEFAULT_VOICE, rate=DEFAULT_RATE
+    voice_events,
+    total_duration,
+    output_wav_path,
+    voice=DEFAULT_VOICE,
+    rate=DEFAULT_RATE,
+    min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC,
+    max_concurrency=DEFAULT_TTS_CONCURRENCY,
+    return_timeline=False,
 ):
     """
-    Given a list of (cue_text, timestamp_sec), synthesizes each cue and places it
-    at timestamp_sec on a silent 44.1kHz audio buffer.
-    Returns output_wav_path on success, or None on failure.
+    Given a list of (cue_text, timestamp_sec), concurrently synthesizes each cue and places it
+    on a silent 44.1kHz audio buffer using the duration-aware non-overlapping scheduler.
+    Returns output_wav_path (or (output_wav_path, resolved_timeline) when return_timeline=True),
+    or None (or (None, [])) on failure.
     """
     if not voice_events:
-        return None
+        return (None, []) if return_timeline else None
 
-    total_samples = int(SAMPLE_RATE * (total_duration + 1.0))
-    master_audio = np.zeros(total_samples, dtype=np.float32)
-    any_success = False
+    valid_events = [
+        (idx, cue_text, float(time_sec))
+        for idx, (cue_text, time_sec) in enumerate(voice_events)
+        if cue_text and time_sec >= 0
+    ]
+    if not valid_events:
+        return (None, []) if return_timeline else None
+
+    semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
 
     with tempfile.TemporaryDirectory() as temp_dir:
-        for idx, (cue_text, time_sec) in enumerate(voice_events):
-            if not cue_text or time_sec < 0 or time_sec >= total_duration:
-                continue
 
-            clip_wav = os.path.join(temp_dir, f"clip_{idx}.wav")
-            res_path = await synthesize_text_to_wav(cue_text, clip_wav, voice=voice, rate=rate)
-            if not res_path or not os.path.exists(res_path):
-                continue
+        async def _synth_event(idx, cue_text, time_sec):
+            async with semaphore:
+                clip_wav = os.path.join(temp_dir, f"clip_{idx}.wav")
+                res_path = await synthesize_text_to_wav(cue_text, clip_wav, voice=voice, rate=rate)
+                if res_path and os.path.exists(res_path):
+                    return (res_path, time_sec)
+                return None
 
-            try:
-                rate_read, data = wavfile.read(res_path)
-                if data.dtype == np.int16:
-                    clip_float = data.astype(np.float32) / 32768.0
-                elif data.dtype == np.int32:
-                    clip_float = data.astype(np.float32) / 2147483648.0
-                else:
-                    clip_float = data.astype(np.float32)
+        synthesized = await asyncio.gather(
+            *(_synth_event(idx, cue_text, time_sec) for idx, cue_text, time_sec in valid_events)
+        )
+        cue_placements = [item for item in synthesized if item is not None]
+        if not cue_placements:
+            return (None, []) if return_timeline else None
 
-                # If stereo, average to mono
-                if len(clip_float.shape) > 1:
-                    clip_float = np.mean(clip_float, axis=1)
-
-                start_sample = int(time_sec * SAMPLE_RATE)
-                end_sample = min(start_sample + len(clip_float), total_samples)
-                valid_len = end_sample - start_sample
-
-                if valid_len > 0:
-                    master_audio[start_sample:end_sample] += clip_float[:valid_len]
-                    any_success = True
-            except Exception as e:
-                print(f"⚠️ Could not load audio clip {clip_wav}: {e}")
-
-    if not any_success:
-        return None
-
-    # Normalize voice track to -1.0 to 1.0 without hard clipping
-    max_val = np.max(np.abs(master_audio))
-    if max_val > 0.95:
-        master_audio = master_audio / max_val * 0.95
-
-    audio_pcm = (master_audio * 32767).astype(np.int16)
-    wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
-    return output_wav_path
+        return generate_narration_audio_track_from_cues(
+            cue_placements,
+            total_duration,
+            output_wav_path,
+            min_gap_sec=min_gap_sec,
+            return_timeline=return_timeline,
+        )
 
 
 if __name__ == "__main__":

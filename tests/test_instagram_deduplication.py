@@ -219,10 +219,24 @@ class TestYouTubeDeduplication(unittest.TestCase):
                     mod = types.ModuleType(name)
                     if name == "googleapiclient.http":
                         mod.MediaFileUpload = MagicMock()
+                    if name == "googleapiclient.errors":
+
+                        class _StubHttpError(Exception):
+                            def __init__(self, resp, content=b"", uri=None):
+                                self.resp = resp
+                                self.content = content
+                                self.uri = uri
+                                super().__init__(f"HTTP {getattr(resp, 'status', '')}")
+
+                        mod.HttpError = _StubHttpError
                     if name == "google.auth.transport.requests":
                         mod.Request = MagicMock()
                     sys.modules[name] = mod
                     created[name] = mod
+                    if "." in name:
+                        parent, child = name.rsplit(".", 1)
+                        if parent in sys.modules:
+                            setattr(sys.modules[parent], child, mod)
             return importlib.import_module("scripts.youtube_uploader")
 
     def _mock_youtube(self, playlist_items):
@@ -310,6 +324,298 @@ class TestYouTubeDeduplication(unittest.TestCase):
             )
             self.assertTrue(uploaded, f"Expected YouTube {game_id} fallback match")
             self.assertEqual(url, f"https://youtube.com/shorts/{vid_id}")
+
+    def test_youtube_is_already_uploaded_forwards_date_str(self):
+        yt_mod = self._import_youtube_uploader()
+        yt = self._mock_youtube([])
+
+        with patch.object(
+            yt_mod, "build_default_metadata", return_value=("Expected Title #Shorts", "", [])
+        ) as mock_meta:
+            yt_mod.is_youtube_already_uploaded(
+                "top_transfers", target_name="Arsenal", date_str="2026-10-12", youtube=yt
+            )
+
+        mock_meta.assert_called_once_with("top_transfers", "Arsenal", date_str="2026-10-12")
+
+    def test_youtube_upload_short_preserves_shorts_tag_on_long_titles(self):
+        import os
+        import tempfile
+
+        yt_mod = self._import_youtube_uploader()
+
+        cases = [
+            "A" * 105 + " #Shorts",
+            "B" * 105 + " #shorts",
+            "C" * 95 + " #shorts",
+            "D" * 110,
+        ]
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"video")
+            tmp_video = f.name
+
+        try:
+            for raw_title in cases:
+                mock_yt = MagicMock()
+                mock_req = MagicMock()
+                mock_req.next_chunk.return_value = (None, {"id": "vid_123"})
+                mock_yt.videos.return_value.insert.return_value = mock_req
+
+                with (
+                    patch.object(yt_mod, "get_authenticated_service", return_value=mock_yt),
+                    patch.object(yt_mod, "get_channel_info", return_value=("Playmaker", "UC_123")),
+                    patch.object(yt_mod, "MediaFileUpload", return_value=MagicMock()),
+                ):
+                    vid_id, url = yt_mod.upload_short(tmp_video, title=raw_title)
+
+                self.assertEqual(vid_id, "vid_123")
+                self.assertEqual(url, "https://youtube.com/shorts/vid_123")
+                sent_title = mock_yt.videos.return_value.insert.call_args.kwargs["body"]["snippet"][
+                    "title"
+                ]
+                self.assertLessEqual(
+                    len(sent_title), 100, f"Title exceeded 100 chars: {sent_title!r}"
+                )
+                self.assertIn("#Shorts", sent_title)
+        finally:
+            if os.path.exists(tmp_video):
+                os.remove(tmp_video)
+
+    def test_youtube_upload_short_retries_transient_5xx_and_fails_fast_on_4xx(self):
+        import os
+        import tempfile
+
+        yt_mod = self._import_youtube_uploader()
+        http_err_cls = yt_mod.googleapiclient.errors.HttpError
+
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"video")
+            tmp_video = f.name
+
+        try:
+            # 1. Transient 503 followed by success retries and completes
+            mock_yt = MagicMock()
+            mock_req = MagicMock()
+            err_503 = http_err_cls(MagicMock(status=503, reason="Service Unavailable"), b"503")
+            err_500 = http_err_cls(MagicMock(status=500, reason="Internal Error"), b"500")
+            mock_req.next_chunk.side_effect = [err_503, err_500, (None, {"id": "vid_ok"})]
+            mock_yt.videos.return_value.insert.return_value = mock_req
+
+            with (
+                patch.object(yt_mod, "get_authenticated_service", return_value=mock_yt),
+                patch.object(yt_mod, "get_channel_info", return_value=("Playmaker", "UC_123")),
+                patch.object(yt_mod, "MediaFileUpload", return_value=MagicMock()),
+                patch.object(yt_mod.time, "sleep") as mock_sleep,
+            ):
+                vid_id, _ = yt_mod.upload_short(tmp_video, title="Retry Test #Shorts")
+
+            self.assertEqual(vid_id, "vid_ok")
+            self.assertEqual(mock_req.next_chunk.call_count, 3)
+            self.assertEqual(mock_sleep.call_count, 2)
+
+            # 2. Non-5xx (e.g. 403 quotaExceeded) fails fast without retrying
+            mock_yt_403 = MagicMock()
+            mock_req_403 = MagicMock()
+            err_403 = http_err_cls(MagicMock(status=403, reason="Forbidden"), b"quotaExceeded")
+            mock_req_403.next_chunk.side_effect = err_403
+            mock_yt_403.videos.return_value.insert.return_value = mock_req_403
+
+            with (
+                patch.object(yt_mod, "get_authenticated_service", return_value=mock_yt_403),
+                patch.object(yt_mod, "get_channel_info", return_value=("Playmaker", "UC_123")),
+                patch.object(yt_mod, "MediaFileUpload", return_value=MagicMock()),
+                patch.object(yt_mod.time, "sleep") as mock_sleep_403,
+            ):
+                with self.assertRaises(http_err_cls):
+                    yt_mod.upload_short(tmp_video, title="Quota Fail #Shorts")
+
+            self.assertEqual(mock_req_403.next_chunk.call_count, 1)
+            mock_sleep_403.assert_not_called()
+        finally:
+            if os.path.exists(tmp_video):
+                os.remove(tmp_video)
+
+
+class TestInstagramPollingAndCDNHardening(unittest.TestCase):
+    @patch("scripts.instagram_uploader.time.sleep")
+    @patch("urllib.request.urlopen")
+    def test_wait_for_container_reraises_on_error(self, mock_urlopen, _mock_sleep):
+        from scripts.instagram_uploader import wait_for_container
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(
+            {"status_code": "ERROR", "status": "Invalid image aspect ratio"}
+        ).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        with self.assertRaises(RuntimeError) as ctx:
+            wait_for_container("cont_err", "tok", max_attempts=5, delay=0)
+
+        self.assertIn("Invalid image aspect ratio", str(ctx.exception))
+        self.assertEqual(mock_urlopen.call_count, 1)
+
+    @patch("scripts.instagram_uploader.time.sleep")
+    @patch("urllib.request.urlopen")
+    def test_wait_for_container_returns_false_on_timeout(self, mock_urlopen, _mock_sleep):
+        from scripts.instagram_uploader import wait_for_container
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({"status_code": "IN_PROGRESS"}).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        result = wait_for_container("cont_slow", "tok", max_attempts=3, delay=0)
+        self.assertFalse(result)
+        self.assertEqual(mock_urlopen.call_count, 3)
+
+    @patch("scripts.instagram_uploader.time.sleep")
+    @patch("scripts.instagram_uploader.fetch_permalink", return_value="https://instagram.com/p/ok/")
+    @patch("scripts.instagram_uploader.wait_for_container", return_value=True)
+    @patch("scripts.instagram_uploader.upload_carousel_item_container")
+    @patch(
+        "scripts.instagram_uploader.load_config",
+        return_value={"access_token": "tok", "ig_user_id": "ig_1"},
+    )
+    @patch("urllib.request.urlopen")
+    def test_upload_carousel_now_polls_each_child_and_parent_container(
+        self,
+        mock_urlopen,
+        _mock_cfg,
+        mock_child_create,
+        mock_wait,
+        _mock_permalink,
+        _mock_sleep,
+    ):
+        from scripts.instagram_uploader import upload_carousel_now
+
+        mock_child_create.side_effect = ["child_1", "child_2"]
+        parent_resp = MagicMock()
+        parent_resp.read.return_value = json.dumps({"id": "parent_carousel"}).encode("utf-8")
+        pub_resp = MagicMock()
+        pub_resp.read.return_value = json.dumps({"id": "media_999"}).encode("utf-8")
+        mock_urlopen.return_value.__enter__.side_effect = [parent_resp, pub_resp]
+
+        media_id, permalink = upload_carousel_now(
+            ["https://cdn.example.com/1.png", "https://cdn.example.com/2.png"],
+            caption="Test carousel",
+        )
+
+        self.assertEqual(media_id, "media_999")
+        self.assertEqual(permalink, "https://instagram.com/p/ok/")
+        polled_ids = [call.args[0] for call in mock_wait.call_args_list]
+        self.assertEqual(polled_ids, ["child_1", "child_2", "parent_carousel"])
+
+    @patch("scripts.instagram_uploader.time.sleep")
+    @patch("scripts.instagram_uploader.wait_for_container", side_effect=[True, False])
+    @patch(
+        "scripts.instagram_uploader.upload_carousel_item_container",
+        side_effect=["child_1", "child_2"],
+    )
+    @patch(
+        "scripts.instagram_uploader.load_config",
+        return_value={"access_token": "tok", "ig_user_id": "ig_1"},
+    )
+    def test_upload_carousel_now_raises_timeout_on_child_timeout(
+        self, _mock_cfg, _mock_child_create, _mock_wait, _mock_sleep
+    ):
+        from scripts.instagram_uploader import upload_carousel_now
+
+        with self.assertRaises(TimeoutError):
+            upload_carousel_now(["https://cdn.example.com/1.png", "https://cdn.example.com/2.png"])
+
+    @patch("urllib.request.urlopen")
+    def test_upload_image_to_cdn_freeimage_env_override(self, mock_urlopen):
+        import os
+        import tempfile
+        import urllib.parse
+        from scripts.instagram_uploader import upload_image_to_cdn
+
+        captured_reqs = []
+
+        def fake_urlopen(req, timeout=15):
+            captured_reqs.append(req)
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(
+                {"image": {"url": "https://iili.io/test.png"}}
+            ).encode("utf-8")
+            cm = MagicMock()
+            cm.__enter__.return_value = resp
+            return cm
+
+        mock_urlopen.side_effect = fake_urlopen
+
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(b"\x89PNG\r\n\x1a\n")
+            tmp_img = f.name
+
+        try:
+            with patch.dict(os.environ, {"FREEIMAGE_API_KEY": "custom_env_key_999"}):
+                url = upload_image_to_cdn(tmp_img)
+            self.assertEqual(url, "https://iili.io/test.png")
+            parsed_body = urllib.parse.parse_qs(captured_reqs[0].data.decode("utf-8"))
+            self.assertEqual(parsed_body["key"], ["custom_env_key_999"])
+        finally:
+            if os.path.exists(tmp_img):
+                os.remove(tmp_img)
+
+    @patch("urllib.request.urlopen")
+    def test_upload_image_to_cdn_rewrites_http_tmpfiles_url(self, mock_urlopen):
+        import os
+        import tempfile
+        from scripts.instagram_uploader import upload_image_to_cdn
+
+        def fake_urlopen(req, timeout=15):
+            if "freeimage.host" in req.full_url:
+                raise RuntimeError("freeimage down")
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(
+                {"data": {"url": "http://tmpfiles.org/12345/slide.png"}}
+            ).encode("utf-8")
+            cm = MagicMock()
+            cm.__enter__.return_value = resp
+            return cm
+
+        mock_urlopen.side_effect = fake_urlopen
+
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(b"\x89PNG\r\n\x1a\n")
+            tmp_img = f.name
+
+        try:
+            url = upload_image_to_cdn(tmp_img)
+            self.assertEqual(url, "https://tmpfiles.org/dl/12345/slide.png")
+        finally:
+            if os.path.exists(tmp_img):
+                os.remove(tmp_img)
+
+    @patch("urllib.request.urlopen")
+    def test_upload_image_to_cdn_raises_on_litterbox_non_url_body(self, mock_urlopen):
+        import os
+        import tempfile
+        from scripts.instagram_uploader import upload_image_to_cdn
+
+        def fake_urlopen(req, timeout=15):
+            if "litterbox.catbox.moe" in req.full_url:
+                resp = MagicMock()
+                resp.read.return_value = b"<html>Rate limited</html>"
+                cm = MagicMock()
+                cm.__enter__.return_value = resp
+                return cm
+            raise RuntimeError("upstream CDN unavailable")
+
+        mock_urlopen.side_effect = fake_urlopen
+
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+            f.write(b"\x89PNG\r\n\x1a\n")
+            tmp_img = f.name
+
+        try:
+            with self.assertRaises(RuntimeError) as ctx:
+                upload_image_to_cdn(tmp_img)
+            self.assertIn("non-URL", str(ctx.exception))
+        finally:
+            if os.path.exists(tmp_img):
+                os.remove(tmp_img)
 
 
 if __name__ == "__main__":

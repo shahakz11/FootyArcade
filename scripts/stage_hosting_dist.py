@@ -12,7 +12,7 @@ Uses only the Python 3.10+ standard library.
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 import json
 import os
 import re
@@ -115,6 +115,11 @@ MAX_STAGED_GAMES_JSON_BYTES: int = 16 * 1024
 
 # Explicitly allowlisted subdirectory inside games/ for published puzzle JSON archives.
 PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
+# Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
+LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
+EXPECTED_LEAGUE_PACK_COUNT: int = 35
+# Byte-size budget for staged games/league-packs/ (currently ~7.13 MiB across 35 packs).
+MAX_LEAGUE_PACKS_BYTES: int = 12 * 1024 * 1024
 DEFAULT_LAUNCH_DATE: str = "2026-07-27"
 DEFAULT_CYCLE_DAYS: int = 180
 
@@ -336,11 +341,7 @@ def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = N
         launch_dt = date.fromisoformat(launch_str)
     except ValueError:
         launch_dt = date.fromisoformat(DEFAULT_LAUNCH_DATE)
-    ref_date = (
-        today_date
-        if today_date is not None
-        else max(date.today(), datetime.now(timezone.utc).date())
-    )
+    ref_date = today_date if today_date is not None else max(date.today(), datetime.now(UTC).date())
     days_diff = (ref_date - launch_dt).days
     if days_diff < 0:
         return 0
@@ -430,6 +431,69 @@ def _verify_puzzle_archive_dir(
     return errors, puzzle_files_checked
 
 
+def _verify_league_packs_dir(
+    dist_dir: Path,
+    expected_pack_count: int | None = EXPECTED_LEAGUE_PACK_COUNT,
+    max_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
+) -> tuple[list[str], int]:
+    """Verify staged games/league-packs/{league}/{gameId}.json packs."""
+    packs_dir = dist_dir / LEAGUE_PACKS_SUBDIR
+    if not packs_dir.is_dir():
+        if (dist_dir / "games" / "footy-league-mode.min.js").is_file():
+            return [f"Missing required league packs directory in dist/: {LEAGUE_PACKS_SUBDIR}/"], 0
+        return [], 0
+
+    errors: list[str] = []
+    pack_files_checked = 0
+    total_pack_bytes = 0
+
+    for league_entry in sorted(packs_dir.iterdir(), key=lambda p: p.name):
+        if _is_hidden_or_metadata(league_entry.name):
+            continue
+        if not league_entry.is_dir():
+            errors.append(
+                f"Unexpected file directly in dist/{LEAGUE_PACKS_SUBDIR}/: {league_entry.name}"
+            )
+            continue
+        for pack_file in sorted(league_entry.iterdir(), key=lambda p: p.name):
+            if _is_hidden_or_metadata(pack_file.name):
+                continue
+            rel = pack_file.relative_to(dist_dir).as_posix()
+            if not pack_file.is_file() or pack_file.suffix.lower() != ".json":
+                errors.append(f"Unexpected entry in dist/{LEAGUE_PACKS_SUBDIR}/: {rel}")
+                continue
+            pack_files_checked += 1
+            total_pack_bytes += pack_file.stat().st_size
+            try:
+                payload = json.loads(pack_file.read_text(encoding="utf-8"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"Invalid JSON in staged league pack {rel}: {exc}")
+                continue
+            if not isinstance(payload, dict):
+                errors.append(f"Malformed league pack (expected JSON object) in {rel}")
+                continue
+            puzzles = payload.get("puzzles")
+            if not isinstance(puzzles, list) or len(puzzles) == 0:
+                errors.append(f"Empty or missing 'puzzles' array in staged league pack {rel}")
+                continue
+
+    if expected_pack_count is not None and pack_files_checked != expected_pack_count:
+        errors.append(
+            f"Staged dist/{LEAGUE_PACKS_SUBDIR}/ pack count ({pack_files_checked}) "
+            f"does not match expected ({expected_pack_count})"
+        )
+
+    if max_bytes is not None and total_pack_bytes > max_bytes:
+        actual_mib = total_pack_bytes / (1024 * 1024)
+        limit_mib = max_bytes / (1024 * 1024)
+        errors.append(
+            f"Staged dist/{LEAGUE_PACKS_SUBDIR}/ size ({actual_mib:.2f} MiB / {total_pack_bytes} bytes) "
+            f"exceeds ceiling ({limit_mib:.2f} MiB / {max_bytes} bytes)"
+        )
+
+    return errors, pack_files_checked
+
+
 def _verify_staged_games_json(
     games_json_path: Path,
     allowed_keys: frozenset[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
@@ -473,6 +537,8 @@ def verify_staged_dist(
     today_date: date | None = None,
     allowed_runtime_games_json_keys: Iterable[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
     max_staged_games_json_bytes: int | None = MAX_STAGED_GAMES_JSON_BYTES,
+    expected_league_pack_count: int | None = EXPECTED_LEAGUE_PACK_COUNT,
+    max_league_packs_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -488,6 +554,7 @@ def verify_staged_dist(
             "sitemap_routes": 0,
             "sw_assets": 0,
             "active_games": 0,
+            "league_pack_files": 0,
         }
 
     # 1. Verify all allowlisted root files exist.
@@ -608,6 +675,14 @@ def verify_staged_dist(
     )
     errors.extend(puzzle_archive_errors)
 
+    # 9. Verify games/league-packs/ contains all expected valid, non-empty league packs within budget.
+    league_pack_errors, league_pack_files = _verify_league_packs_dir(
+        dist_dir,
+        expected_pack_count=expected_league_pack_count,
+        max_bytes=max_league_packs_bytes,
+    )
+    errors.extend(league_pack_errors)
+
     return errors, {
         "files": total_files,
         "bytes": total_bytes,
@@ -615,6 +690,7 @@ def verify_staged_dist(
         "sw_assets": sw_assets,
         "active_games": active_games,
         "puzzle_archive_files": puzzle_archive_files,
+        "league_pack_files": league_pack_files,
     }
 
 

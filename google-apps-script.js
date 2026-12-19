@@ -584,281 +584,122 @@ function buildEventsRow(headers, payload, timestamp) {
 }
 
 /**
- * Ensures Events sheet headers include all standard and extended event columns without shifting data.
+ * Normalizes a single sheet header cell value to trimmed lowercase text.
  */
-function ensureEventsHeaders(sheet) {
-  var expectedCols = [
-    {
-      name: 'Puzzle ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
-        });
-      },
-    },
-    {
-      name: 'Outcome',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'outcome' || h.indexOf('outcome') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Locale',
-      check: function (n) {
-        return n.some(function (h) {
-          return (
-            (h === 'locale' ||
-              h === 'lang' ||
-              h.indexOf('locale') !== -1 ||
-              h.indexOf('language') !== -1) &&
-            h !== 'source locale' &&
-            h !== 'source_locale' &&
-            h !== 'target locale' &&
-            h !== 'target_locale'
-          );
-        });
-      },
-    },
-    {
-      name: 'Is Back In Time',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('back') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Is Correct',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('correct') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Guess',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('guess') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Step',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('step') !== -1 || h.indexOf('slot') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Target',
-      check: function (n) {
-        return n.some(function (h) {
-          return (
-            h.indexOf('target') !== -1 &&
-            h !== 'target status' &&
-            h !== 'target_status' &&
-            h !== 'target locale' &&
-            h !== 'target_locale'
-          );
-        });
-      },
-    },
-    {
-      name: 'Visitor ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('visitor') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Session ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('session') !== -1;
-        });
-      },
-    },
-    {
-      name: 'URL Source',
-      check: function (n) {
-        return n.some(function (h) {
-          return (
-            (h.indexOf('source') !== -1 ||
-              h.indexOf('traffic') !== -1 ||
-              h.indexOf('referrer') !== -1) &&
-            h !== 'source locale' &&
-            h !== 'source_locale'
-          );
-        });
-      },
-    },
-    {
-      name: 'Consent Status',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'consent status' || h === 'consent_status';
-        });
-      },
-    },
-    {
-      name: 'From Game',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'from game' || h === 'from_game';
-        });
-      },
-    },
-    {
-      name: 'To Game',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'to game' || h === 'to_game';
-        });
-      },
-    },
-    {
-      name: 'Daily Completed',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'daily completed' || h === 'daily_completed';
-        });
-      },
-    },
-    {
-      name: 'Target Status',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'target status' || h === 'target_status';
-        });
-      },
-    },
-    {
-      name: 'Sort Rank',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'sort rank' || h === 'sort_rank';
-        });
-      },
-    },
-    {
-      name: 'Card Status',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'card status' || h === 'card_status';
-        });
-      },
-    },
-    {
-      name: 'Days Ago',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'days ago' || h === 'days_ago';
-        });
-      },
-    },
-    {
-      name: 'Streak',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'streak';
-        });
-      },
-    },
-    {
-      name: 'Is Returning Player',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'is returning player' || h === 'is_returning_player';
-        });
-      },
-    },
-    {
-      name: 'UTM Medium',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium';
-        });
-      },
-    },
-    {
-      name: 'UTM Campaign',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign';
-        });
-      },
-    },
-    {
-      name: 'Share Method',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'share method' || h === 'share_method';
-        });
-      },
-    },
-    {
-      name: 'Share Channel',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'share channel' || h === 'share_channel';
-        });
-      },
-    },
-    {
-      name: 'Share Surface',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'share surface' || h === 'share_surface';
-        });
-      },
-    },
-    {
-      name: 'Share URL',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'share url' || h === 'share_url';
-        });
-      },
-    },
-    {
-      name: 'Source Locale',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'source locale' || h === 'source_locale';
-        });
-      },
-    },
-    {
-      name: 'Target Locale',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'target locale' || h === 'target_locale';
-        });
-      },
-    },
-  ];
+function normalizeHeaderName_(header) {
+  return (header || '').toString().trim().toLowerCase();
+}
 
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
-    var cachedNorm = cachedHeaders.map(function (h) {
-      return (h || '').toString().trim().toLowerCase();
-    });
-    var cacheSatisfiesExpected = expectedCols.every(function (col) {
-      return col.check(cachedNorm);
-    });
-    if (cacheSatisfiesExpected) {
+/**
+ * Normalizes an array of sheet header cell values to trimmed lowercase strings.
+ */
+function normalizeHeaderRow_(headers) {
+  return headers.map(normalizeHeaderName_);
+}
+
+/**
+ * Applies standard header styling (bold, dark background, given font color) to a range.
+ */
+function styleHeaderRange_(range, fontColor) {
+  return range.setFontWeight('bold').setBackground('#1c1b1b').setFontColor(fontColor);
+}
+
+/**
+ * Evaluates whether a single normalized header name matches a declarative column spec.
+ */
+function matchesHeaderSpec_(h, spec) {
+  if (spec.match) {
+    return spec.match(h);
+  }
+  if (spec.excludeExact && spec.excludeExact.indexOf(h) !== -1) {
+    return false;
+  }
+  if (spec.excludeIncludes) {
+    for (var i = 0; i < spec.excludeIncludes.length; i++) {
+      if (h.indexOf(spec.excludeIncludes[i]) !== -1) {
+        return false;
+      }
+    }
+  }
+  if (spec.exact && spec.exact.indexOf(h) !== -1) {
+    return true;
+  }
+  if (spec.includes) {
+    for (var j = 0; j < spec.includes.length; j++) {
+      if (h.indexOf(spec.includes[j]) !== -1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Returns true when any normalized header in the row satisfies the given column spec.
+ */
+function hasExpectedHeader_(normHeaders, spec) {
+  return normHeaders.some(function (h) {
+    return matchesHeaderSpec_(h, spec);
+  });
+}
+
+/**
+ * Shared header initialization, caching, and non-destructive column migration helper
+ * for array-returning sheet header guards (Events, Feedback, VAR Reviews).
+ */
+function ensureSheetHeaders_(sheet, config) {
+  var cachedHeaders = safeCacheGetJson_(config.cacheKey);
+  if (Array.isArray(cachedHeaders)) {
+    var cacheHit = false;
+    if (typeof config.minCachedLength === 'number') {
+      cacheHit = cachedHeaders.length >= config.minCachedLength;
+    } else if (cachedHeaders.length > 0) {
+      var cachedNorm = normalizeHeaderRow_(cachedHeaders);
+      cacheHit = config.expectedCols.every(function (col) {
+        return hasExpectedHeader_(cachedNorm, col);
+      });
+    }
+    if (cacheHit) {
       return cachedHeaders.slice();
     }
   }
 
   var lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
-    var defaultEventsHeaders = [
+    var initialHeaders = config.defaultHeaders.slice();
+    sheet.appendRow(initialHeaders);
+    styleHeaderRange_(sheet.getRange(1, 1, 1, initialHeaders.length), config.fontColor);
+    safeCachePutJson_(config.cacheKey, initialHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    return initialHeaders;
+  }
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var norm = normalizeHeaderRow_(headers);
+
+  for (var i = 0; i < config.expectedCols.length; i++) {
+    if (!hasExpectedHeader_(norm, config.expectedCols[i])) {
+      var nextCol = sheet.getLastColumn() + 1;
+      styleHeaderRange_(
+        sheet.getRange(1, nextCol).setValue(config.expectedCols[i].name),
+        config.fontColor
+      );
+      headers.push(config.expectedCols[i].name);
+      norm.push(normalizeHeaderName_(config.expectedCols[i].name));
+    }
+  }
+
+  safeCachePutJson_(config.cacheKey, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  return headers;
+}
+
+/**
+ * Ensures Events sheet headers include all standard and extended event columns without shifting data.
+ */
+function ensureEventsHeaders(sheet) {
+  return ensureSheetHeaders_(sheet, {
+    cacheKey: SHEET_HEADERS_CACHE_KEY_EVENTS,
+    fontColor: '#ffffff',
+    defaultHeaders: [
       'Timestamp',
       'Event Name',
       'Game ID',
@@ -898,123 +739,62 @@ function ensureEventsHeaders(sheet) {
       'Share URL',
       'Source Locale',
       'Target Locale',
-    ];
-    sheet.appendRow(defaultEventsHeaders);
-    sheet
-      .getRange(1, 1, 1, defaultEventsHeaders.length)
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    safeCachePutJson_(
-      SHEET_HEADERS_CACHE_KEY_EVENTS,
-      defaultEventsHeaders,
-      SHEET_HEADERS_CACHE_TTL_SECONDS
-    );
-    return defaultEventsHeaders;
-  }
-
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function (h) {
-    return (h || '').toString().trim().toLowerCase();
+    ],
+    expectedCols: [
+      { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
+      { name: 'Outcome', includes: ['outcome'] },
+      {
+        name: 'Locale',
+        exact: ['lang'],
+        includes: ['locale', 'language'],
+        excludeExact: ['source locale', 'source_locale', 'target locale', 'target_locale'],
+      },
+      { name: 'Is Back In Time', includes: ['back'] },
+      { name: 'Is Correct', includes: ['correct'] },
+      { name: 'Guess', includes: ['guess'] },
+      { name: 'Step', includes: ['step', 'slot'] },
+      {
+        name: 'Target',
+        includes: ['target'],
+        excludeExact: ['target status', 'target_status', 'target locale', 'target_locale'],
+      },
+      { name: 'Visitor ID', includes: ['visitor'] },
+      { name: 'Session ID', includes: ['session'] },
+      {
+        name: 'URL Source',
+        includes: ['source', 'traffic', 'referrer'],
+        excludeExact: ['source locale', 'source_locale'],
+      },
+      { name: 'Consent Status', exact: ['consent status', 'consent_status'] },
+      { name: 'From Game', exact: ['from game', 'from_game'] },
+      { name: 'To Game', exact: ['to game', 'to_game'] },
+      { name: 'Daily Completed', exact: ['daily completed', 'daily_completed'] },
+      { name: 'Target Status', exact: ['target status', 'target_status'] },
+      { name: 'Sort Rank', exact: ['sort rank', 'sort_rank'] },
+      { name: 'Card Status', exact: ['card status', 'card_status'] },
+      { name: 'Days Ago', exact: ['days ago', 'days_ago'] },
+      { name: 'Streak', exact: ['streak'] },
+      { name: 'Is Returning Player', exact: ['is returning player', 'is_returning_player'] },
+      { name: 'UTM Medium', exact: ['utm_medium', 'medium'], includes: ['utm medium'] },
+      { name: 'UTM Campaign', exact: ['utm_campaign', 'campaign'], includes: ['utm campaign'] },
+      { name: 'Share Method', exact: ['share method', 'share_method'] },
+      { name: 'Share Channel', exact: ['share channel', 'share_channel'] },
+      { name: 'Share Surface', exact: ['share surface', 'share_surface'] },
+      { name: 'Share URL', exact: ['share url', 'share_url'] },
+      { name: 'Source Locale', exact: ['source locale', 'source_locale'] },
+      { name: 'Target Locale', exact: ['target locale', 'target_locale'] },
+    ],
   });
-
-  for (var i = 0; i < expectedCols.length; i++) {
-    if (!expectedCols[i].check(norm)) {
-      var nextCol = sheet.getLastColumn() + 1;
-      sheet
-        .getRange(1, nextCol)
-        .setValue(expectedCols[i].name)
-        .setFontWeight('bold')
-        .setBackground('#1c1b1b')
-        .setFontColor('#ffffff');
-      headers.push(expectedCols[i].name);
-      norm.push(expectedCols[i].name.toLowerCase());
-    }
-  }
-
-  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_EVENTS, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
-  return headers;
 }
 
 /**
  * Ensures Feedback sheet headers include Visitor ID, Session ID, and puzzle metadata columns without shifting data.
  */
 function ensureFeedbackHeaders(sheet) {
-  var expectedCols = [
-    {
-      name: 'Visitor ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('visitor') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Session ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('session') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Game ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('game') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Puzzle Number',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('puzzle') !== -1 && h.indexOf('puzzle id') === -1 && h !== 'puzzle_id';
-        });
-      },
-    },
-    {
-      name: 'Puzzle ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
-        });
-      },
-    },
-    {
-      name: 'Back in Time',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('back') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Disputed Guess',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('guess') !== -1;
-        });
-      },
-    },
-  ];
-
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
-    var cachedNorm = cachedHeaders.map(function (h) {
-      return (h || '').toString().trim().toLowerCase();
-    });
-    var cacheSatisfiesExpected = expectedCols.every(function (col) {
-      return col.check(cachedNorm);
-    });
-    if (cacheSatisfiesExpected) {
-      return cachedHeaders.slice();
-    }
-  }
-
-  var lastCol = sheet.getLastColumn();
-  if (lastCol === 0) {
-    var defaultHeaders = [
+  return ensureSheetHeaders_(sheet, {
+    cacheKey: SHEET_HEADERS_CACHE_KEY_FEEDBACK,
+    fontColor: '#ffffff',
+    defaultHeaders: [
       'Timestamp',
       'Category',
       'Message',
@@ -1027,314 +807,92 @@ function ensureFeedbackHeaders(sheet) {
       'Puzzle ID',
       'Back in Time',
       'Disputed Guess',
-    ];
-    sheet.appendRow(defaultHeaders);
-    sheet
-      .getRange(1, 1, 1, defaultHeaders.length)
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    safeCachePutJson_(
-      SHEET_HEADERS_CACHE_KEY_FEEDBACK,
-      defaultHeaders,
-      SHEET_HEADERS_CACHE_TTL_SECONDS
-    );
-    return defaultHeaders;
-  }
-
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function (h) {
-    return (h || '').toString().trim().toLowerCase();
+    ],
+    expectedCols: [
+      { name: 'Visitor ID', includes: ['visitor'] },
+      { name: 'Session ID', includes: ['session'] },
+      { name: 'Game ID', includes: ['game'] },
+      {
+        name: 'Puzzle Number',
+        includes: ['puzzle'],
+        excludeIncludes: ['puzzle id'],
+        excludeExact: ['puzzle_id'],
+      },
+      { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
+      { name: 'Back in Time', includes: ['back'] },
+      { name: 'Disputed Guess', includes: ['guess'] },
+    ],
   });
-
-  for (var i = 0; i < expectedCols.length; i++) {
-    if (!expectedCols[i].check(norm)) {
-      var nextCol = sheet.getLastColumn() + 1;
-      sheet
-        .getRange(1, nextCol)
-        .setValue(expectedCols[i].name)
-        .setFontWeight('bold')
-        .setBackground('#1c1b1b')
-        .setFontColor('#ffffff');
-      headers.push(expectedCols[i].name);
-      norm.push(expectedCols[i].name.toLowerCase());
-    }
-  }
-
-  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
-  return headers;
 }
 
 /**
  * Ensures VAR Reviews sheet headers include all standard and debugging columns without shifting existing data.
  */
 function ensureVarReviewsHeaders(sheet) {
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length >= 24) {
-    return cachedHeaders.slice();
-  }
-
-  var lastCol = sheet.getLastColumn();
-  var defaultVarHeaders = [
-    'Timestamp',
-    'Visitor ID',
-    'Session ID',
-    'Game ID',
-    'Puzzle Number',
-    'Puzzle ID',
-    'Theme',
-    'Guessed Player',
-    'Decision',
-    'Reason',
-    'Stat',
-    'Fee Amount',
-    'Year',
-    'From Club',
-    'To Club',
-    'Goals',
-    'Appearances',
-    'Nationality',
-    'Model Used',
-    'Prompt Sent to AI',
-    'Full AI Response (Raw JSON)',
-    'Full Request Payload',
-    'Error / Exception Details',
-    'URL',
-  ];
-
-  if (lastCol === 0) {
-    sheet.appendRow(defaultVarHeaders);
-    sheet
-      .getRange(1, 1, 1, defaultVarHeaders.length)
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#39ff14');
-    safeCachePutJson_(
-      SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
-      defaultVarHeaders,
-      SHEET_HEADERS_CACHE_TTL_SECONDS
-    );
-    return defaultVarHeaders;
-  }
-
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function (h) {
-    return (h || '').toString().trim().toLowerCase();
-  });
-
-  var expectedCols = [
-    {
-      name: 'Timestamp',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('time') !== -1 || h.indexOf('date') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Visitor ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('visitor') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Session ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('session') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Game ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('game') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Puzzle Number',
-      check: function (n) {
-        return n.some(function (h) {
+  return ensureSheetHeaders_(sheet, {
+    cacheKey: SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
+    fontColor: '#39ff14',
+    minCachedLength: 24,
+    defaultHeaders: [
+      'Timestamp',
+      'Visitor ID',
+      'Session ID',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Theme',
+      'Guessed Player',
+      'Decision',
+      'Reason',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Appearances',
+      'Nationality',
+      'Model Used',
+      'Prompt Sent to AI',
+      'Full AI Response (Raw JSON)',
+      'Full Request Payload',
+      'Error / Exception Details',
+      'URL',
+    ],
+    expectedCols: [
+      { name: 'Timestamp', includes: ['time', 'date'] },
+      { name: 'Visitor ID', includes: ['visitor'] },
+      { name: 'Session ID', includes: ['session'] },
+      { name: 'Game ID', includes: ['game'] },
+      {
+        name: 'Puzzle Number',
+        match: function (h) {
           return (
             (h.indexOf('puzzle') !== -1 && h.indexOf('id') === -1) || h.indexOf('puzzle num') !== -1
           );
-        });
+        },
       },
-    },
-    {
-      name: 'Puzzle ID',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
-        });
-      },
-    },
-    {
-      name: 'Theme',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('theme') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Guessed Player',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('guess') !== -1 || h.indexOf('player') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Decision',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('decision') !== -1 || h.indexOf('status') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Reason',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('reason') !== -1 || h.indexOf('explanation') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Stat',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1);
-        });
-      },
-    },
-    {
-      name: 'Fee Amount',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('fee') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Year',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'year';
-        });
-      },
-    },
-    {
-      name: 'From Club',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('from') !== -1;
-        });
-      },
-    },
-    {
-      name: 'To Club',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('to') !== -1 && h.indexOf('visitor') === -1;
-        });
-      },
-    },
-    {
-      name: 'Goals',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('goal') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Appearances',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('app') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Nationality',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('nation') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Model Used',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('model') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Prompt Sent to AI',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('prompt') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Full AI Response (Raw JSON)',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('response') !== -1 || h.indexOf('raw') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Full Request Payload',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('payload') !== -1 || h.indexOf('request') !== -1;
-        });
-      },
-    },
-    {
-      name: 'Error / Exception Details',
-      check: function (n) {
-        return n.some(function (h) {
-          return h.indexOf('error') !== -1 || h.indexOf('exception') !== -1;
-        });
-      },
-    },
-    {
-      name: 'URL',
-      check: function (n) {
-        return n.some(function (h) {
-          return h === 'url' || h.indexOf('page') !== -1;
-        });
-      },
-    },
-  ];
-
-  for (var i = 0; i < expectedCols.length; i++) {
-    if (!expectedCols[i].check(norm)) {
-      var nextCol = sheet.getLastColumn() + 1;
-      sheet
-        .getRange(1, nextCol)
-        .setValue(expectedCols[i].name)
-        .setFontWeight('bold')
-        .setBackground('#1c1b1b')
-        .setFontColor('#39ff14');
-      headers.push(expectedCols[i].name);
-      norm.push(expectedCols[i].name.toLowerCase());
-    }
-  }
-
-  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
-  return headers;
+      { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
+      { name: 'Theme', includes: ['theme'] },
+      { name: 'Guessed Player', includes: ['guess', 'player'] },
+      { name: 'Decision', includes: ['decision', 'status'] },
+      { name: 'Reason', includes: ['reason', 'explanation'] },
+      { name: 'Stat', includes: ['stat'], excludeIncludes: ['status'] },
+      { name: 'Fee Amount', includes: ['fee'] },
+      { name: 'Year', exact: ['year'] },
+      { name: 'From Club', includes: ['from'] },
+      { name: 'To Club', includes: ['to'], excludeIncludes: ['visitor'] },
+      { name: 'Goals', includes: ['goal'] },
+      { name: 'Appearances', includes: ['app'] },
+      { name: 'Nationality', includes: ['nation'] },
+      { name: 'Model Used', includes: ['model'] },
+      { name: 'Prompt Sent to AI', includes: ['prompt'] },
+      { name: 'Full AI Response (Raw JSON)', includes: ['response', 'raw'] },
+      { name: 'Full Request Payload', includes: ['payload', 'request'] },
+      { name: 'Error / Exception Details', includes: ['error', 'exception'] },
+      { name: 'URL', exact: ['url'], includes: ['page'] },
+    ],
+  });
 }
 
 /**
@@ -2714,7 +2272,7 @@ function ensurePuzzleOverridesHeaders(sheet) {
   }
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   for (var i = 0; i < headers.length; i++) {
-    if ((headers[i] || '').toString().trim().toLowerCase() === 'status') {
+    if (normalizeHeaderName_(headers[i]) === 'status') {
       safeCachePutJson_(
         SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
         i,
@@ -2723,12 +2281,7 @@ function ensurePuzzleOverridesHeaders(sheet) {
       return i;
     }
   }
-  sheet
-    .getRange(1, lastCol + 1)
-    .setValue('Status')
-    .setFontWeight('bold')
-    .setBackground('#1c1b1b')
-    .setFontColor('#39ff14');
+  styleHeaderRange_(sheet.getRange(1, lastCol + 1).setValue('Status'), '#39ff14');
   safeCachePutJson_(
     SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
     lastCol,
