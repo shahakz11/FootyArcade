@@ -30,6 +30,7 @@ const FOOTY_UI_JS_MODULES = [
   'onboarding.js',
   'daily-progress.js',
   'stats.js',
+  'settings.js',
   'share.js',
   'var.js',
   'modal.js',
