@@ -19,7 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import fetch_daily
-from scripts import verify_daily_puzzles
+from scripts import deploy_gas, verify_daily_puzzles
 
 DEPLOY_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "deploy.yml"
 FETCH_DAILY_PATH = REPO_ROOT / "fetch_daily.py"
@@ -56,12 +56,19 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             workflow_text,
         )
 
-        # 3. detect_changes defaults deploy_gas="false" and never enables it on schedule events
+        # 3. detect_changes delegates to scripts/deploy_gas.py --detect-changes and skips schedule
         detect_start = workflow_text.index("\n  detect_changes:")
         detect_end = workflow_text.index("\n  deploy_gas:", detect_start)
         detect_block = workflow_text[detect_start:detect_end]
-        self.assertIn('deploy_gas="false"', detect_block)
+        self.assertIn("python3 scripts/deploy_gas.py --detect-changes", detect_block)
         self.assertNotIn('"$EVENT_NAME" = "schedule"', detect_block)
+        should_deploy, changed_files, _source = deploy_gas.detect_gas_changes(
+            event_name="schedule",
+            current_sha="HEAD",
+            before_sha="",
+        )
+        self.assertFalse(should_deploy)
+        self.assertEqual(changed_files, [])
 
         # 4. deploy_gas job only runs when detect_changes outputs deploy_gas == 'true'
         deploy_gas_start = detect_end

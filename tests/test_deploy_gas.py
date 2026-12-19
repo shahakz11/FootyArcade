@@ -200,8 +200,21 @@ class TestDeployWorkflowContract(unittest.TestCase):
     def test_detect_changes_job_runs_dry_run_and_outputs_deploy_gas(self):
         self.assertIn("detect_changes:", self.workflow_text)
         self.assertIn("python3 scripts/deploy_gas.py --dry-run", self.workflow_text)
+        self.assertIn("python3 scripts/deploy_gas.py --detect-changes", self.workflow_text)
         self.assertIn("deploy_gas: ${{ steps.changes.outputs.deploy_gas }}", self.workflow_text)
-        self.assertIn("-- google-apps-script.js gas/ scripts/deploy_gas.py", self.workflow_text)
+        self.assertEqual(
+            deploy_gas.GAS_WATCHED_PATHS,
+            ("google-apps-script.js", "gas/", "scripts/deploy_gas.py"),
+        )
+        detect_start = self.workflow_text.index("\n  detect_changes:")
+        detect_end = self.workflow_text.index("\n  deploy_gas:", detect_start)
+        detect_block = self.workflow_text[detect_start:detect_end]
+        self.assertRegex(detect_block, r"(?m)^\s+fetch-depth:\s*0\s*$")
+        self.assertNotIn("&& 0 ||", detect_block)
+        self.assertRegex(
+            detect_block,
+            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+actions:\s*read",
+        )
 
     def test_deploy_gas_job_security_and_strict_mode(self):
         self.assertIn("deploy_gas:", self.workflow_text)
@@ -244,14 +257,15 @@ class TestDeployWorkflowContract(unittest.TestCase):
             ):
                 self.assertIn(token, content, msg=f"Missing {token!r} in {doc_path}")
 
-    def test_detect_changes_shell_logic_scenarios(self):
-        """Simulate detect_changes step across push, workflow_dispatch, and PR events."""
+    def test_detect_changes_cli_invocation_and_event_scenarios(self):
+        """Verify deploy.yml invokes scripts/deploy_gas.py --detect-changes across CI events."""
         match = re.search(
             r"id: changes\n(?:        .*\n)*?        run: \|\n((?:          .*\n)+)",
             self.workflow_text,
         )
-        self.assertIsNotNone(match, "Could not locate detect_changes shell script in deploy.yml")
-        script = "\n".join(line[10:] for line in match.group(1).splitlines())
+        self.assertIsNotNone(match, "Could not locate detect_changes step in deploy.yml")
+        step_cmd = "\n".join(line[10:] for line in match.group(1).splitlines()).strip()
+        self.assertEqual(step_cmd, "python3 scripts/deploy_gas.py --detect-changes")
 
         with tempfile.TemporaryDirectory() as tmpdir:
 
@@ -294,24 +308,24 @@ class TestDeployWorkflowContract(unittest.TestCase):
                 gh_out = os.path.join(tmpdir, "github_output.txt")
                 if os.path.exists(gh_out):
                     os.remove(gh_out)
-                env = os.environ.copy()
-                env.update(
-                    {
-                        "EVENT_NAME": event_name,
-                        "BEFORE_SHA": before_sha,
-                        "CURRENT_SHA": current_sha,
-                        "DISPATCH_DEPLOY_GAS": dispatch_input,
-                        "GITHUB_OUTPUT": gh_out,
-                    }
-                )
-                res = subprocess.run(
-                    ["bash", "-euo", "pipefail", "-c", script],
-                    cwd=tmpdir,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                )
-                self.assertEqual(res.returncode, 0, msg=res.stderr)
+                env_overrides = {
+                    "EVENT_NAME": event_name,
+                    "BEFORE_SHA": before_sha,
+                    "CURRENT_SHA": current_sha,
+                    "DISPATCH_DEPLOY_GAS": dispatch_input,
+                    "GITHUB_REPOSITORY": "",
+                    "GITHUB_TOKEN": "",
+                    "GITHUB_REF_NAME": "main",
+                    "GITHUB_RUN_ID": "",
+                    "GITHUB_OUTPUT": gh_out,
+                }
+                buf = io.StringIO()
+                with (
+                    mock.patch.dict(os.environ, env_overrides, clear=False),
+                    redirect_stdout(buf),
+                ):
+                    rc = deploy_gas.run_detect_changes_cli(repo_dir=tmpdir)
+                self.assertEqual(rc, 0)
                 with open(gh_out, "r", encoding="utf-8") as fh:
                     return fh.read().strip()
 
@@ -327,6 +341,227 @@ class TestDeployWorkflowContract(unittest.TestCase):
             self.assertEqual(
                 run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false"
             )
+            self.assertEqual(run_detect("schedule", sha_frontend, sha_gas, ""), "deploy_gas=false")
+
+
+class TestDetectGasChanges(unittest.TestCase):
+    def _init_repo_with_history(self, tmpdir):
+        def git(*args, cwd=tmpdir):
+            return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+        git("init")
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "Test")
+
+        os.makedirs(os.path.join(tmpdir, "gas"), exist_ok=True)
+        os.makedirs(os.path.join(tmpdir, "scripts"), exist_ok=True)
+        for rel, body in (
+            ("index.html", "v1"),
+            ("google-apps-script.js", "v1"),
+            ("gas/Code.js", "v1"),
+            ("scripts/deploy_gas.py", "v1"),
+        ):
+            with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                fh.write(body)
+        git("add", ".")
+        git("commit", "-m", "initial")
+        sha_initial = git("rev-parse", "HEAD")
+
+        # Commit 1: backend change (e.g. PR #239 whose queued push run was cancelled)
+        with open(os.path.join(tmpdir, "google-apps-script.js"), "w", encoding="utf-8") as fh:
+            fh.write("v2")
+        git("add", "google-apps-script.js")
+        git("commit", "-m", "backend change")
+        sha_backend = git("rev-parse", "HEAD")
+
+        # Commit 2: frontend-only change (surviving push run after cancelled backend push)
+        with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+            fh.write("v2")
+        git("add", "index.html")
+        git("commit", "-m", "frontend only")
+        sha_frontend = git("rev-parse", "HEAD")
+
+        return sha_initial, sha_backend, sha_frontend
+
+    def test_single_push_with_backend_change_triggers_deploy(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+            api_payload = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 100, "conclusion": "success", "head_sha": sha_initial},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_backend,
+                    before_sha=sha_initial,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # Frontend-only push when last successful deploy is sha_backend stays false
+            api_payload_after = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 101, "conclusion": "success", "head_sha": sha_backend},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload_after),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_backend,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "last_successful_deploy")
+
+    def test_push_after_cancelled_intermediate_backend_push_triggers_deploy(self):
+        """Surviving frontend push diffs from last successful deploy and catches cancelled backend commit."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+            # Last successful deploy was sha_initial; sha_backend was cancelled in queue.
+            # Current push is sha_frontend with before_sha=sha_backend (frontend-only single diff).
+            api_payload = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 202, "conclusion": "cancelled", "head_sha": sha_backend},
+                        {"id": 201, "conclusion": "success", "head_sha": sha_initial},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_backend,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="203",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+    def test_shallow_depth_1_clone_falls_back_to_diff_tree_root(self):
+        """On a shallow depth=1 clone with unreachable base commits, --root fallback detects GAS files."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            origin_dir = os.path.join(tmpdir, "origin")
+            shallow_dir = os.path.join(tmpdir, "shallow")
+            os.makedirs(origin_dir)
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(origin_dir)
+
+            subprocess.check_call(
+                ["git", "clone", "--depth", "1", f"file://{origin_dir}", shallow_dir],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            # Neither sha_initial nor sha_backend exists in the depth=1 clone.
+            self.assertFalse(deploy_gas.is_commit_reachable(sha_initial, repo_dir=shallow_dir))
+            self.assertFalse(deploy_gas.is_commit_reachable(sha_backend, repo_dir=shallow_dir))
+
+            api_payload = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 301, "conclusion": "success", "head_sha": sha_initial},
+                    ]
+                }
+            )
+            buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.deploy_gas.urllib.request.urlopen",
+                    return_value=_FakeResponse(200, api_payload),
+                ),
+                redirect_stdout(buf),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_backend,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=shallow_dir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(source, "diff_tree_root_fallback")
+            self.assertIn("google-apps-script.js", changed)
+            self.assertIn("scripts/deploy_gas.py", changed)
+
+    def test_api_failure_falls_back_to_before_sha_when_reachable(self):
+        """When GitHub Actions API fails, fall back to github.event.before if reachable locally."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+
+            buf = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.deploy_gas.urllib.request.urlopen",
+                    side_effect=urllib.error.URLError("API unavailable"),
+                ),
+                redirect_stdout(buf),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_backend,
+                    before_sha=sha_initial,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
+            self.assertEqual(source, "event_before")
+            self.assertIn("API unavailable", buf.getvalue())
+
+            # Frontend-only single push still evaluates false under event_before fallback
+            buf2 = io.StringIO()
+            with (
+                mock.patch(
+                    "scripts.deploy_gas.urllib.request.urlopen",
+                    side_effect=urllib.error.URLError("API unavailable"),
+                ),
+                redirect_stdout(buf2),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_backend,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "event_before")
 
 
 if __name__ == "__main__":
