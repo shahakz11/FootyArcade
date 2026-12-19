@@ -961,7 +961,7 @@
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
                 },
-                isUsedFn: p => Boolean(p && wrongGuessesList.some(g => FootyUI.isPlayerMatch(g, p.Name)))
+                isUsedFn: p => Boolean(p && wrongGuessesList.some(g => FootyUI.isPlayerMatch(g, p)))
             });
 
             modal = new FootyUI.FootyModal({
@@ -1291,14 +1291,19 @@
 
             const playerName = matchedPlayer.Name;
             const targetMystery = activeGameData.mystery_player;
+            const targetObj = {
+                player_id: activeGameData.mystery_id,
+                name: activeGameData.mystery_player,
+                nationality: activeGameData.mystery_nationality
+            };
 
-            if (wrongGuessesList.some(p => FootyUI.isPlayerMatch(p, playerName))) {
+            if (wrongGuessesList.some(p => FootyUI.isPlayerMatch(p, matchedPlayer))) {
                 FootyUI.toast(`You already guessed ${playerName}!`, 'warning');
                 showError('You already guessed this player!');
                 return;
             }
 
-            const isCorrect = FootyUI.isPlayerMatch(playerName, targetMystery);
+            const isCorrect = FootyUI.isPlayerMatch(matchedPlayer, targetObj);
 
             if (isCorrect) {
                 revealedClues = [0, 1, 2, 3, 4];
@@ -1320,7 +1325,10 @@
                 endGame(true);
             } else {
                 livesCtrl.lose(1);
-                wrongGuessesList.push(playerName);
+                wrongGuessesList.push({
+                    name: playerName,
+                    player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null
+                });
                 wrongGuessesCtrl.add(playerName);
                 shakeInput();
 
@@ -1536,8 +1544,12 @@
                 }
             }
             if (Array.isArray(inProgress.wrongGuessesList)) {
-                wrongGuessesList = inProgress.wrongGuessesList;
-                wrongGuessesList.forEach(g => wrongGuessesCtrl.add(g));
+                wrongGuessesList = inProgress.wrongGuessesList
+                    .filter(g => g && (typeof g === 'string' || typeof g.name === 'string'))
+                    .map(g => (typeof g === 'string'
+                        ? { name: g, player_id: null }
+                        : { name: g.name, player_id: g.player_id != null ? g.player_id : null }));
+                wrongGuessesList.forEach(g => wrongGuessesCtrl.add(g.name));
             }
             if (typeof inProgress.lives === 'number') {
                 livesCtrl.set(inProgress.lives);

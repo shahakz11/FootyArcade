@@ -1054,6 +1054,37 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
             err_msgs,
         )
 
+    def test_tier1_verifier_checks_csv_name_against_catalog_name_and_aliases(self):
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+
+        # Canonical Name matches
+        self.assertTrue(
+            v.verify_player_id_in_catalog(435338, "Gabriel Magalhães", "played_with", 100)
+        )
+        # Aliased CSV short names match under normalize_search_text
+        self.assertTrue(v.verify_player_id_in_catalog(435338, "Gabriel", "played_with", 100))
+        self.assertTrue(v.verify_player_id_in_catalog(181778, "Emerson", "teammates", 5))
+        self.assertEqual(
+            [i for i in v.issues if i["severity"] == "ERROR"],
+            [],
+            f"Expected zero errors for canonical/aliased names, got: {v.issues}",
+        )
+
+        # Unaliased CSV-to-catalog name drift must be flagged as ERROR
+        self.assertFalse(
+            v.verify_player_id_in_catalog(435338, "Unrelated Drift Name", "played_with", 100)
+        )
+        err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "435338" in m and "Unrelated Drift Name" in m and "Gabriel Magalhães" in m
+                for m in err_msgs
+            ),
+            err_msgs,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
