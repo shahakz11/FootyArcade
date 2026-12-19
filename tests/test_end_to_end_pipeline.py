@@ -32,6 +32,7 @@ from scripts.render_linemup_short import (
     REQUIRED_AUDIO_ASSETS,
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
+    get_default_gl_renderer,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
@@ -437,13 +438,14 @@ class TestCLIExecutionAndOptions(unittest.TestCase):
 
     def test_build_remotion_command_flags(self):
         """Tests that build_remotion_command accurately assembles hardware acceleration and overwrite flags."""
+        expected_gl = f"--gl={get_default_gl_renderer()}"
         cmd_accel = build_remotion_command(
             output_path="out.mp4",
             payload_path="props.json",
             hardware_accel=True,
             overwrite=True,
         )
-        self.assertIn("--gl=angle", cmd_accel)
+        self.assertIn(expected_gl, cmd_accel)
         self.assertIn("--codec=h264", cmd_accel)
         self.assertIn("--overwrite", cmd_accel)
 
@@ -453,7 +455,7 @@ class TestCLIExecutionAndOptions(unittest.TestCase):
             hardware_accel=False,
             overwrite=False,
         )
-        self.assertNotIn("--gl=angle", cmd_no_accel)
+        self.assertFalse(any(arg.startswith("--gl=") for arg in cmd_no_accel))
         self.assertNotIn("--overwrite", cmd_no_accel)
 
 
