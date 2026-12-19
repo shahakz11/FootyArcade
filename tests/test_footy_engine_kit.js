@@ -1,0 +1,378 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const KIT_PATH = path.join(ROOT, 'games', 'footy-engine-kit.js');
+const I18N_PATH = path.join(ROOT, 'games', 'footy-i18n.js');
+
+function loadKit(overrides = {}) {
+  const listeners = {};
+  const doc = {
+    readyState: overrides.readyState || 'loading',
+    documentElement: { lang: overrides.lang || 'en' },
+    addEventListener(type, fn) {
+      (listeners[type] = listeners[type] || []).push(fn);
+    },
+    getElementById(id) {
+      return (overrides.elements && overrides.elements[id]) || null;
+    },
+    ...overrides.document,
+  };
+
+  const sandbox = {
+    console,
+    document: doc,
+    localStorage: overrides.localStorage || {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    },
+    location: overrides.location || { pathname: '/games/anyone_but.html', search: '' },
+    URLSearchParams,
+    FootyUI: overrides.FootyUI,
+    FootyI18n: overrides.FootyI18n,
+    ...overrides.globals,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  if (overrides.loadRealI18n) {
+    vm.runInContext(fs.readFileSync(I18N_PATH, 'utf8'), sandbox);
+  }
+  vm.runInContext(fs.readFileSync(KIT_PATH, 'utf8'), sandbox);
+  return {
+    kit: sandbox.window.FootyEngineKit,
+    sandbox,
+    listeners,
+  };
+}
+
+function makeButton() {
+  const handlers = {};
+  return {
+    addEventListener(type, fn) {
+      (handlers[type] = handlers[type] || []).push(fn);
+    },
+    click() {
+      (handlers.click || []).forEach((fn) => fn({ type: 'click' }));
+    },
+    dispatchKeydown(key, extra = {}) {
+      let prevented = false;
+      const ev = {
+        key,
+        preventDefault() {
+          prevented = true;
+        },
+        ...extra,
+      };
+      (handlers.keydown || []).forEach((fn) => fn(ev));
+      return { prevented, event: ev };
+    },
+  };
+}
+
+// 1. onReady: defers when loading, invokes immediately when already interactive/complete
+{
+  let called = 0;
+  const { kit, listeners } = loadKit({ readyState: 'loading' });
+  kit.onReady(() => {
+    called += 1;
+  });
+  assert.strictEqual(called, 0, 'onReady should wait for DOMContentLoaded when loading');
+  assert.strictEqual((listeners.DOMContentLoaded || []).length, 1);
+  listeners.DOMContentLoaded[0]();
+  assert.strictEqual(called, 1);
+
+  let immediateCalls = 0;
+  const { kit: kit2 } = loadKit({ readyState: 'interactive' });
+  kit2.onReady(() => {
+    immediateCalls += 1;
+  });
+  assert.strictEqual(immediateCalls, 1, 'onReady should run synchronously when interactive');
+}
+
+// 2. createStandardUI: wires accentColor, storage, modal, lives, wrongGuesses, dayNavigation
+{
+  const calls = [];
+  const fakeUI = {
+    initAccentColor(color) {
+      calls.push(['accent', color]);
+    },
+    FootyStorage: function (gameId) {
+      calls.push(['storage', gameId]);
+      this.gameId = gameId;
+    },
+    FootyModal: function (opts) {
+      calls.push(['modal', opts]);
+      this.opts = opts;
+    },
+    FootyLives: function (opts) {
+      calls.push(['lives', opts]);
+      this.opts = opts;
+    },
+    FootyWrongGuesses: function (sectionId, containerId) {
+      calls.push(['wrongGuesses', sectionId, containerId]);
+      this.sectionId = sectionId;
+      this.containerId = containerId;
+    },
+    initDayNavigation(opts) {
+      calls.push(['dayNav', opts]);
+      return { nav: true };
+    },
+  };
+  const { kit } = loadKit({ FootyUI: fakeUI });
+  const ui = kit.createStandardUI({
+    accentColor: '#3b82f6',
+    gameId: 'test_game',
+    modal: { modalId: 'result-modal', closeOnBackdrop: true },
+    lives: { containerId: 'lives-container', initialLives: 5 },
+    wrongGuesses: { containerId: 'wrong-guesses-container' },
+    dayNavigation: { gameId: 'test_game', maxBackDays: 7 },
+  });
+  assert.strictEqual(ui.storage.gameId, 'test_game');
+  assert.strictEqual(ui.modal.opts.closeOnBackdrop, true);
+  assert.strictEqual(ui.livesCtrl.opts.initialLives, 5);
+  assert.strictEqual(ui.wrongGuesses.containerId, 'wrong-guesses-container');
+  assert.deepStrictEqual(
+    calls.map((c) => c[0]),
+    ['accent', 'storage', 'wrongGuesses', 'lives', 'modal', 'dayNav']
+  );
+}
+
+// 3. bindGiveUpButton: uses FootyI18n.t for EN and ES without hardcoded ternaries
+for (const lang of ['en', 'es']) {
+  const btn = makeButton();
+  let confirmOpts = null;
+  let gaveUp = false;
+  let isGameOver = false;
+  const { kit } = loadKit({
+    lang,
+    location: {
+      pathname: lang === 'es' ? '/es/games/anyone_but.html' : '/games/anyone_but.html',
+      search: '',
+    },
+    loadRealI18n: true,
+    elements: { 'give-up-btn': btn },
+    FootyUI: {
+      confirm(opts) {
+        confirmOpts = opts;
+        opts.onConfirm();
+      },
+    },
+  });
+  kit.bindGiveUpButton({
+    buttonId: 'give-up-btn',
+    isGameOver: () => isGameOver,
+    onConfirm: () => {
+      gaveUp = true;
+    },
+  });
+  btn.click();
+  assert.strictEqual(gaveUp, true);
+  assert.ok(confirmOpts && confirmOpts.title && confirmOpts.message);
+  if (lang === 'es') {
+    assert.strictEqual(confirmOpts.title, '¿RENDIRSE?');
+    assert.strictEqual(confirmOpts.confirmText, 'RENDIRSE');
+  } else {
+    assert.strictEqual(confirmOpts.title, 'GIVE UP?');
+    assert.strictEqual(confirmOpts.confirmText, 'GIVE UP');
+  }
+
+  // No-op when game is already over
+  gaveUp = false;
+  confirmOpts = null;
+  isGameOver = true;
+  btn.click();
+  assert.strictEqual(gaveUp, false);
+  assert.strictEqual(confirmOpts, null);
+}
+
+// 4. bindGuessEnter: explicit modes preserve exact autocomplete & preventDefault semantics
+{
+  // 4a. select-or-submit: prevents default, selects highlighted/top when list visible, submits when hidden
+  const input1 = makeButton();
+  let listHidden1 = false;
+  const list1 = { classList: { contains: (c) => c === 'hidden' && listHidden1 } };
+  const events1 = [];
+  const { kit: kit1 } = loadKit({
+    elements: { 'guess-input': input1, 'autocomplete-list': list1 },
+  });
+  kit1.bindGuessEnter({
+    inputId: 'guess-input',
+    listId: 'autocomplete-list',
+    mode: 'select-or-submit',
+    dropdown: () => ({ selectHighlightedOrTop: () => events1.push('selectHighlightedOrTop') }),
+    onSubmit: () => events1.push('submit'),
+  });
+  const r1a = input1.dispatchKeydown('Enter');
+  assert.strictEqual(r1a.prevented, true);
+  assert.deepStrictEqual(events1, ['selectHighlightedOrTop']);
+
+  listHidden1 = true;
+  const r1b = input1.dispatchKeydown('Enter');
+  assert.strictEqual(r1b.prevented, true);
+  assert.deepStrictEqual(events1, ['selectHighlightedOrTop', 'submit']);
+
+  // 4b. select-and-submit: prevents default, selects highlighted/top when list visible AND submits
+  const input2 = makeButton();
+  let listHidden2 = false;
+  const list2 = { classList: { contains: (c) => c === 'hidden' && listHidden2 } };
+  const events2 = [];
+  const { kit: kit2 } = loadKit({
+    elements: { 'guess-input': input2, 'autocomplete-list': list2 },
+  });
+  kit2.bindGuessEnter({
+    inputId: 'guess-input',
+    listId: 'autocomplete-list',
+    mode: 'select-and-submit',
+    dropdown: () => ({ selectHighlightedOrTop: () => events2.push('selectHighlightedOrTop') }),
+    onSubmit: () => events2.push('submit'),
+  });
+  const r2a = input2.dispatchKeydown('Enter');
+  assert.strictEqual(r2a.prevented, true);
+  assert.deepStrictEqual(events2, ['selectHighlightedOrTop', 'submit']);
+
+  events2.length = 0;
+  listHidden2 = true;
+  input2.dispatchKeydown('Enter');
+  assert.deepStrictEqual(events2, ['submit']);
+
+  // 4c. submit-when-hidden: only submits when list has 'hidden', respects preventDefault flag
+  const input3 = makeButton();
+  let listHidden3 = false;
+  const list3 = { classList: { contains: (c) => c === 'hidden' && listHidden3 } };
+  const events3 = [];
+  const { kit: kit3 } = loadKit({
+    elements: { 'guess-input': input3, 'autocomplete-list': list3 },
+  });
+  kit3.bindGuessEnter({
+    inputId: 'guess-input',
+    listId: 'autocomplete-list',
+    mode: 'submit-when-hidden',
+    preventDefault: true,
+    onSubmit: () => events3.push('submit'),
+  });
+  const r3a = input3.dispatchKeydown('Enter');
+  assert.strictEqual(r3a.prevented, false);
+  assert.deepStrictEqual(events3, []);
+
+  listHidden3 = true;
+  const r3b = input3.dispatchKeydown('Enter');
+  assert.strictEqual(r3b.prevented, true);
+  assert.deepStrictEqual(events3, ['submit']);
+}
+
+// 5. createPersistenceLifecycle: save/restore/checkPlayed/hydrate + isRestore guard
+{
+  const savedProgress = new Map();
+  const savedResults = new Map();
+  const fakeStorage = {
+    saveInProgress(num, state) {
+      savedProgress.set(num, state);
+    },
+    getInProgress(num) {
+      return savedProgress.get(num) || null;
+    },
+    getPuzzleResult(num) {
+      return savedResults.get(num) || null;
+    },
+    getStats() {
+      return { streak: 3, bestStreak: 5 };
+    },
+  };
+  const { kit } = loadKit({
+    FootyUI: {
+      buildBackInTimeLinks: () => [],
+    },
+  });
+  let gameOver = false;
+  let hydrated = null;
+  let restoredResult = null;
+  const lc = kit.createPersistenceLifecycle({
+    storage: () => fakeStorage,
+    gameId: 'test_game',
+    puzzleNum: () => 42,
+    isBackInTime: () => false,
+    maxBackDays: () => 7,
+    isGameOver: () => gameOver,
+    buildState: () => ({ step: 2, lives: 4 }),
+    onRestoreInProgress: (saved) => {
+      hydrated = saved;
+      return true;
+    },
+    onAlreadyPlayed: (saved, meta) => {
+      restoredResult = { saved, isRestore: meta.isRestore };
+      return true;
+    },
+  });
+
+  lc.save();
+  assert.deepStrictEqual(savedProgress.get(42), { step: 2, lives: 4 });
+
+  // No-op when gameOver is true
+  savedProgress.clear();
+  gameOver = true;
+  lc.save();
+  assert.strictEqual(savedProgress.size, 0);
+  gameOver = false;
+  lc.save();
+
+  // Restore in-progress when not yet completed (returns false because puzzle is still playable)
+  assert.strictEqual(lc.hydrate(), false);
+  assert.deepStrictEqual(hydrated, { step: 2, lives: 4 });
+  assert.strictEqual(restoredResult, null);
+
+  // Completed puzzle takes precedence over in-progress and passes isRestore: true
+  savedResults.set(42, { won: true, score: '3/3' });
+  hydrated = null;
+  assert.strictEqual(lc.hydrate(), true);
+  assert.strictEqual(hydrated, null);
+  assert.deepStrictEqual(restoredResult, {
+    saved: { won: true, score: '3/3' },
+    isRestore: true,
+  });
+}
+
+// 6. Static guard: all 10 non-Top10 engines use FootyEngineKit and have zero hardcoded ES give-up ternaries
+{
+  const nonTop10Engines = [
+    'anyone_but.js',
+    'club_connect.js',
+    'linem_up.js',
+    'more_or_less.js',
+    'passport_fc.js',
+    'played_with.js',
+    'player_chain.js',
+    'teammates.js',
+    'this_and_that.js',
+    'transfer_destination.js',
+  ];
+  for (const file of nonTop10Engines) {
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'engines', file), 'utf8');
+    assert.ok(src.includes('FootyEngineKit.onReady('), `${file} must use FootyEngineKit.onReady`);
+    assert.ok(
+      src.includes('FootyEngineKit.createStandardUI('),
+      `${file} must use FootyEngineKit.createStandardUI`
+    );
+    assert.ok(
+      src.includes('FootyEngineKit.createPersistenceLifecycle('),
+      `${file} must use FootyEngineKit.createPersistenceLifecycle`
+    );
+    assert.ok(
+      !src.includes("isEs ? '¿Te rindes?'"),
+      `${file} must not hardcode ES give-up dialog ternaries`
+    );
+  }
+
+  // Top10 engines must remain untouched / independent of FootyEngineKit
+  for (const file of ['top_scorers.js', 'top_transfers.js']) {
+    const src = fs.readFileSync(path.join(ROOT, 'src', 'engines', file), 'utf8');
+    assert.ok(!src.includes('FootyEngineKit'), `${file} must not depend on FootyEngineKit`);
+  }
+}
+
+console.log('test_footy_engine_kit.js: all checks passed');

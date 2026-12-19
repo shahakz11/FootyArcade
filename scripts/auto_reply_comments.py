@@ -51,6 +51,9 @@ YT_TOKEN_JSON_FILE = os.path.join(PRIVATE_DIR, "youtube_token.json")
 YT_TOKEN_PICKLE_FILE = os.path.join(PRIVATE_DIR, "youtube_token.pickle")
 YT_LEDGER_FILE = os.path.join(PRIVATE_DIR, "youtube_replies_ledger.json")
 
+MAX_YOUTUBE_COMMENT_PAGES = 10
+MAX_INSTAGRAM_COMMENT_PAGES = 10
+
 # ── Nickname, Typo & Alias Dictionary ─────────────────────────────────────────
 NICKNAMES = {
     # French players
@@ -423,12 +426,12 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             if pool.get("type") == "this_and_that" and pool.get("game_day") == tt_day:
                 return pool.get("players", [])
 
-    if "this & that" in norm_text or "this and that" in norm_text:
+    if "this that" in norm_text or "this and that" in norm_text:
         for pool in all_pools:
             if pool.get("type") == "this_and_that":
                 sa = normalize_text(pool.get("statement_a", ""))
                 sb = normalize_text(pool.get("statement_b", ""))
-                if sa and sb and (sa in norm_text or sb in norm_text):
+                if sa and sb and sa in norm_text and sb in norm_text:
                     return pool.get("players", [])
 
     # ── Pattern 1: Played With / Who Am I Day Number ──
@@ -1110,33 +1113,56 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
 
     print(f"\n📺 Scanning YouTube comments on channel '{channel_title}'...")
 
-    try:
-        ct_resp = (
-            youtube.commentThreads()
-            .list(
-                allThreadsRelatedToChannelId=channel_id,
-                part="snippet,replies",
-                maxResults=min(limit * 3, 100),
-                order="time",
-            )
-            .execute()
-        )
-        threads = ct_resp.get("items", [])
-    except Exception as e:
-        print(f"❌ Failed to fetch YouTube comment threads: {e}")
-        return
-
-    # Cache video titles
-    vid_ids = list(
-        set(t["snippet"]["videoId"] for t in threads if "videoId" in t.get("snippet", {}))
-    )
-    vid_titles = {}
-    if vid_ids:
+    max_threads = max(limit * 3, 0)
+    threads = []
+    page_token = None
+    pages_fetched = 0
+    while len(threads) < max_threads and pages_fetched < MAX_YOUTUBE_COMMENT_PAGES:
+        remaining = max_threads - len(threads)
+        req_kwargs = {
+            "allThreadsRelatedToChannelId": channel_id,
+            "part": "snippet,replies",
+            "maxResults": min(remaining, 100),
+            "order": "time",
+        }
+        if page_token:
+            req_kwargs["pageToken"] = page_token
         try:
-            v_resp = youtube.videos().list(id=",".join(vid_ids[:50]), part="snippet").execute()
-            vid_titles = {v["id"]: v["snippet"]["title"] for v in v_resp.get("items", [])}
-        except Exception:
-            pass
+            ct_resp = youtube.commentThreads().list(**req_kwargs).execute()
+        except Exception as e:
+            if not threads:
+                print(f"❌ Failed to fetch YouTube comment threads: {e}")
+                return
+            print(f"⚠️ Failed to fetch YouTube comment threads (page {pages_fetched + 1}): {e}")
+            break
+
+        threads.extend(ct_resp.get("items", []))
+        pages_fetched += 1
+        page_token = ct_resp.get("nextPageToken")
+        if not page_token:
+            break
+
+    threads = threads[:max_threads]
+
+    # Cache video titles and descriptions in batches of 50
+    vid_ids = list(
+        dict.fromkeys(
+            t["snippet"]["videoId"] for t in threads if t.get("snippet", {}).get("videoId")
+        )
+    )
+    vid_metadata = {}
+    for i in range(0, len(vid_ids), 50):
+        chunk = vid_ids[i : i + 50]
+        try:
+            v_resp = youtube.videos().list(id=",".join(chunk), part="snippet").execute()
+            for v in v_resp.get("items", []):
+                v_snippet = v.get("snippet") or {}
+                vid_metadata[v["id"]] = (
+                    v_snippet.get("title") or "",
+                    v_snippet.get("description") or "",
+                )
+        except Exception as e:
+            print(f"⚠️ Failed to fetch YouTube video metadata batch ({len(chunk)} videos): {e}")
 
     total_checked = 0
     total_matched = 0
@@ -1147,7 +1173,7 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         t_id = thread["id"]
         t_snippet = thread.get("snippet", {})
         vid_id = t_snippet.get("videoId")
-        v_title = vid_titles.get(vid_id, "")
+        v_title, v_desc = vid_metadata.get(vid_id, ("", ""))
 
         top_comment = t_snippet.get("topLevelComment", {}).get("snippet", {})
         c_id = thread.get("snippet", {}).get("topLevelComment", {}).get("id", t_id)
@@ -1207,8 +1233,9 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
             save_ledger(YT_LEDGER_FILE, ledger)
             continue
 
-        # Extract answer pool
-        pool = extract_pool_from_caption(v_title, all_pools)
+        # Extract answer pool from combined title and description
+        caption_text = f"{v_title}\n{v_desc}" if v_desc else v_title
+        pool = extract_pool_from_caption(caption_text, all_pools)
         if not pool:
             # Guard against fallback to merging all historical players, preventing false-positive replies
             print(
@@ -1277,7 +1304,81 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
 # ── Instagram Engine ──────────────────────────────────────────────────────────
 
 
-def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.best1"):
+def _strip_access_token_param(url):
+    """Remove any access_token query parameter so auth stays strictly in Bearer headers."""
+    if not url or "access_token=" not in url:
+        return url
+    parts = urllib.parse.urlsplit(url)
+    filtered_query = [
+        (k, v)
+        for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+        if k != "access_token"
+    ]
+    return urllib.parse.urlunsplit(
+        (
+            parts.scheme,
+            parts.netloc,
+            parts.path,
+            urllib.parse.urlencode(filtered_query),
+            parts.fragment,
+        )
+    )
+
+
+def resolve_instagram_username(config, access_token, ig_user_id=None):
+    """Resolves the connected Instagram username from config or Meta Graph API."""
+    for key in ("username", "ig_username", "my_username"):
+        val = config.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip().lstrip("@")
+
+    page_id = config.get("page_id")
+    if page_id:
+        query = urllib.parse.urlencode(
+            {"fields": "id,name,instagram_business_account{id,username}"}
+        )
+        url = (
+            f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(page_id), safe='')}?{query}"
+        )
+    elif ig_user_id:
+        query = urllib.parse.urlencode({"fields": "id,username"})
+        url = (
+            f"https://graph.facebook.com/v21.0/"
+            f"{urllib.parse.quote(str(ig_user_id), safe='')}?{query}"
+        )
+    else:
+        print(
+            "⚠️ [AUTO-REPLY] Could not resolve Instagram username (missing page_id and ig_user_id). "
+            "Falling back to ig_user_id matching."
+        )
+        return ""
+
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if page_id:
+            username = (data.get("instagram_business_account") or {}).get("username")
+        else:
+            username = data.get("username")
+        if isinstance(username, str) and username.strip():
+            return username.strip().lstrip("@")
+        print(
+            "⚠️ [AUTO-REPLY] Meta Graph API did not return an Instagram username. "
+            "Falling back to ig_user_id matching."
+        )
+    except Exception as e:
+        print(
+            f"⚠️ [AUTO-REPLY] Failed to resolve Instagram username dynamically: {e}. "
+            "Falling back to ig_user_id matching."
+        )
+    return ""
+
+
+def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
     """Scans recent Instagram Reels and posts auto-replies."""
     if not os.path.exists(IG_CONFIG_FILE):
         print("⚠️ private/instagram_config.json not found. Skipping Instagram.")
@@ -1288,6 +1389,12 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
 
     access_token = config["access_token"]
     ig_user_id = config.get("ig_user_id")
+    if my_username is None:
+        my_username = resolve_instagram_username(config, access_token, ig_user_id)
+    elif isinstance(my_username, str):
+        my_username = my_username.strip().lstrip("@")
+    else:
+        my_username = ""
 
     ledger = load_ledger(IG_LEDGER_FILE)
     all_pools = get_all_active_daily_answer_pools()
@@ -1329,15 +1436,26 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
             }
         )
         comm_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(m_id), safe='')}/comments?{comm_query}"
-        try:
-            comm_req = urllib.request.Request(
-                comm_url,
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-            with urllib.request.urlopen(comm_req, timeout=10) as comm_resp:
-                comments = json.loads(comm_resp.read().decode("utf-8")).get("data", [])
-        except Exception:
-            comments = []
+        comments = []
+        next_url = comm_url
+        pages_fetched = 0
+        while next_url and pages_fetched < MAX_INSTAGRAM_COMMENT_PAGES:
+            try:
+                comm_req = urllib.request.Request(
+                    _strip_access_token_param(next_url),
+                    headers={"Authorization": f"Bearer {access_token}"},
+                )
+                with urllib.request.urlopen(comm_req, timeout=10) as comm_resp:
+                    payload = json.loads(comm_resp.read().decode("utf-8"))
+                comments.extend(payload.get("data", []))
+                pages_fetched += 1
+                next_url = (payload.get("paging") or {}).get("next")
+            except Exception as e:
+                print(
+                    f"⚠️ [AUTO-REPLY] Failed to fetch Instagram comments for media {m_id} "
+                    f"(page {pages_fetched + 1}): {e}"
+                )
+                break
 
         pool = extract_pool_from_caption(caption, all_pools)
         if not pool:
@@ -1358,19 +1476,26 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
             total_checked += 1
             c_id = c.get("id")
             c_user = c.get("username", "")
+            c_from_id = (c.get("from") or {}).get("id")
             c_text = c.get("text", "")
 
-            if c_user and c_user.lower() == my_username.lower():
+            if (my_username and c_user and c_user.lower() == my_username.lower()) or (
+                ig_user_id and c_from_id is not None and str(c_from_id) == str(ig_user_id)
+            ):
                 continue
 
             if c_id in ledger:
                 continue
 
             # Live API check: verify if we already replied to this comment on Instagram
-            replies_data = c.get("replies", {}).get("data", [])
+            replies_data = (c.get("replies") or {}).get("data", [])
             already_replied = any(
-                rep.get("username", "").lower() == my_username.lower()
-                or rep.get("from", {}).get("id") == ig_user_id
+                (my_username and (rep.get("username") or "").lower() == my_username.lower())
+                or (
+                    ig_user_id
+                    and (rep.get("from") or {}).get("id") is not None
+                    and str((rep.get("from") or {}).get("id")) == str(ig_user_id)
+                )
                 for rep in replies_data
             )
             if already_replied:

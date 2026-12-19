@@ -65,6 +65,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
+  { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
@@ -90,30 +91,38 @@ function stripModuleSyntax(source) {
   return out.trim();
 }
 
-function compactDiacriticMapInSource(source) {
-  const match = source.match(/export const FAST_DIACRITIC_MAP = (\{[\s\S]*?\n\});/);
-  if (!match) return source;
-  const mapObj = new Function(`return (${match[1]});`)();
-  const byVal = new Map();
-  for (const [ch, val] of Object.entries(mapObj)) {
-    if (!byVal.has(val)) byVal.set(val, []);
-    byVal.get(val).push(ch);
+function compactDiacriticMapSource(rawSource) {
+  const match = rawSource.match(/export const FAST_DIACRITIC_MAP = \{[\s\S]*?\n\};/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const mapExpr = match[0].replace(/^export const FAST_DIACRITIC_MAP = /, '').replace(/;$/, '');
+  const origMap = vm.runInNewContext(`(${mapExpr})`);
+  const byVal = {};
+  for (const [k, v] of Object.entries(origMap)) {
+    const lo = k.toLowerCase();
+    if (k !== lo && origMap[lo] === v && lo.toUpperCase() === k && k.charCodeAt(0) > 127) {
+      continue;
+    }
+    if (!byVal[v]) byVal[v] = [];
+    byVal[v].push(k);
   }
-  const groups = [];
-  for (const [val, chars] of byVal.entries()) {
-    const keep = chars.filter((ch) => {
-      const lo = ch.toLowerCase();
-      return !(
-        lo !== ch &&
-        mapObj[lo] === val &&
-        lo.toUpperCase() === ch &&
-        ch.charCodeAt(0) > 127
-      );
-    });
-    groups.push(`${val}:${keep.join('')}`);
-  }
-  const packed = `export const FAST_DIACRITIC_MAP={};for(const g of ${JSON.stringify(groups)}){const[v,cs]=g.split(':');for(const c of cs){FAST_DIACRITIC_MAP[c]=v;const u=c.toUpperCase();if(u.length===1&&u.charCodeAt(0)>127)FAST_DIACRITIC_MAP[u]=v;}}`;
-  return source.replace(match[0], packed);
+  const packed = Object.entries(byVal)
+    .map(([v, ks]) => `${v}:${ks.join('')}`)
+    .join('|');
+  const replacement = [
+    'export const FAST_DIACRITIC_MAP = {};',
+    `for (const _p of ${JSON.stringify(packed)}.split('|')) {`,
+    "  const [_v, _ks] = _p.split(':');",
+    '  for (const _ch of _ks) {',
+    '    FAST_DIACRITIC_MAP[_ch] = _v;',
+    '    const _u = _ch.toUpperCase();',
+    '    if (_u.length === 1 && _u !== _ch && _u.charCodeAt(0) > 127) {',
+    '      FAST_DIACRITIC_MAP[_u] = _v;',
+    '    }',
+    '  }',
+    '}',
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
 }
 
 async function buildFootyUiJs() {
@@ -157,20 +166,20 @@ async function buildFootyUiJs() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    define: {
+      __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
+    },
     plugins: [
       {
         name: 'compact-diacritic-map',
         setup(build) {
-          build.onLoad({ filter: /src\/footy-ui\/js\/normalization\.js$/ }, (args) => ({
-            contents: compactDiacriticMapInSource(fs.readFileSync(args.path, 'utf8')),
+          build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
+            contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
       },
     ],
-    define: {
-      __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
-    },
     write: false,
     outfile: minOutfile,
   });
@@ -224,19 +233,33 @@ function compactI18nSource(rawSource) {
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)]));
+  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)])).sort();
   const canPack = keys.every(
     (k) =>
       !k.includes('\t') &&
+      !k.startsWith('_') &&
       (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
       (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
   );
   let replacement;
   if (canPack) {
-    const parts = [];
-    for (const k of keys) {
-      parts.push(k, T.en[k] === undefined ? '' : T.en[k], T.es[k] === undefined ? '' : T.es[k]);
-    }
+    let prevPrefix = '';
+    const packedKeys = keys.map((k) => {
+      const idx = k.indexOf('_');
+      if (idx > 0) {
+        const prefix = k.slice(0, idx);
+        if (prefix === prevPrefix) return `_${k.slice(idx + 1)}`;
+        prevPrefix = prefix;
+      } else {
+        prevPrefix = '';
+      }
+      return k;
+    });
+    const parts = [
+      ...packedKeys,
+      ...keys.map((k) => (T.en[k] === undefined ? '' : T.en[k])),
+      ...keys.map((k) => (T.es[k] === undefined ? '' : T.es[k])),
+    ];
     const packed = parts
       .join('\t')
       .replace(/\\/g, '\\\\')
@@ -245,10 +268,17 @@ function compactI18nSource(rawSource) {
     replacement =
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
-      `  for (let i = 0; i < _p.length; i += 3) {\n` +
-      `    const k = _p[i];\n` +
-      `    if (_p[i + 1]) TRANSLATIONS.en[k] = _p[i + 1];\n` +
-      `    if (_p[i + 2]) TRANSLATIONS.es[k] = _p[i + 2];\n` +
+      `  const _n = _p.length / 3;\n` +
+      `  let _pre = '';\n` +
+      `  for (let i = 0; i < _n; i++) {\n` +
+      `    let k = _p[i];\n` +
+      `    if (k[0] === '_') k = _pre + k;\n` +
+      `    else {\n` +
+      `      const u = k.indexOf('_');\n` +
+      `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
+      `    }\n` +
+      `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
+      `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;
   } else {
     const paired = {};

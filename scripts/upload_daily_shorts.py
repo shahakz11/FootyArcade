@@ -1306,33 +1306,6 @@ async def process_all_games(
     return results
 
 
-def publish_daily_played_with_short_sync(
-    dry_run=False,
-    force=False,
-    day=None,
-    date=None,
-    preview=False,
-    no_youtube=False,
-    no_instagram=False,
-    no_tiktok=False,
-):
-    """Synchronous helper for rendering/uploading Played With vertical video shorts."""
-    return asyncio.run(
-        process_all_games(
-            mode="played_with",
-            selected_game="played_with",
-            dry_run=dry_run,
-            force=force,
-            day=day,
-            date=date,
-            preview=preview,
-            no_youtube=no_youtube,
-            no_instagram=no_instagram,
-            no_tiktok=no_tiktok,
-        )
-    )
-
-
 def main():
     parser = argparse.ArgumentParser(
         description="Render and upload daily Playmaker games to YouTube Shorts, Instagram Reels & TikTok."

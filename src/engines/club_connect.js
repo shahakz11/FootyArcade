@@ -97,28 +97,95 @@ FootyUI.bootGamePermalink(
     }
 
     // ── FootyUI components ────────────────────────────────────
-    FootyUI.initAccentColor(ACCENT_HEX);
-    const storage = new FootyUI.FootyStorage(GAME_ID);
-    const wrongGuesses = new FootyUI.FootyWrongGuesses(
-      'wrong-guesses-section',
-      'wrong-guesses-container'
-    );
-    let livesCtrl, dropdown, modal;
+    let storage, wrongGuesses, livesCtrl, dropdown, modal;
+
+    const persistence = FootyEngineKit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: GAME_ID,
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => isBackInTime,
+      maxBackDays: () => maxBackDays,
+      isGameOver: () => gameOver,
+      buildState: () => {
+        const hints = [];
+        for (let i = 0; i < totalPlayers; i++) {
+          const details = document.getElementById(`hint-details-${i}`);
+          if (details && !details.classList.contains('hidden')) {
+            hints.push(i);
+          }
+        }
+        return {
+          revealedCount: revealedCount,
+          guessCount: guessCount,
+          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+          revealedHints: hints,
+          wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
+        };
+      },
+      onRestoreInProgress: (saved) => {
+        if (typeof saved.guessCount === 'number') {
+          guessCount = saved.guessCount;
+        }
+        if (typeof saved.lives === 'number' && livesCtrl) {
+          livesCtrl.set(saved.lives);
+        }
+        if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
+          wrongGuesses.restore(saved.wrongGuesses);
+        }
+
+        const targetRevealed =
+          typeof saved.revealedCount === 'number' ? Math.min(saved.revealedCount, totalPlayers) : 1;
+        for (let i = 1; i < targetRevealed; i++) {
+          revealCard(i);
+        }
+
+        if (Array.isArray(saved.revealedHints)) {
+          saved.revealedHints.forEach((idx) => {
+            revealCardHint(idx, true);
+          });
+        }
+      },
+      onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
+        gameOver = true;
+        for (let i = 0; i < totalPlayers; i++) revealCard(i);
+        markAnswerCards(result.won ? 'won' : 'lost');
+
+        document.getElementById('fa-guess-panel').style.display = 'none';
+
+        showResultModal(result.won, result.score, stats, bitLinks, isRestore);
+        if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
+      },
+    });
 
     // ── Init ──────────────────────────────────────────────────
-    (document.readyState === 'loading'
-      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
-      : (fn) => fn())(() => {
-      livesCtrl = new FootyUI.FootyLives({
-        counterId: 'lives-counter',
-        heartId: 'fa-heart-icon',
-        initial: INITIAL_LIVES,
-        addBtnId: 'add-life-btn',
-        isGameOver: () => gameOver,
-        onDead: () => {
-          if (!suppressAutoDead && !gameOver) endGame(false);
+    FootyEngineKit.onReady(() => {
+      const ui = FootyEngineKit.createStandardUI({
+        gameId: GAME_ID,
+        accentColor: ACCENT_HEX,
+        wrongGuesses: true,
+        lives: {
+          initial: INITIAL_LIVES,
+          isGameOver: () => gameOver,
+          onDead: () => {
+            if (!suppressAutoDead && !gameOver) endGame(false);
+          },
+        },
+        modal: {
+          scoreId: null,
+          extraInfoId: 'modal-club-name',
+        },
+        dayNavigation: {
+          gameId: GAME_ID,
+          puzzleNum,
+          dayOffset,
+          maxBackDays,
+          isBackInTime,
         },
       });
+      storage = ui.storage;
+      wrongGuesses = ui.wrongGuesses;
+      livesCtrl = ui.livesCtrl;
+      modal = ui.modal;
 
       dropdown = new FootyUI.FootyDropdown({
         catalogType: 'clubs',
@@ -133,17 +200,6 @@ FootyUI.bootGamePermalink(
             name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name)
           );
         },
-      });
-
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: null,
-        extraInfoId: 'modal-club-name',
-        streakId: 'modal-streak',
-        backInTimeContainerId: 'back-in-time-container',
       });
 
       initUI();
@@ -180,106 +236,39 @@ FootyUI.bootGamePermalink(
       }
 
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
-      document.getElementById('guess-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          const list = document.getElementById('autocomplete-list');
-          if (list.classList.contains('hidden')) submitGuess();
-        }
+      FootyEngineKit.bindGuessEnter({
+        mode: 'submit-when-hidden',
+        preventDefault: false,
+        onSubmit: submitGuess,
       });
-      document.getElementById('give-up-btn').addEventListener('click', () => {
-        if (gameOver) return;
-        FootyUI.confirm({
-          title: FootyI18n.t('top10_give_up_title', 'GIVE UP?'),
-          message: FootyI18n.t(
-            'cc_give_up_msg',
-            'Are you sure you want to give up and reveal the answer?'
-          ),
-          confirmText: FootyI18n.t('top10_give_up_confirm', 'GIVE UP'),
-          cancelText: FootyI18n.t('top10_give_up_cancel', 'KEEP PLAYING'),
-          onConfirm: () => {
-            FootyUI.trackGiveUp({
-              step: revealedCount,
-              score: revealedCount,
-              maxScore: totalPlayers,
-              lives: livesCtrl.get(),
-              target: activeGameData.club,
-            });
-            endGame(false);
-          },
-        });
+      FootyEngineKit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        messageKey: 'cc_give_up_msg',
+        messageFallback: 'Are you sure you want to give up and reveal the answer?',
+        onConfirm: () => {
+          FootyUI.trackGiveUp({
+            step: revealedCount,
+            score: revealedCount,
+            maxScore: totalPlayers,
+            lives: livesCtrl.get(),
+            target: activeGameData.club,
+          });
+          endGame(false);
+        },
       });
     });
 
     // ─────────────────────────────────────────────────────────
     function checkAlreadyPlayed() {
-      const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-      if (!result) return;
-
-      gameOver = true;
-      // Reveal all cards
-      for (let i = 0; i < totalPlayers; i++) revealCard(i);
-      markAnswerCards(result.won ? 'won' : 'lost');
-
-      document.getElementById('fa-guess-panel').style.display = 'none';
-
-      const stats = storage.getStats();
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
-
-      showResultModal(result.won, result.score, stats, bitLinks, true);
-      if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
+      return persistence.checkPlayed();
     }
 
     function saveCurrentProgress() {
-      if (gameOver) return;
-      const hints = [];
-      for (let i = 0; i < totalPlayers; i++) {
-        const details = document.getElementById(`hint-details-${i}`);
-        if (details && !details.classList.contains('hidden')) {
-          hints.push(i);
-        }
-      }
-      storage.saveInProgress(
-        puzzleNum,
-        {
-          revealedCount: revealedCount,
-          guessCount: guessCount,
-          lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-          revealedHints: hints,
-          wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
-        },
-        isBackInTime
-      );
+      return persistence.save();
     }
 
     function restoreInProgressState() {
-      const saved = storage.getInProgress(puzzleNum, isBackInTime);
-      if (!saved) return;
-
-      if (typeof saved.guessCount === 'number') {
-        guessCount = saved.guessCount;
-      }
-      if (typeof saved.lives === 'number' && livesCtrl) {
-        livesCtrl.set(saved.lives);
-      }
-      if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
-        wrongGuesses.restore(saved.wrongGuesses);
-      }
-
-      // Restore revealed player cards
-      const targetRevealed =
-        typeof saved.revealedCount === 'number' ? Math.min(saved.revealedCount, totalPlayers) : 1;
-      for (let i = 1; i < targetRevealed; i++) {
-        revealCard(i);
-      }
-
-      // Restore card hints
-      if (Array.isArray(saved.revealedHints)) {
-        saved.revealedHints.forEach((idx) => {
-          revealCardHint(idx, true);
-        });
-      }
+      return persistence.restore();
     }
 
     function initUI() {
@@ -288,15 +277,6 @@ FootyUI.bootGamePermalink(
         : `PUZZLE #${puzzleNum}`;
 
       FootyUI.initGameNote(gameNote);
-
-      // Header navigation arrows
-      FootyUI.initDayNavigation({
-        gameId: GAME_ID,
-        puzzleNum,
-        dayOffset,
-        maxBackDays,
-        isBackInTime,
-      });
     }
 
     // ─────────────────────────────────────────────────────────

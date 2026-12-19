@@ -32,6 +32,11 @@ from scripts.alias_utils import (
     separate_alias,
 )
 
+try:
+    from scripts.kaggle_cache import resolve_kaggle_dataset_file
+except ImportError:
+    from kaggle_cache import resolve_kaggle_dataset_file
+
 app = Flask(__name__)
 # Suppress noisy Flask dev server logs
 log = logging.getLogger("werkzeug")
@@ -591,17 +596,13 @@ def get_player_catalog():
 
     # 3. Kagglehub dataset (if present in local cache)
     try:
-        import glob
         import pandas as pd
 
-        dc_dir = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
-        )
-        p_files = sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True))
-        t_files = sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True))
-        if p_files and t_files:
+        players_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "players.csv")
+        transfers_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "transfers.csv")
+        if players_csv and transfers_csv:
             df_p = pd.read_csv(
-                p_files[-1],
+                players_csv,
                 usecols=[
                     "player_id",
                     "first_name",
@@ -616,7 +617,9 @@ def get_player_catalog():
                     "highest_market_value_in_eur",
                 ],
             )
-            df_t = pd.read_csv(t_files[-1], usecols=["player_id", "from_club_name", "to_club_name"])
+            df_t = pd.read_csv(
+                transfers_csv, usecols=["player_id", "from_club_name", "to_club_name"]
+            )
 
             t_from = (
                 df_t[["player_id", "from_club_name"]]

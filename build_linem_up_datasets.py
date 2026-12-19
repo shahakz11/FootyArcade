@@ -26,29 +26,14 @@ from collections import defaultdict
 import pandas as pd
 from scripts.alias_utils import filter_and_canonicalize_players, load_aliases_config, normalize_text
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
+from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
-
-try:
-    import kagglehub
-except ImportError:
-    kagglehub = None
 
 
 def resolve_kaggle_dir():
-    if kagglehub is not None:
-        try:
-            return kagglehub.dataset_download("davidcariboo/player-scores")
-        except Exception:
-            pass
-    dc_versions = os.path.expanduser(
-        "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
-    )
-    if os.path.exists(dc_versions):
-        versions = sorted([v for v in os.listdir(dc_versions) if v.isdigit()], key=int)
-        if versions:
-            return os.path.join(dc_versions, versions[-1])
-    return os.path.expanduser(
-        "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679/"
+    return resolve_or_download_kaggle_dataset(
+        "davidcariboo/player-scores",
+        default_version="679",
     )
 
 

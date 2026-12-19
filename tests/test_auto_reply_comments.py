@@ -536,5 +536,472 @@ class TestPlayedWithAutoReply(unittest.TestCase):
             self.assertIn("comment_top_1", saved)
 
 
+class TestYouTubePoolMatchingPaginationAndInstagramIdentity(unittest.TestCase):
+    """Tests for combined YouTube title+description matching, This & That fallback,
+    paginated YouTube/Instagram fetches with error logging, and dynamic Instagram identity."""
+
+    def test_this_and_that_fallback_uses_normalized_this_that_and_requires_both_statements(self):
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 1,
+                "statement_a": "Won the Premier League",
+                "statement_b": "Played for Chelsea",
+                "players": ["Didier Drogba"],
+            },
+            {
+                "type": "this_and_that",
+                "game_day": 2,
+                "statement_a": "Won the Premier League",
+                "statement_b": "Played for Arsenal",
+                "players": ["Thierry Henry"],
+            },
+        ]
+
+        # Caption with '&' (stripped by normalize_text to 'this that') and no day number:
+        # Must match day 2 (both statements present), NOT day 1 (only statement_a overlaps).
+        cap_amp = "⚡ THIS & THAT: Won the Premier League & Played for Arsenal! Drop your pick 👇"
+        self.assertEqual(extract_pool_from_caption(cap_amp, pools), ["Thierry Henry"])
+
+        # Caption with 'this and that' and no day number
+        cap_and = "This and That — Won the Premier League and Played for Arsenal"
+        self.assertEqual(extract_pool_from_caption(cap_and, pools), ["Thierry Henry"])
+
+        # Caption sharing only ONE statement must NOT match either puzzle
+        cap_partial = "THIS & THAT: Won the Premier League & Played for Liverpool"
+        self.assertIsNone(extract_pool_from_caption(cap_partial, pools))
+
+    def test_youtube_combines_title_and_description_for_this_and_that_and_preserves_title_in_ledger(
+        self,
+    ):
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 1,
+                "statement_a": "Played for Real Madrid",
+                "statement_b": "Played for Chelsea",
+                "players": ["Eden Hazard"],
+            },
+            {
+                "type": "this_and_that",
+                "game_day": 42,
+                "statement_a": "Played for Real Madrid",
+                "statement_b": "Played for AC Milan",
+                "players": ["Kaká"],
+            },
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ledger_path = os.path.join(tmpdir, "yt_ledger.json")
+            mock_yt = MagicMock()
+            mock_yt.channels.return_value.list.return_value.execute.return_value = {
+                "items": [{"id": "UC_PLAYMAKER", "snippet": {"title": "Playmaker"}}]
+            }
+            mock_yt.commentThreads.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "t_1",
+                        "snippet": {
+                            "videoId": "vid_42",
+                            "totalReplyCount": 0,
+                            "topLevelComment": {
+                                "id": "c_42",
+                                "snippet": {
+                                    "authorDisplayName": "FootyFan",
+                                    "authorChannelId": {"value": "UC_FAN"},
+                                    "textOriginal": "Kaka!",
+                                },
+                            },
+                        },
+                    },
+                    {
+                        "id": "t_2",
+                        "snippet": {
+                            "videoId": "vid_no_desc",
+                            "totalReplyCount": 0,
+                            "topLevelComment": {
+                                "id": "c_no_desc",
+                                "snippet": {
+                                    "authorDisplayName": "FootyFan2",
+                                    "authorChannelId": {"value": "UC_FAN_2"},
+                                    "textOriginal": "Hazard",
+                                },
+                            },
+                        },
+                    },
+                ]
+            }
+            yt_title = "Name ONE player for Played for Real Madrid & Played for AC Milan ⚽️ #Shorts"
+            yt_desc = (
+                "⚡ THIS & THAT #42: Played for Real Madrid & Played for AC Milan\n\n"
+                "Drop your names in the comments 👇"
+            )
+            mock_yt.videos.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "vid_42",
+                        "snippet": {"title": yt_title, "description": yt_desc},
+                    },
+                    {
+                        "id": "vid_no_desc",
+                        "snippet": {"title": "THIS & THAT #1 | Real Madrid & Chelsea"},
+                    },
+                ]
+            }
+            mock_yt.comments.return_value.insert.return_value.execute.side_effect = [
+                {"id": "rep_42"},
+                {"id": "rep_1"},
+            ]
+
+            with (
+                patch.object(ar, "YT_LEDGER_FILE", ledger_path),
+                patch.object(ar, "get_youtube_service", return_value=mock_yt),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+            ):
+                ar.run_youtube_auto_replies(dry_run=False, limit=10)
+
+            saved = load_ledger(ledger_path)
+            self.assertIn("c_42", saved)
+            self.assertEqual(saved["c_42"]["matched_player"], "Kaká")
+            # Ledger must store only v_title, not the combined title+description
+            self.assertEqual(saved["c_42"]["video_title"], yt_title)
+            # Missing description must fall back cleanly to v_title
+            self.assertIn("c_no_desc", saved)
+            self.assertEqual(saved["c_no_desc"]["matched_player"], "Eden Hazard")
+
+    def test_youtube_paginates_threads_batches_50_videos_and_logs_video_errors(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ledger_path = os.path.join(tmpdir, "yt_ledger.json")
+            mock_yt = MagicMock()
+            mock_yt.channels.return_value.list.return_value.execute.return_value = {
+                "items": [{"id": "UC_PLAYMAKER", "snippet": {"title": "Playmaker"}}]
+            }
+
+            # 60 unique video IDs split across 2 commentThreads pages
+            def make_thread(idx):
+                return {
+                    "id": f"thread_{idx}",
+                    "snippet": {
+                        "videoId": f"vid_{idx}",
+                        "totalReplyCount": 0,
+                        "topLevelComment": {
+                            "id": f"c_{idx}",
+                            "snippet": {
+                                "authorDisplayName": f"User{idx}",
+                                "authorChannelId": {"value": f"UC_U{idx}"},
+                                "textOriginal": "unrelated comment",
+                            },
+                        },
+                    },
+                }
+
+            page1 = MagicMock()
+            page1.execute.return_value = {
+                "items": [make_thread(i) for i in range(40)],
+                "nextPageToken": "TOK_2",
+            }
+            page2 = MagicMock()
+            page2.execute.return_value = {
+                "items": [make_thread(i) for i in range(40, 60)],
+                "nextPageToken": "TOK_3",
+            }
+            mock_yt.commentThreads.return_value.list.side_effect = [page1, page2]
+
+            # Batch 1 (50 videos) succeeds; Batch 2 (10 videos) raises an error that must be logged
+            batch1 = MagicMock()
+            batch1.execute.return_value = {
+                "items": [
+                    {"id": f"vid_{i}", "snippet": {"title": f"Title {i}", "description": ""}}
+                    for i in range(50)
+                ]
+            }
+            batch2 = MagicMock()
+            batch2.execute.side_effect = RuntimeError("quotaExceeded")
+            mock_yt.videos.return_value.list.side_effect = [batch1, batch2]
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "YT_LEDGER_FILE", ledger_path),
+                patch.object(ar, "get_youtube_service", return_value=mock_yt),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+                redirect_stdout(buf),
+            ):
+                # limit=20 -> cap is 60 threads, so pagination stops after 2 pages (40 + 20)
+                ar.run_youtube_auto_replies(dry_run=True, limit=20)
+
+            output = buf.getvalue()
+            # commentThreads().list called twice with pageToken on second call
+            self.assertEqual(mock_yt.commentThreads.return_value.list.call_count, 2)
+            self.assertNotIn(
+                "pageToken", mock_yt.commentThreads.return_value.list.call_args_list[0][1]
+            )
+            self.assertEqual(
+                mock_yt.commentThreads.return_value.list.call_args_list[1][1]["pageToken"],
+                "TOK_2",
+            )
+
+            # videos().list called twice: 50 IDs then 10 IDs
+            self.assertEqual(mock_yt.videos.return_value.list.call_count, 2)
+            first_ids = mock_yt.videos.return_value.list.call_args_list[0][1]["id"].split(",")
+            second_ids = mock_yt.videos.return_value.list.call_args_list[1][1]["id"].split(",")
+            self.assertEqual(len(first_ids), 50)
+            self.assertEqual(len(second_ids), 10)
+
+            # Video metadata error must be logged (not silently swallowed)
+            self.assertIn("quotaExceeded", output)
+
+    def test_instagram_paginates_comments_logs_errors_and_uses_config_username(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        def make_resp(payload):
+            raw = json.dumps(payload).encode("utf-8")
+
+            class _Resp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return raw
+
+            return _Resp()
+
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Premier League",
+                "statement_b": "Champions League",
+                "players": ["Didier Drogba", "Thierry Henry"],
+            }
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            ig_ledger = os.path.join(tmpdir, "ig_ledger.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TEST_IG_TOKEN",
+                        "ig_user_id": "999000",
+                        "username": "playmaker.official",
+                    },
+                    f,
+                )
+
+            captured_urls = []
+            posted_replies = []
+
+            def fake_urlopen(req, timeout=10):
+                captured_urls.append(req.full_url)
+                self.assertEqual(req.get_header("Authorization"), "Bearer TEST_IG_TOKEN")
+                self.assertNotIn("access_token=", req.full_url)
+
+                if "/media?" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_1",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 3,
+                                },
+                                {
+                                    "id": "m_err",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                },
+                            ]
+                        }
+                    )
+                if "/m_1/comments?" in req.full_url and "after=CURSOR_2" not in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                # Own top-level comment by config username -> must be skipped
+                                {
+                                    "id": "c_self_user",
+                                    "username": "playmaker.official",
+                                    "from": {"id": "other_id"},
+                                    "text": "Didier Drogba",
+                                    "replies": {"data": []},
+                                },
+                                # Own top-level comment by from.id == ig_user_id -> must be skipped
+                                {
+                                    "id": "c_self_id",
+                                    "username": "renamed_handle",
+                                    "from": {"id": "999000"},
+                                    "text": "Thierry Henry",
+                                    "replies": {"data": []},
+                                },
+                            ],
+                            "paging": {
+                                "next": "https://graph.facebook.com/v21.0/m_1/comments?after=CURSOR_2&access_token=LEAKED"
+                            },
+                        }
+                    )
+                if "after=CURSOR_2" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "c_fan_page2",
+                                    "username": "real_fan",
+                                    "from": {"id": "12345"},
+                                    "text": "Didier Drogba",
+                                    "replies": {"data": []},
+                                }
+                            ]
+                        }
+                    )
+                if "/m_err/comments?" in req.full_url:
+                    raise RuntimeError("graph timeout")
+                if "/c_fan_page2/replies" in req.full_url:
+                    posted_replies.append(req.full_url)
+                    return make_resp({"id": "ig_rep_1"})
+                raise AssertionError(f"Unexpected URL: {req.full_url}")
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(buf),
+            ):
+                ar.run_instagram_auto_replies(dry_run=False, limit=5)
+
+            output = buf.getvalue()
+            # Only the fan comment on page 2 should receive a reply
+            self.assertEqual(len(posted_replies), 1)
+            saved = load_ledger(ig_ledger)
+            self.assertIn("c_fan_page2", saved)
+            self.assertNotIn("c_self_user", saved)
+            self.assertNotIn("c_self_id", saved)
+            # Comment fetch error on m_err must be logged
+            self.assertIn("graph timeout", output)
+
+    def test_instagram_username_lookup_via_api_and_fallback_to_ig_user_id_on_failure(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        def make_resp(payload):
+            raw = json.dumps(payload).encode("utf-8")
+
+            class _Resp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self):
+                    return raw
+
+            return _Resp()
+
+        # 1. Resolves via page_id -> instagram_business_account.username
+        def fake_page_lookup(req, timeout=10):
+            self.assertIn("/page_77?", req.full_url)
+            self.assertEqual(req.get_header("Authorization"), "Bearer TOK")
+            return make_resp(
+                {
+                    "id": "page_77",
+                    "instagram_business_account": {"id": "ig_77", "username": "live.handle"},
+                }
+            )
+
+        with patch("urllib.request.urlopen", side_effect=fake_page_lookup):
+            handle = ar.resolve_instagram_username(
+                {"page_id": "page_77", "ig_user_id": "ig_77"}, "TOK", "ig_77"
+            )
+        self.assertEqual(handle, "live.handle")
+
+        # 2. Failure logs warning and returns "" so ig_user_id matching still filters self-comments
+        pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Premier League",
+                "statement_b": "Champions League",
+                "players": ["Didier Drogba"],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            ig_ledger = os.path.join(tmpdir, "ig_ledger.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "access_token": "TOK",
+                        "page_id": "page_err",
+                        "ig_user_id": "ig_self_99",
+                    },
+                    f,
+                )
+
+            def fake_urlopen(req, timeout=10):
+                if "/page_err?" in req.full_url:
+                    raise RuntimeError("username lookup down")
+                if "/media?" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_1",
+                                    "caption": "⚡ THIS & THAT #5: Premier League & Champions League",
+                                    "comments_count": 1,
+                                }
+                            ]
+                        }
+                    )
+                if "/m_1/comments?" in req.full_url:
+                    return make_resp(
+                        {
+                            "data": [
+                                {
+                                    "id": "c_own",
+                                    "username": "any_handle",
+                                    "from": {"id": "ig_self_99"},
+                                    "text": "Didier Drogba",
+                                    "replies": {"data": []},
+                                }
+                            ]
+                        }
+                    )
+                raise AssertionError(f"Should not post reply to own comment: {req.full_url}")
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=pools),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                redirect_stdout(buf),
+            ):
+                ar.run_instagram_auto_replies(dry_run=False, limit=5)
+
+            output = buf.getvalue()
+            self.assertIn("username lookup down", output)
+            self.assertEqual(load_ledger(ig_ledger), {})
+
+
 if __name__ == "__main__":
     unittest.main()

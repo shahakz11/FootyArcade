@@ -1456,41 +1456,39 @@ async function runTests() {
   // 8b. GAS: VAR ruling cache key binds hashed theme and context (prevents cache poisoning)
   // ------------------------------------------------------------------
   {
-    let fetchAllCalls = 0;
+    let fetchCalls = 0;
     const { sandbox, mockCache } = loadGasSandbox({
-      urlFetchAllHandler: (requests) => {
-        fetchAllCalls++;
-        return requests.map((req) => {
-          const payloadStr = String((req && req.payload) || '');
-          const isRealMadrid = payloadStr.includes('- Puzzle Theme / Target: Real Madrid');
-          const verdict = isRealMadrid
-            ? {
-                accepted: true,
-                reason: 'Verified transfer record for Real Madrid.',
-                stat: '€80.0M Transfer',
-                fee_amount: 80000000,
-                year: '2020',
-                from_club: 'Club X',
-                to_club: 'Real Madrid',
-              }
-            : {
-                accepted: false,
-                reason: 'No transfer found for Marker Club Alpha.',
-              };
-          return {
-            getResponseCode: () => 200,
-            getContentText: () =>
-              JSON.stringify({
-                candidates: [
-                  {
-                    content: {
-                      parts: [{ text: JSON.stringify(verdict) }],
-                    },
+      urlFetchHandler: (_url, opts) => {
+        fetchCalls++;
+        const payloadStr = String((opts && opts.payload) || '');
+        const isRealMadrid = payloadStr.includes('- Puzzle Theme / Target: Real Madrid');
+        const verdict = isRealMadrid
+          ? {
+              accepted: true,
+              reason: 'Verified transfer record for Real Madrid.',
+              stat: '€80.0M Transfer',
+              fee_amount: 80000000,
+              year: '2020',
+              from_club: 'Club X',
+              to_club: 'Real Madrid',
+            }
+          : {
+              accepted: false,
+              reason: 'No transfer found for Marker Club Alpha.',
+            };
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [{ text: JSON.stringify(verdict) }],
                   },
-                ],
-              }),
-          };
-        });
+                },
+              ],
+            }),
+        };
       },
     });
 
@@ -1605,7 +1603,7 @@ async function runTests() {
     const resp1 = invokeDoPost(poisonPayload);
     assert.strictEqual(resp1.status, 'success');
     assert.strictEqual(resp1.accepted, false);
-    assert.strictEqual(fetchAllCalls, 1);
+    assert.strictEqual(fetchCalls, 1);
 
     // Request 2: legitimate player with same (gameId, puzzleId, guess) but real theme & context
     const legitPayload = {
@@ -1631,7 +1629,7 @@ async function runTests() {
       `Expected reason to include "Real Madrid", got "${resp2.reason}"`
     );
     assert.strictEqual(
-      fetchAllCalls,
+      fetchCalls,
       2,
       'Different theme/context must miss cache and invoke Gemini independently'
     );
@@ -1645,7 +1643,7 @@ async function runTests() {
     };
     invokeDoPost(diffContextPayload);
     assert.strictEqual(
-      fetchAllCalls,
+      fetchCalls,
       3,
       'Different context with same theme must produce a distinct cache key'
     );
@@ -1663,7 +1661,7 @@ async function runTests() {
     assert.strictEqual(resp4.accepted, true);
     assert(resp4.reason.includes('Real Madrid'));
     assert.strictEqual(
-      fetchAllCalls,
+      fetchCalls,
       3,
       'Identical normalized (gameId, puzzleId, guess, theme, context) must hit ScriptCache'
     );

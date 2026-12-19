@@ -22,11 +22,8 @@ try:
     import pandas as pd
 except ImportError:
     pd = None
-try:
-    import kagglehub
-except ImportError:
-    kagglehub = None
 
+from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
 BIG5_COMPETITION_IDS = {"GB1", "ES1", "L1", "IT1", "FR1"}
@@ -118,15 +115,10 @@ PINNED_PLAYER_SCORES_DATASET = f"davidcariboo/player-scores/versions/{PINNED_PLA
 
 def resolve_dataset_path(dataset_path: str | None = None) -> str:
     """Resolve explicit dataset path or download the pinned davidcariboo/player-scores snapshot."""
-    if dataset_path:
-        return dataset_path
-    if kagglehub is not None:
-        try:
-            return kagglehub.dataset_download(PINNED_PLAYER_SCORES_DATASET)
-        except Exception:
-            pass
-    return os.path.expanduser(
-        f"~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
+    return resolve_or_download_kaggle_dataset(
+        "davidcariboo/player-scores",
+        dataset_path=dataset_path,
+        pinned_version=PINNED_PLAYER_SCORES_VERSION,
     )
 
 

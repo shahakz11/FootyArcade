@@ -170,6 +170,7 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-lobby.js",
         "footy-permalink.js",
         "footy-league-mode.js",
+        "footy-engine-kit.js",
         "footy-top10-engine.js",
     }
 )

@@ -1,7 +1,6 @@
 import os
 import sys
 import csv
-import glob
 import json
 import re
 
@@ -37,6 +36,11 @@ except ImportError:
         normalize_search_text,
     )
 
+try:
+    from scripts.kaggle_cache import resolve_kaggle_dataset_file
+except ImportError:
+    from kaggle_cache import resolve_kaggle_dataset_file
+
 
 def normalize_name(name):
     if not name:
@@ -70,11 +74,10 @@ def _load_local_transfermarkt_club_ids(base_dir):
             by_canon[ckey] = (cid, name)
 
     # 1. Transfermarkt clubs.csv from local Kaggle cache (highest authority when present)
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    clubs_csv_files = sorted(glob.glob(dc_dir + "/**/clubs.csv", recursive=True))
-    if clubs_csv_files:
+    clubs_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "clubs.csv")
+    if clubs_csv:
         try:
-            with open(clubs_csv_files[-1], "r", encoding="utf-8") as f:
+            with open(clubs_csv, "r", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
                     _reg_authoritative(row.get("club_id"), row.get("name"))
         except Exception:
@@ -171,19 +174,21 @@ def main():
     print(f"Total raw clubs in all_clubs.json: {len(existing_clubs)}")
 
     # 1. Ingest davidcariboo datasets (aggregated by club_id when Kaggle cache + pandas available)
-    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
-    player_files = (
-        sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True)) if pd is not None else []
+    latest_player_file = (
+        resolve_kaggle_dataset_file("davidcariboo/player-scores", "players.csv")
+        if pd is not None
+        else None
     )
-    transfer_files = (
-        sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True)) if pd is not None else []
+    latest_transfer_file = (
+        resolve_kaggle_dataset_file("davidcariboo/player-scores", "transfers.csv")
+        if pd is not None
+        else None
     )
 
     market_val_by_cid = {}
     market_val_by_canon = {}
 
-    if player_files:
-        latest_player_file = player_files[-1]
+    if latest_player_file:
         print(f"Aggregating squad valuations by club_id from {latest_player_file}...")
         df_players = pd.read_csv(latest_player_file, low_memory=False)
         for _, row in df_players.iterrows():
@@ -209,8 +214,7 @@ def main():
                 if ckey:
                     market_val_by_canon[ckey] = market_val_by_canon.get(ckey, 0) + val
 
-    if transfer_files:
-        latest_transfer_file = transfer_files[-1]
+    if latest_transfer_file:
         print(f"Aggregating transfer volumes by club_id from {latest_transfer_file}...")
         df_transfers = pd.read_csv(latest_transfer_file, low_memory=False)
         df_transfers["transfer_fee"] = pd.to_numeric(

@@ -752,6 +752,56 @@ jobs:
             "auto-update-prs.yml must still fail fast on HTTP 401 invalid/expired tokens",
         )
 
+    def test_deploy_workflow_enforces_full_history_checkout_and_scoped_actions_read(self):
+        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Reject falsy zero ternary fetch-depth expressions anywhere in deploy.yml
+        self.assertNotRegex(
+            workflow_text,
+            r"fetch-depth:.*&&\s*0\s*\|\|",
+            "deploy.yml must not use falsy zero ternary expressions in fetch-depth",
+        )
+
+        # Top-level permissions must remain minimal (no actions: read at top level)
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("actions: read", top_level_block)
+
+        # detect_changes must declare fetch-depth: 0 and job-scoped actions: read
+        detect_start = workflow_text.index("\n  detect_changes:")
+        detect_end = workflow_text.index("\n  deploy_gas:", detect_start)
+        detect_block = workflow_text[detect_start:detect_end]
+        self.assertRegex(
+            detect_block,
+            r"(?m)^\s+fetch-depth:\s*0\s*$",
+            "detect_changes must set fetch-depth: 0 directly",
+        )
+        self.assertRegex(
+            detect_block,
+            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+actions:\s*read",
+            "detect_changes must grant read-only actions: read alongside contents: read",
+        )
+        self.assertIn(
+            "python3 scripts/deploy_gas.py --detect-changes",
+            detect_block,
+            "detect_changes must invoke scripts/deploy_gas.py --detect-changes",
+        )
+
+        # AGENTS.md must document local GAS check commands and stateful push detection
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "npm run predeploy:gas",
+            "tests/test_deploy_gas.py",
+            "scripts/deploy_gas.py --detect-changes",
+            "fetch-depth: 0",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -66,16 +66,31 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.assertIn("FootyUI.confirm", self.template_html)
 
     def test_local_storage_persistence(self):
-        """Verify in-progress state uses FootyStorage saveInProgress and getInProgress instead of sessionStorage."""
-        self.assertIn("storage.saveInProgress", self.template_html)
-        self.assertIn("storage.getInProgress", self.template_html)
+        """Verify in-progress state uses FootyStorage saveInProgress and getInProgress via FootyEngineKit instead of sessionStorage."""
+        self.assertIn("FootyEngineKit.createPersistenceLifecycle(", self.template_html)
+        kit_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "games",
+            "footy-engine-kit.js",
+        )
+        with open(kit_path, "r", encoding="utf-8") as f:
+            kit_src = f.read()
+        self.assertIn(".saveInProgress(", kit_src)
+        self.assertIn(".getInProgress(", kit_src)
         self.assertNotIn("sessionStorage.setItem", self.template_html)
 
     def test_previous_day_navigation_disabled_on_day_1(self):
         """Verify navigation logic disables prev button when puzzleNum <= 1."""
-        self.assertIn("FootyUI.initDayNavigation", self.template_html)
+        self.assertIn("FootyEngineKit.createStandardUI(", self.template_html)
         self.assertIn("backBtnId: 'prev-puzzle-btn'", self.template_html)
         self.assertIn("frontBtnId: 'next-puzzle-btn'", self.template_html)
+        kit_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "games",
+            "footy-engine-kit.js",
+        )
+        with open(kit_path, "r", encoding="utf-8") as f:
+            self.assertIn("FootyUI.initDayNavigation(", f.read())
 
         import subprocess
 
