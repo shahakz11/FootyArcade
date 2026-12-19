@@ -1191,6 +1191,84 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertIn("isDuplicate:!0", min_content, f"{min_rel} missing duplicate-guess tracking")
         self._assert_mode_pages_load_external_engine("this_and_that")
 
+    def test_telemetry_callers_hint_var_and_skip_contracts(self):
+        """Verify this_and_that trackHint keys, handleVarApproved 'var' reason, and trackSkip puzzleNum."""
+        # 1. src/engines/this_and_that.js: both trackHint calls pass step, target, hintType, hintText
+        tat_path = os.path.join(REPO_ROOT, "src", "engines", "this_and_that.js")
+        with open(tat_path, "r", encoding="utf-8") as f:
+            tat_content = f.read()
+
+        tat_hint_calls = [
+            (line_no, raw_args)
+            for method, line_no, raw_args in _iter_track_calls(tat_content)
+            if method == "trackHint"
+        ]
+        self.assertEqual(
+            len(tat_hint_calls),
+            2,
+            f"Expected 2 FootyUI.trackHint calls in src/engines/this_and_that.js, found {len(tat_hint_calls)}",
+        )
+        hint_types = set()
+        for line_no, raw_args in tat_hint_calls:
+            self.assertIn("step: index + 1", raw_args, f"this_and_that:{line_no} missing step")
+            self.assertIn("target: name", raw_args, f"this_and_that:{line_no} missing target")
+            self.assertIn("hintText: name", raw_args, f"this_and_that:{line_no} missing hintText")
+            self.assertIn("hintType:", raw_args, f"this_and_that:{line_no} missing hintType")
+            self.assertNotRegex(
+                raw_args,
+                r"\b(?:index|player|type)\s*[:,}]",
+                f"this_and_that:{line_no} still passes dropped key in trackHint: {raw_args}",
+            )
+            m = re.search(r"hintType:\s*['\"]([^'\"]+)['\"]", raw_args)
+            self.assertIsNotNone(m, f"this_and_that:{line_no} hintType must be a string literal")
+            hint_types.add(m.group(1))
+        self.assertEqual(hint_types, {"card_hint", "manual_reveal"})
+
+        # 2. All handleVarApproved handlers across src/engines/ and games/footy-top10-engine.js pass 'var'
+        var_handler_files = [
+            "src/engines/anyone_but.js",
+            "src/engines/this_and_that.js",
+            "src/engines/passport_fc.js",
+            "src/engines/player_chain.js",
+            "games/footy-top10-engine.js",
+        ]
+        var_fn_re = re.compile(r"function\s+handleVarApproved\s*\([^)]*\)\s*\{([^}]{0,400})")
+        for rel_path in var_handler_files:
+            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                content = f.read()
+            match = var_fn_re.search(content)
+            self.assertIsNotNone(match, f"{rel_path} missing handleVarApproved function")
+            self.assertIn(
+                "livesCtrl.add(1, 'var')",
+                match.group(1),
+                f"{rel_path} handleVarApproved must call livesCtrl.add(1, 'var')",
+            )
+
+        # 3. played_with and teammates trackSkip pass puzzleNum, not puzzle: puzzleNum
+        for rel_path in (
+            "src/engines/played_with.js",
+            "src/engines/teammates.js",
+        ):
+            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                content = f.read()
+            skip_calls = [
+                (line_no, raw_args)
+                for method, line_no, raw_args in _iter_track_calls(content)
+                if method == "trackSkip"
+            ]
+            self.assertGreaterEqual(len(skip_calls), 1, f"{rel_path} missing FootyUI.trackSkip")
+            for line_no, raw_args in skip_calls:
+                self.assertNotIn(
+                    "puzzle:",
+                    raw_args,
+                    f"{rel_path}:{line_no} trackSkip must not pass dropped 'puzzle:' key",
+                )
+                self.assertIn(
+                    "puzzleNum",
+                    raw_args,
+                    f"{rel_path}:{line_no} trackSkip must pass puzzleNum",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

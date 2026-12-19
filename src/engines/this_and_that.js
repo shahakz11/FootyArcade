@@ -374,6 +374,7 @@ FootyUI.bootGamePermalink(
             target: name,
             lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             hintType: 'card_hint',
+            hintText: name,
           });
         }
         saveCurrentProgress();
@@ -422,6 +423,7 @@ FootyUI.bootGamePermalink(
               target: name,
               lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
               hintType: 'manual_reveal',
+              hintText: name,
             });
           }
 

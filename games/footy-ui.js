@@ -5177,6 +5177,10 @@
     const shareUrl = params.shareUrl || params.share_url || '';
     const locale = getActiveLocale(params);
 
+    const isDuplicate = params.isDuplicate ?? params.is_duplicate;
+    const hintType = params.hintType ?? params.hint_type;
+    const hintText = params.hintText ?? params.hint_text;
+
     let extraDetails = params.extraDetails || '';
     if (urlSource && !extraDetails.includes('source:')) {
       extraDetails = extraDetails
@@ -5187,6 +5191,19 @@
       extraDetails = extraDetails
         ? `${extraDetails} | method: ${params.method}`
         : `method: ${params.method}`;
+    }
+    if (hintType && !extraDetails.includes('hintType:')) {
+      extraDetails = extraDetails
+        ? `${extraDetails} | hintType: ${hintType}`
+        : `hintType: ${hintType}`;
+    }
+    if (hintText && !extraDetails.includes('hintText:')) {
+      extraDetails = extraDetails
+        ? `${extraDetails} | hintText: ${hintText}`
+        : `hintText: ${hintText}`;
+    }
+    if (isDuplicate === true && !extraDetails.includes('duplicate:')) {
+      extraDetails = extraDetails ? `${extraDetails} | duplicate: true` : 'duplicate: true';
     }
 
     const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
@@ -5207,6 +5224,9 @@
       outcome: params.outcome,
       locale,
       isCorrect: params.isCorrect ?? params.correct,
+      isDuplicate,
+      hintType,
+      hintText,
       guess: params.guess,
       step: params.step ?? params.slot,
       target: params.target,
@@ -5276,6 +5296,11 @@
           method: payload.method,
           extra_details: payload.extraDetails,
         };
+        if (payload.step !== undefined) gtagParams.step = payload.step;
+        if (payload.target !== undefined) gtagParams.target = payload.target;
+        if (payload.isDuplicate !== undefined) gtagParams.is_duplicate = payload.isDuplicate;
+        if (payload.hintType !== undefined) gtagParams.hint_type = payload.hintType;
+        if (payload.hintText !== undefined) gtagParams.hint_text = payload.hintText;
         if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
         if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
         if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
@@ -9375,6 +9400,7 @@
           outcome: outcome,
           score: opts.score,
           maxScore: opts.maxScore,
+          lives: opts.lives,
           streak: streakValue,
           is_returning_player: isReturningPlayer,
           extraDetails: opts.title,

@@ -268,6 +268,7 @@ export function FootyModal(cfg) {
         outcome: outcome,
         score: opts.score,
         maxScore: opts.maxScore,
+        lives: opts.lives,
         streak: streakValue,
         is_returning_player: isReturningPlayer,
         extraDetails: opts.title,

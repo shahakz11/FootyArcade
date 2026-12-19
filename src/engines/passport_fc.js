@@ -952,7 +952,7 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(matched, _res) {
-      livesCtrl.add(1);
+      livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
         wrongGuesses.delete(matched);
       }

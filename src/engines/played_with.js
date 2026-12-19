@@ -572,7 +572,7 @@ FootyUI.bootGamePermalink(
           saveCurrentProgress();
           FootyUI.trackSkip({
             step: nextClue + 1,
-            puzzle: puzzleNum,
+            puzzleNum,
           });
           FootyUI.toast(FootyI18n.t('pw_clue_revealed_toast', { num: nextClue + 1 }), 'info');
         },
