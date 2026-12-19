@@ -33,18 +33,18 @@ class TestPassportFcFrontend(unittest.TestCase):
         self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.engine_js)
         self.assertNotIn("dropdown.getTopMatch", self.engine_js)
         self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, vp)", self.engine_js)
-        self.assertIn("wrongGuesses.has(playerName)", self.engine_js)
+        self.assertIn("wrongGuesses.has(matchedPlayer)", self.engine_js)
 
-        # Ensure wrongGuesses.has(playerName) is checked before livesCtrl.lose(1) inside !isStepValid
+        # Ensure wrongGuesses.has(matchedPlayer) is checked before livesCtrl.lose(1) inside !isStepValid
         else_idx = self.engine_js.find("// Block duplicate wrong guesses")
-        has_idx = self.engine_js.find("wrongGuesses.has(playerName)", else_idx)
+        has_idx = self.engine_js.find("wrongGuesses.has(matchedPlayer)", else_idx)
         lose_idx = self.engine_js.find("livesCtrl.lose(1);", else_idx)
         self.assertGreater(
             else_idx, 0, "Expected duplicate wrong guess guard inside !isStepValid else branch"
         )
         self.assertGreater(has_idx, else_idx)
         self.assertLess(
-            has_idx, lose_idx, "wrongGuesses.has(playerName) must run before livesCtrl.lose(1)"
+            has_idx, lose_idx, "wrongGuesses.has(matchedPlayer) must run before livesCtrl.lose(1)"
         )
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):

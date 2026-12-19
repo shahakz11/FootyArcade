@@ -807,6 +807,123 @@ async function runTests() {
   );
   console.log('✓ Test 8 passed: All 11 templates wire isUsedFn cleanly');
 
+  // ── Test 9: ID-aware homonym used state, dual-badge rendering, and default localized player badges ──
+  const homonymInput = createMockElement('homonym-input', 'input');
+  const homonymList = createMockElement('homonym-list', 'div');
+  homonymList.classList.add('hidden');
+  body.appendChild(homonymInput);
+  body.appendChild(homonymList);
+
+  const wrongSec = createMockElement('homonym-wrong-section', 'div');
+  const wrongCont = createMockElement('homonym-wrong-container', 'div');
+  body.appendChild(wrongSec);
+  body.appendChild(wrongCont);
+
+  const homonymWrong = new FootyUI.FootyWrongGuesses(
+    'homonym-wrong-section',
+    'homonym-wrong-container'
+  );
+  const rodriMid = {
+    player_id: 357565,
+    Name: 'Rodri',
+    Nationality: 'Spain',
+    Position: 'Midfield',
+    MarketValue: 130000000,
+  };
+  const rodriFwd = {
+    player_id: 630991,
+    Name: 'Rodri',
+    Nationality: 'Spain',
+    Position: 'Attack',
+    MarketValue: 8000000,
+  };
+  const rodriAll = {
+    Name: 'Rodri (all)',
+    Nationality: 'Spain',
+    Position: 'Midfield',
+    MarketValue: 1,
+  };
+  homonymWrong.add(rodriMid);
+
+  assert.strictEqual(
+    homonymWrong.has(rodriMid),
+    true,
+    'Guessed Rodri player_id must be marked wrong'
+  );
+  assert.strictEqual(
+    homonymWrong.has(rodriFwd),
+    false,
+    'Distinct Rodri homonym player_id must NOT be locked out'
+  );
+
+  const homonymSelected = [];
+  new FootyUI.FootyDropdown({
+    catalogType: 'players',
+    inputId: 'homonym-input',
+    listId: 'homonym-list',
+    data: [rodriMid, rodriFwd, rodriAll],
+    labelFn: (p) => p.Name,
+    isUsedFn: (p) => homonymWrong.has(p),
+    onSelect: (p) => homonymSelected.push(p),
+  });
+
+  const homonymListbox = homonymList.children.find((c) => c.getAttribute('role') === 'listbox');
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  homonymInput.value = 'Rodri';
+  homonymInput._dispatch('input');
+  await wait(120);
+
+  const enRow0 = homonymListbox.children[0];
+  const enRow1 = homonymListbox.children[1];
+  assert.strictEqual(enRow0.classList.contains('fa-dropdown-row-used'), true);
+  assert.strictEqual(enRow0.getAttribute('aria-disabled'), 'true');
+  const enRow0Badges = enRow0.children.filter((c) => c.classList.contains('fa-row-badge'));
+  assert.strictEqual(
+    enRow0Badges.length,
+    2,
+    'Used row must render both metadata and Already Used badges'
+  );
+  assert.strictEqual(enRow0Badges[0].textContent, 'Spain · Midfield');
+  assert.strictEqual(enRow0Badges[1].textContent, 'Already Used');
+
+  assert.strictEqual(enRow1.classList.contains('fa-dropdown-row-used'), false);
+  assert.strictEqual(enRow1.getAttribute('aria-disabled'), null);
+  enRow1._dispatch('click');
+  assert.strictEqual(homonymSelected.length, 1, 'Distinct homonym row must remain selectable');
+  assert.strictEqual(homonymSelected[0].player_id, 630991);
+
+  // Spanish locale renders translated badges on both used and unused rows
+  global.FootyI18n.setLang('es');
+  global.document.documentElement.lang = 'es';
+  homonymInput.value = 'Rodri';
+  homonymInput._dispatch('input');
+  await wait(120);
+
+  const esRow0Badges = homonymListbox.children[0].children.filter((c) =>
+    c.classList.contains('fa-row-badge')
+  );
+  assert.strictEqual(esRow0Badges.length, 2, 'ES used row must render both localized badges');
+  assert.strictEqual(esRow0Badges[0].textContent, 'España · Centrocampista');
+  assert.strictEqual(esRow0Badges[1].textContent, 'Ya usado');
+
+  const esRow1Badges = homonymListbox.children[1].children.filter((c) =>
+    c.classList.contains('fa-row-badge')
+  );
+  assert.strictEqual(esRow1Badges.length, 1);
+  assert.strictEqual(esRow1Badges[0].textContent, 'España · Delantero');
+  assert.strictEqual(
+    FootyUI.formatPlayerBadge(rodriAll),
+    '',
+    'formatPlayerBadge must suppress (all) aliases'
+  );
+
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  console.log(
+    '✓ Test 9 passed: ID-aware homonym used state, dual-badge rows, and localized formatPlayerBadge (EN & ES)'
+  );
+
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
 }
 

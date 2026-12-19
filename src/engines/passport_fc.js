@@ -315,10 +315,6 @@ FootyUI.bootGamePermalink(
         listId: 'autocomplete-list',
         data: allPlayersList,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) => {
           if (!p) return false;
           const alreadyGuessed = guessedPlayers.some((g) => {
@@ -328,7 +324,7 @@ FootyUI.bootGamePermalink(
             return FootyUI.isPlayerMatch(g, p);
           });
           const alreadyWrong =
-            wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name);
+            wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p);
           return Boolean(alreadyGuessed || alreadyWrong);
         },
       });
@@ -826,7 +822,7 @@ FootyUI.bootGamePermalink(
         if (typeof p === 'object' && p && p.player_id != null && matchedPlayer.player_id != null) {
           return String(p.player_id) === String(matchedPlayer.player_id);
         }
-        return FootyUI.isPlayerMatch(p, matchedPlayer) || FootyUI.isPlayerMatch(p, rawVal);
+        return FootyUI.isPlayerMatch(p, matchedPlayer);
       });
       if (alreadyGuessed) {
         FootyUI.trackGuess({
@@ -900,7 +896,7 @@ FootyUI.bootGamePermalink(
         if (
           wrongGuesses &&
           typeof wrongGuesses.has === 'function' &&
-          wrongGuesses.has(playerName)
+          wrongGuesses.has(matchedPlayer)
         ) {
           FootyUI.trackGuess({
             guess: playerName,
@@ -918,7 +914,7 @@ FootyUI.bootGamePermalink(
         }
 
         // Incorrect
-        wrongGuesses.add(playerName);
+        wrongGuesses.add(matchedPlayer);
         shakeInput();
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
 
@@ -945,30 +941,36 @@ FootyUI.bootGamePermalink(
           theme: `Anchor Club: ${activeGameData.club}`,
           context: `Passport FC Step ${currentStep.step_number} (${currentStep.nationality}). Constraint: Represented ${activeGameData.club} and ${currentStep.nationality}.`,
           onVarAccepted: (res) => {
-            handleVarApproved(playerName, res);
+            handleVarApproved(matchedPlayer, res);
           },
         });
       }
     }
 
     function handleVarApproved(matched, _res) {
+      const matchedName =
+        matched && typeof matched === 'object' ? matched.Name || matched.name || '' : matched;
       livesCtrl.add(1, 'var');
       if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
         wrongGuesses.delete(matched);
       }
 
       const currentStep = activeGameData.steps[activeStepIndex];
-      guessedPlayers.push(matched);
+      guessedPlayers.push(
+        matched && typeof matched === 'object' && matched.player_id != null
+          ? { Name: matchedName, player_id: matched.player_id }
+          : matchedName
+      );
       stepRecords[activeStepIndex] = {
         step: activeStepIndex,
         won: true,
-        guessed: matched,
+        guessed: matchedName,
         skipped: false,
         isVar: true,
       };
 
       FootyUI.toast(
-        FootyI18n.t('pf_var_overruled_msg', { nat: currentStep.nationality, player: matched }),
+        FootyI18n.t('pf_var_overruled_msg', { nat: currentStep.nationality, player: matchedName }),
         'success'
       );
 
