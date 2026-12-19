@@ -6275,6 +6275,278 @@
     if (retryBtn) retryBtn.addEventListener('click', submitFeedback);
   }
 
+  function bindSupportFormOnce(id) {
+    const form = $id(id);
+    if (
+      !form ||
+      typeof form.addEventListener !== 'function' ||
+      form.dataset?.supportFormBound === '1' ||
+      form._faSupportFormBound
+    ) {
+      return null;
+    }
+    if (form.dataset) form.dataset.supportFormBound = '1';
+    form._faSupportFormBound = true;
+    return form;
+  }
+
+  function getLocationSearchParams() {
+    if (typeof URLSearchParams === 'function') {
+      return new URLSearchParams(window.location?.search || '');
+    }
+    return { get: () => null };
+  }
+
+  function selectIfValid(selectEl, value) {
+    if (value && selectEl?.options && Array.from(selectEl.options).some((o) => o.value === value)) {
+      selectEl.value = value;
+    }
+  }
+
+  function resolveSubmitFeedbackFn() {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.FootyUI?.submitFeedbackPayload === 'function'
+    ) {
+      return window.FootyUI.submitFeedbackPayload;
+    }
+    return typeof submitFeedbackPayload === 'function' ? submitFeedbackPayload : null;
+  }
+
+  function initContactForm() {
+    const form = bindSupportFormOnce('contact-form');
+    if (!form) return;
+
+    const isEs = isSpanishLocale();
+    const categoryEl = $id('contact-category');
+    const emailEl = $id('contact-email');
+    const messageEl = $id('contact-message');
+    const statusEl = $id('contact-status');
+    const submitBtn = $id('contact-submit');
+
+    const params = getLocationSearchParams();
+    const qGame = params.get('game') || '';
+    const qPuzzle = params.get('puzzle') || '';
+    selectIfValid(categoryEl, params.get('category') || '');
+
+    const showStatus = (msg, isError) => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      if (statusEl.classList) {
+        statusEl.classList.remove(
+          'hidden',
+          'text-accent',
+          'border-accent/40',
+          'bg-accent/10',
+          'text-red-400',
+          'border-red-400/40',
+          'bg-red-500/10'
+        );
+        if (isError) {
+          statusEl.classList.add('text-red-400', 'border-red-400/40', 'bg-red-500/10');
+        } else {
+          statusEl.classList.add('text-accent', 'border-accent/40', 'bg-accent/10');
+        }
+      }
+    };
+
+    const emptyMsg = isEs
+      ? 'Por favor escribe tu mensaje antes de enviar.'
+      : 'Please enter your message before submitting.';
+    const successMsg = isEs
+      ? '¡Mensaje recibido! Gracias por contactar con Playmaker.'
+      : 'Message received! Thank you for contacting Playmaker.';
+    const errorMsg = isEs
+      ? 'No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.'
+      : 'Could not send your message right now. Please try again shortly.';
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const message = String(messageEl?.value || '').trim();
+      if (!message) {
+        showStatus(emptyMsg, true);
+        if (messageEl && typeof messageEl.focus === 'function') messageEl.focus();
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      const payload = {
+        category: categoryEl ? categoryEl.value : 'General Contact',
+        message,
+        email: String(emailEl?.value || '').trim(),
+        gameId: qGame,
+        puzzleNum: qPuzzle ? parseInt(qPuzzle, 10) || qPuzzle : '',
+      };
+      const submitFn = resolveSubmitFeedbackFn();
+      const sendPromise = submitFn
+        ? submitFn(payload)
+        : Promise.resolve({ ok: true, simulated: true });
+
+      sendPromise
+        .then(() => {
+          showStatus(successMsg, false);
+          const trackParams = { extraDetails: payload.category };
+          if (payload.gameId) trackParams.gameId = payload.gameId;
+          if (payload.puzzleNum !== '') trackParams.puzzleNum = payload.puzzleNum;
+          trackEvent('feedback_submit', trackParams);
+          if (messageEl) messageEl.value = '';
+        })
+        .catch(() => {
+          showStatus(errorMsg, true);
+        })
+        .finally(() => {
+          if (submitBtn) submitBtn.disabled = false;
+        });
+    });
+  }
+
+  function initReportBugForm() {
+    const form = bindSupportFormOnce('report-bug-form');
+    if (!form) return;
+
+    const isEs = isSpanishLocale();
+    const t = _tKey;
+    const params = getLocationSearchParams();
+    const gameEl = $id('rb-game');
+    const puzzleEl = $id('rb-puzzle');
+    const categoryEl = $id('rb-category');
+    const guessEl = $id('rb-guess');
+    const messageEl = $id('rb-message');
+    const emailEl = $id('rb-email');
+    const pillEl = $id('rb-context-pill');
+    const statusEl = $id('rb-status');
+    const submitBtn = $id('rb-submit');
+
+    const qGame = (params.get('game') || params.get('gameId') || '').trim();
+    const qPuzzle = (params.get('puzzle') || params.get('puzzleNum') || '').trim();
+    const qPuzzleId = (params.get('puzzleId') || '').trim();
+    const qGuess = (params.get('guess') || '').trim();
+    const qCategory = (params.get('category') || '').trim();
+    const isBackInTime = params.get('backInTime') === '1' || params.get('backInTime') === 'true';
+
+    selectIfValid(gameEl, qGame);
+    if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) {
+      puzzleEl.value = qPuzzle;
+    }
+    if (qGuess && guessEl) {
+      guessEl.value = qGuess;
+    }
+    selectIfValid(categoryEl, qCategory);
+
+    const archiveBadge = t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive');
+    const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
+    const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
+    const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
+    const previewNotice = t(
+      'feedback_preview_notice',
+      isEs
+        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+    );
+    const successMsg = isEs
+      ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
+      : 'Report submitted! Thank you for helping keep Playmaker accurate.';
+    const errorMsg = isEs
+      ? 'No se pudo enviar el reporte. Conservamos tu mensaje — intenta de nuevo.'
+      : 'Could not send your report right now. Your message was preserved — please try again.';
+
+    const refreshContextPill = () => {
+      if (!pillEl || !gameEl) return;
+      const gid = gameEl.value;
+      const pnum = String(puzzleEl?.value || '').trim();
+      const guess = String(guessEl?.value || '').trim();
+      if (gid && gid !== 'lobby') {
+        const label =
+          gameEl.options && gameEl.options[gameEl.selectedIndex]
+            ? gameEl.options[gameEl.selectedIndex].textContent
+            : gid;
+        const parts = [label];
+        if (pnum) parts.push(`Puzzle #${pnum}`);
+        if (isBackInTime) parts.push(archiveBadge);
+        if (guess) parts.push(`${guessLabel}: ${guess}`);
+        pillEl.textContent = parts.join(' · ');
+        if (pillEl.classList) pillEl.classList.remove('hidden');
+      } else {
+        pillEl.textContent = '';
+        if (pillEl.classList) pillEl.classList.add('hidden');
+      }
+    };
+
+    refreshContextPill();
+    if (typeof gameEl?.addEventListener === 'function') {
+      gameEl.addEventListener('change', refreshContextPill);
+    }
+    if (typeof puzzleEl?.addEventListener === 'function') {
+      puzzleEl.addEventListener('input', refreshContextPill);
+    }
+    if (typeof guessEl?.addEventListener === 'function') {
+      guessEl.addEventListener('input', refreshContextPill);
+    }
+
+    const showStatus = (text, ok) => {
+      if (!statusEl) return;
+      statusEl.textContent = text;
+      statusEl.className = ok
+        ? 'rounded-xl p-3 text-xs font-mono bg-accent/10 border border-accent/40 text-accent'
+        : 'rounded-xl p-3 text-xs font-mono bg-red-500/10 border border-red-500/40 text-red-300';
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = submittingLabel;
+      }
+      if (statusEl) statusEl.className = 'hidden';
+
+      const rawPuzzle = String(puzzleEl?.value || '').trim();
+      const parsedPuzzle = rawPuzzle ? parseInt(rawPuzzle, 10) : 0;
+      const parsedPuzzleId =
+        qPuzzleId && /^\d+$/.test(qPuzzleId) ? parseInt(qPuzzleId, 10) : parsedPuzzle;
+
+      try {
+        const submitFn = resolveSubmitFeedbackFn() || submitFeedbackPayload;
+        const res = await submitFn({
+          category: categoryEl ? categoryEl.value : 'Bug Report',
+          message: messageEl ? messageEl.value : '',
+          email: emailEl ? emailEl.value : '',
+          gameId: (gameEl && gameEl.value) || 'lobby',
+          puzzleNum: parsedPuzzle,
+          puzzleId: parsedPuzzleId,
+          isBackInTime,
+          guess: String(guessEl?.value || '').trim(),
+        });
+        if (res && res.skipped) {
+          showStatus(previewNotice, true);
+        } else {
+          showStatus(successMsg, true);
+          trackEvent('feedback_submit', {
+            extraDetails: categoryEl ? categoryEl.value : 'Bug Report',
+            gameId: (gameEl && gameEl.value) || 'report_bug',
+            puzzleNum: parsedPuzzle,
+            puzzleId: parsedPuzzleId,
+            isBackInTime,
+          });
+          if (messageEl) messageEl.value = '';
+          if (guessEl) guessEl.value = '';
+          refreshContextPill();
+        }
+      } catch (err) {
+        console.error('[ReportBug] Submission failed:', err);
+        showStatus(errorMsg, false);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = submitLabel;
+        }
+      }
+    });
+  }
+
+  function initSupportForms() {
+    initContactForm();
+    initReportBugForm();
+  }
+
   // ── Module: src/footy-ui/js/pwa.js ──
   // PWA Service Worker registration & install prompt UI
 
@@ -10845,6 +11117,9 @@
       openFeedback,
       getActiveGameMetadata,
       submitFeedbackPayload,
+      initContactForm,
+      initReportBugForm,
+      initSupportForms,
       startVarReview,
       getVarState: () => varState,
       trackEvent,
@@ -10917,6 +11192,7 @@
       FootyAnnouncer.init();
       initAnalyticsAndConsent();
       initFeedbackSystem();
+      initSupportForms();
       initPWAInstall();
       initLanguageSwitcher();
       initDelegatedAnalyticsTracking();
