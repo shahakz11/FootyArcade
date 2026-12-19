@@ -1412,6 +1412,7 @@
       getLoadedItems,
       findCached,
       resolveMatch,
+      getConfig,
       configure,
       clearCache,
     };
@@ -4065,6 +4066,22 @@
     }
 
     /**
+     * Dynamically resolves whether a puzzle interaction should use archive ('bit_') storage
+     * or today's live daily storage. Same-day _p{today} links resolve to daily mode even if
+     * the caller passed isBackInTime=true.
+     */
+    function resolveArchiveMode(puzzleNum, isBackInTime) {
+      if (!isBackInTime) return false;
+      const numericPuzzle = Number(puzzleNum);
+      if (!Number.isFinite(numericPuzzle) || numericPuzzle <= 0) return true;
+      const liveTodayNum = getGamePuzzleNum(gameId);
+      if (liveTodayNum > 0 && numericPuzzle === liveTodayNum) {
+        return false;
+      }
+      return true;
+    }
+
+    /**
      * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
      * Returns null if either input is missing or malformed.
      */
@@ -4148,12 +4165,13 @@
 
     /** Returns true if this specific puzzleNum is already in history */
     this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey];
       if (!res) return false;
       // Strict date verification: today's puzzle is only already played if recorded today
-      if (!isBackInTime && res.date !== todayStr()) {
+      if (!archiveMode && res.date !== todayStr()) {
         return false;
       }
       return true;
@@ -4161,11 +4179,12 @@
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !isBackInTime && res.date !== todayStr()) {
+      if (res && !archiveMode && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -4173,11 +4192,12 @@
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
     this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       if (d.history[histKey]) {
         delete d.history[histKey];
-        if (!isBackInTime && String(d.lastPuzzleNum) === String(puzzleNum)) {
+        if (!archiveMode && String(d.lastPuzzleNum) === String(puzzleNum)) {
           d.lastPlayedDate = null;
           d.lastPuzzleNum = null;
         }
@@ -4245,7 +4265,8 @@
 
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         const map = loadArchiveInProgressMap();
         const key = String(puzzleNum);
@@ -4267,8 +4288,9 @@
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
-      if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         try {
           const map = loadArchiveInProgressMap();
@@ -4302,8 +4324,9 @@
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
-      if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
-      if (isBackInTime) {
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
+      if (archiveMode) {
         if (puzzleNum === undefined || puzzleNum === null) return null;
         try {
           const map = loadArchiveInProgressMap();
@@ -4363,18 +4386,19 @@
       outcome = null,
       extra = null
     ) => {
-      this.clearInProgress(puzzleNum, isBackInTime);
+      const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+      this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+      const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (isBackInTime || existing.date === today)) {
+      if (existing && (archiveMode || existing.date === today)) {
         return Object.assign({}, d, { streak: getActiveStreak(d) });
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
-      if (!isBackInTime) {
+      if (!archiveMode) {
         const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
         d.played++;
         if (won) {
@@ -5544,15 +5568,22 @@
         anchor.href ||
         '';
       const archiveMatch = String(href).match(
-        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
+        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
       );
       if (!archiveMatch) return;
 
-      trackEvent('archive_replay_click', {
+      const routeType = archiveMatch[2].toLowerCase();
+      const routeNum = parseInt(archiveMatch[3], 10);
+      const payload = {
         game_id: archiveMatch[1],
-        days_ago: parseInt(archiveMatch[2], 10),
         extraDetails: 'surface: answers_hub',
-      });
+      };
+      if (routeType === 'd') {
+        payload.days_ago = routeNum;
+      } else {
+        payload.puzzle_num = routeNum;
+      }
+      trackEvent('archive_replay_click', payload);
     });
   }
 
@@ -6310,7 +6341,7 @@
       typeof document !== 'undefined' &&
         $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
       window.GAME_ID,
-      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_[dp]\d+)?\.html/i) || [])[1],
     ]) {
       const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;

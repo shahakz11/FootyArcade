@@ -681,6 +681,7 @@
     <!-- Shared component libraries -->
     <script src="../games/footy-i18n.min.js?v=15"></script>
     <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -712,9 +713,15 @@
         const ACCENT_HEX = '#f97316';
         const INITIAL_LIVES = 5;
 
-        const activeGameData = (typeof DAILY_PLAYEDWITH_GAME !== 'undefined') ? DAILY_PLAYEDWITH_GAME : null;
-        const puzzleNum = (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1;
-        const isBackInTime = (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: (typeof DAILY_PLAYEDWITH_GAME !== 'undefined') ? DAILY_PLAYEDWITH_GAME : null,
+            embeddedPuzzleNum: (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: (typeof PUZZLE_ID !== 'undefined') ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: (typeof DAY_OFFSET !== 'undefined') ? DAY_OFFSET : 0,
+            maxBackDays: (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
         const maxBackDays = (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7;
         const gameNote = (typeof GAME_NOTE !== 'undefined') ? GAME_NOTE : '';
 
@@ -760,7 +767,7 @@
         // FootyUI Controller Instances
         let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor(ACCENT_HEX);
 
             storage = new FootyUI.FootyStorage(GAME_ID);
@@ -974,29 +981,13 @@
             }
 
             // Back-in-time Prev/Next navigation
-            let currentOffset = 0;
-            const match = window.location.pathname.match(/_d(\d+)\.html$/);
-            if (match) currentOffset = parseInt(match[1], 10);
-
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-                backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                backBtn.classList.remove('hidden');
-            } else {
-                backBtn.classList.add('hidden');
-                backBtn.removeAttribute('href');
-            }
-
-            if (currentOffset > 1) {
-                frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-            } else if (currentOffset === 1) {
-                frontBtn.href = `${GAME_ID}.html`;
-            } else {
-                frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                frontBtn.removeAttribute('href');
-            }
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset,
+                maxBackDays,
+                isBackInTime,
+            });
 
             renderClueCards();
             FootyUI.initLanguageSwitcher();
@@ -1451,6 +1442,7 @@
                 backInTimeLinks: bitLinks
             });
         }
+        });
     </script>
 </body>
 

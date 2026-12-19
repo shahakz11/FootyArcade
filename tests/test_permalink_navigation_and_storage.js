@@ -1,0 +1,443 @@
+'use strict';
+
+/**
+ * Unit tests for permalink bootstrap, unified Prev/Next header navigation,
+ * dynamic same-day _p{today}.html daily streak/stats credit, onboarding/analytics
+ * permalink matching, and ES/EN counterpart URL preservation.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+const PERMALINK_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
+
+function makeElement(tagName = 'A') {
+  const attrs = {};
+  const classes = new Set();
+  return {
+    tagName,
+    style: {},
+    disabled: false,
+    onclick: null,
+    innerHTML: '',
+    textContent: '',
+    children: [],
+    get href() {
+      return attrs.href;
+    },
+    set href(val) {
+      attrs.href = val;
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+    },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k);
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener() {},
+    classList: {
+      add(...cls) {
+        cls.forEach((c) => classes.add(c));
+      },
+      remove(...cls) {
+        cls.forEach((c) => classes.delete(c));
+      },
+      contains(c) {
+        return classes.has(c);
+      },
+    },
+  };
+}
+
+function createSandbox(opts = {}) {
+  const pathname = opts.pathname || '/games/club_connect.html';
+  const scriptSrc =
+    opts.scriptSrc ||
+    (pathname.startsWith('/es/')
+      ? '../../games/footy-ui.min.js?v=17'
+      : '../games/footy-ui.min.js?v=17');
+  const store = opts.store || {};
+  const storage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => {
+      store[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete store[k];
+    },
+    clear: () => {
+      Object.keys(store).forEach((k) => delete store[k]);
+    },
+  };
+
+  const elements = opts.elements || {};
+  const headChildren = [];
+  const mainEl = makeElement('MAIN');
+  const bodyEl = makeElement('BODY');
+  let robotsMeta = null;
+
+  const doc = {
+    readyState: 'loading',
+    title: opts.title || 'Club Connect | Playmaker',
+    documentElement: {
+      lang: pathname.startsWith('/es/') ? 'es' : 'en',
+      style: { setProperty() {} },
+    },
+    head: {
+      appendChild(el) {
+        headChildren.push(el);
+        if (el.getAttribute && el.getAttribute('name') === 'robots') robotsMeta = el;
+      },
+    },
+    body: bodyEl,
+    scripts: [{ getAttribute: (a) => (a === 'src' ? scriptSrc : null), src: scriptSrc }],
+    currentScript: null,
+    addEventListener() {},
+    getElementById(id) {
+      return elements[id] || null;
+    },
+    querySelector(sel) {
+      if (sel === 'meta[name="robots"]') return robotsMeta;
+      if (sel === 'main') return mainEl;
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    createElement(tag) {
+      return makeElement(tag.toUpperCase());
+    },
+  };
+
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Promise,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout,
+    clearTimeout,
+    document: doc,
+    localStorage: storage,
+    sessionStorage: storage,
+    navigator: {
+      language: pathname.startsWith('/es/') ? 'es-ES' : 'en-US',
+      userAgent: 'node-test',
+    },
+    location: {
+      pathname,
+      search: '',
+      origin: 'https://playmaker.best',
+      href: `https://playmaker.best${pathname}`,
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(I18N_CODE, sandbox);
+  vm.runInContext(UI_CODE, sandbox);
+  doc.readyState = 'complete';
+  vm.runInContext(PERMALINK_CODE, sandbox);
+
+  return { sandbox, store, mainEl, getRobotsMeta: () => robotsMeta };
+}
+
+let passed = 0;
+async function test(name, fn) {
+  await fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
+
+async function run() {
+  console.log('Running permalink navigation, storage, and bootstrap tests...');
+
+  await test('initDayNavigation handles daily, _d{N}, _p{today}, _p{today-1}, _p{N}, _p1, and <button>', () => {
+    const backA = makeElement('A');
+    const frontA = makeElement('A');
+    const { sandbox } = createSandbox({
+      pathname: '/games/club_connect_p10.html',
+      elements: { 'nav-back-btn': backA, 'nav-front-btn': frontA },
+    });
+
+    // Historical permalink p10 when today is p25 -> prev p9, next p11
+    let res = sandbox.FootyUI.initDayNavigation({
+      gameId: 'club_connect',
+      puzzleNum: 10,
+      todayPuzzleNum: 25,
+      pathname: '/games/club_connect_p10.html',
+    });
+    assert.strictEqual(res.mode, 'permalink');
+    assert.strictEqual(res.backHref, 'club_connect_p9.html');
+    assert.strictEqual(res.frontHref, 'club_connect_p11.html');
+    assert.strictEqual(backA.getAttribute('href'), 'club_connect_p9.html');
+    assert.strictEqual(frontA.getAttribute('href'), 'club_connect_p11.html');
+    assert.strictEqual(frontA.classList.contains('opacity-30'), false);
+
+    // Yesterday permalink p24 when today is p25 -> prev p23, next club_connect.html
+    res = sandbox.FootyUI.initDayNavigation({
+      gameId: 'club_connect',
+      puzzleNum: 24,
+      todayPuzzleNum: 25,
+      pathname: '/games/club_connect_p24.html',
+    });
+    assert.strictEqual(res.backHref, 'club_connect_p23.html');
+    assert.strictEqual(res.frontHref, 'club_connect.html');
+
+    // Today permalink p25 when today is p25 -> prev p24, next disabled
+    res = sandbox.FootyUI.initDayNavigation({
+      gameId: 'club_connect',
+      puzzleNum: 25,
+      todayPuzzleNum: 25,
+      pathname: '/games/club_connect_p25.html',
+    });
+    assert.strictEqual(res.backHref, 'club_connect_p24.html');
+    assert.strictEqual(res.frontHref, null);
+    assert.strictEqual(frontA.hasAttribute('href'), false);
+    assert.strictEqual(frontA.getAttribute('aria-disabled'), 'true');
+    assert.strictEqual(frontA.classList.contains('opacity-30'), true);
+
+    // First puzzle p1 -> prev disabled, next p2
+    res = sandbox.FootyUI.initDayNavigation({
+      gameId: 'club_connect',
+      puzzleNum: 1,
+      todayPuzzleNum: 25,
+      pathname: '/games/club_connect_p1.html',
+    });
+    assert.strictEqual(res.backHref, null);
+    assert.strictEqual(res.frontHref, 'club_connect_p2.html');
+    assert.strictEqual(backA.hasAttribute('href'), false);
+    assert.strictEqual(backA.classList.contains('opacity-30'), true);
+
+    // Button controls (this_and_that) wire onclick and disabled state
+    const prevBtn = makeElement('BUTTON');
+    const nextBtn = makeElement('BUTTON');
+    sandbox.FootyUI.initDayNavigation({
+      gameId: 'this_and_that',
+      puzzleNum: 10,
+      todayPuzzleNum: 25,
+      pathname: '/games/this_and_that_p10.html',
+      backBtn: prevBtn,
+      frontBtn: nextBtn,
+    });
+    assert.strictEqual(prevBtn.disabled, false);
+    assert.strictEqual(nextBtn.disabled, false);
+    assert.strictEqual(prevBtn.getAttribute('data-href'), 'this_and_that_p9.html');
+    assert.strictEqual(nextBtn.getAttribute('data-href'), 'this_and_that_p11.html');
+    prevBtn.onclick();
+    assert.strictEqual(sandbox.location.href, 'this_and_that_p9.html');
+  });
+
+  await test('FootyStorage credits daily streak/stats/lobby on same-day _p{today}.html and isolates older _p{N}.html', () => {
+    const store = {};
+    const { sandbox } = createSandbox({ pathname: '/games/club_connect_p10.html', store });
+    const todayNum = sandbox.FootyUI.getGamePuzzleNum('club_connect');
+    assert.ok(todayNum >= 1, `Expected live today puzzle number >= 1, got ${todayNum}`);
+
+    const storage = new sandbox.FootyUI.FootyStorage('club_connect');
+
+    // Historical puzzle (todayNum - 5) with isBackInTime=true resolves to archive mode
+    if (todayNum > 5) {
+      const oldNum = todayNum - 5;
+      storage.saveInProgress(oldNum, { step: 2 }, true);
+      assert.deepStrictEqual(storage.getInProgress(oldNum, true), { step: 2 });
+      storage.recordResult(oldNum, true, 8, 8, true);
+      const statsAfterOld = storage.getStats();
+      assert.strictEqual(
+        statsAfterOld.played,
+        0,
+        'Historical puzzle must not increment daily played'
+      );
+      assert.strictEqual(
+        statsAfterOld.streak,
+        0,
+        'Historical puzzle must not increment daily streak'
+      );
+      assert.strictEqual(storage.getTodayStatus().status, 'unplayed');
+      assert.ok(
+        storage.getPuzzleResult(oldNum, true),
+        'Historical puzzle must be stored under bit_ key'
+      );
+    }
+
+    // Same-day puzzle played via _p{today}.html (even if caller passed isBackInTime=true)
+    storage.saveInProgress(todayNum, { guesses: ['Arsenal'] }, true);
+    // Daily route (club_connect.html, isBackInTime=false) reads the SAME in-progress state!
+    assert.deepStrictEqual(storage.getInProgress(todayNum, false), { guesses: ['Arsenal'] });
+
+    storage.recordResult(todayNum, true, 9, 9, true);
+    const statsAfterToday = storage.getStats();
+    assert.strictEqual(statsAfterToday.played, 1, 'Same-day _p{today} must increment played');
+    assert.strictEqual(statsAfterToday.won, 1, 'Same-day _p{today} must increment won');
+    assert.strictEqual(statsAfterToday.streak, 1, 'Same-day _p{today} must increment streak');
+    assert.strictEqual(statsAfterToday.bestStreak, 1);
+    assert.strictEqual(storage.getTodayStatus().status, 'won');
+    assert.strictEqual(storage.hasPlayedPuzzle(todayNum, false), true);
+    assert.strictEqual(storage.hasPlayedPuzzle(todayNum, true), true);
+
+    // Re-recording same-day puzzle from daily URL must not double-credit
+    storage.recordResult(todayNum, true, 9, 9, false);
+    const statsAfterReplay = storage.getStats();
+    assert.strictEqual(statsAfterReplay.played, 1, 'Same-day replay must not double-credit');
+    assert.strictEqual(statsAfterReplay.streak, 1);
+  });
+
+  await test('bootGamePermalink launches synchronously with zero fetch on same-day _p{today}.html', () => {
+    const { sandbox, getRobotsMeta } = createSandbox({
+      pathname: '/games/club_connect_p42.html',
+      title: 'Club Connect | Playmaker',
+    });
+    let fetchCalls = 0;
+    let launched = null;
+    sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        embeddedPuzzleId: 42,
+        embeddedIsBackInTime: false,
+        embeddedDayOffset: 0,
+        todayPuzzleNum: 42,
+        fetchFn: () => {
+          fetchCalls += 1;
+          throw new Error('Should not fetch for same-day permalink');
+        },
+      },
+      (cfg) => {
+        launched = cfg;
+      }
+    );
+    assert.strictEqual(fetchCalls, 0);
+    assert.deepStrictEqual(launched.gameData, { grid: 'today' });
+    assert.strictEqual(launched.puzzleNum, 42);
+    assert.strictEqual(launched.isBackInTime, false);
+    assert.strictEqual(launched.dayOffset, 0);
+    assert.strictEqual(getRobotsMeta().getAttribute('content'), 'noindex, follow');
+    assert.ok(sandbox.document.title.includes('Puzzle #42'));
+  });
+
+  await test('bootGamePermalink fetches compact JSON for historical _p{N}.html in EN and ES', async () => {
+    const { sandbox } = createSandbox({ pathname: '/es/games/club_connect_p10.html' });
+    const fetchedUrls = [];
+    let launched = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        embeddedPuzzleId: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async (url) => {
+          fetchedUrls.push(url);
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ puzzleNum: 10, puzzleId: 10, data: { grid: 'puzzle-10' } }),
+          };
+        },
+      },
+      (cfg) => {
+        launched = cfg;
+      }
+    );
+    assert.strictEqual(fetchedUrls.length, 1);
+    assert.strictEqual(fetchedUrls[0], '../../games/puzzles/club_connect/p10.json');
+    assert.deepStrictEqual(launched.gameData, { grid: 'puzzle-10' });
+    assert.strictEqual(launched.puzzleNum, 10);
+    assert.strictEqual(launched.isBackInTime, true);
+    assert.strictEqual(launched.dayOffset, 32);
+  });
+
+  await test('bootGamePermalink renders localized recovery UI for future/invalid/missing puzzles in EN & ES', async () => {
+    // Future puzzle in EN
+    const enEnv = createSandbox({ pathname: '/games/club_connect_p999.html' });
+    let started = false;
+    enEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.strictEqual(enEnv.mainEl.children.length, 1);
+    assert.strictEqual(enEnv.mainEl.children[0].id, 'fa-permalink-recovery');
+    assert.ok(enEnv.mainEl.children[0].innerHTML.includes("isn't available yet"));
+    assert.ok(enEnv.mainEl.children[0].innerHTML.includes('href="club_connect.html"'));
+
+    // 404 puzzle in ES
+    const esEnv = createSandbox({ pathname: '/es/games/club_connect_p12.html' });
+    await esEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async () => ({ ok: false, status: 404 }),
+      },
+      () => {
+        started = true;
+      }
+    );
+    assert.strictEqual(started, false);
+    assert.strictEqual(esEnv.mainEl.children.length, 1);
+    assert.ok(esEnv.mainEl.children[0].innerHTML.includes('Jugar el puzzle de hoy'));
+  });
+
+  await test('resolveOnboardingGameId and FootyI18n.getCounterpartUrl preserve _p{N}.html permalinks', () => {
+    const enEnv = createSandbox({ pathname: '/games/club_connect_p10.html' });
+    assert.strictEqual(enEnv.sandbox.FootyUI.resolveOnboardingGameId(), 'club_connect');
+    assert.strictEqual(
+      enEnv.sandbox.FootyI18n.getCounterpartUrl('es'),
+      '/es/games/club_connect_p10.html'
+    );
+
+    const esEnv = createSandbox({ pathname: '/es/games/club_connect_p10.html' });
+    assert.strictEqual(esEnv.sandbox.FootyUI.resolveOnboardingGameId(), 'club_connect');
+    assert.strictEqual(
+      esEnv.sandbox.FootyI18n.getCounterpartUrl('en'),
+      '/games/club_connect_p10.html'
+    );
+  });
+
+  console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

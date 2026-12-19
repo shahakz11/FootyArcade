@@ -1486,8 +1486,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             + "\n".join(violations[:20]),
         )
 
-    def test_permalink_compilation_immutability_and_noindex(self):
-        """Verify compile_game emits immutable _p{N}.html pages with noindex, follow and skips existing unless force=True."""
+    def test_permalink_json_archive_and_firebase_rewrites(self):
+        """Verify compile_game no longer emits static _p{N}.html, JSON archive exports published-only puzzles, and firebase.json rewrites _p*.html with noindex."""
         top_transfers_cfg = next(g for g in self.games if g["id"] == "top_transfers")
         orig_out_dir = fetch_daily.OUTPUT_DIR
         orig_es_dir = fetch_daily.ES_OUTPUT_DIR
@@ -1496,7 +1496,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 fetch_daily.OUTPUT_DIR = os.path.join(tmpdir, "games")
                 fetch_daily.ES_OUTPUT_DIR = os.path.join(tmpdir, "es", "games")
 
-                # Day 0: compile puzzle #10 as today
+                # compile_game emits daily shell + _d{N} rolling archive, NOT static _p{N}.html
                 ok0 = fetch_daily.compile_game(
                     top_transfers_cfg,
                     10,
@@ -1511,82 +1511,106 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 perm10_en = os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_p10.html")
                 perm10_es = os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers_p10.html")
                 self.assertTrue(os.path.exists(daily_en))
-                self.assertTrue(os.path.exists(perm10_en))
-                self.assertTrue(os.path.exists(perm10_es))
-
-                with open(perm10_en, "r", encoding="utf-8") as f:
-                    perm10_en_day0 = f.read()
-                with open(perm10_es, "r", encoding="utf-8") as f:
-                    perm10_es_day0 = f.read()
-
-                self.assertIn(
-                    '<meta name="robots" content="noindex, follow"/>',
-                    perm10_en_day0,
-                    "EN _p10.html permalink must emit noindex, follow",
+                self.assertFalse(
+                    os.path.exists(perm10_en),
+                    "compile_game must not emit static EN _p{N}.html files",
                 )
-                self.assertIn(
-                    '<meta name="robots" content="noindex, follow"/>',
-                    perm10_es_day0,
-                    "ES _p10.html permalink must emit noindex, follow",
+                self.assertFalse(
+                    os.path.exists(perm10_es),
+                    "compile_game must not emit static ES _p{N}.html files",
                 )
-                self.assertIn("const IS_BACK_IN_TIME  = true;", perm10_en_day0)
-                self.assertIn("const PUZZLE_NUMBER    = 10;", perm10_en_day0)
 
-                # Add a sentinel comment to _p10.html to verify non-force runs skip overwriting it
-                sentinel = "<!-- IMMUTABLE_PERMALINK_SENTINEL -->"
-                with open(perm10_en, "w", encoding="utf-8") as f:
-                    f.write(perm10_en_day0 + sentinel)
+                # Seed a stale future puzzle file p11.json and verify export prunes it
+                game_archive_dir = os.path.join(fetch_daily.OUTPUT_DIR, "puzzles", "top_transfers")
+                os.makedirs(game_archive_dir, exist_ok=True)
+                future_path = os.path.join(game_archive_dir, "p11.json")
+                with open(future_path, "w", encoding="utf-8") as f:
+                    f.write('{"puzzleNum":11,"puzzleId":11,"data":{}}')
 
-                # Day 1: compile puzzle #11 as today, puzzle #10 as d1 (yesterday)
-                ok1_today = fetch_daily.compile_game(
+                # Export published-only archive up to puzzle #10
+                stats = fetch_daily.export_published_puzzle_archive(
                     top_transfers_cfg,
-                    11,
-                    day_offset=0,
-                    max_back_days=7,
-                    content_puzzle_id=11,
-                    all_games=self.games,
+                    today_puzzle_num=10,
+                    output_dir=fetch_daily.OUTPUT_DIR,
                 )
-                ok1_yest = fetch_daily.compile_game(
-                    top_transfers_cfg,
-                    10,
-                    day_offset=1,
-                    max_back_days=7,
-                    content_puzzle_id=10,
-                    all_games=self.games,
-                )
-                self.assertTrue(ok1_today and ok1_yest)
-
-                with open(daily_en, "r", encoding="utf-8") as f:
-                    daily_en_day1 = f.read()
-                self.assertIn(
-                    "const PUZZLE_NUMBER    = 11;",
-                    daily_en_day1,
-                    "Daily top_transfers.html must advance to puzzle #11 on Day 1",
-                )
-                with open(perm10_en, "r", encoding="utf-8") as f:
-                    perm10_en_after_day1 = f.read()
-                self.assertTrue(
-                    perm10_en_after_day1.endswith(sentinel),
-                    "Existing _p10.html must remain unchanged across consecutive days without --force",
+                self.assertEqual(stats["written"], 10)
+                self.assertEqual(stats["removed"], 1)
+                self.assertFalse(
+                    os.path.exists(future_path),
+                    "Stale future puzzle JSON (N > today_puzzle_num) must be pruned",
                 )
 
-                # With force=True, existing _p10.html is recompiled
-                ok1_force = fetch_daily.compile_game(
+                p10_path = os.path.join(game_archive_dir, "p10.json")
+                self.assertTrue(os.path.exists(p10_path))
+                with open(p10_path, "r", encoding="utf-8") as f:
+                    p10_payload = json.load(f)
+                self.assertEqual(p10_payload["puzzleNum"], 10)
+                self.assertIn("data", p10_payload)
+
+                # Non-force re-run skips existing immutable JSON files
+                sentinel_payload = '{"puzzleNum":10,"puzzleId":10,"data":{"sentinel":true}}'
+                with open(p10_path, "w", encoding="utf-8") as f:
+                    f.write(sentinel_payload)
+                stats_skip = fetch_daily.export_published_puzzle_archive(
                     top_transfers_cfg,
-                    10,
-                    day_offset=1,
-                    max_back_days=7,
-                    content_puzzle_id=10,
-                    all_games=self.games,
+                    today_puzzle_num=10,
+                    output_dir=fetch_daily.OUTPUT_DIR,
+                )
+                self.assertEqual(stats_skip["written"], 0)
+                self.assertEqual(stats_skip["skipped"], 10)
+                with open(p10_path, "r", encoding="utf-8") as f:
+                    self.assertEqual(f.read(), sentinel_payload)
+
+                # force=True rewrites existing JSON files
+                stats_force = fetch_daily.export_published_puzzle_archive(
+                    top_transfers_cfg,
+                    today_puzzle_num=10,
+                    output_dir=fetch_daily.OUTPUT_DIR,
                     force=True,
                 )
-                self.assertTrue(ok1_force)
-                with open(perm10_en, "r", encoding="utf-8") as f:
-                    perm10_en_forced = f.read()
-                self.assertFalse(
-                    perm10_en_forced.endswith(sentinel),
-                    "--force must recompile existing _p10.html",
+                self.assertEqual(stats_force["written"], 10)
+                with open(p10_path, "r", encoding="utf-8") as f:
+                    self.assertNotEqual(f.read(), sentinel_payload)
+
+            # Verify firebase.json rewrites all 11 games' EN/ES _p*.html -> shell and preserves X-Robots-Tag noindex
+            with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
+                fb = json.load(f)
+            rewrites = {(r["source"], r["destination"]) for r in fb["hosting"].get("rewrites", [])}
+            for game in self.games:
+                gid = game["id"]
+                self.assertIn(
+                    (f"/games/{gid}_p*.html", f"/games/{gid}.html"),
+                    rewrites,
+                    f"Missing EN permalink rewrite for {gid}",
                 )
+                self.assertIn(
+                    (f"/es/games/{gid}_p*.html", f"/es/games/{gid}.html"),
+                    rewrites,
+                    f"Missing ES permalink rewrite for {gid}",
+                )
+            headers = fb["hosting"].get("headers", [])
+            has_puzzles_cache = any(
+                h.get("source") == "/games/puzzles/**"
+                and any(
+                    hdr.get("key") == "Cache-Control" and "immutable" in hdr.get("value", "")
+                    for hdr in h.get("headers", [])
+                )
+                for h in headers
+            )
+            self.assertTrue(
+                has_puzzles_cache, "Missing immutable Cache-Control header for /games/puzzles/**"
+            )
+            has_permalink_noindex = any(
+                "_p*.html" in h.get("source", "")
+                and any(
+                    hdr.get("key") == "X-Robots-Tag" and "noindex" in hdr.get("value", "")
+                    for hdr in h.get("headers", [])
+                )
+                for h in headers
+            )
+            self.assertTrue(
+                has_permalink_noindex, "Missing X-Robots-Tag: noindex, follow for _p*.html"
+            )
         finally:
             fetch_daily.OUTPUT_DIR = orig_out_dir
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir

@@ -182,7 +182,7 @@ export function resolveOnboardingGameId() {
     typeof document !== 'undefined' &&
       $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
     window.GAME_ID,
-    ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+    ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_[dp]\d+)?\.html/i) || [])[1],
   ]) {
     const id = typeof v === 'string' && v.trim();
     if (id && ONBOARDING_REGISTRY[id]) return id;

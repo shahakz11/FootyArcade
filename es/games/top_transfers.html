@@ -667,14 +667,15 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.min.js?v=17"></script>
     <script src="../../games/footy-ui.min.js?v=17"></script>
+    <script src="../../games/footy-permalink.min.js?v=17"></script>
     <script src="../../games/footy-top10-engine.js?v=1"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Bayer Leverkusen", "transfers": [{"player_name": "Jarell Quansah", "from_club_name": "Liverpool", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-02"}, {"player_name": "Malik Tillman", "from_club_name": "PSV Eindhoven", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-12"}, {"player_name": "Eliesse Ben Seghir", "from_club_name": "AS Monaco", "to_club_name": "Bayer Leverkusen", "transfer_fee": "32000000.0", "transfer_date": "2025-08-31"}, {"player_name": "Kerem Demirbay", "from_club_name": "Hoffenheim", "to_club_name": "Bayer Leverkusen", "transfer_fee": "32000000.0", "transfer_date": "2019-07-01"}, {"player_name": "Patrik Schick", "from_club_name": "Roma", "to_club_name": "Bayer Leverkusen", "transfer_fee": "26500000.0", "transfer_date": "2020-09-08"}, {"player_name": "Loïc Badé", "from_club_name": "Sevilla", "to_club_name": "Bayer Leverkusen", "transfer_fee": "25000000.0", "transfer_date": "2025-08-21"}, {"player_name": "Equi Fernández", "from_club_name": "Al-Qadsiah", "to_club_name": "Bayer Leverkusen", "transfer_fee": "25000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Nathan Tella", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_name": "Odilon Kossounou", "from_club_name": "Club Brugge", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23000000.0", "transfer_date": "2021-07-22"}, {"player_name": "Victor Boniface", "from_club_name": "Union SG", "to_club_name": "Bayer Leverkusen", "transfer_fee": "22600000.0", "transfer_date": "2023-07-22"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Switzerland", "transfers": [{"player_name": "Granit Xhaka", "from_club_name": "Mönchengladbach", "to_club_name": "Arsenal", "transfer_fee": "45000000.0", "transfer_date": "2016-07-01"}, {"player_name": "Dan Ndoye", "from_club_name": "Bologna", "to_club_name": "Nott'm Forest", "transfer_fee": "42000000.0", "transfer_date": "2025-07-31"}, {"player_name": "Ardon Jashari", "from_club_name": "Brugge", "to_club_name": "AC Milan", "transfer_fee": "36000000.0", "transfer_date": "2025-08-06"}, {"player_name": "Breel Embolo", "from_club_name": "Basel", "to_club_name": "Schalke", "transfer_fee": "26500000.0", "transfer_date": "2016-07-01"}, {"player_name": "Manuel Akanji", "from_club_name": "Basel", "to_club_name": "Borussia Dortmund", "transfer_fee": "21500000.0", "transfer_date": "2018-01-15"}, {"player_name": "Denis Zakaria", "from_club_name": "Juventus", "to_club_name": "Monaco", "transfer_fee": "20000000.0", "transfer_date": "2023-08-14"}, {"player_name": "Noah Okafor", "from_club_name": "AC Milan", "to_club_name": "Leeds United", "transfer_fee": "19000000.0", "transfer_date": "2025-08-21"}, {"player_name": "Zeki Amdouni", "from_club_name": "Basel", "to_club_name": "Burnley", "transfer_fee": "18600000.0", "transfer_date": "2023-07-19"}, {"player_name": "Gökhan Inler", "from_club_name": "Udinese Calcio", "to_club_name": "Napoli", "transfer_fee": "18000000.0", "transfer_date": "2011-07-11"}, {"player_name": "Xherdan Shaqiri", "from_club_name": "Inter", "to_club_name": "Stoke City", "transfer_fee": "17000000.0", "transfer_date": "2015-08-11"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 145;
-        const PUZZLE_ID        = 145;
+        const PUZZLE_NUMBER    = 146;
+        const PUZZLE_ID        = 146;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -695,12 +696,19 @@
         return `${num}th`;
     }
 
-    const activeTransferGame = typeof DAILY_TRANSFER_GAME !== 'undefined'
-        ? DAILY_TRANSFER_GAME
-        : { mode: "club", name: "Juventus", transfers: [] };
-    const puzzleNum = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
-    const puzzleId  = typeof PUZZLE_ID !== 'undefined'
-        ? PUZZLE_ID
+    FootyUI.bootGamePermalink({
+        gameId: 'top_transfers',
+        embeddedData: typeof DAILY_TRANSFER_GAME !== 'undefined'
+            ? DAILY_TRANSFER_GAME
+            : { mode: "club", name: "Juventus", transfers: [] },
+        embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
+        embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+        embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+        maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+    }, ({ gameData: activeTransferGame, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
+    const resolvedPuzzleId = puzzleId !== undefined
+        ? puzzleId
         : (activeTransferGame && (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
             ? (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
             : puzzleNum);
@@ -713,8 +721,9 @@
         dataKey: 'transfers',
         varStoragePrefix: 'var_transfers',
         puzzleNum,
-        puzzleId,
-        isBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        puzzleId: resolvedPuzzleId,
+        isBackInTime,
+        dayOffset,
         maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
         gameNote: typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '',
         allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
@@ -967,6 +976,7 @@
                 targetType: activeGameData.mode
             };
         }
+    });
     });
 </script>
 </body>

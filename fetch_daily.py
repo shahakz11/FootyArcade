@@ -3020,7 +3020,7 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, consent, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf"\1?v={version}\2", html_text)
 
@@ -3038,7 +3038,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -4119,28 +4119,62 @@ def compile_game(
     with open(es_out_path, "w", encoding="utf-8") as f:
         f.write(es_compiled)
 
-    # Write immutable puzzle-numbered permalink files ({game_id}_p{puzzle_num}.html)
-    # Skip existing historical permalink files unless --force is set.
-    permalink_name = f"{game_id}_p{puzzle_num}.html"
-    permalink_en_path = os.path.join(OUTPUT_DIR, permalink_name)
-    permalink_es_path = os.path.join(ES_OUTPUT_DIR, permalink_name)
-    permalink_exists = os.path.exists(permalink_en_path) and os.path.exists(permalink_es_path)
-    if force or not permalink_exists:
-        if is_back_in_time:
-            perm_en, perm_es = compiled, es_compiled
-        else:
-            perm_en, perm_es = _render_en_and_es(True)
-        with open(permalink_en_path, "w", encoding="utf-8") as f:
-            f.write(perm_en)
-        with open(permalink_es_path, "w", encoding="utf-8") as f:
-            f.write(perm_es)
-        perm_label = f" + permalink p{puzzle_num}"
-    else:
-        perm_label = f" (permalink p{puzzle_num} cached)"
-
     back_label = f" (back-in-time d{day_offset})" if is_back_in_time else ""
-    print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}{perm_label}]")
+    print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}]")
     return True
+
+
+def export_published_puzzle_archive(
+    game_cfg,
+    today_puzzle_num,
+    output_dir=None,
+    force=False,
+):
+    """
+    Export compact JSON payloads to `games/puzzles/{game_id}/p{N}.json` for every
+    published puzzle `1 <= N <= today_puzzle_num`.
+
+    Never exports future puzzles (`N > today_puzzle_num`) and removes any stale
+    `p{M}.json` with `M > today_puzzle_num` in the game's archive directory.
+    """
+    game_id = game_cfg["id"]
+    loader = GAME_LOADERS.get(game_id)
+    if not loader or today_puzzle_num is None or int(today_puzzle_num) < 1:
+        return {"written": 0, "skipped": 0, "removed": 0}
+
+    max_published = int(today_puzzle_num)
+    base_out_dir = output_dir if output_dir is not None else OUTPUT_DIR
+    archive_dir = os.path.join(base_out_dir, "puzzles", game_id)
+    os.makedirs(archive_dir, exist_ok=True)
+
+    # Remove any stale future puzzle files (N > max_published)
+    removed = 0
+    for fname in os.listdir(archive_dir):
+        m = re.fullmatch(r"p(\d+)\.json", fname)
+        if m and int(m.group(1)) > max_published:
+            os.remove(os.path.join(archive_dir, fname))
+            removed += 1
+
+    written = 0
+    skipped = 0
+    for pnum in range(1, max_published + 1):
+        out_file = os.path.join(archive_dir, f"p{pnum}.json")
+        if not force and os.path.isfile(out_file):
+            skipped += 1
+            continue
+        game_data, _ = loader(pnum)
+        if game_data is None:
+            continue
+        payload = {
+            "puzzleNum": pnum,
+            "puzzleId": pnum,
+            "data": game_data,
+        }
+        with open(out_file, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        written += 1
+
+    return {"written": written, "skipped": skipped, "removed": removed}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -4293,6 +4327,20 @@ def main():
                 content_puzzle_id=content_past,
                 all_games=all_games,
                 force=args.force,
+            )
+
+        # Export published-only compact JSON archive (1 <= N <= today_puzzle_num)
+        if pnum_today is not None:
+            archive_stats = export_published_puzzle_archive(
+                game_cfg,
+                pnum_today,
+                output_dir=OUTPUT_DIR,
+                force=args.force,
+            )
+            print(
+                f"  ✓ games/puzzles/{gid}/p1..p{pnum_today}.json "
+                f"(written={archive_stats['written']}, cached={archive_stats['skipped']}, "
+                f"pruned={archive_stats['removed']})"
             )
 
         print()

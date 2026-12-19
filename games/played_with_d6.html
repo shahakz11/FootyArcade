@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker</title>
+    <title>Archive #78 | Guess the Footballer by Teammates - Played With | Playmaker</title>
     <meta name="description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta name="keywords"
@@ -26,7 +26,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker" />
+    <meta property="og:title" content="Archive #78 | Guess the Footballer by Teammates - Played With | Playmaker" />
     <meta property="og:description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png" />
@@ -41,7 +41,7 @@
     <meta property="og:locale:alternate" content="es_ES"/>
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@best.playmaker" />
-    <meta name="twitter:title" content="Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker" />
+    <meta name="twitter:title" content="Archive #78 | Guess the Footballer by Teammates - Played With | Playmaker" />
     <meta name="twitter:description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png" />
@@ -849,13 +849,14 @@
     <!-- Shared component libraries -->
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Jordan Pickford", "mystery_id": 130164, "mystery_nationality": "England", "mystery_position": "Goalkeeper", "mystery_peak_value": 40000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Theo Walcott", "teammate_id": 33713, "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 79}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Tom Davies", "teammate_id": 314210, "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 129}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "James Tarkowski", "teammate_id": 173504, "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 152}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Michael Keane", "teammate_id": 118534, "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 231}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Dominic Calvert-Lewin", "teammate_id": 306024, "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 236}]};
+        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Raheem Sterling", "mystery_id": 134425, "mystery_nationality": "England", "mystery_position": "Attack", "mystery_peak_value": 160000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "João Cancelo", "teammate_id": 182712, "teammate_nationality": "Portugal", "shared_clubs": ["Manchester City"], "appearances_together": 100}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Nicolás Otamendi", "teammate_id": 54781, "teammate_nationality": "Argentina", "shared_clubs": ["Manchester City"], "appearances_together": 169}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Bernardo Silva", "teammate_id": 241641, "teammate_nationality": "Portugal", "shared_clubs": ["Manchester City"], "appearances_together": 199}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Fernandinho", "teammate_id": 26267, "teammate_nationality": "Brazil", "shared_clubs": ["Manchester City"], "appearances_together": 235}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Kevin De Bruyne", "teammate_id": 88755, "teammate_nationality": "Belgium", "shared_clubs": ["Manchester City"], "appearances_together": 241}]};
         const GAME_NOTE = "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).";
-        const PUZZLE_NUMBER    = 77;
-        const PUZZLE_ID        = 77;
+        const PUZZLE_NUMBER    = 78;
+        const PUZZLE_ID        = 78;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 6;
@@ -878,9 +879,15 @@
         const ACCENT_HEX = '#f97316';
         const INITIAL_LIVES = 5;
 
-        const activeGameData = (typeof DAILY_PLAYEDWITH_GAME !== 'undefined') ? DAILY_PLAYEDWITH_GAME : null;
-        const puzzleNum = (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1;
-        const isBackInTime = (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: (typeof DAILY_PLAYEDWITH_GAME !== 'undefined') ? DAILY_PLAYEDWITH_GAME : null,
+            embeddedPuzzleNum: (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: (typeof PUZZLE_ID !== 'undefined') ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: (typeof DAY_OFFSET !== 'undefined') ? DAY_OFFSET : 0,
+            maxBackDays: (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
         const maxBackDays = (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7;
         const gameNote = (typeof GAME_NOTE !== 'undefined') ? GAME_NOTE : '';
 
@@ -926,7 +933,7 @@
         // FootyUI Controller Instances
         let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor(ACCENT_HEX);
 
             storage = new FootyUI.FootyStorage(GAME_ID);
@@ -1140,29 +1147,13 @@
             }
 
             // Back-in-time Prev/Next navigation
-            let currentOffset = 0;
-            const match = window.location.pathname.match(/_d(\d+)\.html$/);
-            if (match) currentOffset = parseInt(match[1], 10);
-
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-                backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                backBtn.classList.remove('hidden');
-            } else {
-                backBtn.classList.add('hidden');
-                backBtn.removeAttribute('href');
-            }
-
-            if (currentOffset > 1) {
-                frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-            } else if (currentOffset === 1) {
-                frontBtn.href = `${GAME_ID}.html`;
-            } else {
-                frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                frontBtn.removeAttribute('href');
-            }
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset,
+                maxBackDays,
+                isBackInTime,
+            });
 
             renderClueCards();
             FootyUI.initLanguageSwitcher();
@@ -1617,6 +1608,7 @@
                 backInTimeLinks: bitLinks
             });
         }
+        });
     </script>
 </body>
 
