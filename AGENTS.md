@@ -145,7 +145,7 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
-The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
 
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
@@ -168,9 +168,9 @@ Notes:
    ```
    Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install --no-cache-dir -c requirements.txt numpy Pillow` + `ffmpeg`:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`:
    ```bash
-   cd video_engine && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+   cd video_engine && npm ci --no-audit --no-fund && npm run build
    cd .. && python3 -m unittest tests/test_remotion_composition.py
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
