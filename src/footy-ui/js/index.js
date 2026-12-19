@@ -37,7 +37,7 @@ import {
   preserveFocusOnRemoval,
 } from './accessibility.js';
 import { toast, confirmModal } from './notifications.js';
-import { FootyDropdown } from './dropdown.js';
+import { FootyDropdown, formatPlayerBadge } from './dropdown.js';
 import { FootyLives } from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -108,6 +108,7 @@ function initFootyUIRuntime(global) {
     moveFocusSafely,
     preserveFocusOnRemoval,
     FootyDropdown,
+    formatPlayerBadge,
     FootyLives,
     FootyModal,
     FootyStorage,

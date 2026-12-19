@@ -2037,6 +2037,87 @@ class TestSpanishLocalization(unittest.TestCase):
             "Expected to verify transfer_destination.html and all 7 archive pages",
         )
 
+    def test_all_nine_player_search_modes_use_localized_spanish_badges(self):
+        """Verify all 9 player-search modes use FootyUI's localized player badge formatter and render Spanish labels via FootyI18n."""
+        player_engines = [
+            os.path.join(self.root_dir, "games", "footy-top10-engine.js"),
+            os.path.join(self.root_dir, "src", "engines", "played_with.js"),
+            os.path.join(self.root_dir, "src", "engines", "teammates.js"),
+            os.path.join(self.root_dir, "src", "engines", "player_chain.js"),
+            os.path.join(self.root_dir, "src", "engines", "this_and_that.js"),
+            os.path.join(self.root_dir, "src", "engines", "anyone_but.js"),
+            os.path.join(self.root_dir, "src", "engines", "linem_up.js"),
+            os.path.join(self.root_dir, "src", "engines", "passport_fc.js"),
+        ]
+        for engine_path in player_engines:
+            with open(engine_path, "r", encoding="utf-8") as f:
+                code = f.read()
+            dd_idx = code.find("new FootyUI.FootyDropdown(")
+            self.assertGreater(dd_idx, -1, f"{engine_path} must instantiate FootyUI.FootyDropdown")
+            snippet = code[dd_idx : dd_idx + 600]
+            self.assertIn(
+                "catalogType: 'players'",
+                snippet,
+                f"{engine_path} must set catalogType: 'players' on FootyDropdown",
+            )
+            self.assertNotIn(
+                "badgeFn:",
+                snippet,
+                f"{engine_path} should rely on FootyUI's shared localized player badge formatter instead of an inline badgeFn",
+            )
+
+        # Verify runtime FootyUI.formatPlayerBadge translates mapped nationalities and positions in Spanish
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        const assert = require('assert');
+        const sandbox = {
+          window: {
+            location: { href: 'https://playmaker.best/es/games/top_scorers.html', pathname: '/es/games/top_scorers.html', hostname: 'playmaker.best', search: '' },
+            addEventListener() {},
+            removeEventListener() {},
+            matchMedia: () => ({ matches: false }),
+          },
+          document: {
+            readyState: 'loading',
+            documentElement: { lang: 'es', style: { setProperty() {} } },
+            body: { appendChild() {}, classList: { add() {}, remove() {} } },
+            scripts: [],
+            getElementById: () => null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener() {},
+            removeEventListener() {},
+          },
+          localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+          sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+          console,
+          setTimeout,
+          clearTimeout,
+        };
+        sandbox.location = sandbox.window.location;
+        sandbox.window.document = sandbox.document;
+        sandbox.window.localStorage = sandbox.localStorage;
+        sandbox.window.sessionStorage = sandbox.sessionStorage;
+        vm.createContext(sandbox);
+        vm.runInContext(fs.readFileSync('games/footy-i18n.js', 'utf8'), sandbox);
+        sandbox.FootyI18n = sandbox.window.FootyI18n;
+        sandbox.FootyI18n.setLang('es');
+        vm.runInContext(fs.readFileSync('games/footy-ui.js', 'utf8'), sandbox);
+        const fmt = sandbox.window.FootyUI.formatPlayerBadge;
+        assert.strictEqual(fmt({ Name: 'Rodri', Nationality: 'Spain', Position: 'Midfield' }), 'España · Centrocampista');
+        assert.strictEqual(fmt({ Name: 'Luis Suárez', Nationality: 'Uruguay', Position: 'Attack' }), 'Uruguay · Delantero');
+        assert.strictEqual(fmt({ Name: 'Virgil van Dijk', Nationality: 'Netherlands', Position: 'Defender' }), 'Países Bajos · Defensa');
+        assert.strictEqual(fmt({ Name: 'Manuel Neuer', Nationality: 'Germany', Position: 'Goalkeeper' }), 'Alemania · Portero');
+        assert.strictEqual(fmt({ Name: 'Rodri (all)', Nationality: 'Spain', Position: 'Midfield' }), '');
+        console.log('OK');
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Spanish badge formatter check failed: {res.stderr}")
+        self.assertIn("OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
