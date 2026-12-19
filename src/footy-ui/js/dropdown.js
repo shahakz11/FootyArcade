@@ -221,21 +221,25 @@ export function FootyDropdown(cfg) {
       typeof input.getBoundingClientRect !== 'function'
     )
       return;
+    const innerH = typeof window.innerHeight === 'number' ? window.innerHeight : 0;
     const vv = window.visualViewport || null;
     const vvTop = typeof vv?.offsetTop === 'number' ? vv.offsetTop : 0;
-    const vvHeight =
-      typeof vv?.height === 'number' && vv.height > 0
-        ? vv.height
-        : typeof window.innerHeight === 'number'
-          ? window.innerHeight
-          : 0;
+    const vvHeight = typeof vv?.height === 'number' && vv.height > 0 ? vv.height : innerH;
     if (vvHeight <= 0) return;
 
     const rect = input.getBoundingClientRect();
     const gap = 8;
     const spaceBelow = vvTop + vvHeight - rect.bottom - gap * 2;
     const spaceAbove = rect.top - vvTop - gap * 2;
-    const up = spaceBelow < 160 && spaceAbove > spaceBelow;
+    const keyboardOpen = innerH > 0 && vvHeight < innerH - 100;
+    const docEl = document.documentElement;
+    const scrollH = typeof docEl?.scrollHeight === 'number' ? docEl.scrollHeight : 0;
+    const scrollY = typeof window.scrollY === 'number' ? window.scrollY : 0;
+    const docSpaceBelow = scrollH > 0 ? scrollH - (scrollY + rect.bottom) - gap * 2 : spaceBelow;
+    const constrainedBelow = keyboardOpen
+      ? spaceBelow < 160
+      : spaceBelow < 80 && docSpaceBelow < 160;
+    const up = constrainedBelow && spaceAbove > spaceBelow;
     const st = list.style;
 
     // Expand dropdown to match the enclosing input+button row width on narrow viewports so
@@ -265,7 +269,12 @@ export function FootyDropdown(cfg) {
     st.bottom = up ? '100%' : 'auto';
     st.marginTop = up ? '0px' : `${gap}px`;
     st.marginBottom = up ? `${gap}px` : '0px';
-    st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(up ? spaceAbove : spaceBelow)))}px`;
+    const availableSpace = up
+      ? spaceAbove
+      : keyboardOpen
+        ? spaceBelow
+        : Math.max(spaceBelow, docSpaceBelow);
+    st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(availableSpace)))}px`;
   }
 
   let dlBufPrevPrev = new Int32Array(64);
