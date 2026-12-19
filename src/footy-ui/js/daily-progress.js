@@ -50,6 +50,14 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
   return links;
 }
 
+function getActiveLeagueContext() {
+  const lm = typeof window !== 'undefined' && window.FootyLeagueMode;
+  const active = lm?.active?.slug ? lm.active : null;
+  if (!active) return null;
+  const modes = Array.isArray(lm.LEAGUE_MODES?.[active.slug]) ? lm.LEAGUE_MODES[active.slug] : null;
+  return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
+}
+
 // ────────────────────────────────────────────────────────
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
@@ -167,19 +175,29 @@ export const FootyDailyProgress = (() => {
     if (!file) return '#';
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
+    const leagueSlug =
+      opts.league !== undefined
+        ? opts.league
+        : context === 'game'
+          ? getActiveLeagueContext()?.slug || ''
+          : '';
+    const suffix =
+      leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
-      return file;
+      return `${file}${suffix}`;
     }
     if (context === 'hub') {
-      return `games/${file}`;
+      return `games/${file}${suffix}`;
     }
-    return lang === 'es' ? `/es/games/${file}` : `../games/${file}`;
+    return `${lang === 'es' ? `/es/games/${file}` : `../games/${file}`}${suffix}`;
   }
 
   function resolveHubUrl(opts = {}) {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
     if (context === 'game') {
+      const leagueCtx = getActiveLeagueContext();
+      if (leagueCtx && leagueCtx.hubUrl) return leagueCtx.hubUrl;
       return lang === 'es' ? '../../es/' : '/';
     }
     return lang === 'es' ? '/es/' : '/';
@@ -196,8 +214,14 @@ export const FootyDailyProgress = (() => {
     const lang = resolveLocale(opts);
     const context = inferContext(opts);
     const excludeGameId = opts.excludeGameId || '';
+    const leagueCtx = context === 'game' ? getActiveLeagueContext() : null;
     const sourceList = Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
-    const liveGames = sourceList.filter((g) => g && g.status !== 'coming_soon');
+    const liveGames = sourceList.filter(
+      (g) =>
+        g &&
+        g.status !== 'coming_soon' &&
+        (!leagueCtx || !leagueCtx.modes || leagueCtx.modes.includes(g.id))
+    );
     const statusByGameId = opts.statusByGameId || null;
 
     const enriched = liveGames.map((game, originalIndex) => {
@@ -221,7 +245,7 @@ export const FootyDailyProgress = (() => {
       const isNew = isNewGame(game);
       const puzzleNum = getGamePuzzleNum(game);
       const title = getLocalizedGameTitle(game, lang);
-      const url = resolveGameUrl(game, { lang, context });
+      const url = resolveGameUrl(game, { lang, context, league: leagueCtx ? leagueCtx.slug : '' });
 
       return {
         id: game.id,
@@ -270,6 +294,7 @@ export const FootyDailyProgress = (() => {
       nextGame,
       games: enriched,
       locale: lang,
+      league: leagueCtx ? leagueCtx.slug : '',
     };
   }
 
@@ -294,11 +319,15 @@ export function initGameSuggestions(opts = {}) {
       : '') ||
     (typeof window !== 'undefined' ? window.GAME_ID : '') ||
     '';
-  const rawOtherGames = GAMES_REGISTRY.filter((g) => g.id !== currentGame);
+  const leagueCtx = getActiveLeagueContext();
+  const rawOtherGames = GAMES_REGISTRY.filter(
+    (g) => g.id !== currentGame && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
+  );
 
   const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
   const isSpanishPath = isSpanishLocale() || currentLang === 'es';
-  const homeUrl = isSpanishPath ? '../../es/' : '/';
+  const homeUrl = leagueCtx?.hubUrl || (isSpanishPath ? '../../es/' : '/');
+  const leagueQuery = leagueCtx ? `?league=${encodeURIComponent(leagueCtx.slug)}` : '';
   const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
   const backText = uiT('back_to_playmaker', '← Back to Playmaker');
   const newText = uiT('badge_new', 'NEW ✨');
@@ -363,7 +392,7 @@ export function initGameSuggestions(opts = {}) {
       : '';
 
     cardsHtml +=
-      `<a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
+      `<a href="${game.file}${leagueQuery}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
       `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
       `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
       `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`;

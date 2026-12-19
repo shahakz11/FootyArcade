@@ -941,17 +941,18 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Share URL',
     'Source Locale',
     'Target Locale',
+    'League ID',
   ];
   const expectedLegacy33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
-  const expectedAll39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
+  const expectedAll40Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v3_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v3_events'
+    'sheet_headers_v4_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v4_events'
   );
 
-  // 4a. Empty sheet -> creates all 39 headers in order and caches under sheet_headers_v3_events
+  // 4a. Empty sheet -> creates all 40 headers in order and caches under sheet_headers_v4_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -977,13 +978,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll39Headers,
-    'ensureEventsHeaders on empty sheet must create all 39 headers in exact order'
+    expectedAll40Headers,
+    'ensureEventsHeaders on empty sheet must create all 40 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v3_events')),
-    expectedAll39Headers,
-    'ensureEventsHeaders must cache all 39 headers under sheet_headers_v3_events'
+    JSON.parse(cacheStore.get('sheet_headers_v4_events')),
+    expectedAll40Headers,
+    'ensureEventsHeaders must cache all 40 headers under sheet_headers_v4_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1270,19 +1271,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(
       addedCols,
       expectedNew6ShareLocaleHeaders,
-      'Legacy 33-column sheet must append exactly the 6 new share/locale columns in positions 34..39'
+      'Legacy 33-column sheet must append exactly the 7 new share/locale/league columns in positions 34..40'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll39Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll40Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v3_events')),
-      expectedAll39Headers,
-      'Migrated 39 headers must be cached under sheet_headers_v3_events'
+      JSON.parse(cacheStore.get('sheet_headers_v4_events')),
+      expectedAll40Headers,
+      'Migrated 40 headers must be cached under sheet_headers_v4_events'
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v3_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v4_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v4_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -1313,9 +1314,39 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(
       addedCols,
       [...expectedNew12Headers, ...expectedNew6ShareLocaleHeaders],
-      'Stale v3 cache missing expected columns must not short-circuit migration'
+      'Stale v4 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll39Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll40Headers);
+  }
+
+  // 4e2. buildEventsRow maps league_id / leagueId to League ID column
+  {
+    const leagueRow = gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'page_view',
+        gameId: 'top_scorers',
+        puzzleNum: 1,
+        puzzleId: 'pl-24-25',
+        league_id: 'premier-league',
+      },
+      ts
+    );
+    assert.strictEqual(
+      leagueRow[headers.indexOf('League ID')],
+      'premier-league',
+      'buildEventsRow must write league_id to the League ID column'
+    );
+    const camelLeagueRow = gasContext.buildEventsRow(
+      headers,
+      { eventName: 'league_hub_game_click', gameId: 'leagues', leagueId: 'world-cup' },
+      ts
+    );
+    assert.strictEqual(
+      camelLeagueRow[headers.indexOf('League ID')],
+      'world-cup',
+      'buildEventsRow must support camelCase leagueId fallback'
+    );
   }
 
   // 4f. Disjoint header predicate guard: sheet with Target Status, Source Locale, Target Locale but without Locale, Target, URL Source still appends them
@@ -3057,6 +3088,104 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 12 Passed: Gameplay telemetry forwards game_end lives, duplicate/hint/step/target fields, extraDetails tokens, and VAR refund reason'
+    );
+  }
+
+  // ── Test 13: League Mode league_id attribution across all 14 EN/ES hubs, game routes, GA4, webhook, and delegated hub clicks ──
+  {
+    const hubCases = [
+      ['/leagues/premier-league/', 'premier-league', 'en'],
+      ['/leagues/la-liga/', 'la-liga', 'en'],
+      ['/leagues/champions-league/', 'champions-league', 'en'],
+      ['/leagues/serie-a/', 'serie-a', 'en'],
+      ['/leagues/bundesliga/', 'bundesliga', 'en'],
+      ['/leagues/ligue-1/', 'ligue-1', 'en'],
+      ['/leagues/world-cup/', 'world-cup', 'en'],
+      ['/es/ligas/premier-league/', 'premier-league', 'es'],
+      ['/es/ligas/la-liga/', 'la-liga', 'es'],
+      ['/es/ligas/champions-league/', 'champions-league', 'es'],
+      ['/es/ligas/serie-a/', 'serie-a', 'es'],
+      ['/es/ligas/bundesliga/', 'bundesliga', 'es'],
+      ['/es/ligas/ligue-1/', 'ligue-1', 'es'],
+      ['/es/ligas/mundial/', 'world-cup', 'es'],
+    ];
+    for (const [hubPath, expectedLeague, expectedLocale] of hubCases) {
+      const env = createRuntimeEnv({
+        url: `https://playmaker.best${hubPath}`,
+        consent: 'granted',
+      });
+      const meta = env.FootyUI.getActiveGameMetadata();
+      assert.strictEqual(meta.gameId, 'leagues', `Hub ${hubPath} must keep gameId='leagues'`);
+      assert.strictEqual(meta.locale, expectedLocale);
+      assert.strictEqual(
+        meta.league_id,
+        expectedLeague,
+        `Hub ${hubPath} must resolve league_id='${expectedLeague}'`
+      );
+      const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.ok(pv, `Hub ${hubPath} must emit page_view`);
+      assert.strictEqual(pv.body.league_id, expectedLeague);
+    }
+
+    // Delegated click on a league hub game link emits league_hub_game_click with useBeacon & league_id
+    {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/es/ligas/mundial/',
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.gtagCalls.length = 0;
+
+      const anchor = {
+        tagName: 'A',
+        getAttribute: (k) =>
+          k === 'href' ? '/es/games/top_transfers.html?league=world-cup' : null,
+        closest(sel) {
+          if (sel === 'a[href]') return this;
+          return null;
+        },
+      };
+      env.doc.body.dispatchEvent('click', { target: anchor });
+
+      assert.strictEqual(beaconCalls.length, 1, 'League hub game click must send via sendBeacon');
+      assert.strictEqual(beaconCalls[0].body.eventName, 'league_hub_game_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, 'leagues');
+      assert.strictEqual(beaconCalls[0].body.to_game, 'top_transfers');
+      assert.strictEqual(beaconCalls[0].body.league_id, 'world-cup');
+
+      const gtagClick = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'league_hub_game_click'
+      );
+      assert.ok(gtagClick, 'GA4 must receive league_hub_game_click');
+      assert.strictEqual(gtagClick[2].league_id, 'world-cup');
+      assert.strictEqual(gtagClick[2].to_game, 'top_transfers');
+      assert.strictEqual(gtagClick[2].transport_type, 'beacon');
+    }
+
+    // Game page with ?league= attaches league_id to webhook payload and gtagParams
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/top_scorers.html?league=premier-league',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.FootyUI.trackGuess({ guess: 'Alan Shearer', isCorrect: true });
+
+      const webhookGuess = env.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
+      assert.ok(webhookGuess, 'Webhook must receive guess event');
+      assert.strictEqual(webhookGuess.body.league_id, 'premier-league');
+      const gtagGuess = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
+      assert.ok(gtagGuess, 'GA4 must receive guess event');
+      assert.strictEqual(gtagGuess[2].league_id, 'premier-league');
+    }
+
+    console.log(
+      '  ✓ Test 13 Passed: League Mode league_id attribution across all 14 EN/ES hubs, game events, GA4, webhook, and delegated hub game clicks'
     );
   }
 
