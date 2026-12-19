@@ -15,7 +15,7 @@ import logging
 import secrets
 import subprocess
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from flask import Flask, jsonify, request, render_template_string
 
 # Add repository root to python path
@@ -113,7 +113,7 @@ def reset_sync_status():
 
 
 def _utc_now_iso():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _summarize_process_error(res, fallback="Process failed"):
