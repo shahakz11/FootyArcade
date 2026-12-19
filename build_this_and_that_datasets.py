@@ -37,6 +37,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
+from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import load_canonical_all_players
 
@@ -61,9 +62,6 @@ MIN_ANSWERS = 4
 MAX_ANSWERS = 9
 STAR_MV = 30_000_000  # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
-
-# Davidcariboo dataset path
-DC_DIR = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
 
 # ─────────────────────────────────────────────────────────────
 # Canonical Club Names (must match club_to_entities keys in .player_career_db.pkl)
@@ -468,10 +466,7 @@ def normalize_name(s):
 
 
 def _best_dc_path():
-    if os.path.exists(DC_DIR):
-        versions = sorted([v for v in os.listdir(DC_DIR) if v.isdigit()], key=int)
-        return os.path.join(DC_DIR, versions[-1]) if versions else os.path.join(DC_DIR, "679")
-    return os.path.join(DC_DIR, "679")
+    return resolve_kaggle_dataset_dir("davidcariboo/player-scores", default_version="679")
 
 
 def load_career_db():

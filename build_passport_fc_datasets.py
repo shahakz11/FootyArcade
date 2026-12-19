@@ -25,10 +25,6 @@ try:
     import pandas as pd
 except ImportError:
     pd = None
-try:
-    import kagglehub
-except ImportError:
-    kagglehub = None
 from build_player_chain_datasets import clean_club_name
 from scripts.alias_utils import (
     filter_and_canonicalize_players,
@@ -36,6 +32,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
+from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.name_normalization import (
     dedupe_canonical_names,
 )
@@ -230,19 +227,10 @@ def load_data():
         return None
 
     # 3. Load Davidcariboo dataset with dynamic path resolution
-    try:
-        dc_path = kagglehub.dataset_download("davidcariboo/player-scores")
-    except Exception:
-        dc_dir = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
-        )
-        if os.path.exists(dc_dir):
-            versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-            dc_path = (
-                os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
-            )
-        else:
-            dc_path = os.path.join(dc_dir, "679")
+    dc_path = resolve_or_download_kaggle_dataset(
+        "davidcariboo/player-scores",
+        default_version="679",
+    )
 
     df_players = pd.read_csv(os.path.join(dc_path, "players.csv"), low_memory=False)
 
@@ -315,21 +303,10 @@ def load_data():
                     club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
 
     # 4. Load Salimt dataset for comprehensive transfer & career coverage
-    try:
-        salimt_path = kagglehub.dataset_download("xfkzujqjvx97n/football-datasets")
-    except Exception:
-        salimt_dir = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
-        )
-        if os.path.exists(salimt_dir):
-            versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-            salimt_path = (
-                os.path.join(salimt_dir, versions[-1])
-                if versions
-                else os.path.join(salimt_dir, "2")
-            )
-        else:
-            salimt_path = os.path.join(salimt_dir, "2")
+    salimt_path = resolve_or_download_kaggle_dataset(
+        "xfkzujqjvx97n/football-datasets",
+        default_version="2",
+    )
 
     if os.path.exists(salimt_path):
         prof_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")

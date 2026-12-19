@@ -10,10 +10,6 @@ try:
     import pandas as pd
 except ImportError:
     pd = None
-try:
-    import kagglehub
-except ImportError:
-    kagglehub = None
 from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
@@ -27,6 +23,7 @@ from scripts.alias_utils import (
     canonicalize_club_key,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
+from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
 
@@ -576,17 +573,10 @@ def main():
     num_days = args.target_days
     preserve_days = args.preserve_days
     print("Loading davidcariboo/player-scores dataset...")
-    try:
-        path = kagglehub.dataset_download("davidcariboo/player-scores")
-    except Exception:
-        dc_dir = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
-        )
-        if os.path.exists(dc_dir):
-            versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-            path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
-        else:
-            path = os.path.join(dc_dir, "679")
+    path = resolve_or_download_kaggle_dataset(
+        "davidcariboo/player-scores",
+        default_version="679",
+    )
     print(f"davidcariboo Dataset path: {path}")
 
     # Load davidcariboo players and transfers
@@ -598,21 +588,10 @@ def main():
 
     # Load salimt/football-datasets
     print("Loading salimt/football-datasets...")
-    try:
-        salimt_path = kagglehub.dataset_download("xfkzujqjvx97n/football-datasets")
-    except Exception:
-        salimt_dir = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
-        )
-        if os.path.exists(salimt_dir):
-            versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-            salimt_path = (
-                os.path.join(salimt_dir, versions[-1])
-                if versions
-                else os.path.join(salimt_dir, "2")
-            )
-        else:
-            salimt_path = os.path.join(salimt_dir, "2")
+    salimt_path = resolve_or_download_kaggle_dataset(
+        "xfkzujqjvx97n/football-datasets",
+        default_version="2",
+    )
     print(f"salimt Dataset path: {salimt_path}")
 
     salimt_profiles_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")
