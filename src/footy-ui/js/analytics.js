@@ -302,7 +302,14 @@ export function getActiveLocale(params = {}) {
   return 'en';
 }
 
-const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+const GAME_START_TRIGGER_EVENTS = new Set([
+  'guess',
+  'hint',
+  'skip',
+  'give_up',
+  'extra_life',
+  'game_end',
+]);
 const PRE_CONSENT_QUEUE_MAX = 20;
 const preConsentQueue = [];
 
@@ -404,6 +411,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const meta = getActiveGameMetadata();
   const { urlSource, utmMedium, utmCampaign } = getAttributionContext();
   const shareChannel = params.shareChannel || params.share_channel || '';
+  const shareSurface = params.shareSurface || params.share_surface || '';
+  const shareUrl = params.shareUrl || params.share_url || '';
   const locale = getActiveLocale(params);
 
   let extraDetails = params.extraDetails || '';
@@ -447,7 +456,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     utmCampaign,
     referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
     method: params.method || '',
-    shareUrl: params.shareUrl || '',
+    shareUrl,
     timestamp: queuedTimestamp || new Date().toISOString(),
   };
 
@@ -466,8 +475,10 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     'target_locale',
     'is_auto_open',
     'duration_ms',
+    'share_surface',
   ];
   if (shareChannel) payload.shareChannel = shareChannel;
+  if (shareSurface) payload.share_surface = shareSurface;
   for (const k of EXTRA_EVENT_KEYS) {
     if (params[k] !== undefined) payload[k] = params[k];
   }
@@ -500,6 +511,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
       if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
       if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
+      if (payload.shareUrl) gtagParams.share_url = payload.shareUrl;
       for (const k of EXTRA_EVENT_KEYS) {
         if (payload[k] !== undefined) gtagParams[k] = payload[k];
       }

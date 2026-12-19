@@ -79,6 +79,9 @@
             "url": "https://playmaker.best/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -322,6 +325,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Top Transfers Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Top 10 transfer fee leaderboard with fee and year hints</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Top Transfers
@@ -677,7 +711,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Argentina", "transfers": [{"player_name": "Enzo Fernández", "from_club_name": "Benfica", "to_club_name": "Chelsea", "transfer_fee": "121000000.0", "transfer_date": "2023-01-31"}, {"player_name": "Gonzalo Higuaín", "from_club_name": "Napoli", "to_club_name": "Juventus", "transfer_fee": "90000000.0", "transfer_date": "2016-07-26"}, {"player_name": "Ángel Di María", "from_club_name": "Real Madrid", "to_club_name": "Manchester United", "transfer_fee": "75000000.0", "transfer_date": "2014-08-26"}, {"player_name": "Julián Alvarez", "from_club_name": "Manchester City", "to_club_name": "Atletico Madrid", "transfer_fee": "75000000.0", "transfer_date": "2024-08-12"}, {"player_name": "Lisandro Martínez", "from_club_name": "Ajax", "to_club_name": "Manchester United", "transfer_fee": "57370000.0", "transfer_date": "2022-07-27"}, {"player_name": "Hernán Crespo", "from_club_name": "Parma", "to_club_name": "Lazio", "transfer_fee": "56810000.0", "transfer_date": "2000-07-11"}, {"player_name": "Cristian Romero", "from_club_name": "Atalanta", "to_club_name": "Tottenham Hotspur", "transfer_fee": "53800000.0", "transfer_date": "2022-08-30"}, {"player_name": "Mauro Icardi", "from_club_name": "Inter", "to_club_name": "Paris Saint-Germain", "transfer_fee": "50000000.0", "transfer_date": "2020-07-01"}, {"player_name": "Alejandro Garnacho", "from_club_name": "Manchester United", "to_club_name": "Chelsea", "transfer_fee": "46200000.0", "transfer_date": "2025-08-30"}, {"player_name": "Franco Mastantuono", "from_club_name": "River Plate", "to_club_name": "Real Madrid", "transfer_fee": "45000000.0", "transfer_date": "2025-08-14"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Argentina", "transfers": [{"player_name": "Enzo Fernández", "from_club_name": "Benfica", "to_club_name": "Chelsea", "transfer_fee": "121000000.0", "transfer_date": "2023-01-31"}, {"player_name": "Gonzalo Higuaín", "from_club_name": "Napoli", "to_club_name": "Juventus", "transfer_fee": "90000000.0", "transfer_date": "2016-07-26"}, {"player_name": "Ángel Di María", "from_club_name": "Real Madrid", "to_club_name": "Manchester United", "transfer_fee": "75000000.0", "transfer_date": "2014-08-26"}, {"player_name": "Julián Alvarez", "from_club_name": "Manchester City", "to_club_name": "Atletico Madrid", "transfer_fee": "75000000.0", "transfer_date": "2024-08-12"}, {"player_name": "Lisandro Martínez", "from_club_name": "Ajax", "to_club_name": "Manchester United", "transfer_fee": "57370000.0", "transfer_date": "2022-07-27"}, {"player_name": "Hernán Crespo", "from_club_name": "Parma", "to_club_name": "Lazio", "transfer_fee": "56810000.0", "transfer_date": "2000-07-11"}, {"player_name": "Cristian Romero", "from_club_name": "Atalanta BC", "to_club_name": "Tottenham", "transfer_fee": "53800000.0", "transfer_date": "2022-08-30"}, {"player_name": "Mauro Icardi", "from_club_name": "Inter", "to_club_name": "Paris Saint-Germain", "transfer_fee": "50000000.0", "transfer_date": "2020-07-01"}, {"player_name": "Alejandro Garnacho", "from_club_name": "Manchester United", "to_club_name": "Chelsea", "transfer_fee": "46200000.0", "transfer_date": "2025-08-30"}, {"player_name": "Franco Mastantuono", "from_club_name": "River Plate", "to_club_name": "Real Madrid", "transfer_fee": "45000000.0", "transfer_date": "2025-08-14"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
         const PUZZLE_NUMBER    = 144;
         const PUZZLE_ID        = 144;

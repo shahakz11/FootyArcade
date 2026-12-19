@@ -79,6 +79,9 @@
             "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -322,6 +325,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Datos Clave de Top Fichajes
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Top 10 histórico de fichajes con pistas de coste y año</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Cómo jugar a Top Fichajes
@@ -672,7 +706,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "England", "transfers": [{"player_name": "Jude Bellingham", "from_club_name": "Borussia Dortmund", "to_club_name": "Real Madrid", "transfer_fee": "127000000.0", "transfer_date": "2023-07-01"}, {"player_name": "Jack Grealish", "from_club_name": "Aston Villa", "to_club_name": "Manchester City", "transfer_fee": "117500000.0", "transfer_date": "2021-08-05"}, {"player_name": "Declan Rice", "from_club_name": "West Ham United", "to_club_name": "Arsenal", "transfer_fee": "116600000.0", "transfer_date": "2023-07-15"}, {"player_name": "Harry Kane", "from_club_name": "Tottenham Hotspur", "to_club_name": "Bayern Munich", "transfer_fee": "95000000.0", "transfer_date": "2023-08-12"}, {"player_name": "Harry Maguire", "from_club_name": "Leicester City", "to_club_name": "Manchester United", "transfer_fee": "87000000.0", "transfer_date": "2019-08-05"}, {"player_name": "Jadon Sancho", "from_club_name": "Borussia Dortmund", "to_club_name": "Manchester United", "transfer_fee": "85000000.0", "transfer_date": "2021-07-23"}, {"player_name": "Anthony Gordon", "from_club_name": "Newcastle United", "to_club_name": "Barcelona", "transfer_fee": "80000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Eberechi Eze", "from_club_name": "Crystal Palace", "to_club_name": "Arsenal", "transfer_fee": "69300000.0", "transfer_date": "2025-08-23"}, {"player_name": "Mason Mount", "from_club_name": "Chelsea", "to_club_name": "Manchester United", "transfer_fee": "67700000.0", "transfer_date": "2023-07-05"}, {"player_name": "Dominic Solanke", "from_club_name": "Bournemouth", "to_club_name": "Tottenham Hotspur", "transfer_fee": "64300000.0", "transfer_date": "2024-08-10"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "England", "transfers": [{"player_name": "Jude Bellingham", "from_club_name": "Borussia Dortmund", "to_club_name": "Real Madrid", "transfer_fee": "127000000.0", "transfer_date": "2023-07-01"}, {"player_name": "Jack Grealish", "from_club_name": "Aston Villa", "to_club_name": "Manchester City", "transfer_fee": "117500000.0", "transfer_date": "2021-08-05"}, {"player_name": "Declan Rice", "from_club_name": "West Ham United", "to_club_name": "Arsenal", "transfer_fee": "116600000.0", "transfer_date": "2023-07-15"}, {"player_name": "Harry Kane", "from_club_name": "Tottenham", "to_club_name": "Bayern Munich", "transfer_fee": "95000000.0", "transfer_date": "2023-08-12"}, {"player_name": "Harry Maguire", "from_club_name": "Leicester City", "to_club_name": "Manchester United", "transfer_fee": "87000000.0", "transfer_date": "2019-08-05"}, {"player_name": "Jadon Sancho", "from_club_name": "Borussia Dortmund", "to_club_name": "Manchester United", "transfer_fee": "85000000.0", "transfer_date": "2021-07-23"}, {"player_name": "Anthony Gordon", "from_club_name": "Newcastle United", "to_club_name": "Barcelona", "transfer_fee": "80000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Eberechi Eze", "from_club_name": "Crystal Palace", "to_club_name": "Arsenal", "transfer_fee": "69300000.0", "transfer_date": "2025-08-23"}, {"player_name": "Mason Mount", "from_club_name": "Chelsea", "to_club_name": "Manchester United", "transfer_fee": "67700000.0", "transfer_date": "2023-07-05"}, {"player_name": "Dominic Solanke", "from_club_name": "Bournemouth", "to_club_name": "Tottenham", "transfer_fee": "64300000.0", "transfer_date": "2024-08-10"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
         const PUZZLE_NUMBER    = 142;
         const PUZZLE_ID        = 142;
