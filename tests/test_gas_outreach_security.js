@@ -89,6 +89,7 @@ function loadOutreachSandbox({
   const gmailQueries = [];
   const sentEmails = [];
   const appendedRows = [];
+  const dataValidations = [];
 
   function wrapSheet(sheet) {
     if (sheet._wrapped) return sheet;
@@ -128,14 +129,20 @@ function loadOutreachSandbox({
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
-      newDataValidation: () => ({
-        requireValueInList() {
-          return this;
-        },
-        build() {
-          return {};
-        },
-      }),
+      newDataValidation: () => {
+        let allowedValues = null;
+        return {
+          requireValueInList(values) {
+            allowedValues = Array.isArray(values) ? [...values] : [];
+            return this;
+          },
+          build() {
+            const rule = { allowedValues };
+            dataValidations.push(rule);
+            return rule;
+          },
+        };
+      },
     },
     UrlFetchApp: {
       fetch: (url, opts) => {
@@ -144,6 +151,7 @@ function loadOutreachSandbox({
         if (urlFetchHandler) return urlFetchHandler(url, opts);
         return {
           getResponseCode: () => 200,
+          getHeaders: () => ({}),
           getContentText: () =>
             '<html><title>Inert Target</title><body>contact@inert-target.example</body></html>',
         };
@@ -175,7 +183,16 @@ function loadOutreachSandbox({
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: 'gas_outreach/Code.js' });
 
-  return { sandbox, sheets, fetchedUrls, fetchCalls, gmailQueries, sentEmails, appendedRows };
+  return {
+    sandbox,
+    sheets,
+    fetchedUrls,
+    fetchCalls,
+    gmailQueries,
+    sentEmails,
+    appendedRows,
+    dataValidations,
+  };
 }
 
 function runTests() {
@@ -518,6 +535,519 @@ function runTests() {
     assert.strictEqual(gmailQueries.length, 2);
     console.log(
       '  ✓ Query-string tokens and doGet fail closed; authenticated doPost and direct Sheets UI functions work'
+    );
+  }
+
+  // 6. Same-site 301/308 redirects, relative path resolution, and canonical base URL reuse
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [headers]),
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+    };
+
+    const { sandbox, fetchedUrls, fetchCalls, appendedRows } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      urlFetchHandler: (url) => {
+        if (url === 'https://fotmob.com') {
+          return {
+            getResponseCode: () => 301,
+            getHeaders: () => ({ Location: 'https://www.fotmob.com/' }),
+            getContentText: () => '',
+          };
+        }
+        if (url === 'https://www.fotmob.com/') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><title>FotMob - Live Football Scores</title><body></body></html>',
+          };
+        }
+        if (url === 'https://www.fotmob.com/contact') {
+          return {
+            getResponseCode: () => 308,
+            getHeaders: () => ({ location: '/contact/' }),
+            getContentText: () => '',
+          };
+        }
+        if (url === 'https://www.fotmob.com/contact/') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><body>Email sales@fotmob.com for partnerships</body></html>',
+          };
+        }
+        return {
+          getResponseCode: () => 404,
+          getHeaders: () => ({}),
+          getContentText: () => '',
+        };
+      },
+    });
+
+    const res = sandbox.prospectAndAddDomain('fotmob.com', false);
+    assert.strictEqual(res.success, true, 'Redirecting domain fotmob.com should succeed');
+    assert.strictEqual(
+      res.company,
+      'FotMob',
+      'Company should be extracted from redirected 200 HTML'
+    );
+    assert.strictEqual(
+      res.email,
+      'sales@fotmob.com',
+      'Email should be extracted from redirected contact subpage'
+    );
+
+    // Every fetch must enforce followRedirects: false and muteHttpExceptions: true
+    assert.ok(
+      fetchCalls.length >= 4,
+      'Expected homepage redirect + canonical contact subpage fetches'
+    );
+    for (const call of fetchCalls) {
+      assert.strictEqual(
+        call.opts.followRedirects,
+        false,
+        `followRedirects must be false for ${call.url}`
+      );
+      assert.strictEqual(
+        call.opts.muteHttpExceptions,
+        true,
+        `muteHttpExceptions must be true for ${call.url}`
+      );
+    }
+
+    // Contact subpage must reuse canonical https://www.fotmob.com base URL (never https://fotmob.com/contact)
+    assert.strictEqual(
+      fetchedUrls.includes('https://fotmob.com/contact'),
+      false,
+      'Subpage fetch must reuse resolved canonical base URL instead of apex host'
+    );
+    assert.strictEqual(
+      fetchedUrls.includes('https://www.fotmob.com/contact'),
+      true,
+      'Subpage fetch must target resolved canonical host https://www.fotmob.com/contact'
+    );
+    assert.strictEqual(
+      fetchedUrls.includes('https://www.fotmob.com/contact/'),
+      true,
+      'Relative /contact/ redirect on subpage must be followed'
+    );
+
+    assert.strictEqual(appendedRows.length, 1);
+    assert.strictEqual(appendedRows[0].row[0], 'PENDING_REVIEW');
+    assert.strictEqual(appendedRows[0].row[3], 'sales@fotmob.com');
+
+    // Verify relative path resolution helper directly (path-relative, dot-segments, query)
+    assert.strictEqual(
+      sandbox.resolveRedirectUrl('https://www.fotmob.com/en/about', 'contact'),
+      'https://www.fotmob.com/en/contact'
+    );
+    assert.strictEqual(
+      sandbox.resolveRedirectUrl('https://www.fotmob.com/en/about/', '../contacto?ref=1#top'),
+      'https://www.fotmob.com/en/contacto?ref=1'
+    );
+    assert.strictEqual(
+      sandbox.resolveRedirectUrl('https://fotmob.com', '//www.fotmob.com/home'),
+      'https://www.fotmob.com/home'
+    );
+    console.log(
+      '  ✓ Same-site 301/308 redirects and relative paths resolve with followRedirects: false and reuse canonical base URL'
+    );
+  }
+
+  // 7. Blocked SSRF and cross-domain redirects are rejected before any fetch to the redirect target
+  {
+    const blockedTargets = [
+      'http://169.254.169.254/latest/meta-data',
+      'https://evil.example/steal',
+      'http://localhost/admin',
+      'https://metadata.google.internal/computeMetadata/v1/',
+      'https://sub.fotmob.com/contact',
+      '//evil.example/protocol-relative',
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+      'https://user@fotmob.com/',
+      'https://fotmob.com:8080/',
+    ];
+
+    for (const target of blockedTargets) {
+      const { sandbox, fetchedUrls } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        urlFetchHandler: () => ({
+          getResponseCode: () => 302,
+          getHeaders: () => ({ Location: target }),
+          getContentText: () => '',
+        }),
+      });
+
+      const result = sandbox.fetchWithBoundedSameSiteRedirects(
+        'https://fotmob.com',
+        'fotmob.com',
+        {}
+      );
+      assert.strictEqual(
+        result.abortedReason,
+        'blocked_redirect',
+        `Redirect target ${target} must be blocked`
+      );
+      assert.strictEqual(
+        result.response,
+        null,
+        `Blocked redirect target ${target} must not return a usable response`
+      );
+      assert.strictEqual(
+        fetchedUrls.length,
+        1,
+        `Blocked redirect target ${target} must NOT be fetched (only initial URL fetched)`
+      );
+    }
+    console.log(
+      `  ✓ All ${blockedTargets.length} SSRF/cross-domain redirect targets are rejected before fetching`
+    );
+  }
+
+  // 8. Redirect chains longer than 3 hops stop safely
+  {
+    const { sandbox, fetchedUrls, fetchCalls } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      urlFetchHandler: (url) => {
+        const nextMap = {
+          'https://fotmob.com': 'https://www.fotmob.com/hop1',
+          'https://www.fotmob.com/hop1': '/hop2',
+          'https://www.fotmob.com/hop2': '/hop3',
+          'https://www.fotmob.com/hop3': '/hop4',
+          'https://www.fotmob.com/hop4': '/hop5',
+        };
+        if (nextMap[url]) {
+          return {
+            getResponseCode: () => 301,
+            getHeaders: () => ({ Location: nextMap[url] }),
+            getContentText: () => '',
+          };
+        }
+        return {
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () => '<html><body>should-not-reach@fotmob.com</body></html>',
+        };
+      },
+    });
+
+    const result = sandbox.fetchWithBoundedSameSiteRedirects(
+      'https://fotmob.com',
+      'fotmob.com',
+      {}
+    );
+    assert.strictEqual(result.abortedReason, 'max_hops_exceeded');
+    assert.strictEqual(result.hops, 3);
+    assert.strictEqual(
+      fetchedUrls.length,
+      4,
+      'Initial request + 3 redirect hops = 4 fetches maximum'
+    );
+    assert.strictEqual(
+      fetchedUrls.includes('https://www.fotmob.com/hop4'),
+      false,
+      '4th redirect hop must never be fetched'
+    );
+    for (const call of fetchCalls) {
+      assert.strictEqual(call.opts.followRedirects, false);
+    }
+    console.log('  ✓ Redirect chains longer than 3 hops stop safely');
+  }
+
+  // 9. Cross-tab deduplication (Spanish -> English and English -> Spanish) with zero fetches & zero rows
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    // 9a: Existing in Outreach - Spanish, targeting Outreach - English (even when English tab does not exist yet)
+    {
+      const sheets = {
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [
+          headers,
+          [
+            'READY',
+            'FotMob',
+            'Scores',
+            'sales@fotmob.com',
+            'Web Form',
+            'https://www.fotmob.com/contact',
+            'Sub',
+            'Body',
+            '',
+            '',
+          ],
+        ]),
+      };
+      const { sandbox, fetchedUrls, appendedRows } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+      });
+
+      const res = sandbox.prospectAndAddDomain('fotmob.com', false);
+      assert.deepStrictEqual({ ...res }, { success: false, duplicate: true, domain: 'fotmob.com' });
+      assert.strictEqual(
+        fetchedUrls.length,
+        0,
+        'Cross-tab duplicate must trigger 0 outbound fetches'
+      );
+      assert.strictEqual(appendedRows.length, 0, 'Cross-tab duplicate must append 0 rows');
+    }
+
+    // 9b: Existing in Outreach - English, targeting Outreach - Spanish
+    {
+      const sheets = {
+        'Outreach - English': createMockSheet('Outreach - English', [
+          headers,
+          [
+            'SENT',
+            'Marca',
+            'Media',
+            'redaccion@marca.com',
+            'Web Form',
+            'https://www.marca.com',
+            'Sub',
+            'Body',
+            '',
+            '',
+          ],
+        ]),
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+      };
+      const { sandbox, fetchedUrls, appendedRows } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+      });
+
+      const res = sandbox.prospectAndAddDomain('www.marca.com', true);
+      assert.deepStrictEqual({ ...res }, { success: false, duplicate: true, domain: 'marca.com' });
+      assert.strictEqual(
+        fetchedUrls.length,
+        0,
+        'Reverse cross-tab duplicate must trigger 0 outbound fetches'
+      );
+      assert.strictEqual(appendedRows.length, 0, 'Reverse cross-tab duplicate must append 0 rows');
+    }
+    console.log(
+      '  ✓ Cross-tab deduplication blocks duplicates across Spanish and English tabs with zero fetches and zero rows'
+    );
+  }
+
+  // 10. Domain-boundary matching: foo.com does not collide with myfoo.com or lookalikes
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [
+        headers,
+        [
+          'READY',
+          'MyFoo',
+          'Media',
+          'info@myfoo.com',
+          'Web Form',
+          'https://www.myfoo.com/contact',
+          'Sub',
+          'Body',
+          '',
+          'Auto-prospectado desde myfoo.com',
+        ],
+        [
+          'READY',
+          'SubFoo',
+          'Media',
+          'info@sub.foo.com',
+          'Web Form',
+          'https://sub.foo.com/contact',
+          'Sub',
+          'Body',
+          '',
+          'Auto-prospectado desde sub.foo.com',
+        ],
+        [
+          'READY',
+          'FooAr',
+          'Media',
+          'info@foo.com.ar',
+          'Web Form',
+          'https://foo.com.ar/contacto',
+          'Sub',
+          'Body',
+          '',
+          'Auto-prospectado desde foo.com.ar',
+        ],
+        [
+          'READY',
+          'Other',
+          'Media',
+          'foo.com@other.com',
+          'Web Form',
+          'https://other.com/foo.com',
+          'Sub',
+          'Body',
+          '',
+          'Ref https://other.com/foo.com',
+        ],
+      ]),
+      'Outreach - English': createMockSheet('Outreach - English', [headers]),
+    };
+
+    const { sandbox, appendedRows } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getHeaders: () => ({}),
+        getContentText: () => '<html><title>Foo FC</title><body>contact@foo.com</body></html>',
+      }),
+    });
+
+    const res = sandbox.prospectAndAddDomain('foo.com', false);
+    assert.strictEqual(
+      res.success,
+      true,
+      'foo.com must NOT false-positive against myfoo.com, sub.foo.com, foo.com.ar, or path/local-part mentions'
+    );
+    assert.strictEqual(appendedRows.length, 1);
+
+    // Now re-submitting foo.com in Spanish tab MUST be caught as duplicate
+    const dupRes = sandbox.prospectAndAddDomain('foo.com', true);
+    assert.deepStrictEqual({ ...dupRes }, { success: false, duplicate: true, domain: 'foo.com' });
+    console.log(
+      '  ✓ Domain-boundary matching prevents substring collisions (foo.com vs myfoo.com) while catching exact domain matches'
+    );
+  }
+
+  // 11. NEEDS_FALLBACK status: assigned when no email found, in dropdown validation, skipped by batchSend, preserved by reset
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [
+        headers,
+        [
+          'SENT',
+          'Already Sent Co',
+          'Media',
+          'team@alreadysent.example',
+          'Web Form',
+          'https://alreadysent.example',
+          'Sub',
+          'Body',
+          '2026-01-01T00:00:00Z',
+          'Successfully dispatched via Gmail',
+        ],
+      ]),
+    };
+
+    const { sandbox, appendedRows, dataValidations, sentEmails } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getHeaders: () => ({}),
+        getContentText: () =>
+          '<html><title>NoEmail Media</title><body><a href="https://twitter.com/noemailmedia">Twitter</a></body></html>',
+      }),
+    });
+
+    const res = sandbox.prospectAndAddDomain('noemailmedia.example', false);
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.email, '');
+    assert.strictEqual(appendedRows.length, 1);
+
+    const addedRow = appendedRows[0].row;
+    assert.strictEqual(
+      addedRow[0],
+      'NEEDS_FALLBACK',
+      'Row without email must receive NEEDS_FALLBACK instead of FALLBACK_SENT'
+    );
+    assert.ok(
+      addedRow[9].toLowerCase().includes('fallback'),
+      'Notes column must clearly indicate manual fallback outreach is required'
+    );
+
+    // Verify NEEDS_FALLBACK is included in STATUS_OPTIONS dropdown validation
+    assert.ok(dataValidations.length >= 1, 'Expected status data validation rule to be applied');
+    const lastValidation = dataValidations[dataValidations.length - 1];
+    assert.ok(
+      lastValidation.allowedValues.includes('NEEDS_FALLBACK'),
+      'NEEDS_FALLBACK must appear in sheet status dropdown validation'
+    );
+
+    // Verify batchSendActiveTabOutreach skips NEEDS_FALLBACK rows (even if an email is later filled in)
+    const enSheet = sheets['Outreach - English'];
+    const fallbackRowIdx = enSheet.getLastRow();
+    enSheet.getRange(fallbackRowIdx, 4).setValue('manual@noemailmedia.example');
+    const sendRes = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(sendRes.sent, 0, 'batchSendActiveTabOutreach must skip NEEDS_FALLBACK rows');
+    assert.strictEqual(sentEmails.length, 0);
+
+    // Verify resetActiveTabToReady preserves NEEDS_FALLBACK (and its notes) while resetting SENT to READY
+    sandbox.resetActiveTabToReady();
+    assert.strictEqual(
+      enSheet.getRange(fallbackRowIdx, 1).getValue(),
+      'NEEDS_FALLBACK',
+      'resetActiveTabToReady must preserve NEEDS_FALLBACK status'
+    );
+    assert.ok(
+      String(enSheet.getRange(fallbackRowIdx, 10).getValue()).length > 0,
+      'resetActiveTabToReady must preserve NEEDS_FALLBACK notes'
+    );
+    assert.strictEqual(
+      enSheet.getRange(2, 1).getValue(),
+      'READY',
+      'resetActiveTabToReady must still reset SENT rows to READY'
+    );
+    console.log(
+      '  ✓ NEEDS_FALLBACK assigned on empty email, validated in dropdown, skipped by batchSend, and preserved by reset'
     );
   }
 
