@@ -167,6 +167,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             for g in self.live_games:
                 gid = g["id"]
                 p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
+                p1, _ = pfn(1, g.get("launchDate", ""), game_id=gid)
+                if p1 is None:
+                    continue
                 self.assertIn(
                     f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
                 )
@@ -250,6 +253,13 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
                 p1, _ = pfn(1, g.get("launchDate", ""), game_id=gid)
                 mode_cards = [a.lower() for a in articles if f'href="{prefix}{gid}.html"' in a]
+                if p1 is None:
+                    self.assertEqual(
+                        len(mode_cards),
+                        0,
+                        f"Expected 0 cards for launch-day game {gid} without a yesterday puzzle in {rel_path}",
+                    )
+                    continue
                 self.assertEqual(len(mode_cards), 1, f"Expected 1 card for {gid} in {rel_path}")
                 card_lower = mode_cards[0]
                 if p1 is not None:
