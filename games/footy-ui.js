@@ -7254,6 +7254,12 @@
     const livesTag = ` · ❤️ ${lives} ${isEs ? 'vidas' : 'left'}`;
     const statusFor = (winText, partialText, lossText) =>
       `${won ? winText : isPartial ? partialText : lossText}${livesTag}`;
+    const scoredStatus = (winText, partialTitle, unit) =>
+      statusFor(
+        winText,
+        `🎖️ ${partialTitle} · ${score}/${maxScore} ${unit}`,
+        `🎯 ${score}/${maxScore} ${unit}`
+      );
 
     let titleLine;
     let subLine = '';
@@ -7275,15 +7281,15 @@
               : 'Record Transfers');
         subLine = isEs ? `🏛️ ${target}: Fichajes Récord` : `🏛️ ${target}: Record Transfers`;
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               `🏆 ¡TODOS LOS ${maxScore} FICHAJES ENCONTRADOS!`,
-              `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} fichajes encontrados`,
-              `🎯 ${score}/${maxScore} fichajes encontrados`
+              '¡TABLERO COMPLETADO!',
+              'fichajes encontrados'
             )
-          : statusFor(
+          : scoredStatus(
               `🏆 ALL ${maxScore} TRANSFERS FOUND!`,
-              `🎖️ BOARD CLEARED! · ${score}/${maxScore} transfers found`,
-              `🎯 ${score}/${maxScore} transfers found`
+              'BOARD CLEARED!',
+              'transfers found'
             );
         break;
       }
@@ -7293,15 +7299,15 @@
           ? `🧭 Trayectoria del Jugador (${maxScore} Fichajes)`
           : `🧭 Mystery Player Career Path (${maxScore} Transfers)`;
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               '🌟 ¡TRAYECTORIA COMPLETADA!',
-              `🎖️ ¡TRAYECTORIA SUPERADA! · ${score}/${maxScore} clubes adivinados`,
-              `🎯 ${score}/${maxScore} clubes adivinados`
+              '¡TRAYECTORIA SUPERADA!',
+              'clubes adivinados'
             )
-          : statusFor(
+          : scoredStatus(
               '🌟 CAREER PATH COMPLETED!',
-              `🎖️ CAREER SURVIVED! · ${score}/${maxScore} clubs guessed backwards`,
-              `🎯 ${score}/${maxScore} clubs guessed backwards`
+              'CAREER SURVIVED!',
+              'clubs guessed backwards'
             );
         break;
       }
@@ -7327,16 +7333,8 @@
             ? '⭐️ ¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!'
             : '⭐️ INSTANT WIN! · 🎯 1-step direct teammate connection!'
           : isEs
-            ? statusFor(
-                '✅ ¡CADENA PERFECTA!',
-                `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} pasos resueltos`,
-                `🎯 ${score}/${maxScore} pasos resueltos`
-              )
-            : statusFor(
-                '✅ PERFECT CHAIN!',
-                `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} steps solved`,
-                `🎯 ${score}/${maxScore} steps solved`
-              );
+            ? scoredStatus('✅ ¡CADENA PERFECTA!', '¡CADENA SUPERADA!', 'pasos resueltos')
+            : scoredStatus('✅ PERFECT CHAIN!', 'CHAIN SURVIVED!', 'steps solved');
         break;
       }
       case 'top_scorers': {
@@ -7350,15 +7348,15 @@
               : 'Golden Boot');
         subLine = isEs ? `🏆 ${target} Bota de Oro` : `🏆 ${target} Golden Boot`;
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               `👑 ¡TODOS LOS ${maxScore} GOLEADORES ENCONTRADOS!`,
-              `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} goleadores adivinados`,
-              `🎯 ${score}/${maxScore} goleadores adivinados`
+              '¡TABLERO COMPLETADO!',
+              'goleadores adivinados'
             )
-          : statusFor(
+          : scoredStatus(
               `👑 ALL ${maxScore} TOP SCORERS FOUND!`,
-              `🎖️ BOARD CLEARED! · ${score}/${maxScore} top scorers guessed`,
-              `🎯 ${score}/${maxScore} top scorers guessed`
+              'BOARD CLEARED!',
+              'top scorers guessed'
             );
         break;
       }
@@ -7373,16 +7371,8 @@
               : 'Club Passport');
         subLine = isEs ? `✈️ Pasaporte de Club: ${club}` : `✈️ Club Passport: ${club}`;
         statusLine = isEs
-          ? statusFor(
-              '🌟 ¡PASAPORTE COMPLETADO!',
-              `🎖️ ¡PASAPORTE SUPERADO! · ${score}/${maxScore} sellos obtenidos`,
-              `🎯 ${score}/${maxScore} sellos obtenidos`
-            )
-          : statusFor(
-              '🌟 PASSPORT COMPLETED!',
-              `🎖️ LADDER SURVIVED! · ${score}/${maxScore} stamps collected`,
-              `🎯 ${score}/${maxScore} stamps collected`
-            );
+          ? scoredStatus('🌟 ¡PASAPORTE COMPLETADO!', '¡PASAPORTE SUPERADO!', 'sellos obtenidos')
+          : scoredStatus('🌟 PASSPORT COMPLETED!', 'LADDER SURVIVED!', 'stamps collected');
         break;
       }
       case 'played_with': {
@@ -7411,15 +7401,15 @@
               : '🔀 Footballer Intersection'
             : `🔀 ${rawTarget}`;
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               `🏆 ¡TODOS LOS ${maxScore} JUGADORES ENCONTRADOS!`,
-              `🎖️ ¡INTERSECCIÓN SUPERADA! · ${score}/${maxScore} jugadores encontrados`,
-              `🎯 ${score}/${maxScore} jugadores encontrados`
+              '¡INTERSECCIÓN SUPERADA!',
+              'jugadores encontrados'
             )
-          : statusFor(
+          : scoredStatus(
               `🏆 ALL ${maxScore} PLAYERS FOUND!`,
-              `🎖️ INTERSECTION SURVIVED! · ${score}/${maxScore} players found`,
-              `🎯 ${score}/${maxScore} players found`
+              'INTERSECTION SURVIVED!',
+              'players found'
             );
         break;
       }
@@ -7436,16 +7426,12 @@
             ? '🚫 Trivia Inversa'
             : '🚫 Inverse Football Trivia';
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               `🏆 ¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`,
-              `🎖️ ¡TABLAS SUPERADAS! · ${score}/${maxScore} resueltas`,
-              `🎯 ${score}/${maxScore} resueltas`
+              '¡TABLAS SUPERADAS!',
+              'resueltas'
             )
-          : statusFor(
-              `🏆 ALL ${maxScore} SLOTS CONQUERED!`,
-              `🎖️ TABLES SURVIVED! · ${score}/${maxScore} solved`,
-              `🎯 ${score}/${maxScore} solved`
-            );
+          : scoredStatus(`🏆 ALL ${maxScore} SLOTS CONQUERED!`, 'TABLES SURVIVED!', 'solved');
         break;
       }
       case 'linem_up': {
@@ -7459,15 +7445,15 @@
               : 'Historic Lineup');
         subLine = `🏆 ${clash}`;
         statusLine = isEs
-          ? statusFor(
+          ? scoredStatus(
               `🏆 ¡TODOS LOS ${maxScore} TITULARES ENCONTRADOS!`,
-              `🎖️ ¡ALINEACIÓN SUPERADA! · ${score}/${maxScore} titulares acertados`,
-              `🎯 ${score}/${maxScore} titulares acertados`
+              '¡ALINEACIÓN SUPERADA!',
+              'titulares acertados'
             )
-          : statusFor(
+          : scoredStatus(
               `🏆 ALL ${maxScore} STARTERS FOUND!`,
-              `🎖️ LINEUP SURVIVED! · ${score}/${maxScore} starters solved`,
-              `🎯 ${score}/${maxScore} starters solved`
+              'LINEUP SURVIVED!',
+              'starters solved'
             );
         break;
       }
@@ -7568,13 +7554,11 @@
       const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
       const lines = fullText.split('\n');
       const title = lines[0] || 'Playmaker';
-      const lastLine = lines[lines.length - 1].trim();
-      const normalizedLastLine = lastLine.replace(/^🔗\s*/, '');
-      const strippedBody =
-        lines.length > 1 && normalizedLastLine === shareUrl
-          ? lines.slice(0, -1).join('\n').trim()
-          : '';
-      const shareBody = strippedBody || fullText;
+      const shareBody =
+        (lines.length > 1 &&
+          lines[lines.length - 1].trim().replace(/^🔗\s*/, '') === shareUrl &&
+          lines.slice(0, -1).join('\n').trim()) ||
+        fullText;
 
       try {
         Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
