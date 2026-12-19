@@ -84,3 +84,59 @@ jobs:
 
       - name: Run TypeScript typecheck
         run: npm --prefix video_engine run typecheck
+
+  repo-hygiene:
+    name: Repo Hygiene (actionlint + pre-commit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+          cache: 'pip'
+          cache-dependency-path: '.github/workflows/lint.yml'
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: ${{ runner.os }}-pre-commit-${{ hashFiles('.python-version', '.pre-commit-config.yaml') }}
+
+      - name: Install pinned actionlint
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+        run: |
+          set -euo pipefail
+          ARCHIVE="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${ARCHIVE}"
+          curl -fsSL "$URL" -o "/tmp/${ARCHIVE}"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "/tmp/${ARCHIVE}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          tar -xzf "/tmp/${ARCHIVE}" -C "$RUNNER_TEMP/actionlint" actionlint
+          chmod +x "$RUNNER_TEMP/actionlint/actionlint"
+          rm -f "/tmp/${ARCHIVE}"
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
+
+      - name: Run actionlint
+        run: actionlint .github/workflows/*.yml
+
+      - name: Install pinned pre-commit
+        run: python -m pip install --disable-pip-version-check pre-commit==4.7.0
+
+      - name: Run structural pre-commit hooks
+        run: |
+          set -euo pipefail
+          for hook in \
+            check-yaml \
+            check-json \
+            check-ast \
+            check-merge-conflict \
+            trailing-whitespace \
+            end-of-file-fixer; do
+            pre-commit run "$hook" --all-files
+          done

@@ -19,6 +19,7 @@ DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -49,6 +50,7 @@ EXPECTED_LINT_JOBS = (
     "python",
     "javascript",
     "typescript",
+    "repo-hygiene",
 )
 
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
@@ -664,6 +666,41 @@ jobs:
         self.assertIn("  workflow_dispatch:", lint_text)
         self.assertIn("cache: 'pip'", lint_text)
         self.assertIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+
+        hygiene_start = lint_text.index("  repo-hygiene:")
+        hygiene_block = lint_text[hygiene_start:]
+        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertIn("sha256sum -c -", hygiene_block)
+        self.assertIn("uses: actions/cache@", hygiene_block)
+        self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
+        self.assertIn(
+            "hashFiles('.python-version', '.pre-commit-config.yaml')",
+            hygiene_block,
+        )
+        self.assertRegex(hygiene_block, r"pre-commit==\d+\.\d+\.\d+")
+        self.assertIn("--all-files", hygiene_block)
+        for hook_id in (
+            "check-yaml",
+            "check-json",
+            "check-ast",
+            "check-merge-conflict",
+            "trailing-whitespace",
+            "end-of-file-fixer",
+        ):
+            self.assertIn(
+                hook_id,
+                hygiene_block,
+                f"repo-hygiene job must run structural pre-commit hook {hook_id!r}",
+            )
+        self.assertNotIn("continue-on-error: true", hygiene_block)
+
+        pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
+        self.assertIn("actionlint", pre_commit_text)
+        self.assertNotIn(
+            "deploy|daily_shorts_reels|auto_reply_comments",
+            pre_commit_text,
+            ".pre-commit-config.yaml must not exclude workflow files from end-of-file-fixer",
+        )
 
     def test_ci_workflow_python_jobs_use_python_version_file(self):
         ci_lines = CI_WORKFLOW_PATH.read_text(encoding="utf-8").splitlines()
