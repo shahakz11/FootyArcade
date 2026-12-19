@@ -42,6 +42,9 @@ class TestStageHostingDist(unittest.TestCase):
             # Confirm all core root files exist
             for fname in ALLOWED_ROOT_FILES:
                 self.assertTrue((dist_dir / fname).is_file(), f"Missing {fname} in dist/")
+            self.assertTrue(
+                (dist_dir / "llms-full.txt").is_file(), "Missing llms-full.txt in dist/"
+            )
 
             # Confirm all public directories exist
             for dname in ALLOWED_PUBLIC_DIRS:

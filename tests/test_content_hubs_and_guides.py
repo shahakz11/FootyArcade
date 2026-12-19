@@ -84,7 +84,43 @@ GUIDE_PAIRS = [
         "/guides/transfer-trivia-fact-check/",
         "/es/guias/verificacion-datos-fichajes/",
     ),
+    (
+        "guides/more-or-less-strategy/index.html",
+        "es/guias/estrategia-mas-o-menos/index.html",
+        "/guides/more-or-less-strategy/",
+        "/es/guias/estrategia-mas-o-menos/",
+    ),
+    (
+        "guides/transfer-destination-strategy/index.html",
+        "es/guias/estrategia-destino-de-fichaje/index.html",
+        "/guides/transfer-destination-strategy/",
+        "/es/guias/estrategia-destino-de-fichaje/",
+    ),
+    (
+        "guides/linem-up-strategy/index.html",
+        "es/guias/estrategia-once-inicial/index.html",
+        "/guides/linem-up-strategy/",
+        "/es/guias/estrategia-once-inicial/",
+    ),
+    (
+        "guides/top-transfers-strategy/index.html",
+        "es/guias/estrategia-top-fichajes/index.html",
+        "/guides/top-transfers-strategy/",
+        "/es/guias/estrategia-top-fichajes/",
+    ),
+    (
+        "guides/daily-football-trivia-alternatives/index.html",
+        "es/guias/alternativas-trivia-futbol-diaria/index.html",
+        "/guides/daily-football-trivia-alternatives/",
+        "/es/guias/alternativas-trivia-futbol-diaria/",
+    ),
 ]
+
+MULTI_MODE_GUIDE_PATHS = {
+    "/guides/football-wordle-games/",
+    "/guides/how-to-play/",
+    "/guides/transfer-trivia-fact-check/",
+}
 
 
 def extract_json_ld_blocks(html: str):
@@ -324,14 +360,15 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}"', html)
                 self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{en_url}"', html)
 
-                # Every active game file is linked from the guide
-                for g in active_games:
-                    link = g["link"] if lang == "en" else g["link_es"]
-                    self.assertIn(
-                        f"/{link}",
-                        html,
-                        f"{rel_path} missing link to active game /{link}",
-                    )
+                # Every active game file is linked from multi-mode hub guides
+                if en_path in MULTI_MODE_GUIDE_PATHS:
+                    for g in active_games:
+                        link = g["link"] if lang == "en" else g["link_es"]
+                        self.assertIn(
+                            f"/{link}",
+                            html,
+                            f"{rel_path} missing link to active game /{link}",
+                        )
 
                 # JSON-LD schemas
                 blocks = extract_json_ld_blocks(html)
@@ -395,6 +432,12 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/guides/how-to-play/', '/es/guias/como-jugar/'],
           ['/guides/transfer-trivia-fact-check/', '/es/guias/verificacion-datos-fichajes/'],
           ['/guides/transfer-trivia-fact-check/index.html', '/es/guias/verificacion-datos-fichajes/'],
+          ['/guides/more-or-less-strategy/', '/es/guias/estrategia-mas-o-menos/'],
+          ['/guides/more-or-less-strategy/index.html', '/es/guias/estrategia-mas-o-menos/'],
+          ['/guides/transfer-destination-strategy/', '/es/guias/estrategia-destino-de-fichaje/'],
+          ['/guides/linem-up-strategy/', '/es/guias/estrategia-once-inicial/'],
+          ['/guides/top-transfers-strategy/', '/es/guias/estrategia-top-fichajes/'],
+          ['/guides/daily-football-trivia-alternatives/', '/es/guias/alternativas-trivia-futbol-diaria/'],
           ['/trivia/', '/es/trivia/'],
           ['/trivia/index.html', '/es/trivia/'],
           ['/answers/', '/es/respuestas/'],
@@ -431,7 +474,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 62, f"Expected 62 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 72, f"Expected 72 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -458,6 +501,16 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/guias/como-jugar/",
             f"{SITE_ORIGIN}/guides/transfer-trivia-fact-check/",
             f"{SITE_ORIGIN}/es/guias/verificacion-datos-fichajes/",
+            f"{SITE_ORIGIN}/guides/more-or-less-strategy/",
+            f"{SITE_ORIGIN}/es/guias/estrategia-mas-o-menos/",
+            f"{SITE_ORIGIN}/guides/transfer-destination-strategy/",
+            f"{SITE_ORIGIN}/es/guias/estrategia-destino-de-fichaje/",
+            f"{SITE_ORIGIN}/guides/linem-up-strategy/",
+            f"{SITE_ORIGIN}/es/guias/estrategia-once-inicial/",
+            f"{SITE_ORIGIN}/guides/top-transfers-strategy/",
+            f"{SITE_ORIGIN}/es/guias/estrategia-top-fichajes/",
+            f"{SITE_ORIGIN}/guides/daily-football-trivia-alternatives/",
+            f"{SITE_ORIGIN}/es/guias/alternativas-trivia-futbol-diaria/",
             f"{SITE_ORIGIN}/trivia/",
             f"{SITE_ORIGIN}/es/trivia/",
             f"{SITE_ORIGIN}/answers/",
@@ -484,6 +537,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             "Allow: /es/trivia/",
             "Allow: /answers/",
             "Allow: /es/respuestas/",
+            "Allow: /llms-full.txt",
         ):
             self.assertIn(path, robots)
 
@@ -520,7 +574,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         all_pairs = [(en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS] + [
             (en_rel, es_rel) for en_rel, es_rel, *_ in GUIDE_PAIRS
         ]
-        self.assertEqual(len(all_pairs), 10)
+        self.assertEqual(len(all_pairs), 15)
 
         for en_rel, es_rel in all_pairs:
             en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
@@ -909,7 +963,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         live_count = len(live_games)
         stale_count = live_count - 1
 
-        # 1. Localized guide index pages exist, have valid hreflang/JSON-LD, and link to all 3 guides
+        # 1. Localized guide index pages exist, have valid hreflang/JSON-LD, and link to all 8 guides
         index_specs = (
             (
                 "en",
@@ -919,6 +973,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     "/guides/football-wordle-games/",
                     "/guides/how-to-play/",
                     "/guides/transfer-trivia-fact-check/",
+                    "/guides/more-or-less-strategy/",
+                    "/guides/transfer-destination-strategy/",
+                    "/guides/linem-up-strategy/",
+                    "/guides/top-transfers-strategy/",
+                    "/guides/daily-football-trivia-alternatives/",
                 ),
                 ("/about.html", "/privacy.html", "/terms.html"),
             ),
@@ -930,6 +989,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     "/es/guias/juegos-wordle-futbol/",
                     "/es/guias/como-jugar/",
                     "/es/guias/verificacion-datos-fichajes/",
+                    "/es/guias/estrategia-mas-o-menos/",
+                    "/es/guias/estrategia-destino-de-fichaje/",
+                    "/es/guias/estrategia-once-inicial/",
+                    "/es/guias/estrategia-top-fichajes/",
+                    "/es/guias/alternativas-trivia-futbol-diaria/",
                 ),
                 ("/es/about.html", "/es/privacy.html", "/es/terms.html"),
             ),
@@ -1069,6 +1133,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             if lang == "es":
                 self.assertNotIn("Lin'em Up", html)
                 self.assertIn("Once Inicial", html)
+                for latam_term in (
+                    "traspasos",
+                    "arquero",
+                    "Copa América",
+                    "Copa Libertadores",
+                    "Liga MX",
+                ):
+                    self.assertIn(
+                        latam_term,
+                        html,
+                        f"{rel_path} missing LatAm Spanish fact-check marker '{latam_term}'",
+                    )
             blocks = extract_json_ld_blocks(html)
             faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
             schema_questions = [q["name"] for q in faq_block["mainEntity"]]
@@ -1077,6 +1153,88 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}"
             )
             self.assertGreaterEqual(len(schema_questions), 6)
+
+    def test_new_mode_strategy_and_alternatives_guides_word_count_purity_and_game_cross_links(self):
+        new_guide_specs = (
+            (
+                "guides/more-or-less-strategy/index.html",
+                "es/guias/estrategia-mas-o-menos/index.html",
+                "/games/more_or_less.html",
+                "/es/games/more_or_less.html",
+            ),
+            (
+                "guides/transfer-destination-strategy/index.html",
+                "es/guias/estrategia-destino-de-fichaje/index.html",
+                "/games/transfer_destination.html",
+                "/es/games/transfer_destination.html",
+            ),
+            (
+                "guides/linem-up-strategy/index.html",
+                "es/guias/estrategia-once-inicial/index.html",
+                "/games/linem_up.html",
+                "/es/games/linem_up.html",
+            ),
+            (
+                "guides/top-transfers-strategy/index.html",
+                "es/guias/estrategia-top-fichajes/index.html",
+                "/games/top_transfers.html",
+                "/es/games/top_transfers.html",
+            ),
+            (
+                "guides/daily-football-trivia-alternatives/index.html",
+                "es/guias/alternativas-trivia-futbol-diaria/index.html",
+                "/games/more_or_less.html",
+                "/es/games/more_or_less.html",
+            ),
+        )
+        for en_rel, es_rel, en_cta, es_cta in new_guide_specs:
+            for lang, rel_path, expected_cta in (
+                ("en", en_rel, en_cta),
+                ("es", es_rel, es_cta),
+            ):
+                html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                main_match = re.search(r"<main[^>]*>(.*?)</main>", html, flags=re.S)
+                self.assertIsNotNone(main_match, f"{rel_path} missing <main>")
+                main_text = re.sub(r"<[^>]+>", " ", main_match.group(1))
+                words = len(re.findall(r"\b\w+\b", main_text))
+                self.assertGreaterEqual(
+                    words, 1000, f"{rel_path} has only {words} words in <main> (< 1000)"
+                )
+                self.assertIn(
+                    f'href="{expected_cta}"',
+                    html,
+                    f"{rel_path} missing primary instant-play CTA {expected_cta}",
+                )
+                self.assertIn(
+                    'class="overflow-x-auto fa-scroll-region" tabindex="0" role="region"',
+                    html,
+                    f"{rel_path} missing accessible .fa-scroll-region table wrapper",
+                )
+                if lang == "es":
+                    self.assertNotIn(
+                        "Lin'em Up",
+                        html,
+                        f"{rel_path} must use Once Inicial instead of Lin'em Up",
+                    )
+
+        # Verify below-the-fold contextual cross-links from matching EN/ES game pages
+        game_to_guide = (
+            ("games/more_or_less.html", "/guides/more-or-less-strategy/"),
+            ("es/games/more_or_less.html", "/es/guias/estrategia-mas-o-menos/"),
+            ("games/transfer_destination.html", "/guides/transfer-destination-strategy/"),
+            ("es/games/transfer_destination.html", "/es/guias/estrategia-destino-de-fichaje/"),
+            ("games/linem_up.html", "/guides/linem-up-strategy/"),
+            ("es/games/linem_up.html", "/es/guias/estrategia-once-inicial/"),
+            ("games/top_transfers.html", "/guides/top-transfers-strategy/"),
+            ("es/games/top_transfers.html", "/es/guias/estrategia-top-fichajes/"),
+        )
+        for game_rel, guide_href in game_to_guide:
+            game_html = (REPO_ROOT / game_rel).read_text(encoding="utf-8")
+            self.assertIn(
+                f'href="{guide_href}"',
+                game_html,
+                f"{game_rel} missing below-the-fold cross-link to {guide_href}",
+            )
 
 
 if __name__ == "__main__":

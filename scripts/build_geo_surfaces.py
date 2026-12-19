@@ -288,8 +288,14 @@ def render_llms_txt(games):
         f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
         f"- **How to Play All {len(live_games)} Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
         f"- **Transfer Trivia Fact-Check Guide (EN / ES):** {SITE_URL}/guides/transfer-trivia-fact-check/ | {SITE_URL}/es/guias/verificacion-datos-fichajes/",
+        f"- **More or Less Strategy Guide (EN / ES):** {SITE_URL}/guides/more-or-less-strategy/ | {SITE_URL}/es/guias/estrategia-mas-o-menos/",
+        f"- **Transfer Destination Strategy Guide (EN / ES):** {SITE_URL}/guides/transfer-destination-strategy/ | {SITE_URL}/es/guias/estrategia-destino-de-fichaje/",
+        f"- **Lin'em Up / Once Inicial Strategy Guide (EN / ES):** {SITE_URL}/guides/linem-up-strategy/ | {SITE_URL}/es/guias/estrategia-once-inicial/",
+        f"- **Top Transfers / Top Fichajes Strategy Guide (EN / ES):** {SITE_URL}/guides/top-transfers-strategy/ | {SITE_URL}/es/guias/estrategia-top-fichajes/",
+        f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
+        f"- **Full Machine-Readable Digest (llms-full.txt):** {SITE_URL}/llms-full.txt",
         "",
         "## Daily Game Modes (English)",
         "",
@@ -362,6 +368,351 @@ def render_llms_txt(games):
 def write_llms_txt(games, root_dir):
     out_path = os.path.join(root_dir, "llms.txt")
     content = render_llms_txt(games)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return out_path
+
+
+MODE_STRATEGY_GUIDE_LINKS = {
+    "more_or_less": {
+        "en": {
+            "href": "/guides/more-or-less-strategy/",
+            "heading": "More or Less Strategy Guide",
+            "summary": (
+                "Master all 8 Transfermarkt count metrics, sliding-chain anchors, and "
+                "high-percentage decision rules before risking your 5 lives."
+            ),
+            "cta": "Read Full More or Less Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-mas-o-menos/",
+            "heading": "Guía de Estrategia de Más o Menos",
+            "summary": (
+                "Domina las 8 métricas verificadas de Transfermarkt, la mecánica de cadena "
+                "deslizante y las comparaciones clave antes de arriesgar tus 5 vidas."
+            ),
+            "cta": "Leer Guía Completa de Más o Menos",
+        },
+    },
+    "transfer_destination": {
+        "en": {
+            "href": "/guides/transfer-destination-strategy/",
+            "heading": "Transfer Destination Strategy Guide",
+            "summary": (
+                "Learn reverse-chronological career tracing, how to read Euro fee and year "
+                "clues, and how stepping-stone clubs unlock 5-life sweeps."
+            ),
+            "cta": "Read Full Transfer Destination Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-destino-de-fichaje/",
+            "heading": "Guía de Estrategia de Destino de Fichaje",
+            "summary": (
+                "Domina el recorrido en orden cronológico inverso, la lectura de años e "
+                "importes en euros (€) y los clubes puente para completar la trayectoria."
+            ),
+            "cta": "Leer Guía Completa de Destino de Fichaje",
+        },
+    },
+    "linem_up": {
+        "en": {
+            "href": "/guides/linem-up-strategy/",
+            "heading": "Lin'em Up Strategy Guide",
+            "summary": (
+                "Crack iconic starting XIs using formation geometry, shirt numbers, "
+                "nationality clues, and UEFA/FIFA match-sheet verification rules."
+            ),
+            "cta": "Read Full Lin'em Up Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-once-inicial/",
+            "heading": "Guía de Estrategia de Once Inicial",
+            "summary": (
+                "Resuelve alineaciones históricas combinando formación táctica, dorsales, "
+                "nacionalidades y actas oficiales de UEFA, FIFA y ligas domésticas."
+            ),
+            "cta": "Leer Guía Completa de Once Inicial",
+        },
+    },
+    "top_transfers": {
+        "en": {
+            "href": "/guides/top-transfers-strategy/",
+            "heading": "Top Transfers Strategy Guide",
+            "summary": (
+                "Master club and 50-nation record boards, Euro (€) fee benchmarks, "
+                "loan-exclusion rules, and VAR appeals across verified Transfermarkt records."
+            ),
+            "cta": "Read Full Top Transfers Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-top-fichajes/",
+            "heading": "Guía de Estrategia de Top Fichajes",
+            "summary": (
+                "Domina rankings de clubes y 50 nacionalidades FIFA, importes en euros (€), "
+                "exclusión de cesiones y apelaciones VAR con datos de Transfermarkt."
+            ),
+            "cta": "Leer Guía Completa de Top Fichajes",
+        },
+    },
+}
+
+
+LLMS_FULL_LEAGUE_HUBS = [
+    (
+        "Premier League",
+        "/leagues/premier-league/",
+        "/es/ligas/premier-league/",
+        "Verified 2012/13–2024/25 Golden Boot tables, record English club signings in Euros, and Premier League historic starting XIs.",
+    ),
+    (
+        "La Liga / LaLiga",
+        "/leagues/la-liga/",
+        "/es/ligas/la-liga/",
+        "Verified Pichichi top-scorer boards, Real Madrid/Barcelona/Atlético record fees, and LaLiga classic lineups.",
+    ),
+    (
+        "UEFA Champions League",
+        "/leagues/champions-league/",
+        "/es/ligas/champions-league/",
+        "Champions League single-season top scorers, knockout finalists in Lin'em Up / Once Inicial (133 matches), and marquee European transfers.",
+    ),
+    (
+        "Serie A",
+        "/leagues/serie-a/",
+        "/es/ligas/serie-a/",
+        "Capocannoniere leaderboards, Juventus/Inter/Milan/Napoli record permanent signings, and Serie A classic starting XIs.",
+    ),
+    (
+        "Bundesliga",
+        "/leagues/bundesliga/",
+        "/es/ligas/bundesliga/",
+        "Bundesliga top scorers, Bayern Munich and Borussia Dortmund record transfer tables, and German club classic lineups.",
+    ),
+    (
+        "Ligue 1",
+        "/leagues/ligue-1/",
+        "/es/ligas/ligue-1/",
+        "Ligue 1 scoring charts, PSG/Monaco/Lyon permanent transfer benchmarks (including Neymar €222.0M and Mbappé €180.0M), and French classic XIs.",
+    ),
+    (
+        "World Cup / Mundial",
+        "/leagues/world-cup/",
+        "/es/ligas/mundial/",
+        "International hub spanning all 8 World Cup champion nations, 50 FIFA nationality transfer leaderboards, CONMEBOL/Copa América/CONCACAF stars, and Passport FC.",
+    ),
+]
+
+
+LLMS_FULL_GUIDES = [
+    (
+        "Guides Index / Índice de Guías",
+        "/guides/",
+        "/es/guias/",
+        "Directory of all 8 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
+    ),
+    (
+        "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
+        "/guides/football-wordle-games/",
+        "/es/guias/juegos-wordle-futbol/",
+        "Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.",
+    ),
+    (
+        "How to Play All 12 Modes / Cómo Jugar los 12 Modos",
+        "/guides/how-to-play/",
+        "/es/guias/como-jugar/",
+        "Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.",
+    ),
+    (
+        "Transfer Trivia Fact-Check / Verificación de Datos de Fichajes",
+        "/guides/transfer-trivia-fact-check/",
+        "/es/guias/verificacion-datos-fichajes/",
+        "Transfermarkt-grounded myth-buster covering Euro (€) vs. GBP (£) fees, loan exclusions, Passport FC primary FIFA nationalities, goalkeeper (arquero) records, and Copa América, Copa Libertadores, and Liga MX transfer benchmarks.",
+    ),
+    (
+        "More or Less Strategy Guide / Estrategia de Más o Menos",
+        "/guides/more-or-less-strategy/",
+        "/es/guias/estrategia-mas-o-menos/",
+        "Deep tactical playbook for Playmaker's 10-round sliding stat chain: all 8 comparable integer metrics, non-tie guarantee, anchor carryover, and verified Transfermarkt career benchmarks.",
+    ),
+    (
+        "Transfer Destination Strategy Guide / Estrategia de Destino de Fichaje",
+        "/guides/transfer-destination-strategy/",
+        "/es/guias/estrategia-destino-de-fichaje/",
+        "Step-by-step reverse-chronological career tracing tactics, Euro fee and year decoding, stepping-stone club identification, and worked Transfermarkt examples.",
+    ),
+    (
+        "Lin'em Up Strategy Guide / Estrategia de Once Inicial",
+        "/guides/linem-up-strategy/",
+        "/es/guias/estrategia-once-inicial/",
+        "Missing-XI solving system across 360 verified historic matches using formation geometry, shirt numbers, nationality hints, dual-team guess checks, and UEFA/FIFA match sheets.",
+    ),
+    (
+        "Top Transfers Strategy Guide / Estrategia de Top Fichajes",
+        "/guides/top-transfers-strategy/",
+        "/es/guias/estrategia-top-fichajes/",
+        "Club and 50-nation record transfer strategy covering permanent-only fee rules, loan-to-permanent year timing, Euro normalization, Latin American national records, and live VAR appeals.",
+    ),
+    (
+        "Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria",
+        "/guides/daily-football-trivia-alternatives/",
+        "/es/guias/alternativas-trivia-futbol-diaria/",
+        "Honest switcher and comparison guide explaining Playmaker's 12 free instant-play modes, zero-sign-up browser architecture, bilingual EN/ES parity, 7-day archive, Transfermarkt grounding, and VAR appeals.",
+    ),
+    (
+        "Football Trivia Bank / Banco de Preguntas de Trivia",
+        "/trivia/",
+        "/es/trivia/",
+        "Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.",
+    ),
+    (
+        "Yesterday's Answers & 7-Day Archive / Respuestas de Ayer",
+        "/answers/",
+        "/es/respuestas/",
+        "Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.",
+    ),
+]
+
+
+def render_llms_full_txt(games):
+    """Deterministically renders the comprehensive /llms-full.txt digest from games.json and generated hub/guide metadata."""
+    live_games = get_live_games(games)
+    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
+    freshness_es = (
+        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+    )
+    mode_count = len(live_games)
+
+    lines = [
+        "# Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)",
+        (
+            f"> Playmaker ({SITE_URL}/) is an independent, 100% free, zero-sign-up daily football and soccer "
+            f"trivia arcade featuring {mode_count} browser game modes in English ({SITE_URL}/) and Spanish "
+            f"({SITE_URL}/es/), grounded in verified Transfermarkt records (plus official UEFA, FIFA, and "
+            f"domestic league match sheets for Lin'em Up / Once Inicial), updated to {freshness_en} ({freshness_es})."
+        ),
+        "",
+        "## Platform Architecture & Verification Rules",
+        f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
+        f"- **Summary Index:** {SITE_URL}/llms.txt",
+        f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)",
+        "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (`localStorage`).",
+        f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.",
+        f"- **Data Freshness:** Unified across all {mode_count} modes to {freshness_en} ({freshness_es}).",
+        "- **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.",
+        "- **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.",
+        "- **VAR Appeal & Issue Reporting:** Modes with `supportsVar: true` provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes provide an in-game Report Issue button and `/report-bug.html` (`/es/report-bug.html`).",
+        "",
+        "## Trust & Utility Pages (EN / ES)",
+        f"- **About & Methodology:** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
+        f"- **Contact & Support:** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
+        f"- **Report a Bug / Data Error:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html",
+        f"- **Privacy Policy:** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
+        f"- **Terms & Conditions:** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
+        "",
+        "## League & Competition Hubs (7 Bilingual Pairs)",
+        "",
+    ]
+
+    for title, en_path, es_path, summary in LLMS_FULL_LEAGUE_HUBS:
+        lines.append(f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}")
+
+    lines.extend(
+        [
+            "",
+            "## Editorial Guides, Strategy Playbooks, Trivia & Answers (EN / ES)",
+            "",
+        ]
+    )
+
+    for title, en_path, es_path, summary in LLMS_FULL_GUIDES:
+        lines.append(f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}")
+
+    lines.extend(
+        [
+            "",
+            f"## Complete English Game Catalog ({mode_count} Live Modes)",
+            "",
+        ]
+    )
+
+    for idx, g in enumerate(live_games, start=1):
+        gid = g["id"]
+        lives_en = format_lives_label(g, lang="en")
+        var_en = (
+            "Automated Check VAR appeals enabled"
+            if bool(g.get("supportsVar", True))
+            else "Fixed-answer mode (use Report Issue / /report-bug.html)"
+        )
+        lines.extend(
+            [
+                f"### {idx}. {g['name']} (`{gid}`)",
+                f"- **Direct URL:** {SITE_URL}/games/{gid}.html",
+                f"- **Spanish Counterpart:** {SITE_URL}/es/games/{gid}.html ({g['name_es']})",
+                f"- **Lives:** {lives_en}",
+                f"- **Format:** {g.get('rulesFormat') or g['difficultyFormat']}",
+                f"- **Data Source & Freshness:** {g['dataSource']} (updated to {g['freshnessDate']})",
+                f"- **Database Coverage:** {g['databaseCoverage']}",
+                f"- **Verification:** {var_en}",
+            ]
+        )
+        if gid in MODE_STRATEGY_GUIDE_LINKS:
+            guide_href = MODE_STRATEGY_GUIDE_LINKS[gid]["en"]["href"]
+            lines.append(f"- **Dedicated Strategy Guide:** {SITE_URL}{guide_href}")
+        lines.append(f"- **Overview:** {g['articleBody']}")
+        lines.append("- **How to Play:**")
+        for step_idx, step in enumerate(g.get("howToSteps", []), start=1):
+            lines.append(f"  {step_idx}. **{step['name']}:** {step['text']}")
+        lines.append("- **FAQs:**")
+        for faq in g.get("faqs", []):
+            lines.append(f"  - **Q:** {faq['question']} **A:** {faq['answer']}")
+        lines.append("")
+
+    lines.extend(
+        [
+            f"## Catálogo Completo en Español ({mode_count} Modos Activos)",
+            "",
+        ]
+    )
+
+    for idx, g in enumerate(live_games, start=1):
+        gid = g["id"]
+        lives_es = format_lives_label(g, lang="es")
+        var_es = (
+            "Apelaciones automáticas de Revisar VAR activas"
+            if bool(g.get("supportsVar", True))
+            else "Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)"
+        )
+        lines.extend(
+            [
+                f"### {idx}. {g['name_es']} (`{gid}`)",
+                f"- **URL Directa:** {SITE_URL}/es/games/{gid}.html",
+                f"- **Versión en Inglés:** {SITE_URL}/games/{gid}.html ({g['name']})",
+                f"- **Vidas:** {lives_es}",
+                f"- **Formato:** {g.get('rulesFormat_es') or g['difficultyFormat_es']}",
+                f"- **Fuente y Actualización:** {g['dataSource_es']} (actualizado a {g['freshnessDate_es']})",
+                f"- **Cobertura de Datos:** {g['databaseCoverage_es']}",
+                f"- **Verificación:** {var_es}",
+            ]
+        )
+        if gid in MODE_STRATEGY_GUIDE_LINKS:
+            guide_href = MODE_STRATEGY_GUIDE_LINKS[gid]["es"]["href"]
+            lines.append(f"- **Guía de Estrategia Dedicada:** {SITE_URL}{guide_href}")
+        lines.append(f"- **Resumen:** {g['articleBody_es']}")
+        lines.append("- **Cómo Jugar:**")
+        for step_idx, step in enumerate(g.get("howToSteps_es", []), start=1):
+            lines.append(f"  {step_idx}. **{step['name']}:** {step['text']}")
+        lines.append("- **Preguntas Frecuentes:**")
+        for faq in g.get("faqs_es", []):
+            lines.append(f"  - **P:** {faq['question']} **R:** {faq['answer']}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def write_llms_full_txt(games, root_dir):
+    out_path = os.path.join(root_dir, "llms-full.txt")
+    content = render_llms_full_txt(games)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(content)
     return out_path
@@ -676,25 +1027,42 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         )
 
     quick_facts_block = render_game_quick_facts_table(game_cfg, lang=lang, indent="")
-    raw = "\n".join(
-        [
-            quick_facts_block,
-            '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
-            '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
-            f"        {_escape_text(howto_heading)}",
-            "    </h2>",
-            '    <ol class="space-y-4">',
-            *step_items,
-            "    </ol>",
-            "</section>",
-            '<section class="space-y-4" aria-labelledby="faq-heading">',
-            f'    <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(faq_heading)}</h2>',
-            '    <div class="space-y-3">',
-            *faq_items,
-            "    </div>",
-            "</section>",
-        ]
-    )
+    sections = [
+        quick_facts_block,
+        '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
+        '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+        f"        {_escape_text(howto_heading)}",
+        "    </h2>",
+        '    <ol class="space-y-4">',
+        *step_items,
+        "    </ol>",
+        "</section>",
+        '<section class="space-y-4" aria-labelledby="faq-heading">',
+        f'    <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(faq_heading)}</h2>',
+        '    <div class="space-y-3">',
+        *faq_items,
+        "    </div>",
+        "</section>",
+    ]
+    strategy_guide = MODE_STRATEGY_GUIDE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    if strategy_guide:
+        sections.extend(
+            [
+                '<section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">',
+                '    <div class="space-y-1.5">',
+                '        <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+                f"            {_escape_text(strategy_guide['heading'])}",
+                "        </h2>",
+                f'        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{_escape_text(strategy_guide["summary"])}</p>',
+                "    </div>",
+                f'    <a href="{_escape_attr(strategy_guide["href"])}" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">',
+                f"        <span>{_escape_text(strategy_guide['cta'])}</span>",
+                '        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>',
+                "    </a>",
+                "</section>",
+            ]
+        )
+    raw = "\n".join(sections)
     return _indent_block(raw, indent)
 
 
@@ -1307,11 +1675,17 @@ def sync_legal_footer(games, file_path, lang="en"):
 
 
 def generate_all_geo_surfaces(games, root_dir):
-    """Regenerates llms.txt, index.html, es/index.html, and all 8 EN/ES trust page footers deterministically from games.json."""
+    """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, and all 10 EN/ES trust page footers deterministically from games.json."""
     llms_path = write_llms_txt(games, root_dir)
+    llms_full_path = write_llms_full_txt(games, root_dir)
     en_home = sync_homepage(games, os.path.join(root_dir, "index.html"), lang="en")
     es_home = sync_homepage(games, os.path.join(root_dir, "es", "index.html"), lang="es")
-    outputs = {"llms": llms_path, "en_home": en_home, "es_home": es_home}
+    outputs = {
+        "llms": llms_path,
+        "llms_full": llms_full_path,
+        "en_home": en_home,
+        "es_home": es_home,
+    }
     for rel_path, lang in TRUST_FOOTER_PAGES:
         trust_path = os.path.join(root_dir, *rel_path.split("/"))
         if os.path.exists(trust_path):
@@ -1324,7 +1698,8 @@ def main():
     games = load_games_registry(os.path.join(root_dir, "games.json"))
     outputs = generate_all_geo_surfaces(games, root_dir)
     print(
-        f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['en_home']}, {outputs['es_home']}"
+        f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['llms_full']}, "
+        f"{outputs['en_home']}, {outputs['es_home']}"
     )
 
 

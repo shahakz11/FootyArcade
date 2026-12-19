@@ -45,6 +45,7 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
     "robots.txt",
     "sitemap.xml",
     "llms.txt",
+    "llms-full.txt",
 )
 
 # Explicit allowlist of public top-level directories served from Firebase Hosting.
