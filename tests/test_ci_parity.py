@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import io
 import json
 import re
@@ -10,8 +11,10 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
 
+from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
@@ -57,6 +60,198 @@ EXPECTED_LINT_JOBS = (
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
 _JOB_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 _TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
+
+OPTIONAL_CI_PACKAGES = ("playwright", "PIL")
+PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
+    "playwright": "playwright-e2e-tests",
+    "PIL": "python-pipeline-tests or video-engine-build",
+}
+JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
+    "python-stdlib-tests": set(),
+    "compile_and_stage": set(),
+    "verify_daily_puzzles": set(),
+    "verify_puzzle_integrity": set(),
+    "detect_changes": set(),
+    "playwright-e2e-tests": {"playwright"},
+    "python-pipeline-tests": {"PIL"},
+    "video-engine-build": {"PIL"},
+}
+
+_PY_TEST_FILE_RE = re.compile(r"\b(tests/test_[a-zA-Z0-9_]+\.py)\b")
+_PY_DOTTED_TEST_RE = re.compile(
+    r"\btests\.(test_[a-zA-Z0-9_]+)(?:\.([A-Za-z0-9_]+))?(?:\.[A-Za-z0-9_]+)?\b"
+)
+
+
+def _parse_workflow_job_blocks(workflow_text: str) -> dict[str, str]:
+    """Split top-level jobs in a GitHub Actions workflow into {job_id: raw_block_text}."""
+    jobs: dict[str, list[str]] = {}
+    in_jobs = False
+    job_indent: int | None = None
+    current_job: str | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for raw_line in workflow_text.splitlines():
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if stripped and indent <= block_scalar_parent_indent:
+                block_scalar_parent_indent = None
+            else:
+                if current_job is not None:
+                    jobs[current_job].append(raw_line)
+                continue
+
+        if indent == 0 and stripped and not stripped.startswith("#"):
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                break
+            continue
+
+        if not in_jobs:
+            continue
+
+        if stripped and not stripped.startswith("#"):
+            if job_indent is None:
+                job_indent = indent
+            if indent == job_indent:
+                job_match = _JOB_KEY_RE.match(stripped)
+                if job_match:
+                    current_job = job_match.group(1)
+                    jobs[current_job] = [raw_line]
+                    continue
+
+        if current_job is not None:
+            jobs[current_job].append(raw_line)
+            if stripped and not stripped.startswith("#") and _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+
+    return {job_id: "\n".join(lines) for job_id, lines in jobs.items()}
+
+
+def _extract_python_test_targets(text: str) -> list[tuple[Path, str | None]]:
+    """Extract (test_file_path, optional_class_name) targets from workflow text or CLI args."""
+    targets: list[tuple[Path, str | None]] = []
+    seen: set[tuple[Path, str | None]] = set()
+
+    for match in _PY_TEST_FILE_RE.finditer(text):
+        item = (REPO_ROOT / match.group(1), None)
+        if item not in seen:
+            seen.add(item)
+            targets.append(item)
+
+    for match in _PY_DOTTED_TEST_RE.finditer(text):
+        mod_name, cls_name = match.group(1), match.group(2)
+        item = (REPO_ROOT / "tests" / f"{mod_name}.py", cls_name)
+        if item not in seen:
+            seen.add(item)
+            targets.append(item)
+
+    return targets
+
+
+def _optional_imports_in_node(node: ast.AST) -> set[str]:
+    """Return optional CI packages imported anywhere inside an AST node."""
+    found: set[str] = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Import):
+            for alias in child.names:
+                top = alias.name.split(".")[0]
+                if top in OPTIONAL_CI_PACKAGES:
+                    found.add(top)
+        elif isinstance(child, ast.ImportFrom) and child.module:
+            top = child.module.split(".")[0]
+            if top in OPTIONAL_CI_PACKAGES:
+                found.add(top)
+    return found
+
+
+def _collect_assigned_names(nodes: list[ast.stmt]) -> set[str]:
+    names: set[str] = set()
+    for stmt in nodes:
+        for child in ast.walk(stmt):
+            if isinstance(child, ast.Import):
+                for alias in child.names:
+                    names.add(alias.asname or alias.name.split(".")[0])
+            elif isinstance(child, ast.ImportFrom):
+                for alias in child.names:
+                    names.add(alias.asname or alias.name)
+            elif isinstance(child, ast.Assign):
+                for target in child.targets:
+                    if isinstance(target, ast.Name):
+                        names.add(target.id)
+            elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                names.add(child.target.id)
+    return names
+
+
+def _extract_target_optional_imports(test_file: Path, class_name: str | None = None) -> set[str]:
+    """Statically determine which optional CI packages (playwright, PIL) a test target requires."""
+    tree = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+    if class_name is None:
+        return _optional_imports_in_node(tree)
+
+    unconditional_top_imports: set[str] = set()
+    optional_symbol_to_pkg: dict[str, set[str]] = {}
+    class_node: ast.ClassDef | None = None
+
+    for stmt in tree.body:
+        if isinstance(stmt, ast.ClassDef):
+            if stmt.name == class_name:
+                class_node = stmt
+            continue
+        if isinstance(stmt, ast.Try):
+            try_pkgs = _optional_imports_in_node(stmt)
+            if try_pkgs:
+                for name in _collect_assigned_names(stmt.body):
+                    optional_symbol_to_pkg.setdefault(name, set()).update(try_pkgs)
+                for handler in stmt.handlers:
+                    for name in _collect_assigned_names(handler.body):
+                        optional_symbol_to_pkg.setdefault(name, set()).update(try_pkgs)
+            continue
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        unconditional_top_imports.update(_optional_imports_in_node(stmt))
+
+    if class_node is None:
+        raise AssertionError(
+            f"Target class {class_name!r} not found in {test_file.relative_to(REPO_ROOT)}"
+        )
+
+    required = set(unconditional_top_imports)
+    required.update(_optional_imports_in_node(class_node))
+
+    for child in ast.walk(class_node):
+        if isinstance(child, ast.Name) and child.id in optional_symbol_to_pkg:
+            required.update(optional_symbol_to_pkg[child.id])
+
+    return required
+
+
+def _validate_dependency_tier_assignments(
+    job_targets: dict[str, list[tuple[Path, str | None]]],
+) -> list[str]:
+    """Return parity violations for any test target assigned to a job missing playwright or PIL."""
+    violations: list[str] = []
+    for job_id, targets in job_targets.items():
+        installed = JOB_INSTALLED_PACKAGES.get(job_id, set())
+        for test_file, class_name in targets:
+            required = _extract_target_optional_imports(test_file, class_name)
+            missing = sorted(required - installed)
+            if missing:
+                rel = test_file.relative_to(REPO_ROOT)
+                target_label = f"{rel}::{class_name}" if class_name else str(rel)
+                recommendations = ", ".join(
+                    f"{pkg} -> {PACKAGE_RECOMMENDED_JOBS[pkg]}" for pkg in missing
+                )
+                violations.append(
+                    f"{target_label} is assigned to {job_id!r}, which does not install "
+                    f"{missing} (assign to: {recommendations})"
+                )
+    return violations
 
 
 def _parse_workflow_job_timeouts(workflow_text: str) -> dict[str, int | None]:
@@ -472,6 +667,19 @@ class TestCiParity(unittest.TestCase):
                             target.is_file(),
                             f"Stage {stage_name!r} references missing file: {arg}",
                         )
+                    else:
+                        dotted_match = _PY_DOTTED_TEST_RE.fullmatch(arg)
+                        if dotted_match:
+                            mod_name, cls_name = dotted_match.group(1), dotted_match.group(2)
+                            rel = f"tests/{mod_name}.py"
+                            referenced_files.add(rel)
+                            target = REPO_ROOT / rel
+                            self.assertTrue(
+                                target.is_file(),
+                                f"Stage {stage_name!r} references missing test module: {arg}",
+                            )
+                            if cls_name:
+                                _extract_target_optional_imports(target, cls_name)
 
         self.assertIn(
             "tests/test_ci_parity.py",
@@ -630,25 +838,29 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("npm --prefix video_engine run typecheck", lint_text)
 
     def test_all_python_tests_covered_by_deploy_or_ci_workflow(self):
-        import re
-
-        pattern = re.compile(r"tests/test_[a-zA-Z0-9_]+\.py")
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
 
-        ci_referenced = set(pattern.findall(ci_text))
-        for rel_path in sorted(ci_referenced):
+        ci_targets = _extract_python_test_targets(ci_text)
+        ci_referenced: set[str] = set()
+        for test_file, cls_name in ci_targets:
+            rel_path = str(test_file.relative_to(REPO_ROOT))
             self.assertTrue(
-                (REPO_ROOT / rel_path).is_file(),
+                test_file.is_file(),
                 f".github/workflows/ci.yml references missing test file: {rel_path}",
             )
+            if cls_name:
+                _extract_target_optional_imports(test_file, cls_name)
+            ci_referenced.add(rel_path)
 
-        deploy_referenced = set(pattern.findall(deploy_text))
+        deploy_targets: list[tuple[Path, str | None]] = _extract_python_test_targets(deploy_text)
         for checks in STAGES.values():
             for check in checks:
                 for arg in check.args:
-                    if pattern.fullmatch(arg):
-                        deploy_referenced.add(arg)
+                    deploy_targets.extend(_extract_python_test_targets(arg))
+        deploy_referenced = {
+            str(test_file.relative_to(REPO_ROOT)) for test_file, _ in deploy_targets
+        }
 
         covered = ci_referenced | deploy_referenced
         all_py_tests = {f"tests/{p.name}" for p in (REPO_ROOT / "tests").glob("test_*.py")}
@@ -659,11 +871,26 @@ class TestCiParity(unittest.TestCase):
             f"Python test files not covered by deploy.yml or ci.yml: {uncovered}",
         )
 
-        overlap = sorted(ci_referenced & deploy_referenced)
+        ci_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in ci_targets:
+            ci_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+        deploy_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in deploy_targets:
+            deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+
+        overlap: list[str] = []
+        for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
+            ci_classes = ci_by_file[rel_path]
+            deploy_classes = deploy_by_file[rel_path]
+            if None in ci_classes or None in deploy_classes:
+                overlap.append(rel_path)
+            else:
+                for shared_cls in sorted(ci_classes & deploy_classes):
+                    overlap.append(f"{rel_path}::{shared_cls}")
         self.assertEqual(
             overlap,
             [],
-            f"Python test files duplicated across both ci.yml and deploy.yml: {overlap}",
+            f"Python test targets duplicated across both ci.yml and deploy.yml: {overlap}",
         )
 
     def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
@@ -691,6 +918,188 @@ class TestCiParity(unittest.TestCase):
             daily_text,
         )
         self.assertIn("npm ci --no-audit --no-fund", daily_text)
+
+    def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
+
+        job_targets: dict[str, list[tuple[Path, str | None]]] = {}
+        for job_id, block in ci_blocks.items():
+            targets = _extract_python_test_targets(block)
+            if targets:
+                job_targets[job_id] = targets
+
+        for stage_name, checks in STAGES.items():
+            stage_targets: list[tuple[Path, str | None]] = []
+            for check in checks:
+                for arg in check.args:
+                    stage_targets.extend(_extract_python_test_targets(arg))
+            if stage_targets:
+                job_targets[stage_name] = stage_targets
+
+        if "detect_changes" in deploy_blocks:
+            detect_targets = _extract_python_test_targets(deploy_blocks["detect_changes"])
+            if detect_targets:
+                job_targets["detect_changes"] = detect_targets
+
+        violations = _validate_dependency_tier_assignments(job_targets)
+        self.assertEqual(
+            violations,
+            [],
+            "Dependency-tier parity violations detected:\n" + "\n".join(violations),
+        )
+
+        # Also verify every Playwright and Pillow test class/script on disk is executed
+        # by a job that actually installs its dependency.
+        playwright_covered = set(job_targets.get("playwright-e2e-tests", []))
+        pillow_covered = set(job_targets.get("python-pipeline-tests", [])) | set(
+            job_targets.get("video-engine-build", [])
+        )
+
+        missing_playwright: list[str] = []
+        missing_pillow: list[str] = []
+
+        for test_file in sorted((REPO_ROOT / "tests").glob("test_*.py")):
+            tree = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+            test_classes = [
+                stmt.name
+                for stmt in tree.body
+                if isinstance(stmt, ast.ClassDef)
+                and any(
+                    (isinstance(base, ast.Attribute) and base.attr == "TestCase")
+                    or (isinstance(base, ast.Name) and base.id == "TestCase")
+                    for base in stmt.bases
+                )
+            ]
+            rel = test_file.relative_to(REPO_ROOT)
+
+            if not test_classes:
+                pkgs = _extract_target_optional_imports(test_file, None)
+                if "playwright" in pkgs and (test_file, None) not in playwright_covered:
+                    missing_playwright.append(str(rel))
+                if "PIL" in pkgs and (test_file, None) not in pillow_covered:
+                    missing_pillow.append(str(rel))
+                continue
+
+            for cls_name in test_classes:
+                pkgs = _extract_target_optional_imports(test_file, cls_name)
+                if "playwright" in pkgs:
+                    if (test_file, None) not in playwright_covered and (
+                        test_file,
+                        cls_name,
+                    ) not in playwright_covered:
+                        missing_playwright.append(f"{rel}::{cls_name}")
+                if "PIL" in pkgs:
+                    if (test_file, None) not in pillow_covered and (
+                        test_file,
+                        cls_name,
+                    ) not in pillow_covered:
+                        missing_pillow.append(f"{rel}::{cls_name}")
+
+        self.assertEqual(
+            missing_playwright,
+            [],
+            f"Playwright tests not executed in playwright-e2e-tests: {missing_playwright}",
+        )
+        self.assertEqual(
+            missing_pillow,
+            [],
+            f"Pillow tests not executed in python-pipeline-tests or video-engine-build: {missing_pillow}",
+        )
+
+    def test_dependency_tier_parity_rejects_misassigned_playwright_and_pillow_tests(self):
+        misassigned = {
+            "python-stdlib-tests": [
+                (REPO_ROOT / "tests/test_contrast_accessibility.py", None),
+                (REPO_ROOT / "tests/test_seo_robots_sitemap.py", "TestSocialSharePngHelper"),
+            ],
+            "compile_and_stage": [
+                (REPO_ROOT / "tests/test_content_hubs_and_guides.py", None),
+                (REPO_ROOT / "tests/test_seo_robots_sitemap.py", None),
+            ],
+        }
+        violations = _validate_dependency_tier_assignments(misassigned)
+        self.assertEqual(len(violations), 4, f"Expected 4 violations, got: {violations}")
+        joined = "\n".join(violations)
+        self.assertIn("test_contrast_accessibility.py", joined)
+        self.assertIn("playwright-e2e-tests", joined)
+        self.assertIn("test_seo_robots_sitemap.py", joined)
+        self.assertIn("python-pipeline-tests or video-engine-build", joined)
+        self.assertIn("test_content_hubs_and_guides.py", joined)
+
+    def test_zero_skip_enforcement_and_pinned_axe_core(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip",
+            ci_blocks["python-stdlib-tests"],
+            "python-stdlib-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+        )
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+        )
+        self.assertIn(
+            "npm ci",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must install pinned axe-core via npm ci",
+        )
+        self.assertIn(
+            "AXE_CORE_PATH",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must expose AXE_CORE_PATH for axe-core contrast tests",
+        )
+
+        # compile_and_stage must invoke scripts/run_unittest.py --fail-on-skip for all unittest checks
+        unittest_checks = [
+            check
+            for check in STAGES["compile_and_stage"]
+            if check.runtime == "python" and any("tests" in arg for arg in check.args)
+        ]
+        self.assertGreater(len(unittest_checks), 0)
+        for check in unittest_checks:
+            self.assertEqual(check.args[0], "scripts/run_unittest.py")
+            self.assertIn("--fail-on-skip", check.args)
+
+        # package.json must pin axe-core to an exact version (no ^ or ~)
+        pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
+        dev_deps = pkg.get("devDependencies", {})
+        self.assertIn("axe-core", dev_deps, "package.json must pin axe-core in devDependencies")
+        self.assertRegex(
+            dev_deps["axe-core"],
+            r"^\d+\.\d+\.\d+$",
+            f"axe-core must be pinned to an exact version, got {dev_deps['axe-core']!r}",
+        )
+
+        # Verify scripts/run_unittest.py helper behavior
+        self.assertEqual(normalize_target("tests/test_ci_parity.py"), "tests.test_ci_parity")
+        self.assertEqual(
+            normalize_target("tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap"),
+            "tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap",
+        )
+        self.assertFalse(should_fail_on_skip(env={}))
+        self.assertTrue(should_fail_on_skip(env={"CI": "true"}))
+        self.assertTrue(should_fail_on_skip(env={"FAIL_ON_SKIP": "1"}))
+        self.assertFalse(should_fail_on_skip(env={"CI": "true", "FAIL_ON_SKIP": "0"}))
+        self.assertTrue(should_fail_on_skip(cli_fail_on_skip=True, env={}))
+        self.assertFalse(should_fail_on_skip(cli_allow_skip=True, env={"CI": "true"}))
+
+        # Run a synthetic skipped test case through run_targets
+        class _SyntheticSkipCase(unittest.TestCase):
+            def test_skipped(self):
+                self.skipTest("intentional synthetic skip")
+
+        fake_suite = unittest.TestSuite([_SyntheticSkipCase("test_skipped")])
+        buf_fail = io.StringIO()
+        buf_allow = io.StringIO()
+        with mock.patch("unittest.TestLoader.loadTestsFromName", return_value=fake_suite):
+            rc_fail = run_targets(["tests.fake"], fail_on_skip=True, verbosity=0, stream=buf_fail)
+            rc_allow = run_targets(
+                ["tests.fake"], fail_on_skip=False, verbosity=0, stream=buf_allow
+            )
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("unexpectedly skipped", buf_fail.getvalue())
+        self.assertEqual(rc_allow, 0)
 
     def test_workflow_action_pins_use_node24_and_match_across_workflows(self):
         workflow_files = sorted(
