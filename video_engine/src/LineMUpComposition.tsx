@@ -3,6 +3,7 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import {
   LineUpVideoPayload,
   Round,
+  formatOutroCtaLabel,
   getAwayClub,
   getDecisionCriterion,
   getDecisionMargin,
@@ -104,7 +105,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#060A12', overflow: 'hidden' }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: '#0E0E0E',
+        overflow: 'hidden',
+        fontFamily: "'Space Grotesk', 'Archivo Narrow', sans-serif",
+      }}
+    >
       {/* Layer 1: Stadium Atmosphere (Z: 10) */}
       <BackgroundLayer />
 
@@ -269,7 +276,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               top: 380,
               left: 60,
               width: 960,
-              background: 'rgba(12, 18, 30, 0.88)',
+              background: 'rgba(19, 19, 19, 0.92)',
               backdropFilter: 'blur(24px)',
               WebkitBackdropFilter: 'blur(24px)',
               border: '3px solid #39FF14',
@@ -290,7 +297,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 background: '#39FF14',
                 borderRadius: 16,
                 padding: '8px 24px',
-                color: '#051105',
+                color: '#0E0E0E',
+                fontFamily: "'Space Grotesk', sans-serif",
                 fontSize: 18,
                 fontWeight: 900,
                 letterSpacing: '0.12em',
@@ -298,15 +306,21 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 20,
               }}
             >
-              {outroCta.badgeLabel || outroCta.badge_label || 'PLAYMAKER ARCADE'}
+              {(outroCta.badgeLabel || outroCta.badge_label || 'PLAYMAKER').replace(
+                /PLAYMAKER\s+ARCADE/gi,
+                'PLAYMAKER'
+              )}
             </div>
 
             <div
               style={{
-                color: '#FFFFFF',
-                fontSize: 44,
-                fontWeight: 900,
-                lineHeight: 1.2,
+                color: '#E5E2E1',
+                fontFamily: "'Anton', sans-serif",
+                fontStyle: 'italic',
+                fontSize: 48,
+                fontWeight: 400,
+                lineHeight: 1.15,
+                letterSpacing: '0.03em',
                 textTransform: 'uppercase',
                 textShadow: '0 4px 20px rgba(0,0,0,0.8)',
                 marginBottom: 16,
@@ -317,9 +331,10 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: '#94A3B8',
-                fontSize: 22,
-                fontWeight: 600,
+                color: '#A3A3A3',
+                fontFamily: "'Archivo Narrow', sans-serif",
+                fontSize: 24,
+                fontWeight: 700,
                 letterSpacing: '0.04em',
                 marginBottom: 32,
               }}
@@ -330,21 +345,24 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             {/* Glowing Action Button */}
             <div
               style={{
-                background: 'linear-gradient(90deg, #39FF14 0%, #20C20E 100%)',
-                color: '#041006',
+                background: '#39FF14',
+                color: '#0E0E0E',
                 borderRadius: 24,
-                padding: '18px 48px',
-                fontSize: 26,
+                padding: '18px 36px',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: 22,
                 fontWeight: 900,
-                letterSpacing: '0.06em',
+                letterSpacing: '0.05em',
                 textTransform: 'uppercase',
-                boxShadow: '0 8px 30px rgba(57, 255, 20, 0.7)',
+                boxShadow: '0 8px 30px rgba(57, 255, 20, 0.55)',
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 12,
+                maxWidth: '100%',
               }}
             >
-              <span>PLAY ON PLAYMAKER.BEST</span>
+              <span>{formatOutroCtaLabel(outroCta.url)}</span>
               <span>→</span>
             </div>
           </div>

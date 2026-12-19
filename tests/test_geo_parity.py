@@ -331,7 +331,14 @@ class TestGeoParity(unittest.TestCase):
                 data = json.loads(raw_ld)
                 graph = data.get("@graph", [])
                 types = {node.get("@type") for node in graph}
-                required = {"VideoGame", "BreadcrumbList", "HowTo", "FAQPage"}
+                required = {
+                    "Organization",
+                    "WebSite",
+                    "VideoGame",
+                    "BreadcrumbList",
+                    "HowTo",
+                    "FAQPage",
+                }
                 self.assertEqual(
                     required - types,
                     set(),
@@ -367,9 +374,9 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} VideoGame.image must use social_share.png",
                 )
                 self.assertEqual(
-                    vg.get("author", {}).get("logo"),
-                    f"{SITE_URL}/assets/logo.png",
-                    f"{rel} VideoGame.author.logo must remain assets/logo.png",
+                    vg.get("author"),
+                    {"@id": f"{SITE_URL}/#organization"},
+                    f"{rel} VideoGame.author must link to {SITE_URL}/#organization",
                 )
                 self.assertEqual(
                     vg.get("publisher"),
@@ -1136,6 +1143,186 @@ class TestGeoParity(unittest.TestCase):
                 cp.get("description", ""),
                 f"{rel} CollectionPage.description must match ItemList.numberOfItems={num_items}: {cp.get('description')}",
             )
+
+    def test_all_72_canonical_pages_unified_jsonld_graph_dates_breadcrumbs_and_footer_parity(self):
+        """Verify all 72 sitemap pages have canonical #organization/#website nodes, 0 unresolved @ids, synchronized dates, 3-level guide breadcrumbs, and fact-check footer parity."""
+        import xml.etree.ElementTree as ET
+
+        org_id = f"{SITE_URL}/#organization"
+        website_id = f"{SITE_URL}/#website"
+        date_re = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+        # 1. Verify FOOTER_HUB_LINKS includes localized fact-check guide in EN and ES
+        self.assertIn(
+            ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
+            build_geo_surfaces.FOOTER_HUB_LINKS["en"],
+        )
+        self.assertIn(
+            ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
+            build_geo_surfaces.FOOTER_HUB_LINKS["es"],
+        )
+
+        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        url_entries = [
+            (
+                u.findtext("sm:loc", default="", namespaces=ns).strip(),
+                u.findtext("sm:lastmod", default="", namespaces=ns).strip(),
+            )
+            for u in tree.getroot().findall("sm:url", ns)
+        ]
+        self.assertEqual(
+            len(url_entries), 72, f"Expected 72 canonical sitemap URLs, found {len(url_entries)}"
+        )
+
+        def _collect_ids(obj, defined, referenced):
+            if isinstance(obj, list):
+                for item in obj:
+                    _collect_ids(item, defined, referenced)
+            elif isinstance(obj, dict):
+                if "@id" in obj and len(obj) == 1:
+                    referenced.add(obj["@id"])
+                else:
+                    if "@id" in obj:
+                        defined.add(obj["@id"])
+                    for key, val in obj.items():
+                        if key != "@id":
+                            _collect_ids(val, defined, referenced)
+
+        guide_articles = {
+            "guides/football-wordle-games/index.html": f"{SITE_URL}/guides/",
+            "es/guias/juegos-wordle-futbol/index.html": f"{SITE_URL}/es/guias/",
+            "guides/how-to-play/index.html": f"{SITE_URL}/guides/",
+            "es/guias/como-jugar/index.html": f"{SITE_URL}/es/guias/",
+            "guides/transfer-trivia-fact-check/index.html": f"{SITE_URL}/guides/",
+            "es/guias/verificacion-datos-fichajes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/more-or-less-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-mas-o-menos/index.html": f"{SITE_URL}/es/guias/",
+            "guides/transfer-destination-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-destino-de-fichaje/index.html": f"{SITE_URL}/es/guias/",
+            "guides/linem-up-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-once-inicial/index.html": f"{SITE_URL}/es/guias/",
+            "guides/top-transfers-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-top-fichajes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/daily-football-trivia-alternatives/index.html": f"{SITE_URL}/guides/",
+            "es/guias/alternativas-trivia-futbol-diaria/index.html": f"{SITE_URL}/es/guias/",
+        }
+
+        collection_page_count = 0
+        footer_bar_count = 0
+
+        for loc, lastmod in url_entries:
+            rel = loc.replace(SITE_URL, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            fpath = os.path.join(ROOT_DIR, rel)
+            self.assertTrue(os.path.exists(fpath), f"Missing sitemap page: {rel}")
+            with open(fpath, "r", encoding="utf-8") as f:
+                html = f.read()
+
+            ld_blocks = _extract_jsonld(html)
+            self.assertGreaterEqual(len(ld_blocks), 1, f"{rel} missing JSON-LD script block")
+
+            defined_ids = set()
+            referenced_ids = set()
+            all_nodes = []
+            date_published_vals = []
+            date_modified_vals = []
+
+            for raw in ld_blocks:
+                parsed = json.loads(raw)
+                _collect_ids(parsed, defined_ids, referenced_ids)
+                nodes = parsed.get("@graph", [parsed]) if isinstance(parsed, dict) else []
+                for node in nodes:
+                    if isinstance(node, dict):
+                        all_nodes.append(node)
+                        if "datePublished" in node:
+                            date_published_vals.append(node["datePublished"])
+                        if "dateModified" in node:
+                            date_modified_vals.append(node["dateModified"])
+
+            # Canonical #organization & #website nodes defined and 0 unresolved @id refs
+            self.assertIn(org_id, defined_ids, f"{rel} missing canonical {org_id} node")
+            self.assertIn(website_id, defined_ids, f"{rel} missing canonical {website_id} node")
+            dangling = referenced_ids - defined_ids
+            self.assertEqual(dangling, set(), f"{rel} has unresolved @id references: {dangling}")
+
+            # Synchronized datePublished & dateModified matching sitemap.xml <lastmod>
+            self.assertTrue(date_published_vals, f"{rel} missing JSON-LD datePublished")
+            self.assertTrue(date_modified_vals, f"{rel} missing JSON-LD dateModified")
+            for dp in date_published_vals:
+                self.assertRegex(str(dp), date_re, f"{rel} invalid datePublished: {dp}")
+            for dm in date_modified_vals:
+                self.assertRegex(str(dm), date_re, f"{rel} invalid dateModified: {dm}")
+                self.assertEqual(
+                    dm,
+                    lastmod,
+                    f"{rel} JSON-LD dateModified ({dm}) != sitemap.xml lastmod ({lastmod})",
+                )
+
+            # CollectionPage hubs declare @id, mainEntity, publisher, and breadcrumb
+            for node in all_nodes:
+                if node.get("@type") == "CollectionPage":
+                    collection_page_count += 1
+                    for req_key in ("@id", "mainEntity", "publisher", "breadcrumb"):
+                        self.assertIn(
+                            req_key,
+                            node,
+                            f"{rel} CollectionPage missing required field '{req_key}'",
+                        )
+                    self.assertEqual(
+                        node.get("publisher"),
+                        {"@id": org_id},
+                        f"{rel} CollectionPage.publisher must reference {org_id}",
+                    )
+
+            # All 6 guide articles emit 3-level BreadcrumbList through /guides/ or /es/guias/
+            if rel in guide_articles:
+                bc = next((n for n in all_nodes if n.get("@type") == "BreadcrumbList"), None)
+                self.assertIsNotNone(bc, f"{rel} missing BreadcrumbList")
+                items = bc.get("itemListElement", [])
+                self.assertEqual(
+                    len(items),
+                    3,
+                    f"{rel} guide BreadcrumbList must have 3 levels, got {len(items)}",
+                )
+                self.assertEqual(
+                    items[1].get("item"),
+                    guide_articles[rel],
+                    f"{rel} level-2 breadcrumb must point to {guide_articles[rel]}",
+                )
+
+            # All 36 footer-bar pages include localized Transfer Fact-Check link
+            if any(
+                marker in html
+                for marker in (
+                    "GEO:HOME_FOOTER_LINKS_START",
+                    "GEO:GAME_FOOTER_LINKS_START",
+                    "GEO:LEGAL_FOOTER_LINKS_START",
+                )
+            ):
+                footer_bar_count += 1
+                expected_fc_href = (
+                    "/es/guias/verificacion-datos-fichajes/"
+                    if rel.startswith("es/")
+                    else "/guides/transfer-trivia-fact-check/"
+                )
+                self.assertIn(
+                    f'href="{expected_fc_href}"',
+                    html,
+                    f"{rel} footer bar missing link to {expected_fc_href}",
+                )
+
+        self.assertEqual(
+            collection_page_count,
+            20,
+            f"Expected 20 CollectionPage hubs across sitemap, found {collection_page_count}",
+        )
+        self.assertEqual(
+            footer_bar_count,
+            36,
+            f"Expected 36 footer-bar pages across sitemap, found {footer_bar_count}",
+        )
 
 
 if __name__ == "__main__":

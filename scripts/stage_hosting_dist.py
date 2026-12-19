@@ -118,9 +118,9 @@ MAX_STAGED_GAMES_JSON_BYTES: int = 16 * 1024
 PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
 # Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
 LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
-EXPECTED_LEAGUE_PACK_COUNT: int = 35
-# Byte-size budget for staged games/league-packs/ (currently ~7.13 MiB across 35 packs).
-MAX_LEAGUE_PACKS_BYTES: int = 12 * 1024 * 1024
+EXPECTED_LEAGUE_PACK_COUNT: int = 74
+# Byte-size budget for staged games/league-packs/ (currently ~16.90 MiB across 74 packs).
+MAX_LEAGUE_PACKS_BYTES: int = 24 * 1024 * 1024
 DEFAULT_LAUNCH_DATE: str = "2026-07-27"
 DEFAULT_CYCLE_DAYS: int = 180
 

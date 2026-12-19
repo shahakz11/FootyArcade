@@ -435,13 +435,21 @@ def generate_social_copy(puzzle_data: dict[str, Any], round_num: int = 5) -> dic
         "#shorts",
         "#reels",
     ]
+    from scripts.social_config import build_utm_url
+
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="teammates_daily",
+        game_id="teammates",
+    )
     caption = (
         f"GUESS THE TEAMMATE #{p_num} ⚽️🤔\n\n"
         f"Main Player: {main_name}\n"
         f"Shared Club(s): {clubs}\n"
         f"Difficulty: Round {round_num}/10\n\n"
         f"Did you get it before the countdown hit 0? 👇 Drop your score below!\n\n"
-        f"🎮 Play all 10 rounds daily on playmaker.best (FootyArcade)!\n\n" + " ".join(hashtags)
+        f"🎮 Play all 10 rounds daily on {play_url} (link in bio)!\n\n" + " ".join(hashtags)
     )
     return {
         "youtube_title": title,
@@ -716,9 +724,9 @@ def render_teammates_frame(
     draw_text_with_outline_and_shadow(
         draw,
         (WIDTH // 2, 1715),
-        "PLAYMAKER.BEST  •  FOOTYARCADE",
+        "PLAYMAKER.BEST  •  DAILY TRIVIA",
         font=get_font(34, bold=True),
-        fill_color=(64, 196, 255),
+        fill_color=(57, 255, 20),
         stroke_width=4,
     )
 

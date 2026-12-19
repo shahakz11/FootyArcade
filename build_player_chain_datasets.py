@@ -36,6 +36,7 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     load_aliases_config,
 )
+from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.nationality_utils import normalize_nationality
 
@@ -1884,31 +1885,14 @@ def generate_puzzles(
 
 
 def _read_existing_chain_prefix(csv_path, preserve_max_day=180):
-    if not os.path.exists(csv_path) or preserve_max_day <= 0:
-        return "", None, 0, set()
-    with open(csv_path, "r", encoding="utf-8", newline="") as f:
-        raw_lines = f.readlines()
-    if not raw_lines:
-        return "", None, 0, set()
-    header = next(csv.reader([raw_lines[0]]))
-    gday_idx = header.index("game_day")
-    target_idx = header.index("target_player")
-    kept_lines = [raw_lines[0]]
-    max_day = 0
     used_targets = set()
-    for line in raw_lines[1:]:
-        if not line.strip():
-            continue
-        row = next(csv.reader([line]))
-        day = int(float(row[gday_idx]))
-        if day <= preserve_max_day:
-            kept_lines.append(line)
-            if day > max_day:
-                max_day = day
-            used_targets.add(normalize_player_name(row[target_idx]).lower())
-    raw_prefix = "".join(kept_lines)
-    if raw_prefix and not raw_prefix.endswith("\n"):
-        raw_prefix += "\n"
+
+    def _collect_target(row, col_index):
+        used_targets.add(normalize_player_name(row[col_index["target_player"]]).lower())
+
+    raw_prefix, header, max_day = read_existing_csv_prefix(
+        csv_path, preserve_max_day=preserve_max_day, on_row=_collect_target
+    )
     return raw_prefix, header, max_day, used_targets
 
 

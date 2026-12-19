@@ -29,7 +29,6 @@ import json
 import csv
 import html as html_lib
 import argparse
-import subprocess
 import random as rand_mod
 from datetime import datetime, timedelta, UTC
 from scripts.alias_utils import (
@@ -44,6 +43,17 @@ from scripts.alias_utils import (
     make_custom_player_id,
     normalize_entity_id,
     normalize_search_text,
+)
+from scripts.jsonld_graph import (
+    DATE_PUBLISHED,
+    ORG_ID,
+    SOCIAL_SHARE_URL,
+    WEBSITE_ID,
+    build_breadcrumb_node,
+    build_organization_node,
+    build_website_node,
+    get_stable_file_lastmod,
+    resolve_date_modified,
 )
 from scripts.name_normalization import (
     dedupe_canonical_names,
@@ -330,8 +340,10 @@ def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_
     return updated
 
 
-def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
-    """Builds the canonical VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
+def build_game_jsonld_from_registry(
+    game_id, lang, seo_metadata=None, games=None, date_modified=None
+):
+    """Builds the canonical Organization, WebSite, VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
     registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
     if game_id not in registry or lang not in registry[game_id]:
         raise ValueError(
@@ -342,55 +354,43 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
     ld = entry["jsonld"]
     game_url = entry["og_url"]
     home_url = ld["breadcrumb_home_url"]
-    logo_url = "https://playmaker.best/assets/logo.png"
-    social_share_url = "https://playmaker.best/assets/social_share.png"
+    all_games = games if games is not None else load_all_games()
+    game_cfg = next((g for g in all_games if g.get("id") == game_id), {})
+    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
+    resolved_date_modified = resolve_date_modified(date_modified)
 
     return {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=all_games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "VideoGame",
                 "name": ld["video_game_name"],
                 "description": ld["video_game_description"],
                 "inLanguage": lang,
                 "url": game_url,
-                "image": social_share_url,
+                "image": SOCIAL_SHARE_URL,
+                "datePublished": date_published,
+                "dateModified": resolved_date_modified,
                 "genre": ld["genre"],
                 "gamePlatform": "Web",
                 "operatingSystem": "Web",
                 "playMode": "SinglePlayer",
                 "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
-                "author": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "url": home_url,
-                    "logo": logo_url,
-                },
-                "publisher": {"@id": build_geo_surfaces.ORG_ID},
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
                 "offers": {
                     "@type": "Offer",
                     "price": "0",
                     "priceCurrency": "USD",
                 },
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": ld["breadcrumb_home"],
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": ld["breadcrumb_game"],
-                        "item": game_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [(ld["breadcrumb_home"], home_url), (ld["breadcrumb_game"], game_url)]
+            ),
             {
                 "@type": "HowTo",
                 "name": ld["howto_name"],
@@ -3466,25 +3466,7 @@ def load_all_games(games_json_path=None):
 
 def _get_stable_file_lastmod(rel_path, root_dir=ROOT_DIR):
     """Returns a stable YYYY-MM-DD modification date for a utility page (git commit date or file mtime)."""
-    abs_path = os.path.join(root_dir, rel_path)
-    try:
-        res = subprocess.run(
-            ["git", "log", "-1", "--format=%cs", "--", rel_path],
-            cwd=root_dir,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if res.returncode == 0:
-            git_date = res.stdout.strip()
-            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", git_date):
-                return git_date
-    except Exception:
-        pass
-
-    if os.path.exists(abs_path):
-        return datetime.fromtimestamp(os.path.getmtime(abs_path), tz=UTC).strftime("%Y-%m-%d")
-    return datetime.now(UTC).strftime("%Y-%m-%d")
+    return get_stable_file_lastmod(rel_path, root_dir=root_dir)
 
 
 def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
@@ -4149,7 +4131,9 @@ def main():
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
-        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
+        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+        )
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         sitemap_path = generate_sitemap_xml(
             all_games, ROOT_DIR, build_date=build_base_date.isoformat()

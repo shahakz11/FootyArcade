@@ -11,6 +11,7 @@ from scripts.stage_hosting_dist import (
     ALLOWED_PUBLIC_DIRS,
     ALLOWED_ROOT_FILES,
     ALLOWED_RUNTIME_GAMES_JSON_KEYS,
+    EXPECTED_LEAGUE_PACK_COUNT,
     FORBIDDEN_EXTENSIONS,
     MAX_DIST_BYTES,
     MAX_STAGED_GAMES_JSON_BYTES,
@@ -37,7 +38,7 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertGreater(stats["sitemap_routes"], 20)
             self.assertGreater(stats["sw_assets"], 5)
             self.assertGreaterEqual(stats["active_games"], 11)
-            self.assertEqual(stats["league_pack_files"], 35)
+            self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT)
 
             # Confirm all core root files exist
             for fname in ALLOWED_ROOT_FILES:
@@ -515,13 +516,14 @@ class TestStageHostingDist(unittest.TestCase):
             )
             original_bytes = sample_pack.read_bytes()
 
-            # 1. Missing pack (34 instead of 35)
+            # 1. Missing pack (EXPECTED_LEAGUE_PACK_COUNT - 1 instead of EXPECTED_LEAGUE_PACK_COUNT)
             sample_pack.unlink()
             errors, stats = verify_staged_dist(dist_dir)
-            self.assertEqual(stats["league_pack_files"], 34)
+            self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT - 1)
             self.assertTrue(
                 any(
-                    "games/league-packs" in err and "does not match expected (35)" in err
+                    "games/league-packs" in err
+                    and f"does not match expected ({EXPECTED_LEAGUE_PACK_COUNT})" in err
                     for err in errors
                 ),
                 f"Expected pack count mismatch error, got: {errors}",

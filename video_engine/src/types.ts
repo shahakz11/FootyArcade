@@ -150,9 +150,24 @@ export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
       headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
       subheadline: "Play Today's Historic Clash on Playmaker",
       url: 'https://playmaker.best/games/linem_up.html',
-      badgeLabel: 'PLAYMAKER ARCADE',
+      badgeLabel: 'PLAYMAKER',
     }
   );
+}
+
+export function formatOutroCtaLabel(url?: string): string {
+  const raw = (url || '').trim();
+  if (!raw) {
+    return 'PLAY ON PLAYMAKER.BEST';
+  }
+  const display = raw
+    .replace(/^https?:\/\//i, '')
+    .split(/[?#]/)[0]
+    .replace(/\/+$/, '');
+  if (!display) {
+    return 'PLAY ON PLAYMAKER.BEST';
+  }
+  return `PLAY ON ${display.toUpperCase()}`;
 }
 
 export function getRoundIndex(r: Round): number {

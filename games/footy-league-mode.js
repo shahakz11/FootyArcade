@@ -9,31 +9,36 @@
 (function () {
   'use strict';
 
+  const DOMESTIC_LEAGUE_MODES = [
+    'top_scorers',
+    'top_transfers',
+    'linem_up',
+    'transfer_destination',
+    'teammates',
+    'passport_fc',
+    'this_and_that',
+    'club_connect',
+    'player_chain',
+    'played_with',
+    'anyone_but',
+  ];
+
   const LEAGUE_MODES = {
-    'premier-league': [
-      'top_scorers',
-      'top_transfers',
-      'linem_up',
-      'transfer_destination',
-      'teammates',
-    ],
-    'la-liga': ['top_scorers', 'top_transfers', 'linem_up', 'transfer_destination', 'teammates'],
-    'champions-league': [
-      'top_scorers',
-      'top_transfers',
-      'linem_up',
-      'transfer_destination',
-      'teammates',
-    ],
-    'serie-a': ['top_scorers', 'top_transfers', 'linem_up', 'transfer_destination', 'teammates'],
-    bundesliga: ['top_scorers', 'top_transfers', 'linem_up', 'transfer_destination', 'teammates'],
-    'ligue-1': ['top_scorers', 'top_transfers', 'linem_up', 'transfer_destination', 'teammates'],
+    'premier-league': DOMESTIC_LEAGUE_MODES,
+    'la-liga': DOMESTIC_LEAGUE_MODES,
+    'champions-league': DOMESTIC_LEAGUE_MODES,
+    'serie-a': DOMESTIC_LEAGUE_MODES,
+    bundesliga: DOMESTIC_LEAGUE_MODES,
+    'ligue-1': DOMESTIC_LEAGUE_MODES,
     'world-cup': [
       'top_transfers',
       'passport_fc',
       'transfer_destination',
       'this_and_that',
       'teammates',
+      'player_chain',
+      'played_with',
+      'anyone_but',
     ],
   };
 

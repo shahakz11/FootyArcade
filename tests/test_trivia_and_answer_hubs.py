@@ -121,14 +121,18 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions"
             )
 
-            # Links to all 10 trivia-bank Playmaker game modes
+            # Links to all live Playmaker game modes including Teammates (at least 3 HTML links)
             prefix = "/es/games/" if lang == "es" else "/games/"
             for g in self.live_games:
-                if g["id"] == "teammates":
-                    continue
                 self.assertIn(
                     f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}"
                 )
+            teammates_links = re.findall(rf'href="{re.escape(prefix)}teammates\.html"', html)
+            self.assertGreaterEqual(
+                len(teammates_links),
+                3,
+                f"{rel_path} must include at least 3 HTML links to {prefix}teammates.html, found {len(teammates_links)}",
+            )
 
     def _hub_base_date(self):
         answers_html = (REPO_ROOT / "answers/index.html").read_text(encoding="utf-8")
