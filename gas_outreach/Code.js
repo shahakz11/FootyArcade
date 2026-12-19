@@ -8,6 +8,14 @@ const OUTREACH_TAB_EN = 'Outreach - English';
 const SENDER_NAME = 'Playmaker Team';
 const SPREADSHEET_ID = '1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q';
 const OUTREACH_API_TOKEN_PROPERTY = 'OUTREACH_API_TOKEN';
+const BATCH_SEND_CAP_PROPERTY = 'OUTREACH_BATCH_SEND_CAP';
+const QUOTA_RESERVE_PROPERTY = 'OUTREACH_QUOTA_RESERVE';
+const DEFAULT_BATCH_SEND_CAP = 25;
+const DEFAULT_QUOTA_RESERVE = 15;
+const MIN_SEND_DELAY_MS = 1500;
+const MAX_SEND_DELAY_MS = 3000;
+const MAX_EXECUTION_MS = 270000;
+const LOCK_WAIT_MS = 0;
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
   'NEEDS_FALLBACK',
@@ -15,9 +23,11 @@ const STATUS_OPTIONS = [
   'SENT',
   'BOUNCED',
   'FALLBACK_SENT',
+  'UNSUBSCRIBED',
   'SKIP',
   'ERROR',
 ];
+const SUPPRESSED_SEND_STATUSES = ['SENT', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECT_HOPS = 3;
 const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -803,7 +813,7 @@ function onOpen() {
     .addItem('4. 📨 Enviar correos pendientes (Pestaña Activa)', 'batchSendActiveTabOutreach')
     .addItem('5. 🔍 Detectar rebotados (Bounces) desde Gmail', 'detectAndMarkBounces')
     .addSeparator()
-    .addItem("6. 🔄 Resetear estados a 'READY' (Pestaña Activa)", 'resetActiveTabToReady')
+    .addItem("6. 🔄 Reintentar solo filas con 'ERROR' (Pestaña Activa)", 'resetErrorsToReady')
     .addToUi();
 }
 
@@ -1169,38 +1179,189 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 }
 
 /**
+ * Reads an integer configuration value from Script Properties with bounds validation.
+ */
+function getConfiguredIntProperty(propertyName, defaultValue, minValue) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props ? props.getProperty(propertyName) : null;
+    if (raw === null || raw === undefined || String(raw).trim() === '') {
+      return defaultValue;
+    }
+    const parsed = parseInt(String(raw).trim(), 10);
+    if (!Number.isFinite(parsed) || parsed < minValue) {
+      return defaultValue;
+    }
+    return parsed;
+  } catch (err) {
+    return defaultValue;
+  }
+}
+
+/**
+ * Computes a jittered pause duration between MIN_SEND_DELAY_MS and MAX_SEND_DELAY_MS (inclusive).
+ */
+function getRandomSendDelayMs() {
+  return (
+    MIN_SEND_DELAY_MS + Math.floor(Math.random() * (MAX_SEND_DELAY_MS - MIN_SEND_DELAY_MS + 1))
+  );
+}
+
+/**
+ * Scans both Spanish and English outreach tabs and builds a Map of normalized lowercase
+ * recipient emails that already have a suppressed status (SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
+ */
+function buildSuppressedRecipientsMap(ss) {
+  const suppressed = new Map();
+  const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+
+  for (let t = 0; t < tabs.length; t++) {
+    const tabName = tabs[t];
+    const tabSheet = ss.getSheetByName(tabName);
+    if (!tabSheet) continue;
+
+    const data = tabSheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      const rowStatus = String(data[r][0] || '')
+        .trim()
+        .toUpperCase();
+      if (SUPPRESSED_SEND_STATUSES.indexOf(rowStatus) === -1) continue;
+
+      const email = String(data[r][3] || '')
+        .trim()
+        .toLowerCase();
+      if (email && !suppressed.has(email)) {
+        suppressed.set(email, { status: rowStatus, tab: tabName });
+      }
+    }
+  }
+
+  return suppressed;
+}
+
+/**
  * Sends pending emails for the currently selected active tab (or Spanish by default)
+ * with concurrency locking, Gmail quota reserve checks, per-run send cap,
+ * cross-tab/same-run deduplication, jittered pacing, and execution-time budgeting.
  */
 function batchSendActiveTabOutreach() {
-  const ss = getTargetSpreadsheet();
-  let sheet = ss.getActiveSheet();
-
-  if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
-    sheet = ss.getSheetByName(OUTREACH_TAB_ES);
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
+    Logger.log('Batch send skipped: another send run is already active (script lock unavailable).');
+    return {
+      sent: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'locked',
+      remainingQuota: null,
+    };
   }
 
-  if (!sheet) {
-    throw new Error('No se encontró la pestaña de outreach. Ejecuta la inicialización primero.');
-  }
+  const startTimeMs = Date.now();
 
-  const data = sheet.getDataRange().getValues();
-  if (data.length <= 1) return { sent: 0, errors: 0 };
+  try {
+    const ss = getTargetSpreadsheet();
+    let sheet = ss.getActiveSheet();
 
-  let sentCount = 0;
-  let errorCount = 0;
+    if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
+      sheet = ss.getSheetByName(OUTREACH_TAB_ES);
+    }
 
-  for (let i = 1; i < data.length; i++) {
-    const row = data[i];
-    const status = String(row[0] || '')
-      .trim()
-      .toUpperCase();
-    const company = row[1];
-    const recipient = String(row[3] || '').trim();
-    const subject = row[6];
-    const body = row[7];
-    const rowIndex = i + 1;
+    if (!sheet) {
+      throw new Error('No se encontró la pestaña de outreach. Ejecuta la inicialización primero.');
+    }
 
-    if (status === 'READY' && recipient && recipient.includes('@')) {
+    const batchSendCap = getConfiguredIntProperty(
+      BATCH_SEND_CAP_PROPERTY,
+      DEFAULT_BATCH_SEND_CAP,
+      1
+    );
+    const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
+
+    let remainingQuota = MailApp.getRemainingDailyQuota();
+    if (remainingQuota <= quotaReserve) {
+      Logger.log(
+        'Batch send stopped before starting on ' +
+          sheet.getName() +
+          ': remaining Gmail quota (' +
+          remainingQuota +
+          ') is at or below reserve (' +
+          quotaReserve +
+          ').'
+      );
+      return {
+        sent: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'quota_reserve',
+        remainingQuota: remainingQuota,
+      };
+    }
+
+    const data = sheet.getDataRange().getValues();
+    if (data.length <= 1) {
+      return {
+        sent: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'completed',
+        remainingQuota: remainingQuota,
+      };
+    }
+
+    const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+
+    let sentCount = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    let stoppedReason = 'completed';
+
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const status = String(row[0] || '')
+        .trim()
+        .toUpperCase();
+      const company = row[1];
+      const recipient = String(row[3] || '').trim();
+      const subject = row[6];
+      const body = row[7];
+      const rowIndex = i + 1;
+
+      if (status !== 'READY' || !recipient || !recipient.includes('@')) {
+        continue;
+      }
+
+      if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+        stoppedReason = 'time_limit';
+        break;
+      }
+
+      if (sentCount >= batchSendCap) {
+        stoppedReason = 'batch_cap';
+        break;
+      }
+
+      const normalizedRecipient = recipient.toLowerCase();
+      if (suppressedRecipients.has(normalizedRecipient)) {
+        const matchInfo = suppressedRecipients.get(normalizedRecipient);
+        const dedupeNote =
+          'Skipped duplicate recipient: already marked ' +
+          matchInfo.status +
+          ' in ' +
+          matchInfo.tab;
+        sheet.getRange(rowIndex, 1).setValue('SKIP');
+        sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(dedupeNote));
+        skippedCount++;
+        Logger.log('Skipped duplicate email: ' + recipient + ' (' + dedupeNote + ')');
+        continue;
+      }
+
+      remainingQuota = MailApp.getRemainingDailyQuota();
+      if (remainingQuota <= quotaReserve) {
+        stoppedReason = 'quota_reserve';
+        break;
+      }
+
       try {
         GmailApp.sendEmail(recipient, subject, body, {
           name: SENDER_NAME,
@@ -1210,9 +1371,12 @@ function batchSendActiveTabOutreach() {
         sheet.getRange(rowIndex, 9).setValue(new Date().toISOString());
         sheet.getRange(rowIndex, 10).setValue('Successfully dispatched via Gmail');
         sentCount++;
+        suppressedRecipients.set(normalizedRecipient, { status: 'SENT', tab: 'current run' });
         Logger.log('Sent email to: ' + recipient + ' (' + company + ')');
 
-        Utilities.sleep(1200);
+        if (Date.now() - startTimeMs < MAX_EXECUTION_MS) {
+          Utilities.sleep(getRandomSendDelayMs());
+        }
       } catch (err) {
         errorCount++;
         sheet.getRange(rowIndex, 1).setValue('ERROR');
@@ -1220,12 +1384,33 @@ function batchSendActiveTabOutreach() {
         Logger.log('Error sending to ' + recipient + ': ' + err);
       }
     }
-  }
 
-  Logger.log(
-    'Batch complete on ' + sheet.getName() + '. Sent: ' + sentCount + ', Errors: ' + errorCount
-  );
-  return { sent: sentCount, errors: errorCount };
+    remainingQuota = MailApp.getRemainingDailyQuota();
+
+    Logger.log(
+      'Batch complete on ' +
+        sheet.getName() +
+        '. Sent: ' +
+        sentCount +
+        ', Skipped: ' +
+        skippedCount +
+        ', Errors: ' +
+        errorCount +
+        ', StoppedReason: ' +
+        stoppedReason +
+        ', RemainingQuota: ' +
+        remainingQuota
+    );
+    return {
+      sent: sentCount,
+      skipped: skippedCount,
+      errors: errorCount,
+      stoppedReason: stoppedReason,
+      remainingQuota: remainingQuota,
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
@@ -1358,27 +1543,57 @@ function detectAndMarkBounces() {
 }
 
 /**
- * Resets rows in active tab back to READY
+ * Safely resets ONLY 'ERROR' rows in the active outreach tab back to 'READY',
+ * preserving SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW,
+ * NEEDS_FALLBACK, and all timestamps/notes.
  */
-function resetActiveTabToReady() {
+function resetErrorsToReady() {
   const ss = getTargetSpreadsheet();
   let sheet = ss.getActiveSheet();
-  if (!sheet) sheet = ss.getSheetByName(OUTREACH_TAB_ES);
-  if (!sheet) return;
+  if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
+    sheet = ss.getSheetByName(OUTREACH_TAB_ES);
+  }
+  if (!sheet) return { reset: 0, cancelled: false };
 
+  let ui = null;
+  try {
+    if (typeof SpreadsheetApp.getUi === 'function') {
+      ui = SpreadsheetApp.getUi();
+    }
+  } catch (err) {
+    ui = null;
+  }
+
+  if (ui && typeof ui.alert === 'function' && ui.ButtonSet && ui.Button) {
+    const response = ui.alert(
+      'Confirmar reseteo de errores',
+      "¿Resetear únicamente las filas con estado 'ERROR' a 'READY' en '" +
+        sheet.getName() +
+        "'?\n\nLas filas en estado SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW y NEEDS_FALLBACK permanecerán intactas.",
+      ui.ButtonSet.YES_NO
+    );
+    if (response !== ui.Button.YES) {
+      Logger.log('resetErrorsToReady cancelled by operator on ' + sheet.getName());
+      return { reset: 0, cancelled: true };
+    }
+  }
+
+  let resetCount = 0;
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
     for (let r = 2; r <= lastRow; r++) {
       const current = String(sheet.getRange(r, 1).getValue() || '')
         .trim()
         .toUpperCase();
-      if (current !== 'SKIP' && current !== 'PENDING_REVIEW' && current !== 'NEEDS_FALLBACK') {
+      if (current === 'ERROR') {
         sheet.getRange(r, 1).setValue('READY');
-        sheet.getRange(r, 9).setValue('');
-        sheet.getRange(r, 10).setValue('');
+        resetCount++;
       }
     }
   }
+
+  Logger.log('resetErrorsToReady complete on ' + sheet.getName() + '. Reset: ' + resetCount);
+  return { reset: resetCount, cancelled: false };
 }
 
 /**
