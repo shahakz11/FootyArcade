@@ -212,6 +212,7 @@ jobs:
             tests/test_render_helpers.py \
             tests/test_render_linemup_short.py \
             tests/test_short_video_timing.py \
+            tests/test_single_pass_and_broll_gating.py \
             tests/test_teammates_dataset.py \
             tests/test_teammates_short.py \
             tests/test_top_scorers_integrity.py \

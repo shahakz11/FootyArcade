@@ -903,7 +903,115 @@ console.log(
   console.log(
     '✓ Test 13 Passed: Pre-consent attribution persists across navigation, purges on decline, and backfills one webhook page_view on grant'
   );
+
+  // Test 14: RAM-only pre-consent queue buffers up to 20 events when consent=null, flushes on grant, clears on deny
+  {
+    // 14a: Pre-consent buffering, shallow copy isolation, zero storage writes, chronological flush on grant
+    const env = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/anyone_but.html',
+    });
+    const mutableParams = {
+      gameId: 'anyone_but',
+      method: 'cta_button',
+      is_auto_open: true,
+      duration_ms: 420,
+    };
+    env.FootyUI.trackEvent('how_to_play_auto_open', { gameId: 'anyone_but' });
+    env.FootyUI.trackEvent('how_to_play_close', mutableParams);
+    mutableParams.method = 'mutated_after_call';
+
+    assert.strictEqual(env.fetchCalls.length, 0, 'Queued pre-consent events must not POST');
+    assert.strictEqual(
+      env.gtagCalls.filter((c) => c[0] === 'event').length,
+      0,
+      'Queued pre-consent events must not call gtag'
+    );
+    assert.deepStrictEqual(
+      Object.keys(env.lsStore),
+      [],
+      'Pre-consent queue must not write anything to localStorage'
+    );
+    assert.deepStrictEqual(
+      Object.keys(env.ssStore),
+      [],
+      'Pre-consent queue must not write queued events to sessionStorage'
+    );
+
+    env.FootyUI.FootyConsent.setConsent('granted');
+    const eventNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
+    assert.deepStrictEqual(
+      eventNames,
+      ['page_view', 'cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
+      'setConsent("granted") must flush pre-consent events right after page_view and cookie_consent_decision'
+    );
+    assert.strictEqual(
+      env.fetchCalls[3].body.method,
+      'cta_button',
+      'Queued params must be shallow-copied so caller mutation does not corrupt flushed payload'
+    );
+    assert.strictEqual(env.fetchCalls[3].body.is_auto_open, true);
+    assert.strictEqual(env.fetchCalls[3].body.duration_ms, 420);
+
+    const gtagClose = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'how_to_play_close');
+    assert.ok(gtagClose, 'Flushed how_to_play_close must also forward to GA4 gtag');
+    assert.strictEqual(gtagClose[2].method, 'cta_button');
+    assert.strictEqual(gtagClose[2].is_auto_open, true);
+    assert.strictEqual(gtagClose[2].duration_ms, 420);
+
+    // Second setConsent('granted') must not re-flush drained queue
+    env.fetchCalls.length = 0;
+    env.FootyUI.FootyConsent.setConsent('granted');
+    assert.deepStrictEqual(
+      env.fetchCalls.map((c) => c.body && c.body.eventName),
+      ['cookie_consent_decision'],
+      'Repeated setConsent("granted") must not replay already-flushed events'
+    );
+
+    // 14b: Queue is strictly bounded to 20 entries in RAM
+    const capEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    for (let i = 1; i <= 25; i += 1) {
+      capEnv.FootyUI.trackEvent(`custom_pre_consent_${i}`, { extraDetails: `seq:${i}` });
+    }
+    assert.strictEqual(capEnv.fetchCalls.length, 0);
+    capEnv.FootyUI.FootyConsent.setConsent('granted');
+    const replayedCustom = capEnv.fetchCalls
+      .map((c) => c.body && c.body.eventName)
+      .filter((name) => name && name.startsWith('custom_pre_consent_'));
+    assert.strictEqual(replayedCustom.length, 20, 'Pre-consent queue must cap at 20 entries');
+    assert.strictEqual(replayedCustom[0], 'custom_pre_consent_1');
+    assert.strictEqual(replayedCustom[19], 'custom_pre_consent_20');
+
+    // 14c: setConsent('denied') clears queue so later setConsent('granted') does not replay pre-denial events
+    const denyEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/anyone_but.html',
+    });
+    denyEnv.FootyUI.trackEvent('how_to_play_auto_open', { gameId: 'anyone_but' });
+    denyEnv.FootyUI.trackEvent('how_to_play_close', {
+      gameId: 'anyone_but',
+      method: 'escape',
+      is_auto_open: true,
+      duration_ms: 150,
+    });
+    denyEnv.FootyUI.FootyConsent.setConsent('denied');
+    assert.strictEqual(denyEnv.fetchCalls.length, 0);
+    assert.strictEqual(denyEnv.gtagCalls.filter((c) => c[0] === 'event').length, 0);
+
+    // Events emitted while denied must also not queue
+    denyEnv.FootyUI.trackEvent('how_to_play_open', { gameId: 'anyone_but' });
+    denyEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.deepStrictEqual(
+      denyEnv.fetchCalls.map((c) => c.body && c.body.eventName),
+      ['page_view', 'cookie_consent_decision'],
+      'Events queued before denial or emitted while denied must never replay on later grant'
+    );
+
+    console.log(
+      '✓ Test 14 Passed: RAM-only pre-consent queue enforces 20-entry cap, flushes on grant, and clears on deny'
+    );
+  }
 }
 
-console.log('\n🎉 ALL 13 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+console.log('\n🎉 ALL 14 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

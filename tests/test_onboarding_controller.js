@@ -27,6 +27,7 @@ function createDomHarness({
   const mockById = new Map();
   const docListeners = {};
   const fetchCalls = [];
+  const gtagCalls = [];
   let activeElement = null;
 
   function makeClassList(initial = []) {
@@ -219,6 +220,12 @@ function createDomHarness({
       setItem: (k, v) => {
         sessionStore.set(k, String(v));
       },
+      removeItem: (k) => {
+        sessionStore.delete(k);
+      },
+    },
+    gtag: (...args) => {
+      gtagCalls.push(args);
     },
     location: {
       hostname,
@@ -263,6 +270,7 @@ function createDomHarness({
   global.location = win.location;
   global.localStorage = win.localStorage;
   global.sessionStorage = win.sessionStorage;
+  global.gtag = win.gtag;
   global.fetch = (url, opts = {}) => {
     let payload = null;
     try {
@@ -285,6 +293,7 @@ function createDomHarness({
     doc,
     win,
     store,
+    sessionStore,
     htpBtn,
     htpModal,
     htpCard,
@@ -292,6 +301,7 @@ function createDomHarness({
     htpClose2,
     legacyText,
     fetchCalls,
+    gtagCalls,
   };
 }
 
@@ -468,6 +478,212 @@ function createDomHarness({
     'Spanish page must localize mini-board example'
   );
   console.log('✓ Test 5 passed: Game ID resolution & Spanish localization verified');
+}
+
+// ── Test 6: Pre-consent (consent = null) auto-open & close across all 4 paths, then grant replays in order ──
+{
+  const closeActions = [
+    ['cta_button', (h) => h.htpClose2._dispatch('click')],
+    ['close_button', (h) => h.htpClose1._dispatch('click')],
+    ['backdrop', (h) => h.htpModal._dispatch('click', { target: h.htpModal })],
+    ['escape', (h) => h.doc._dispatch('keydown', { key: 'Escape', preventDefault: () => {} })],
+  ];
+
+  for (const [expectedMethod, triggerClose] of closeActions) {
+    const h = createDomHarness({
+      pathname: '/games/anyone_but.html',
+      lang: 'en',
+      consent: null,
+    });
+    assert(
+      !h.htpModal.classList.contains('hidden'),
+      `Pre-consent (${expectedMethod}): #how-to-play-modal must auto-open`
+    );
+    assert.strictEqual(
+      h.fetchCalls.length,
+      0,
+      `Pre-consent (${expectedMethod}): auto-open must trigger zero fetch calls`
+    );
+    assert.strictEqual(
+      h.gtagCalls.filter((c) => c[0] === 'event').length,
+      0,
+      `Pre-consent (${expectedMethod}): auto-open must trigger zero gtag events`
+    );
+    assert.strictEqual(
+      h.store.get('footy_visitor_id'),
+      undefined,
+      `Pre-consent (${expectedMethod}): must not write footy_visitor_id`
+    );
+    assert.strictEqual(
+      h.sessionStore.get('footy_session_id'),
+      undefined,
+      `Pre-consent (${expectedMethod}): must not write footy_session_id`
+    );
+
+    triggerClose(h);
+    assert(
+      h.htpModal.classList.contains('hidden'),
+      `Pre-consent (${expectedMethod}): dismissal must hide modal`
+    );
+    assert.strictEqual(
+      h.store.get('footy_v2_anyone_but_htp_seen'),
+      '1',
+      `Pre-consent (${expectedMethod}): dismissal must persist seen flag`
+    );
+    assert.strictEqual(
+      h.fetchCalls.length,
+      0,
+      `Pre-consent (${expectedMethod}): dismissal must trigger zero fetch calls`
+    );
+    assert.strictEqual(
+      h.gtagCalls.filter((c) => c[0] === 'event').length,
+      0,
+      `Pre-consent (${expectedMethod}): dismissal must trigger zero gtag events`
+    );
+
+    h.FootyUI.FootyConsent.setConsent('granted');
+    const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
+    assert.deepStrictEqual(
+      webhookNames,
+      ['page_view', 'cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
+      `Grant after pre-consent (${expectedMethod}) must replay events in chronological order`
+    );
+
+    const closeWebhook = h.fetchCalls[3].payload;
+    assert.strictEqual(closeWebhook.method, expectedMethod);
+    assert.strictEqual(closeWebhook.is_auto_open, true);
+    assert.strictEqual(typeof closeWebhook.duration_ms, 'number');
+    assert(closeWebhook.duration_ms >= 0, 'duration_ms must be non-negative');
+    assert.strictEqual(closeWebhook.gameId, 'anyone_but');
+
+    const gtagEvents = h.gtagCalls.filter((c) => c[0] === 'event');
+    assert.deepStrictEqual(
+      gtagEvents.map((c) => c[1]),
+      ['cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
+      `GA4 gtag after grant (${expectedMethod}) must receive replayed events without duplicate page_view`
+    );
+    const closeGtagParams = gtagEvents[2][2];
+    assert.strictEqual(closeGtagParams.method, expectedMethod);
+    assert.strictEqual(closeGtagParams.is_auto_open, true);
+    assert.strictEqual(typeof closeGtagParams.duration_ms, 'number');
+    assert(closeGtagParams.duration_ms >= 0, 'gtag duration_ms must be non-negative');
+  }
+  console.log(
+    '✓ Test 6 passed: Pre-consent auto-open & dismissal across all 4 paths stay silent until grant, then replay in order'
+  );
+}
+
+// ── Test 7: Pre-consent deny clears RAM queue and subsequent grant does not replay pre-denial events ──
+{
+  const h = createDomHarness({
+    pathname: '/games/club_connect.html',
+    lang: 'en',
+    consent: null,
+  });
+  assert(!h.htpModal.classList.contains('hidden'), 'Modal auto-opens before consent');
+  h.htpClose2._dispatch('click');
+  assert.strictEqual(h.fetchCalls.length, 0);
+
+  h.FootyUI.FootyConsent.setConsent('denied');
+  assert.strictEqual(h.fetchCalls.length, 0, 'setConsent("denied") must send zero webhook calls');
+  assert.strictEqual(
+    h.gtagCalls.filter((c) => c[0] === 'event').length,
+    0,
+    'setConsent("denied") must send zero gtag events'
+  );
+
+  h.FootyUI.FootyConsent.setConsent('granted');
+  const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
+  assert.deepStrictEqual(
+    webhookNames,
+    ['page_view', 'cookie_consent_decision'],
+    'Grant after prior denial must NOT replay pre-denial onboarding events'
+  );
+  console.log(
+    '✓ Test 7 passed: setConsent("denied") clears pre-consent queue so later grant never replays pre-denial events'
+  );
+}
+
+// ── Test 8: Manual opens under granted consent emit how_to_play_open & how_to_play_close (is_auto_open: false) for all 4 methods ──
+{
+  const h = createDomHarness({
+    pathname: '/games/passport_fc.html',
+    lang: 'en',
+    consent: 'granted',
+    initialStorage: { footy_v2_passport_fc_htp_seen: '1' },
+  });
+  assert(h.htpModal.classList.contains('hidden'), 'Seen flag suppresses auto-open');
+
+  const paths = [
+    ['close_button', () => h.htpClose1._dispatch('click')],
+    ['cta_button', () => h.htpClose2._dispatch('click')],
+    ['backdrop', () => h.htpModal._dispatch('click', { target: h.htpModal })],
+    ['escape', () => h.doc._dispatch('keydown', { key: 'Escape', preventDefault: () => {} })],
+  ];
+
+  for (const [method, triggerClose] of paths) {
+    h.fetchCalls.length = 0;
+    h.gtagCalls.length = 0;
+
+    h.htpBtn._dispatch('click');
+    triggerClose();
+
+    const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
+    assert.deepStrictEqual(
+      webhookNames,
+      ['how_to_play_open', 'how_to_play_close'],
+      `Manual open + ${method} close must emit how_to_play_open and how_to_play_close`
+    );
+    const closePayload = h.fetchCalls[1].payload;
+    assert.strictEqual(closePayload.method, method);
+    assert.strictEqual(closePayload.is_auto_open, false);
+    assert.strictEqual(typeof closePayload.duration_ms, 'number');
+    assert(closePayload.duration_ms >= 0);
+
+    const closeGtag = h.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'how_to_play_close');
+    assert(closeGtag, `GA4 gtag must receive how_to_play_close for ${method}`);
+    assert.strictEqual(closeGtag[2].method, method);
+    assert.strictEqual(closeGtag[2].is_auto_open, false);
+    assert.strictEqual(typeof closeGtag[2].duration_ms, 'number');
+    assert(closeGtag[2].duration_ms >= 0);
+
+    // Triggering close while modal is already hidden must emit zero additional events
+    h.fetchCalls.length = 0;
+    h.gtagCalls.length = 0;
+    triggerClose();
+    assert.strictEqual(
+      h.fetchCalls.length,
+      0,
+      `Repeated ${method} close when hidden must emit zero webhook events`
+    );
+    assert.strictEqual(
+      h.gtagCalls.filter((c) => c[0] === 'event').length,
+      0,
+      `Repeated ${method} close when hidden must emit zero gtag events`
+    );
+  }
+  console.log(
+    '✓ Test 8 passed: Manual opens emit how_to_play_open and all 4 close paths emit how_to_play_close (is_auto_open: false)'
+  );
+}
+
+// ── Test 9: Permalink _p{N}.html URL resolves gameId without DOM or window overrides ──
+{
+  const hPerm = createDomHarness({
+    pathname: '/games/anyone_but_p42.html',
+    lang: 'en',
+    gameIdAttr: null,
+    windowGameId: undefined,
+  });
+  assert.strictEqual(
+    hPerm.FootyUI.resolveOnboardingGameId(),
+    'anyone_but',
+    'resolveOnboardingGameId() must strip _p42 suffix and return anyone_but'
+  );
+  const bodyHost = hPerm.htpCard.querySelector('[data-htp-body="true"]');
+  assert(bodyHost, 'Permalink route must hydrate visual onboarding modal');
+  assert(bodyHost.innerHTML.includes('5 LIVES'), 'Permalink route must render anyone_but rules');
+  console.log('✓ Test 9 passed: Permalink _p42 URL resolves gameId and hydrates rules modal');
 }
 
 console.log('\n🎉 ALL ONBOARDING CONTROLLER TESTS PASSED!');

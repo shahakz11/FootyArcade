@@ -5,17 +5,19 @@ import sys
 import re
 import json
 import fcntl
+import subprocess
 import tempfile
 import argparse
 import cv2
 import numpy as np
 from playwright.async_api import async_playwright
-from audio_sfx import build_audio_track, mux_audio_to_video
+from audio_sfx import build_audio_track
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
 )
+from scripts.render_helpers import FFMPEG_EXE, build_rawvideo_pipe_cmd
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
@@ -735,18 +737,10 @@ async def record_short_video(
                     trigger_voice_cue("cliffhanger")
                     await capture_hold(120)  # 4.0s loop cliffhanger hold
 
-                print(f"📹 Writing {len(frames)} raw video frames...")
-                pid = os.getpid()
-                temp_raw_mp4 = f"{output_mp4}.{pid}.raw.mp4"
-                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-                out = cv2.VideoWriter(temp_raw_mp4, fourcc, FPS, (WIDTH, HEIGHT))
-                for f in frames:
-                    out.write(f)
-                out.release()
-
                 await browser.close()
 
-                # Audio track synthesis & FFmpeg muxing
+                # Synthesize audio track BEFORE opening the single-pass FFmpeg pipe
+                pid = os.getpid()
                 total_dur = len(frames) / FPS
                 wav_track_path = f"{output_mp4}.{pid}.wav"
                 voice_wav_path = f"{output_mp4}.{pid}.voice.wav"
@@ -775,22 +769,50 @@ async def record_short_video(
                     except Exception:
                         pass
 
-                print("🎬 Muxing audio track with video via FFmpeg...")
-                final_mp4 = mux_audio_to_video(temp_raw_mp4, wav_track_path, output_mp4)
+                print(f"📹 Piping {len(frames)} raw video frames + audio directly to FFmpeg...")
+                ffmpeg_cmd = build_rawvideo_pipe_cmd(
+                    output_mp4,
+                    width=WIDTH,
+                    height=HEIGHT,
+                    fps=FPS,
+                    audio_input=wav_track_path,
+                    input_pix_fmt="bgr24",
+                    loop_audio=False,
+                    faststart=True,
+                    ffmpeg_exe=FFMPEG_EXE,
+                )
+                proc = subprocess.Popen(
+                    ffmpeg_cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                )
+                stderr_output = b""
+                try:
+                    for f in frames:
+                        try:
+                            proc.stdin.write(np.ascontiguousarray(f).tobytes())
+                        except BrokenPipeError:
+                            break
+                finally:
+                    if proc.stdin and not proc.stdin.closed:
+                        proc.stdin.close()
+                    if proc.stderr:
+                        stderr_output = proc.stderr.read()
+                        proc.stderr.close()
+                    proc.wait()
+                    if os.path.exists(wav_track_path):
+                        try:
+                            os.remove(wav_track_path)
+                        except Exception:
+                            pass
 
-                if os.path.exists(wav_track_path):
-                    try:
-                        os.remove(wav_track_path)
-                    except Exception:
-                        pass
-                if os.path.exists(temp_raw_mp4):
-                    try:
-                        os.remove(temp_raw_mp4)
-                    except Exception:
-                        pass
+                if proc.returncode != 0:
+                    err_msg = stderr_output.decode("utf-8", errors="ignore")
+                    raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
-                print(f"✨ Video successfully created with audio: {final_mp4}")
-                return final_mp4, target_name
+                print(f"✨ Video successfully created with audio: {output_mp4}")
+                return output_mp4, target_name
     finally:
         release_recording_lock(lock_fd)
 

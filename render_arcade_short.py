@@ -11,23 +11,22 @@ import re
 import math
 import json
 import asyncio
+import subprocess
 import tempfile
 import datetime
-import numpy as np
-import cv2
 from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.badge_manager import get_club_badge, normalize_club_name
-from scripts.render_helpers import get_font
+from scripts.render_helpers import FFMPEG_EXE, build_rawvideo_pipe_cmd, get_font
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
 )
-from audio_sfx import build_audio_track, mux_audio_to_video
+from audio_sfx import build_audio_track
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -582,11 +581,8 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
         master_audio_wav = os.path.join(temp_dir, "master_audio.wav")
         build_audio_track(sfx_timeline, TOTAL_DURATION, master_audio_wav, voice_wav_path=voice_wav)
 
-        # 2. Render Video Frames
+        # 2. Render Video Frames directly into single-pass FFmpeg pipe
         print(f"🖼️ Rendering {TOTAL_FRAMES} high-resolution frames (1080x1920 @ {FPS}fps)...")
-        raw_video_path = os.path.join(temp_dir, "video_silent.mp4")
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        video_writer = cv2.VideoWriter(raw_video_path, fourcc, FPS, (WIDTH, HEIGHT))
 
         # Pre-render static base templates
         bg_base = create_stadium_background(WIDTH, HEIGHT)
@@ -599,110 +595,145 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
 
         transfers = payload["transfers"]
 
-        for f_idx in range(TOTAL_FRAMES):
-            t = f_idx / FPS
-            frame_img = bg_base.copy()
-            frame_img.alpha_composite(header_base, (0, 40))
+        # Pre-render static transfer / career step cards once outside the frame loop
+        static_card_5 = None
+        static_card_2 = None
+        static_step_1 = None
+        static_step_2 = None
 
-            if game_id == "top_transfers":
-                # Card #5 (Warmup) enters at t=3.5s
-                if t >= 3.5 and len(transfers) > 4:
-                    t5 = transfers[4]
-                    c5 = render_transfer_card(
-                        from_club=t5.get("from_club_name", "Club A"),
-                        to_club=t5.get("to_club_name") or target_name,
-                        fee_str=format_fee(t5.get("transfer_fee", 0)),
-                        player_name=t5.get("player_name", ""),
-                        rank=5,
-                    )
-                    frame_img.alpha_composite(c5, (80, 260))
-
-                # Card #2 (Mid-tier) enters at t=7.0s
-                if t >= 7.0 and len(transfers) > 1:
-                    t2 = transfers[1]
-                    c2 = render_transfer_card(
-                        from_club=t2.get("from_club_name", "Club B"),
-                        to_club=t2.get("to_club_name") or target_name,
-                        fee_str=format_fee(t2.get("transfer_fee", 0)),
-                        player_name=t2.get("player_name", ""),
-                        rank=2,
-                    )
-                    frame_img.alpha_composite(c2, (80, 470))
-
-                # Card #1 (Centerpiece Mystery) enters at t=10.5s
-                if t >= 10.5 and len(transfers) > 0:
-                    t1 = transfers[0]
-                    countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
-                    c1 = render_mystery_spotlight_card(
-                        from_club=t1.get("from_club_name", "Origin Club"),
-                        to_club=t1.get("to_club_name") or target_name,
-                        fee_str=format_fee(t1.get("transfer_fee", 0)),
-                        countdown_sec=countdown_rem,
-                    )
-                    frame_img.alpha_composite(c1, (80, 680))
-
-            else:  # transfer_destination
-                # Step 1 enters at t=3.5s
-                if t >= 3.5 and len(transfers) > 0:
-                    s1 = transfers[0]
-                    c1 = render_career_step_card(
-                        step_num=1,
-                        from_club=s1.get("from_club_name", "Previous Club"),
-                        to_club=s1.get("to_club_name", "Current Club"),
-                        fee_str=format_fee(s1.get("transfer_fee", 0)),
-                    )
-                    frame_img.alpha_composite(c1, (80, 260))
-
-                # Step 2 enters at t=7.0s
-                if t >= 7.0 and len(transfers) > 1:
-                    s2 = transfers[1]
-                    c2 = render_career_step_card(
-                        step_num=2,
-                        from_club=s2.get("from_club_name", "Earlier Club"),
-                        to_club=s2.get("to_club_name", s1.get("from_club_name", "Club")),
-                        fee_str=format_fee(s2.get("transfer_fee", 0)),
-                    )
-                    frame_img.alpha_composite(c2, (80, 460))
-
-                # Step 3 (Mystery Origin Club) enters at t=10.5s
-                if t >= 10.5 and len(transfers) > 0:
-                    countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
-                    s_mystery = transfers[-1]
-                    c_myst = render_mystery_spotlight_card(
-                        from_club="Mystery Origin",
-                        to_club=s_mystery.get("to_club_name")
-                        or s_mystery.get("from_club_name", "First Club"),
-                        fee_str=format_fee(s_mystery.get("transfer_fee", 0))
-                        if s_mystery.get("transfer_fee")
-                        else "YOUTH / ACADEMY",
-                        countdown_sec=countdown_rem,
-                    )
-                    frame_img.alpha_composite(c_myst, (80, 660))
-
-            # Bottom CTA is always visible or intensifies after mystery
-            frame_img.alpha_composite(cta_base, (0, HEIGHT - 240))
-
-            # Convert PIL to OpenCV frame (BGR)
-            np_frame = np.array(frame_img.convert("RGB"))
-            bgr_frame = cv2.cvtColor(np_frame, cv2.COLOR_RGB2BGR)
-            video_writer.write(bgr_frame)
-
-            if f_idx % 60 == 0:
-                print(
-                    f"   Progress: {f_idx}/{TOTAL_FRAMES} frames ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
+        if game_id == "top_transfers":
+            if len(transfers) > 4:
+                t5 = transfers[4]
+                static_card_5 = render_transfer_card(
+                    from_club=t5.get("from_club_name", "Club A"),
+                    to_club=t5.get("to_club_name") or target_name,
+                    fee_str=format_fee(t5.get("transfer_fee", 0)),
+                    player_name=t5.get("player_name", ""),
+                    rank=5,
+                )
+            if len(transfers) > 1:
+                t2 = transfers[1]
+                static_card_2 = render_transfer_card(
+                    from_club=t2.get("from_club_name", "Club B"),
+                    to_club=t2.get("to_club_name") or target_name,
+                    fee_str=format_fee(t2.get("transfer_fee", 0)),
+                    player_name=t2.get("player_name", ""),
+                    rank=2,
+                )
+        else:  # transfer_destination
+            if len(transfers) > 0:
+                s1 = transfers[0]
+                static_step_1 = render_career_step_card(
+                    step_num=1,
+                    from_club=s1.get("from_club_name", "Previous Club"),
+                    to_club=s1.get("to_club_name", "Current Club"),
+                    fee_str=format_fee(s1.get("transfer_fee", 0)),
+                )
+            if len(transfers) > 1:
+                s1_from = transfers[0].get("from_club_name", "Club")
+                s2 = transfers[1]
+                static_step_2 = render_career_step_card(
+                    step_num=2,
+                    from_club=s2.get("from_club_name", "Earlier Club"),
+                    to_club=s2.get("to_club_name", s1_from),
+                    fee_str=format_fee(s2.get("transfer_fee", 0)),
                 )
 
-        video_writer.release()
-        print("✅ Frame rendering complete! Muxing audio track...")
+        cmd = build_rawvideo_pipe_cmd(
+            output_path,
+            width=WIDTH,
+            height=HEIGHT,
+            fps=FPS,
+            audio_input=master_audio_wav,
+            loop_audio=False,
+            faststart=True,
+            ffmpeg_exe=FFMPEG_EXE,
+        )
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+        )
+        stderr_output = b""
+        try:
+            for f_idx in range(TOTAL_FRAMES):
+                t = f_idx / FPS
+                frame_img = bg_base.copy()
+                frame_img.alpha_composite(header_base, (0, 40))
 
-        # 3. Mux Audio to Video with FFmpeg
-        res_video = mux_audio_to_video(raw_video_path, master_audio_wav, output_path)
-        if res_video and os.path.exists(res_video):
-            file_size_mb = os.path.getsize(res_video) / 1024 / 1024
-            print(f"🎉 Successfully rendered Arcade Short: {res_video} ({file_size_mb:.2f} MB)")
-            return res_video
+                if game_id == "top_transfers":
+                    # Card #5 (Warmup) enters at t=3.5s
+                    if t >= 3.5 and static_card_5 is not None:
+                        frame_img.alpha_composite(static_card_5, (80, 260))
+
+                    # Card #2 (Mid-tier) enters at t=7.0s
+                    if t >= 7.0 and static_card_2 is not None:
+                        frame_img.alpha_composite(static_card_2, (80, 470))
+
+                    # Card #1 (Centerpiece Mystery) enters at t=10.5s
+                    if t >= 10.5 and len(transfers) > 0:
+                        t1 = transfers[0]
+                        countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
+                        c1 = render_mystery_spotlight_card(
+                            from_club=t1.get("from_club_name", "Origin Club"),
+                            to_club=t1.get("to_club_name") or target_name,
+                            fee_str=format_fee(t1.get("transfer_fee", 0)),
+                            countdown_sec=countdown_rem,
+                        )
+                        frame_img.alpha_composite(c1, (80, 680))
+
+                else:  # transfer_destination
+                    # Step 1 enters at t=3.5s
+                    if t >= 3.5 and static_step_1 is not None:
+                        frame_img.alpha_composite(static_step_1, (80, 260))
+
+                    # Step 2 enters at t=7.0s
+                    if t >= 7.0 and static_step_2 is not None:
+                        frame_img.alpha_composite(static_step_2, (80, 460))
+
+                    # Step 3 (Mystery Origin Club) enters at t=10.5s
+                    if t >= 10.5 and len(transfers) > 0:
+                        countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
+                        s_mystery = transfers[-1]
+                        c_myst = render_mystery_spotlight_card(
+                            from_club="Mystery Origin",
+                            to_club=s_mystery.get("to_club_name")
+                            or s_mystery.get("from_club_name", "First Club"),
+                            fee_str=format_fee(s_mystery.get("transfer_fee", 0))
+                            if s_mystery.get("transfer_fee")
+                            else "YOUTH / ACADEMY",
+                            countdown_sec=countdown_rem,
+                        )
+                        frame_img.alpha_composite(c_myst, (80, 660))
+
+                # Bottom CTA is always visible or intensifies after mystery
+                frame_img.alpha_composite(cta_base, (0, HEIGHT - 240))
+
+                try:
+                    proc.stdin.write(frame_img.convert("RGB").tobytes())
+                except BrokenPipeError:
+                    break
+
+                if f_idx % 60 == 0:
+                    print(
+                        f"   Progress: {f_idx}/{TOTAL_FRAMES} frames ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
+                    )
+        finally:
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.close()
+            if proc.stderr:
+                stderr_output = proc.stderr.read()
+                proc.stderr.close()
+            proc.wait()
+
+        if proc.returncode != 0:
+            err_msg = stderr_output.decode("utf-8", errors="ignore")
+            raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
+
+        if os.path.exists(output_path):
+            file_size_mb = os.path.getsize(output_path) / 1024 / 1024
+            print(f"🎉 Successfully rendered Arcade Short: {output_path} ({file_size_mb:.2f} MB)")
+            return output_path
         else:
-            raise RuntimeError("FFmpeg audio-video muxing failed.")
+            raise RuntimeError("FFmpeg encoding produced no output file.")
 
 
 if __name__ == "__main__":
