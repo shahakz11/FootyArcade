@@ -968,7 +968,7 @@ body.fa-consent-open {
 }
 #fa-toast-container {
   position: fixed;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--fa-consent-height, 0px) + 24px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 100001;
@@ -978,6 +978,7 @@ body.fa-consent-open {
   pointer-events: none;
   max-width: 92vw;
   width: max-content;
+  transition: bottom 0.2s ease;
 }
 .fa-toast-item {
   background: rgba(20, 20, 20, 0.95);
@@ -1693,7 +1694,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
 /* src/footy-ui/css/pwa.css */
 .fa-pwa-banner-wrap {
   position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + var(--fa-consent-height, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 32px);

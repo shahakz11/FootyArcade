@@ -273,13 +273,14 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     f"{rel_path} missing required schema types; found {types}",
                 )
 
-                # ItemList includes teammates.html and matches the instant-play mode pill count
+                # ItemList includes teammates.html?league={slug} and matches the instant-play mode pill count
+                league_slug = en_path.strip("/").split("/")[-1]
                 item_list = next(b for b in blocks if b.get("@type") == "ItemList")
                 item_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
                 self.assertIn(
-                    f"{SITE_ORIGIN}{game_prefix}teammates.html",
+                    f"{SITE_ORIGIN}{game_prefix}teammates.html?league={league_slug}",
                     item_urls,
-                    f"{rel_path} ItemList JSON-LD missing teammates.html",
+                    f"{rel_path} ItemList JSON-LD missing teammates.html?league={league_slug}",
                 )
                 expected_pill = (
                     f"{len(item_urls)} MODOS INSTANTÁNEOS"

@@ -86,6 +86,33 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
 # rolling _d1..d7.html pages and compact games/puzzles/{gameId}/p{N}.json archives).
 MAX_DIST_BYTES: int = 80 * 1024 * 1024
 
+# Explicit allowlist of runtime keys preserved when staging dist/games.json.
+# Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.
+ALLOWED_RUNTIME_GAMES_JSON_KEYS: frozenset[str] = frozenset(
+    {
+        # Active lobby & shared UI runtime keys
+        "id",
+        "name",
+        "name_es",
+        "description",
+        "description_es",
+        "link",
+        "link_es",
+        "icon",
+        "accentHex",
+        "launchDate",
+        "cycleDays",
+        # Optional runtime & staging flags
+        "active",
+        "status",
+        "isNew",
+        "puzzleNum",
+    }
+)
+
+# Byte-size ceiling for the staged runtime dist/games.json catalog (16 KiB).
+MAX_STAGED_GAMES_JSON_BYTES: int = 16 * 1024
+
 # Explicitly allowlisted subdirectory inside games/ for published puzzle JSON archives.
 PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
 DEFAULT_LAUNCH_DATE: str = "2026-07-27"
@@ -136,6 +163,7 @@ EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
         "footy-ui.css",
         "footy-lobby.js",
         "footy-permalink.js",
+        "footy-league-mode.js",
         "footy-top10-engine.js",
     }
 )
@@ -182,6 +210,28 @@ def _stage_assets_dir(
     return missing
 
 
+def _stage_games_json(
+    src_path: Path,
+    dst_path: Path,
+    allowed_keys: frozenset[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
+) -> None:
+    """Filter source games.json to allowlisted runtime keys and write minified UTF-8 JSON."""
+    data = json.loads(src_path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError("games.json must contain a JSON array")
+
+    filtered: list[dict] = []
+    for idx, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            raise ValueError(f"games.json entry at index {idx} must be a JSON object")
+        filtered.append({key: value for key, value in entry.items() if key in allowed_keys})
+
+    dst_path.write_text(
+        json.dumps(filtered, separators=(",", ":"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
 def stage_hosting_dist(
     repo_root: Path = REPO_ROOT,
     dist_dir: Path | None = None,
@@ -204,7 +254,10 @@ def stage_hosting_dist(
         if not src.is_file():
             missing_sources.append(filename)
             continue
-        shutil.copy2(src, target_dir / filename)
+        if filename == "games.json":
+            _stage_games_json(src, target_dir / filename)
+        else:
+            shutil.copy2(src, target_dir / filename)
 
     copy_ignore = _make_copy_ignore((repo_root / "games").resolve())
     for dirname in ALLOWED_PUBLIC_DIRS:
@@ -377,6 +430,38 @@ def _verify_puzzle_archive_dir(
     return errors, puzzle_files_checked
 
 
+def _verify_staged_games_json(
+    games_json_path: Path,
+    allowed_keys: frozenset[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
+    max_bytes: int | None = MAX_STAGED_GAMES_JSON_BYTES,
+) -> list[str]:
+    """Verify staged dist/games.json contains only allowlisted runtime keys and stays compact."""
+    errors: list[str] = []
+    size_bytes = games_json_path.stat().st_size
+    if max_bytes is not None and size_bytes > max_bytes:
+        errors.append(
+            f"Staged dist/games.json size ({size_bytes} bytes) exceeds ceiling ({max_bytes} bytes)"
+        )
+
+    data = json.loads(games_json_path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError("games.json must contain a JSON array")
+
+    for idx, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            errors.append(f"Invalid entry at index {idx} in dist/games.json: expected JSON object")
+            continue
+        disallowed = sorted(set(entry.keys()) - allowed_keys)
+        if disallowed:
+            entry_label = entry.get("id") or f"index {idx}"
+            errors.append(
+                f"Disallowed key(s) in dist/games.json entry '{entry_label}': "
+                + ", ".join(disallowed)
+            )
+
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -386,6 +471,8 @@ def verify_staged_dist(
     allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
     max_dist_bytes: int | None = MAX_DIST_BYTES,
     today_date: date | None = None,
+    allowed_runtime_games_json_keys: Iterable[str] = ALLOWED_RUNTIME_GAMES_JSON_KEYS,
+    max_staged_games_json_bytes: int | None = MAX_STAGED_GAMES_JSON_BYTES,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
@@ -496,11 +583,18 @@ def verify_staged_dist(
             if not (dist_dir / rel).is_file():
                 errors.append(f"Service worker precache asset missing from dist/: {rel}")
 
-    # 7. Verify all active game pages from games.json exist in dist/.
+    # 7. Verify dist/games.json runtime schema, byte ceiling, and active game pages.
     active_games = 0
     games_json_path = dist_dir / "games.json"
     if games_json_path.is_file():
         try:
+            errors.extend(
+                _verify_staged_games_json(
+                    games_json_path,
+                    allowed_keys=frozenset(allowed_runtime_games_json_keys),
+                    max_bytes=max_staged_games_json_bytes,
+                )
+            )
             for rel in _extract_active_game_paths(games_json_path):
                 active_games += 1
                 if not (dist_dir / rel).is_file():

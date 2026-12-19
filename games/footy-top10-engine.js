@@ -83,17 +83,25 @@
     let livesCtrl, dropdown, modal;
 
     function getVarSessionKey(phase) {
+      const leagueScope =
+        typeof window !== 'undefined' &&
+        window.FootyLeagueMode &&
+        typeof window.FootyLeagueMode.getStorageScope === 'function'
+          ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+          : '';
       if (typeof config.getVarSessionKey === 'function') {
-        return config.getVarSessionKey(phase, {
-          gameId: GAME_ID,
-          varStoragePrefix: VAR_STORAGE_PREFIX,
-          puzzleNum,
-          puzzleId,
-          activeGameData,
-        });
+        return (
+          config.getVarSessionKey(phase, {
+            gameId: GAME_ID,
+            varStoragePrefix: VAR_STORAGE_PREFIX,
+            puzzleNum,
+            puzzleId,
+            activeGameData,
+          }) + leagueScope
+        );
       }
       const suffix = phase === 'save' ? puzzleId : puzzleNum;
-      return `${VAR_STORAGE_PREFIX}_${GAME_ID}_${suffix}`;
+      return `${VAR_STORAGE_PREFIX}_${GAME_ID}${leagueScope}_${suffix}`;
     }
 
     function checkAlreadyPlayed() {
