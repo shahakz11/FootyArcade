@@ -1170,7 +1170,11 @@ FootyUI.bootGamePermalink(
           typeof window.FootyLeagueMode.getStorageScope === 'function'
             ? window.FootyLeagueMode.getStorageScope(GAME_ID)
             : '';
-        localStorage.removeItem(`footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`);
+        if (leagueScope) {
+          localStorage.removeItem(`footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`);
+        } else {
+          localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
+        }
       } catch (e) {}
 
       showResultModal(isFullWin, finalOutcome);
