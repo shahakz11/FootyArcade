@@ -900,6 +900,7 @@
         let modal;
         let storage;
         let gameOver = false;
+        let lastGameWasRendirse = false;
 
         // Unlocked / Found players set (keys: player_id)
         let foundPlayerIds = new Set();
@@ -951,7 +952,7 @@
                 counterId: 'lives-counter',
                 heartId:   'fa-heart-icon',
                 initial:   INITIAL_LIVES,
-                onDead:    () => endGame(false, 'loss'),
+                onDead:    () => endGame(false, false),
                 onChange:  (val) => {
                     const addLifeBtn = document.getElementById('add-life-btn');
                     if (addLifeBtn) {
@@ -1075,8 +1076,8 @@
                 const maxScore = (stored && stored.maxScore) || puzzleData.total_missing || 6;
                 const won = stored ? Boolean(stored.won) : (score >= maxScore);
                 const isPartial = !won && ((stored && stored.outcome === 'partial') || score >= Math.ceil(maxScore / 2));
-                const outcome = won ? 'win' : (isPartial ? 'partial' : ((stored && stored.outcome) || 'loss'));
-                showResultModal(won, outcome, true, score);
+                const outcome = won ? 'win' : (isPartial ? 'partial' : 'loss');
+                showResultModal(won, outcome, true, score, lastGameWasRendirse);
             });
 
             // Rendirse Button
@@ -1094,7 +1095,7 @@
                         if (typeof FootyUI.trackGiveUp === 'function') {
                             FootyUI.trackGiveUp({ score: foundPlayerIds.size, maxScore: puzzleData.total_missing || 6, lives: livesCtrl.get() });
                         }
-                        endGame(false, 'giveup');
+                        endGame(false, true);
                     }
                 });
             });
@@ -1611,7 +1612,7 @@
 
                 // Check Win condition
                 if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
-                    endGame(true, 'win');
+                    endGame(true, false);
                 }
                 return;
             }
@@ -1622,6 +1623,17 @@
                 return isStarterMatch(p);
             });
             if (alreadyFound) {
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: guessName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        score: foundPlayerIds.size,
+                        maxScore: puzzleData.total_missing || 6,
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        target: alreadyFound.player_name || puzzleData.clash_name || ''
+                    });
+                }
                 FootyUI.toast(isEs ? `¡${alreadyFound.player_name} ya fue resuelto!` : `${alreadyFound.player_name} was already solved!`, 'info');
                 dropdown.clearSelection();
                 dropdown.reset();
@@ -1635,6 +1647,17 @@
                 return isStarterMatch(p);
             });
             if (alreadyRevealed) {
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: guessName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        score: foundPlayerIds.size,
+                        maxScore: puzzleData.total_missing || 6,
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        target: alreadyRevealed.player_name || puzzleData.clash_name || ''
+                    });
+                }
                 FootyUI.toast(isEs ? `¡${alreadyRevealed.player_name} ya es visible en la alineación titular!` : `${alreadyRevealed.player_name} is already visible in the starting lineup!`, 'info');
                 dropdown.clearSelection();
                 dropdown.reset();
@@ -1645,6 +1668,17 @@
             // 4. Check if already guessed wrong
             const alreadyWrong = Array.from(wrongGuessesSet).some(w => normStr(w) === normGuess);
             if (alreadyWrong) {
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: guessName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        score: foundPlayerIds.size,
+                        maxScore: puzzleData.total_missing || 6,
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        target: puzzleData.clash_name || ''
+                    });
+                }
                 FootyUI.toast(isEs ? `¡Ya habías intentado ${guessName}!` : `You already guessed ${guessName}!`, 'info');
                 dropdown.clearSelection();
                 dropdown.reset();
@@ -1653,19 +1687,20 @@
             }
 
             // 5. Incorrect guess: player was not in this starting XI
-            livesCtrl.lose();
             wrongGuessesSet.add(guessName);
             wrongGuessesCtrl.add(guessName);
+            const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
             if (typeof FootyUI.trackGuess === 'function') {
                 FootyUI.trackGuess({
                     guess: guessName,
                     isCorrect: false,
                     score: foundPlayerIds.size,
                     maxScore: puzzleData.total_missing || 6,
-                    lives: livesCtrl ? livesCtrl.get() : 0,
+                    lives: remainingLives,
                     target: puzzleData.clash_name || ''
                 });
             }
+            livesCtrl.lose();
             dropdown.clearSelection();
             dropdown.reset();
             if (input) input.value = '';
@@ -1743,11 +1778,12 @@
             });
         }
 
-        function showResultModal(won, outcome = 'win', isRestore = false, scoreOverride = null) {
+        function showResultModal(won, outcome = 'win', isRestore = false, scoreOverride = null, isRendirse = false) {
             const score = typeof scoreOverride === 'number' ? scoreOverride : foundPlayerIds.size;
             const maxScore = puzzleData.total_missing || 6;
             const isFullWin = won || (score >= maxScore);
             const isPartial = !isFullWin && (outcome === 'partial' || score >= Math.ceil(maxScore / 2));
+            const canonicalOutcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
             const stats = storage.getStats();
             const isEs = isSpanish();
 
@@ -1763,7 +1799,7 @@
                 ? lineupsCompletedLabel 
                 : (isPartial 
                     ? solidEffortLabel 
-                    : (outcome === 'giveup' ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'FIN DE LA PARTIDA')));
+                    : (isRendirse ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'FIN DE LA PARTIDA')));
 
             let msg = isFullWin 
                 ? (isEs 
@@ -1792,7 +1828,7 @@
                 isRestore:       isRestore,
                 won:             isFullWin,
                 isPartial:       isPartial,
-                outcome:         isFullWin ? 'win' : (isPartial ? 'partial' : outcome),
+                outcome:         canonicalOutcome,
                 title:           title,
                 message:         msg,
                 score:           score,
@@ -1812,9 +1848,10 @@
             }
         }
 
-        function endGame(won, outcome = 'win') {
+        function endGame(won, isRendirse = false) {
             if (gameOver) return;
             gameOver = true;
+            lastGameWasRendirse = Boolean(isRendirse);
 
             // Hide input panel and surrender button
             const guessPanel = document.getElementById('fa-guess-panel');
@@ -1826,7 +1863,7 @@
             const maxScore = puzzleData.total_missing || 6;
             const isFullWin = won || (score >= maxScore);
             const isPartial = !isFullWin && (score >= Math.ceil(maxScore / 2));
-            const finalOutcome = isFullWin ? 'win' : (isPartial ? 'partial' : outcome);
+            const finalOutcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
 
             // Show Game Over Summary Banner
             const isEs = isSpanish();
@@ -1858,7 +1895,7 @@
                 localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
             } catch(e) {}
 
-            showResultModal(isFullWin, finalOutcome);
+            showResultModal(isFullWin, finalOutcome, false, null, Boolean(isRendirse));
         }
 
         function saveGameProgress() {
@@ -1893,7 +1930,7 @@
             const maxScore = result.maxScore || puzzleData.total_missing || 6;
             const isFullWin = Boolean(result.won);
             const isPartial = !isFullWin && (result.outcome === 'partial' || score >= Math.ceil(maxScore / 2));
-            const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : (result.outcome || 'loss'));
+            const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
 
             const banner = document.getElementById('game-over-banner');
             if (banner) banner.classList.remove('hidden');
@@ -1908,7 +1945,7 @@
             }
 
             revealAllUnsolved();
-            showResultModal(isFullWin, outcome, true, score);
+            showResultModal(isFullWin, outcome, true, score, false);
             return true;
         }
 
@@ -1935,9 +1972,9 @@
 
                 // If saved progress completed the match or expended lives
                 if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
-                    endGame(true, 'win');
+                    endGame(true, false);
                 } else if (livesCtrl.isDead()) {
-                    endGame(false, 'loss');
+                    endGame(false, false);
                 }
             }
         }

@@ -858,8 +858,14 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         ) as f:
             pw_content = f.read()
 
-        pw_track = wrong_track_re.search(pw_content)
-        self.assertIsNotNone(pw_track)
+        pw_wrong_matches = [
+            m for m in wrong_track_re.finditer(pw_content) if "isDuplicate: true" not in m.group(0)
+        ]
+        self.assertTrue(
+            pw_wrong_matches,
+            "played_with_template.html missing non-duplicate wrong-guess FootyUI.trackGuess call",
+        )
+        pw_track = pw_wrong_matches[-1]
         pw_before = pw_content[max(0, pw_track.start() - 800) : pw_track.start()]
         self.assertIn(
             "wrongGuessesList.push(",
@@ -901,6 +907,250 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             trigger_match.group(1),
             "GAME_START_TRIGGER_EVENTS must include 'game_end'",
         )
+
+    def _iter_mode_template_and_compiled_pages(self, mode):
+        """Yield relative paths for a mode's template and all 16 compiled EN/ES daily + archive pages."""
+        yield f"templates/{mode}_template.html"
+        suffixes = [""] + [f"_d{d}" for d in range(1, 8)]
+        for prefix in ("games", os.path.join("es", "games")):
+            for suffix in suffixes:
+                yield os.path.join(prefix, f"{mode}{suffix}.html")
+
+    def test_played_with_telemetry_payload_contract(self):
+        """Verify Played With captures clueStep before mutating revealedClues and tracks duplicate guesses across template and compiled pages."""
+        checked = 0
+        for rel_path in self._iter_mode_template_and_compiled_pages("played_with"):
+            with self.subTest(file=rel_path):
+                with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                clue_step_idx = content.find("const clueStep = revealedClues.length")
+                win_mutate_idx = content.find("revealedClues = [0, 1, 2, 3, 4]")
+                wrong_mutate_idx = content.find("revealedClues.push(nextClue)")
+                self.assertNotEqual(
+                    clue_step_idx,
+                    -1,
+                    f"{rel_path} must capture const clueStep = revealedClues.length before mutating revealedClues",
+                )
+                self.assertNotEqual(
+                    win_mutate_idx, -1, f"{rel_path} missing win revealedClues mutation"
+                )
+                self.assertNotEqual(
+                    wrong_mutate_idx, -1, f"{rel_path} missing wrong revealedClues mutation"
+                )
+                self.assertLess(
+                    clue_step_idx,
+                    win_mutate_idx,
+                    f"{rel_path} must capture clueStep before winning revealedClues mutation",
+                )
+                self.assertLess(
+                    clue_step_idx,
+                    wrong_mutate_idx,
+                    f"{rel_path} must capture clueStep before wrong-guess revealedClues mutation",
+                )
+
+                guess_calls = [
+                    raw_args
+                    for method, _, raw_args in _iter_track_calls(content)
+                    if method == "trackGuess"
+                ]
+                self.assertGreaterEqual(
+                    len(guess_calls),
+                    3,
+                    f"{rel_path} must have duplicate, win, and wrong FootyUI.trackGuess calls",
+                )
+
+                dup_calls = [c for c in guess_calls if "isDuplicate: true" in c]
+                win_calls = [c for c in guess_calls if "isCorrect: true" in c]
+                wrong_calls = [
+                    c
+                    for c in guess_calls
+                    if "isCorrect: false" in c and "isDuplicate: true" not in c
+                ]
+
+                self.assertEqual(
+                    len(dup_calls),
+                    1,
+                    f"{rel_path} must have 1 duplicate-guess FootyUI.trackGuess call",
+                )
+                self.assertEqual(
+                    len(win_calls), 1, f"{rel_path} must have 1 winning trackGuess call"
+                )
+                self.assertEqual(
+                    len(wrong_calls), 1, f"{rel_path} must have 1 wrong trackGuess call"
+                )
+
+                for required_field in (
+                    "isCorrect: false",
+                    "isDuplicate: true",
+                    "step: revealedClues.length",
+                    "target: targetMystery",
+                    "lives: livesCtrl.get()",
+                    "score: 0",
+                    "maxScore: 5",
+                ):
+                    self.assertIn(
+                        required_field,
+                        dup_calls[0],
+                        f"{rel_path} duplicate trackGuess missing {required_field}",
+                    )
+
+                self.assertIn(
+                    "step: clueStep",
+                    win_calls[0],
+                    f"{rel_path} winning trackGuess must pass step: clueStep",
+                )
+                self.assertNotIn(
+                    "step: revealedClues.length",
+                    win_calls[0],
+                    f"{rel_path} winning trackGuess must not pass mutated revealedClues.length",
+                )
+                self.assertIn(
+                    "step: clueStep",
+                    wrong_calls[0],
+                    f"{rel_path} wrong trackGuess must pass step: clueStep",
+                )
+                self.assertNotIn(
+                    "step: revealedClues.length",
+                    wrong_calls[0],
+                    f"{rel_path} wrong trackGuess must not pass mutated revealedClues.length",
+                )
+                checked += 1
+
+        self.assertEqual(checked, 17)
+
+    def test_linem_up_telemetry_payload_contract(self):
+        """Verify Line'm Up emits canonical outcomes, preserves surrender UX/trackGiveUp, and tracks all 3 duplicate-guess branches."""
+        checked = 0
+        for rel_path in self._iter_mode_template_and_compiled_pages("linem_up"):
+            with self.subTest(file=rel_path):
+                with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                self.assertNotIn(
+                    "'giveup'",
+                    content,
+                    f"{rel_path} must not emit non-canonical 'giveup' outcome",
+                )
+                self.assertNotIn(
+                    '"giveup"',
+                    content,
+                    f'{rel_path} must not emit non-canonical "giveup" outcome',
+                )
+                self.assertIn(
+                    "FootyUI.trackGiveUp(",
+                    content,
+                    f"{rel_path} must preserve FootyUI.trackGiveUp on surrender",
+                )
+                self.assertIn(
+                    "endGame(false, true)",
+                    content,
+                    f"{rel_path} surrender handler must pass boolean isSurrender=true to endGame",
+                )
+                surrender_flag = (
+                    "isRendirse"
+                    if rel_path.startswith(os.path.join("es", "games"))
+                    else "isSurrender"
+                )
+                self.assertIn(
+                    f"function endGame(won, {surrender_flag} = false)",
+                    content,
+                    f"{rel_path} endGame must accept boolean {surrender_flag} flag",
+                )
+                self.assertIn(
+                    "const finalOutcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');",
+                    content,
+                    f"{rel_path} endGame must compute canonical finalOutcome ('win' | 'partial' | 'loss')",
+                )
+                self.assertIn(
+                    "storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome);",
+                    content,
+                    f"{rel_path} must persist canonical finalOutcome via storage.recordResult",
+                )
+                self.assertIn(
+                    f"{surrender_flag} ? (isEs ? 'RENDIDO' : 'SURRENDERED')",
+                    content,
+                    f"{rel_path} must preserve SURRENDERED/RENDIDO modal title via {surrender_flag}",
+                )
+
+                guess_calls = [
+                    raw_args
+                    for method, _, raw_args in _iter_track_calls(content)
+                    if method == "trackGuess"
+                ]
+                dup_calls = [
+                    c for c in guess_calls if "isDuplicate: true" in c and "isCorrect: false" in c
+                ]
+                self.assertGreaterEqual(
+                    len(dup_calls),
+                    3,
+                    f"{rel_path} must emit FootyUI.trackGuess with isCorrect: false and isDuplicate: true in all 3 duplicate branches",
+                )
+                checked += 1
+
+        self.assertEqual(checked, 17)
+
+    def test_this_and_that_telemetry_payload_contract(self):
+        """Verify This and That uses canonical trackHint keys and tracks duplicate guesses across template and compiled pages."""
+        checked = 0
+        for rel_path in self._iter_mode_template_and_compiled_pages("this_and_that"):
+            with self.subTest(file=rel_path):
+                with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                hint_calls = [
+                    raw_args
+                    for method, _, raw_args in _iter_track_calls(content)
+                    if method == "trackHint"
+                ]
+                self.assertEqual(
+                    len(hint_calls),
+                    2,
+                    f"{rel_path} must have exactly 2 FootyUI.trackHint calls (card_hint and manual_reveal)",
+                )
+
+                seen_hint_types = set()
+                for raw_args in hint_calls:
+                    for canonical_key in (
+                        "step: index + 1",
+                        "target: name",
+                        "lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES",
+                        "hintType:",
+                    ):
+                        self.assertIn(
+                            canonical_key,
+                            raw_args,
+                            f"{rel_path} FootyUI.trackHint missing canonical key {canonical_key!r}: {raw_args!r}",
+                        )
+                    self.assertIsNone(
+                        re.search(r"\b(?:index\s*(?:,|:|\})|player\s*:|type\s*:)", raw_args),
+                        f"{rel_path} FootyUI.trackHint must not pass legacy index/player/type keys: {raw_args!r}",
+                    )
+                    m = re.search(r"hintType:\s*['\"]([^'\"]+)['\"]", raw_args)
+                    if m:
+                        seen_hint_types.add(m.group(1))
+
+                self.assertEqual(
+                    seen_hint_types,
+                    {"card_hint", "manual_reveal"},
+                    f"{rel_path} must emit both card_hint and manual_reveal hintType values",
+                )
+
+                dup_guess_calls = [
+                    raw_args
+                    for method, _, raw_args in _iter_track_calls(content)
+                    if method == "trackGuess"
+                    and "isDuplicate: true" in raw_args
+                    and "isCorrect: false" in raw_args
+                ]
+                self.assertGreaterEqual(
+                    len(dup_guess_calls),
+                    1,
+                    f"{rel_path} must emit FootyUI.trackGuess with isDuplicate: true and isCorrect: false",
+                )
+                checked += 1
+
+        self.assertEqual(checked, 17)
 
 
 if __name__ == "__main__":
