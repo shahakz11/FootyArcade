@@ -1174,6 +1174,7 @@ def main(argv=None):
     # Restore their true modern metadata/market values instead of mutating them into legends.
     hijacked_modern_metadata = {
         48930: {"Nationality": "Portugal", "Position": "Midfield"},
+        387925: {"Nationality": "Brazil", "Position": "Goalkeeper"},
         522090: {"Nationality": "Brazil", "Position": "Midfield"},
     }
     hijacked_modern_ids = {

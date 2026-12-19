@@ -603,6 +603,7 @@
     <!-- Shared component library -->
     <script src="../games/footy-i18n.min.js?v=15"></script>
     <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -818,7 +819,15 @@
         // ── Global Game Variables ─────────────────────────────
         const GAME_ID        = 'passport_fc';
         const INITIAL_LIVES  = 5;
-        const activeGameData = typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME : null;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME : null,
+            embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+            maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
 
         // Key playerMap by canonical player_id (falling back to name|nationality|position) so homonyms like Ronaldo and Rodri are never collapsed
         const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
@@ -851,9 +860,7 @@
 
         const allPlayersList = Array.from(playerMap.values());
 
-        const puzzleNum      = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1;
-        const puzzleId       = typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : (typeof activeGameData !== 'undefined' && activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
-        const isBackInTime   = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
+        const puzzleId       = _bootPuzzleId !== undefined ? _bootPuzzleId : (typeof activeGameData !== 'undefined' && activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
         const maxBackDays    = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
         const gameNote       = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
 
@@ -867,7 +874,7 @@
         // FootyUI Controller Instances
         let dropdown, livesCtrl, wrongGuesses, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor('#10b981');
 
             storage = new FootyUI.FootyStorage(GAME_ID);
@@ -877,7 +884,7 @@
                 heartId: 'fa-heart-icon',
                 initial: INITIAL_LIVES,
                 onDead: () => {
-                    endGame(false);
+                    if (!gameOver) endGame(false);
                 },
                 onChange: (val) => {
                     const addLifeBtn = document.getElementById('add-life-btn');
@@ -1059,29 +1066,13 @@
             }
 
             // Back-in-time Prev/Next navigation
-            let currentOffset = 0;
-            const match = window.location.pathname.match(/_d(\d+)\.html$/);
-            if (match) currentOffset = parseInt(match[1], 10);
-
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-                backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                backBtn.classList.remove('hidden');
-            } else {
-                backBtn.classList.add('hidden');
-                backBtn.removeAttribute('href');
-            }
-
-            if (currentOffset > 1) {
-                frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-            } else if (currentOffset === 1) {
-                frontBtn.href = `${GAME_ID}.html`;
-            } else {
-                frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                frontBtn.removeAttribute('href');
-            }
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset,
+                maxBackDays,
+                isBackInTime,
+            });
 
             renderLadderUI();
             updateActiveStepPanel();
@@ -1630,7 +1621,9 @@
             const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
 
             // Save to FootyStorage and step history
-            storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
+            storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome, {
+                lives: livesCtrl ? livesCtrl.get() : 0
+            });
             try {
                 const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
                 localStorage.setItem(stepKey, JSON.stringify(stepRecords));
@@ -1766,6 +1759,14 @@
             if (!result) return;
 
             gameOver = true;
+            const isLegacyLoss = result.outcome === 'loss' || (!result.won && result.outcome !== 'partial');
+            const restoredLives = typeof result.lives === 'number' && Number.isFinite(result.lives)
+                ? result.lives
+                : (isLegacyLoss ? 0 : INITIAL_LIVES);
+            if (livesCtrl) {
+                livesCtrl.set(restoredLives, { silent: true });
+            }
+
             try {
                 const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
                 const raw = localStorage.getItem(stepKey);
@@ -1780,6 +1781,7 @@
             document.getElementById('fa-guess-panel').classList.add('hidden');
             const addLifeBtn = document.getElementById('add-life-btn');
             if (addLifeBtn) addLifeBtn.classList.add('hidden');
+            showPassportModal(true);
         }
 
         function saveCurrentProgress() {
@@ -1822,6 +1824,7 @@
                 updateActiveStepPanel();
             }
         }
+        });
     </script>
 </body>
 </html>

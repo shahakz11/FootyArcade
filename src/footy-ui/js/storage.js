@@ -1,4 +1,5 @@
 // Persistent localStorage state, streaks, and archive in-progress tracking
+import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
@@ -117,6 +118,27 @@ export function FootyStorage(gameId) {
   }
 
   /**
+   * Dynamically resolves whether a puzzle interaction should use archive ('bit_') storage
+   * or today's live daily storage. Same-day _p{today} links resolve to daily mode even if
+   * the caller passed isBackInTime=true.
+   */
+  function resolveArchiveMode(puzzleNum, isBackInTime) {
+    if (!isBackInTime) return false;
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    if (/_p\d+\.html$/.test(p)) {
+      return resolveIsBackInTime(p, gameId, puzzleNum);
+    }
+    if (/_d\d+\.html$/.test(p)) return true;
+    const numericPuzzle = Number(puzzleNum);
+    if (!Number.isFinite(numericPuzzle) || numericPuzzle <= 0) return true;
+    const liveTodayNum = getGamePuzzleNum(gameId);
+    if (liveTodayNum > 0 && numericPuzzle === liveTodayNum) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
    * Returns null if either input is missing or malformed.
    */
@@ -175,18 +197,14 @@ export function FootyStorage(gameId) {
   function resolveTodayStatus(d) {
     const res = resolveTodayResult(d);
     if (res) {
-      if (res.won || res.outcome === 'win') {
-        return { status: 'won', score: res.score, maxScore: res.maxScore, outcome: 'win' };
-      }
-      if (res.outcome === 'partial') {
-        return {
-          status: 'partial',
-          score: res.score,
-          maxScore: res.maxScore,
-          outcome: 'partial',
-        };
-      }
-      return { status: 'loss', score: res.score, maxScore: res.maxScore, outcome: 'loss' };
+      const outcome =
+        res.won || res.outcome === 'win' ? 'win' : res.outcome === 'partial' ? 'partial' : 'loss';
+      return {
+        status: outcome === 'win' ? 'won' : outcome,
+        score: res.score,
+        maxScore: res.maxScore,
+        outcome,
+      };
     }
     const data = loadInProgressData();
     if (data && data.date === todayStr() && data.state) {
@@ -199,25 +217,17 @@ export function FootyStorage(gameId) {
   this.getTodayResult = () => resolveTodayResult(load());
 
   /** Returns true if this specific puzzleNum is already in history */
-  this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
-    const d = load();
-    const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
-    const res = d.history[histKey];
-    if (!res) return false;
-    // Strict date verification: today's puzzle is only already played if recorded today
-    if (!isBackInTime && res.date !== todayStr()) {
-      return false;
-    }
-    return true;
-  };
+  this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
+    Boolean(this.getPuzzleResult(puzzleNum, isBackInTime));
 
   /** Get stored puzzle result or null */
   this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
     const d = load();
-    const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+    const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     const res = d.history[histKey] || null;
     // Strict date verification: ignore stale results from previous calendar dates or missing dates
-    if (res && !isBackInTime && res.date !== todayStr()) {
+    if (res && !archiveMode && res.date !== todayStr()) {
       return null;
     }
     return res;
@@ -225,11 +235,12 @@ export function FootyStorage(gameId) {
 
   /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
   this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
     const d = load();
-    const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+    const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     if (d.history[histKey]) {
       delete d.history[histKey];
-      if (!isBackInTime && String(d.lastPuzzleNum) === String(puzzleNum)) {
+      if (!archiveMode && String(d.lastPuzzleNum) === String(puzzleNum)) {
         d.lastPlayedDate = null;
         d.lastPuzzleNum = null;
       }
@@ -297,7 +308,8 @@ export function FootyStorage(gameId) {
 
   /** Clear any mid-game in-progress state */
   this.clearInProgress = (puzzleNum, isBackInTime = false) => {
-    if (isBackInTime) {
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+    if (archiveMode) {
       if (puzzleNum === undefined || puzzleNum === null) return;
       const map = loadArchiveInProgressMap();
       const key = String(puzzleNum);
@@ -319,8 +331,9 @@ export function FootyStorage(gameId) {
 
   /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
   this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
-    if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
-    if (isBackInTime) {
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+    if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
+    if (archiveMode) {
       if (puzzleNum === undefined || puzzleNum === null) return;
       try {
         const map = loadArchiveInProgressMap();
@@ -354,8 +367,9 @@ export function FootyStorage(gameId) {
 
   /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
   this.getInProgress = (puzzleNum, isBackInTime = false) => {
-    if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
-    if (isBackInTime) {
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+    if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
+    if (archiveMode) {
       if (puzzleNum === undefined || puzzleNum === null) return null;
       try {
         const map = loadArchiveInProgressMap();
@@ -415,18 +429,19 @@ export function FootyStorage(gameId) {
     outcome = null,
     extra = null
   ) => {
-    this.clearInProgress(puzzleNum, isBackInTime);
+    const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
+    this.clearInProgress(puzzleNum, archiveMode);
     const d = load();
     const today = todayStr();
-    const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
+    const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     const existing = d.history[histKey];
-    if (existing && (isBackInTime || existing.date === today)) {
+    if (existing && (archiveMode || existing.date === today)) {
       return Object.assign({}, d, { streak: getActiveStreak(d) });
     }
     const resolvedOutcome = outcome || (won ? 'win' : 'loss');
     const isPartial = resolvedOutcome === 'partial';
 
-    if (!isBackInTime) {
+    if (!archiveMode) {
       const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
       d.played++;
       if (won) {
@@ -443,17 +458,11 @@ export function FootyStorage(gameId) {
       d.lastPuzzleNum = puzzleNum;
     }
     // Always record in history (even back-in-time, separately keyed)
-    const entry =
+    const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+    d.history[histKey] =
       extra && typeof extra === 'object' && !Array.isArray(extra)
-        ? Object.assign({}, extra, {
-            won,
-            outcome: resolvedOutcome,
-            score,
-            maxScore,
-            date: today,
-          })
-        : { won, outcome: resolvedOutcome, score, maxScore, date: today };
-    d.history[histKey] = entry;
+        ? Object.assign({}, extra, base)
+        : base;
     save(d);
     return Object.assign({}, d, { streak: getActiveStreak(d) });
   };

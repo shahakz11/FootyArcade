@@ -259,6 +259,7 @@ const vm = require('vm');
 const assert = require('assert');
 
 const html = fs.readFileSync(path.join(process.cwd(), 'templates', 'anyone_but_template.html'), 'utf8');
+const permalinkJs = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-permalink.js'), 'utf8');
 const fnMatch = html.match(/function setupNavButtons\(\)\s*\{[\s\S]*?\n        \}/);
 assert.ok(fnMatch, 'Could not locate setupNavButtons() in templates/anyone_but_template.html');
 const fnSource = fnMatch[0];
@@ -269,6 +270,7 @@ function makeBtn() {
     return {
         get href() { return attrs.href; },
         set href(v) { attrs.href = String(v); },
+        setAttribute(k, v) { attrs[k] = String(v); },
         removeAttribute(k) { delete attrs[k]; },
         getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
         classList: {
@@ -286,6 +288,7 @@ function runSetup({ dayOffset, pathname, maxBackDays = 7, puzzleNum = 20 }) {
         GAME_ID: 'anyone_but',
         maxBackDays,
         puzzleNum,
+        isBackInTime: Boolean(dayOffset),
         window: { location: { pathname } },
         document: {
             getElementById: (id) => {
@@ -299,6 +302,8 @@ function runSetup({ dayOffset, pathname, maxBackDays = 7, puzzleNum = 20 }) {
         ctx.DAY_OFFSET = dayOffset;
     }
     vm.createContext(ctx);
+    vm.runInContext(permalinkJs, ctx);
+    ctx.FootyUI = ctx.window.FootyUI;
     vm.runInContext(`${fnSource}\nsetupNavButtons();`, ctx);
     return { backBtn, frontBtn };
 }

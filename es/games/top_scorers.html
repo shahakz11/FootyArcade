@@ -668,14 +668,15 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.min.js?v=17"></script>
     <script src="../../games/footy-ui.min.js?v=17"></script>
+    <script src="../../games/footy-permalink.min.js?v=17"></script>
     <script src="../../games/footy-top10-engine.js?v=1"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "Köln (2012–2026)", "scorers": [{"player_id": 50512, "player_name": "Anthony Modeste", "club_name": "Köln", "goals": 64, "appearances": 135, "nationality": "France"}, {"player_id": 106270, "player_name": "Florian Kainz", "club_name": "Köln", "goals": 22, "appearances": 148, "nationality": "Austria"}, {"player_id": 108650, "player_name": "Yuya Osako", "club_name": "Köln", "goals": 17, "appearances": 114, "nationality": "Japan"}, {"player_id": 290587, "player_name": "Ellyes Skhiri", "club_name": "Köln", "goals": 17, "appearances": 118, "nationality": "Tunisia"}, {"player_id": 185245, "player_name": "Jhon Córdoba", "club_name": "Köln", "goals": 14, "appearances": 50, "nationality": "Colombia"}, {"player_id": 1168219, "player_name": "Said El Mala", "club_name": "Köln", "goals": 13, "appearances": 34, "nationality": "Germany"}, {"player_id": 79967, "player_name": "Simon Zoller", "club_name": "Köln", "goals": 12, "appearances": 79, "nationality": "Germany"}, {"player_id": 108537, "player_name": "Jonas Hector", "club_name": "Köln", "goals": 12, "appearances": 229, "nationality": "Germany"}, {"player_id": 178459, "player_name": "Davie Selke", "club_name": "Köln", "goals": 11, "appearances": 36, "nationality": "Germany"}, {"player_id": 93844, "player_name": "Leonardo Bittencourt", "club_name": "Köln", "goals": 11, "appearances": 71, "nationality": "Germany"}]};
+        const DAILY_SCORERS_GAME = {"name": "Premier League 2016/17", "scorers": [{"player_id": 132098, "player_name": "Harry Kane", "club_name": "Tottenham", "goals": 29, "appearances": 30, "nationality": "England"}, {"player_id": 96341, "player_name": "Romelu Lukaku", "club_name": "Everton", "goals": 25, "appearances": 37, "nationality": "Belgium"}, {"player_id": 40433, "player_name": "Alexis Sánchez", "club_name": "Arsenal", "goals": 24, "appearances": 38, "nationality": "Chile"}, {"player_id": 26399, "player_name": "Sergio Agüero", "club_name": "Manchester City", "goals": 20, "appearances": 31, "nationality": "Argentina"}, {"player_id": 44779, "player_name": "Diego Costa", "club_name": "Chelsea", "goals": 20, "appearances": 35, "nationality": "Spain"}, {"player_id": 207929, "player_name": "Dele Alli", "club_name": "Tottenham", "goals": 18, "appearances": 37, "nationality": "England"}, {"player_id": 3455, "player_name": "Zlatan Ibrahimović", "club_name": "Manchester United", "goals": 17, "appearances": 28, "nationality": "Sweden"}, {"player_id": 50202, "player_name": "Eden Hazard", "club_name": "Chelsea", "goals": 16, "appearances": 36, "nationality": "Belgium"}, {"player_id": 91059, "player_name": "Joshua King", "club_name": "Bournemouth", "goals": 16, "appearances": 36, "nationality": "Norway"}, {"player_id": 35564, "player_name": "Fernando Llorente", "club_name": "Swansea City", "goals": 15, "appearances": 33, "nationality": "Spain"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
-        const PUZZLE_NUMBER    = 145;
-        const PUZZLE_ID        = 145;
+        const PUZZLE_NUMBER    = 146;
+        const PUZZLE_ID        = 146;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -694,12 +695,19 @@
         return `row:${index}`;
     }
 
-    const activeScorersGame = typeof DAILY_SCORERS_GAME !== 'undefined'
-        ? DAILY_SCORERS_GAME
-        : { name: "Real Madrid", scorers: [] };
-    const puzzleNum = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
-    const puzzleId  = typeof PUZZLE_ID !== 'undefined'
-        ? PUZZLE_ID
+    FootyUI.bootGamePermalink({
+        gameId: 'top_scorers',
+        embeddedData: typeof DAILY_SCORERS_GAME !== 'undefined'
+            ? DAILY_SCORERS_GAME
+            : { name: "Real Madrid", scorers: [] },
+        embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
+        embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+        embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+        maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+    }, ({ gameData: activeScorersGame, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
+    const resolvedPuzzleId = puzzleId !== undefined
+        ? puzzleId
         : (activeScorersGame && (activeScorersGame.puzzle_id || activeScorersGame.puzzle_num)
             ? (activeScorersGame.puzzle_id || activeScorersGame.puzzle_num)
             : puzzleNum);
@@ -712,8 +720,9 @@
         dataKey: 'scorers',
         varStoragePrefix: 'var_scorers',
         puzzleNum,
-        puzzleId,
-        isBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        puzzleId: resolvedPuzzleId,
+        isBackInTime,
+        dayOffset,
         maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
         gameNote: typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '',
         allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
@@ -1031,6 +1040,7 @@
                 playerName: activeGameData.scorers && activeGameData.scorers[0] ? activeGameData.scorers[0].player_name : ''
             };
         }
+    });
     });
 </script>
 </body>

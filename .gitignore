@@ -45,6 +45,7 @@ firebase-debug.log
 # Firebase Hosting staged output & deploy cache
 dist/
 .firebase/
+games/puzzles/
 
 # Google Apps Script staged deploy copy (generated from google-apps-script.js)
 gas/Code.js
