@@ -111,8 +111,6 @@ from scripts.llm_verify_utils import (
     atomic_write_csv as _atomic_write_csv,
     call_gemini as _shared_call_gemini,
     get_gemini_api_key,
-    parse_json_response,
-    update_anyone_but_csv_pool,
     update_anyone_but_csv_pools,
 )
 
@@ -426,11 +424,6 @@ def calculate_puzzle_num(
     if content_id is None:
         return 1
     return content_id
-
-
-def parse_json_from_llm(text):
-    """Safely extract JSON object from LLM response text."""
-    return parse_json_response(text, allow_list=False)
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
@@ -4240,20 +4233,6 @@ def update_passport_fc_pools(updates, csv_path="daily_passport_fc_games.csv"):
 
 def update_anyone_but_pools(updates, csv_path="daily_anyone_but_games.csv"):
     return update_anyone_but_csv_pools(updates, csv_path=csv_path, write_fn=_atomic_write_csv)
-
-
-def update_player_chain_pool(puzzle_num, step_num, new_players):
-    return update_player_chain_pools([(puzzle_num, step_num, new_players)])
-
-
-def update_passport_fc_pool(puzzle_num, step_num, new_players):
-    return update_passport_fc_pools([(puzzle_num, step_num, new_players)])
-
-
-def update_anyone_but_pool(puzzle_num, table_num, new_players):
-    return update_anyone_but_csv_pool(
-        puzzle_num, table_num, new_players, write_fn=_atomic_write_csv
-    )
 
 
 def _build_player_catalog_lookup(all_players):

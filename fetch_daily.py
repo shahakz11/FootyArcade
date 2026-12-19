@@ -109,13 +109,6 @@ def load_game_cycle_days(games_json_path=None, games=None):
     return result
 
 
-def get_game_cycle_days(game_id, games=None, default=TOTAL_DAYS):
-    """Return configured cycleDays for game_id from games.json, falling back to default."""
-    if not game_id:
-        return default
-    return load_game_cycle_days(games=games).get(game_id, default)
-
-
 TEMPLATES_DIR = "templates"
 OUTPUT_DIR = "games"
 CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
