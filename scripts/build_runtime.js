@@ -90,6 +90,32 @@ function stripModuleSyntax(source) {
   return out.trim();
 }
 
+function compactDiacriticMapInSource(source) {
+  const match = source.match(/export const FAST_DIACRITIC_MAP = (\{[\s\S]*?\n\});/);
+  if (!match) return source;
+  const mapObj = new Function(`return (${match[1]});`)();
+  const byVal = new Map();
+  for (const [ch, val] of Object.entries(mapObj)) {
+    if (!byVal.has(val)) byVal.set(val, []);
+    byVal.get(val).push(ch);
+  }
+  const groups = [];
+  for (const [val, chars] of byVal.entries()) {
+    const keep = chars.filter((ch) => {
+      const lo = ch.toLowerCase();
+      return !(
+        lo !== ch &&
+        mapObj[lo] === val &&
+        lo.toUpperCase() === ch &&
+        ch.charCodeAt(0) > 127
+      );
+    });
+    groups.push(`${val}:${keep.join('')}`);
+  }
+  const packed = `export const FAST_DIACRITIC_MAP={};for(const g of ${JSON.stringify(groups)}){const[v,cs]=g.split(':');for(const c of cs){FAST_DIACRITIC_MAP[c]=v;const u=c.toUpperCase();if(u.length===1&&u.charCodeAt(0)>127)FAST_DIACRITIC_MAP[u]=v;}}`;
+  return source.replace(match[0], packed);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -124,13 +150,24 @@ async function buildFootyUiJs() {
     parser: 'babel',
   });
 
-  const minResult = esbuild.buildSync({
+  const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'index.js')],
     bundle: true,
     format: 'iife',
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    plugins: [
+      {
+        name: 'compact-diacritic-map',
+        setup(build) {
+          build.onLoad({ filter: /src\/footy-ui\/js\/normalization\.js$/ }, (args) => ({
+            contents: compactDiacriticMapInSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },

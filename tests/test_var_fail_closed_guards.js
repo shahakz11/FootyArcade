@@ -211,6 +211,16 @@ function normalizeStr(s) {
     .trim();
 }
 
+function stripClubAffixes(s) {
+  return normalizeStr(s || '')
+    .replace(
+      /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function extractFunctionFromSource(filePath, fnName) {
   const code = fs.readFileSync(path.join(REPO_ROOT, filePath), 'utf8');
   const startIdx = code.indexOf(`function ${fnName}(`);
@@ -241,6 +251,7 @@ function extractTop10Config(engineRelPath) {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     FootyUI: {
       normalizeStr,
+      stripClubAffixes,
       formatFee: (v) => `€${(Number(v) / 1e6).toFixed(1)}M`,
       FootyCatalog: { findCached: () => null },
       bootGamePermalink: (_opts, bootFn) => {
@@ -829,7 +840,7 @@ function testClientFourNonTop10Engines() {
       stepRecords: [],
       livesCtrl: { add: () => addCalls++ },
       wrongGuesses: { delete: () => {} },
-      FootyUI: { normalizeStr, toast: () => {} },
+      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
       FootyI18n: { t: () => '' },
       renderLadderUI: () => {},
       updateActiveStepPanel: () => {},
@@ -870,7 +881,7 @@ function testClientFourNonTop10Engines() {
       livesCtrl: { add: () => addCalls++ },
       wrongGuesses: { delete: () => {} },
       document: { getElementById: () => null, querySelectorAll: () => [] },
-      FootyUI: { normalizeStr, toast: () => {} },
+      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
       FootyI18n: { t: () => '' },
       saveSessionProgress: () => {},
       renderChainUI: () => {},

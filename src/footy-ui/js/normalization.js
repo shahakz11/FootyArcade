@@ -338,6 +338,16 @@ export function canonicalClub(str) {
   return stripped || norm;
 }
 
+export function stripClubAffixes(str) {
+  return normalizeStr(str || '')
+    .replace(
+      /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function _extractClubId(obj) {
   if (!obj || typeof obj !== 'object') return null;
   const raw = obj.club_id !== undefined ? obj.club_id : obj.id;
