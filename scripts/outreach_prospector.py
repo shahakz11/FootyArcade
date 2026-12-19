@@ -15,7 +15,6 @@ import subprocess
 import urllib.request
 import urllib.parse
 from html.parser import HTMLParser
-from typing import Optional
 
 try:
     import dns.resolver
@@ -152,7 +151,7 @@ class LinkExtractor(HTMLParser):
                     self.links.add(val.strip())
 
 
-def fetch_url(url: str, timeout: int = 8) -> Optional[str]:
+def fetch_url(url: str, timeout: int = 8) -> str | None:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -173,7 +172,7 @@ def _is_valid_mx_record_data(data: str) -> bool:
     return bool(exchange and exchange != ".")
 
 
-def _query_doh_mx(domain: str, timeout: int = 5) -> Optional[bool]:
+def _query_doh_mx(domain: str, timeout: int = 5) -> bool | None:
     """Queries Google DNS-over-HTTPS for MX records.
 
     Returns True if at least one valid MX (type 15) record exists, False on NXDOMAIN
@@ -213,7 +212,7 @@ def _query_doh_mx(domain: str, timeout: int = 5) -> Optional[bool]:
     return False
 
 
-def _query_dig_mx(domain: str, timeout: int = 5) -> Optional[bool]:
+def _query_dig_mx(domain: str, timeout: int = 5) -> bool | None:
     """Fallback MX lookup using `dig +short MX <domain>`.
 
     Returns True if at least one valid MX record is returned, False if dig succeeds
@@ -240,7 +239,7 @@ def _query_dig_mx(domain: str, timeout: int = 5) -> Optional[bool]:
     return any(_is_valid_mx_record_data(line) for line in lines)
 
 
-def _check_email_domain_mx(email: str) -> Optional[bool]:
+def _check_email_domain_mx(email: str) -> bool | None:
     """Checks MX records for an email's domain.
 
     Returns True if MX is confirmed, False if domain is invalid / NXDOMAIN / has no MX,
@@ -282,7 +281,7 @@ def _is_blocked_email_domain(domain: str) -> bool:
     )
 
 
-def _is_accepted_email(raw_email: str) -> Optional[str]:
+def _is_accepted_email(raw_email: str) -> str | None:
     clean = raw_email.strip().lower()
     if "@" not in clean:
         return None
@@ -424,8 +423,8 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
 def push_to_google_sheet(
     domain: str,
     is_spanish: bool = True,
-    webapp_url: Optional[str] = None,
-    api_token: Optional[str] = None,
+    webapp_url: str | None = None,
+    api_token: str | None = None,
 ) -> bool:
     """Sends a prospect domain directly into the bound Google Sheet via deployed Web App."""
     target_url = (

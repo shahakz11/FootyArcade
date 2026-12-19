@@ -770,3 +770,13 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
 
   return result;
 }
+
+export function showGuessError(msg, elOrId = 'error-message') {
+  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+  if (el) {
+    el.textContent = msg;
+    el.classList?.remove('hidden');
+  }
+  FootyAnnouncer.announce(msg, 'assertive');
+  return msg;
+}

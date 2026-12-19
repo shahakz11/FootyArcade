@@ -38,7 +38,7 @@ import json
 import os
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -56,9 +56,9 @@ DATE_PUBLISHED = "2026-06-01"
 def resolve_date_modified(build_date=None):
     """Returns a YYYY-MM-DD date string derived from build_date or current UTC date."""
     if build_date is None:
-        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return datetime.now(UTC).strftime("%Y-%m-%d")
     if isinstance(build_date, str):
-        return build_date.strip() or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        return build_date.strip() or datetime.now(UTC).strftime("%Y-%m-%d")
     return build_date.strftime("%Y-%m-%d")
 
 

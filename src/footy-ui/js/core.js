@@ -289,3 +289,20 @@ export function formatMatchDate(isoDate, lang) {
   }
   return `${EN_SHORT_MONTHS[month - 1]} ${day}, ${year}`;
 }
+
+export function initGameNote(note, opts) {
+  if (!note) return false;
+  const bar = $id(opts?.barId || 'game-note-bar');
+  const text = $id(opts?.textId || 'game-note-text');
+  if (!bar || !text) return false;
+  text.textContent = note;
+  bar.classList.remove('hidden');
+  return true;
+}
+
+export function shakeElement(elOrId, durationMs = 400) {
+  const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+  if (!el?.classList) return;
+  el.classList.add('animate-shake');
+  setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+}

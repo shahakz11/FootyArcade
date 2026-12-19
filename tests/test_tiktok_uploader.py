@@ -231,6 +231,45 @@ class TestTikTokUploader(unittest.TestCase):
             poll_publish_status("v_pub_123", max_attempts=2, interval_seconds=0.01)
         self.assertIn("picture resolution does not meet requirement", str(ctx.exception))
 
+    @patch("scripts.tiktok_uploader.time.sleep")
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_poll_publish_status_publish_complete(self, mock_urlopen, mock_token, mock_sleep):
+        mock_data = {"data": {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": [12345]}}
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(mock_data).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        result = poll_publish_status("v_pub_complete", max_attempts=5, interval_seconds=1)
+        self.assertEqual(result["status"], "PUBLISH_COMPLETE")
+        self.assertEqual(mock_urlopen.call_count, 1)
+        mock_sleep.assert_not_called()
+
+    @patch("scripts.tiktok_uploader.time.sleep")
+    @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
+    @patch("urllib.request.urlopen")
+    def test_poll_publish_status_all_502_no_unbound_local_error(
+        self, mock_urlopen, mock_token, mock_sleep
+    ):
+        import io
+        import urllib.error
+
+        def _raise_502(*_args, **_kwargs):
+            raise urllib.error.HTTPError(
+                url="https://open.tiktokapis.com/v2/post/publish/status/fetch/",
+                code=502,
+                msg="Bad Gateway",
+                hdrs={},
+                fp=io.BytesIO(b"Bad Gateway"),
+            )
+
+        mock_urlopen.side_effect = _raise_502
+
+        result = poll_publish_status("v_pub_502", max_attempts=3, interval_seconds=0.01)
+        self.assertEqual(result, {})
+        self.assertEqual(mock_urlopen.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 3)
+
     # ── High Level Upload Now ─────────────────────────────────────────────────
 
     @patch("scripts.tiktok_uploader.poll_publish_status")

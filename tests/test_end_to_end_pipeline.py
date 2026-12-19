@@ -18,7 +18,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 # Base directory setup
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
@@ -39,7 +39,7 @@ from scripts.render_linemup_short import (
 )
 
 
-def run_ffprobe_json(file_path: Union[str, Path]) -> Dict[str, Any]:
+def run_ffprobe_json(file_path: str | Path) -> dict[str, Any]:
     """
     Executes ffprobe on the target media file and parses the stream and format metadata into a JSON dict.
     """
@@ -59,8 +59,7 @@ def run_ffprobe_json(file_path: Union[str, Path]) -> Dict[str, Any]:
     ]
     res = subprocess.run(
         cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
     )
     if res.returncode != 0:
@@ -78,14 +77,14 @@ def parse_fps(r_frame_rate: str) -> float:
 
 
 def validate_rendered_short_stream(
-    video_path: Union[str, Path],
+    video_path: str | Path,
     expected_width: int = 1080,
     expected_height: int = 1920,
     expected_fps: float = 30.0,
     expected_duration_min: float = 30.0,
     expected_duration_max: float = 34.0,
-    probe_data: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    probe_data: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """
     Validates that a rendered vertical short video strictly satisfies YouTube Shorts / TikTok specs:
       - Video: H.264, 1080x1920 (9:16 vertical), 30 fps

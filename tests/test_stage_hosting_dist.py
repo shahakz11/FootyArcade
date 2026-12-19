@@ -37,6 +37,7 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertGreater(stats["sitemap_routes"], 20)
             self.assertGreater(stats["sw_assets"], 5)
             self.assertGreaterEqual(stats["active_games"], 11)
+            self.assertEqual(stats["league_pack_files"], 35)
 
             # Confirm all core root files exist
             for fname in ALLOWED_ROOT_FILES:
@@ -496,6 +497,66 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertTrue(
                 any("dist/games.json" in err and "exceeds ceiling" in err for err in errors),
                 f"Expected dist/games.json size ceiling error, got: {errors}",
+            )
+
+    def test_verify_league_packs_rejects_missing_malformed_empty_and_oversized(self):
+        """Verification fails when staged league packs are missing, malformed, empty, or oversized."""
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            sample_pack = (
+                dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers.json"
+            )
+            original_bytes = sample_pack.read_bytes()
+
+            # 1. Missing pack (34 instead of 35)
+            sample_pack.unlink()
+            errors, stats = verify_staged_dist(dist_dir)
+            self.assertEqual(stats["league_pack_files"], 34)
+            self.assertTrue(
+                any(
+                    "games/league-packs" in err and "does not match expected (35)" in err
+                    for err in errors
+                ),
+                f"Expected pack count mismatch error, got: {errors}",
+            )
+
+            # 2. Malformed JSON
+            sample_pack.write_text("{not valid json", encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Invalid JSON in staged league pack" in err for err in errors),
+                f"Expected malformed JSON error, got: {errors}",
+            )
+
+            # 3. Empty puzzles array
+            sample_pack.write_text(
+                json.dumps({"league": "premier-league", "puzzles": []}), encoding="utf-8"
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Empty or missing 'puzzles' array" in err for err in errors),
+                f"Expected empty puzzles error, got: {errors}",
+            )
+
+            # 4. Oversized league packs
+            sample_pack.write_bytes(original_bytes)
+            errors, _ = verify_staged_dist(dist_dir, max_league_packs_bytes=1024)
+            self.assertTrue(
+                any("games/league-packs" in err and "exceeds ceiling" in err for err in errors),
+                f"Expected league-packs size ceiling error, got: {errors}",
+            )
+
+            # 5. Missing games/league-packs directory when footy-league-mode.min.js is staged
+            shutil.rmtree(dist_dir / "games" / "league-packs")
+            errors, stats = verify_staged_dist(dist_dir)
+            self.assertEqual(stats["league_pack_files"], 0)
+            self.assertTrue(
+                any("Missing required league packs directory" in err for err in errors),
+                f"Expected missing league-packs directory error, got: {errors}",
             )
 
 
