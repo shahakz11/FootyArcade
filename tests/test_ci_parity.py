@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -12,11 +13,23 @@ from unittest import mock
 
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 
-DEPLOY_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "deploy.yml"
-CI_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
+DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
+CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
+
+# Minimum major versions that target Node.js 24 (rejecting deprecated Node.js 20 pins).
+MIN_NODE24_ACTION_MAJORS: dict[str, int] = {
+    "actions/cache": 5,
+    "actions/checkout": 6,
+    "actions/download-artifact": 7,
+    "actions/github-script": 9,
+    "actions/setup-node": 6,
+    "actions/setup-python": 6,
+    "actions/upload-artifact": 6,
+}
 
 EXPECTED_CI_JOBS = (
     "python-stdlib-tests",
@@ -215,6 +228,70 @@ class TestCiParity(unittest.TestCase):
             [],
             f"Python test files not covered by deploy.yml or ci.yml: {uncovered}",
         )
+
+    def test_workflow_action_pins_use_node24_and_match_across_workflows(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
+
+        uses_line_re = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?(actions/[^\s'\"]+)['\"]?(.*)$")
+        pin_re = re.compile(r"^(actions/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$")
+        version_comment_re = re.compile(r"^\s*#\s*(v(\d+)(?:\.\d+)*)\b")
+
+        seen_pins: dict[str, dict[tuple[str, str], list[str]]] = {}
+
+        for workflow_path in workflow_files:
+            lines = workflow_path.read_text(encoding="utf-8").splitlines()
+            for line_no, line in enumerate(lines, start=1):
+                match = uses_line_re.match(line)
+                if not match:
+                    continue
+
+                spec, trailing = match.groups()
+                location = f".github/workflows/{workflow_path.name}:{line_no}"
+
+                pin_match = pin_re.match(spec)
+                self.assertIsNotNone(
+                    pin_match,
+                    f"{location} must pin {spec!r} to a 40-character lowercase commit SHA",
+                )
+                assert pin_match is not None
+                action_path, sha = pin_match.groups()
+
+                comment_match = version_comment_re.match(trailing)
+                self.assertIsNotNone(
+                    comment_match,
+                    f"{location} must include a version comment (e.g. '# v6.1.0') for {spec!r}",
+                )
+                assert comment_match is not None
+                version_tag, major_str = comment_match.groups()
+                major = int(major_str)
+
+                base_action = "/".join(action_path.split("/")[:2])
+                if base_action in MIN_NODE24_ACTION_MAJORS:
+                    min_major = MIN_NODE24_ACTION_MAJORS[base_action]
+                    self.assertGreaterEqual(
+                        major,
+                        min_major,
+                        (
+                            f"{location} pins {action_path} at {version_tag}, which targets "
+                            f"deprecated Node.js 20; minimum Node.js 24 major is v{min_major}"
+                        ),
+                    )
+
+                seen_pins.setdefault(action_path, {}).setdefault((sha, version_tag), []).append(
+                    location
+                )
+
+        self.assertGreater(len(seen_pins), 0, "Expected at least one actions/* pin in workflows")
+
+        for action_path, pin_map in sorted(seen_pins.items()):
+            self.assertEqual(
+                len(pin_map),
+                1,
+                f"Action {action_path!r} has mismatched pins across workflows: {pin_map}",
+            )
 
 
 if __name__ == "__main__":
