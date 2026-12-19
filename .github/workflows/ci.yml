@@ -44,6 +44,7 @@ jobs:
             tests/test_canonical_entity_ids.py \
             tests/test_ci_state_sync.py \
             tests/test_contrast_accessibility.py \
+            tests/test_fetch_daily_csv_cache.py \
             tests/test_firebase_security_headers.py \
             tests/test_focus_indicator_accessibility.py \
             tests/test_google_apps_script_feedback.py \
