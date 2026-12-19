@@ -839,6 +839,7 @@
     '/guides/': '/es/guias/',
     '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
     '/guides/how-to-play/': '/es/guias/como-jugar/',
+    '/guides/transfer-trivia-fact-check/': '/es/guias/verificacion-datos-fichajes/',
     '/trivia/': '/es/trivia/',
     '/answers/': '/es/respuestas/',
   };

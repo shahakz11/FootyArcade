@@ -78,6 +78,12 @@ GUIDE_PAIRS = [
         "/guides/how-to-play/",
         "/es/guias/como-jugar/",
     ),
+    (
+        "guides/transfer-trivia-fact-check/index.html",
+        "es/guias/verificacion-datos-fichajes/index.html",
+        "/guides/transfer-trivia-fact-check/",
+        "/es/guias/verificacion-datos-fichajes/",
+    ),
 ]
 
 
@@ -386,6 +392,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/guides/football-wordle-games/', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/football-wordle-games/index.html', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/how-to-play/', '/es/guias/como-jugar/'],
+          ['/guides/transfer-trivia-fact-check/', '/es/guias/verificacion-datos-fichajes/'],
+          ['/guides/transfer-trivia-fact-check/index.html', '/es/guias/verificacion-datos-fichajes/'],
           ['/trivia/', '/es/trivia/'],
           ['/trivia/index.html', '/es/trivia/'],
           ['/answers/', '/es/respuestas/'],
@@ -422,7 +430,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 58, f"Expected 58 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 60, f"Expected 60 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -447,6 +455,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/guias/juegos-wordle-futbol/",
             f"{SITE_ORIGIN}/guides/how-to-play/",
             f"{SITE_ORIGIN}/es/guias/como-jugar/",
+            f"{SITE_ORIGIN}/guides/transfer-trivia-fact-check/",
+            f"{SITE_ORIGIN}/es/guias/verificacion-datos-fichajes/",
             f"{SITE_ORIGIN}/trivia/",
             f"{SITE_ORIGIN}/es/trivia/",
             f"{SITE_ORIGIN}/answers/",
@@ -499,15 +509,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for guide in ("guides/football-wordle-games/", "guides/how-to-play/"):
             self.assertIn(guide, en_home)
             self.assertIn(f"/{guide}", llms_txt)
+        self.assertIn("/guides/transfer-trivia-fact-check/", llms_txt)
         for guide in ("guias/juegos-wordle-futbol/", "guias/como-jugar/"):
             self.assertIn(guide, es_home)
             self.assertIn(f"/es/{guide}", llms_txt)
+        self.assertIn("/es/guias/verificacion-datos-fichajes/", llms_txt)
 
     def test_hubs_and_guides_have_localized_footer_legal_links(self):
         all_pairs = [(en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS] + [
             (en_rel, es_rel) for en_rel, es_rel, *_ in GUIDE_PAIRS
         ]
-        self.assertEqual(len(all_pairs), 9)
+        self.assertEqual(len(all_pairs), 10)
 
         for en_rel, es_rel in all_pairs:
             en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
@@ -789,6 +801,29 @@ class TestContentHubsAndGuides(unittest.TestCase):
         itemlist = next(b for b in blocks if b.get("@type") == "ItemList")
         self.assertEqual(itemlist.get("name"), "Retos de Trivia del Mundial")
 
+        # LatAm Spanish World Cup context (CONMEBOL, Copa América, Libertadores, México & verified Transfermarkt records)
+        for latam_term in (
+            "Copa América",
+            "CONMEBOL",
+            "Copa Libertadores",
+            "CONCACAF",
+            "México",
+            "Colombia",
+            "Ecuador",
+            "Chile",
+            "Paraguay",
+            "Hirving Lozano",
+            "Moisés Caicedo",
+            "Jhon Durán",
+            "Alexis Sánchez",
+            "Juan Iturbe",
+        ):
+            self.assertIn(
+                latam_term,
+                mundial_html,
+                f"es/ligas/mundial/index.html missing LatAm marker '{latam_term}'",
+            )
+
         for rel_path in (
             "es/ligas/la-liga/index.html",
             "es/index.html",
@@ -862,20 +897,28 @@ class TestContentHubsAndGuides(unittest.TestCase):
         live_count = len(live_games)
         stale_count = live_count - 1
 
-        # 1. Localized guide index pages exist, have valid hreflang/JSON-LD, and link to both guides
+        # 1. Localized guide index pages exist, have valid hreflang/JSON-LD, and link to all 3 guides
         index_specs = (
             (
                 "en",
                 "guides/index.html",
                 f"{SITE_ORIGIN}/guides/",
-                ("/guides/football-wordle-games/", "/guides/how-to-play/"),
+                (
+                    "/guides/football-wordle-games/",
+                    "/guides/how-to-play/",
+                    "/guides/transfer-trivia-fact-check/",
+                ),
                 ("/about.html", "/privacy.html", "/terms.html"),
             ),
             (
                 "es",
                 "es/guias/index.html",
                 f"{SITE_ORIGIN}/es/guias/",
-                ("/es/guias/juegos-wordle-futbol/", "/es/guias/como-jugar/"),
+                (
+                    "/es/guias/juegos-wordle-futbol/",
+                    "/es/guias/como-jugar/",
+                    "/es/guias/verificacion-datos-fichajes/",
+                ),
                 ("/es/about.html", "/es/privacy.html", "/es/terms.html"),
             ),
         )
@@ -973,6 +1016,36 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 stale_match,
                 f"{rel_path} contains stale mode-count copy: {stale_match.group(0) if stale_match else ''!r}",
             )
+
+    def test_transfer_fact_check_guides_meet_word_count_and_accessibility_bars(self):
+        for rel_path, lang in (
+            ("guides/transfer-trivia-fact-check/index.html", "en"),
+            ("es/guias/verificacion-datos-fichajes/index.html", "es"),
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            main_match = re.search(r"<main[^>]*>(.*?)</main>", html, flags=re.S)
+            self.assertIsNotNone(main_match, f"{rel_path} missing <main>")
+            main_text = re.sub(r"<[^>]+>", " ", main_match.group(1))
+            words = len(re.findall(r"\b\w+\b", main_text))
+            self.assertGreaterEqual(
+                words, 1200, f"{rel_path} has only {words} words in <main> (< 1200)"
+            )
+            self.assertIn(
+                'class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="fact-check-reference-table-heading"',
+                html,
+                f"{rel_path} reference table missing accessible .fa-scroll-region wrapper",
+            )
+            if lang == "es":
+                self.assertNotIn("Lin'em Up", html)
+                self.assertIn("Once Inicial", html)
+            blocks = extract_json_ld_blocks(html)
+            faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
+            schema_questions = [q["name"] for q in faq_block["mainEntity"]]
+            visible_questions = extract_visible_faq_questions(html)
+            self.assertEqual(
+                visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}"
+            )
+            self.assertGreaterEqual(len(schema_questions), 6)
 
 
 if __name__ == "__main__":

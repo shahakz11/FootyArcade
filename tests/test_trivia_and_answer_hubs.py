@@ -147,7 +147,22 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             prefix = "/es/games/" if lang == "es" else "/games/"
 
             self.assertIn('id="yesterday-answers"', html)
+            self.assertIn('id="seven-day-solutions"', html)
             self.assertIn('id="seven-day-archive"', html)
+
+            # Verify all 7 dated solution recap <details> blocks exist (d1 through d7)
+            for d in range(1, 8):
+                expected_date = (today_date - timedelta(days=d)).strftime("%Y-%m-%d")
+                self.assertIn(
+                    f'id="recap-d{d}"',
+                    html,
+                    f"{rel_path} missing 7-day dated recap accordion #recap-d{d}",
+                )
+                self.assertIn(
+                    f'data-recap-date="{expected_date}"',
+                    html,
+                    f"{rel_path} missing UTC date {expected_date} on #recap-d{d}",
+                )
 
             for g in self.live_games:
                 gid = g["id"]
@@ -277,11 +292,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 58 URLs including all 4 hubs
+        # sitemap.xml has 60 URLs including all 4 hubs
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 58)
+        self.assertEqual(len(locs), 60)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 
