@@ -132,43 +132,51 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
+        const expectedPuzzleId = String(puzzleId || '').trim();
         FootyUI.syncPuzzleOverrides('player_chain', puzzleId, (overrides) => {
           if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
-
-            const hintText = `${ov.reason || ''} ${ov.stat || ''}`;
-            const stepMatch = hintText.match(/step\s*(\d+)/i);
-            const targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
-
-            let appliedToSpecificStep = false;
-            if (targetStepNum > 0) {
-              const matchedStep =
-                activeGameData.steps.find((s) => Number(s.step_number) === targetStepNum) ||
-                activeGameData.steps[targetStepNum - 1];
-              if (matchedStep && Array.isArray(matchedStep.valid_players)) {
-                const exists = matchedStep.valid_players.some((p) =>
-                  FootyUI.isPlayerMatch(p, playerName)
-                );
-                if (!exists) matchedStep.valid_players.push(playerName);
-                appliedToSpecificStep = true;
-              }
+            if (
+              ov.puzzleId &&
+              expectedPuzzleId &&
+              String(ov.puzzleId).trim() !== expectedPuzzleId
+            ) {
+              return;
             }
 
-            if (!appliedToSpecificStep) {
-              activeGameData.steps.forEach((step) => {
-                if (!Array.isArray(step.valid_players)) return;
-                const exists = step.valid_players.some((p) => FootyUI.isPlayerMatch(p, playerName));
-                if (!exists) step.valid_players.push(playerName);
-              });
+            const explicitStepNum = parseInt(ov.step_number, 10) || 0;
+            let targetStepNum = explicitStepNum;
+            if (!targetStepNum) {
+              const hintText = `${ov.reason || ''} ${ov.stat || ''}`;
+              const stepMatch = hintText.match(/step\s*(\d+)/i);
+              targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
             }
+
+            // Skip unscoped overrides instead of injecting into all steps
+            if (targetStepNum <= 0) return;
+
+            const matchedStep =
+              activeGameData.steps.find((s) => Number(s.step_number) === targetStepNum) ||
+              activeGameData.steps[targetStepNum - 1];
+            if (!matchedStep || !Array.isArray(matchedStep.valid_players)) return;
+
+            const exists = matchedStep.valid_players.some((p) =>
+              FootyUI.isPlayerMatch(p, playerName)
+            );
+            if (!exists) matchedStep.valid_players.push(playerName);
 
             const inPool = allPlayersList.some(
               (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
             );
             if (!inPool) {
-              allPlayersList.push({ Name: playerName, Nationality: '', Position: 'Player' });
+              allPlayersList.push({
+                player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+                Name: playerName,
+                Nationality: ov.nationality || '',
+                Position: 'Player',
+              });
             }
           });
         });
@@ -941,6 +949,9 @@ FootyUI.bootGamePermalink(
           guess: matched,
           gameId: 'player_chain',
           puzzleNum: activeGameData.puzzle_num,
+          puzzleId: puzzleId,
+          step_number: currStep.step_number,
+          player_id: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
           theme: `Target Player: ${activeGameData.target_player}`,
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
           onVarAccepted: (res) => handleVarApproved(matchedEntry, res),

@@ -75,8 +75,8 @@ function createSandbox(opts = {}) {
   const scriptSrc =
     opts.scriptSrc ||
     (pathname.startsWith('/es/')
-      ? '../../games/footy-ui.min.js?v=17'
-      : '../games/footy-ui.min.js?v=17');
+      ? '../../games/footy-ui.min.js?v=18'
+      : '../games/footy-ui.min.js?v=18');
   const store = opts.store || {};
   const storage = {
     getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),

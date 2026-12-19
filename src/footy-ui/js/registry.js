@@ -112,7 +112,7 @@ export const GAMES_REGISTRY = [
     color: '#f43f5e',
     defaultName: 'More or Less',
     defaultTagline: 'Compare career stats across a sliding chain of stars',
-    launchDate: '2026-12-12',
+    launchDate: '2026-12-19',
     cycleDays: 365,
   },
 ];

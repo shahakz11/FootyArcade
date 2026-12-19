@@ -36,12 +36,36 @@ var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheServic
 var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
+var APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
 var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v3_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
 var OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 var OVERRIDE_KEYS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+var PUZZLE_OVERRIDES_HEADERS = [
+  'Timestamp',
+  'Game ID',
+  'Puzzle Number',
+  'Player Name',
+  'Stat',
+  'Fee Amount',
+  'Year',
+  'From Club',
+  'To Club',
+  'Goals',
+  'Reason',
+  'Status',
+  'Puzzle ID',
+  'Table Number',
+  'Table Numbers',
+  'Nationality',
+  'Club',
+  'Appearances',
+  'Step Number',
+  'Player ID',
+  'Applied Date',
+];
 
 /**
  * Computes UTF-8 byte length of a string without relying on Node-only APIs.
@@ -349,6 +373,13 @@ function invalidateOverridesCache_(gameId) {
  */
 function invalidateApprovedReviewsCache_() {
   safeCacheRemoveKeys_([APPROVED_REVIEWS_CACHE_KEY]);
+}
+
+/**
+ * Invalidates the get_approved_overrides cache entry.
+ */
+function invalidateApprovedOverridesCache_() {
+  safeCacheRemoveKeys_([APPROVED_OVERRIDES_CACHE_KEY]);
 }
 
 /**
@@ -1343,6 +1374,22 @@ function doPost(e) {
       return handleGetApprovedReviews();
     }
 
+    // ── 1e. Fetch Approved Puzzle Overrides via POST body (Admin Auth Required) ──
+    if (type === 'get_approved_overrides') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return handleGetApprovedOverrides();
+    }
+
+    // ── 1f. Mark an Approved Puzzle Override Row as Applied (Admin Auth Required) ──
+    if (type === 'mark_override_applied') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return handleMarkOverrideApplied(payload);
+    }
+
     // ── 2. Guard for general feedback/events ─────────────────────
     // Only record events from the production domain, and never from template URLs
     if (
@@ -1448,15 +1495,127 @@ function truncateLogText_(text, maxChars) {
 }
 
 /**
- * Builds a normalized deduplication key for Puzzle Overrides rows: gameId|puzzleNum|guessLower.
+ * Builds a lowercase header-name -> 0-based column index map from a sheet header row.
  */
-function buildOverrideDedupKey_(gameId, puzzleNum, guess) {
+function buildHeaderIndexMap_(headerRow) {
+  var map = {};
+  if (!Array.isArray(headerRow)) return map;
+  for (var i = 0; i < headerRow.length; i++) {
+    var key = (headerRow[i] || '').toString().trim().toLowerCase();
+    if (key && !Object.prototype.hasOwnProperty.call(map, key)) {
+      map[key] = i;
+    }
+  }
+  return map;
+}
+
+/**
+ * Parses a table_numbers value (array, JSON array string, or comma-separated string)
+ * into a sorted, deduplicated array of positive integers.
+ */
+function parseTableNumbersList_(rawVal, fallbackTableNum) {
+  var nums = [];
+  var seen = {};
+  var addNum = function (v) {
+    var n = parseInt(v, 10);
+    if (n > 0 && !seen[n]) {
+      seen[n] = true;
+      nums.push(n);
+    }
+  };
+  if (Array.isArray(rawVal)) {
+    for (var i = 0; i < rawVal.length; i++) {
+      addNum(rawVal[i]);
+    }
+  } else if (typeof rawVal === 'string') {
+    var trimmed = rawVal.trim();
+    if (trimmed) {
+      if (trimmed.charAt(0) === '[') {
+        try {
+          var parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            for (var j = 0; j < parsed.length; j++) {
+              addNum(parsed[j]);
+            }
+          }
+        } catch (e) {}
+      } else {
+        var parts = trimmed.split(',');
+        for (var k = 0; k < parts.length; k++) {
+          addNum(parts[k]);
+        }
+      }
+    }
+  } else if (typeof rawVal === 'number') {
+    addNum(rawVal);
+  }
+  if (nums.length === 0 && fallbackTableNum) {
+    addNum(fallbackTableNum);
+  }
+  nums.sort(function (a, b) {
+    return a - b;
+  });
+  return nums;
+}
+
+/**
+ * Resolves the canonical string puzzleId (falling back to string puzzleNum when puzzleId is absent/0).
+ */
+function normalizeOverridePuzzleId_(puzzleId, puzzleNum) {
+  var pidStr = puzzleId !== undefined && puzzleId !== null ? String(puzzleId).trim() : '';
+  if (pidStr && pidStr !== '0') {
+    return pidStr;
+  }
+  var pnumStr = puzzleNum !== undefined && puzzleNum !== null ? String(puzzleNum).trim() : '';
+  if (pnumStr && pnumStr !== '0') {
+    return pnumStr;
+  }
+  return '';
+}
+
+/**
+ * Builds a normalized target scope key for Puzzle Overrides deduplication
+ * using step_number, sorted table_numbers, or table_number.
+ */
+function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber) {
+  var stepNum = parseInt(stepNumber, 10) || 0;
+  if (stepNum > 0) {
+    return 'step:' + stepNum;
+  }
+  var tables = parseTableNumbersList_(tableNumbers, tableNumber);
+  if (tables.length > 0) {
+    return 'tables:' + tables.join(',');
+  }
+  return '';
+}
+
+/**
+ * Builds a normalized deduplication key for Puzzle Overrides rows:
+ * gameId|puzzleId|guessLower|scopeKey.
+ */
+function buildOverrideDedupKey_(gameId, puzzleId, guess, scopeOrOpts) {
+  var scopeKey = '';
+  if (typeof scopeOrOpts === 'string') {
+    scopeKey = scopeOrOpts.trim();
+  } else if (scopeOrOpts && typeof scopeOrOpts === 'object') {
+    scopeKey = buildOverrideScopeKey_(
+      scopeOrOpts.step_number !== undefined ? scopeOrOpts.step_number : scopeOrOpts.stepNumber,
+      scopeOrOpts.table_numbers !== undefined
+        ? scopeOrOpts.table_numbers
+        : scopeOrOpts.tableNumbers,
+      scopeOrOpts.table_number !== undefined ? scopeOrOpts.table_number : scopeOrOpts.tableNumber
+    );
+  }
   return (
-    String(gameId || '') +
+    String(gameId || '').trim() +
     '|' +
-    (parseInt(puzzleNum, 10) || 0) +
+    String(puzzleId === undefined || puzzleId === null ? '' : puzzleId).trim() +
     '|' +
-    String(guess || '').toLowerCase()
+    String(guess || '')
+      .trim()
+      .toLowerCase() +
+    '|' +
+    scopeKey
   );
 }
 
@@ -1962,6 +2121,11 @@ function handleVarCheck(payload) {
             : varResult.table_number
               ? [varResult.table_number]
               : [];
+          varResult.step_number = parseInt(parsed.step_number, 10) || 0;
+          varResult.player_id =
+            parsed.player_id !== undefined && parsed.player_id !== null
+              ? sanitizeVarText(String(parsed.player_id), 64)
+              : '';
           success = true;
           break;
         }
@@ -2071,20 +2235,12 @@ function handleVarCheck(payload) {
             var exMatch = context.match(/excluded\s*(?:star|player)\s*:\s*([^.|\n]+)/i);
             if (exMatch) excludedName = exMatch[1].trim();
           }
-          var validTables = (Array.isArray(varResult.table_numbers) ? varResult.table_numbers : [])
-            .map(function (n) {
-              return parseInt(n, 10) || 0;
-            })
-            .filter(function (n) {
-              return n >= 1 && n <= 3;
-            });
-          if (
-            validTables.length === 0 &&
-            varResult.table_number >= 1 &&
-            varResult.table_number <= 3
-          ) {
-            validTables = [varResult.table_number];
-          }
+          var validTables = parseTableNumbersList_(
+            varResult.table_numbers,
+            varResult.table_number
+          ).filter(function (n) {
+            return n >= 1 && n <= 3;
+          });
           varResult.table_numbers = validTables;
           varResult.table_number = validTables.length > 0 ? validTables[0] : 0;
 
@@ -2238,28 +2394,46 @@ function handleVarCheck(payload) {
     sheet.appendRow(sanitizeRow(varRow));
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
+    var resolvedOverridePuzzleId = sanitizeVarText(
+      normalizeOverridePuzzleId_(puzzleId, puzzleNum),
+      120
+    );
+    var resolvedStepNumber =
+      parseInt(varResult.step_number || payload.step_number || payload.stepNumber || 0, 10) || 0;
+    if (!resolvedStepNumber && (gameId === 'passport_fc' || gameId === 'player_chain')) {
+      var ctxStepMatch = String(context || '').match(/step\s*(\d+)/i);
+      if (ctxStepMatch) {
+        resolvedStepNumber = parseInt(ctxStepMatch[1], 10) || 0;
+      }
+    }
+    var resolvedTableNumbers = parseTableNumbersList_(
+      varResult.table_numbers,
+      varResult.table_number
+    );
+    var resolvedTableNumber =
+      parseInt(varResult.table_number, 10) ||
+      (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0);
+    var rawPlayerId =
+      varResult.player_id !== undefined &&
+      varResult.player_id !== null &&
+      String(varResult.player_id).trim() !== ''
+        ? varResult.player_id
+        : payload.player_id !== undefined && payload.player_id !== null
+          ? payload.player_id
+          : payload.playerId !== undefined && payload.playerId !== null
+            ? payload.playerId
+            : '';
+    var resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
+
     if (varResult.accepted && !varResult.isError) {
       try {
         var overridesSheet = doc.getSheetByName('Puzzle Overrides');
         var createdOverridesSheet = false;
         if (!overridesSheet) {
           overridesSheet = doc.insertSheet('Puzzle Overrides');
-          overridesSheet.appendRow([
-            'Timestamp',
-            'Game ID',
-            'Puzzle Number',
-            'Player Name',
-            'Stat',
-            'Fee Amount',
-            'Year',
-            'From Club',
-            'To Club',
-            'Goals',
-            'Reason',
-            'Status',
-          ]);
+          overridesSheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
           overridesSheet
-            .getRange(1, 1, 1, 12)
+            .getRange(1, 1, 1, PUZZLE_OVERRIDES_HEADERS.length)
             .setFontWeight('bold')
             .setBackground('#1c1b1b')
             .setFontColor('#39ff14');
@@ -2273,7 +2447,17 @@ function handleVarCheck(payload) {
           ensurePuzzleOverridesHeaders(overridesSheet);
         }
 
-        var dedupKey = buildOverrideDedupKey_(gameId, puzzleNum, guess);
+        var overrideScopeKey = buildOverrideScopeKey_(
+          resolvedStepNumber,
+          resolvedTableNumbers,
+          resolvedTableNumber
+        );
+        var dedupKey = buildOverrideDedupKey_(
+          gameId,
+          resolvedOverridePuzzleId,
+          guess,
+          overrideScopeKey
+        );
         var overrideKeyIndex = createdOverridesSheet
           ? {}
           : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
@@ -2288,11 +2472,46 @@ function handleVarCheck(payload) {
         } else {
           overrideKeyIndex = {};
           var existingRows = overridesSheet.getDataRange().getValues();
+          var existingHeaderMap = buildHeaderIndexMap_(
+            existingRows.length > 0 ? existingRows[0] : []
+          );
+          var gidCol =
+            existingHeaderMap['game id'] !== undefined ? existingHeaderMap['game id'] : 1;
+          var pnumCol =
+            existingHeaderMap['puzzle number'] !== undefined
+              ? existingHeaderMap['puzzle number']
+              : 2;
+          var pidCol =
+            existingHeaderMap['puzzle id'] !== undefined ? existingHeaderMap['puzzle id'] : -1;
+          var nameCol =
+            existingHeaderMap['player name'] !== undefined ? existingHeaderMap['player name'] : 3;
+          var stepCol =
+            existingHeaderMap['step number'] !== undefined ? existingHeaderMap['step number'] : -1;
+          var tblNumCol =
+            existingHeaderMap['table number'] !== undefined
+              ? existingHeaderMap['table number']
+              : -1;
+          var tblNumsCol =
+            existingHeaderMap['table numbers'] !== undefined
+              ? existingHeaderMap['table numbers']
+              : -1;
+
           for (var r = 1; r < existingRows.length; r++) {
+            var er = existingRows[r];
+            var existingPid = normalizeOverridePuzzleId_(
+              pidCol >= 0 ? er[pidCol] : '',
+              er[pnumCol]
+            );
+            var existingScope = buildOverrideScopeKey_(
+              stepCol >= 0 ? er[stepCol] : 0,
+              tblNumsCol >= 0 ? er[tblNumsCol] : '',
+              tblNumCol >= 0 ? er[tblNumCol] : 0
+            );
             var rowKey = buildOverrideDedupKey_(
-              existingRows[r][1],
-              existingRows[r][2],
-              existingRows[r][3]
+              er[gidCol],
+              existingPid,
+              er[nameCol],
+              existingScope
             );
             overrideKeyIndex[rowKey] = 1;
             if (rowKey === dedupKey) {
@@ -2321,6 +2540,15 @@ function handleVarCheck(payload) {
               parseInt(varResult.goals, 10) || 0,
               sanitizeVarText(varResult.reason || '', 400),
               'Pending',
+              resolvedOverridePuzzleId,
+              resolvedTableNumber,
+              resolvedTableNumbers.length > 0 ? JSON.stringify(resolvedTableNumbers) : '',
+              sanitizeVarText(varResult.nationality || '', 80),
+              sanitizeVarText(varResult.club || '', 120),
+              sanitizeVarText(varResult.appearances || '', 32),
+              resolvedStepNumber,
+              resolvedPlayerId,
+              '',
             ])
           );
           if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
@@ -2338,6 +2566,7 @@ function handleVarCheck(payload) {
             OVERRIDE_KEYS_CACHE_TTL_SECONDS
           );
           invalidateOverridesCache_(gameId);
+          invalidateApprovedOverridesCache_();
         }
       } catch (ovErr) {
         console.error('Failed to log puzzle override:', ovErr);
@@ -2394,7 +2623,8 @@ function handleVarCheck(payload) {
 }
 
 /**
- * Ensures the Puzzle Overrides sheet includes a Status column for human-approval gating.
+ * Ensures the Puzzle Overrides sheet includes Status plus all 9 extended structured columns
+ * while keeping the first 12 columns backward compatible.
  * Caches the Status column index in ScriptCache for 6 hours to avoid redundant Sheets reads.
  */
 function ensurePuzzleOverridesHeaders(sheet) {
@@ -2405,20 +2635,12 @@ function ensurePuzzleOverridesHeaders(sheet) {
 
   var lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
-    sheet.appendRow([
-      'Timestamp',
-      'Game ID',
-      'Puzzle Number',
-      'Player Name',
-      'Stat',
-      'Fee Amount',
-      'Year',
-      'From Club',
-      'To Club',
-      'Goals',
-      'Reason',
-      'Status',
-    ]);
+    sheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
+    sheet
+      .getRange(1, 1, 1, PUZZLE_OVERRIDES_HEADERS.length)
+      .setFontWeight('bold')
+      .setBackground('#1c1b1b')
+      .setFontColor('#39ff14');
     safeCachePutJson_(
       SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
       11,
@@ -2426,24 +2648,166 @@ function ensurePuzzleOverridesHeaders(sheet) {
     );
     return 11;
   }
+
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  for (var i = 0; i < headers.length; i++) {
-    if (normalizeHeaderName_(headers[i]) === 'status') {
-      safeCachePutJson_(
-        SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
-        i,
-        SHEET_HEADERS_CACHE_TTL_SECONDS
-      );
-      return i;
+  var headerMap = buildHeaderIndexMap_(headers);
+  var nextCol = lastCol + 1;
+
+  for (var i = 0; i < PUZZLE_OVERRIDES_HEADERS.length; i++) {
+    var requiredHeader = PUZZLE_OVERRIDES_HEADERS[i];
+    var normKey = normalizeHeaderName_(requiredHeader);
+    if (!Object.prototype.hasOwnProperty.call(headerMap, normKey)) {
+      styleHeaderRange_(sheet.getRange(1, nextCol).setValue(requiredHeader), '#39ff14');
+      headerMap[normKey] = nextCol - 1;
+      nextCol++;
     }
   }
-  styleHeaderRange_(sheet.getRange(1, lastCol + 1).setValue('Status'), '#39ff14');
+
+  var statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : 11;
   safeCachePutJson_(
     SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
-    lastCol,
+    statusColIdx,
     SHEET_HEADERS_CACHE_TTL_SECONDS
   );
-  return lastCol;
+  return statusColIdx;
+}
+
+/**
+ * Parses a single row from 'Puzzle Overrides' using a header index map.
+ */
+function parseOverrideSheetRow_(row, headerMap, rowIndex) {
+  var getCell = function (headerName, fallbackIdx) {
+    var idx =
+      headerMap && Object.prototype.hasOwnProperty.call(headerMap, headerName)
+        ? headerMap[headerName]
+        : fallbackIdx;
+    return idx >= 0 && idx < row.length ? row[idx] : '';
+  };
+
+  var rawGameId = getCell('game id', 1);
+  var rawPuzzleNum = getCell('puzzle number', 2);
+  var rawPuzzleId = getCell('puzzle id', -1);
+  var parsedPuzzleNum = parseInt(rawPuzzleNum, 10) || 0;
+  var resolvedPuzzleId = sanitizeVarText(
+    normalizeOverridePuzzleId_(rawPuzzleId, rawPuzzleNum),
+    120
+  );
+  var rawTableNumber = getCell('table number', -1);
+  var rawTableNumbers = getCell('table numbers', -1);
+  var tableNumbers = parseTableNumbersList_(rawTableNumbers, rawTableNumber);
+  var tableNumber = parseInt(rawTableNumber, 10) || (tableNumbers.length > 0 ? tableNumbers[0] : 0);
+  var stepNumber = parseInt(getCell('step number', -1), 10) || 0;
+  var rawPlayerId = getCell('player id', -1);
+  var playerId =
+    rawPlayerId !== undefined && rawPlayerId !== null && String(rawPlayerId).trim() !== ''
+      ? sanitizeVarText(String(rawPlayerId), 64)
+      : '';
+  var appliedDate = sanitizeVarText(String(getCell('applied date', -1) || ''), 64);
+
+  var record = {
+    gameId: sanitizeVarText(rawGameId, 64),
+    puzzleNum: parsedPuzzleNum,
+    puzzleId: resolvedPuzzleId,
+    player_name: sanitizeVarText(getCell('player name', 3), 150),
+    stat: sanitizeVarText(getCell('stat', 4), 120),
+    fee_amount: Number(getCell('fee amount', 5)) || 0,
+    year: sanitizeVarText(getCell('year', 6), 32),
+    from_club: sanitizeVarText(getCell('from club', 7), 120),
+    to_club: sanitizeVarText(getCell('to club', 8), 120),
+    goals: parseInt(getCell('goals', 9), 10) || 0,
+    reason: sanitizeVarText(getCell('reason', 10), 400),
+    table_number: tableNumber,
+    table_numbers: tableNumbers,
+    nationality: sanitizeVarText(getCell('nationality', -1), 80),
+    club: sanitizeVarText(getCell('club', -1), 120),
+    appearances: sanitizeVarText(getCell('appearances', -1), 32),
+    step_number: stepNumber,
+    player_id: playerId,
+  };
+  if (rowIndex !== undefined) {
+    record.rowIndex = rowIndex;
+    record.appliedDate = appliedDate;
+  }
+  return record;
+}
+
+/**
+ * Marks a human-approved row in 'Puzzle Overrides' as applied by writing the ISO timestamp
+ * to the 'Applied Date' column. Must only be invoked after isValidAdminToken succeeds.
+ */
+function handleMarkOverrideApplied(payload) {
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var overridesSheet = doc.getSheetByName('Puzzle Overrides');
+  if (!overridesSheet) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Puzzle Overrides sheet not found',
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  ensurePuzzleOverridesHeaders(overridesSheet);
+  var lastCol = overridesSheet.getLastColumn();
+  var headerRow = lastCol > 0 ? overridesSheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+  var headerMap = buildHeaderIndexMap_(headerRow);
+  var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : 20;
+
+  var rowIndex = parseInt(payload.rowIndex, 10);
+  var lastRow = overridesSheet.getLastRow();
+  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Invalid rowIndex: ' + payload.rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var rowValues = overridesSheet.getRange(rowIndex, 1, 1, lastCol).getValues()[0];
+  var parsedRow = parseOverrideSheetRow_(rowValues, headerMap, rowIndex);
+
+  if (payload.gameId && parsedRow.gameId !== String(payload.gameId).trim()) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Row gameId mismatch at row ' + rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  var expectedPuzzleId = normalizeOverridePuzzleId_(payload.puzzleId, payload.puzzleNum);
+  if (expectedPuzzleId && parsedRow.puzzleId !== expectedPuzzleId) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Row puzzleId mismatch at row ' + rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (
+    payload.player_name &&
+    parsedRow.player_name.toLowerCase() !== String(payload.player_name).trim().toLowerCase()
+  ) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Row player_name mismatch at row ' + rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var appliedDate = payload.appliedDate || new Date().toISOString();
+  overridesSheet.getRange(rowIndex, appliedColIdx + 1).setValue(sanitizeCellValue(appliedDate));
+  invalidateApprovedOverridesCache_();
+  invalidateOverridesCache_(parsedRow.gameId);
+
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'success',
+      rowIndex: rowIndex,
+      appliedDate: appliedDate,
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -2683,6 +3047,56 @@ function handleGetApprovedReviews() {
   ).setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * Returns rows in 'Puzzle Overrides' marked 'Approved' that have not yet been applied.
+ * Must only be invoked after isValidAdminToken succeeds.
+ */
+function handleGetApprovedOverrides() {
+  var cachedApproved = safeCacheGetJson_(APPROVED_OVERRIDES_CACHE_KEY);
+  if (Array.isArray(cachedApproved)) {
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'success',
+        approved: cachedApproved,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var overridesSheet = doc.getSheetByName('Puzzle Overrides');
+  var approved = [];
+
+  if (overridesSheet) {
+    var data = overridesSheet.getDataRange().getValues();
+    var headerRow = data.length > 0 ? data[0] : [];
+    var headerMap = buildHeaderIndexMap_(headerRow);
+    var statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
+    var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
+
+    for (var i = 1; i < data.length; i++) {
+      var row = data[i];
+      var status = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
+      var appliedDate =
+        appliedColIdx >= 0 && appliedColIdx < row.length
+          ? (row[appliedColIdx] || '').toString().trim()
+          : '';
+
+      if (status === 'Approved' && !appliedDate) {
+        approved.push(parseOverrideSheetRow_(row, headerMap, i + 1));
+      }
+    }
+  }
+
+  safeCachePutJson_(APPROVED_OVERRIDES_CACHE_KEY, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
+
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'success',
+      approved: approved,
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doGet(e) {
   try {
     var params = e ? e.parameter : {};
@@ -2695,17 +3109,32 @@ function doGet(e) {
     // ── 1. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
       var targetGameId = String(params.gameId || '').trim();
-      var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);
+      var rawPuzzleFilter =
+        params.puzzleId !== undefined && String(params.puzzleId).trim() !== ''
+          ? params.puzzleId
+          : params.puzzleNum !== undefined
+            ? params.puzzleNum
+            : '';
+      var targetPuzzleId = String(rawPuzzleFilter || '').trim();
+
+      // Reject empty puzzle filters so parseInt NaN wildcards can never leak cross-puzzle overrides
+      if (!targetPuzzleId || targetPuzzleId === '0') {
+        return ContentService.createTextOutput(
+          JSON.stringify({
+            status: 'success',
+            overrides: [],
+          })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
+
       var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
 
       var filterOverrides = function (list) {
         var matched = [];
         for (var j = 0; j < list.length; j++) {
           var item = list[j];
-          if (
-            (!targetGameId || item.gameId === targetGameId) &&
-            (!targetPuzzleNum || item.puzzleNum === targetPuzzleNum)
-          ) {
+          var itemPuzzleId = normalizeOverridePuzzleId_(item.puzzleId, item.puzzleNum);
+          if ((!targetGameId || item.gameId === targetGameId) && itemPuzzleId === targetPuzzleId) {
             matched.push(item);
           }
         }
@@ -2741,13 +3170,8 @@ function doGet(e) {
       if (sheet) {
         var data = sheet.getDataRange().getValues();
         var headerRow = data.length > 0 ? data[0] : [];
-        var statusColIdx = -1;
-        for (var h = 0; h < headerRow.length; h++) {
-          if ((headerRow[h] || '').toString().trim().toLowerCase() === 'status') {
-            statusColIdx = h;
-            break;
-          }
-        }
+        var headerMap = buildHeaderIndexMap_(headerRow);
+        var statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
 
         for (var i = 1; i < data.length; i++) {
           var row = data[i];
@@ -2756,21 +3180,7 @@ function doGet(e) {
             continue;
           }
 
-          var rowGameId = sanitizeVarText(row[1], 64);
-          var rowPuzzleNum = parseInt(row[2], 10);
-
-          allApprovedOverrides.push({
-            gameId: rowGameId,
-            puzzleNum: rowPuzzleNum,
-            player_name: sanitizeVarText(row[3], 150),
-            stat: sanitizeVarText(row[4], 120),
-            fee_amount: Number(row[5]) || 0,
-            year: sanitizeVarText(row[6], 32),
-            from_club: sanitizeVarText(row[7], 120),
-            to_club: sanitizeVarText(row[8], 120),
-            goals: parseInt(row[9], 10) || 0,
-            reason: sanitizeVarText(row[10], 400),
-          });
+          allApprovedOverrides.push(parseOverrideSheetRow_(row, headerMap));
         }
       }
 

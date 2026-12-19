@@ -938,7 +938,7 @@
       color: '#f43f5e',
       defaultName: 'More or Less',
       defaultTagline: 'Compare career stats across a sliding chain of stars',
-      launchDate: '2026-12-12',
+      launchDate: '2026-12-19',
       cycleDays: 365,
     },
   ];
@@ -5570,9 +5570,20 @@
 
   function sanitizeOverrideRecord(ov) {
     if (!ov || typeof ov !== 'object') return null;
+    const rawPuzzleId =
+      ov.puzzleId !== undefined && ov.puzzleId !== null && String(ov.puzzleId).trim() !== ''
+        ? String(ov.puzzleId)
+        : ov.puzzleNum !== undefined && ov.puzzleNum !== null && String(ov.puzzleNum).trim() !== ''
+          ? String(ov.puzzleNum)
+          : '';
+    const rawPlayerId =
+      ov.player_id !== undefined && ov.player_id !== null && String(ov.player_id).trim() !== ''
+        ? sanitizeOverrideText(String(ov.player_id), 64)
+        : null;
     const sanitized = {
       gameId: sanitizeOverrideText(ov.gameId, 64),
       puzzleNum: Number.isFinite(Number(ov.puzzleNum)) ? parseInt(ov.puzzleNum, 10) : 0,
+      puzzleId: sanitizeOverrideText(rawPuzzleId, 120),
       player_name: sanitizeOverrideText(ov.player_name, 150),
       stat: sanitizeOverrideText(ov.stat, 120),
       fee_amount: Number(ov.fee_amount) || 0,
@@ -5584,6 +5595,8 @@
       appearances: sanitizeOverrideText(ov.appearances, 32),
       nationality: sanitizeOverrideText(ov.nationality, 80),
       reason: sanitizeOverrideText(ov.reason, 400),
+      step_number: parseInt(ov.step_number, 10) || 0,
+      player_id: rawPlayerId,
     };
     if (ov.table_number !== undefined) {
       sanitized.table_number = parseInt(ov.table_number, 10) || 0;
@@ -5592,6 +5605,17 @@
       sanitized.table_numbers = ov.table_numbers
         .map((n) => parseInt(n, 10) || 0)
         .filter((n) => n > 0);
+    } else if (typeof ov.table_numbers === 'string' && ov.table_numbers.trim()) {
+      try {
+        const parsedTables = ov.table_numbers.trim().startsWith('[')
+          ? JSON.parse(ov.table_numbers)
+          : ov.table_numbers.split(',');
+        if (Array.isArray(parsedTables)) {
+          sanitized.table_numbers = parsedTables
+            .map((n) => parseInt(n, 10) || 0)
+            .filter((n) => n > 0);
+        }
+      } catch (e) {}
     }
     return sanitized;
   }
@@ -5601,11 +5625,13 @@
     return list.map(sanitizeOverrideRecord).filter(Boolean);
   }
 
-  async function syncPuzzleOverrides(gameId, puzzleNum, onApply) {
-    if (!gameId || !puzzleNum || !FEEDBACK_WEBHOOK_URL) return;
+  async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
+    const puzzleKey =
+      puzzleIdOrNum !== undefined && puzzleIdOrNum !== null ? String(puzzleIdOrNum).trim() : '';
+    if (!gameId || !puzzleKey || puzzleKey === '0' || !FEEDBACK_WEBHOOK_URL) return;
 
-    const cacheKey = `fa_overrides_${gameId}_${puzzleNum}`;
-    const cacheTimeKey = `fa_overrides_time_${gameId}_${puzzleNum}`;
+    const cacheKey = `fa_overrides_${gameId}_${puzzleKey}`;
+    const cacheTimeKey = `fa_overrides_time_${gameId}_${puzzleKey}`;
     const now = Date.now();
 
     // 1. Check local cache (valid for 15 minutes)
@@ -5636,7 +5662,8 @@
 
     // 2. Fetch fresh overrides from Apps Script backend
     try {
-      const url = `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleNum=${encodeURIComponent(puzzleNum)}`;
+      const encodedPuzzle = encodeURIComponent(puzzleKey);
+      const url = `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${encodedPuzzle}&puzzleNum=${encodedPuzzle}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -9462,6 +9489,16 @@
       context: opts.context || '',
       url: window.location.href,
     };
+    if (opts.step_number !== undefined && opts.step_number !== null && opts.step_number !== '') {
+      payload.step_number = parseInt(opts.step_number, 10) || 0;
+    }
+    if (
+      opts.player_id !== undefined &&
+      opts.player_id !== null &&
+      String(opts.player_id).trim() !== ''
+    ) {
+      payload.player_id = String(opts.player_id).trim();
+    }
     if (hasConsent) {
       payload.visitorId = getVisitorId();
       payload.sessionId = getSessionId();

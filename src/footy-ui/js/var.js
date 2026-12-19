@@ -333,6 +333,16 @@ export function startVarReview(opts) {
     context: opts.context || '',
     url: window.location.href,
   };
+  if (opts.step_number !== undefined && opts.step_number !== null && opts.step_number !== '') {
+    payload.step_number = parseInt(opts.step_number, 10) || 0;
+  }
+  if (
+    opts.player_id !== undefined &&
+    opts.player_id !== null &&
+    String(opts.player_id).trim() !== ''
+  ) {
+    payload.player_id = String(opts.player_id).trim();
+  }
   if (hasConsent) {
     payload.visitorId = getVisitorId();
     payload.sessionId = getSessionId();

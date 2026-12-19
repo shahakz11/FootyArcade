@@ -464,11 +464,11 @@ it('3. In-game suggestions boost new game to position 0 and render tag', () => {
     expectedOtherCount,
     `Should display all other ${expectedOtherCount} live games`
   );
-  // First card must be the newest active game (teammates)
+  // First card must be the newest active game (more_or_less)
   assert.strictEqual(
     cards[0].getAttribute('data-game-id'),
-    'teammates',
-    'New game teammates must be boosted to first position'
+    'more_or_less',
+    'New game more_or_less must be boosted to first position'
   );
   assert.strictEqual(
     cards[0].getAttribute('data-is-new'),
@@ -712,7 +712,7 @@ it('7. Completed new games (won, partial, loss) sort below unplayed older games 
 it('8. FootyLobby sorts completed new games below unplayed older games and matches PLAY NEXT priority', () => {
   const lobbyCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
-  withMockDate('2026-12-17T12:00:00Z', () => {
+  withMockDate('2026-12-19T12:00:00Z', () => {
     const renderLobbyCards = (lang) => {
       const grid = createMockElement('games-grid');
       const strip = createMockElement('fa-daily-progress-strip');
@@ -755,14 +755,14 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
       return grid.children;
     };
 
-    // When all games are unplayed, teammates, more_or_less & linem_up stay at positions 0, 1, 2
+    // When all games are unplayed, more_or_less, teammates & linem_up stay at positions 0, 1, 2
     global.localStorage.clear();
     const unplayedCards = renderLobbyCards('en');
-    assert.strictEqual(unplayedCards[0].getAttribute('data-game-id'), 'teammates');
-    assert.strictEqual(unplayedCards[1].getAttribute('data-game-id'), 'more_or_less');
+    assert.strictEqual(unplayedCards[0].getAttribute('data-game-id'), 'more_or_less');
+    assert.strictEqual(unplayedCards[1].getAttribute('data-game-id'), 'teammates');
     assert.strictEqual(unplayedCards[2].getAttribute('data-game-id'), 'linem_up');
 
-    // When teammates, more_or_less & linem_up are won, partial, or loss, unplayed older games render first
+    // When more_or_less, teammates & linem_up are won, partial, or loss, unplayed older games render first
     const cases = [
       { outcome: 'win', won: true, score: 5, status: 'won', badge: 'fa-status-badge-won' },
       {
@@ -777,9 +777,9 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
 
     for (const c of cases) {
       global.localStorage.clear();
-      new FootyUI.FootyStorage('teammates').recordResult(2, c.won, c.score, 5, false, c.outcome);
-      new FootyUI.FootyStorage('more_or_less').recordResult(6, c.won, c.score, 5, false, c.outcome);
-      new FootyUI.FootyStorage('linem_up').recordResult(25, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('more_or_less').recordResult(1, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('teammates').recordResult(4, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('linem_up').recordResult(27, c.won, c.score, 5, false, c.outcome);
 
       const snapshot = FootyUI.FootyDailyProgress.getSnapshot();
       for (const lang of ['en', 'es']) {
@@ -792,22 +792,27 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
         );
         assert.strictEqual(
           ids[ids.length - 3],
-          'teammates',
-          `${lang} lobby (${c.status}): teammates must move after unplayed games`
+          'more_or_less',
+          `${lang} lobby (${c.status}): more_or_less must move after unplayed games`
         );
         assert.strictEqual(
           ids[ids.length - 2],
-          'more_or_less',
-          `${lang} lobby (${c.status}): more_or_less must move after teammates`
+          'teammates',
+          `${lang} lobby (${c.status}): teammates must move after more_or_less`
         );
         assert.strictEqual(
           ids[ids.length - 1],
           'linem_up',
-          `${lang} lobby (${c.status}): linem_up must move after more_or_less`
+          `${lang} lobby (${c.status}): linem_up must move after teammates`
         );
         assert.ok(
           cards[ids.length - 3].innerHTML.includes('fa-new-game-tag') &&
             cards[ids.length - 3].innerHTML.includes(c.badge),
+          `${lang} lobby (${c.status}): more_or_less keeps NEW and status badges`
+        );
+        assert.ok(
+          cards[ids.length - 2].innerHTML.includes('fa-new-game-tag') &&
+            cards[ids.length - 2].innerHTML.includes(c.badge),
           `${lang} lobby (${c.status}): teammates keeps NEW and status badges`
         );
         assert.ok(

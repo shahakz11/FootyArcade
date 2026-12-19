@@ -112,12 +112,20 @@ FootyUI.bootGamePermalink(
             : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
               ? activeGameData.puzzle_id || activeGameData.puzzle_num
               : puzzleNum;
+        const expectedPuzzleId = String(syncPuzzleId || '').trim();
         FootyUI.syncPuzzleOverrides(GAME_ID, syncPuzzleId, (overrides) => {
           if (!activeGameData || !Array.isArray(activeGameData.tables)) return;
           let changed = false;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
+            if (
+              ov.puzzleId &&
+              expectedPuzzleId &&
+              String(ov.puzzleId).trim() !== expectedPuzzleId
+            ) {
+              return;
+            }
 
             const tableIndices = getMatchingTableIndices(playerName, ov);
             tableIndices.forEach((tIdx) => {
