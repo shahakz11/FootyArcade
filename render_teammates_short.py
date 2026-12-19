@@ -19,6 +19,7 @@ import asyncio
 import hashlib
 import argparse
 import datetime
+import subprocess
 import tempfile
 import urllib.request
 from io import BytesIO
@@ -42,13 +43,16 @@ try:
 except Exception:
     select_audio_track = None
 
-from audio_sfx import build_audio_track, mux_audio_to_video
+from audio_sfx import build_audio_track
 from narration_tts import (
     synthesize_text_to_wav,
     generate_narration_audio_track_from_cues,
 )
 from scripts.render_helpers import (
+    FFMPEG_EXE,
+    build_rawvideo_pipe_cmd,
     center_crop_and_fill,
+    center_crop_and_fill_pil,
     draw_text_with_outline_and_shadow,
     get_font,
     get_n_minus_2_date,
@@ -491,7 +495,7 @@ def render_teammates_frame(
     elif isinstance(bg_image, Image.Image):
         base = bg_image.convert("RGBA")
         if base.size != (WIDTH, HEIGHT):
-            base = base.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
     else:
         base = create_fallback_background(WIDTH, HEIGHT)
 
@@ -801,38 +805,7 @@ def render_teammates_video(
         os.makedirs(out_dir, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as temp_dir:
-        raw_video_path = os.path.join(temp_dir, "raw_video.mp4")
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        writer = cv2.VideoWriter(raw_video_path, fourcc, fps, (WIDTH, HEIGHT))
-
-        fallback_bg = create_fallback_background(WIDTH, HEIGHT)
-        try:
-            for f_idx in range(total_frames):
-                bg_frame = fallback_bg
-                if cap is not None:
-                    ret, frame = cap.read()
-                    if not ret:
-                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                        ret, frame = cap.read()
-                    if ret and frame is not None:
-                        bg_frame = frame
-
-                pil_frame = render_teammates_frame(
-                    bg_frame,
-                    puzzle_data,
-                    portrait_img=portrait_img,
-                    round_num=round_num,
-                    frame_idx=f_idx,
-                    total_frames=total_frames,
-                )
-                bgr = cv2.cvtColor(np.array(pil_frame.convert("RGB")), cv2.COLOR_RGB2BGR)
-                writer.write(bgr)
-        finally:
-            writer.release()
-            if cap is not None:
-                cap.release()
-
-        # 3. Build SFX + optional TTS audio track
+        # 3. Build SFX + optional TTS audio track before opening FFmpeg pipe
         voice_wav = None
         if not no_tts:
             try:
@@ -855,8 +828,58 @@ def render_teammates_video(
         master_wav = os.path.join(temp_dir, "master_audio.wav")
         build_audio_track(sfx_events, duration, master_wav, voice_wav_path=voice_wav)
 
-        # 4. Mux audio + video into H.264/AAC MP4
-        mux_audio_to_video(raw_video_path, master_wav, output_path)
+        # 4. Stream raw RGB frames directly into single-pass H.264/AAC FFmpeg pipe
+        cmd = build_rawvideo_pipe_cmd(
+            output_path,
+            width=WIDTH,
+            height=HEIGHT,
+            fps=fps,
+            audio_input=master_wav,
+            loop_audio=False,
+            faststart=True,
+            ffmpeg_exe=FFMPEG_EXE,
+        )
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+        )
+        stderr_output = b""
+        fallback_bg = create_fallback_background(WIDTH, HEIGHT)
+        try:
+            for f_idx in range(total_frames):
+                bg_frame = fallback_bg
+                if cap is not None:
+                    ret, frame = cap.read()
+                    if not ret:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        ret, frame = cap.read()
+                    if ret and frame is not None:
+                        bg_frame = frame
+
+                pil_frame = render_teammates_frame(
+                    bg_frame,
+                    puzzle_data,
+                    portrait_img=portrait_img,
+                    round_num=round_num,
+                    frame_idx=f_idx,
+                    total_frames=total_frames,
+                )
+                try:
+                    proc.stdin.write(pil_frame.convert("RGB").tobytes())
+                except BrokenPipeError:
+                    break
+        finally:
+            if cap is not None:
+                cap.release()
+            if proc.stdin and not proc.stdin.closed:
+                proc.stdin.close()
+            if proc.stderr:
+                stderr_output = proc.stderr.read()
+                proc.stderr.close()
+            proc.wait()
+
+        if proc.returncode != 0:
+            err_msg = stderr_output.decode("utf-8", errors="ignore")
+            raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
     if not os.path.exists(output_path) or os.path.getsize(output_path) == 0:
         raise RuntimeError(f"Failed to generate MP4 at {output_path}")

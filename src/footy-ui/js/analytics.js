@@ -310,6 +310,30 @@ const GAME_START_TRIGGER_EVENTS = new Set([
   'extra_life',
   'game_end',
 ]);
+const NAVIGATION_EVENTS = new Set([
+  'lobby_game_click',
+  'next_game_cta_click',
+  'all_done_hub_cta_click',
+  'archive_replay_click',
+  'game_suggestion_click',
+  'language_switch_click',
+]);
+const PRE_CONSENT_QUEUE_MAX = 20;
+const preConsentQueue = [];
+
+export function clearPreConsentEvents() {
+  preConsentQueue.length = 0;
+}
+
+export function flushPreConsentEvents() {
+  if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
+  const queued = preConsentQueue.splice(0, preConsentQueue.length);
+  for (const item of queued) {
+    if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
+    if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
+    trackEvent(item.eventName, item.params, item.timestamp);
+  }
+}
 
 function isInteractiveControlDisabled(el) {
   if (!el) return true;
@@ -327,8 +351,22 @@ export function detachGameStartListeners() {
   }
 }
 
-export function trackEvent(eventName, params = {}) {
-  if (FootyConsent.getConsent() !== 'granted') {
+export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+  const consent = FootyConsent.getConsent();
+  if (consent !== 'granted') {
+    if (
+      consent === null &&
+      eventName !== 'page_view' &&
+      !GAME_START_TRIGGER_EVENTS.has(eventName) &&
+      preConsentQueue.length < PRE_CONSENT_QUEUE_MAX
+    ) {
+      const queuedParams = params && typeof params === 'object' ? { ...params } : {};
+      preConsentQueue.push({
+        eventName,
+        params: queuedParams,
+        timestamp: new Date().toISOString(),
+      });
+    }
     return;
   }
 
@@ -427,7 +465,7 @@ export function trackEvent(eventName, params = {}) {
     referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
     method: params.method || '',
     shareUrl,
-    timestamp: new Date().toISOString(),
+    timestamp: queuedTimestamp || new Date().toISOString(),
   };
 
   const EXTRA_EVENT_KEYS = [
@@ -443,6 +481,8 @@ export function trackEvent(eventName, params = {}) {
     'is_returning_player',
     'source_locale',
     'target_locale',
+    'is_auto_open',
+    'duration_ms',
     'share_surface',
   ];
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -450,6 +490,10 @@ export function trackEvent(eventName, params = {}) {
   for (const k of EXTRA_EVENT_KEYS) {
     if (params[k] !== undefined) payload[k] = params[k];
   }
+
+  const useBeacon = Boolean(
+    NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive
+  );
 
   // Bridge to Google Analytics 4 (gtag)
   // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -483,9 +527,21 @@ export function trackEvent(eventName, params = {}) {
       for (const k of EXTRA_EVENT_KEYS) {
         if (payload[k] !== undefined) gtagParams[k] = payload[k];
       }
+      if (useBeacon) gtagParams.transport_type = 'beacon';
       window.gtag('event', eventName, gtagParams);
     } catch (gtagErr) {
       // Ignore analytics dispatch errors
+    }
+  }
+
+  const serializedPayload = JSON.stringify(payload);
+  if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    try {
+      if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) {
+        return;
+      }
+    } catch (beaconErr) {
+      // Fall back to keepalive fetch
     }
   }
 
@@ -494,9 +550,9 @@ export function trackEvent(eventName, params = {}) {
     mode: 'no-cors',
     keepalive: true,
     headers: {
-      'Content-Type': 'application/json',
+      'Content-Type': 'text/plain;charset=UTF-8',
     },
-    body: JSON.stringify(payload),
+    body: serializedPayload,
   }).catch((err) => {
     console.error('Track:', err);
   });

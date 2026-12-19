@@ -4480,6 +4480,7 @@
           }
         } catch (e) {}
         clearAttributionStorage();
+        clearPreConsentEvents();
       }
 
       if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
@@ -4496,6 +4497,7 @@
           trackEvent('page_view');
         }
         trackEvent('cookie_consent_decision', { consent_status: normalized });
+        flushPreConsentEvents();
       }
 
       this.hideBanner();
@@ -5062,6 +5064,30 @@
     'extra_life',
     'game_end',
   ]);
+  const NAVIGATION_EVENTS = new Set([
+    'lobby_game_click',
+    'next_game_cta_click',
+    'all_done_hub_cta_click',
+    'archive_replay_click',
+    'game_suggestion_click',
+    'language_switch_click',
+  ]);
+  const PRE_CONSENT_QUEUE_MAX = 20;
+  const preConsentQueue = [];
+
+  function clearPreConsentEvents() {
+    preConsentQueue.length = 0;
+  }
+
+  function flushPreConsentEvents() {
+    if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
+    const queued = preConsentQueue.splice(0, preConsentQueue.length);
+    for (const item of queued) {
+      if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
+      if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
+      trackEvent(item.eventName, item.params, item.timestamp);
+    }
+  }
 
   function isInteractiveControlDisabled(el) {
     if (!el) return true;
@@ -5079,8 +5105,22 @@
     }
   }
 
-  function trackEvent(eventName, params = {}) {
-    if (FootyConsent.getConsent() !== 'granted') {
+  function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    const consent = FootyConsent.getConsent();
+    if (consent !== 'granted') {
+      if (
+        consent === null &&
+        eventName !== 'page_view' &&
+        !GAME_START_TRIGGER_EVENTS.has(eventName) &&
+        preConsentQueue.length < PRE_CONSENT_QUEUE_MAX
+      ) {
+        const queuedParams = params && typeof params === 'object' ? { ...params } : {};
+        preConsentQueue.push({
+          eventName,
+          params: queuedParams,
+          timestamp: new Date().toISOString(),
+        });
+      }
       return;
     }
 
@@ -5181,7 +5221,7 @@
       referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
       method: params.method || '',
       shareUrl,
-      timestamp: new Date().toISOString(),
+      timestamp: queuedTimestamp || new Date().toISOString(),
     };
 
     const EXTRA_EVENT_KEYS = [
@@ -5197,6 +5237,8 @@
       'is_returning_player',
       'source_locale',
       'target_locale',
+      'is_auto_open',
+      'duration_ms',
       'share_surface',
     ];
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5204,6 +5246,10 @@
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
+
+    const useBeacon = Boolean(
+      NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive
+    );
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -5237,9 +5283,25 @@
         for (const k of EXTRA_EVENT_KEYS) {
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
         }
+        if (useBeacon) gtagParams.transport_type = 'beacon';
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
+      }
+    }
+
+    const serializedPayload = JSON.stringify(payload);
+    if (
+      useBeacon &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function'
+    ) {
+      try {
+        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) {
+          return;
+        }
+      } catch (beaconErr) {
+        // Fall back to keepalive fetch
       }
     }
 
@@ -5248,9 +5310,9 @@
       mode: 'no-cors',
       keepalive: true,
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'text/plain;charset=UTF-8',
       },
-      body: JSON.stringify(payload),
+      body: serializedPayload,
     }).catch((err) => {
       console.error('Track:', err);
     });
@@ -6383,7 +6445,8 @@
       typeof document !== 'undefined' &&
         $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
       window.GAME_ID,
-      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_[dp]\d+)?\.html/i) || [])[1],
+      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) ||
+        [])[1],
     ]) {
       const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;
@@ -6491,7 +6554,11 @@
     const gameId = resolveOnboardingGameId();
     if (gameId) hydrateHowToPlayModal(htpModal, gameId);
 
-    const closeModal = () => {
+    let openedAt = 0;
+    let openedAuto = false;
+
+    const closeModal = (method = 'close_button') => {
+      const wasVisible = !htpModal.classList.contains('hidden');
       htpModal.classList.add('hidden');
       FootyDialog.close(htpModal);
       if (gameId) {
@@ -6499,12 +6566,26 @@
           localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
         } catch (_) {}
       }
+      if (wasVisible) {
+        const durationMs = openedAt > 0 ? Math.max(0, Date.now() - openedAt) : 0;
+        const closeParams = {
+          method,
+          is_auto_open: openedAuto,
+          duration_ms: durationMs,
+        };
+        if (gameId) closeParams.gameId = gameId;
+        openedAt = 0;
+        openedAuto = false;
+        trackEvent('how_to_play_close', closeParams);
+      }
     };
     const openModal = (isAuto) => {
+      openedAt = Date.now();
+      openedAuto = Boolean(isAuto);
       htpModal.classList.remove('hidden');
       FootyDialog.open(htpModal, {
         triggerEl: isAuto ? null : htpBtn,
-        onRequestClose: closeModal,
+        onRequestClose: () => closeModal('escape'),
       });
       trackEvent(
         `how_to_play_${isAuto ? 'auto_' : ''}open`,
@@ -6513,10 +6594,10 @@
     };
 
     htpBtn?.addEventListener('click', () => openModal(false));
-    $id('close-how-to-play-btn')?.addEventListener('click', closeModal);
-    $id('close-how-to-play-btn2')?.addEventListener('click', closeModal);
+    $id('close-how-to-play-btn')?.addEventListener('click', () => closeModal('close_button'));
+    $id('close-how-to-play-btn2')?.addEventListener('click', () => closeModal('cta_button'));
     htpModal.addEventListener('click', (e) => {
-      if (e.target === htpModal) closeModal();
+      if (e.target === htpModal) closeModal('backdrop');
     });
 
     if (shouldAutoOpenHowToPlay(gameId) && window.requestAnimationFrame) {

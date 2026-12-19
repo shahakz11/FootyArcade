@@ -28,7 +28,10 @@ LIVES_COUNTER_RE = re.compile(
 )
 INITIAL_LIVES_RE = re.compile(r"\bconst\s+INITIAL_LIVES\s*=\s*(\d+)\s*;")
 TOP10_ENGINE_SCRIPT_RE = re.compile(
-    r'<script\b[^>]*\bsrc=["\'][^"\']*footy-top10-engine\.js(?:\?[^"\']*)?["\']',
+    r'<script\b[^>]*\bsrc=["\'][^"\']*footy-top10-engine(?:\.min)?\.js(?:\?[^"\']*)?["\']',
+)
+GAME_ENGINE_SCRIPT_RE = re.compile(
+    r'<script\b[^>]*\bsrc=["\'][^"\']*engines/([a-z0-9_-]+)\.min\.js(?:\?[^"\']*)?["\']',
 )
 TOP10_INIT_LIVES_RE = re.compile(
     r"\bFootyTop10\.init\s*\(\s*\{[\s\S]*?(?<![A-Za-z0-9_$])initialLives\s*:\s*(\d+)\b",
@@ -47,20 +50,33 @@ def extract_initial_lives_const(html: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def extract_top10_initial_lives(html: str) -> int | None:
+def extract_top10_initial_lives(html: str, source_text: str | None = None) -> int | None:
     """Return `initialLives: N` passed to `FootyTop10.init({...})` when the engine script is loaded."""
     if not TOP10_ENGINE_SCRIPT_RE.search(html):
         return None
-    match = TOP10_INIT_LIVES_RE.search(html)
+    target = source_text if source_text is not None else html
+    match = TOP10_INIT_LIVES_RE.search(target)
     return int(match.group(1)) if match else None
 
 
 def extract_runtime_initial_lives(html: str) -> int | None:
-    """Return runtime initial lives from either `const INITIAL_LIVES = N;` or `FootyTop10.init`."""
+    """Return runtime initial lives from inline script, FootyTop10.init, or external src/engines/<game>.js."""
     inline_val = extract_initial_lives_const(html)
     if inline_val is not None:
         return inline_val
-    return extract_top10_initial_lives(html)
+    top10_val = extract_top10_initial_lives(html)
+    if top10_val is not None:
+        return top10_val
+    eng_match = GAME_ENGINE_SCRIPT_RE.search(html)
+    if eng_match:
+        engine_path = ROOT_DIR / "src" / "engines" / f"{eng_match.group(1)}.js"
+        if engine_path.is_file():
+            engine_src = engine_path.read_text(encoding="utf-8")
+            val = extract_initial_lives_const(engine_src)
+            if val is not None:
+                return val
+            return extract_top10_initial_lives(html, source_text=engine_src)
+    return None
 
 
 def load_games() -> list[dict]:

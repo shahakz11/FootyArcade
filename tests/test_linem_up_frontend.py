@@ -92,6 +92,10 @@ class TestLinemUpFrontend(unittest.TestCase):
     def test_user_reported_requirements(self):
         with open(COMPILED_EN, "r", encoding="utf-8") as f:
             html = f.read()
+        with open(
+            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+        ) as f:
+            engine = f.read()
 
         # 1. Add life button present and wired
         self.assertIn('id="add-life-btn"', html)
@@ -109,8 +113,8 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn('id="away-pitch-board"', html)
 
         # 4. Interactive hint mechanism on blank player cards
-        self.assertIn("slot-hint-btn", html)
-        self.assertIn("revealSlotHint", html)
+        self.assertIn("slot-hint-btn", engine)
+        self.assertIn("revealSlotHint", engine)
 
         # 5. Day navigation buttons exist
         self.assertIn('id="nav-back-btn"', html)
@@ -118,47 +122,47 @@ class TestLinemUpFrontend(unittest.TestCase):
 
         # 6. Injection occurs before micro-interaction script
         daily_idx = html.find('id="daily-game-data"')
-        script_idx = html.find("const GAME_ID")
+        script_idx = html.find("engines/linem_up.min.js?v=")
         self.assertTrue(daily_idx > 0, "daily-game-data must be present")
         self.assertTrue(
             script_idx > daily_idx,
-            f"daily-game-data (at {daily_idx}) must be injected BEFORE the game script (at {script_idx})",
+            f"daily-game-data (at {daily_idx}) must be injected BEFORE the game engine script (at {script_idx})",
         )
 
         # 7. No invalid storage.getHistory calls (uses FootyStorage getPuzzleResult & getStats)
         self.assertNotIn(
-            "storage.getHistory", html, "storage.getHistory does not exist on FootyStorage"
+            "storage.getHistory", engine, "storage.getHistory does not exist on FootyStorage"
         )
-        self.assertIn("checkAlreadyPlayed", html)
-        self.assertIn("restoreInProgressState", html)
+        self.assertIn("checkAlreadyPlayed", engine)
+        self.assertIn("restoreInProgressState", engine)
 
         # 8. Dropdown only submission validation
-        self.assertIn("matchedPlayer", html)
-        self.assertIn("Please select a footballer from the dropdown list.", html)
+        self.assertIn("matchedPlayer", engine)
+        self.assertIn("Please select a footballer from the dropdown list.", engine)
 
         # 9. Flip animation only on newly solved player
-        self.assertIn("newlySolvedPlayerId", html)
+        self.assertIn("newlySolvedPlayerId", engine)
 
         # 10. Mobile-responsive slot sizing & fluid name wrapping (WCAG 2.2 SC 1.4.12)
-        self.assertIn("min-w-0 max-w-[130px]", html)
-        self.assertIn("fa-wrap-text", html)
+        self.assertIn("min-w-0 max-w-[130px]", engine)
+        self.assertIn("fa-wrap-text", engine)
 
         # 11. Modal close wiring delegated to FootyModal (with closeOnBackdrop)
-        self.assertIn("new FootyUI.FootyModal(", html)
-        self.assertIn("closeOnBackdrop", html)
+        self.assertIn("new FootyUI.FootyModal(", engine)
+        self.assertIn("closeOnBackdrop", engine)
         self.assertNotIn(
-            "document.getElementById('modal-close-btn')?.addEventListener('click'", html
+            "document.getElementById('modal-close-btn')?.addEventListener('click'", engine
         )
         self.assertNotIn(
-            "document.getElementById('modal-close-btn2')?.addEventListener('click'", html
+            "document.getElementById('modal-close-btn2')?.addEventListener('click'", engine
         )
 
         # 12. Partial win support (>= 50%)
-        self.assertIn("isPartial", html)
-        self.assertIn("SOLID EFFORT!", html)
+        self.assertIn("isPartial", engine)
+        self.assertIn("SOLID EFFORT!", engine)
 
         # 13. Dynamic asset URL resolution for crests in ES and EN
-        self.assertIn("resolveAssetUrl", html)
+        self.assertIn("resolveAssetUrl", engine)
 
         # 14. SEO & Rules Article present
         self.assertIn("What is Lin'em Up?", html)
@@ -166,15 +170,15 @@ class TestLinemUpFrontend(unittest.TestCase):
 
         # 15. No getTopMatch fallback to arbitrary player (rejects unlisted input)
         #     and confirm-before-submit dropdown contract (no auto-submit in onSelect)
-        self.assertNotIn("dropdown.getTopMatch", html)
-        self.assertNotIn("lastDropdownSelectTimestamp", html)
-        self.assertNotIn("onSelect:", html)
-        self.assertIn("dropdown.getSelected()", html)
-        self.assertIn("FootyUI.normalizeStr", html)
+        self.assertNotIn("dropdown.getTopMatch", engine)
+        self.assertNotIn("lastDropdownSelectTimestamp", engine)
+        self.assertNotIn("onSelect:", engine)
+        self.assertIn("dropdown.getSelected()", engine)
+        self.assertIn("FootyUI.normalizeStr", engine)
 
         # 16. Formation-based tactical lines
-        self.assertIn("getTacticalDepth", html)
-        self.assertIn("getHorizontalWeight", html)
+        self.assertIn("getTacticalDepth", engine)
+        self.assertIn("getHorizontalWeight", engine)
 
         # 17. Day 1 reset
         self.assertIn("PUZZLE #1", html)
@@ -190,29 +194,29 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("atletico_madrid.png", es_html)
 
     def test_no_loose_substring_or_word_includes_in_template_and_compiled_pages(self):
-        """Verify template and all 16 compiled EN/ES Lin'em Up pages pass matchedPlayer to FootyUI.isPlayerMatch without substring/word includes."""
+        """Verify linem_up engine passes matchedPlayer to FootyUI.isPlayerMatch without substring/word includes and all pages load it."""
         en_files = sorted(glob.glob(os.path.join(BASE_DIR, "games", "linem_up*.html")))
         es_files = sorted(glob.glob(os.path.join(BASE_DIR, "es", "games", "linem_up*.html")))
         self.assertEqual(len(en_files), 8, f"Expected 8 EN linem_up pages, found {len(en_files)}")
         self.assertEqual(len(es_files), 8, f"Expected 8 ES linem_up pages, found {len(es_files)}")
 
+        with open(
+            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+        ) as f:
+            engine = f.read()
+        self.assertIn(
+            "FootyUI.isPlayerMatch(matchedPlayer, p.player_name)",
+            engine,
+            "src/engines/linem_up.js missing matchedPlayer isPlayerMatch",
+        )
+        self.assertNotIn("pNorm.includes(normGuess)", engine)
+        self.assertNotIn("normGuess.includes(pNorm)", engine)
+        self.assertNotIn("pWords.includes(normGuess)", engine)
+
         for path in [TEMPLATE_PATH] + en_files + es_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            self.assertIn(
-                "FootyUI.isPlayerMatch(matchedPlayer, p.player_name)",
-                html,
-                f"{path} missing matchedPlayer isPlayerMatch",
-            )
-            self.assertNotIn(
-                "pNorm.includes(normGuess)", html, f"{path} still has pNorm.includes(normGuess)"
-            )
-            self.assertNotIn(
-                "normGuess.includes(pNorm)", html, f"{path} still has normGuess.includes(pNorm)"
-            )
-            self.assertNotIn(
-                "pWords.includes(normGuess)", html, f"{path} still has pWords.includes(normGuess)"
-            )
+            self.assertIn("engines/linem_up.min.js?v=", html, f"{path} missing linem_up engine tag")
 
     def test_behavioral_no_mononym_collisions_isco_and_pepe(self):
         """Verify Isco does not match Francisco Trincão and Pepe does not match Nicolas Pépé while aliases still match."""
@@ -296,42 +300,46 @@ console.log('PASS');
         self.assertIn("PASS", proc.stdout)
 
     def test_no_duplicate_progress_and_replay_handlers(self):
+        with open(
+            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+        ) as f:
+            engine = f.read()
+        for fn_name in ("saveGameProgress", "checkAlreadyPlayed", "restoreInProgressState"):
+            matches = re.findall(rf"\bfunction\s+{fn_name}\s*\(", engine)
+            self.assertEqual(
+                len(matches),
+                1,
+                f"src/engines/linem_up.js must declare {fn_name} exactly once (found {len(matches)})",
+            )
         all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
         self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 16)
         for path in all_paths:
             self.assertTrue(os.path.exists(path), f"Missing Lin'em Up file: {path}")
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            for fn_name in ("saveGameProgress", "checkAlreadyPlayed", "restoreInProgressState"):
-                matches = re.findall(rf"\bfunction\s+{fn_name}\s*\(", html)
-                self.assertEqual(
-                    len(matches),
-                    1,
-                    f"{os.path.relpath(path, BASE_DIR)} must declare {fn_name} exactly once (found {len(matches)})",
-                )
+            self.assertIn("engines/linem_up.min.js?v=", html)
 
     def test_no_undated_localstorage_progress_reads_or_writes(self):
-        all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
+        with open(
+            os.path.join(BASE_DIR, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+        ) as f:
+            engine = f.read()
         forbidden_patterns = [
             re.compile(r"localStorage\.setItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_"),
             re.compile(r"localStorage\.getItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_"),
             re.compile(r'localStorage\.setItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
             re.compile(r'localStorage\.getItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
         ]
-        for path in all_paths:
-            with open(path, "r", encoding="utf-8") as f:
-                html = f.read()
-            rel = os.path.relpath(path, BASE_DIR)
-            for pat in forbidden_patterns:
-                self.assertIsNone(
-                    pat.search(html),
-                    f"{rel} must not read or write un-dated progress key via localStorage ({pat.pattern})",
-                )
-            self.assertIn(
-                "localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`)",
-                html,
-                f"{rel} should retain legacy localStorage.removeItem cleanup in endGame",
+        for pat in forbidden_patterns:
+            self.assertIsNone(
+                pat.search(engine),
+                f"src/engines/linem_up.js must not read or write un-dated progress key ({pat.pattern})",
             )
+        self.assertIn(
+            "localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`)",
+            engine,
+            "src/engines/linem_up.js should retain legacy localStorage.removeItem cleanup in endGame",
+        )
 
     def test_replay_and_inprogress_behavior_in_node(self):
         node_script = r"""
@@ -341,7 +349,7 @@ const path = require('path');
 const vm = require('vm');
 
 const baseDir = process.argv[1];
-const templateHtml = fs.readFileSync(path.join(baseDir, 'templates', 'linem_up_template.html'), 'utf8');
+const templateHtml = fs.readFileSync(path.join(baseDir, 'src', 'engines', 'linem_up.js'), 'utf8');
 const footyUiCode = fs.readFileSync(path.join(baseDir, 'games', 'footy-ui.js'), 'utf8');
 
 function extractFunction(src, name) {
@@ -683,10 +691,10 @@ const permalinkJs = fs.readFileSync(path.join(baseDir, 'games', 'footy-permalink
 
 function runStartupCheck(relPath, overridePuzzleData) {
     const html = fs.readFileSync(path.join(baseDir, relPath), 'utf8');
-    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-    const gameScript = scripts.find(s => s.includes("const GAME_ID") && s.includes("function initFootyUI()"));
-    assert(gameScript, `Could not find game script with initFootyUI in ${relPath}`);
-    assert(!gameScript.includes('activeGameData'), `${relPath} must not reference undeclared activeGameData`);
+    assert(html.includes('engines/linem_up.min.js?v='), `${relPath} must load versioned engines/linem_up.min.js`);
+    const gameScript = fs.readFileSync(path.join(baseDir, 'src', 'engines', 'linem_up.js'), 'utf8');
+    assert(gameScript.includes("const GAME_ID") && gameScript.includes("function initFootyUI()"), `Could not find initFootyUI in src/engines/linem_up.js`);
+    assert(!gameScript.includes('activeGameData'), `src/engines/linem_up.js must not reference undeclared activeGameData`);
 
     let capturedDropdownOpts = null;
     let domReadyCb = null;

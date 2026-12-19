@@ -95,9 +95,9 @@ class TestResponsiveReflow(unittest.TestCase):
             self.assertIn("fa-leaderboard-table", html, f"{rel} missing .fa-leaderboard-table")
             self.assertNotIn("redacted-box w-28", html, f"{rel} still has fixed w-28 redacted bar")
             self.assertIn(
-                "footy-top10-engine.js",
+                "footy-top10-engine.min.js",
                 html,
-                f"{rel} missing shared footy-top10-engine.js include",
+                f"{rel} missing shared footy-top10-engine.min.js include",
             )
 
         # Ensure Spanish table headers stayed localized during compilation

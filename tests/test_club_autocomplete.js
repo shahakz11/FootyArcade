@@ -257,29 +257,41 @@ console.log(
   '✓ Transfer destination allClubs correctly structures objects with zero [object Object] leaks.'
 );
 
-// 5. Verify compiled game files
-console.log('\n--- Testing Compiled HTML Files ---');
+// 5. Verify compiled game files & extracted engine scripts
+console.log('\n--- Testing Compiled HTML Files & Extracted Engines ---');
 const ccHtml = fs.readFileSync(path.join(__dirname, '../games/club_connect.html'), 'utf8');
 const tdHtml = fs.readFileSync(path.join(__dirname, '../games/transfer_destination.html'), 'utf8');
-
-assert(
-  ccHtml.includes("rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }))"),
-  'club_connect.html has updated activeClubs mapping'
-);
-assert(
-  tdHtml.includes("rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }))"),
-  'transfer_destination.html has updated allClubs mapping'
-);
-assert(
-  !ccHtml.includes('activeClubs.map(name => ({ name }))'),
-  'club_connect.html no longer double wraps objects'
-);
-assert(
-  !tdHtml.includes('labelFn:  c => c\n'),
-  'transfer_destination.html no longer uses bare c => c labelFn'
+const ccEngine = fs.readFileSync(path.join(__dirname, '../src/engines/club_connect.js'), 'utf8');
+const tdEngine = fs.readFileSync(
+  path.join(__dirname, '../src/engines/transfer_destination.js'),
+  'utf8'
 );
 
-console.log('✓ Compiled HTML files verified successfully.');
+assert(
+  ccHtml.includes('engines/club_connect.min.js?v='),
+  'club_connect.html loads versioned engines/club_connect.min.js'
+);
+assert(
+  tdHtml.includes('engines/transfer_destination.min.js?v='),
+  'transfer_destination.html loads versioned engines/transfer_destination.min.js'
+);
+const rawClubsMapRe =
+  /rawClubs\.map\(\(c\)\s*=>\s*typeof c === 'object' && c \? c : \{ name: c, aliases: \[\] \}\s*\)/;
+assert(rawClubsMapRe.test(ccEngine), 'src/engines/club_connect.js has updated activeClubs mapping');
+assert(
+  rawClubsMapRe.test(tdEngine),
+  'src/engines/transfer_destination.js has updated allClubs mapping'
+);
+assert(
+  !ccEngine.includes('activeClubs.map(name => ({ name }))'),
+  'src/engines/club_connect.js no longer double wraps objects'
+);
+assert(
+  !tdEngine.includes('labelFn:  c => c\n'),
+  'src/engines/transfer_destination.js no longer uses bare c => c labelFn'
+);
+
+console.log('✓ Compiled HTML files and extracted engines verified successfully.');
 
 // 6. Regression tests: pruned broad aliases must not cross-match distinct clubs
 console.log('\n--- Testing Distinct-Club Rejection & Legitimate Alias Preservation ---');

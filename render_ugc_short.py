@@ -13,9 +13,7 @@ import json
 import random
 import argparse
 import datetime
-import tempfile
 import subprocess
-import numpy as np
 import cv2
 import pandas as pd
 from PIL import Image, ImageDraw
@@ -27,7 +25,7 @@ from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
 from scripts.render_helpers import (
     FFMPEG_EXE,
-    build_h264_mux_cmd,
+    build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     draw_text_with_outline_and_shadow,
     get_font,
@@ -192,9 +190,9 @@ def render_ugc_video(
     if not cap.isOpened():
         raise IOError(f"❌ Could not open background video: {bg_video_path}")
 
-    temp_raw = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
-    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-    video_writer = cv2.VideoWriter(temp_raw, fourcc, fps, (WIDTH, HEIGHT))
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
 
     font_header = get_font(60, bold=True)
     font_main = get_font(58, bold=True)
@@ -202,107 +200,24 @@ def render_ugc_video(
     font_seed = get_font(58, bold=True)
     font_cta = get_font(42, bold=True)
 
-    print(f"🎬 Rendering {total_frames} frames (UGC Minimalist Style) -> {output_path}")
+    # Pre-render static 20% dark overlay and outlined typography once outside the frame loop
+    static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
+    draw = ImageDraw.Draw(static_overlay)
 
-    for frame_idx in range(total_frames):
-        if frame_idx % 45 == 0:
-            print(f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)")
+    # 1. TOP HEADER
+    ugc_shadow = (0, 0, 0, 150)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (WIDTH // 2, 480),
+        "BALL KNOWLEDGE TEST",
+        font_header,
+        stroke_width=6,
+        shadow_color=ugc_shadow,
+    )
 
-        ret, frame = cap.read()
-        if not ret:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ret, frame = cap.read()
-
-        if not ret:
-            raise IOError("❌ Failed to read frame from background video")
-
-        # Smart center-crop to 1080x1920
-        cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
-        frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
-        bg_img = Image.fromarray(frame_rgb)
-
-        # Subtle 20% dark overlay for guaranteed text readability
-        dim = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
-        bg_img.paste(dim, (0, 0), dim)
-
-        draw = ImageDraw.Draw(bg_img)
-
-        # 1. TOP HEADER
-        ugc_shadow = (0, 0, 0, 150)
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 480),
-            "BALL KNOWLEDGE TEST",
-            font_header,
-            stroke_width=6,
-            shadow_color=ugc_shadow,
-        )
-
-        # 2. MAIN PROMPT
-        if data["mode"] == "player_chain":
-            if data.get("is_country"):
-                draw_text_with_outline_and_shadow(
-                    draw,
-                    (WIDTH // 2, 680),
-                    f"Name ONE {data['entity_2']} player",
-                    font_main,
-                    stroke_width=5,
-                    shadow_color=ugc_shadow,
-                )
-                draw_text_with_outline_and_shadow(
-                    draw,
-                    (WIDTH // 2, 770),
-                    f"who played for {data['entity_1']}",
-                    font_highlight,
-                    stroke_width=6,
-                    shadow_color=ugc_shadow,
-                )
-            else:
-                draw_text_with_outline_and_shadow(
-                    draw,
-                    (WIDTH // 2, 680),
-                    "Name ONE player",
-                    font_main,
-                    stroke_width=5,
-                    shadow_color=ugc_shadow,
-                )
-                draw_text_with_outline_and_shadow(
-                    draw,
-                    (WIDTH // 2, 765),
-                    "who played for BOTH",
-                    font_main,
-                    stroke_width=5,
-                    shadow_color=ugc_shadow,
-                )
-                clubs_text = f"{data['entity_1']} & {data['entity_2']}"
-                draw_text_with_outline_and_shadow(
-                    draw,
-                    (WIDTH // 2, 865),
-                    clubs_text,
-                    font_highlight,
-                    stroke_width=6,
-                    shadow_color=ugc_shadow,
-                )
-
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 970),
-                "no one else in the comments will say",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-
-            seed_text = f"I'll start... {data['seed_player']}"
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 1180),
-                seed_text,
-                font_seed,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-        else:
+    # 2. MAIN PROMPT
+    if data["mode"] == "player_chain":
+        if data.get("is_country"):
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 680),
@@ -319,56 +234,150 @@ def render_ugc_video(
                 stroke_width=6,
                 shadow_color=ugc_shadow,
             )
+        else:
             draw_text_with_outline_and_shadow(
                 draw,
-                (WIDTH // 2, 875),
-                "no one else in the comments will say",
+                (WIDTH // 2, 680),
+                "Name ONE player",
                 font_main,
                 stroke_width=5,
                 shadow_color=ugc_shadow,
             )
-
-            seed_text = f"I'll start... {data['seed_player']}"
             draw_text_with_outline_and_shadow(
                 draw,
-                (WIDTH // 2, 1120),
-                seed_text,
-                font_seed,
+                (WIDTH // 2, 765),
+                "who played for BOTH",
+                font_main,
                 stroke_width=5,
                 shadow_color=ugc_shadow,
             )
+            clubs_text = f"{data['entity_1']} & {data['entity_2']}"
+            draw_text_with_outline_and_shadow(
+                draw,
+                (WIDTH // 2, 865),
+                clubs_text,
+                font_highlight,
+                stroke_width=6,
+                shadow_color=ugc_shadow,
+            )
 
-        # 3. SUBTLE CTA FOOTER
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, HEIGHT - 240),
-            "Drop yours in the comments",
-            font_cta,
-            stroke_width=4,
+            (WIDTH // 2, 970),
+            "no one else in the comments will say",
+            font_main,
+            stroke_width=5,
             shadow_color=ugc_shadow,
         )
 
-        rgb_frame = bg_img.convert("RGB")
-        bgr_frame = cv2.cvtColor(np.array(rgb_frame), cv2.COLOR_RGB2BGR)
-        video_writer.write(bgr_frame)
+        seed_text = f"I'll start... {data['seed_player']}"
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 1180),
+            seed_text,
+            font_seed,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+    else:
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 680),
+            f"Name ONE {data['entity_2']} player",
+            font_main,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 770),
+            f"who played for {data['entity_1']}",
+            font_highlight,
+            stroke_width=6,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 875),
+            "no one else in the comments will say",
+            font_main,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
 
-    cap.release()
-    video_writer.release()
+        seed_text = f"I'll start... {data['seed_player']}"
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 1120),
+            seed_text,
+            font_seed,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
 
-    # Mux with background music if available
+    # 3. SUBTLE CTA FOOTER
+    draw_text_with_outline_and_shadow(
+        draw,
+        (WIDTH // 2, HEIGHT - 240),
+        "Drop yours in the comments",
+        font_cta,
+        stroke_width=4,
+        shadow_color=ugc_shadow,
+    )
+
     resolved_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
-    cmd = build_h264_mux_cmd(
-        temp_raw,
+    cmd = build_rawvideo_pipe_cmd(
         output_path,
+        width=WIDTH,
+        height=HEIGHT,
+        fps=fps,
         audio_input=resolved_audio,
         loop_audio=True,
         faststart=True,
         ffmpeg_exe=FFMPEG_EXE,
     )
-    subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
-    if os.path.exists(temp_raw):
-        os.remove(temp_raw)
+    print(f"🎬 Rendering {total_frames} frames (UGC Minimalist Style) -> {output_path}")
+
+    proc = subprocess.Popen(
+        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+    )
+    stderr_output = b""
+    try:
+        for frame_idx in range(total_frames):
+            if frame_idx % 45 == 0:
+                print(f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)")
+
+            ret, frame = cap.read()
+            if not ret:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                ret, frame = cap.read()
+
+            if not ret:
+                raise IOError("❌ Failed to read frame from background video")
+
+            # Smart center-crop to 1080x1920
+            cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
+            frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
+            bg_img = Image.fromarray(frame_rgb)
+            bg_img.paste(static_overlay, (0, 0), static_overlay)
+
+            try:
+                proc.stdin.write(bg_img.tobytes())
+            except BrokenPipeError:
+                break
+    finally:
+        cap.release()
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()
+        if proc.stderr:
+            stderr_output = proc.stderr.read()
+            proc.stderr.close()
+        proc.wait()
+
+    if proc.returncode != 0:
+        err_msg = stderr_output.decode("utf-8", errors="ignore")
+        raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
     print(
         f"🎉 Successfully generated UGC video: {output_path} (Music: {os.path.basename(audio_path) if audio_path else 'None'})"

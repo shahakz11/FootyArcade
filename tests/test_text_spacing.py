@@ -158,8 +158,10 @@ class TestTextSpacing(unittest.TestCase):
         self.assertNotIn("line-clamp-3", lobby_js)
         self.assertGreaterEqual(lobby_js.count("fa-wrap-card-copy"), 2)
 
-        # Requirement 3: Line 'Em Up template
-        linem_up = read_file("templates/linem_up_template.html")
+        # Requirement 3: Line 'Em Up template + engine
+        linem_up = read_file("templates/linem_up_template.html") + read_file(
+            "src/engines/linem_up.js"
+        )
         self.assertNotIn("line-clamp-", linem_up)
         self.assertNotRegex(linem_up, r"\btruncate\b")
         self.assertIn('id="match-stadium" class="fa-wrap-text"', linem_up)
@@ -168,21 +170,27 @@ class TestTextSpacing(unittest.TestCase):
         self.assertGreaterEqual(linem_up.count("fa-wrap-club-name"), 2)
         self.assertGreaterEqual(linem_up.count("fa-wrap-text"), 7)
 
-        # Requirement 4: Transfer Destination, Club Connect, Player Chain templates
-        transfer_dest = read_file("templates/transfer_destination_template.html")
+        # Requirement 4: Transfer Destination, Club Connect, Player Chain templates + engines
+        transfer_dest = read_file("templates/transfer_destination_template.html") + read_file(
+            "src/engines/transfer_destination.js"
+        )
         self.assertNotIn("line-clamp-2", transfer_dest)
         self.assertGreaterEqual(transfer_dest.count("fa-wrap-club-name"), 2)
 
-        club_connect = read_file("templates/club_connect_template.html")
+        club_connect = read_file("templates/club_connect_template.html") + read_file(
+            "src/engines/club_connect.js"
+        )
         self.assertNotRegex(club_connect, r'player-fee[^"]*truncate')
         self.assertIn("fa-wrap-text", club_connect)
 
-        player_chain = read_file("templates/player_chain_template.html")
+        player_chain = read_file("templates/player_chain_template.html") + read_file(
+            "src/engines/player_chain.js"
+        )
         self.assertNotRegex(player_chain, r'id="revealed-target-name"[^>]*truncate')
         self.assertRegex(player_chain, r'id="revealed-target-name"[^>]*fa-wrap-text')
 
     def test_compiled_en_es_and_archive_pages_match_templates(self):
-        # Requirement 6: Compiled EN, ES, and archive HTML pages include template fixes
+        # Requirement 6: Compiled EN, ES, and archive HTML pages include template fixes and load engines
         for rel in (
             "games/linem_up.html",
             "es/games/linem_up.html",
@@ -196,6 +204,7 @@ class TestTextSpacing(unittest.TestCase):
             self.assertNotRegex(html, r"\btruncate\b", f"{rel} still contains truncate")
             self.assertIn("fa-wrap-club-name", html, f"{rel} missing fa-wrap-club-name")
             self.assertIn("fa-wrap-text", html, f"{rel} missing fa-wrap-text")
+            self.assertIn("engines/linem_up.min.js?v=", html)
 
         for rel in (
             "games/transfer_destination.html",
@@ -203,16 +212,22 @@ class TestTextSpacing(unittest.TestCase):
         ):
             html = read_file(rel)
             self.assertNotIn("line-clamp-2", html, f"{rel} still contains line-clamp-2")
-            self.assertIn("fa-wrap-club-name", html, f"{rel} missing fa-wrap-club-name")
+            self.assertIn("engines/transfer_destination.min.js?v=", html)
 
         for rel in (
             "games/club_connect.html",
             "es/games/club_connect.html",
+        ):
+            html = read_file(rel)
+            self.assertIn("engines/club_connect.min.js?v=", html)
+
+        for rel in (
             "games/player_chain.html",
             "es/games/player_chain.html",
         ):
             html = read_file(rel)
             self.assertIn("fa-wrap-text", html, f"{rel} missing fa-wrap-text")
+            self.assertIn("engines/player_chain.min.js?v=", html)
 
     def test_playwright_sc_1_4_12_zero_clipped_text(self):
         try:

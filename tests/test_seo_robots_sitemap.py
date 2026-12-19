@@ -411,7 +411,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
-            header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
+            header_map.get("/games/**/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
         )
 
@@ -424,11 +424,24 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         expected_redirects = {
             "/index.html": "/",
             "/es/index.html": "/es/",
+            "/report-bug": "/report-bug.html",
+            "/contact": "/contact.html",
+            "/es/report-bug": "/es/report-bug.html",
+            "/es/contact": "/es/contact.html",
             "/templates/played_with_template.html": "/games/played_with.html",
             "/templates/this_and_that_template.html": "/games/this_and_that.html",
             "/templates/linem_up_template.html": "/games/linem_up.html",
             "/templates/teammates_template.html": "/games/teammates.html",
         }
+        rewrites = hosting.get("rewrites", [])
+        rewrite_sources = {r.get("source") for r in rewrites}
+        for extless in ("/report-bug", "/contact", "/es/report-bug", "/es/contact"):
+            self.assertNotIn(
+                extless,
+                rewrite_sources,
+                f"Extensionless trust route {extless} must use a 301 redirect instead of an HTTP 200 rewrite",
+            )
+
         catch_all = redirect_by_source.get("/templates/**")
         self.assertIsNotNone(catch_all, "firebase.json must keep /templates/** catch-all redirect")
         catch_all_idx = catch_all[2]
@@ -438,11 +451,16 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             dest, rtype, idx = redirect_by_source[source]
             self.assertEqual(dest, expected_dest, f"Wrong redirect destination for {source}")
             self.assertEqual(rtype, 301, f"Redirect for {source} must be HTTP 301")
-            if source.startswith("/templates/"):
+            if source.startswith("/templates/") or source in (
+                "/report-bug",
+                "/contact",
+                "/es/report-bug",
+                "/es/contact",
+            ):
                 self.assertLess(
                     idx,
                     catch_all_idx,
-                    f"Template redirect {source} must appear before /templates/** catch-all",
+                    f"Redirect {source} must appear before /templates/** catch-all",
                 )
 
     def test_archive_and_daily_meta_robots_tags(self):
@@ -996,6 +1014,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
         ]
@@ -1007,6 +1026,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
         ]
@@ -1068,6 +1088,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
         ]
@@ -1079,6 +1100,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
         ]
@@ -1145,22 +1167,15 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 )
 
     def test_spanish_homepage_has_no_english_marketing_link(self):
-        """Verify es/index.html has 0 links to marketing.html while index.html retains its marketing.html link."""
-        with open(os.path.join(self.root_dir, "es", "index.html"), "r", encoding="utf-8") as f:
-            es_index = f.read()
-        self.assertNotIn(
-            "marketing.html",
-            es_index,
-            "es/index.html must not link to English-only marketing.html",
-        )
-
-        with open(os.path.join(self.root_dir, "index.html"), "r", encoding="utf-8") as f:
-            en_index = f.read()
-        self.assertIn(
-            'href="marketing.html"',
-            en_index,
-            "index.html must retain its marketing.html link",
-        )
+        """Verify neither index.html nor es/index.html links to noindex marketing.html."""
+        for rel_path in ("index.html", os.path.join("es", "index.html")):
+            with open(os.path.join(self.root_dir, rel_path), "r", encoding="utf-8") as f:
+                page_html = f.read()
+            self.assertNotIn(
+                "marketing.html",
+                page_html,
+                f"{rel_path} must not link to noindex marketing.html",
+            )
 
     @staticmethod
     def _parse_png_ihdr(raw_bytes: bytes):

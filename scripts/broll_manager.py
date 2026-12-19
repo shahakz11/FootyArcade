@@ -38,15 +38,74 @@ def save_broll_history(history):
         print(f"⚠️ Could not save broll history: {e}")
 
 
-def get_all_available_broll():
-    """Discovers all valid .mp4 / .mov clips in assets/broll/."""
-    os.makedirs(BROLL_DIR, exist_ok=True)
-    clips = glob.glob(os.path.join(BROLL_DIR, "*.mp4")) + glob.glob(
-        os.path.join(BROLL_DIR, "*.mov")
+MIN_BROLL_WIDTH = 480
+MIN_BROLL_HEIGHT = 854
+
+
+def _get_video_dimensions(path):
+    """Returns (width, height) for a video clip using OpenCV, or None if unavailable/unreadable."""
+    try:
+        import cv2
+    except ImportError:
+        return None
+
+    cap = cv2.VideoCapture(path)
+    try:
+        if not cap.isOpened():
+            return None
+        width = int(round(cap.get(cv2.CAP_PROP_FRAME_WIDTH)))
+        height = int(round(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        if width <= 0 or height <= 0:
+            return None
+        return (width, height)
+    finally:
+        cap.release()
+
+
+def get_all_available_broll(broll_dir=None, min_width=MIN_BROLL_WIDTH, min_height=MIN_BROLL_HEIGHT):
+    """Discovers valid portrait .mp4 / .mov clips meeting minimum resolution in assets/broll/."""
+    target_dir = broll_dir if broll_dir is not None else BROLL_DIR
+    os.makedirs(target_dir, exist_ok=True)
+    clips = glob.glob(os.path.join(target_dir, "*.mp4")) + glob.glob(
+        os.path.join(target_dir, "*.mov")
     )
     # Filter out empty or broken files
-    valid_clips = [c for c in clips if os.path.getsize(c) > 100_000]
-    return valid_clips
+    sized_clips = [c for c in clips if os.path.getsize(c) > 100_000]
+    if not sized_clips:
+        return []
+
+    strict_clips = []
+    portrait_clips = []
+    any_readable = False
+    for clip in sized_clips:
+        dims = _get_video_dimensions(clip)
+        if dims is None:
+            continue
+        any_readable = True
+        width, height = dims
+        if height > width:
+            portrait_clips.append(clip)
+            if width >= min_width and height >= min_height:
+                strict_clips.append(clip)
+
+    if strict_clips:
+        return strict_clips
+
+    if portrait_clips:
+        print(
+            f"⚠️ No B-roll clips meet minimum portrait resolution ({min_width}x{min_height}). "
+            f"Falling back to {len(portrait_clips)} available portrait clip(s)."
+        )
+        return portrait_clips
+
+    if not any_readable:
+        print(
+            "⚠️ Could not inspect B-roll video dimensions (OpenCV unavailable or synthetic clips). "
+            f"Falling back to {len(sized_clips)} size-validated clip(s)."
+        )
+        return sized_clips
+
+    return []
 
 
 def select_broll_clip(exclude_paths=None, game_id=""):

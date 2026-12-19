@@ -17,7 +17,6 @@ import sys
 import math
 import argparse
 import datetime
-import tempfile
 import subprocess
 from typing import Optional, Any
 
@@ -33,8 +32,9 @@ from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
 from scripts.render_helpers import (
     FFMPEG_EXE,
-    build_h264_mux_cmd,
+    build_rawvideo_pipe_cmd,
     center_crop_and_fill,
+    center_crop_and_fill_pil,
     draw_text_with_outline_and_shadow,
     get_font,
     get_n_minus_2_date,
@@ -305,7 +305,7 @@ def render_played_with_frame(
     elif isinstance(bg_image, Image.Image):
         base = bg_image.convert("RGBA")
         if base.size != (WIDTH, HEIGHT):
-            base = base.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
     else:
         base = Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255))
 
@@ -557,67 +557,66 @@ def render_played_with_video(
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    temp_raw = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
+    resolved_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
+    cmd = build_rawvideo_pipe_cmd(
+        output_path,
+        width=WIDTH,
+        height=HEIGHT,
+        fps=fps,
+        audio_input=resolved_audio,
+        loop_audio=True,
+        faststart=True,
+        ffmpeg_exe=FFMPEG_EXE,
+    )
+
+    adaptive_size = calculate_adaptive_font_size(
+        puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH
+    )
+    print(
+        f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
+    )
+
+    proc = subprocess.Popen(
+        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+    )
+    stderr_output = b""
     try:
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        video_writer = cv2.VideoWriter(temp_raw, fourcc, fps, (WIDTH, HEIGHT))
-
-        adaptive_size = calculate_adaptive_font_size(
-            puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH
-        )
-        print(
-            f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
-        )
-
-        try:
-            for f_idx in range(total_frames):
+        for f_idx in range(total_frames):
+            ret, frame = cap.read()
+            if not ret:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 ret, frame = cap.read()
-                if not ret:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                    ret, frame = cap.read()
-                if not ret:
-                    raise IOError(f"Failed to read frame {f_idx} from {bg_clip}")
+            if not ret:
+                raise IOError(f"Failed to read frame {f_idx} from {bg_clip}")
 
-                pil_frame = render_played_with_frame(
-                    frame,
-                    puzzle_data,
-                    frame_idx=f_idx,
-                    total_frames=total_frames,
-                    font_size=adaptive_size,
-                )
+            pil_frame = render_played_with_frame(
+                frame,
+                puzzle_data,
+                frame_idx=f_idx,
+                total_frames=total_frames,
+                font_size=adaptive_size,
+            )
 
-                rgb_frame = pil_frame.convert("RGB")
-                bgr_frame = cv2.cvtColor(np.array(rgb_frame), cv2.COLOR_RGB2BGR)
-                video_writer.write(bgr_frame)
-
-                if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                    pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                    print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
-        finally:
-            cap.release()
-            video_writer.release()
-
-        # Mux audio with looped audio and clean truncation
-        resolved_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
-        cmd = build_h264_mux_cmd(
-            temp_raw,
-            output_path,
-            audio_input=resolved_audio,
-            loop_audio=True,
-            faststart=True,
-            ffmpeg_exe=FFMPEG_EXE,
-        )
-
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if proc.returncode != 0:
-            err_msg = proc.stderr.decode("utf-8", errors="ignore")
-            raise RuntimeError(f"FFmpeg muxing failed: {err_msg}")
-    finally:
-        if os.path.exists(temp_raw):
             try:
-                os.remove(temp_raw)
-            except Exception:
-                pass
+                proc.stdin.write(pil_frame.convert("RGB").tobytes())
+            except BrokenPipeError:
+                break
+
+            if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
+                pct = ((f_idx + 1) / float(total_frames)) * 100.0
+                print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
+    finally:
+        cap.release()
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()
+        if proc.stderr:
+            stderr_output = proc.stderr.read()
+            proc.stderr.close()
+        proc.wait()
+
+    if proc.returncode != 0:
+        err_msg = stderr_output.decode("utf-8", errors="ignore")
+        raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
     print(
         f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"
