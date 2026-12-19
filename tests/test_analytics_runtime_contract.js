@@ -70,6 +70,7 @@ function createRuntimeEnv({
   puzzleDate = undefined,
   dayOffset = undefined,
   includeI18n = true,
+  sendBeacon = undefined,
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
@@ -193,6 +194,7 @@ function createRuntimeEnv({
       language: isEs ? 'es-ES' : 'en-US',
       userAgent: 'node-vm-test',
       clipboard: { writeText: () => Promise.resolve() },
+      ...(typeof sendBeacon === 'function' ? { sendBeacon } : {}),
     },
     location: mockWin.location,
     gtag: mockGtag,
@@ -2629,6 +2631,207 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 10 Passed: Header archive tracking (anchor + button + _p/_d + capture + inactive guards + keepalive + consent)'
+    );
+  }
+
+  // ── Test 11: Beacon & keepalive transport for navigation events & explicit opt-in flags ─
+  {
+    const NAV_EVENTS = [
+      'lobby_game_click',
+      'next_game_cta_click',
+      'all_done_hub_cta_click',
+      'archive_replay_click',
+      'game_suggestion_click',
+      'language_switch_click',
+    ];
+
+    // 11a. When navigator.sendBeacon is available and returns true:
+    //      each of the 6 navigation events uses sendBeacon once, 0 fetch calls, and GA4 transport_type: 'beacon'.
+    {
+      const beaconCalls = [];
+      const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        sendBeacon(targetUrl, body) {
+          beaconCalls.push({
+            url: targetUrl,
+            rawBody: body,
+            body: typeof body === 'string' ? JSON.parse(body) : null,
+            thisIsNavigator: this && typeof this.userAgent === 'string',
+          });
+          return true;
+        },
+      });
+      fetchCalls.length = 0;
+      gtagCalls.length = 0;
+      beaconCalls.length = 0;
+
+      for (const eventName of NAV_EVENTS) {
+        FootyUI.trackEvent(eventName, { to_game: 'top_transfers' });
+      }
+
+      assert.strictEqual(
+        beaconCalls.length,
+        NAV_EVENTS.length,
+        'All 6 navigation events must dispatch via navigator.sendBeacon when available'
+      );
+      assert.strictEqual(
+        fetchCalls.length,
+        0,
+        'Navigation events must issue 0 fetch calls when navigator.sendBeacon returns true'
+      );
+
+      for (let i = 0; i < NAV_EVENTS.length; i++) {
+        const eventName = NAV_EVENTS[i];
+        const call = beaconCalls[i];
+        assert.strictEqual(
+          typeof call.rawBody,
+          'string',
+          `${eventName} sendBeacon body must be a plain UTF-8 string`
+        );
+        assert.strictEqual(
+          call.thisIsNavigator,
+          true,
+          `${eventName} sendBeacon must be invoked as a method on navigator`
+        );
+        assert.strictEqual(call.body.eventName, eventName);
+        assert.strictEqual(call.body.to_game, 'top_transfers');
+
+        const gtagCall = gtagCalls.find((c) => c[0] === 'event' && c[1] === eventName);
+        assert.ok(gtagCall, `gtag must receive ${eventName}`);
+        assert.strictEqual(
+          gtagCall[2].transport_type,
+          'beacon',
+          `${eventName} gtag call must include transport_type: 'beacon'`
+        );
+      }
+
+      // Non-navigation events (page_view, game_end) must NOT use sendBeacon or set transport_type: 'beacon'
+      beaconCalls.length = 0;
+      fetchCalls.length = 0;
+      gtagCalls.length = 0;
+
+      FootyUI.trackEvent('page_view');
+      FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 5, maxScore: 5 });
+
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        'Non-navigation events must not use navigator.sendBeacon by default'
+      );
+      assert.deepStrictEqual(
+        fetchCalls.map((c) => c.body && c.body.eventName),
+        ['page_view', 'game_start', 'game_end'],
+        'Non-navigation events must continue dispatching via fetch'
+      );
+      const gtagPageViews = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
+      assert.strictEqual(gtagPageViews.length, 0, 'page_view must remain deduplicated on gtag');
+      const gtagGameEnd = gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_end');
+      assert.ok(gtagGameEnd, 'gtag must receive game_end');
+      assert.strictEqual(
+        gtagGameEnd[2].transport_type,
+        undefined,
+        'Non-navigation game_end must not set transport_type: beacon'
+      );
+    }
+
+    // 11b. Fallback to fetch with keepalive: true, mode: 'no-cors', text/plain;charset=UTF-8
+    //      when navigator.sendBeacon is absent, returns false, or throws.
+    for (const mode of ['absent', 'returns_false', 'throws']) {
+      let beaconAttempts = 0;
+      const sendBeacon =
+        mode === 'absent'
+          ? undefined
+          : mode === 'returns_false'
+            ? () => {
+                beaconAttempts++;
+                return false;
+              }
+            : () => {
+                beaconAttempts++;
+                throw new Error('Beacon queue full');
+              };
+
+      const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        sendBeacon,
+      });
+      fetchCalls.length = 0;
+      gtagCalls.length = 0;
+
+      for (const eventName of NAV_EVENTS) {
+        FootyUI.trackEvent(eventName, { to_game: 'club_connect' });
+      }
+
+      assert.strictEqual(
+        beaconAttempts,
+        mode === 'absent' ? 0 : NAV_EVENTS.length,
+        `Expected ${mode === 'absent' ? 0 : NAV_EVENTS.length} beacon attempts in mode=${mode}`
+      );
+      assert.strictEqual(
+        fetchCalls.length,
+        NAV_EVENTS.length,
+        `All 6 navigation events must fall back to fetch when sendBeacon is ${mode}`
+      );
+      for (let i = 0; i < NAV_EVENTS.length; i++) {
+        const eventName = NAV_EVENTS[i];
+        const fc = fetchCalls[i];
+        assert.strictEqual(fc.body.eventName, eventName);
+        assert.strictEqual(fc.opts.method, 'POST');
+        assert.strictEqual(fc.opts.mode, 'no-cors');
+        assert.strictEqual(fc.opts.keepalive, true);
+        assert.strictEqual(fc.opts.headers['Content-Type'], 'text/plain;charset=UTF-8');
+
+        const gtagCall = gtagCalls.find((c) => c[0] === 'event' && c[1] === eventName);
+        assert.ok(gtagCall, `gtag must receive ${eventName} in mode=${mode}`);
+        assert.strictEqual(gtagCall[2].transport_type, 'beacon');
+      }
+    }
+
+    // 11c. Explicit params.useBeacon and params.keepalive opt-in flags on non-navigation events
+    {
+      const beaconCalls = [];
+      const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        sendBeacon: (targetUrl, body) => {
+          beaconCalls.push({ url: targetUrl, body: JSON.parse(body) });
+          return true;
+        },
+      });
+      fetchCalls.length = 0;
+      gtagCalls.length = 0;
+      beaconCalls.length = 0;
+
+      FootyUI.trackEvent('custom_outbound_click', { useBeacon: true, method: 'card' });
+      FootyUI.trackEvent('custom_nav_click', { keepalive: true, method: 'link' });
+
+      assert.strictEqual(
+        beaconCalls.length,
+        2,
+        'Explicit opt-in flags must dispatch via sendBeacon'
+      );
+      assert.strictEqual(fetchCalls.length, 0, 'Explicit opt-in flags must issue 0 fetch calls');
+      assert.strictEqual(
+        beaconCalls[0].body.useBeacon,
+        undefined,
+        'useBeacon must not leak into payload'
+      );
+      assert.strictEqual(
+        beaconCalls[1].body.keepalive,
+        undefined,
+        'keepalive must not leak into payload'
+      );
+
+      const g1 = gtagCalls.find((c) => c[0] === 'event' && c[1] === 'custom_outbound_click');
+      const g2 = gtagCalls.find((c) => c[0] === 'event' && c[1] === 'custom_nav_click');
+      assert.strictEqual(g1[2].transport_type, 'beacon');
+      assert.strictEqual(g2[2].transport_type, 'beacon');
+    }
+
+    console.log(
+      '  ✓ Test 11 Passed: Navigation events & opt-in flags use navigator.sendBeacon, keepalive fetch fallback, and GA4 transport_type: beacon'
     );
   }
 
