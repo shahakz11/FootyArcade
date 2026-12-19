@@ -259,6 +259,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 content,
                 f"{rel_path} calls FootyUI.trackGameEnd() alongside modal.show(), which double-fires game_end",
             )
+            self.assertNotRegex(
+                content,
+                r"FootyUI\.trackEvent\s*\(\s*['\"]game_complete['\"]",
+                f"{rel_path} emits orphan game_complete alongside modal.show()",
+            )
 
     def test_google_apps_script_event_headers(self):
         """Verify google-apps-script.js includes all required Events headers and dynamic mapper logic."""
@@ -1286,6 +1291,74 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     raw_args,
                     f"{rel_path}:{line_no} trackSkip must pass puzzleNum",
                 )
+
+    def test_more_or_less_runtime_and_analytics_contract(self):
+        """Verify src/engines/more_or_less.js aligns with FootyStorage, FootyModal, FootyUI.share, and FootyUI.trackGuess."""
+        rel_path = "src/engines/more_or_less.js"
+        with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            content = f.read()
+
+        # No orphan game_complete or missing FootyUI.FootyShare namespace
+        self.assertNotIn("game_complete", content)
+        self.assertNotIn("FootyShare", content)
+
+        # Partial finishes must not be stored as won: survived
+        self.assertIn("const won = outcome === 'win';", content)
+        self.assertIn("const isPartial = outcome === 'partial';", content)
+        self.assertIn("storage.recordResult(puzzleNum, won,", content)
+        self.assertNotIn("storage.recordResult(puzzleNum, survived,", content)
+        self.assertNotIn("won: survived", content)
+
+        # trackGuess must run after livesCtrl.loseLife() and roundResults.push(...) with full fields
+        lose_idx = content.index("livesCtrl.loseLife();")
+        push_idx = content.index("roundResults.push({")
+        track_idx = content.index("FootyUI.trackGuess({")
+        self.assertGreater(
+            track_idx,
+            lose_idx,
+            "FootyUI.trackGuess must run after livesCtrl.loseLife()",
+        )
+        self.assertGreater(
+            track_idx,
+            push_idx,
+            "FootyUI.trackGuess must run after roundResults.push(...)",
+        )
+        guess_calls = [
+            (line_no, raw_args)
+            for method, line_no, raw_args in _iter_track_calls(content)
+            if method == "trackGuess"
+        ]
+        self.assertEqual(len(guess_calls), 1)
+        _, guess_args = guess_calls[0]
+        for expected_key in (
+            "guess:",
+            "isCorrect",
+            "step:",
+            "target:",
+            "lives:",
+            "score:",
+            "maxScore:",
+            "puzzleNum",
+        ):
+            self.assertIn(
+                expected_key,
+                guess_args,
+                f"{rel_path} trackGuess payload missing {expected_key}",
+            )
+
+        # Shared buildShareOpts, Back-in-Time links, and FootyUI.share inline surface
+        self.assertIn("function buildShareOpts()", content)
+        self.assertIn("customEmojiGrid", content)
+        self.assertIn("initialLives: INITIAL_LIVES", content)
+        self.assertIn(
+            "FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)", content
+        )
+        self.assertIn("backInTimeLinks,", content)
+        self.assertNotIn("shareText:", content)
+        self.assertIn(
+            "FootyUI.share({ ...buildShareOpts(), shareSurface: 'inline_summary' })",
+            content,
+        )
 
 
 if __name__ == "__main__":
