@@ -190,7 +190,7 @@
       link_es: 'es/games/more_or_less.html',
       icon: 'leaderboard',
       accentHex: '#f43f5e',
-      launchDate: '2026-12-12',
+      launchDate: '2026-12-19',
       cycleDays: 365,
     },
   ];
