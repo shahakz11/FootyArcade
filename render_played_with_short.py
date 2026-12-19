@@ -637,7 +637,6 @@ def main():
     parser.add_argument("--day", type=int, default=None, help="Puzzle day number (1-365)")
     parser.add_argument("--date", type=str, default=None, help="Target date YYYY-MM-DD")
     parser.add_argument("--bg", type=str, default=None, help="Path to custom B-roll clip")
-    parser.add_argument("--exclude-bg", nargs="*", default=None, help="B-roll paths to exclude")
     parser.add_argument("--audio", type=str, default=None, help="Path to custom audio track")
     parser.add_argument("--output", type=str, default=None, help="Output MP4 or image file path")
     parser.add_argument(
