@@ -2,6 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import {
   LineUpVideoPayload,
+  Round,
   getAwayClub,
   getDecisionCriterion,
   getDecisionMargin,
@@ -29,18 +30,25 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const awayClub = getAwayClub(props);
   const outroCta = getOutroCta(props);
   const rounds = props.rounds || [];
-  const outroStartSec = outroCta.startSec ?? outroCta.start_sec ?? 30.8;
+  const firstRoundStartSec = rounds.length > 0 ? getRoundTimings(rounds[0], 2.0).startSec : 2.0;
+  const lastRoundEndSec =
+    rounds.length > 0
+      ? getRoundTimings(rounds[rounds.length - 1], firstRoundStartSec).endSec
+      : 30.8;
+  const outroStartSec = outroCta.startSec ?? outroCta.start_sec ?? lastRoundEndSec;
 
-  // Find active round
-  let currentRound = rounds[0];
-  let currentRoundIndex = 1;
+  // Find active round without falling back to rounds[0] during timing gaps
+  let currentRound: Round | undefined;
+  let currentRoundIndex = 0;
   let isOutro = false;
-  const isIntro = currentTimeSec < 2.0;
+  const isIntro = currentTimeSec < firstRoundStartSec && currentTimeSec < outroStartSec;
 
   if (currentTimeSec >= outroStartSec) {
     isOutro = true;
     currentRoundIndex = rounds.length;
-  } else if (!isIntro) {
+  } else if (isIntro) {
+    currentRoundIndex = rounds.length > 0 ? 1 : 0;
+  } else {
     for (let i = 0; i < rounds.length; i++) {
       const r = rounds[i];
       const { startSec, endSec } = getRoundTimings(r);
@@ -49,15 +57,27 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         currentRoundIndex = getRoundIndex(r);
         break;
       }
+      if (currentTimeSec >= endSec) {
+        currentRoundIndex = getRoundIndex(r);
+      }
     }
   }
 
   // Active round timings and decision state
   const roundTimings = currentRound
     ? getRoundTimings(currentRound)
-    : { startSec: 2.0, decisionSec: 3.2, endSec: 5.6, durationSec: 3.6 };
+    : {
+        startSec: firstRoundStartSec,
+        decisionSec: firstRoundStartSec + 1.2,
+        endSec: firstRoundStartSec + 3.6,
+        durationSec: 3.6,
+      };
   const roundLocalFrame = Math.max(0, frame - Math.round(roundTimings.startSec * fps));
-  const isDecided = currentTimeSec >= roundTimings.decisionSec;
+  const decisionOffsetFrames = Math.max(
+    0,
+    Math.round((roundTimings.decisionSec - roundTimings.startSec) * fps)
+  );
+  const isDecided = Boolean(currentRound) && currentTimeSec >= roundTimings.decisionSec;
 
   const winningSide = currentRound ? getDecisionSide(currentRound.decision) : 'left';
   const statMargin = currentRound ? getDecisionMargin(currentRound.decision) : '';
@@ -141,7 +161,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 20,
               }}
             >
-              8-ROUND HISTORIC CLASH
+              {`${rounds.length}-ROUND HISTORIC CLASH`}
             </div>
 
             <div
@@ -177,7 +197,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         )}
 
         {/* 1-on-1 Active Round Cards */}
-        {!isIntro && !isOutro && (
+        {!isIntro && !isOutro && currentRound && (
           <div
             style={{
               position: 'absolute',
@@ -198,6 +218,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               statMargin={winningSide === 'left' ? statMargin : undefined}
               criterion={criterion}
               localFrame={roundLocalFrame}
+              decisionOffsetFrames={decisionOffsetFrames}
             />
 
             {/* VS Badge in Center */}
@@ -235,6 +256,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               statMargin={winningSide === 'right' ? statMargin : undefined}
               criterion={criterion}
               localFrame={roundLocalFrame}
+              decisionOffsetFrames={decisionOffsetFrames}
             />
           </div>
         )}
