@@ -1927,6 +1927,23 @@ class TestPuzzleVerifier(unittest.TestCase):
             f"Expected hijacked legend overlap error, got: {msgs}",
         )
 
+        # 1b. Legitimate modern Transfermarkt homonyms in match/transfer games must not be falsely flagged
+        v_modern = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        self.assertTrue(
+            v_modern.verify_player_id_in_catalog(424784, "Luis Suárez", "top_scorers", 237)
+        )
+        self.assertTrue(
+            v_modern.verify_player_id_in_catalog(424784, "Luis Suárez", "transfer_destination", 320)
+        )
+        self.assertTrue(
+            v_modern.verify_player_id_in_catalog(424784, "Luis Suárez", "teammates", 306)
+        )
+        self.assertTrue(v_modern.verify_player_id_in_catalog(866670, "Ronaldo", "top_scorers", 319))
+        self.assertEqual(
+            [i for i in v_modern.issues if i["severity"] == "ERROR"],
+            [],
+        )
+
         # 2. Injected multi-entity Frankencareer in Player Chain (Jorginho Sport Recife + Italy)
         v2 = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
         fake_pc = {

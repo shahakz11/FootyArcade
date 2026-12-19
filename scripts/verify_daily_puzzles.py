@@ -1280,8 +1280,12 @@ class PuzzleVerifier:
             )
             ok = False
 
-        # Tier-1 hijacked legend ID / zero-overlap check
-        if player_name and is_numeric_entity_id(norm_pid):
+        # Tier-1 hijacked legend ID / zero-overlap check (Anyone But resolves
+        # excluded_player_id from legend/career data, whereas transfer_destination,
+        # top_scorers, played_with, and teammates use raw Transfermarkt match/transfer
+        # player_ids where same-name modern players like Luis Suárez 424784, Aílton
+        # 32860, or Ronaldo 866670 are legitimate distinct entities).
+        if game_id == "anyone_but" and player_name and is_numeric_entity_id(norm_pid):
             hc = self._get_legend_crosswalk()
             norm_pname = normalize_search_text(player_name)
             # Collect all verified crosswalk IDs so another legend (e.g. Rafael Alcântara 129473) is never flagged
@@ -1299,22 +1303,12 @@ class PuzzleVerifier:
                             break
                 if legend_entry:
                     expected_pid = normalize_entity_id(legend_entry.get("player_id"))
-                    l_pos = str(legend_entry.get("position") or "").strip().lower()
-                    # Check if this numeric record in all_players.json has a DIFFERENT position
-                    # (e.g. Fred 191614 Midfield vs legend Fred 31005 Attack)
-                    rec_in_ap = self.players_by_id.get(pid_key)
-                    r_pos = str((rec_in_ap or {}).get("Position") or "").strip().lower()
-                    pos_matches = not l_pos or not r_pos or r_pos == "player" or l_pos == r_pos
                     legend_clubs = {
                         normalize_search_text(c)
                         for c in (legend_entry.get("clubs") or [])
                         if normalize_search_text(c)
                     }
-                    if (
-                        (pos_matches or game_id == "anyone_but")
-                        and expected_pid is not None
-                        and str(expected_pid) != pid_key
-                    ):
+                    if expected_pid is not None and str(expected_pid) != pid_key:
                         _c2e, _ename, eclubs = self._get_career_db_entities()
                         ent_clubs = {
                             normalize_search_text(c)
