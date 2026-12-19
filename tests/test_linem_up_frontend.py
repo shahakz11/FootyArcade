@@ -325,8 +325,12 @@ console.log('PASS');
         ) as f:
             engine = f.read()
         forbidden_patterns = [
-            re.compile(r"localStorage\.setItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_"),
-            re.compile(r"localStorage\.getItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_"),
+            re.compile(
+                r"localStorage\.setItem\s*\(\s*`footy_v2_\$\{GAME_ID\}(?:\$\{leagueScope\})?_progress_"
+            ),
+            re.compile(
+                r"localStorage\.getItem\s*\(\s*`footy_v2_\$\{GAME_ID\}(?:\$\{leagueScope\})?_progress_"
+            ),
             re.compile(r'localStorage\.setItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
             re.compile(r'localStorage\.getItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
         ]
