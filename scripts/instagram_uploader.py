@@ -644,7 +644,7 @@ def process_queue(force_all=False):
 
 
 def wait_for_container(container_id, token, max_attempts=20, delay=2):
-    """Polls a Meta Graph API container until status is FINISHED or raises on ERROR."""
+    """Polls a Meta Graph API container until status is FINISHED, raises on ERROR, or returns False on timeout."""
     status_query = urllib.parse.urlencode({"fields": "status_code,status"})
     status_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(container_id), safe='')}?{status_query}"
     for attempt in range(max_attempts):
@@ -653,17 +653,20 @@ def wait_for_container(container_id, token, max_attempts=20, delay=2):
             req = urllib.request.Request(status_url, headers={"Authorization": f"Bearer {token}"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 status_res = json.loads(resp.read().decode("utf-8"))
-                status_code = status_res.get("status_code", "")
-                if status_code == "FINISHED":
-                    return True
-                elif status_code == "ERROR":
-                    err_detail = status_res.get("status", "Unknown container processing error")
-                    raise RuntimeError(f"Meta container processing failed: {err_detail}")
         except urllib.error.HTTPError as e:
             log_message(f"⚠️ Container poll warning (HTTP {e.code}): {e.read().decode('utf-8')}")
+            continue
         except Exception as e:
             log_message(f"⚠️ Container poll error: {e}")
-    return True
+            continue
+
+        status_code = status_res.get("status_code", "")
+        if status_code == "FINISHED":
+            return True
+        elif status_code == "ERROR":
+            err_detail = status_res.get("status", "Unknown container processing error")
+            raise RuntimeError(f"Meta container processing failed: {err_detail}")
+    return False
 
 
 def fetch_permalink(media_id, token):
@@ -704,9 +707,10 @@ def upload_image_to_cdn(filepath):
     # Strategy 1: freeimage.host (Fast, highly reliable CDN with direct image URLs)
     try:
         b64 = base64.b64encode(file_bytes).decode("utf-8")
+        freeimage_key = os.environ.get("FREEIMAGE_API_KEY") or "6d207e02198a847aa98d0a2a901485a5"
         post_data = urllib.parse.urlencode(
             {
-                "key": "6d207e02198a847aa98d0a2a901485a5",
+                "key": freeimage_key,
                 "action": "upload",
                 "source": b64,
                 "format": "json",
@@ -744,7 +748,11 @@ def upload_image_to_cdn(filepath):
             res = json.loads(resp.read().decode("utf-8"))
             orig_url = res.get("data", {}).get("url", "")
             if orig_url:
-                direct_url = orig_url.replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/")
+                direct_url = re.sub(
+                    r"^https?://tmpfiles\.org/(?!dl/)",
+                    "https://tmpfiles.org/dl/",
+                    orig_url,
+                )
                 return direct_url
     except Exception as e:
         log_message(f"⚠️ tmpfiles.org upload notice ({e}), falling back...")
@@ -829,6 +837,7 @@ def upload_image_to_cdn(filepath):
             res_url = resp.read().decode("utf-8").strip()
             if res_url.startswith("http"):
                 return res_url
+            raise RuntimeError(f"Litterbox returned non-URL response: {res_url!r}")
     except Exception as e:
         raise RuntimeError(f"Failed to upload slide across all CDN fallbacks: {e}")
 
@@ -932,11 +941,16 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
 
     log_message(f"🎠 [Instagram] Starting Carousel upload with {len(image_urls)} slides...")
 
-    # Step 1: Create child item containers
+    # Step 1: Create child item containers and wait for each to finish processing
     child_ids = []
     for idx, img_url in enumerate(image_urls):
         log_message(f"  • Creating container for slide {idx + 1}/{len(image_urls)}...")
         item_id = upload_carousel_item_container(img_url, token, ig_user_id)
+        if not wait_for_container(item_id, token, max_attempts=20, delay=2):
+            raise TimeoutError(
+                f"Timed out waiting for Instagram carousel child container {item_id} "
+                f"(slide {idx + 1}/{len(image_urls)})"
+            )
         child_ids.append(item_id)
         time.sleep(0.5)
 
@@ -972,7 +986,10 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
     log_message(
         f"⏳ [Instagram] Container created (ID: {carousel_container_id}). Waiting for media readiness..."
     )
-    wait_for_container(carousel_container_id, token, max_attempts=20, delay=2)
+    if not wait_for_container(carousel_container_id, token, max_attempts=20, delay=2):
+        raise TimeoutError(
+            f"Timed out waiting for Instagram carousel container {carousel_container_id}"
+        )
 
     # Step 4: Publish carousel
     log_message(f"🚀 [Instagram] Publishing Carousel (Container ID: {carousel_container_id})...")

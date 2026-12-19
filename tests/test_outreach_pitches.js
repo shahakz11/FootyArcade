@@ -153,8 +153,8 @@ function auditPitch(label, subject, body, isSpanish, games) {
     );
     assert.strictEqual(
       utmMedium,
-      'outreach',
-      `${label}: utm_medium must be "outreach" in ${rawUrl}`
+      'outreach_email',
+      `${label}: utm_medium must be "outreach_email" in ${rawUrl}`
     );
     assert.ok(
       utmCampaign && /^[a-z0-9_]+$/.test(utmCampaign),

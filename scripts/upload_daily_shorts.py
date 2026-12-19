@@ -1157,7 +1157,13 @@ async def process_all_games(
                             target_name=target_name,
                             post_data=tt_res,
                         )
-                    tt_status = "Live Now"
+                    raw_tt_status = tt_res.get("status", "") if isinstance(tt_res, dict) else ""
+                    if raw_tt_status == "SEND_TO_USER_INBOX":
+                        tt_status = "Inbox Draft"
+                    elif raw_tt_status in ("PUBLISH_COMPLETE", "SUCCESS"):
+                        tt_status = "Live Now"
+                    else:
+                        tt_status = "Processing"
                     tt_url = f"PublishID: {publish_id}"
                 except Exception as e:
                     print(f"❌ TikTok upload error for {game_name}: {e}")
