@@ -12,6 +12,8 @@ const vvListeners = {};
 const winListeners = {};
 
 let mockCoarsePointer = false;
+let mockReducedMotion = false;
+const scrollByCalls = [];
 let mockVisualViewport = {
   offsetTop: 0,
   height: 844,
@@ -164,9 +166,17 @@ global.window = {
     return mockVisualViewport;
   },
   matchMedia: (query) => ({
-    matches: query === '(pointer: coarse)' ? mockCoarsePointer : !mockCoarsePointer,
+    matches:
+      query === '(pointer: coarse)'
+        ? mockCoarsePointer
+        : query === '(prefers-reduced-motion: reduce)'
+          ? mockReducedMotion
+          : !mockCoarsePointer,
     media: query,
   }),
+  scrollBy: (opts) => {
+    scrollByCalls.push(opts);
+  },
   addEventListener: (evt, handler) => {
     if (!winListeners[evt]) winListeners[evt] = [];
     winListeners[evt].push(handler);
@@ -485,12 +495,45 @@ async function runTests() {
     '✓ Test 5 passed: Bounded Damerau-Levenshtein tier-4 typo matching works as specified'
   );
 
-  // ── Test 6: Viewport-aware positioning (upward flip + maxHeight clamping + visualViewport events) ──
+  // ── Test 6: Always-downward positioning, mobile keyboard scroll-into-view, and maxHeight clamping ──
   // Simulate mobile keyboard open: visualViewport height 420px, input near bottom (top: 320, bottom: 364)
-  // spaceBelow = 420 - 364 - 8 - 8 = 40px (< 160), spaceAbove = 320 - 0 - 8 - 8 = 304px (> spaceBelow)
+  // spaceBelow = 420 - 364 - 16 = 40px
+  global.window.innerHeight = 844;
+  global.window.scrollY = 0;
+  global.document.documentElement.scrollHeight = 2400;
   mockVisualViewport.offsetTop = 0;
   mockVisualViewport.height = 420;
+  mockReducedMotion = false;
+  scrollByCalls.length = 0;
   input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
+
+  input._dispatch('focus');
+  assert.strictEqual(
+    scrollByCalls.length,
+    1,
+    'Focusing input with tight spaceBelow under virtual keyboard must call window.scrollBy once'
+  );
+  assert(
+    scrollByCalls[0].top > 0 && scrollByCalls[0].top <= 320 - 56,
+    `scrollBy top (${scrollByCalls[0].top}) must be positive and keep input below vvTop + topMargin`
+  );
+  assert.strictEqual(
+    scrollByCalls[0].behavior,
+    'smooth',
+    'scrollBy must use smooth behavior when prefers-reduced-motion is not set'
+  );
+
+  // Simulate post-scroll rect after scrolling up by scrollByCalls[0].top
+  const scrolledDy = scrollByCalls[0].top;
+  global.window.scrollY = scrolledDy;
+  input._setRect({
+    top: 320 - scrolledDy,
+    bottom: 364 - scrolledDy,
+    left: 16,
+    right: 374,
+    width: 358,
+    height: 44,
+  });
 
   input.value = 'Messi';
   input._dispatch('input');
@@ -498,39 +541,111 @@ async function runTests() {
 
   assert.strictEqual(
     list.classList.contains('fa-dropdown-upward'),
-    true,
-    'Dropdown must flip upward when spaceBelow < 160 and spaceAbove > spaceBelow'
+    false,
+    'Dropdown must never set .fa-dropdown-upward even with virtual keyboard open'
   );
-  assert.strictEqual(list.style.bottom, '100%', 'Upward dropdown must set bottom: 100%');
-  assert.strictEqual(list.style.top, 'auto', 'Upward dropdown must set top: auto');
-  assert.strictEqual(list.style.maxHeight, '240px', 'Upward maxHeight must cap at 240px');
+  assert.strictEqual(list.style.top, '100%', 'Dropdown must always set top: 100%');
+  assert.strictEqual(list.style.bottom, 'auto', 'Dropdown must always set bottom: auto');
+  assert.strictEqual(list.style.marginTop, '8px', 'Dropdown must always set marginTop: 8px');
+  assert.strictEqual(list.style.marginBottom, '0px', 'Dropdown must always set marginBottom: 0px');
+  assert.strictEqual(
+    list.style.maxHeight,
+    `${Math.min(240, Math.floor(420 - (364 - scrolledDy) - 16))}px`,
+    'Keyboard-open maxHeight must clamp cleanly to available visualViewport spaceBelow'
+  );
+  assert.strictEqual(
+    scrollByCalls.length,
+    1,
+    'Opening dropdown after keyboard-open focus scroll must not trigger a second scrollBy'
+  );
 
-  // Tight spaceAbove (e.g. input at top: 150, bottom: 194, vvHeight: 260 -> spaceBelow=50, spaceAbove=134)
+  // Subsequent typing after user manually scrolls back down must NOT repeatedly yank viewport
+  global.window.scrollY = 0;
+  input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
+  global.window._dispatch('scroll');
+  input.value = 'Mess';
+  input._dispatch('input');
+  await wait(120);
+  assert.strictEqual(
+    scrollByCalls.length,
+    1,
+    'Manual scroll + subsequent typing must not repeatedly yank the viewport'
+  );
+  assert.strictEqual(
+    list.style.maxHeight,
+    '40px',
+    'While keyboard is open and spaceBelow is 40px, maxHeight must stay clamped to 40px'
+  );
+
+  // Blur, then focus with keyboard closed -> keyboard opens via visualViewport resize with reduced motion
+  input._dispatch('blur');
+  mockReducedMotion = true;
+  mockVisualViewport.height = 844;
+  global.window.scrollY = 0;
+  scrollByCalls.length = 0;
+  input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
+  input._dispatch('focus');
+  assert.strictEqual(
+    scrollByCalls.length,
+    0,
+    'Focusing with plenty of spaceBelow (464px) must not scroll'
+  );
+
+  // Virtual keyboard animates open (vvHeight shrinks 844 -> 420)
+  mockVisualViewport.height = 420;
+  mockVisualViewport._dispatch('resize');
+  assert.strictEqual(
+    scrollByCalls.length,
+    1,
+    'visualViewport shrinking into keyboard-open while focused must trigger scrollBy'
+  );
+  assert.strictEqual(
+    scrollByCalls[0].behavior,
+    'auto',
+    'scrollBy must use auto behavior when prefers-reduced-motion: reduce is active'
+  );
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    false,
+    'Dropdown must remain downward on visualViewport resize'
+  );
+
+  // Never push input above vvTop + topMargin when input is already near top of visualViewport
+  input._dispatch('blur');
+  scrollByCalls.length = 0;
+  mockVisualViewport.offsetTop = 20;
   mockVisualViewport.height = 260;
-  input._setRect({ top: 150, bottom: 194, left: 16, right: 374, width: 358, height: 44 });
+  input._setRect({ top: 40, bottom: 84, left: 16, right: 374, width: 358, height: 44 });
+  input._dispatch('focus');
+  assert.strictEqual(
+    scrollByCalls.length,
+    0,
+    'Must not scroll when input is already near top of visualViewport (would push above vvTop)'
+  );
   mockVisualViewport._dispatch('resize');
   assert.strictEqual(
     list.style.maxHeight,
-    '134px',
-    'visualViewport resize must clamp upward maxHeight to available spaceAbove (134px)'
+    '180px',
+    'Keyboard-open visualViewport resize must clamp downward maxHeight to spaceBelow (180px)'
   );
 
-  // Now simulate keyboard dismissed: vvHeight 844, plenty of space below -> flips back downward
+  // Simulate keyboard dismissed: vvHeight 844, plenty of space below -> stays downward, 240px maxHeight
+  mockReducedMotion = false;
+  mockVisualViewport.offsetTop = 0;
   mockVisualViewport.height = 844;
   input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
   mockVisualViewport._dispatch('scroll');
   assert.strictEqual(
     list.classList.contains('fa-dropdown-upward'),
     false,
-    'Dropdown must flip back downward when spaceBelow >= 160'
+    'Dropdown must stay downward when keyboard is dismissed'
   );
   assert.strictEqual(list.style.top, '100%', 'Downward dropdown must set top: 100%');
   assert.strictEqual(list.style.bottom, 'auto', 'Downward dropdown must set bottom: auto');
   assert.strictEqual(list.style.maxHeight, '240px', 'Downward maxHeight must cap at 240px');
 
   // Normal desktop/mobile gameplay on a scrollable page (no virtual keyboard open):
-  // input near lower viewport (e.g. spaceBelow = 143px or 69px) with plenty of document space below
-  // must open DOWNWARD so it does not cover game clues above the input.
+  // input near lower viewport with plenty of document space below must open DOWNWARD with 240px maxHeight.
   global.window.innerHeight = 800;
   global.window.scrollY = 0;
   global.document.documentElement.scrollHeight = 3000;
@@ -540,61 +655,47 @@ async function runTests() {
   assert.strictEqual(
     list.classList.contains('fa-dropdown-upward'),
     false,
-    'Normal gameplay with scrollable page (spaceBelow=143px, docSpaceBelow>160px) must open downward'
+    'Normal gameplay with scrollable page must open downward'
   );
-  assert.strictEqual(
-    list.style.top,
-    '100%',
-    'Normal gameplay downward dropdown must set top: 100%'
-  );
-  assert.strictEqual(
-    list.style.bottom,
-    'auto',
-    'Normal gameplay downward dropdown must set bottom: auto'
-  );
+  assert.strictEqual(list.style.top, '100%', 'Normal gameplay dropdown must set top: 100%');
+  assert.strictEqual(list.style.bottom, 'auto', 'Normal gameplay dropdown must set bottom: auto');
   assert.strictEqual(
     list.style.maxHeight,
     '240px',
     'Normal gameplay downward dropdown on scrollable page must keep 240px maxHeight'
   );
 
-  // Even tighter viewport spaceBelow (69px) on a scrollable page without keyboard still opens downward
-  input._setRect({ top: 667, bottom: 715, left: 16, right: 374, width: 358, height: 48 });
+  // Even on a non-scrollable viewport with tight spaceBelow, dropdown still stays downward (never flips upward)
+  global.document.documentElement.scrollHeight = 800;
+  scrollByCalls.length = 0;
+  input._dispatch('blur');
+  input._setRect({ top: 702, bottom: 750, left: 16, right: 374, width: 358, height: 48 });
+  input._dispatch('focus');
+  assert.strictEqual(
+    scrollByCalls.length,
+    0,
+    'Non-scrollable page with no document space below must not call scrollBy'
+  );
   dropdown.positionList();
   assert.strictEqual(
     list.classList.contains('fa-dropdown-upward'),
     false,
-    'Normal gameplay with spaceBelow=69px on scrollable page must still open downward'
+    'Dropdown must never flip upward even at bottom of non-scrollable viewport'
   );
-  assert.strictEqual(
-    list.style.maxHeight,
-    '240px',
-    'Scrollable page must not squish downward maxHeight'
-  );
-
-  // Genuinely bottom-constrained non-scrollable viewport (no room below even in document) flips upward
-  global.document.documentElement.scrollHeight = 800;
-  input._setRect({ top: 702, bottom: 750, left: 16, right: 374, width: 358, height: 48 });
-  dropdown.positionList();
-  assert.strictEqual(
-    list.classList.contains('fa-dropdown-upward'),
-    true,
-    'Input pinned at bottom of non-scrollable viewport must flip upward'
-  );
-  assert.strictEqual(
-    list.style.bottom,
-    '100%',
-    'Bottom-constrained upward dropdown must set bottom: 100%'
-  );
+  assert.strictEqual(list.style.top, '100%', 'Dropdown must keep top: 100%');
+  assert.strictEqual(list.style.bottom, 'auto', 'Dropdown must keep bottom: auto');
 
   // Restore mock window/document defaults for subsequent tests
+  input._dispatch('blur');
   global.window.innerHeight = 844;
   global.window.scrollY = 0;
   delete global.document.documentElement.scrollHeight;
+  mockVisualViewport.offsetTop = 0;
   mockVisualViewport.height = 844;
+  mockReducedMotion = false;
   input._setRect({ top: 200, bottom: 244, left: 16, right: 374, width: 358, height: 44 });
   console.log(
-    '✓ Test 6 passed: visualViewport upward flip, normal-gameplay downward opening, and resize/scroll updates'
+    '✓ Test 6 passed: Always-downward positioning, mobile keyboard scroll-into-view, reduced motion, and maxHeight clamping'
   );
 
   // ── Test 7: Touch keyboard dismissal (input.blur() on coarse pointer, keepFocusOnSelect override) ──

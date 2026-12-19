@@ -1,5 +1,5 @@
 // Unified accessible autocomplete combobox component
-import { $id, $el, isSpanishLocale } from './core.js';
+import { $id, $el, isSpanishLocale, prefersReducedMotion } from './core.js';
 import {
   FAST_DIACRITIC_MAP,
   normalizeStr,
@@ -200,30 +200,50 @@ export function FootyDropdown(cfg) {
     }
   };
 
-  function positionList() {
-    if (
-      !list ||
-      list.classList.contains('hidden') ||
-      typeof input.getBoundingClientRect !== 'function'
-    )
-      return;
-    const innerH = window.innerHeight || 0;
-    const vv = window.visualViewport;
-    const vvTop = vv?.offsetTop || 0;
-    const vvHeight = vv?.height > 0 ? vv.height : innerH;
-    if (vvHeight <= 0) return;
+  let inputFocused = false;
+  let allowAutoScroll = false;
+  let wasKeyboardOpen = false;
+  let lastVvHeight = 0;
 
-    const rect = input.getBoundingClientRect();
-    const gap = 8;
-    const spaceBelow = vvTop + vvHeight - rect.bottom - 16;
-    const spaceAbove = rect.top - vvTop - 16;
-    const keyboardOpen = innerH > 0 && vvHeight < innerH - 100;
+  const readVv = () => {
+    const ih = window.innerHeight || 0;
+    const vv = window.visualViewport;
+    const h = vv?.height > 0 ? vv.height : ih;
+    return [ih, vv, h, ih > 0 && h < ih - 100];
+  };
+
+  function ensureInputVisible() {
+    if (!window?.scrollBy || !input.getBoundingClientRect) return;
+    const [ih, vv, vvH, kb] = readVv();
+    if (vvH <= 0) return;
+
+    const vvTop = vv?.offsetTop || 0;
+    const r = input.getBoundingClientRect();
+    const needed =
+      Math.min(220, Math.max(120, Math.floor((vvH - r.height) * 0.55))) -
+      (vvTop + vvH - r.bottom - 16);
+    if (needed <= 8) return;
+
+    const maxByTop = Math.max(0, r.top - (vvTop + (vvH >= 220 ? 56 : 16)));
     const scrollH = document.documentElement?.scrollHeight || 0;
-    const docSpaceBelow =
-      scrollH > 0 ? scrollH - ((window.scrollY || 0) + rect.bottom) - 16 : spaceBelow;
-    const up =
-      (keyboardOpen ? spaceBelow < 160 : spaceBelow < 80 && docSpaceBelow < 160) &&
-      spaceAbove > spaceBelow;
+    const viewH = ih > 0 ? Math.min(ih, vvH) : vvH;
+    const maxByDoc = scrollH > 0 ? Math.max(0, scrollH - (window.scrollY || 0) - viewH) : needed;
+    const dy = Math.round(Math.min(needed, maxByTop, maxByDoc));
+    if (dy <= 8) return;
+
+    window.scrollBy({ top: dy, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (kb) allowAutoScroll = false;
+  }
+
+  function positionList() {
+    if (!list || list.classList.contains('hidden') || !input.getBoundingClientRect) return;
+    const [, vv, vvH, kb] = readVv();
+    if (vvH <= 0) return;
+
+    const r = input.getBoundingClientRect();
+    const spaceBelow = (vv?.offsetTop || 0) + vvH - r.bottom - 16;
+    const scrollH = document.documentElement?.scrollHeight || 0;
+    const docBelow = scrollH > 0 ? scrollH - ((window.scrollY || 0) + r.bottom) - 16 : spaceBelow;
     const st = list.style;
 
     // Expand dropdown to match the enclosing input+button row width on narrow viewports so
@@ -243,13 +263,11 @@ export function FootyDropdown(cfg) {
       st.width = expand ? `${Math.round(rr.width)}px` : '';
     }
 
-    list.classList.toggle('fa-dropdown-upward', up);
-    st.top = up ? 'auto' : '100%';
-    st.bottom = up ? '100%' : 'auto';
-    st.marginTop = up ? '0px' : `${gap}px`;
-    st.marginBottom = up ? `${gap}px` : '0px';
-    const avail = up ? spaceAbove : keyboardOpen ? spaceBelow : Math.max(spaceBelow, docSpaceBelow);
-    st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(avail)))}px`;
+    st.top = '100%';
+    st.bottom = 'auto';
+    st.marginTop = '8px';
+    st.marginBottom = '0px';
+    st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(kb ? spaceBelow : Math.max(spaceBelow, docBelow))))}px`;
   }
 
   let dlBufPrevPrev = new Int32Array(64);
@@ -334,8 +352,8 @@ export function FootyDropdown(cfg) {
   }
 
   function indexItem(item, rank) {
-    if (item && typeof item === 'object' && item._faIndexed) {
-      if (typeof rank === 'number' && item._rank === undefined) item._rank = rank;
+    if (item && typeof item === 'object' && item._fi) {
+      if (typeof rank === 'number' && item._r === undefined) item._r = rank;
       return item;
     }
     const rawLabel = getItemLabel(item);
@@ -381,16 +399,15 @@ export function FootyDropdown(cfg) {
       if (rawNat) {
         canonNatKey = normalizeStr(canonicalizeCountry(rawNat));
       }
-      item._faIndexed = true;
-      item._rawLabel = rawLabel;
-      item._cleanLabel = cleanLabel;
-      item._normCleanLabel = normCleanLabel;
-      item._normLabel = normLabel;
-      item._words = words;
-      item._aliases = aliasObjs;
-      item._value = value;
-      item._canonNatKey = canonNatKey;
-      item._rank = typeof rank === 'number' ? rank : 0;
+      item._fi = true;
+      item._rl = rawLabel;
+      item._nc = normCleanLabel;
+      item._nl = normLabel;
+      item._w = words;
+      item._a = aliasObjs;
+      item._v = value;
+      item._ck = canonNatKey;
+      item._r = typeof rank === 'number' ? rank : 0;
     }
     return item;
   }
@@ -405,16 +422,16 @@ export function FootyDropdown(cfg) {
 
   function createPoolIndex(items) {
     const poolItems = Array.isArray(items) ? items : [];
+    let idleHandle = null;
+    let idleUsesRic = false;
+    let cancelled = false;
     const pool = {
       items: poolItems,
-      prefixBuckets: new Map(),
-      indexedCount: 0,
-      indexComplete: false,
-      idleHandle: null,
-      idleUsesRic: false,
-      cancelled: false,
+      b: new Map(),
+      n: 0,
+      d: false,
 
-      addItemToBuckets(item) {
+      add(item) {
         if (!item || typeof item !== 'object') return;
         const prefixes = [];
         const addPrefix = (p) => {
@@ -423,17 +440,17 @@ export function FootyDropdown(cfg) {
           }
         };
 
-        const normClean = item._normCleanLabel;
+        const normClean = item._nc;
         if (normClean && normClean.length >= 2) {
           addPrefix(normClean.slice(0, 2));
         }
-        const words = item._words;
+        const words = item._w;
         if (words) {
           for (let w = 0; w < words.length; w++) {
             if (words[w].length >= 2) addPrefix(words[w].slice(0, 2));
           }
         }
-        const aliases = item._aliases;
+        const aliases = item._a;
         if (aliases) {
           for (let a = 0; a < aliases.length; a++) {
             const al = aliases[a];
@@ -446,107 +463,100 @@ export function FootyDropdown(cfg) {
 
         for (let p = 0; p < prefixes.length; p++) {
           const key = prefixes[p];
-          let bucket = pool.prefixBuckets.get(key);
+          let bucket = pool.b.get(key);
           if (!bucket) {
             bucket = [];
-            pool.prefixBuckets.set(key, bucket);
+            pool.b.set(key, bucket);
           }
           bucket.push(item);
         }
       },
 
-      cancelIdle() {
-        if (pool.idleHandle !== null) {
-          if (pool.idleUsesRic && typeof window.cancelIdleCallback === 'function') {
-            window.cancelIdleCallback(pool.idleHandle);
+      ci() {
+        if (idleHandle !== null) {
+          if (idleUsesRic && typeof window.cancelIdleCallback === 'function') {
+            window.cancelIdleCallback(idleHandle);
           } else {
-            clearTimeout(pool.idleHandle);
+            clearTimeout(idleHandle);
           }
-          pool.idleHandle = null;
+          idleHandle = null;
         }
       },
 
       cancel() {
-        pool.cancelled = true;
-        pool.cancelIdle();
+        cancelled = true;
+        pool.ci();
       },
 
-      indexChunk(deadline) {
-        pool.idleHandle = null;
-        if (pool.cancelled || pool.indexComplete) return;
-        const dataLen = pool.items.length;
-        if (pool.indexedCount >= dataLen) {
-          pool.indexComplete = true;
-          return;
-        }
-
-        let processed = 0;
-        const maxPerTick = INDEX_CHUNK_SIZE * 2;
-        while (pool.indexedCount < dataLen && processed < maxPerTick) {
-          const end = Math.min(pool.indexedCount + INDEX_CHUNK_SIZE, dataLen);
-          for (; pool.indexedCount < end; pool.indexedCount++) {
-            const item = indexItem(pool.items[pool.indexedCount], pool.indexedCount);
-            pool.addItemToBuckets(item);
-            processed++;
-          }
-          if (
-            deadline &&
-            typeof deadline.timeRemaining === 'function' &&
-            deadline.timeRemaining() <= 4
-          ) {
-            break;
-          }
-          if (!deadline) break;
-        }
-
-        if (pool.indexedCount >= dataLen) {
-          pool.indexComplete = true;
-          pool.cancelIdle();
-          if (
-            activeRenderPools &&
-            activeRenderQuery &&
-            activeRenderPools.includes(pool.items) &&
-            !list.classList.contains('hidden') &&
-            (input.value || '').trim() === activeRenderQuery
-          ) {
-            const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
-              0,
-              maxResults
-            );
-            renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
-          }
-        } else {
-          pool.scheduleIdle();
-        }
-      },
-
-      scheduleIdle() {
-        if (pool.cancelled || pool.indexComplete || pool.idleHandle !== null) return;
+      si() {
+        if (cancelled || pool.d || idleHandle !== null) return;
         if (typeof window.requestIdleCallback === 'function') {
-          pool.idleUsesRic = true;
-          pool.idleHandle = window.requestIdleCallback((deadline) => pool.indexChunk(deadline), {
+          idleUsesRic = true;
+          idleHandle = window.requestIdleCallback((deadline) => indexChunk(deadline), {
             timeout: 200,
           });
         } else {
-          pool.idleUsesRic = false;
-          const t = setTimeout(() => pool.indexChunk(null), 16);
-          if (t && typeof t.unref === 'function') t.unref();
-          pool.idleHandle = t;
+          idleUsesRic = false;
+          const t = setTimeout(() => indexChunk(null), 16);
+          t?.unref?.();
+          idleHandle = t;
         }
       },
     };
 
+    function indexChunk(deadline) {
+      idleHandle = null;
+      if (cancelled || pool.d) return;
+      const dataLen = poolItems.length;
+      if (pool.n >= dataLen) {
+        pool.d = true;
+        return;
+      }
+
+      let processed = 0;
+      const maxPerTick = INDEX_CHUNK_SIZE * 2;
+      while (pool.n < dataLen && processed < maxPerTick) {
+        const end = Math.min(pool.n + INDEX_CHUNK_SIZE, dataLen);
+        for (; pool.n < end; pool.n++) {
+          pool.add(indexItem(poolItems[pool.n], pool.n));
+          processed++;
+        }
+        if (deadline?.timeRemaining?.() <= 4 || !deadline) {
+          break;
+        }
+      }
+
+      if (pool.n >= dataLen) {
+        pool.d = true;
+        pool.ci();
+        if (
+          activeRenderPools &&
+          activeRenderQuery &&
+          activeRenderPools.includes(poolItems) &&
+          !list.classList.contains('hidden') &&
+          (input.value || '').trim() === activeRenderQuery
+        ) {
+          const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
+            0,
+            maxResults
+          );
+          renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+        }
+      } else {
+        pool.si();
+      }
+    }
+
     if (poolItems.length === 0) {
-      pool.indexComplete = true;
+      pool.d = true;
     } else if (poolItems.length <= SYNC_INDEX_THRESHOLD) {
       for (let i = 0; i < poolItems.length; i++) {
-        const item = indexItem(poolItems[i], i);
-        pool.addItemToBuckets(item);
+        pool.add(indexItem(poolItems[i], i));
       }
-      pool.indexedCount = poolItems.length;
-      pool.indexComplete = true;
+      pool.n = poolItems.length;
+      pool.d = true;
     } else {
-      pool.scheduleIdle();
+      pool.si();
     }
 
     return pool;
@@ -598,17 +608,17 @@ export function FootyDropdown(cfg) {
     const tier4 = [];
 
     function evaluateItem(item, rank) {
-      if (item && typeof item === 'object' && !item._faIndexed) {
+      if (item && typeof item === 'object' && !item._fi) {
         item = indexItem(item, rank);
       }
       const isObj = item && typeof item === 'object';
-      const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
-      const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
-      const normLabel = isObj ? item._normLabel : normCleanLabel;
-      const words = isObj ? item._words : normCleanLabel ? normCleanLabel.split(' ') : [];
-      const aliases = isObj ? item._aliases : null;
-      const value = isObj ? item._value : 0;
-      const itemRank = isObj && typeof item._rank === 'number' ? item._rank : rank;
+      const rawLabel = isObj ? item._rl : getItemLabel(item);
+      const normCleanLabel = isObj ? item._nc : normalizeStr(rawLabel);
+      const normLabel = isObj ? item._nl : normCleanLabel;
+      const words = isObj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [];
+      const aliases = isObj ? item._a : null;
+      const value = isObj ? item._v : 0;
+      const itemRank = isObj && typeof item._r === 'number' ? item._r : rank;
 
       let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
       let matchedAlias = null;
@@ -658,13 +668,12 @@ export function FootyDropdown(cfg) {
 
       const entry = {
         item,
-        tier,
-        value,
-        len: normCleanLabel.length,
-        rank: itemRank,
-        normLabel: normCleanLabel,
-        label: rawLabel,
-        matchedAlias,
+        v: value,
+        n: normCleanLabel.length,
+        r: itemRank,
+        nl: normCleanLabel,
+        l: rawLabel,
+        ma: matchedAlias,
       };
 
       if (tier === 1) tier1.push(entry);
@@ -686,11 +695,11 @@ export function FootyDropdown(cfg) {
         const dataLen = data.length;
         const poolIdx = getPoolIndex(data);
 
-        if (poolIdx.indexComplete) {
-          const bucket = poolIdx.prefixBuckets.get(prefixKey);
+        if (poolIdx.d) {
+          const bucket = poolIdx.b.get(prefixKey);
           if (bucket) {
             for (let i = 0; i < bucket.length; i++) {
-              evaluateItem(bucket[i], bucket[i]._rank);
+              evaluateItem(bucket[i], bucket[i]._r);
             }
           }
           substringFallbackPools.push({ data, bucket, limit: dataLen });
@@ -698,11 +707,11 @@ export function FootyDropdown(cfg) {
           // Cold first-keystroke before idle indexing completes:
           // 1) Evaluate items already indexed in the matching prefix bucket
           if (tColdStart === 0) tColdStart = nowMs();
-          const prevIndexedCount = poolIdx.indexedCount;
-          const bucket = poolIdx.prefixBuckets.get(prefixKey);
+          const prevIndexedCount = poolIdx.n;
+          const bucket = poolIdx.b.get(prefixKey);
           if (bucket) {
             for (let i = 0; i < bucket.length; i++) {
-              evaluateItem(bucket[i], bucket[i]._rank);
+              evaluateItem(bucket[i], bucket[i]._r);
             }
           }
           if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
@@ -711,11 +720,11 @@ export function FootyDropdown(cfg) {
           // 2) Scan & index forward in pre-sorted pool within shared 6ms frame budget
           //    (compact prefix shards <= 2000 items always index to completion so homonyms are never dropped under CPU jitter)
           if ((!coldBudgetExhausted || dataLen <= 2000) && tier1.length < maxResults * 2) {
-            while (poolIdx.indexedCount < dataLen) {
-              const item = indexItem(data[poolIdx.indexedCount], poolIdx.indexedCount);
-              poolIdx.addItemToBuckets(item);
-              evaluateItem(item, poolIdx.indexedCount);
-              poolIdx.indexedCount++;
+            while (poolIdx.n < dataLen) {
+              const item = indexItem(data[poolIdx.n], poolIdx.n);
+              poolIdx.add(item);
+              evaluateItem(item, poolIdx.n);
+              poolIdx.n++;
               coldScanned++;
               if ((coldScanned & 127) === 0) {
                 if (tier1.length >= maxResults * 2) break;
@@ -726,14 +735,14 @@ export function FootyDropdown(cfg) {
               }
             }
           }
-          if (poolIdx.indexedCount >= dataLen) {
-            poolIdx.indexComplete = true;
-            poolIdx.cancelIdle();
+          if (poolIdx.n >= dataLen) {
+            poolIdx.d = true;
+            poolIdx.ci();
             if (prevIndexedCount > 0) {
               substringFallbackPools.push({ data, bucket, limit: prevIndexedCount });
             }
           } else {
-            poolIdx.scheduleIdle();
+            poolIdx.si();
           }
         }
       }
@@ -754,10 +763,10 @@ export function FootyDropdown(cfg) {
             subChecked++;
             const item = data[i];
             if (seenInBucket && seenInBucket.has(item)) continue;
-            if (item && typeof item === 'object' && item._faIndexed) {
+            if (item && typeof item === 'object' && item._fi) {
               if (
-                item._normCleanLabel.includes(normQ) ||
-                (item._aliases && item._aliases.some((al) => al.norm.includes(normQ)))
+                item._nc.includes(normQ) ||
+                (item._a && item._a.some((al) => al.norm.includes(normQ)))
               ) {
                 evaluateItem(item, i);
               }
@@ -799,12 +808,12 @@ export function FootyDropdown(cfg) {
 
       const evalFuzzyItem = (item, rank) => {
         if (!item || matchedItemsSet.has(item)) return;
-        if (typeof item === 'object' && !item._faIndexed) item = indexItem(item, rank);
+        if (typeof item === 'object' && !item._fi) item = indexItem(item, rank);
         const isObj = typeof item === 'object';
-        const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
-        const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
-        const words = isObj ? item._words : normCleanLabel ? normCleanLabel.split(' ') : [];
-        const aliases = isObj ? item._aliases : null;
+        const rawLabel = isObj ? item._rl : getItemLabel(item);
+        const normCleanLabel = isObj ? item._nc : normalizeStr(rawLabel);
+        const words = isObj ? item._w : normCleanLabel ? normCleanLabel.split(' ') : [];
+        const aliases = isObj ? item._a : null;
 
         let bestDist = maxDist + 1;
         let matchedAlias = null;
@@ -835,14 +844,13 @@ export function FootyDropdown(cfg) {
           matchedItemsSet.add(item);
           tier4.push({
             item,
-            tier: 4,
-            editDist: bestDist,
-            value: isObj ? item._value : 0,
-            len: normCleanLabel.length,
-            rank: isObj && typeof item._rank === 'number' ? item._rank : rank,
-            normLabel: normCleanLabel,
-            label: rawLabel,
-            matchedAlias,
+            ed: bestDist,
+            v: isObj ? item._v : 0,
+            n: normCleanLabel.length,
+            r: isObj && typeof item._r === 'number' ? item._r : rank,
+            nl: normCleanLabel,
+            l: rawLabel,
+            ma: matchedAlias,
           });
         }
       };
@@ -856,18 +864,15 @@ export function FootyDropdown(cfg) {
       for (let p = 0; p < activePools.length && !fuzzyTimedOut; p++) {
         const data = activePools[p];
         const poolIdx = useBucketIndex ? getPoolIndex(data) : null;
-        const scanLimit =
-          poolIdx && !poolIdx.indexComplete && strictCount > 0 ? poolIdx.indexedCount : data.length;
+        const scanLimit = poolIdx && !poolIdx.d && strictCount > 0 ? poolIdx.n : data.length;
         const bucketSeen = new Set();
-        const bucket = poolIdx?.prefixBuckets.size
-          ? poolIdx.prefixBuckets.get(normQ.slice(0, 2))
-          : null;
+        const bucket = poolIdx?.b.size ? poolIdx.b.get(normQ.slice(0, 2)) : null;
         if (bucket) {
           for (let i = 0; i < bucket.length && !timedOut(); i++) {
             fuzzyChecked++;
             const it = bucket[i];
             bucketSeen.add(it);
-            evalFuzzyItem(it, it._rank);
+            evalFuzzyItem(it, it._r);
           }
         }
         for (let i = 0; i < scanLimit && !fuzzyTimedOut && !timedOut(); i++) {
@@ -879,10 +884,10 @@ export function FootyDropdown(cfg) {
     }
 
     const sortFn = (a, b) => {
-      if (b.value !== a.value) return b.value - a.value;
-      if (a.len !== b.len) return a.len - b.len;
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      return a.normLabel < b.normLabel ? -1 : a.normLabel > b.normLabel ? 1 : 0;
+      if (b.v !== a.v) return b.v - a.v;
+      if (a.n !== b.n) return a.n - b.n;
+      if (a.r !== b.r) return a.r - b.r;
+      return a.nl < b.nl ? -1 : a.nl > b.nl ? 1 : 0;
     };
 
     tier1.sort(sortFn);
@@ -891,10 +896,7 @@ export function FootyDropdown(cfg) {
       tier3.sort(sortFn);
     }
     if (tier4.length > 0) {
-      tier4.sort((a, b) => {
-        if (a.editDist !== b.editDist) return a.editDist - b.editDist;
-        return sortFn(a, b);
-      });
+      tier4.sort((a, b) => (a.ed !== b.ed ? a.ed - b.ed : sortFn(a, b)));
     }
 
     const rawCandidates = [...tier1, ...tier2, ...tier3, ...tier4];
@@ -906,7 +908,7 @@ export function FootyDropdown(cfg) {
     const seenKeys = new Map();
     for (let i = 0; i < candidateLimit; i++) {
       const r = rawCandidates[i];
-      const norm = r.normLabel || normalizeStr(r.label);
+      const norm = r.nl || normalizeStr(r.l);
       let dedupeKey = norm;
       if (r.item && typeof r.item === 'object') {
         const pid =
@@ -923,8 +925,8 @@ export function FootyDropdown(cfg) {
           dedupeKey = `cid:${cid}`;
         } else {
           const natKey =
-            r.item._canonNatKey !== undefined
-              ? r.item._canonNatKey
+            r.item._ck !== undefined
+              ? r.item._ck
               : normalizeStr(
                   canonicalizeCountry(
                     r.item.Nationality ||
@@ -951,18 +953,13 @@ export function FootyDropdown(cfg) {
         if (uniqueResults.length >= maxResults) break;
       } else {
         const existing = seenKeys.get(dedupeKey);
-        if (r.value > existing.value) {
-          const idx = uniqueResults.indexOf(existing);
-          if (idx !== -1) {
-            uniqueResults[idx] = r;
-            seenKeys.set(dedupeKey, r);
-          }
-        } else if (
-          r.value === existing.value &&
-          // eslint-disable-next-line no-control-regex
-          /[^\x00-\x7F]/.test(r.label) &&
-          // eslint-disable-next-line no-control-regex
-          !/[^\x00-\x7F]/.test(existing.label)
+        if (
+          r.v > existing.v ||
+          (r.v === existing.v &&
+            // eslint-disable-next-line no-control-regex
+            /[^\x00-\x7F]/.test(r.l) &&
+            // eslint-disable-next-line no-control-regex
+            !/[^\x00-\x7F]/.test(existing.l))
         ) {
           const idx = uniqueResults.indexOf(existing);
           if (idx !== -1) {
@@ -975,7 +972,7 @@ export function FootyDropdown(cfg) {
 
     return uniqueResults.map((r) => {
       if (r.item && typeof r.item === 'object') {
-        r.item._matchedAlias = r.matchedAlias;
+        r.item._matchedAlias = r.ma;
       }
       return r.item;
     });
@@ -997,14 +994,8 @@ export function FootyDropdown(cfg) {
     for (let i = 0; i < text.length; i++) {
       const c = text.charCodeAt(i);
       let chunk = '';
-      if (c >= 97 && c <= 122) {
-        chunk = text[i];
-        prevSpace = false;
-      } else if (c >= 65 && c <= 90) {
+      if (c >= 65 && c <= 90) {
         chunk = String.fromCharCode(c + 32);
-        prevSpace = false;
-      } else if (c >= 48 && c <= 57) {
-        chunk = text[i];
         prevSpace = false;
       } else if (c === 32 || c === 9 || c === 45 || c === 46 || c === 95 || c === 39) {
         if (!prevSpace) {
@@ -1077,14 +1068,14 @@ export function FootyDropdown(cfg) {
     retryBtn.className = 'fa-dropdown-retry-btn';
     retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
     retryBtn.addEventListener('click', (e) => {
-      if (e && typeof e.preventDefault === 'function') e.preventDefault();
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
       runQuery((input.value || '').trim() || lastQuery, { focusInput: true });
     });
     retryBtn.addEventListener('keydown', (e) => {
       if (!e) return;
       if (e.key === 'Escape') {
-        if (typeof e.preventDefault === 'function') e.preventDefault();
+        e.preventDefault?.();
         closeList(false);
         input.focus();
       } else if (e.key === 'Tab' && !e.shiftKey) {
@@ -1107,17 +1098,11 @@ export function FootyDropdown(cfg) {
 
     if (!items.length) {
       if (fetchError) {
-        const errMsg = isClubDropdown
-          ? i18nText(
-              'catalog_error_clubs',
-              null,
-              'Could not load club list. Check your connection.'
-            )
-          : i18nText(
-              'catalog_error_players',
-              null,
-              'Could not load player list. Check your connection.'
-            );
+        const errMsg = i18nText(
+          isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
+          null,
+          `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
+        );
         listboxEl.classList.add('hidden');
         feedbackEl.appendChild(buildErrorRow(errMsg, false));
         feedbackEl.classList.remove('hidden');
@@ -1129,10 +1114,13 @@ export function FootyDropdown(cfg) {
       }
       closeList(false);
       if (input.value && input.value.trim()) {
-        const noMatchMsg = isClubDropdown
-          ? i18nText('no_matches_club', null, 'No matching clubs found')
-          : i18nText('no_matches', null, 'No matching players found');
-        announceStatus(noMatchMsg);
+        announceStatus(
+          i18nText(
+            isClubDropdown ? 'no_matches_club' : 'no_matches',
+            null,
+            `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
+          )
+        );
       } else if (statusEl) {
         statusEl.textContent = '';
       }
@@ -1215,19 +1203,22 @@ export function FootyDropdown(cfg) {
     }
     listboxEl.classList.remove('hidden');
 
+    const partialMsg = fetchError
+      ? i18nText('catalog_partial_offline', null, 'Offline — showing cached results.')
+      : '';
     if (fetchError) {
-      const partialMsg = i18nText(
-        'catalog_partial_offline',
-        null,
-        'Offline — showing cached results.'
-      );
       feedbackEl.appendChild(buildErrorRow(partialMsg, true));
       feedbackEl.classList.remove('hidden');
     } else {
       feedbackEl.classList.add('hidden');
     }
 
+    const wasHidden = list.classList.contains('hidden');
     list.classList.remove('hidden');
+    if (wasHidden && allowAutoScroll) {
+      ensureInputVisible();
+      allowAutoScroll = false;
+    }
     positionList();
     input.setAttribute('aria-expanded', 'true');
     const countMsg =
@@ -1238,16 +1229,7 @@ export function FootyDropdown(cfg) {
             { count: items.length },
             `${items.length} results available`
           );
-    if (fetchError) {
-      const partialMsg = i18nText(
-        'catalog_partial_offline',
-        null,
-        'Offline — showing cached results.'
-      );
-      announceStatus(`${countMsg}. ${partialMsg}`);
-    } else {
-      announceStatus(countMsg);
-    }
+    announceStatus(fetchError ? `${countMsg}. ${partialMsg}` : countMsg);
   }
 
   function highlight(idx) {
@@ -1273,12 +1255,9 @@ export function FootyDropdown(cfg) {
     closeList(false);
     if (statusEl) statusEl.textContent = '';
     $id('error-message')?.classList.add('hidden');
-    if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) {
-      if (typeof input.blur === 'function') input.blur();
-    } else if (typeof input.focus === 'function') {
-      input.focus();
-    }
-    if (cfg.onSelect) cfg.onSelect(item);
+    if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) input.blur?.();
+    else input.focus?.();
+    cfg.onSelect?.(item);
   }
 
   // Public method — call after programmatic value set to reset selection
@@ -1354,34 +1333,24 @@ export function FootyDropdown(cfg) {
       FootyCatalog.loadSeed(catalogType).catch(() => {});
     }
 
+    const finishFetch = (failed, poolSource) => {
+      clearTimeout(loadingTimer);
+      if (mySeq !== requestSeq || input.value.trim() !== q) return null;
+      lastFetchError = failed;
+      activeRenderPools = [cfg.data, poolSource];
+      activeRenderQuery = q;
+      const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
+      renderList(matches, q, { fetchError: failed });
+      if (opts?.focusInput) input.focus();
+      return matches;
+    };
+
     return fetchPromise
       .then((res) => {
-        clearTimeout(loadingTimer);
-        if (mySeq !== requestSeq) return null; // cancel stale response
-        if (input.value.trim() !== q) return null;
         const failed = !(res && res.ok);
-        lastFetchError = failed;
-        const poolSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
-        activeRenderPools = [cfg.data, poolSource];
-        activeRenderQuery = q;
-        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
-        renderList(matches, q, { fetchError: failed });
-        if (opts && opts.focusInput) input.focus();
-        return matches;
+        return finishFetch(failed, failed ? FootyCatalog.getLoadedItems(catalogType) : res.items);
       })
-      .catch(() => {
-        clearTimeout(loadingTimer);
-        if (mySeq !== requestSeq) return null;
-        if (input.value.trim() !== q) return null;
-        lastFetchError = true;
-        const matches = searchAndRankPools(
-          [cfg.data, FootyCatalog.getLoadedItems(catalogType)],
-          q
-        ).slice(0, maxResults);
-        renderList(matches, q, { fetchError: true });
-        if (opts && opts.focusInput) input.focus();
-        return matches;
-      });
+      .catch(() => finishFetch(true, FootyCatalog.getLoadedItems(catalogType)));
   }
 
   // Public method — retry fetching the active or most recent query without clearing input
@@ -1549,27 +1518,40 @@ export function FootyDropdown(cfg) {
   // Public method — get current matching items
   this.getCurrentItems = () => currentItems;
 
-  const handleViewportChange = () => {
-    if (!list.classList.contains('hidden')) {
-      positionList();
-    }
+  input.addEventListener('focus', () => {
+    inputFocused = true;
+    allowAutoScroll = true;
+    [, , lastVvHeight, wasKeyboardOpen] = readVv();
+    ensureInputVisible();
+  });
+
+  input.addEventListener('blur', () => {
+    inputFocused = false;
+    allowAutoScroll = false;
+  });
+
+  const handleViewportScroll = () => {
+    if (!list.classList.contains('hidden')) positionList();
   };
-  if (
-    typeof window !== 'undefined' &&
-    window.visualViewport &&
-    typeof window.visualViewport.addEventListener === 'function'
-  ) {
-    window.visualViewport.addEventListener('resize', handleViewportChange);
-    window.visualViewport.addEventListener('scroll', handleViewportChange);
-  } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('resize', handleViewportChange);
+  const handleViewportResize = () => {
+    const [, , vvH, kb] = readVv();
+    if (inputFocused && kb && (!wasKeyboardOpen || vvH < lastVvHeight - 20)) {
+      ensureInputVisible();
+    }
+    wasKeyboardOpen = kb;
+    lastVvHeight = vvH;
+    handleViewportScroll();
+  };
+  const vv = typeof window !== 'undefined' && window.visualViewport;
+  if (vv?.addEventListener) {
+    vv.addEventListener('resize', handleViewportResize);
+    vv.addEventListener('scroll', handleViewportScroll);
+  } else {
+    window?.addEventListener?.('resize', handleViewportResize);
   }
+  window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
 
   document.addEventListener('click', (e) => {
-    const insideInput = typeof input.contains === 'function' && input.contains(e.target);
-    const insideList = typeof list.contains === 'function' && list.contains(e.target);
-    if (!insideInput && !insideList) {
-      closeList(false);
-    }
+    if (!input.contains?.(e.target) && !list.contains?.(e.target)) closeList(false);
   });
 }
