@@ -1054,6 +1054,14 @@ class TestGeoParity(unittest.TestCase):
                 )
 
         # answers/index.html and es/respuestas/index.html CollectionPage.description vs ItemList.numberOfItems alignment
+        from datetime import date, datetime, timedelta, timezone
+
+        yesterday_utc = datetime.now(timezone.utc).date() - timedelta(days=1)
+        expected_answers_count = sum(
+            1
+            for g in self.live_games
+            if not g.get("launchDate") or date.fromisoformat(str(g["launchDate"])) <= yesterday_utc
+        )
         for rel in ("answers/index.html", "es/respuestas/index.html"):
             with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                 html = f.read()
@@ -1067,7 +1075,9 @@ class TestGeoParity(unittest.TestCase):
             il = next(n for n in nodes if isinstance(n, dict) and n.get("@type") == "ItemList")
             num_items = il.get("numberOfItems")
             self.assertEqual(
-                num_items, live_count, f"{rel} ItemList.numberOfItems={num_items} != {live_count}"
+                num_items,
+                expected_answers_count,
+                f"{rel} ItemList.numberOfItems={num_items} != {expected_answers_count}",
             )
             self.assertIn(
                 str(num_items),

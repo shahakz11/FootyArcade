@@ -1008,14 +1008,28 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for en_rel, es_rel, *_ in GUIDE_PAIRS:
             pages_to_scan.extend([en_rel, es_rel])
 
-        zero_lives_re = re.compile(r"\b0\s+(?:lives|vidas)\b", re.IGNORECASE)
-        stale_count_re = re.compile(
-            rf"\b(?:all\s+{stale_count}\s+modes|los\s+{stale_count}\s+modos|"
-            rf"{stale_count}\s+(?:daily\s+(?:game\s+|football\s+|soccer\s+)?(?:modes|challenges|puzzles|games)|"
-            rf"browser\s+(?:game\s+)?modes|active\s+modes|modos\s+(?:diarios|de\s+juego|activos)|"
-            rf"juegos\s+diarios|retos\s+diarios|datasets))\b",
-            re.IGNORECASE,
+        from datetime import date, datetime, timedelta, timezone
+
+        yesterday_utc = datetime.now(timezone.utc).date() - timedelta(days=1)
+        yesterday_live_count = sum(
+            1
+            for g in live_games
+            if not g.get("launchDate") or date.fromisoformat(str(g["launchDate"])) <= yesterday_utc
         )
+        answers_stale_count = yesterday_live_count - 1
+
+        def _make_stale_count_re(count: int) -> re.Pattern[str]:
+            return re.compile(
+                rf"\b(?:all\s+{count}\s+modes|los\s+{count}\s+modos|"
+                rf"{count}\s+(?:daily\s+(?:game\s+|football\s+|soccer\s+)?(?:modes|challenges|puzzles|games)|"
+                rf"browser\s+(?:game\s+)?modes|active\s+modes|modos\s+(?:diarios|de\s+juego|activos)|"
+                rf"juegos\s+diarios|retos\s+diarios|datasets))\b",
+                re.IGNORECASE,
+            )
+
+        zero_lives_re = re.compile(r"\b0\s+(?:lives|vidas)\b", re.IGNORECASE)
+        stale_count_re = _make_stale_count_re(stale_count)
+        answers_stale_count_re = _make_stale_count_re(answers_stale_count)
 
         for rel_path in pages_to_scan:
             text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
@@ -1023,7 +1037,12 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 zero_lives_re.search(text),
                 f"{rel_path} contains misleading zero-lives label ('0 Lives' / '0 Vidas')",
             )
-            stale_match = stale_count_re.search(text)
+            page_stale_re = (
+                answers_stale_count_re
+                if rel_path in ("answers/index.html", "es/respuestas/index.html")
+                else stale_count_re
+            )
+            stale_match = page_stale_re.search(text)
             self.assertIsNone(
                 stale_match,
                 f"{rel_path} contains stale mode-count copy: {stale_match.group(0) if stale_match else ''!r}",
