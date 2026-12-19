@@ -616,14 +616,18 @@ FootyUI.bootGamePermalink(
           player_id: candidateObj.player_id != null ? candidateObj.player_id : null,
         });
         FootyUI.shakeElement('active-round-card');
-        FootyUI.toast(
-          tr(
+        FootyUI.showFeedback({
+          isCorrect: false,
+          title: tr('top10_incorrect_title', null, 'INCORRECT!'),
+          message: tr(
             'teammates_wrong_guess',
             { name: candidateName },
             `Not ${candidateName} — try again or use a hint!`
           ),
-          'error'
-        );
+          guess: candidateName,
+          gameId: GAME_ID,
+          canVar: false,
+        });
         FootyUI.trackGuess({
           guess: candidateName,
           isCorrect: false,

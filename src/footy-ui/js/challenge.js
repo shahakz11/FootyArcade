@@ -78,17 +78,18 @@ function fromBase64Url(b64) {
 }
 
 export function sanitizeChallengeName(raw) {
-  if (raw === null || raw === undefined) return '';
-  let str = String(raw);
-  str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
-  str = str.replace(/<[^>]*>/g, '');
-  // eslint-disable-next-line no-control-regex
-  str = str.replace(/[<>"'`\u0000-\u001F\u007F]/g, '');
-  str = str.replace(/\s+/g, ' ').trim();
-  if (str.length > MAX_CHALLENGE_NAME_LEN) {
-    str = str.slice(0, MAX_CHALLENGE_NAME_LEN).trim();
-  }
-  return str;
+  if (raw == null) return '';
+  return (
+    String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_CHALLENGE_NAME_LEN)
+      .trim()
+  );
 }
 
 export function getChallengeName() {
@@ -111,24 +112,23 @@ export function setChallengeName(raw) {
   return clean;
 }
 
+const isValidStats = (s, m, l) =>
+  Number.isInteger(m) &&
+  m >= 1 &&
+  m <= MAX_REASONABLE_SCORE &&
+  Number.isInteger(s) &&
+  s >= 0 &&
+  s <= m &&
+  Number.isInteger(l) &&
+  l >= 0 &&
+  l <= MAX_REASONABLE_LIVES;
+
 export function encodeChallengePayload(payload) {
   if (!payload || typeof payload !== 'object') return '';
   const maxScore = Number(payload.maxScore);
   const score = Number(payload.score);
   const lives = payload.lives !== undefined && payload.lives !== null ? Number(payload.lives) : 0;
-  if (
-    !Number.isInteger(maxScore) ||
-    maxScore < 1 ||
-    maxScore > MAX_REASONABLE_SCORE ||
-    !Number.isInteger(score) ||
-    score < 0 ||
-    score > maxScore ||
-    !Number.isInteger(lives) ||
-    lives < 0 ||
-    lives > MAX_REASONABLE_LIVES
-  ) {
-    return '';
-  }
+  if (!isValidStats(score, maxScore, lives)) return '';
   const rawOutcome =
     payload.outcome || (payload.won ? 'win' : payload.isPartial ? 'partial' : 'loss');
   const o = OUTCOME_TO_CODE[rawOutcome] || (CODE_TO_OUTCOME[rawOutcome] ? rawOutcome : 'l');
@@ -153,30 +153,7 @@ export function decodeChallengePayload(encoded) {
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   if (parsed.v !== CHALLENGE_SCHEMA_VERSION) return null;
-  if (
-    typeof parsed.m !== 'number' ||
-    !Number.isInteger(parsed.m) ||
-    parsed.m < 1 ||
-    parsed.m > MAX_REASONABLE_SCORE
-  ) {
-    return null;
-  }
-  if (
-    typeof parsed.s !== 'number' ||
-    !Number.isInteger(parsed.s) ||
-    parsed.s < 0 ||
-    parsed.s > parsed.m
-  ) {
-    return null;
-  }
-  if (
-    typeof parsed.l !== 'number' ||
-    !Number.isInteger(parsed.l) ||
-    parsed.l < 0 ||
-    parsed.l > MAX_REASONABLE_LIVES
-  ) {
-    return null;
-  }
+  if (!isValidStats(parsed.s, parsed.m, parsed.l)) return null;
   const outcome = typeof parsed.o === 'string' ? CODE_TO_OUTCOME[parsed.o] : null;
   if (!outcome) return null;
   if (parsed.n !== undefined && typeof parsed.n !== 'string') return null;
@@ -397,10 +374,9 @@ export function initChallenge() {
   const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
   let rawParam = null;
   try {
-    const loc = window.location || {};
+    const { hash = '', search = '' } = window.location;
     rawParam =
-      new URLSearchParams((loc.hash || '').replace(/^#/, '')).get('c') ??
-      new URLSearchParams(loc.search || '').get('c');
+      new URLSearchParams(hash.replace('#', '')).get('c') ?? new URLSearchParams(search).get('c');
   } catch (_) {}
 
   if (rawParam !== null) {

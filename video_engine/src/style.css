@@ -1,21 +1,31 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@400;600;700&family=Archivo+Narrow:wght@400;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    background-color: #0E0E0E;
+    color: #E5E2E1;
+    font-family: 'Space Grotesk', 'Archivo Narrow', sans-serif;
+  }
+}
+
 @layer utilities {
   .glass-card {
-    background: rgba(18, 24, 38, 0.72);
+    background: rgba(19, 19, 19, 0.85);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(229, 226, 225, 0.14);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
 
   .glass-header {
-    background: rgba(12, 17, 28, 0.82);
+    background: rgba(14, 14, 14, 0.9);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(229, 226, 225, 0.12);
   }
 
   .neon-glow {

@@ -38,7 +38,6 @@ import json
 import os
 import sys
 from collections import defaultdict
-from datetime import datetime, UTC
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -46,21 +45,17 @@ if _ROOT_DIR not in sys.path:
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
 from scripts.build_geo_surfaces import format_lives_label
-
-SITE_URL = "https://playmaker.best"
-LOGO_URL = f"{SITE_URL}/assets/logo.png"
-SOCIAL_IMAGE_URL = f"{SITE_URL}/assets/social_share.png"
-DATE_PUBLISHED = "2026-06-01"
-
-
-def resolve_date_modified(build_date=None):
-    """Returns a YYYY-MM-DD date string derived from build_date or current UTC date."""
-    if build_date is None:
-        return datetime.now(UTC).strftime("%Y-%m-%d")
-    if isinstance(build_date, str):
-        return build_date.strip() or datetime.now(UTC).strftime("%Y-%m-%d")
-    return build_date.strftime("%Y-%m-%d")
-
+from scripts.jsonld_graph import (
+    DATE_PUBLISHED,
+    ORG_ID,
+    SITE_URL,
+    SOCIAL_SHARE_URL as SOCIAL_IMAGE_URL,
+    WEBSITE_ID,
+    build_breadcrumb_node,
+    build_organization_node,
+    build_website_node,
+    resolve_date_modified,
+)
 
 DATE_MODIFIED = resolve_date_modified()
 
@@ -2181,6 +2176,7 @@ def render_footer(lang, asset_prefix):
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
             ("/es/trivia/", "Preguntas de Trivia"),
             ("/es/respuestas/", "Respuestas de Ayer"),
+            ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
@@ -2213,6 +2209,7 @@ def render_footer(lang, asset_prefix):
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
             ("/trivia/", "Football Trivia Bank"),
             ("/answers/", "Yesterday's Answers"),
+            ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
@@ -2487,24 +2484,30 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     prep_es = cfg.get("preposition_es", "de")
     prep_es_upper = prep_es.upper()
 
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "CollectionPage",
+                "@id": canonical_url,
                 "name": title.replace(" | Playmaker", ""),
                 "description": description,
                 "url": canonical_url,
                 "inLanguage": lang,
-                "isPartOf": {
-                    "@type": "WebSite",
-                    "name": "Playmaker",
-                    "url": home_url,
-                },
+                "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
             },
             {
                 "@type": "ItemList",
+                "@id": itemlist_id,
                 "name": f"{league_name} Trivia Challenges"
                 if not is_es
                 else f"Retos de Trivia {prep_es} {league_name}",
@@ -2519,23 +2522,10 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                     for idx, c in enumerate(challenges, start=1)
                 ],
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": league_name,
-                        "item": canonical_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [("Inicio" if is_es else "Home", home_url), (league_name, canonical_url)],
+                node_id=breadcrumb_id,
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [
@@ -3280,9 +3270,16 @@ def render_wordle_guide(games, lang, date_modified=None):
             ),
         ]
 
+    wordle_guides_path = (
+        GUIDE_ROUTES["guides_index"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["guides_index"]["en_path"]
+    )
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "Article",
                 "headline": title.replace(" | Playmaker", ""),
@@ -3292,30 +3289,20 @@ def render_wordle_guide(games, lang, date_modified=None):
                 "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
-                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
-                "publisher": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
-                },
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": "Juegos Wordle de Fútbol" if is_es else "Football Wordle Games",
-                        "item": canonical_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Guías" if is_es else "Guides", f"{SITE_URL}{wordle_guides_path}"),
+                    (
+                        "Juegos Wordle de Fútbol" if is_es else "Football Wordle Games",
+                        canonical_url,
+                    ),
+                ]
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [
@@ -3639,6 +3626,8 @@ def render_how_to_play_guide(games, lang, date_modified=None):
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "Article",
                 "headline": title.replace(" | Playmaker", ""),
@@ -3648,30 +3637,17 @@ def render_how_to_play_guide(games, lang, date_modified=None):
                 "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
-                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
-                "publisher": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
-                },
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": "Cómo Jugar" if is_es else "How to Play",
-                        "item": canonical_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
+                    ("Cómo Jugar" if is_es else "How to Play", canonical_url),
+                ]
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [
@@ -4344,6 +4320,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "Article",
                 "headline": title.replace(" | Playmaker", ""),
@@ -4353,36 +4331,17 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
                 "image": SOCIAL_IMAGE_URL,
-                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
-                "publisher": {
-                    "@type": "Organization",
-                    "name": "Playmaker",
-                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
-                },
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": "Guías" if is_es else "Guides",
-                        "item": f"{SITE_URL}{guides_anchor}",
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 3,
-                        "name": crumb_label,
-                        "item": canonical_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
+                    (crumb_label, canonical_url),
+                ]
+            ),
             {
                 "@type": "FAQPage",
                 "mainEntity": [
@@ -4689,20 +4648,30 @@ def render_guides_index(games, lang, date_modified=None):
         trivia_href, trivia_lbl = "/trivia/", "Football Trivia Bank"
         answers_href, answers_lbl = "/answers/", "Yesterday's Answers"
 
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
             {
                 "@type": "CollectionPage",
+                "@id": canonical_url,
                 "name": title.replace(" | Playmaker", ""),
                 "description": description,
                 "url": canonical_url,
                 "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
                 "dateModified": resolved_date_modified,
-                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
             },
             {
                 "@type": "ItemList",
+                "@id": itemlist_id,
                 "name": "Guías de Playmaker" if is_es else "Playmaker Guides",
                 "numberOfItems": len(guides_list),
                 "itemListElement": [
@@ -4715,23 +4684,10 @@ def render_guides_index(games, lang, date_modified=None):
                     for idx, item in enumerate(guides_list, start=1)
                 ],
             },
-            {
-                "@type": "BreadcrumbList",
-                "itemListElement": [
-                    {
-                        "@type": "ListItem",
-                        "position": 1,
-                        "name": "Inicio" if is_es else "Home",
-                        "item": home_url,
-                    },
-                    {
-                        "@type": "ListItem",
-                        "position": 2,
-                        "name": crumb_label,
-                        "item": canonical_url,
-                    },
-                ],
-            },
+            build_breadcrumb_node(
+                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+                node_id=breadcrumb_id,
+            ),
         ],
     }
 

@@ -68,20 +68,68 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "CollectionPage",
+          "@id": "https://playmaker.best/leagues/ligue-1/",
           "name": "Ligue 1 Trivia Games & Daily French Football Quizzes",
           "description": "Play free daily Ligue 1 football and soccer trivia backed by Transfermarkt: 13 French scoring seasons and record signings for PSG, Monaco, and Lyon.",
           "url": "https://playmaker.best/leagues/ligue-1/",
           "inLanguage": "en",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-19",
           "isPartOf": {
-            "@type": "WebSite",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/"
+            "@id": "https://playmaker.best/#website"
           },
-          "dateModified": "2026-12-19"
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "mainEntity": {
+            "@id": "https://playmaker.best/leagues/ligue-1/#itemlist"
+          },
+          "breadcrumb": {
+            "@id": "https://playmaker.best/leagues/ligue-1/#breadcrumb"
+          }
         },
         {
           "@type": "ItemList",
+          "@id": "https://playmaker.best/leagues/ligue-1/#itemlist",
           "name": "Ligue 1 Trivia Challenges",
           "numberOfItems": 5,
           "itemListElement": [
@@ -132,7 +180,8 @@
               "name": "Ligue 1",
               "item": "https://playmaker.best/leagues/ligue-1/"
             }
-          ]
+          ],
+          "@id": "https://playmaker.best/leagues/ligue-1/#breadcrumb"
         },
         {
           "@type": "FAQPage",
@@ -628,7 +677,7 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
         <div class="fa-footer-links"><a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a><span aria-hidden="true">·</span><a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a><span aria-hidden="true">·</span><a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a><span aria-hidden="true">·</span><a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a><span aria-hidden="true">·</span><a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a><span aria-hidden="true">·</span><a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a></div>
-        <div class="fa-footer-links"><a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/" class="hover:underline hover:text-accent transition-colors">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/" class="hover:underline hover:text-accent transition-colors">Yesterday's Answers</a></div>
+        <div class="fa-footer-links"><a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/" class="hover:underline hover:text-accent transition-colors">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/" class="hover:underline hover:text-accent transition-colors">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less (Higher or Lower)</a></div>
     </footer>
     <script src="../../games/footy-i18n.min.js?v=18"></script>
     <script src="../../games/footy-ui.min.js?v=18"></script>

@@ -127,17 +127,16 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       targetUrl = parsed;
     }
 
-    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
-      targetUrl.searchParams.delete(k)
-    );
+    const sp = targetUrl.searchParams;
+    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) => sp.delete(k));
     if (source) {
-      targetUrl.searchParams.set('utm_source', source);
-      targetUrl.searchParams.set('utm_medium', 'social_share');
-      if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+      sp.set('utm_source', source);
+      sp.set('utm_medium', 'social_share');
+      if (resolvedGameId) sp.set('utm_campaign', resolvedGameId);
     }
     if (encodedChallenge) {
       targetUrl.hash = `c=${encodedChallenge}`;
-    } else if (targetUrl.hash && /(?:^#|&)c=/.test(targetUrl.hash)) {
+    } else if (new URLSearchParams(targetUrl.hash.slice(1)).has('c')) {
       targetUrl.hash = '';
     }
     return targetUrl.toString();
@@ -154,10 +153,8 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
       if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
     }
-    return (
-      (parts.length ? `${finalBase}?${parts.join('&')}` : finalBase) +
-      (encodedChallenge ? `#c=${encodeURIComponent(encodedChallenge)}` : '')
-    );
+    const query = parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+    return encodedChallenge ? `${query}#c=${encodeURIComponent(encodedChallenge)}` : query;
   }
 }
 

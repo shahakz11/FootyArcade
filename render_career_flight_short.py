@@ -456,6 +456,26 @@ def generate_career_flight_metadata(puzzle_data):
         dist_str = f"📏 Total Distance Flown: {int(total_km):,} km\n"
         route_label = "🛫 Route"
 
+    from scripts.social_config import build_utm_url
+
+    yt_mode_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign="career_flight_daily",
+        game_id="transfer_destination",
+    )
+    yt_home_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign="career_flight_hub",
+    )
+    ig_mode_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="career_flight_daily",
+        game_id="transfer_destination",
+    )
+
     yt_desc = (
         f"{desc_intro}"
         f"Can you name every club he played for without missing one? 🤔\n\n"
@@ -464,8 +484,8 @@ def generate_career_flight_metadata(puzzle_data):
         f"{dist_str}"
         f"💰 Career Transfer Fees: {fee_str}\n\n"
         f"🎮 Guess today's mystery transfer destination live (free, no sign up):\n"
-        f"👉 https://playmaker.best/games/transfer_destination.html\n"
-        f"👉 https://playmaker.best/\n\n"
+        f"👉 {yt_mode_url}\n"
+        f"👉 {yt_home_url}\n\n"
         f"#Shorts #football #soccer #{clean_tag} #transfers #transfermarket #flightmap #career #trivia #ballknowledge #playmaker #footballquiz"
     )
 
@@ -529,7 +549,7 @@ def generate_career_flight_metadata(puzzle_data):
         f"📍 The Career Journey:\n"
         f"{route_bullets_str}\n\n"
         f"👇 RATE HIS CAREER FROM 1 TO 10 IN THE COMMENTS!\n\n"
-        f"🎮 Guess today's mystery transfer destination live at playmaker.best (link in bio!)\n\n"
+        f"🎮 Guess today's mystery transfer destination live at {ig_mode_url} (link in bio!)\n\n"
         f"#reels #football #soccer #{clean_tag} #transfers #transferwindow #transfermarket "
         f"#flightradar #globe #careerjourney #ballknowledge #footballquiz #soccerquiz "
         f"#footballreels #playmaker #futbol #calcio #premierleague #championsleague"
@@ -855,11 +875,11 @@ def render_flight_frame(
     all_car = all(leg_item.get("travel_method") == "car" for leg_item in legs)
 
     if curr_is_car or (is_intro and all_car):
-        subtitle_text = "CAREER ROAD TRIP • FOOTYARCADE"
+        subtitle_text = "CAREER ROAD TRIP • PLAYMAKER"
         pill_border = (255, 200, 0)
         pill_text_col = (255, 200, 0)
     else:
-        subtitle_text = "CAREER FLIGHT MAP • FOOTYARCADE"
+        subtitle_text = "CAREER FLIGHT MAP • PLAYMAKER"
         pill_border = (0, 240, 255)
         pill_text_col = (0, 240, 255)
 

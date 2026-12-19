@@ -90,6 +90,8 @@ export function showFeedback(opts) {
     'passport_fc',
     'anyone_but',
     'this_and_that',
+    'club_connect',
+    'transfer_destination',
   ].includes(gameId);
   const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
   const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);

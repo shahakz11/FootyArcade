@@ -6,8 +6,7 @@ Generates compact, verified JSON puzzle packs under:
     games/league-packs/{league_slug}/{game_id}.json
 
 Supports all 7 hubs defined in LEAGUE_CONFIGS (6 domestic/continental leagues
-plus the international World Cup hub) across all 5 modes linked on each hub
-(35 JSON packs total).
+plus the international World Cup hub) across all 11 active modes (74 JSON packs total).
 """
 
 from __future__ import annotations
@@ -19,6 +18,11 @@ import re
 import sys
 import unicodedata
 from collections import defaultdict
+
+try:
+    csv.field_size_limit(sys.maxsize)
+except OverflowError:
+    csv.field_size_limit(2**31 - 1)
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -37,12 +41,52 @@ WORLD_CUP_CHAMPION_NATIONS: tuple[str, ...] = (
     "Italy",
 )
 
+_WORLD_CUP_CHAMPION_DEMONYMS: tuple[str, ...] = (
+    "Brazilian",
+    "French",
+    "English",
+    "German",
+    "Argentine",
+    "Argentinian",
+    "Uruguayan",
+    "Spanish",
+    "Italian",
+)
+
+_WORLD_CUP_DEMONYM_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(d) for d in _WORLD_CUP_CHAMPION_DEMONYMS) + r")\b"
+)
+
+# Featured modes linked directly on the 14 league hub pages
+HUB_DOMESTIC_MODES: tuple[str, ...] = (
+    "top_scorers",
+    "top_transfers",
+    "linem_up",
+    "transfer_destination",
+    "teammates",
+)
+
+HUB_INTERNATIONAL_MODES: tuple[str, ...] = (
+    "top_transfers",
+    "passport_fc",
+    "transfer_destination",
+    "this_and_that",
+    "teammates",
+)
+
+# Full League Mode pack coverage across all 11 active modes
 DOMESTIC_MODES: tuple[str, ...] = (
     "top_scorers",
     "top_transfers",
     "linem_up",
     "transfer_destination",
     "teammates",
+    "passport_fc",
+    "this_and_that",
+    "club_connect",
+    "player_chain",
+    "played_with",
+    "anyone_but",
 )
 
 INTERNATIONAL_MODES: tuple[str, ...] = (
@@ -51,15 +95,22 @@ INTERNATIONAL_MODES: tuple[str, ...] = (
     "transfer_destination",
     "this_and_that",
     "teammates",
+    "player_chain",
+    "played_with",
+    "anyone_but",
 )
 
-# Normalized club-name synonyms for league transfer_clubs filtering
+# Cap player_chain puzzles per league pack to keep duplicated step-1 valid_players compact
+MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE: int = 45
+
+# Normalized club-name synonyms for league club filtering
 _CLUB_EXTRA_SYNONYMS: dict[str, tuple[str, ...]] = {
     "atletico madrid": ("atletico de madrid", "club atletico de madrid"),
     "inter": ("inter milan", "fc internazionale", "internazionale", "fc internazionale milano"),
     "ac milan": ("milan",),
     "roma": ("as roma",),
     "bayern munich": ("fc bayern munich", "bayern munchen", "fc bayern munchen"),
+    "rb leipzig": ("leipzig", "rasenballsport leipzig"),
     "borussia dortmund": ("dortmund", "bvb"),
     "bayer leverkusen": ("bayer 04 leverkusen", "leverkusen"),
     "frankfurt": ("eintracht frankfurt",),
@@ -133,6 +184,80 @@ def _club_matches(club_name: str, matcher: set[str], alias_map: dict[str, str]) 
     return False
 
 
+def _build_expanded_alias_map(root_dir: str) -> dict[str, str]:
+    """Combine aliases config with canonical aliases from all_clubs.json."""
+    alias_map = dict(fetch_daily.get_club_alias_map(fetch_daily.load_aliases_config()))
+    clubs_path = os.path.join(root_dir, "all_clubs.json")
+    if os.path.isfile(clubs_path):
+        with open(clubs_path, "r", encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        for entry in all_clubs:
+            if not isinstance(entry, dict):
+                continue
+            name = (entry.get("name") or "").strip()
+            if not name:
+                continue
+            for raw_alias in entry.get("aliases") or ():
+                al = (raw_alias or "").strip()
+                if al:
+                    alias_map.setdefault(al.lower(), name)
+                    norm_al = _norm_text(al)
+                    if norm_al:
+                        alias_map.setdefault(norm_al, name)
+    return alias_map
+
+
+def _build_league_club_matchers(
+    root_dir: str, league_configs: list[dict], alias_map: dict[str, str]
+) -> dict[str, set[str]]:
+    """Derive expanded normalized club matchers per domestic/Champions League hub.
+
+    Combines LEAGUE_CONFIGS.transfer_clubs with verified clubs from
+    daily_scorers_games.csv and data/daily_linem_up_games.json.
+    """
+    scorers_clubs: dict[str, set[str]] = defaultdict(set)
+    scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
+    if os.path.isfile(scorers_csv):
+        with open(scorers_csv, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                target = (row.get("selected_target") or "").strip()
+                club = (row.get("club_name") or "").strip()
+                if not target or not club:
+                    continue
+                for cfg in league_configs:
+                    prefix = cfg.get("scorers_prefix", "")
+                    if prefix and target.startswith(prefix + " "):
+                        scorers_clubs[cfg["slug"]].add(club)
+
+    linem_clubs: dict[str, set[str]] = defaultdict(set)
+    linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
+    if os.path.isfile(linem_json):
+        with open(linem_json, "r", encoding="utf-8") as f:
+            for match in json.load(f):
+                comp = (match.get("competition_name") or "").strip()
+                if not comp:
+                    continue
+                for cfg in league_configs:
+                    if cfg.get("linem_up_comp") == comp:
+                        for key in ("home_club_name", "away_club_name"):
+                            cname = (match.get(key) or "").strip()
+                            if cname:
+                                linem_clubs[cfg["slug"]].add(cname)
+
+    matchers: dict[str, set[str]] = {}
+    for cfg in league_configs:
+        if cfg.get("hub_type") == "international":
+            continue
+        slug = cfg["slug"]
+        seed_clubs = (
+            list(cfg.get("transfer_clubs", []))
+            + sorted(scorers_clubs.get(slug, set()))
+            + sorted(linem_clubs.get(slug, set()))
+        )
+        matchers[slug] = _build_club_matcher(seed_clubs, alias_map)
+    return matchers
+
+
 def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[str, list[dict]]:
     """Build deduplicated Top Scorers puzzles per domestic/continental league."""
     csv_path = os.path.join(root_dir, "daily_scorers_games.csv")
@@ -201,7 +326,10 @@ def _load_top_scorers_packs(root_dir: str, league_configs: list[dict]) -> dict[s
 
 
 def _load_top_transfers_packs(
-    root_dir: str, league_configs: list[dict], alias_map: dict[str, str]
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]] | None = None,
 ) -> dict[str, list[dict]]:
     """Build Top Transfers packs: club records for domestic/continental, nationality records for World Cup."""
     results: dict[str, list[dict]] = {}
@@ -241,7 +369,11 @@ def _load_top_transfers_packs(
     for cfg in league_configs:
         if cfg.get("hub_type") == "international":
             continue
-        matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+        matcher = (
+            league_matchers[cfg["slug"]]
+            if league_matchers and cfg["slug"] in league_matchers
+            else _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+        )
         # Preserve configured club order first, then any extra alias matches alphabetically
         ordered_clubs: list[dict] = []
         used_names: set[str] = set()
@@ -395,7 +527,10 @@ def _load_linem_up_packs(root_dir: str, league_configs: list[dict]) -> dict[str,
 
 
 def _load_transfer_destination_packs(
-    root_dir: str, league_configs: list[dict], alias_map: dict[str, str]
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]] | None = None,
 ) -> dict[str, list[dict]]:
     """Build Transfer Destination packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_destination_games.csv")
@@ -472,7 +607,11 @@ def _load_transfer_destination_packs(
                 if game_data["nationality"] in champ_set:
                     matched.append(game_data)
         else:
-            matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = (
+                league_matchers[cfg["slug"]]
+                if league_matchers and cfg["slug"] in league_matchers
+                else _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            )
             for game_data, clubs_touched in all_puzzles:
                 if any(_club_matches(c, matcher, alias_map) for c in clubs_touched):
                     matched.append(game_data)
@@ -490,7 +629,10 @@ def _load_transfer_destination_packs(
 
 
 def _load_teammates_packs(
-    root_dir: str, league_configs: list[dict], alias_map: dict[str, str]
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]] | None = None,
 ) -> dict[str, list[dict]]:
     """Build Teammates packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
@@ -548,7 +690,11 @@ def _load_teammates_packs(
                 if game_data["main_player"]["nationality"] in champ_set:
                     matched.append(game_data)
         else:
-            matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = (
+                league_matchers[cfg["slug"]]
+                if league_matchers and cfg["slug"] in league_matchers
+                else _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            )
             for game_data, clubs_touched in all_puzzles:
                 if any(_club_matches(c, matcher, alias_map) for c in clubs_touched):
                     matched.append(game_data)
@@ -565,8 +711,8 @@ def _load_teammates_packs(
     return results
 
 
-def _load_passport_fc_world_cup_pack(root_dir: str) -> list[dict]:
-    """Build Passport FC pack for World Cup hub (deduplicated, champion-nation puzzles prioritized)."""
+def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, dict]]:
+    """Parse deduplicated Passport FC puzzles as (champ_hits, day, game_data)."""
     csv_path = os.path.join(root_dir, "daily_passport_fc_games.csv")
     by_day: dict[int, list[dict]] = defaultdict(list)
     with open(csv_path, "r", encoding="utf-8") as f:
@@ -625,8 +771,17 @@ def _load_passport_fc_world_cup_pack(root_dir: str) -> list[dict]:
             "total_steps": int(rows[0].get("total_steps", len(steps)) or len(steps)),
             "steps": steps,
         }
-        entries.append((-champ_hits, day, game_data))
+        entries.append((champ_hits, day, game_data))
+    return entries
 
+
+def _load_passport_fc_world_cup_pack(root_dir: str) -> list[dict]:
+    """Build Passport FC pack for World Cup hub (champion-nation puzzles only, highest count first)."""
+    entries = [
+        (-champ_hits, day, game_data)
+        for champ_hits, day, game_data in _parse_passport_fc_entries(root_dir)
+        if champ_hits > 0
+    ]
     entries.sort(key=lambda t: (t[0], t[1]))
     return [
         {
@@ -638,18 +793,69 @@ def _load_passport_fc_world_cup_pack(root_dir: str) -> list[dict]:
     ]
 
 
-def _load_this_and_that_world_cup_pack(root_dir: str) -> list[dict]:
-    """Build This & That pack for World Cup hub filtered to category == 'club_nation'."""
+def _load_passport_fc_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    """Build Passport FC packs for all 7 hubs (domestic/CL by club, World Cup by champion nations)."""
+    entries = _parse_passport_fc_entries(root_dir)
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            wc_entries = [(-ch, day, g) for ch, day, g in entries if ch > 0]
+            wc_entries.sort(key=lambda t: (t[0], t[1]))
+            results[slug] = [
+                {
+                    "id": f"{_slugify(g['club'])}-{idx}",
+                    "puzzle_num": idx,
+                    "data": g,
+                }
+                for idx, (_, _, g) in enumerate(wc_entries, start=1)
+            ]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            matched = [g for _, _, g in entries if _club_matches(g["club"], matcher, alias_map)]
+            results[slug] = [
+                {
+                    "id": f"{_slugify(g['club'])}-{idx}",
+                    "puzzle_num": idx,
+                    "data": g,
+                }
+                for idx, g in enumerate(matched, start=1)
+            ]
+    return results
+
+
+def _extract_this_and_that_clubs(stmt_a: str, stmt_b: str) -> list[str]:
+    clubs: list[str] = []
+    for stmt in (stmt_a, stmt_b):
+        m = re.search(r"Played for (.+)$", stmt)
+        if m:
+            clubs.append(m.group(1).strip())
+    return clubs
+
+
+def _load_this_and_that_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    """Build This & That packs for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_this_and_that_games.csv")
-    puzzles: list[dict] = []
+    all_entries: list[tuple[dict, list[str]]] = []
     seen_sigs: set[tuple[str, str]] = set()
 
     with open(csv_path, "r", encoding="utf-8") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: int(r.get("game_day", 0) or 0))
 
     for row in rows:
-        if (row.get("category") or "").strip() != "club_nation":
-            continue
+        category = (row.get("category") or "club_club").strip()
         stmt_a = (row.get("statement_a") or "").strip()
         stmt_b = (row.get("statement_b") or "").strip()
         sig = (stmt_a, stmt_b)
@@ -665,7 +871,7 @@ def _load_this_and_that_world_cup_pack(root_dir: str) -> list[dict]:
             continue
 
         game_data = {
-            "category": "club_nation",
+            "category": category,
             "statement_a": stmt_a,
             "statement_b": stmt_b,
             "statement_a_es": (row.get("statement_a_es") or "").strip(),
@@ -674,30 +880,423 @@ def _load_this_and_that_world_cup_pack(root_dir: str) -> list[dict]:
             "answer_names": answer_names,
             "answer_details": answer_details,
         }
-        puzzles.append(
+        all_entries.append((game_data, _extract_this_and_that_clubs(stmt_a, stmt_b)))
+
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            matched = [g for g, _ in all_entries if g["category"] == "club_nation"]
+            results[slug] = [
+                {
+                    "id": f"club-nation-{idx}",
+                    "puzzle_num": idx,
+                    "data": g,
+                }
+                for idx, g in enumerate(matched, start=1)
+            ]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            matched = [
+                g
+                for g, clubs in all_entries
+                if any(_club_matches(c, matcher, alias_map) for c in clubs)
+            ]
+            results[slug] = [
+                {
+                    "id": f"{slug}-tat-{idx}",
+                    "puzzle_num": idx,
+                    "data": g,
+                }
+                for idx, g in enumerate(matched, start=1)
+            ]
+    return results
+
+
+def _load_club_connect_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    """Build Club Connect packs from daily_transfer_games.csv for domestic/CL hubs."""
+    club_csv = os.path.join(root_dir, "daily_transfer_games.csv")
+    by_day: dict[int, list[dict]] = defaultdict(list)
+    with open(club_csv, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            day = int(row.get("game_day", 0) or 0)
+            by_day[day].append(row)
+
+    club_puzzles_by_name: dict[str, dict] = {}
+    for day in sorted(by_day.keys()):
+        rows = sorted(by_day[day], key=lambda r: float(r.get("transfer_fee", 0) or 0))
+        if not rows:
+            continue
+        raw_club = (rows[0].get("selected_club") or "").strip()
+        if not raw_club or raw_club in club_puzzles_by_name:
+            continue
+        canon_club, club_id = fetch_daily._resolve_catalog_club(raw_club)
+        players = [
             {
-                "id": f"club-nation-{len(puzzles) + 1}",
-                "puzzle_num": len(puzzles) + 1,
-                "data": game_data,
+                "player_name": (r.get("player_name") or "").strip(),
+                "from_club_name": (r.get("from_club_name") or "").strip(),
+                "transfer_fee": float(r.get("transfer_fee", 0) or 0),
+                "transfer_date": (r.get("transfer_date") or "").strip(),
             }
+            for r in rows[:5]
+        ]
+        if players:
+            club_puzzles_by_name[raw_club] = {
+                "club": canon_club,
+                "club_id": club_id,
+                "players": players,
+            }
+
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        if cfg.get("hub_type") == "international":
+            continue
+        slug = cfg["slug"]
+        matcher = league_matchers.get(slug) or _build_club_matcher(
+            cfg.get("transfer_clubs", []), alias_map
         )
-    return puzzles
+        ordered_clubs: list[dict] = []
+        used_names: set[str] = set()
+        for target_club in cfg.get("transfer_clubs", []):
+            target_matcher = _build_club_matcher([target_club], alias_map)
+            for club_name, pdata in club_puzzles_by_name.items():
+                if club_name not in used_names and _club_matches(
+                    club_name, target_matcher, alias_map
+                ):
+                    used_names.add(club_name)
+                    ordered_clubs.append(pdata)
+        for club_name in sorted(club_puzzles_by_name.keys()):
+            if club_name not in used_names and _club_matches(club_name, matcher, alias_map):
+                used_names.add(club_name)
+                ordered_clubs.append(club_puzzles_by_name[club_name])
+
+        results[slug] = [
+            {
+                "id": _slugify(pdata["club"]),
+                "puzzle_num": idx,
+                "data": pdata,
+            }
+            for idx, pdata in enumerate(ordered_clubs, start=1)
+        ]
+    return results
+
+
+def _load_player_chain_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+    max_per_league: int = MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE,
+) -> dict[str, list[dict]]:
+    """Build compact Player Chain packs for all 7 hubs (capped per league to respect hosting budget)."""
+    csv_path = os.path.join(root_dir, "daily_player_chain_games.csv")
+    by_day: dict[int, list[dict]] = defaultdict(list)
+    with open(csv_path, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            day = int(row.get("game_day", 0) or 0)
+            by_day[day].append(row)
+
+    all_puzzles: list[tuple[int, dict, list[str]]] = []
+    seen_sigs: set[tuple] = set()
+    for day in sorted(by_day.keys()):
+        rows = sorted(by_day[day], key=lambda x: int(x.get("step_number", 1) or 1))
+        if not rows:
+            continue
+        first = rows[0]
+        target_player = (first.get("target_player") or "").strip()
+        if not target_player:
+            continue
+        step_clubs = [(r.get("club") or "").strip() for r in rows]
+        sig = (_norm_text(target_player), tuple(step_clubs))
+        if sig in seen_sigs:
+            continue
+        seen_sigs.add(sig)
+
+        steps = []
+        for r in rows:
+            valid_players = fetch_daily._dedupe_canonical_names(
+                json.loads(r.get("valid_players", "[]"))
+            )
+            steps.append(
+                {
+                    "step_number": int(r.get("step_number", 1) or 1),
+                    "new_constraint": (r.get("new_constraint") or "").strip(),
+                    "club": (r.get("club") or "").strip(),
+                    "active_constraints": json.loads(r.get("active_constraints", "[]")),
+                    "active_clubs": json.loads(r.get("active_clubs", "[]")),
+                    "valid_players": valid_players,
+                }
+            )
+        if not steps:
+            continue
+        game_data = {
+            "target_player": target_player,
+            "target_nationality": (first.get("target_nationality") or "").strip(),
+            "target_position": (first.get("target_position") or "").strip(),
+            "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
+            "steps": steps,
+        }
+        all_puzzles.append((day, game_data, [c for c in step_clubs if c]))
+
+    champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            scored = [
+                (0, day, g) for day, g, _ in all_puzzles if g["target_nationality"] in champ_set
+            ]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            scored = []
+            for day, g, clubs in all_puzzles:
+                hits = sum(1 for c in clubs if _club_matches(c, matcher, alias_map))
+                if hits > 0:
+                    scored.append((-hits, day, g))
+        scored.sort(key=lambda t: (t[0], t[1]))
+        selected = scored[:max_per_league] if max_per_league > 0 else scored
+        results[slug] = [
+            {
+                "id": f"{_slugify(g['target_player'])}-{idx}",
+                "puzzle_num": idx,
+                "data": g,
+            }
+            for idx, (_, _, g) in enumerate(selected, start=1)
+        ]
+    return results
+
+
+def _load_played_with_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    """Build Played With packs from daily_played_with_games.csv for all 7 hubs."""
+    csv_path = os.path.join(root_dir, "daily_played_with_games.csv")
+    by_day: dict[int, list[dict]] = defaultdict(list)
+    with open(csv_path, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            day = int(row.get("game_day", 0) or 0)
+            by_day[day].append(row)
+
+    all_puzzles: list[tuple[dict, set[str]]] = []
+    seen_players: set[str] = set()
+    for day in sorted(by_day.keys()):
+        rows = sorted(by_day[day], key=lambda x: int(x.get("step_number", 1) or 1))
+        if not rows:
+            continue
+        first = rows[0]
+        mystery_player = (first.get("mystery_player") or "").strip()
+        if not mystery_player:
+            continue
+        mid = fetch_daily.normalize_entity_id(first.get("mystery_id"))
+        dedupe_key = str(mid) if mid is not None else _norm_text(mystery_player)
+        if dedupe_key in seen_players:
+            continue
+        seen_players.add(dedupe_key)
+
+        steps = []
+        clubs_touched: set[str] = set()
+        for r in rows:
+            shared_c = json.loads(r.get("shared_clubs", "[]"))
+            for c in shared_c:
+                if c:
+                    clubs_touched.add(str(c).strip())
+            steps.append(
+                {
+                    "step_number": int(r.get("step_number", 1) or 1),
+                    "clue_tier": (r.get("clue_tier") or "").strip(),
+                    "teammate_name": (r.get("teammate_name") or "").strip(),
+                    "teammate_id": fetch_daily.normalize_entity_id(r.get("teammate_id")),
+                    "teammate_nationality": (r.get("teammate_nationality") or "").strip(),
+                    "shared_clubs": shared_c,
+                    "appearances_together": int(r.get("appearances_together", 0) or 0),
+                }
+            )
+        if not steps:
+            continue
+        game_data = {
+            "mystery_player": mystery_player,
+            "mystery_id": mid,
+            "mystery_nationality": (first.get("mystery_nationality") or "").strip(),
+            "mystery_position": (first.get("mystery_position") or "").strip(),
+            "mystery_peak_value": int(float(first.get("mystery_peak_value", 0) or 0)),
+            "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
+            "steps": steps,
+        }
+        all_puzzles.append((game_data, clubs_touched))
+
+    champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            matched = [g for g, _ in all_puzzles if g["mystery_nationality"] in champ_set]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            matched = [
+                g
+                for g, clubs in all_puzzles
+                if any(_club_matches(c, matcher, alias_map) for c in clubs)
+            ]
+        results[slug] = [
+            {
+                "id": str(g["mystery_id"])
+                if g["mystery_id"] is not None
+                else _slugify(g["mystery_player"]),
+                "puzzle_num": idx,
+                "data": g,
+            }
+            for idx, g in enumerate(matched, start=1)
+        ]
+    return results
+
+
+def _extract_anyone_but_clubs(labels: list[str]) -> set[str]:
+    clubs: set[str] = set()
+    for lbl in labels:
+        m_both = re.search(r"Played for BOTH (.+?) & (.+)$", lbl)
+        if m_both:
+            clubs.add(m_both.group(1).strip())
+            clubs.add(m_both.group(2).strip())
+            continue
+        m_who = re.search(r"who played for (.+)$", lbl)
+        if m_who:
+            clubs.add(m_who.group(1).strip())
+            continue
+        m_paren = re.search(r"Played for (.+?) \(", lbl)
+        if m_paren:
+            clubs.add(m_paren.group(1).strip())
+    return clubs
+
+
+def _load_anyone_but_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    """Build Anyone But packs from daily_anyone_but_games.csv for all 7 hubs."""
+    csv_path = os.path.join(root_dir, "daily_anyone_but_games.csv")
+    by_day: dict[int, list[dict]] = defaultdict(list)
+    with open(csv_path, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            day = int(row.get("game_day", 0) or 0)
+            by_day[day].append(row)
+
+    all_puzzles: list[tuple[dict, set[str], bool]] = []
+    seen_players: set[str] = set()
+    for day in sorted(by_day.keys()):
+        rows = sorted(by_day[day], key=lambda x: int(x.get("table_number", 1) or 1))
+        if not rows:
+            continue
+        first = rows[0]
+        excluded_player = (first.get("excluded_player") or "").strip()
+        if not excluded_player:
+            continue
+        raw_excl_id = fetch_daily.normalize_entity_id(first.get("excluded_player_id"))
+        excl_id = raw_excl_id if raw_excl_id is not None else 0
+        dedupe_key = str(excl_id) if excl_id else _norm_text(excluded_player)
+        if dedupe_key in seen_players:
+            continue
+        seen_players.add(dedupe_key)
+
+        tables = []
+        labels = []
+        for r in rows:
+            label = (r.get("table_label") or "").strip()
+            labels.append(label)
+            answers = fetch_daily._dedupe_canonical_names(json.loads(r.get("answers", "[]")))
+            tables.append(
+                {
+                    "table_number": int(r.get("table_number", 1) or 1),
+                    "label": label,
+                    "answer_count": len(answers),
+                    "answers": answers,
+                }
+            )
+        if not tables:
+            continue
+        clubs = _extract_anyone_but_clubs(labels)
+        has_champ_demonym = any(_WORLD_CUP_DEMONYM_RE.search(lbl) for lbl in labels)
+        game_data = {
+            "excluded_player": excluded_player,
+            "excluded_player_id": excl_id,
+            "total_tables": int(first.get("total_tables", len(tables)) or len(tables)),
+            "tables": tables,
+        }
+        all_puzzles.append((game_data, clubs, has_champ_demonym))
+
+    results: dict[str, list[dict]] = {}
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            matched = [g for g, _, has_champ in all_puzzles if has_champ]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            matched = [
+                g
+                for g, clubs, _ in all_puzzles
+                if any(_club_matches(c, matcher, alias_map) for c in clubs)
+            ]
+        results[slug] = [
+            {
+                "id": str(g["excluded_player_id"])
+                if g["excluded_player_id"]
+                else _slugify(g["excluded_player"]),
+                "puzzle_num": idx,
+                "data": g,
+            }
+            for idx, g in enumerate(matched, start=1)
+        ]
+    return results
 
 
 def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
-    """Generate all 35 deterministic static JSON league packs under games/league-packs/."""
+    """Generate all 74 deterministic static JSON league packs under games/league-packs/."""
     from scripts import build_content_hubs
 
     league_configs = build_content_hubs.LEAGUE_CONFIGS
-    alias_map = fetch_daily.get_club_alias_map(fetch_daily.load_aliases_config())
+    alias_map = _build_expanded_alias_map(root_dir)
+    league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
 
     scorers_packs = _load_top_scorers_packs(root_dir, league_configs)
-    transfers_packs = _load_top_transfers_packs(root_dir, league_configs, alias_map)
+    transfers_packs = _load_top_transfers_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
     linem_packs = _load_linem_up_packs(root_dir, league_configs)
-    dest_packs = _load_transfer_destination_packs(root_dir, league_configs, alias_map)
-    teammates_packs = _load_teammates_packs(root_dir, league_configs, alias_map)
-    passport_wc = _load_passport_fc_world_cup_pack(root_dir)
-    this_and_that_wc = _load_this_and_that_world_cup_pack(root_dir)
+    dest_packs = _load_transfer_destination_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
+    teammates_packs = _load_teammates_packs(root_dir, league_configs, alias_map, league_matchers)
+    passport_packs = _load_passport_fc_packs(root_dir, league_configs, alias_map, league_matchers)
+    this_and_that_packs = _load_this_and_that_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
+    club_connect_packs = _load_club_connect_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
+    player_chain_packs = _load_player_chain_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
+    played_with_packs = _load_played_with_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
+    anyone_but_packs = _load_anyone_but_packs(root_dir, league_configs, alias_map, league_matchers)
 
     out_root = os.path.join(root_dir, "games", "league-packs")
     written: list[str] = []
@@ -708,10 +1307,13 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
         if is_intl:
             mode_map = {
                 "top_transfers": transfers_packs.get(slug, []),
-                "passport_fc": passport_wc,
+                "passport_fc": passport_packs.get(slug, []),
                 "transfer_destination": dest_packs.get(slug, []),
-                "this_and_that": this_and_that_wc,
+                "this_and_that": this_and_that_packs.get(slug, []),
                 "teammates": teammates_packs.get(slug, []),
+                "player_chain": player_chain_packs.get(slug, []),
+                "played_with": played_with_packs.get(slug, []),
+                "anyone_but": anyone_but_packs.get(slug, []),
             }
         else:
             mode_map = {
@@ -720,6 +1322,12 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
                 "linem_up": linem_packs.get(slug, []),
                 "transfer_destination": dest_packs.get(slug, []),
                 "teammates": teammates_packs.get(slug, []),
+                "passport_fc": passport_packs.get(slug, []),
+                "this_and_that": this_and_that_packs.get(slug, []),
+                "club_connect": club_connect_packs.get(slug, []),
+                "player_chain": player_chain_packs.get(slug, []),
+                "played_with": played_with_packs.get(slug, []),
+                "anyone_but": anyone_but_packs.get(slug, []),
             }
 
         league_dir = os.path.join(out_root, slug)

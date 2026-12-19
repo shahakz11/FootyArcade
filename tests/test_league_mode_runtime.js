@@ -473,5 +473,120 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
   }
 
+  // 7. Newly wired modes (club_connect, player_chain, played_with, anyone_but) boot and isolate storage
+  for (const modeSpec of [
+    {
+      gameId: 'club_connect',
+      slug: 'premier-league',
+      pathname: '/games/club_connect.html',
+      lang: 'en',
+      data: { club: 'Liverpool', club_id: 31, players: [] },
+    },
+    {
+      gameId: 'player_chain',
+      slug: 'bundesliga',
+      pathname: '/games/player_chain.html',
+      lang: 'en',
+      data: { target_player: 'Toni Kroos', total_steps: 4, steps: [] },
+    },
+    {
+      gameId: 'played_with',
+      slug: 'la-liga',
+      pathname: '/games/played_with.html',
+      lang: 'en',
+      data: { mystery_player: 'Luka Modric', total_steps: 5, steps: [] },
+    },
+    {
+      gameId: 'anyone_but',
+      slug: 'world-cup',
+      pathname: '/es/games/anyone_but.html',
+      lang: 'es',
+      data: { excluded_player: 'Lionel Messi', total_tables: 3, tables: [] },
+    },
+  ]) {
+    const mockPack = {
+      league: modeSpec.slug,
+      name_en: modeSpec.slug,
+      name_es: modeSpec.slug,
+      hub_en: `/leagues/${modeSpec.slug}/`,
+      hub_es: `/es/ligas/${modeSpec.slug}/`,
+      game_id: modeSpec.gameId,
+      count: 1,
+      puzzles: [{ id: 'p-1', puzzle_num: 1, data: modeSpec.data }],
+    };
+    const fetchedUrls = [];
+    const { sandbox, store, main } = createSandbox({
+      pathname: modeSpec.pathname,
+      search: `?league=${modeSpec.slug}`,
+      lang: modeSpec.lang,
+      fetchImpl: async (url) => {
+        fetchedUrls.push(url);
+        return { ok: true, json: async () => mockPack };
+      },
+    });
+    const dailyKey = `footy_v2_${modeSpec.gameId}`;
+    store[dailyKey] = JSON.stringify({ played: 3, won: 3, streak: 3, history: {} });
+
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: modeSpec.gameId,
+        embeddedData: { fallback: true },
+        embeddedPuzzleNum: 99,
+      },
+      (ctx) => {
+        started = ctx;
+        const st = new sandbox.FootyUI.FootyStorage(modeSpec.gameId);
+        st.recordResult(ctx.puzzleNum, true, 5, 5, false, 'win');
+      }
+    );
+
+    const expectedPrefix =
+      modeSpec.lang === 'es' ? '../../games/league-packs' : '../games/league-packs';
+    assert.strictEqual(
+      fetchedUrls[0],
+      `${expectedPrefix}/${modeSpec.slug}/${modeSpec.gameId}.json`
+    );
+    assert.strictEqual(started.puzzleNum, 1);
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.getStorageScope(modeSpec.gameId),
+      `_league_${modeSpec.slug}`
+    );
+    assert.strictEqual(JSON.parse(store[dailyKey]).streak, 3, 'Daily streak must stay isolated');
+    assert.ok(
+      store[`${dailyKey}_league_${modeSpec.slug}`],
+      `Scoped storage key must exist for ${modeSpec.gameId}`
+    );
+    const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar, `Context bar must render for ${modeSpec.gameId}`);
+  }
+
+  // 8. Domestic hubs also allow passport_fc and this_and_that, while world-cup rejects club_connect
+  {
+    const { sandbox } = createSandbox({ pathname: '/games/passport_fc.html', search: '' });
+    assert.ok(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=premier-league',
+        '/games/passport_fc.html',
+        'passport_fc'
+      )
+    );
+    assert.ok(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=bundesliga',
+        '/games/this_and_that.html',
+        'this_and_that'
+      )
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=world-cup',
+        '/games/club_connect.html',
+        'club_connect'
+      ),
+      null
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();

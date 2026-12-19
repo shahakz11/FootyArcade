@@ -1078,6 +1078,35 @@ class TestContentHubsAndGuides(unittest.TestCase):
             )
             self.assertGreaterEqual(len(schema_questions), 6)
 
+    def test_league_hubs_link_to_more_or_less_and_wordle_guides_include_intent_terms(self):
+        for en_rel, es_rel, _en_path, _es_path, _league_slug in LEAGUE_HUB_PAIRS:
+            for rel_path, expected_href in (
+                (en_rel, "/games/more_or_less.html"),
+                (es_rel, "/es/games/more_or_less.html"),
+            ):
+                html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                footer_m = re.search(r"<footer\b[^>]*>(.*?)</footer>", html, flags=re.I | re.S)
+                self.assertIsNotNone(footer_m, f"{rel_path} missing <footer>")
+                self.assertIn(
+                    f'href="{expected_href}"',
+                    footer_m.group(1),
+                    f"{rel_path} footer missing link to {expected_href}",
+                )
+                self.assertNotIn(
+                    "more_or_less.html?league=",
+                    html,
+                    f"{rel_path} must not append ?league= to more_or_less.html links",
+                )
+
+        en_guide = (REPO_ROOT / "guides/football-wordle-games/index.html").read_text(
+            encoding="utf-8"
+        )
+        es_guide = (REPO_ROOT / "es/guias/juegos-wordle-futbol/index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("higher or lower", en_guide.lower())
+        self.assertIn("mayor o menor", es_guide.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

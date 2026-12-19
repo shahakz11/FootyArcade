@@ -926,8 +926,8 @@ class LineUpVideoExtractor:
             "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
             "subheadline": "Play Today's Historic Clash on Playmaker",
             "url": "https://playmaker.best/games/linem_up.html",
-            "badge_label": "PLAYMAKER ARCADE",
-            "badgeLabel": "PLAYMAKER ARCADE",
+            "badge_label": "PLAYMAKER",
+            "badgeLabel": "PLAYMAKER",
         }
 
         video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"

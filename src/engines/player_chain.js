@@ -311,8 +311,14 @@ FootyUI.bootGamePermalink(
 
     function saveSessionProgress() {
       try {
-        const stepKey = `player_chain_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
-        const guessKey = `player_chain_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stepKey = `player_chain${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const guessKey = `player_chain${leagueScope}_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         localStorage.setItem(stepKey, JSON.stringify(stepRecords));
         localStorage.setItem(guessKey, JSON.stringify(guessedPlayers));
       } catch (_) {}
@@ -435,10 +441,16 @@ FootyUI.bootGamePermalink(
 
       // Load saved step records if available
       try {
-        const stepKey = `player_chain_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const leagueScope =
+          typeof window !== 'undefined' &&
+          window.FootyLeagueMode &&
+          typeof window.FootyLeagueMode.getStorageScope === 'function'
+            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
+            : '';
+        const stepKey = `player_chain${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         const raw = localStorage.getItem(stepKey);
         if (raw) stepRecords = JSON.parse(raw) || [];
-        const guessKey = `player_chain_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+        const guessKey = `player_chain${leagueScope}_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
         const rawGuess = localStorage.getItem(guessKey);
         if (rawGuess) guessedPlayers = JSON.parse(rawGuess) || [];
       } catch (_) {}

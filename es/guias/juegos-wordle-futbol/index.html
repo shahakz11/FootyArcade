@@ -68,6 +68,44 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "Article",
           "headline": "Mejores Juegos Wordle de Fútbol Gratis (2026)",
           "description": "Compara los 6 formatos diarios de juegos Wordle de fútbol y juega gratis sin registro los 12 modos de Playmaker con datos verificados de Transfermarkt.",
@@ -76,18 +114,14 @@
           "datePublished": "2026-06-01",
           "dateModified": "2026-12-19",
           "image": "https://playmaker.best/assets/social_share.png",
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
           "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/"
+            "@id": "https://playmaker.best/#organization"
           },
           "publisher": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "logo": {
-              "@type": "ImageObject",
-              "url": "https://playmaker.best/assets/logo.png"
-            }
+            "@id": "https://playmaker.best/#organization"
           }
         },
         {
@@ -102,6 +136,12 @@
             {
               "@type": "ListItem",
               "position": 2,
+              "name": "Guías",
+              "item": "https://playmaker.best/es/guias/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
               "name": "Juegos Wordle de Fútbol",
               "item": "https://playmaker.best/es/guias/juegos-wordle-futbol/"
             }
@@ -367,7 +407,7 @@
                         </tr>
                         <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold" style="color:#f43f5e"><a href="/es/games/more_or_less.html" class="hover:underline">Más o Menos</a></td>
-                            <td class="py-3 px-4 text-on-surface-variant">Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas de Mayor o Menor y predice Más o Menos con 5 vidas.</td>
                             <td class="py-3 px-4 text-center font-mono text-xs text-on-background">5 Vidas</td>
                             <td class="py-3 px-4 text-on-surface-variant text-xs">Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas</td>
                             <td class="py-3 pl-4 text-right"><a href="/es/games/more_or_less.html" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-mono text-[11px] uppercase border transition-colors" style="border-color:#f43f5e66;color:#f43f5e;background:#f43f5e15">Jugar</a></td>
@@ -436,7 +476,7 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos (Mayor o Menor)</a></div>
     </footer>
     <script src="../../../games/footy-i18n.min.js?v=18"></script>
     <script src="../../../games/footy-ui.min.js?v=18"></script>

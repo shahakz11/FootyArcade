@@ -68,7 +68,46 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "CollectionPage",
+          "@id": "https://playmaker.best/es/trivia/",
           "name": "Trivia de Fútbol con Respuestas Verificadas",
           "description": "Pon a prueba tu nivel con 69 preguntas de trivia de fútbol y respuestas verificadas en Transfermarkt: Fácil, Medio y Difícil, sin spoilers de hoy.",
           "url": "https://playmaker.best/es/trivia/",
@@ -76,13 +115,21 @@
           "datePublished": "2026-06-01",
           "dateModified": "2026-12-19",
           "isPartOf": {
-            "@type": "WebSite",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/es/"
+            "@id": "https://playmaker.best/#website"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "mainEntity": {
+            "@id": "https://playmaker.best/es/trivia/#itemlist"
+          },
+          "breadcrumb": {
+            "@id": "https://playmaker.best/es/trivia/#breadcrumb"
           }
         },
         {
           "@type": "ItemList",
+          "@id": "https://playmaker.best/es/trivia/#itemlist",
           "name": "Modos de Juego Relacionados",
           "numberOfItems": 12,
           "itemListElement": [
@@ -175,7 +222,8 @@
               "name": "Trivia de Fútbol",
               "item": "https://playmaker.best/es/trivia/"
             }
-          ]
+          ],
+          "@id": "https://playmaker.best/es/trivia/#breadcrumb"
         },
         {
           "@type": "FAQPage",
@@ -616,7 +664,7 @@
                 <article class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
                         <span class="px-2.5 py-0.5 rounded-full border" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">Q18 · Compañeros Célebres</span>
-                        <a href="/es/games/played_with.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                        <a href="/es/games/teammates.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                     </div>
                     <details class="group">
                         <summary class="cursor-pointer list-none flex items-start justify-between gap-3 font-title font-bold text-base text-on-background leading-snug">
@@ -627,7 +675,7 @@
                             <p class="font-body text-sm text-on-background leading-relaxed">Jan Oblak, con 127 partidos oficiales compartidos junto a João Félix en Atlético Madrid.</p>
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-on-surface-variant">
                                 <span>Fuente: Transfermarkt · Verificado</span>
-                                <a href="/es/games/played_with.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                                <a href="/es/games/teammates.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                             </div>
                         </div>
                     </details>
@@ -635,7 +683,7 @@
                 <article class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
                         <span class="px-2.5 py-0.5 rounded-full border" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">Q19 · Compañeros Célebres</span>
-                        <a href="/es/games/played_with.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                        <a href="/es/games/teammates.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                     </div>
                     <details class="group">
                         <summary class="cursor-pointer list-none flex items-start justify-between gap-3 font-title font-bold text-base text-on-background leading-snug">
@@ -646,7 +694,7 @@
                             <p class="font-body text-sm text-on-background leading-relaxed">Pedri, con 150 partidos oficiales compartidos junto a Ronald Araujo en Barcelona.</p>
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-on-surface-variant">
                                 <span>Fuente: Transfermarkt · Verificado</span>
-                                <a href="/es/games/played_with.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                                <a href="/es/games/teammates.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                             </div>
                         </div>
                     </details>
@@ -654,7 +702,7 @@
                 <article class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
                         <span class="px-2.5 py-0.5 rounded-full border" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">Q20 · Compañeros Célebres</span>
-                        <a href="/es/games/played_with.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                        <a href="/es/games/teammates.html" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                     </div>
                     <details class="group">
                         <summary class="cursor-pointer list-none flex items-start justify-between gap-3 font-title font-bold text-base text-on-background leading-snug">
@@ -665,7 +713,7 @@
                             <p class="font-body text-sm text-on-background leading-relaxed">Heung-min Son, con 157 partidos oficiales compartidos junto a Pierre-Emile Højbjerg en Tottenham.</p>
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-on-surface-variant">
                                 <span>Fuente: Transfermarkt · Verificado</span>
-                                <a href="/es/games/played_with.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Jugó Con <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                                <a href="/es/games/teammates.html" class="text-accent hover:underline inline-flex items-center gap-1">Jugar Compañeros <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
                             </div>
                         </div>
                     </details>
@@ -1670,7 +1718,7 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos (Mayor o Menor)</a></div>
     </footer>
     <script src="../../games/footy-i18n.min.js?v=18"></script>
     <script src="../../games/footy-ui.min.js?v=18"></script>
