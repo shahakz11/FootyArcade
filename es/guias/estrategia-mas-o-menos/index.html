@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Guía de Estrategia de Más o Menos: Estadísticas | Playmaker</title>
+    <meta name="description" content="Domina Más o Menos en Playmaker: las 8 métricas de Transfermarkt, mecánica de cadena deslizante, ejemplos verificados y táctica para 5 vidas."/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="https://playmaker.best/es/guias/estrategia-mas-o-menos/"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-mas-o-menos/"/>
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+
+    <link rel="manifest" href="../../../manifest.json"/>
+    <link rel="shortcut icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../../../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../../../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../../../assets/apple-touch-icon.png"/>
+
+    <meta property="og:title" content="Guía de Estrategia de Más o Menos: Estadísticas | Playmaker"/>
+    <meta property="og:description" content="Domina Más o Menos en Playmaker: las 8 métricas de Transfermarkt, mecánica de cadena deslizante, ejemplos verificados y táctica para 5 vidas."/>
+    <meta property="og:url" content="https://playmaker.best/es/guias/estrategia-mas-o-menos/"/>
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:type" content="article"/>
+    <meta property="og:locale" content="es_ES"/>
+    <meta property="og:locale:alternate" content="en_US"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Guía de Estrategia de Más o Menos: Estadísticas | Playmaker"/>
+    <meta name="twitter:description" content="Domina Más o Menos en Playmaker: las 8 métricas de Transfermarkt, mecánica de cadena deslizante, ejemplos verificados y táctica para 5 vidas."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
+
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    </noscript>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=18"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=18"/>
+    <style>
+        :root {
+            --fa-accent-rgb: 57,255,20;
+            --fa-text-glow-blur: 18px;
+            --fa-text-glow-color: rgba(57,255,20,0.45);
+        }
+        .hub-hero-glow {
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
+                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+        }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a junio de 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "Article",
+          "headline": "Guía de Estrategia de Más o Menos: Estadísticas",
+          "description": "Domina Más o Menos en Playmaker: las 8 métricas de Transfermarkt, mecánica de cadena deslizante, ejemplos verificados y táctica para 5 vidas.",
+          "url": "https://playmaker.best/es/guias/estrategia-mas-o-menos/",
+          "inLanguage": "es",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-19",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
+          "author": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Inicio",
+              "item": "https://playmaker.best/es/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Guías",
+              "item": "https://playmaker.best/es/guias/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Estrategia de Más o Menos",
+              "item": "https://playmaker.best/es/guias/estrategia-mas-o-menos/"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "¿Cuántas rondas y vidas tiene cada reto diario de Más o Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Cada reto diario consta de 10 rondas (11 jugadores en cadena deslizante) y comienza con 5 vidas. Cada acierto suma un punto y cada fallo resta 1 vida."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Qué estadísticas exactas pueden aparecer en Más o Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Compara ocho métricas enteras verificadas en Transfermarkt: Goles en Clubes, Partidos en Clubes, Asistencias en Clubes, Partidos Internacionales, Goles Internacionales, Partidos Totales, Goles Totales y Asistencias Totales."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Puede haber empate entre dos cartas consecutivas?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. El generador determinista garantiza futbolistas distintos, métricas distintas y valores estrictamente desiguales en cada pareja consecutiva."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cuál es la diferencia entre Goles en Clubes y Goles Totales?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Goles en Clubes contabiliza únicamente competiciones oficiales de clubes sénior, mientras que Goles Totales suma los goles en clubes y los goles oficiales con la selección absoluta."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Se puede jugar a Más o Menos con atajos de teclado?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sí. Pulsa la flecha Arriba para elegir Más o la flecha Abajo para elegir Menos a lo largo de las 10 rondas."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿A qué hora se reinicia Más o Menos y cuántos días tiene el archivo?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Se reinicia cada día a las 00:00 UTC junto con los 12 modos de Playmaker y ofrece un archivo jugable de los últimos 7 días."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
+        <a href="/es/" class="flex items-center group" aria-label="Inicio de PLAYMAKER">
+            <img src="../../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+        </a>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/guides/more-or-less-strategy/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/guias/estrategia-mas-o-menos/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en TikTok" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en YouTube" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+            <a href="/es/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIARIO</a>
+        </div>
+    </header>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-5">
+            <nav aria-label="Ruta de navegación" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/es/guias/" class="hover:text-on-background transition-colors">Guías</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">Estrategia de Más o Menos</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">ESTRATEGIA DE <span class="text-primary-container neon-text-glow">MÁS O MENOS</span></h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Cómo superar las 10 rondas de la cadena deslizante en Playmaker dominando las 8 estadísticas verificadas de Transfermarkt y evitando las trampas cruzadas.</p>
+            <div class="pt-1">
+                <a href="/es/games/more_or_less.html" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10" style="background:#f43f5e1a;border-color:#f43f5e66;color:#f43f5e">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">leaderboard</span>
+                    <span>Jugar Más o Menos Hoy</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">CÓMO FUNCIONA MÁS O MENOS EN PLAYMAKER</div>
+            <p class="font-body text-base text-on-background leading-relaxed">Más o Menos es el puzzle diario de Playmaker con 10 rondas de comparación estadística en cadena deslizante. Cada día a las 00:00 UTC, el generador determinista construye una cadena de 11 nodos a partir de perfiles verificados de Transfermarkt actualizados a junio de 2026. La Ronda 1 muestra un jugador base con su estadística revelada frente a un retador con otra métrica oculta. Debes predecir si la cifra oculta es Más o Menos antes de agotar tus 5 vidas. Como cada retador revelado pasa a ser la carta base de la siguiente ronda, leer con atención el rótulo exacto de ambas estadísticas es la clave para completar el 10/10.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="more-or-less-metrics-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">REFERENCIAS VERIFICADAS DE TRANSFERMARKT EN LAS 8 MÉTRICAS</h2>
+                <span class="font-mono text-xs uppercase tracking-wider" style="color:#f43f5e">8 MÉTRICAS · SIN EMPATES · 5 VIDAS</span>
+            </div>
+            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="more-or-less-metrics-table-heading">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">Futbolista Verificado</th>
+                            <th scope="col" class="py-3 px-4">Clubes (PJ / Goles / Asist.)</th>
+                            <th scope="col" class="py-3 px-4">Selección (PJ / Goles)</th>
+                            <th scope="col" class="py-3 pl-4">Totales de Carrera y Lectura Táctica</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Robert Lewandowski</td>
+                            <td class="py-3 px-4 text-on-surface-variant">825 PJ · 610 goles · 155 asist.</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">160 PJ · 86 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">985 partidos totales / 696 goles — referente de delantero: sus Goles en Clubes superan casi cualquier cifra internacional.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Mohamed Salah</td>
+                            <td class="py-3 px-4 text-on-surface-variant">657 PJ · 323 goles · 162 asist.</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">105 PJ · 59 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">762 partidos totales / 382 goles — extremo de enorme volumen cuyas Asistencias en Clubes (162) superan sus Partidos Internacionales (105).</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Neymar</td>
+                            <td class="py-3 px-4 text-on-surface-variant">611 PJ · 366 goles · 227 asist.</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">128 PJ · 79 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">739 partidos totales / 445 goles — sus 227 Asistencias en Clubes superan los goles totales de muchos atacantes.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Luka Modrić</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Veterano (5 clubes)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">190 PJ · 28 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">1,075 partidos totales / 120 goles / 141 asist. — carta trampa clásica: récord de partidos y selección, pero pocos goles internacionales.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Raúl Jiménez</td>
+                            <td class="py-3 px-4 text-on-surface-variant">546 PJ · 172 goles · 58 asist.</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">119 PJ · 42 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">665 partidos totales / 214 goles — referencia muy útil para delanteros de México y CONCACAF con más de 100 partidos internacionales.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Vinicius Junior</td>
+                            <td class="py-3 px-4 text-on-surface-variant">399 PJ · 126 goles · 93 asist.</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:#f43f5e">41 PJ · 10 goles</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">440 partidos totales / 136 goles — perfil joven de élite: alto volumen en clubes, pero cifras bajas en selección.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <article id="section-01" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#f43f5e">#01 · LAS 8 MÉTRICAS COMPARABLES</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#f43f5e" aria-hidden="true">leaderboard</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Domina los Tres Escalones Numéricos Antes de Elegir</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Cada duelo de Más o Menos utiliza exactamente ocho contadores enteros verificados en el archivo de carrera de Transfermarkt: Partidos Totales, Partidos en Clubes, Goles Totales, Goles en Clubes, Asistencias Totales, Asistencias en Clubes, Partidos Internacionales y Goles Internacionales. Nunca aparecen promedios ni valores de mercado, solo totales enteros verificados.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">La estrategia más rentable para cuidar tus 5 vidas es clasificar esas ocho métricas en tres escalones de magnitud. En el escalón superior están Partidos Totales y Partidos en Clubes, donde los titulares consolidados en Europa o América suelen moverse entre 400 y más de 1,000 partidos. En el escalón medio conviven Goles Totales, Goles en Clubes, Asistencias Totales, Asistencias en Clubes y Partidos Internacionales, con cifras muy sensibles a la posición y la edad (habitualmente de 60 a 350, salvo goleadores de carrera como Lewandowski con 610 goles en clubes). En el escalón inferior están los Goles Internacionales, donde incluso delanteros muy prolíficos suelen moverse entre 10 y 85.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Recuerda una regla clave del generador de Playmaker: dos cartas consecutivas nunca repiten futbolista, nunca repiten la misma categoría estadística y nunca empatan. Eso significa que casi siempre compararás métricas cruzadas —por ejemplo, los 190 Partidos Internacionales de Luka Modrić frente a los 126 Goles en Clubes de Vinicius Junior, o las 162 Asistencias en Clubes de Mohamed Salah frente a los 172 Goles en Clubes de Raúl Jiménez.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#f43f5e">CONSEJO CLAVE:</strong> Lee siempre ambos rótulos estadísticos antes de mirar la foto del jugador: los Partidos Totales de un mediocampista veterano superan casi siempre los Goles Totales de un delantero joven.
+                </p>
+            </article>
+            <article id="section-02" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#f43f5e">#02 · CADENA DESLIZANTE Y PROPORCIONES</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#f43f5e" aria-hidden="true">leaderboard</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Cómo Leer Duelos Ajustados en la Ventana de 3.5x</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">El algoritmo de Más o Menos prioriza enfrentamientos competitivos donde el valor mayor y el menor se mantienen dentro de una proporción de 3.5x siempre que haya candidatos elegibles. Así evita rondas triviales y convierte cada turno en una lectura táctica real de edad, posición y peso en selección nacional.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Como el retador de la Ronda N pasa automáticamente al lugar base de la Ronda N+1, utiliza cada revelación como ancla mental. Si la Ronda 3 muestra las 227 Asistencias en Clubes de Neymar y la Ronda 4 lo enfrenta a los Goles Totales de Raúl Jiménez (214), ambos números viven en la franja baja de los 200: ahí pesa el recorrido de Neymar en Santos, Barcelona, PSG y Al-Hilal frente a la suma de clubes (América, Atlético de Madrid, Benfica, Wolves y Fulham) y selección mexicana de Jiménez.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">En escritorio puedes jugar con fluidez usando las teclas de flecha: Arriba selecciona Más y Abajo selecciona Menos. Tomarte dos segundos para revisar posición, edad y confederación (UEFA, CONMEBOL o CONCACAF) reduce drásticamente los fallos por impulso.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#f43f5e">CONSEJO CLAVE:</strong> Ante una duda cerrada, evalúa cuándo debutó el futbolista en primera división: quienes irrumpen a los 17–18 años acumulan 500+ partidos mucho antes.
+                </p>
+            </article>
+            <article id="section-03" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#f43f5e">#03 · TRAMPAS FRECUENTES</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#f43f5e" aria-hidden="true">leaderboard</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Cuatro Errores que Rompen Rachas en Más o Menos</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Trampa 1: Confundir cifras de Clubes con Totales de Carrera. En Playmaker, Partidos Totales suma Partidos en Clubes más Partidos Internacionales (Mohamed Salah registra 657 + 105 = 762). Igual ocurre con Goles Totales (Salah: 323 + 59 = 382). Pasar por alto la palabra «Clubes» frente a «Totales» es el fallo no forzado más común.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Trampa 2: Sobreestimar los Goles Internacionales de mediocampistas y extremos. Figuras legendarias como Luka Modrić acumulan 190 Partidos Internacionales pero 28 Goles Internacionales. Frente a una base de 50 o más, los goles con selección de un organizador casi siempre serán Menos.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Trampa 3: Subestimar las asistencias de creadores veteranos. Estrellas ofensivas como Neymar (227), Salah (162) o Lewandowski (155) superan en asistencias los partidos internacionales de la gran mayoría de jugadores en activo.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Trampa 4: Dudar por un posible empate. Todas las parejas están preverificadas sin empates con datos de Transfermarkt actualizados a junio de 2026. Al ser un modo de respuesta fija (sin apelación VAR automática), cualquier incidencia de datos puede enviarse mediante Reportar Problema o /es/report-bug.html.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#f43f5e">CONSEJO CLAVE:</strong> Clasifica mentalmente a cada jugador en cuatro perfiles: delantero centro, extremo creativo, mediocampista/defensa o arquero. El rol explica la mayoría de los duelos cruzados.
+                </p>
+            </article>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">JUEGA LOS 12 MODOS DIARIOS GRATIS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/games/top_transfers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#00f0ff">Top Fichajes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#00f0ff" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/transfer_destination.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#39ff14">Destino de Fichaje</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#39ff14" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/top_scorers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#f59e0b">Máximos Goleadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">6 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#f59e0b" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/club_connect.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#e879f9">Conexión de Clubes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">3 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#e879f9" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/player_chain.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#38bdf8">Cadena de Jugadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#38bdf8" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/played_with.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#f97316">Jugó Con</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#f97316" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/passport_fc.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#10b981">Pasaporte FC</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#10b981" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/this_and_that.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#c084fc">Esto y Aquello</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#c084fc" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/anyone_but.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#ff6699">Cualquiera Menos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#ff6699" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/linem_up.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#a3e635">Once Inicial</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#a3e635" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/teammates.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#06b6d4">Compañeros</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Sin límite (10 rondas)</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#06b6d4" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/more_or_less.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#f43f5e">Más o Menos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#f43f5e" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PREGUNTAS FRECUENTES</h2>
+            <div class="space-y-4">
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuántas rondas y vidas tiene cada reto diario de Más o Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Cada reto diario consta de 10 rondas (11 jugadores en cadena deslizante) y comienza con 5 vidas. Cada acierto suma un punto y cada fallo resta 1 vida.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Qué estadísticas exactas pueden aparecer en Más o Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Compara ocho métricas enteras verificadas en Transfermarkt: Goles en Clubes, Partidos en Clubes, Asistencias en Clubes, Partidos Internacionales, Goles Internacionales, Partidos Totales, Goles Totales y Asistencias Totales.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Puede haber empate entre dos cartas consecutivas?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>No. El generador determinista garantiza futbolistas distintos, métricas distintas y valores estrictamente desiguales en cada pareja consecutiva.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuál es la diferencia entre Goles en Clubes y Goles Totales?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Goles en Clubes contabiliza únicamente competiciones oficiales de clubes sénior, mientras que Goles Totales suma los goles en clubes y los goles oficiales con la selección absoluta.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Se puede jugar a Más o Menos con atajos de teclado?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Sí. Pulsa la flecha Arriba para elegir Más o la flecha Abajo para elegir Menos a lo largo de las 10 rondas.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿A qué hora se reinicia Más o Menos y cuántos días tiene el archivo?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Se reinicia cada día a las 00:00 UTC junto con los 12 modos de Playmaker y ofrece un archivo jugable de los últimos 7 días.</p></div>
+                </details>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/guias/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#00f0ff">Todas las Guías</span><span class="material-symbols-outlined text-[18px]" style="color:#00f0ff" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#f59e0b">Cómo Jugar los 12 Modos</span><span class="material-symbols-outlined text-[18px]" style="color:#f59e0b" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/verificacion-datos-fichajes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#10b981">Verificación de Fichajes</span><span class="material-symbols-outlined text-[18px]" style="color:#10b981" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/alternativas-trivia-futbol-diaria/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#a855f7">Alternativas de Trivia</span><span class="material-symbols-outlined text-[18px]" style="color:#a855f7" aria-hidden="true">arrow_forward</span></a><a href="/es/respuestas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#39ff14">Respuestas de Ayer</span><span class="material-symbols-outlined text-[18px]" style="color:#39ff14" aria-hidden="true">arrow_forward</span></a>
+            </div>
+        </section>
+    </main>
+    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
+        <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos (Mayor o Menor)</a></div>
+    </footer>
+    <script src="../../../games/footy-i18n.min.js?v=18"></script>
+    <script src="../../../games/footy-ui.min.js?v=18"></script>
+</body>
+</html>

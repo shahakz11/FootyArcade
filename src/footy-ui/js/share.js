@@ -79,10 +79,10 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
         ? window.FootyLeagueMode.active
         : null;
+    const psp = parsed.searchParams;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
     const activeLeague =
-      rawActiveLeague &&
-      rawActiveLeague.slug &&
+      rawActiveLeague?.slug &&
       !isArchivePath &&
       (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
         ? rawActiveLeague
@@ -93,22 +93,17 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     let targetUrl;
     if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
       targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
-      targetUrl.searchParams.set('league', leagueSlug);
-      const queryMatch = (parsed.searchParams.get('match') || '').trim();
+      const tsp = targetUrl.searchParams;
+      tsp.set('league', leagueSlug);
       const leagueMatch =
-        queryMatch ||
-        (activeLeague && resolvedGameId === 'linem_up' && activeLeague.matchId
+        (psp.get('match') || '').trim() ||
+        (resolvedGameId === 'linem_up' && activeLeague?.matchId
           ? String(activeLeague.matchId).trim()
           : '');
       if (leagueMatch) {
-        targetUrl.searchParams.set('match', leagueMatch);
+        tsp.set('match', leagueMatch);
       } else {
-        const rawQueryPage = (
-          parsed.searchParams.get('p') ||
-          parsed.searchParams.get('idx') ||
-          ''
-        ).trim();
-        const parsedQueryPage = parseInt(rawQueryPage, 10);
+        const parsedQueryPage = parseInt((psp.get('p') || psp.get('idx') || '').trim(), 10);
         const queryPage =
           Number.isInteger(parsedQueryPage) && parsedQueryPage > 0 ? parsedQueryPage : 0;
         const activePage =
@@ -117,9 +112,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
             : 0;
         const leaguePage =
           queryPage || activePage || (resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0);
-        if (leaguePage > 0) {
-          targetUrl.searchParams.set('p', String(leaguePage));
-        }
+        if (leaguePage > 0) tsp.set('p', String(leaguePage));
       }
     } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
       targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));

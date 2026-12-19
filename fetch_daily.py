@@ -3537,6 +3537,36 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "monthly",
             "0.85",
         ),
+        (
+            "guides/more-or-less-strategy/",
+            "es/guias/estrategia-mas-o-menos/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/transfer-destination-strategy/",
+            "es/guias/estrategia-destino-de-fichaje/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/linem-up-strategy/",
+            "es/guias/estrategia-once-inicial/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/top-transfers-strategy/",
+            "es/guias/estrategia-top-fichajes/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/daily-football-trivia-alternatives/",
+            "es/guias/alternativas-trivia-futbol-diaria/",
+            "monthly",
+            "0.85",
+        ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]

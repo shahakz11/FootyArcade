@@ -11,7 +11,6 @@ import re
 import math
 import json
 import asyncio
-import subprocess
 import tempfile
 import datetime
 from PIL import Image, ImageDraw
@@ -20,7 +19,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.badge_manager import get_club_badge, normalize_club_name
-from scripts.render_helpers import FFMPEG_EXE, build_rawvideo_pipe_cmd, get_font
+from scripts.render_helpers import (
+    FFMPEG_EXE,
+    build_rawvideo_pipe_cmd,
+    get_font,
+    open_rawvideo_ffmpeg_pipe,
+)
 from narration_tts import (
     DEFAULT_MIN_CUE_GAP_SEC,
     get_game_voice_script,
@@ -685,11 +689,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
             faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
         )
-        proc = subprocess.Popen(
-            cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-        )
-        stderr_output = b""
-        try:
+        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
             for f_idx in range(TOTAL_FRAMES):
                 t = f_idx / FPS
                 frame_img = bg_base.copy()
@@ -743,26 +743,12 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                 # Bottom CTA is always visible or intensifies after mystery
                 frame_img.alpha_composite(cta_base, (0, HEIGHT - 240))
 
-                try:
-                    proc.stdin.write(frame_img.convert("RGB").tobytes())
-                except BrokenPipeError:
-                    break
+                pipe_stdin.write(frame_img.convert("RGB").tobytes())
 
                 if f_idx % 60 == 0:
                     print(
                         f"   Progress: {f_idx}/{TOTAL_FRAMES} frames ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
                     )
-        finally:
-            if proc.stdin and not proc.stdin.closed:
-                proc.stdin.close()
-            if proc.stderr:
-                stderr_output = proc.stderr.read()
-                proc.stderr.close()
-            proc.wait()
-
-        if proc.returncode != 0:
-            err_msg = stderr_output.decode("utf-8", errors="ignore")
-            raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
         if os.path.exists(output_path):
             file_size_mb = os.path.getsize(output_path) / 1024 / 1024

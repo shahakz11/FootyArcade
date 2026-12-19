@@ -228,6 +228,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/games.json",
             "https://playmaker.best/games.json?v=123",
             "https://playmaker.best/llms.txt",
+            "https://playmaker.best/llms-full.txt",
             "https://playmaker.best/sitemap.xml",
             "https://playmaker.best/sw.js",
             "https://playmaker.best/games/top_transfers.html",
@@ -443,6 +444,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "manifest.json",
             "games.json",
             "llms.txt",
+            "llms-full.txt",
             "sitemap.xml",
             "sw.js",
         ]:
@@ -644,6 +646,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
             "https://playmaker.best/guides/transfer-trivia-fact-check/",
+            "https://playmaker.best/guides/more-or-less-strategy/",
+            "https://playmaker.best/guides/transfer-destination-strategy/",
+            "https://playmaker.best/guides/linem-up-strategy/",
+            "https://playmaker.best/guides/top-transfers-strategy/",
+            "https://playmaker.best/guides/daily-football-trivia-alternatives/",
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
         ]
@@ -659,6 +666,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
             "https://playmaker.best/es/guias/verificacion-datos-fichajes/",
+            "https://playmaker.best/es/guias/estrategia-mas-o-menos/",
+            "https://playmaker.best/es/guias/estrategia-destino-de-fichaje/",
+            "https://playmaker.best/es/guias/estrategia-once-inicial/",
+            "https://playmaker.best/es/guias/estrategia-top-fichajes/",
+            "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
         ]
@@ -1026,7 +1038,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 62, f"Expected 62 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes), 72, f"Expected 72 canonical URLs in sitemap.xml, found {len(url_nodes)}"
         )
 
         for node in url_nodes:
@@ -1498,7 +1510,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 62)
+        self.assertEqual(len(url_nodes), 72)
 
         locs = []
         for node in url_nodes:
