@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""
+Unit tests for scripts/audio_manager.py.
+
+Verifies:
+- Real assets/audio/ filtering excludes all short SFX clips and retains full-length music tracks.
+- Short WAVs (> 10KB but < MIN_TRACK_DURATION_SEC) and corrupt WAVs are rejected.
+- SFX-named compressed files are excluded even when ffprobe is unavailable.
+- Compressed files probed by ffprobe respect MIN_TRACK_DURATION_SEC.
+- Empty/all-invalid audio directories return [] from get_all_available_audio() and None from select_audio_track().
+- select_audio_track() rotates through valid music tracks and ignores stale SFX keys in audio_history.json.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import wave
+from unittest.mock import patch
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import scripts.audio_manager as audio_manager
+
+
+def _write_wav(path, duration_sec, sample_rate=22050):
+    """Writes a valid mono 16-bit PCM WAV file of the requested duration."""
+    n_frames = int(round(duration_sec * sample_rate))
+    with wave.open(path, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(b"\x00\x00" * n_frames)
+
+
+class TestAudioManagerFiltering(unittest.TestCase):
+    def test_real_assets_audio_returns_only_music_tracks(self):
+        tracks = audio_manager.get_all_available_audio()
+        basenames = {os.path.basename(t) for t in tracks}
+
+        expected_music = {
+            "brazilian_phonk_drift.wav",
+            "modern_trap_pulse.wav",
+            "stadium_hype_anthem.wav",
+            "track_pulse_phonk.wav",
+        }
+        excluded_sfx = {
+            "whoosh_sound.wav",
+            "modern_whoosh.wav",
+            "modern_impact.wav",
+            "correct_chime.wav",
+            "tick_sound.wav",
+        }
+
+        self.assertEqual(basenames, expected_music)
+        self.assertTrue(basenames.isdisjoint(excluded_sfx))
+
+    def test_rejects_short_and_corrupt_wavs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            long_wav = os.path.join(tmpdir, "anthem_beat.wav")
+            short_wav = os.path.join(tmpdir, "short_clip.wav")
+            corrupt_wav = os.path.join(tmpdir, "corrupt_track.wav")
+
+            _write_wav(long_wav, duration_sec=6.0)
+            # 0.5s at 44100Hz 16-bit mono is ~44KB (> 10KB) but shorter than 5.0s
+            _write_wav(short_wav, duration_sec=0.5, sample_rate=44100)
+            with open(corrupt_wav, "wb") as f:
+                f.write(b"NOT_A_VALID_WAV" * 2000)
+
+            self.assertGreater(os.path.getsize(short_wav), audio_manager.MIN_TRACK_SIZE_BYTES)
+            self.assertGreater(os.path.getsize(corrupt_wav), audio_manager.MIN_TRACK_SIZE_BYTES)
+
+            with patch.object(audio_manager, "AUDIO_DIR", tmpdir):
+                tracks = audio_manager.get_all_available_audio()
+
+            self.assertEqual([os.path.basename(t) for t in tracks], ["anthem_beat.wav"])
+
+    def test_excludes_sfx_named_compressed_files_without_ffprobe(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name in ("whoosh_sound.mp3", "correct_chime.ogg", "modern_impact.m4a", "beat.mp3"):
+                with open(os.path.join(tmpdir, name), "wb") as f:
+                    f.write(b"\x00" * 20_000)
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", tmpdir),
+                patch.object(audio_manager.shutil, "which", return_value=None),
+            ):
+                tracks = audio_manager.get_all_available_audio()
+
+            self.assertEqual([os.path.basename(t) for t in tracks], ["beat.mp3"])
+
+    def test_ffprobe_rejects_short_compressed_files_and_keeps_long_ones(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            short_mp3 = os.path.join(tmpdir, "clip_short.mp3")
+            long_mp3 = os.path.join(tmpdir, "clip_long.mp3")
+            for p in (short_mp3, long_mp3):
+                with open(p, "wb") as f:
+                    f.write(b"\x00" * 20_000)
+
+            def fake_run(cmd, **kwargs):
+                target = cmd[-1]
+                dur = "1.25\n" if target == short_mp3 else "12.5\n"
+                return subprocess.CompletedProcess(cmd, returncode=0, stdout=dur, stderr="")
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", tmpdir),
+                patch.object(audio_manager.shutil, "which", return_value="/usr/bin/ffprobe"),
+                patch.object(audio_manager.subprocess, "run", side_effect=fake_run),
+            ):
+                tracks = audio_manager.get_all_available_audio()
+
+            self.assertEqual([os.path.basename(t) for t in tracks], ["clip_long.mp3"])
+
+    def test_returns_empty_and_none_when_all_files_invalid_or_short(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _write_wav(os.path.join(tmpdir, "short_clip.wav"), duration_sec=0.4, sample_rate=44100)
+            with open(os.path.join(tmpdir, "corrupt.wav"), "wb") as f:
+                f.write(b"\x00" * 20_000)
+            with open(os.path.join(tmpdir, "whoosh_sound.mp3"), "wb") as f:
+                f.write(b"\x00" * 20_000)
+
+            priv_dir = os.path.join(tmpdir, "private")
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", tmpdir),
+                patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                patch.object(
+                    audio_manager, "HISTORY_FILE", os.path.join(priv_dir, "audio_history.json")
+                ),
+            ):
+                self.assertEqual(audio_manager.get_all_available_audio(), [])
+                self.assertIsNone(audio_manager.select_audio_track(game_id="player_chain"))
+
+    def test_select_audio_track_rotates_music_and_ignores_stale_sfx_history(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(audio_dir, exist_ok=True)
+            os.makedirs(priv_dir, exist_ok=True)
+
+            _write_wav(os.path.join(audio_dir, "music_one.wav"), duration_sec=7.5)
+            _write_wav(os.path.join(audio_dir, "music_two.wav"), duration_sec=10.0)
+            _write_wav(
+                os.path.join(audio_dir, "whoosh_sound.wav"), duration_sec=0.22, sample_rate=44100
+            )
+            _write_wav(
+                os.path.join(audio_dir, "correct_chime.wav"), duration_sec=0.51, sample_rate=44100
+            )
+
+            history_file = os.path.join(priv_dir, "audio_history.json")
+            with open(history_file, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "whoosh_sound.wav": {"count": 0, "last_used": "2020-01-01T00:00:00Z"},
+                        "correct_chime.wav": {"count": 0, "last_used": "2020-01-01T00:00:00Z"},
+                        "music_one.wav": {"count": 3, "last_used": "2026-01-01T00:00:00Z"},
+                        "music_two.wav": {"count": 2, "last_used": "2026-01-01T00:00:00Z"},
+                    },
+                    f,
+                )
+
+            with (
+                patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                patch.object(audio_manager, "HISTORY_FILE", history_file),
+            ):
+                first = audio_manager.select_audio_track(game_id="player_chain")
+                second = audio_manager.select_audio_track(game_id="played_with")
+                third = audio_manager.select_audio_track(game_id="passport_fc")
+
+            # music_two had count=2 vs music_one count=3, so music_two must be chosen first
+            self.assertEqual(os.path.basename(first), "music_two.wav")
+            # Now both music_one and music_two have count=3; neither SFX is ever selected
+            self.assertIn(os.path.basename(second), {"music_one.wav", "music_two.wav"})
+            self.assertIn(os.path.basename(third), {"music_one.wav", "music_two.wav"})
+            # Over two consecutive selections from tied counts, both tracks rotate cleanly
+            self.assertEqual(
+                {os.path.basename(second), os.path.basename(third)},
+                {"music_one.wav", "music_two.wav"},
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

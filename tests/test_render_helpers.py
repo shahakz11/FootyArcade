@@ -376,6 +376,36 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-crf") + 1], "20")
         self.assertEqual(cmd[cmd.index("-b:a") + 1], "128k")
 
+    def test_render_ugc_short_passes_loop_audio_true(self):
+        ugc_path = os.path.join(BASE_DIR, "render_ugc_short.py")
+        with open(ugc_path, "r", encoding="utf-8") as f:
+            tree = ast.parse(f.read(), filename="render_ugc_short.py")
+
+        mux_calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "build_h264_mux_cmd"
+        ]
+        self.assertGreaterEqual(
+            len(mux_calls),
+            1,
+            "render_ugc_short.py must call build_h264_mux_cmd()",
+        )
+        for call in mux_calls:
+            loop_kw = next((kw for kw in call.keywords if kw.arg == "loop_audio"), None)
+            self.assertIsNotNone(
+                loop_kw,
+                "render_ugc_short.py must explicitly pass loop_audio to build_h264_mux_cmd()",
+            )
+            self.assertIsInstance(loop_kw.value, ast.Constant)
+            self.assertIs(
+                loop_kw.value.value,
+                True,
+                "render_ugc_short.py must pass loop_audio=True so UGC shorts are never truncated",
+            )
+
     def test_build_rawvideo_pipe_cmd_with_audio(self):
         cmd = rh.build_rawvideo_pipe_cmd(
             "flight.mp4",
