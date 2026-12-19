@@ -587,6 +587,28 @@ def call_ai_api(
     )
 
 
+def _normalize_ai_model_id(model_label):
+    """Normalizes a model label (e.g. 'gemini-2.5-flash (Search Grounded)') to its base model ID."""
+    if not model_label or not isinstance(model_label, str):
+        return ""
+    cleaned = re.sub(r"\s*\([^)]*\)\s*$", "", model_label.strip())
+    return cleaned.strip().lower()
+
+
+def _filter_distinct_consensus_models(primary_model_used, consensus_models=None):
+    """Returns consensus models excluding the normalized base model used by Model 1."""
+    primary_id = _normalize_ai_model_id(primary_model_used)
+    models = CONSENSUS_AI_MODELS if consensus_models is None else consensus_models
+    if not primary_id:
+        return list(models)
+    filtered = []
+    for entry in models:
+        model_name = entry.get("model", "") if isinstance(entry, dict) else str(entry)
+        if _normalize_ai_model_id(model_name) != primary_id:
+            filtered.append(entry)
+    return filtered
+
+
 def cross_examine_fact_with_ai(
     game_id,
     puzzle_num,
@@ -646,25 +668,58 @@ def cross_examine_fact_with_ai(
             "notes": res1.get("notes", "All records confirmed factual."),
         }
 
-    # Step 2: Discrepancy detected by Model 1! Trigger Model 2 for verification consensus
+    # Step 2: Discrepancy detected by Model 1! Trigger a distinct Model 2 for verification consensus
+    primary_model = res1.get("model_used")
+    primary_model_id = _normalize_ai_model_id(primary_model)
+    distinct_consensus_models = _filter_distinct_consensus_models(primary_model)
+    if not distinct_consensus_models:
+        return {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "confirmed_discrepancy": False,
+            "all_factual": False,
+            "primary_model": primary_model,
+            "secondary_model": "Unavailable",
+            "model1_discrepancies": res1.get("discrepancies", []),
+            "notes": (
+                f"Model 1 ({primary_model}) flagged issues: {res1.get('discrepancies')}, "
+                f"but no distinct Model 2 was available."
+            ),
+        }
+
     print(
-        f"  🤖 Model 1 ({res1.get('model_used')}) flagged an issue. Cross-checking with Model 2..."
+        f"  🤖 Model 1 ({primary_model}) flagged an issue. Cross-checking with distinct Model 2..."
     )
     res2 = call_ai_api(
-        CONSENSUS_AI_MODELS,
+        distinct_consensus_models,
         system_prompt,
         user_prompt,
         health_tracker=health_tracker,
         rate_limiter=rate_limiter,
         concurrency_semaphore=concurrency_semaphore,
     )
-    if res2.get("status") in ("skipped", "error"):
+    secondary_model = res2.get("model_used")
+    secondary_model_id = _normalize_ai_model_id(secondary_model)
+    if (
+        res2.get("status") in ("skipped", "error")
+        or not primary_model_id
+        or not secondary_model_id
+        or secondary_model_id == primary_model_id
+    ):
         return {
+            "status": "single_model_unconfirmed",
             "consensus": False,
+            "confirmed_discrepancy": False,
             "all_factual": False,
-            "primary_model": res1.get("model_used"),
-            "secondary_model": "Unavailable",
-            "notes": f"Model 1 flagged issues: {res1.get('discrepancies')}, but Model 2 was unreachable.",
+            "primary_model": primary_model,
+            "secondary_model": "Unavailable"
+            if res2.get("status") in ("skipped", "error")
+            else (secondary_model or "Unavailable"),
+            "model1_discrepancies": res1.get("discrepancies", []),
+            "notes": (
+                f"Model 1 ({primary_model}) flagged issues: {res1.get('discrepancies')}, "
+                f"but no distinct Model 2 succeeded (single-model unconfirmed)."
+            ),
         }
 
     model2_flagged = not res2.get("all_factual", True)
@@ -673,20 +728,21 @@ def cross_examine_fact_with_ai(
             "consensus": True,
             "all_factual": False,
             "confirmed_discrepancy": True,
-            "primary_model": res1.get("model_used"),
-            "secondary_model": res2.get("model_used"),
+            "primary_model": primary_model,
+            "secondary_model": secondary_model,
             "model1_discrepancies": res1.get("discrepancies", []),
             "model2_discrepancies": res2.get("discrepancies", []),
             "suggested_corrections": res1.get("suggested_corrections", [])
             or res2.get("suggested_corrections", []),
-            "notes": f"Both {res1.get('model_used')} and {res2.get('model_used')} agree on discrepancy!",
+            "notes": f"Both {primary_model} and {secondary_model} agree on discrepancy!",
         }
     else:
         return {
             "consensus": False,
             "all_factual": True,
-            "primary_model": res1.get("model_used"),
-            "secondary_model": res2.get("model_used"),
+            "confirmed_discrepancy": False,
+            "primary_model": primary_model,
+            "secondary_model": secondary_model,
             "notes": "Model 1 flagged an issue, but Model 2 rejected it as a false alarm. Maintained original puzzle.",
         }
 
@@ -762,13 +818,31 @@ def cross_examine_pool_with_ai(
             "notes": f"All qualifying players identified by {res1.get('model_used')} already exist in pool.",
         }
 
-    # Step 2: Double-check up to max_candidates missing players concurrently against Model 2
+    # Step 2: Double-check up to max_candidates missing players concurrently against a distinct Model 2
     candidate_cap = max(1, int(max_candidates or 8))
     candidates = potential_missing[:candidate_cap]
     overflow_count = max(0, len(potential_missing) - len(candidates))
+    primary_model = res1.get("model_used")
+    primary_model_id = _normalize_ai_model_id(primary_model)
+    distinct_consensus_models = _filter_distinct_consensus_models(primary_model)
+    if not distinct_consensus_models:
+        return {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "confirmed_discrepancy": False,
+            "missing_added": [],
+            "overflow_count": overflow_count,
+            "primary_model": primary_model,
+            "secondary_model": "Unavailable",
+            "notes": (
+                f"Model 1 ({primary_model}) found {len(potential_missing)} potential missing player(s), "
+                f"but no distinct Model 2 was available (0 players added)."
+            ),
+        }
+
     print(
-        f"  🤖 Step {step_num}: Model 1 found {len(potential_missing)} potential missing player(s) "
-        f"(verifying {len(candidates)}, overflow={overflow_count}): {candidates}. Cross-verifying with Model 2..."
+        f"  🤖 Step {step_num}: Model 1 ({primary_model}) found {len(potential_missing)} potential missing player(s) "
+        f"(verifying {len(candidates)}, overflow={overflow_count}): {candidates}. Cross-verifying with distinct Model 2..."
     )
 
     verify_sys = (
@@ -786,7 +860,7 @@ def cross_examine_pool_with_ai(
             f"If they never played a senior match for any of the clubs, answer false."
         )
         return call_ai_api(
-            CONSENSUS_AI_MODELS,
+            distinct_consensus_models,
             verify_sys,
             verify_prompt,
             health_tracker=health_tracker,
@@ -803,21 +877,61 @@ def cross_examine_pool_with_ai(
             candidate_results = [(c, fut.result()) for c, fut in futures]
 
     confirmed_additions = []
+    distinct_responses = 0
+    distinct_secondary_models = []
     for candidate, res2 in candidate_results:
+        is_failed = res2.get("status") in ("skipped", "error")
+        sec_model = res2.get("model_used")
+        sec_model_id = _normalize_ai_model_id(sec_model)
+        is_distinct = (
+            not is_failed
+            and bool(primary_model_id)
+            and bool(sec_model_id)
+            and sec_model_id != primary_model_id
+        )
+        if not is_distinct:
+            reason = (
+                res2.get("reason", "Distinct Model 2 unavailable")
+                if is_failed
+                else f"Model 2 ({sec_model}) matched Model 1 ({primary_model})"
+            )
+            print(f"    ⚠️  Unconfirmed (single model only): {candidate} ({reason})")
+            continue
+        distinct_responses += 1
+        if sec_model and sec_model not in distinct_secondary_models:
+            distinct_secondary_models.append(sec_model)
         if res2.get("verified") is True:
             confirmed_additions.append(candidate)
-            print(f"    ✓ Confirmed by Model 2 ({res2.get('model_used')}): {candidate}")
+            print(f"    ✓ Confirmed by distinct Model 2 ({sec_model}): {candidate}")
         else:
             print(
-                f"    ✗ Rejected by Model 2: {candidate} ({res2.get('reason', 'Verification failed')})"
+                f"    ✗ Rejected by Model 2 ({sec_model}): {candidate} ({res2.get('reason', 'Verification failed')})"
             )
+
+    if distinct_responses == 0:
+        return {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "confirmed_discrepancy": False,
+            "missing_added": [],
+            "overflow_count": overflow_count,
+            "primary_model": primary_model,
+            "secondary_model": "Unavailable",
+            "notes": (
+                f"Model 1 ({primary_model}) found {len(potential_missing)} potential missing player(s), "
+                f"but no distinct Model 2 succeeded (single-model unconfirmed; 0 players added)."
+            ),
+        }
 
     return {
         "status": "success",
+        "consensus": True,
+        "confirmed_discrepancy": False,
         "missing_added": confirmed_additions,
         "overflow_count": overflow_count,
-        "primary_model": res1.get("model_used"),
-        "notes": f"Added {len(confirmed_additions)} missing qualifying player(s) confirmed by 2 models.",
+        "primary_model": primary_model,
+        "secondary_model": distinct_secondary_models[0] if distinct_secondary_models else "",
+        "notes": f"Added {len(confirmed_additions)} missing qualifying player(s) confirmed by 2 distinct models.",
     }
 
 
@@ -4583,6 +4697,16 @@ def execute_tier2_tasks(
                 f"(raise --max-pool-candidates to inspect more)",
             )
 
+    def _log_single_model_warning(gid, p_num, scope_label, res):
+        if res.get("status") == "single_model_unconfirmed":
+            verifier.log_issue(
+                gid,
+                p_num,
+                "WARNING",
+                f"Single-model AI check unconfirmed for {scope_label} "
+                f"(primary={res.get('primary_model')}): {res.get('notes', 'Distinct Model 2 unavailable')}",
+            )
+
     for task, res in zip(tasks, results_by_order):
         kind = task["kind"]
         gid = task["game_id"]
@@ -4595,6 +4719,7 @@ def execute_tier2_tasks(
             s_num = task["step_num"]
             verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
+            _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num)
@@ -4615,6 +4740,7 @@ def execute_tier2_tasks(
             pfc_nat = task["nationality"]
             verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
+            _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num, nationality=pfc_nat)
@@ -4634,6 +4760,7 @@ def execute_tier2_tasks(
             t_num = task["table_num"]
             verifier.ai_checks.append({"game": gid, "table": t_num, "result": res})
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
+            _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
             if res.get("missing_added"):
                 for add_p in res["missing_added"]:
                     verifier.ensure_player_exists(add_p, gid, p_num)
@@ -4654,6 +4781,7 @@ def execute_tier2_tasks(
                 {"game": gid, "game_id": gid, "puzzle_num": p_num, "result": res}
             )
             _log_overflow_warning(gid, p_num, "This & That pool", res)
+            _log_single_model_warning(gid, p_num, "This & That pool", res)
             if res.get("missing_added"):
                 if player_catalog_lookup is None:
                     player_catalog_lookup = _build_player_catalog_lookup(verifier.all_players)
@@ -4704,6 +4832,13 @@ def execute_tier2_tasks(
                     p_num,
                     "ERROR",
                     f"AI Consensus Discrepancy confirmed by {res.get('primary_model')} & {res.get('secondary_model')}: {res.get('notes')}",
+                )
+            elif res.get("status") == "single_model_unconfirmed":
+                verifier.log_issue(
+                    gid,
+                    p_num,
+                    "WARNING",
+                    f"Single-model AI check unconfirmed (primary={res.get('primary_model')}): {res.get('notes')}",
                 )
             else:
                 status_note = res.get("notes", "Confirmed factual")

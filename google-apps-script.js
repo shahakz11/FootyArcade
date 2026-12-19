@@ -1045,6 +1045,10 @@ var VAR_MAX_THEME_LENGTH = 200;
 var VAR_MAX_CONTEXT_LENGTH = 500;
 var VAR_MAX_WATERFALL_ATTEMPTS = 2;
 var VAR_DEADLINE_MS = 22000;
+var VAR_RETRY_BASE_DELAY_MS = 500;
+var VAR_RETRY_MAX_DELAY_MS = 4000;
+var VAR_RETRY_JITTER_MS = 250;
+var VAR_MIN_REMAINING_FOR_NEXT_ATTEMPT_MS = 3000;
 var VAR_LOG_MAX_RAW_RESPONSE_CHARS = 8000;
 var VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS = 4000;
 var VAR_RATE_LIMIT_WINDOW_SEC = 60;
@@ -1780,14 +1784,90 @@ function buildVarPrompt(gameId, theme, guess, context) {
 }
 
 /**
- * Evaluates a single Gemini HTTPResponse object and extracts a parsed VAR verdict if valid.
+ * Extracts and parses the HTTP Retry-After header (delta-seconds or HTTP-date) in seconds.
+ * Returns null if absent or unparseable.
+ */
+function parseRetryAfterSeconds_(res) {
+  if (!res) return null;
+  var headers = null;
+  try {
+    if (typeof res.getHeaders === 'function') {
+      headers = res.getHeaders();
+    } else if (typeof res.getAllHeaders === 'function') {
+      headers = res.getAllHeaders();
+    }
+  } catch (e) {
+    return null;
+  }
+  if (!headers || typeof headers !== 'object') return null;
+
+  var rawVal = null;
+  var keys = Object.keys(headers);
+  for (var i = 0; i < keys.length; i++) {
+    if (String(keys[i]).toLowerCase() === 'retry-after') {
+      rawVal = headers[keys[i]];
+      break;
+    }
+  }
+  if (Array.isArray(rawVal)) {
+    rawVal = rawVal.length > 0 ? rawVal[0] : null;
+  }
+  if (rawVal === null || rawVal === undefined) return null;
+
+  var strVal = String(rawVal).trim();
+  if (!strVal) return null;
+
+  if (/^\d+(?:\.\d+)?$/.test(strVal)) {
+    var sec = parseFloat(strVal);
+    return isFinite(sec) && sec >= 0 ? sec : null;
+  }
+
+  var parsedDateMs = Date.parse(strVal);
+  if (!isNaN(parsedDateMs)) {
+    var deltaSec = (parsedDateMs - Date.now()) / 1000;
+    return deltaSec > 0 ? deltaSec : 0;
+  }
+  return null;
+}
+
+/**
+ * Computes a bounded jittered backoff delay in milliseconds for HTTP 429/503 responses.
+ */
+function computeVarRetryDelayMs_(retryAfterSec) {
+  var baseMs = VAR_RETRY_BASE_DELAY_MS;
+  if (typeof retryAfterSec === 'number' && isFinite(retryAfterSec) && retryAfterSec >= 0) {
+    baseMs = Math.min(Math.round(retryAfterSec * 1000), VAR_RETRY_MAX_DELAY_MS);
+  }
+  var jitterMs = Math.floor(Math.random() * (VAR_RETRY_JITTER_MS + 1));
+  return Math.min(baseMs + jitterMs, VAR_RETRY_MAX_DELAY_MS);
+}
+
+/**
+ * Evaluates a single Gemini HTTPResponse object and extracts a parsed VAR verdict if valid,
+ * along with the HTTP status code and parsed Retry-After seconds.
  */
 function evaluateGeminiVarResponse_(step, res) {
   var code = res.getResponseCode();
   var text = res.getContentText();
+  var retryAfterSec = parseRetryAfterSeconds_(res);
   if (code === 200) {
-    var resJson = JSON.parse(text);
-    var candidate = resJson.candidates && resJson.candidates[0];
+    var resJson;
+    try {
+      resJson = JSON.parse(text);
+    } catch (parseErr) {
+      return {
+        ok: false,
+        statusCode: code,
+        retryAfterSec: retryAfterSec,
+        rawResponse: text,
+        error:
+          'Gemini ' +
+          step.model +
+          ' (search=true) 200 invalid JSON envelope: ' +
+          parseErr.toString(),
+      };
+    }
+    var candidate = resJson && resJson.candidates && resJson.candidates[0];
     var partText = '';
     if (candidate && candidate.content && candidate.content.parts) {
       for (var p = 0; p < candidate.content.parts.length; p++) {
@@ -1800,6 +1880,8 @@ function evaluateGeminiVarResponse_(step, res) {
     if (parsed && typeof parsed.accepted === 'boolean') {
       return {
         ok: true,
+        statusCode: code,
+        retryAfterSec: retryAfterSec,
         parsed: parsed,
         modelUsed: step.model + ' (Search Grounded)',
         rawResponse: text,
@@ -1808,6 +1890,8 @@ function evaluateGeminiVarResponse_(step, res) {
     }
     return {
       ok: false,
+      statusCode: code,
+      retryAfterSec: retryAfterSec,
       rawResponse: text,
       error:
         'Gemini ' + step.model + ' (search=true) 200 invalid JSON: ' + partText.substring(0, 150),
@@ -1815,18 +1899,35 @@ function evaluateGeminiVarResponse_(step, res) {
   }
   return {
     ok: false,
+    statusCode: code,
+    retryAfterSec: retryAfterSec,
     rawResponse: text,
     error: 'Gemini ' + step.model + ' (search=true) HTTP ' + code + ': ' + text.substring(0, 150),
   };
 }
 
 /**
- * Executes a bounded tier of search-grounded Gemini models in parallel using UrlFetchApp.fetchAll
- * and selects the highest-priority valid JSON verdict.
+ * Executes a sequential waterfall of distinct search-grounded Gemini models using UrlFetchApp.fetch.
+ * Applies a bounded jittered Utilities.sleep backoff on HTTP 429/503 when budget under VAR_DEADLINE_MS allows,
+ * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
-function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
-  var batchRequests = [];
+function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs) {
+  var startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
+  var batchErrors = [];
+  var lastRawResponse = '';
+
   for (var i = 0; i < tierSteps.length; i++) {
+    if (i > 0 && Date.now() - startMs >= VAR_DEADLINE_MS) {
+      batchErrors.push(
+        'VAR evaluation reached ' +
+          Math.round(VAR_DEADLINE_MS / 1000) +
+          's deadline limit before attempt ' +
+          (i + 1) +
+          '.'
+      );
+      break;
+    }
+
     var step = tierSteps[i];
     var geminiUrl =
       'https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent';
@@ -1848,100 +1949,57 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
       },
       tools: [{ googleSearch: {} }],
     };
-    batchRequests.push({
-      url: geminiUrl,
-      method: 'post',
-      contentType: 'application/json',
-      headers: {
-        'x-goog-api-key': geminiApiKey,
-      },
-      payload: JSON.stringify(geminiBody),
-      muteHttpExceptions: true,
-    });
-  }
 
-  var batchErrors = [];
-  var lastRawResponse = '';
-
-  if (
-    typeof UrlFetchApp !== 'undefined' &&
-    UrlFetchApp &&
-    typeof UrlFetchApp.fetchAll === 'function'
-  ) {
-    var responses;
+    var evaluated = null;
     try {
-      responses = UrlFetchApp.fetchAll(batchRequests);
-    } catch (batchErr) {
-      return {
-        success: false,
-        rawResponse: '',
-        errorDetails: 'Gemini batch Exception: ' + batchErr.toString(),
-      };
-    }
-
-    for (var r = 0; r < responses.length; r++) {
-      var stepMeta = tierSteps[r];
-      try {
-        var evaluated = evaluateGeminiVarResponse_(stepMeta, responses[r]);
-        if (evaluated.rawResponse) {
-          lastRawResponse = evaluated.rawResponse;
-        }
-        if (evaluated.ok) {
-          return {
-            success: true,
-            parsed: evaluated.parsed,
-            modelUsed: evaluated.modelUsed,
-            rawResponse: evaluated.rawResponse,
-            errorDetails: batchErrors.join(' | '),
-          };
-        }
-        if (evaluated.error) {
-          batchErrors.push(evaluated.error);
-        }
-      } catch (evalErr) {
-        batchErrors.push(
-          stepMeta.provider + '/' + stepMeta.model + ' Exception: ' + evalErr.toString()
-        );
-      }
-    }
-
-    return {
-      success: false,
-      rawResponse: lastRawResponse,
-      errorDetails: batchErrors.join(' | '),
-    };
-  }
-
-  // Compatibility fallback for local unit-test mocks that only stub UrlFetchApp.fetch
-  for (var f = 0; f < batchRequests.length; f++) {
-    var req = batchRequests[f];
-    var fStep = tierSteps[f];
-    try {
-      var res = UrlFetchApp.fetch(req.url, {
-        method: req.method,
-        contentType: req.contentType,
-        headers: req.headers,
-        payload: req.payload,
-        muteHttpExceptions: req.muteHttpExceptions,
+      var res = UrlFetchApp.fetch(geminiUrl, {
+        method: 'post',
+        contentType: 'application/json',
+        headers: {
+          'x-goog-api-key': geminiApiKey,
+        },
+        payload: JSON.stringify(geminiBody),
+        muteHttpExceptions: true,
       });
-      var fEval = evaluateGeminiVarResponse_(fStep, res);
-      if (fEval.rawResponse) {
-        lastRawResponse = fEval.rawResponse;
+      evaluated = evaluateGeminiVarResponse_(step, res);
+      if (evaluated.rawResponse) {
+        lastRawResponse = evaluated.rawResponse;
       }
-      if (fEval.ok) {
+      if (evaluated.ok) {
         return {
           success: true,
-          parsed: fEval.parsed,
-          modelUsed: fEval.modelUsed,
-          rawResponse: fEval.rawResponse,
+          parsed: evaluated.parsed,
+          modelUsed: evaluated.modelUsed,
+          rawResponse: evaluated.rawResponse,
           errorDetails: batchErrors.join(' | '),
+          attemptIndex: i + 1,
         };
       }
-      if (fEval.error) {
-        batchErrors.push(fEval.error);
+      if (evaluated.error) {
+        batchErrors.push(evaluated.error);
       }
     } catch (fetchErr) {
-      batchErrors.push(fStep.provider + '/' + fStep.model + ' Exception: ' + fetchErr.toString());
+      batchErrors.push(step.provider + '/' + step.model + ' Exception: ' + fetchErr.toString());
+    }
+
+    // Bounded jittered backoff before fallback on HTTP 429 or HTTP 503 if deadline budget permits
+    var hasNextStep = i < tierSteps.length - 1;
+    if (
+      hasNextStep &&
+      evaluated &&
+      (evaluated.statusCode === 429 || evaluated.statusCode === 503)
+    ) {
+      var delayMs = computeVarRetryDelayMs_(evaluated.retryAfterSec);
+      var remainingMs = VAR_DEADLINE_MS - (Date.now() - startMs);
+      if (
+        delayMs > 0 &&
+        remainingMs > delayMs + VAR_MIN_REMAINING_FOR_NEXT_ATTEMPT_MS &&
+        typeof Utilities !== 'undefined' &&
+        Utilities &&
+        typeof Utilities.sleep === 'function'
+      ) {
+        Utilities.sleep(delayMs);
+      }
     }
   }
 
@@ -1949,11 +2007,12 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
     success: false,
     rawResponse: lastRawResponse,
     errorDetails: batchErrors.join(' | '),
+    attemptIndex: 0,
   };
 }
 
 /**
- * Handles real-time VAR checks using tiered parallel search-grounded Gemini models.
+ * Handles real-time VAR checks using a sequential waterfall of distinct search-grounded Gemini models.
  */
 function handleVarCheck(payload) {
   var requestStartMs = Date.now();
@@ -2084,90 +2143,86 @@ function handleVarCheck(payload) {
     try {
       prompt = buildVarPrompt(gameId, theme, guess, context);
 
-      // Two bounded parallel search-grounded Gemini tiers (ungrounded models disallowed)
-      var modelTiers = [
-        [
-          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
-          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
-        ],
-        [
-          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
-          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
-        ],
+      // Sequential search-grounded Gemini waterfall across distinct models (ungrounded models disallowed)
+      var waterfallSteps = [
+        { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
+        { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
       ];
+      var extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
+      if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
+        var extraLower = extraFallbackModel.toLowerCase();
+        var isDuplicateFallback = false;
+        for (var wfIdx = 0; wfIdx < waterfallSteps.length; wfIdx++) {
+          if (waterfallSteps[wfIdx].model.toLowerCase() === extraLower) {
+            isDuplicateFallback = true;
+            break;
+          }
+        }
+        if (!isDuplicateFallback) {
+          waterfallSteps.push({
+            provider: 'gemini',
+            model: extraFallbackModel,
+            useSearch: true,
+          });
+        }
+      }
 
       var success = false;
-      var maxTiers = Math.min(modelTiers.length, VAR_MAX_WATERFALL_ATTEMPTS);
+      var tierOutcome = runVarModelTierBatch_(waterfallSteps, prompt, geminiApiKey, llmStartMs);
+      if (tierOutcome.rawResponse) {
+        rawResponse = tierOutcome.rawResponse;
+      }
+      if (tierOutcome.errorDetails) {
+        errorDetails = (errorDetails ? errorDetails + ' | ' : '') + tierOutcome.errorDetails;
+      }
 
-      for (var t = 0; t < maxTiers; t++) {
-        if (t > 0 && Date.now() - llmStartMs >= VAR_DEADLINE_MS) {
-          var deadlineErr =
-            'VAR evaluation reached ' +
-            Math.round(VAR_DEADLINE_MS / 1000) +
-            's deadline limit before Tier ' +
-            (t + 1) +
-            '.';
-          errorDetails = (errorDetails ? errorDetails + ' | ' : '') + deadlineErr;
-          break;
-        }
-
-        var tierOutcome = runVarModelTierBatch_(modelTiers[t], prompt, geminiApiKey);
-        if (tierOutcome.rawResponse) {
-          rawResponse = tierOutcome.rawResponse;
-        }
-        if (tierOutcome.errorDetails) {
-          errorDetails = (errorDetails ? errorDetails + ' | ' : '') + tierOutcome.errorDetails;
-        }
-
-        if (tierOutcome.success && tierOutcome.parsed) {
-          var parsed = tierOutcome.parsed;
-          tierUsed = t + 1;
-          modelUsed = tierOutcome.modelUsed;
-          varResult.accepted = parsed.accepted === true;
-          rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
-          varResult.reason = sanitizeVarText(
-            parsed.reason ||
-              (varResult.accepted
-                ? 'Appeal accepted after VAR review!'
-                : 'The VAR challenge was rejected and the on-pitch ruling stands.'),
-            400
-          );
-          varResult.stat = sanitizeVarText(parsed.stat || '', 120);
-          varResult.fee_amount = parseNumericFee(parsed.fee_amount, '');
-          varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
-          varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
-          varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
-          varResult.goals = parseInt(parsed.goals, 10) || 0;
-          varResult.club = sanitizeVarText(parsed.club || '', 120);
-          varResult.appearances = sanitizeVarText(
-            parsed.appearances ? parsed.appearances.toString() : '',
-            32
-          );
-          varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
-          varResult.table_number =
-            parseInt(
-              parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0,
-              10
-            ) || 0;
-          varResult.table_numbers = Array.isArray(parsed.table_numbers)
-            ? parsed.table_numbers
-                .map(function (n) {
-                  return parseInt(n, 10) || 0;
-                })
-                .filter(function (n) {
-                  return n > 0;
-                })
-            : varResult.table_number
-              ? [varResult.table_number]
-              : [];
-          varResult.step_number = parseInt(parsed.step_number, 10) || 0;
-          varResult.player_id =
-            parsed.player_id !== undefined && parsed.player_id !== null
-              ? sanitizeVarText(String(parsed.player_id), 64)
-              : '';
-          success = true;
-          break;
-        }
+      if (tierOutcome.success && tierOutcome.parsed) {
+        var parsed = tierOutcome.parsed;
+        tierUsed = tierOutcome.attemptIndex || 1;
+        modelUsed = tierOutcome.modelUsed;
+        varResult.accepted = parsed.accepted === true;
+        rawParsedReason = sanitizeVarText(parsed.reason || '', 400);
+        varResult.reason = sanitizeVarText(
+          parsed.reason ||
+            (varResult.accepted
+              ? 'Appeal accepted after VAR review!'
+              : 'The VAR challenge was rejected and the on-pitch ruling stands.'),
+          400
+        );
+        varResult.stat = sanitizeVarText(parsed.stat || '', 120);
+        varResult.fee_amount = parseNumericFee(parsed.fee_amount, '');
+        varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
+        varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
+        varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
+        varResult.goals = parseInt(parsed.goals, 10) || 0;
+        varResult.club = sanitizeVarText(parsed.club || '', 120);
+        varResult.appearances = sanitizeVarText(
+          parsed.appearances ? parsed.appearances.toString() : '',
+          32
+        );
+        varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
+        varResult.table_number =
+          parseInt(
+            parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0,
+            10
+          ) || 0;
+        varResult.table_numbers = Array.isArray(parsed.table_numbers)
+          ? parsed.table_numbers
+              .map(function (n) {
+                return parseInt(n, 10) || 0;
+              })
+              .filter(function (n) {
+                return n > 0;
+              })
+          : varResult.table_number
+            ? [varResult.table_number]
+            : [];
+        varResult.step_number = parseInt(parsed.step_number, 10) || 0;
+        varResult.player_id =
+          parsed.player_id !== undefined && parsed.player_id !== null
+            ? sanitizeVarText(String(parsed.player_id), 64)
+            : '';
+        success = true;
       }
 
       if (!success) {

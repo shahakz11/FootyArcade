@@ -2814,6 +2814,168 @@ class TestPuzzleVerifier(unittest.TestCase):
         ]
         self.assertEqual(len(overflow_warnings), 1)
 
+    def test_cross_examine_fact_with_ai_excludes_model1_on_429_and_404(self):
+        """When gemini-2.5-flash fails with 429 or 404, Step 2 excludes gemini-2.5-flash-lite and returns single_model_unconfirmed."""
+        import urllib.error
+        from scripts.verify_daily_puzzles import (
+            ModelHealthTracker,
+            cross_examine_fact_with_ai,
+        )
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self.status = 200
+                self._data = json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]}
+                ).encode("utf-8")
+
+            def read(self):
+                return self._data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        for fail_code in (429, 404):
+            with self.subTest(fail_code=fail_code):
+                requested_urls = []
+                tracker = ModelHealthTracker()
+
+                def _fake_urlopen(req, timeout=25):
+                    url = req.full_url
+                    requested_urls.append(url)
+                    if "gemini-2.5-flash:" in url:
+                        raise urllib.error.HTTPError(url, fail_code, f"HTTP {fail_code}", {}, None)
+                    return _FakeResp(
+                        {
+                            "all_factual": False,
+                            "confidence": 0.9,
+                            "discrepancies": ["Test discrepancy"],
+                            "suggested_corrections": [],
+                            "notes": "Flagged by flash-lite",
+                        }
+                    )
+
+                with (
+                    patch(
+                        "scripts.verify_daily_puzzles.get_gemini_api_key",
+                        return_value="test-key",
+                    ),
+                    patch(
+                        "scripts.llm_verify_utils.urllib.request.urlopen",
+                        side_effect=_fake_urlopen,
+                    ),
+                    patch("scripts.verify_daily_puzzles.time.sleep", return_value=None),
+                ):
+                    res = cross_examine_fact_with_ai(
+                        "top_transfers",
+                        1,
+                        "Real Madrid transfers",
+                        "Summary",
+                        health_tracker=tracker,
+                    )
+
+                self.assertEqual(res.get("status"), "single_model_unconfirmed")
+                self.assertIs(res.get("consensus"), False)
+                self.assertIs(res.get("confirmed_discrepancy"), False)
+                self.assertIn("gemini-2.5-flash-lite", res.get("primary_model", ""))
+                # Step 2 must NEVER query gemini-2.5-flash-lite a second time
+                lite_calls = [u for u in requested_urls if "gemini-2.5-flash-lite:" in u]
+                self.assertEqual(len(lite_calls), 1)
+
+    def test_cross_examine_pool_with_ai_single_model_unconfirmed_adds_zero_players(self):
+        """When only 1 model is healthy, cross_examine_pool_with_ai adds 0 players and reports single_model_unconfirmed."""
+        import urllib.error
+        from scripts.verify_daily_puzzles import ModelHealthTracker
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self.status = 200
+                self._data = json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}]}
+                ).encode("utf-8")
+
+            def read(self):
+                return self._data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        requested_urls = []
+        tracker = ModelHealthTracker()
+
+        def _fake_urlopen(req, timeout=25):
+            url = req.full_url
+            requested_urls.append(url)
+            if "gemini-2.5-flash:" in url:
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            return _FakeResp(
+                {
+                    "qualifying_players": ["Candidate Alpha", "Candidate Beta"],
+                    "confidence": 0.9,
+                    "notes": "Found by flash-lite",
+                }
+            )
+
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.get_gemini_api_key",
+                return_value="test-key",
+            ),
+            patch(
+                "scripts.llm_verify_utils.urllib.request.urlopen",
+                side_effect=_fake_urlopen,
+            ),
+            patch("scripts.verify_daily_puzzles.time.sleep", return_value=None),
+        ):
+            res = cross_examine_pool_with_ai(
+                "player_chain",
+                1,
+                2,
+                "Played for Arsenal & Chelsea",
+                ["Existing Player"],
+                health_tracker=tracker,
+                consensus_max_workers=1,
+            )
+
+        self.assertEqual(res.get("status"), "single_model_unconfirmed")
+        self.assertIs(res.get("consensus"), False)
+        self.assertIs(res.get("confirmed_discrepancy"), False)
+        self.assertEqual(res.get("missing_added"), [])
+        lite_calls = [u for u in requested_urls if "gemini-2.5-flash-lite:" in u]
+        self.assertEqual(len(lite_calls), 1)
+
+    def test_execute_tier2_tasks_logs_single_model_unconfirmed_as_warning(self):
+        """execute_tier2_tasks logs single_model_unconfirmed as WARNING rather than ERROR."""
+        v = PuzzleVerifier()
+        game_meta = {
+            "top_transfers": (10, "Real Madrid transfers", "Summary", {"type": "standard"}),
+        }
+        fake_res = {
+            "status": "single_model_unconfirmed",
+            "consensus": False,
+            "confirmed_discrepancy": False,
+            "all_factual": False,
+            "primary_model": "gemini-2.5-flash-lite (Search Grounded)",
+            "secondary_model": "Unavailable",
+            "notes": "Model 1 flagged an issue, but distinct Model 2 was unavailable.",
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.cross_examine_fact_with_ai", return_value=fake_res
+        ):
+            execute_tier2_tasks(v, game_meta, max_workers=1, dry_run=True, fix_mode=False)
+
+        errors = [i for i in v.issues if i["severity"] == "ERROR"]
+        warnings = [i for i in v.issues if i["severity"] == "WARNING"]
+        self.assertEqual(len(errors), 0)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("Single-model AI check unconfirmed", warnings[0]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

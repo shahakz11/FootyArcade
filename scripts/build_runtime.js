@@ -187,19 +187,33 @@ function compactI18nSource(rawSource) {
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)]));
+  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)])).sort();
   const canPack = keys.every(
     (k) =>
       !k.includes('\t') &&
+      !k.startsWith('_') &&
       (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
       (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
   );
   let replacement;
   if (canPack) {
-    const parts = [];
-    for (const k of keys) {
-      parts.push(k, T.en[k] === undefined ? '' : T.en[k], T.es[k] === undefined ? '' : T.es[k]);
-    }
+    let prevPrefix = '';
+    const packedKeys = keys.map((k) => {
+      const idx = k.indexOf('_');
+      if (idx > 0) {
+        const prefix = k.slice(0, idx);
+        if (prefix === prevPrefix) return `_${k.slice(idx + 1)}`;
+        prevPrefix = prefix;
+      } else {
+        prevPrefix = '';
+      }
+      return k;
+    });
+    const parts = [
+      ...packedKeys,
+      ...keys.map((k) => (T.en[k] === undefined ? '' : T.en[k])),
+      ...keys.map((k) => (T.es[k] === undefined ? '' : T.es[k])),
+    ];
     const packed = parts
       .join('\t')
       .replace(/\\/g, '\\\\')
@@ -208,10 +222,17 @@ function compactI18nSource(rawSource) {
     replacement =
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
-      `  for (let i = 0; i < _p.length; i += 3) {\n` +
-      `    const k = _p[i];\n` +
-      `    if (_p[i + 1]) TRANSLATIONS.en[k] = _p[i + 1];\n` +
-      `    if (_p[i + 2]) TRANSLATIONS.es[k] = _p[i + 2];\n` +
+      `  const _n = _p.length / 3;\n` +
+      `  let _pre = '';\n` +
+      `  for (let i = 0; i < _n; i++) {\n` +
+      `    let k = _p[i];\n` +
+      `    if (k[0] === '_') k = _pre + k;\n` +
+      `    else {\n` +
+      `      const u = k.indexOf('_');\n` +
+      `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
+      `    }\n` +
+      `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
+      `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;
   } else {
     const paired = {};
