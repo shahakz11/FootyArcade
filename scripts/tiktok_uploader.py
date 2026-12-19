@@ -442,6 +442,8 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
     url = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
 
     req_data = json.dumps({"publish_id": publish_id}).encode("utf-8")
+    status = "UNKNOWN"
+    res_data = {}
 
     for attempt in range(1, max_attempts + 1):
         req = urllib.request.Request(
@@ -470,13 +472,13 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
         res_data = data.get("data", {})
         status = res_data.get("status", "")
 
-        if status in ("SUCCESS", "SEND_TO_USER_INBOX"):
+        if status in ("PUBLISH_COMPLETE", "SUCCESS", "SEND_TO_USER_INBOX"):
             if status == "SEND_TO_USER_INBOX":
                 log_message(
                     f"🎉 TikTok upload delivered to Creator Inbox! Publish ID: {publish_id}"
                 )
             else:
-                log_message(f"🎉 TikTok publish SUCCESS! Publish ID: {publish_id}")
+                log_message(f"🎉 TikTok publish SUCCESS ({status})! Publish ID: {publish_id}")
             return res_data
         elif status == "FAILED":
             fail_reason = res_data.get("fail_reason", "Unknown failure reason")
