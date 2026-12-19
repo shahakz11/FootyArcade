@@ -40,8 +40,14 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    </noscript>
     <link rel="stylesheet" href="../../games/tailwind.min.css?v=18"/>
     <link rel="stylesheet" href="../../games/footy-ui.min.css?v=18"/>
     <style>
@@ -295,6 +301,18 @@
                         </div>
                     </details>
                 </div>
+            </section>
+            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+                <div class="space-y-1.5">
+                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                        Guía de Estrategia de Destino de Fichaje
+                    </h2>
+                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Domina el recorrido en orden cronológico inverso, la lectura de años e importes en euros (€) y los clubes puente para completar la trayectoria.</p>
+                </div>
+                <a href="/es/guias/estrategia-destino-de-fichaje/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+                    <span>Leer Guía Completa de Destino de Fichaje</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </a>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
             
