@@ -543,6 +543,7 @@ def _load_transfer_destination_packs(
     # Pre-build cleaned puzzles once across all days, deduplicated by player_id / player_name
     all_puzzles: list[tuple[dict, set[str]]] = []
     seen_players: set[str] = set()
+    normalized_alias_map = fetch_daily.build_normalized_club_alias_map(alias_map)
     for day in sorted(by_day.keys()):
         day_rows = by_day[day]
         first = day_rows[0]
@@ -555,7 +556,9 @@ def _load_transfer_destination_packs(
             continue
         seen_players.add(dedupe_key)
 
-        cleaned = fetch_daily.clean_career_transfers(day_rows, alias_map)
+        cleaned = fetch_daily.clean_career_transfers(
+            day_rows, alias_map, normalized_alias_map=normalized_alias_map
+        )
         transfers = []
         clubs_touched: set[str] = set()
         for tr in cleaned:
