@@ -316,7 +316,19 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "firebase.json CSP must not allow unused https://cdn.tailwindcss.com",
         )
         self.assertEqual(
+            header_map.get("**", {}).get("Strict-Transport-Security"),
+            "max-age=31536000; includeSubDomains",
+        )
+        self.assertEqual(
             header_map.get("/games/catalog/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/puzzles/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/**", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(

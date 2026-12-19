@@ -8205,41 +8205,24 @@
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
 
   function utf8ToBytes(str) {
-    const encoded = encodeURIComponent(str);
     const bytes = [];
-    for (let i = 0; i < encoded.length; i++) {
-      if (encoded[i] === '%') {
-        bytes.push(parseInt(encoded.slice(i + 1, i + 3), 16));
-        i += 2;
-      } else {
-        bytes.push(encoded.charCodeAt(i));
-      }
-    }
+    encodeURIComponent(str).replace(/%([0-9A-F]{2})|./g, (m, h) =>
+      bytes.push(h ? parseInt(h, 16) : m.charCodeAt(0))
+    );
     return bytes;
   }
 
-  function bytesToUtf8(bytes) {
-    let out = '';
-    for (let i = 0; i < bytes.length; i++) {
-      out += '%' + bytes[i].toString(16).padStart(2, '0');
-    }
-    return decodeURIComponent(out);
-  }
+  const bytesToUtf8 = (bytes) =>
+    decodeURIComponent(bytes.map((b) => '%' + b.toString(16).padStart(2, '0')).join(''));
 
   function toBase64Url(str) {
     const bytes = utf8ToBytes(str);
     let out = '';
     for (let i = 0; i < bytes.length; i += 3) {
-      const b0 = bytes[i];
-      const has1 = i + 1 < bytes.length;
-      const has2 = i + 2 < bytes.length;
-      const b1 = has1 ? bytes[i + 1] : 0;
-      const b2 = has2 ? bytes[i + 2] : 0;
-      const triple = (b0 << 16) | (b1 << 8) | b2;
-      out += B64URL_CHARS[(triple >> 18) & 63];
-      out += B64URL_CHARS[(triple >> 12) & 63];
-      if (has1) out += B64URL_CHARS[(triple >> 6) & 63];
-      if (has2) out += B64URL_CHARS[triple & 63];
+      const t = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      out += B64URL_CHARS[(t >> 18) & 63] + B64URL_CHARS[(t >> 12) & 63];
+      if (i + 1 < bytes.length) out += B64URL_CHARS[(t >> 6) & 63];
+      if (i + 2 < bytes.length) out += B64URL_CHARS[t & 63];
     }
     return out;
   }
@@ -8249,14 +8232,10 @@
     if (!/^[A-Za-z0-9_-]+$/.test(b64) || b64.length % 4 === 1) return null;
     const bytes = [];
     for (let i = 0; i < b64.length; i += 4) {
-      const c0 = B64URL_CHARS.indexOf(b64[i]);
-      const c1 = B64URL_CHARS.indexOf(b64[i + 1]);
-      const c2 = i + 2 < b64.length ? B64URL_CHARS.indexOf(b64[i + 2]) : -1;
-      const c3 = i + 3 < b64.length ? B64URL_CHARS.indexOf(b64[i + 3]) : -1;
-      if (c0 < 0 || c1 < 0) return null;
-      bytes.push((c0 << 2) | (c1 >> 4));
-      if (c2 >= 0) bytes.push(((c1 & 15) << 4) | (c2 >> 2));
-      if (c3 >= 0) bytes.push(((c2 & 3) << 6) | c3);
+      const c = [0, 1, 2, 3].map((k) => (b64[i + k] ? B64URL_CHARS.indexOf(b64[i + k]) : -1));
+      bytes.push((c[0] << 2) | (c[1] >> 4));
+      if (c[2] >= 0) bytes.push(((c[1] & 15) << 4) | (c[2] >> 2));
+      if (c[3] >= 0) bytes.push(((c[2] & 3) << 6) | c[3]);
     }
     try {
       return bytesToUtf8(bytes);
@@ -8266,57 +8245,54 @@
   }
 
   function sanitizeChallengeName(raw) {
-    if (raw === null || raw === undefined) return '';
-    let str = String(raw);
-    str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
-    str = str.replace(/<[^>]*>/g, '');
-    // eslint-disable-next-line no-control-regex
-    str = str.replace(/[<>"'`\u0000-\u001F\u007F]/g, '');
-    str = str.replace(/\s+/g, ' ').trim();
-    if (str.length > MAX_CHALLENGE_NAME_LEN) {
-      str = str.slice(0, MAX_CHALLENGE_NAME_LEN).trim();
-    }
-    return str;
+    if (raw == null) return '';
+    return (
+      String(raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, MAX_CHALLENGE_NAME_LEN)
+        .trim()
+    );
   }
 
   function getChallengeName() {
     try {
-      if (typeof localStorage !== 'undefined') {
-        return sanitizeChallengeName(localStorage.getItem(CHALLENGE_NAME_STORAGE_KEY) || '');
-      }
-    } catch (_) {}
-    return '';
+      return sanitizeChallengeName(localStorage.getItem(CHALLENGE_NAME_STORAGE_KEY) || '');
+    } catch (_) {
+      return '';
+    }
   }
 
   function setChallengeName(raw) {
     const clean = sanitizeChallengeName(raw);
     try {
-      if (typeof localStorage !== 'undefined') {
-        if (clean) localStorage.setItem(CHALLENGE_NAME_STORAGE_KEY, clean);
-        else localStorage.removeItem(CHALLENGE_NAME_STORAGE_KEY);
-      }
+      if (clean) localStorage.setItem(CHALLENGE_NAME_STORAGE_KEY, clean);
+      else localStorage.removeItem(CHALLENGE_NAME_STORAGE_KEY);
     } catch (_) {}
     return clean;
   }
+
+  const isValidStats = (s, m, l) =>
+    Number.isInteger(m) &&
+    m >= 1 &&
+    m <= MAX_REASONABLE_SCORE &&
+    Number.isInteger(s) &&
+    s >= 0 &&
+    s <= m &&
+    Number.isInteger(l) &&
+    l >= 0 &&
+    l <= MAX_REASONABLE_LIVES;
 
   function encodeChallengePayload(payload) {
     if (!payload || typeof payload !== 'object') return '';
     const maxScore = Number(payload.maxScore);
     const score = Number(payload.score);
-    const lives = payload.lives !== undefined && payload.lives !== null ? Number(payload.lives) : 0;
-    if (
-      !Number.isInteger(maxScore) ||
-      maxScore < 1 ||
-      maxScore > MAX_REASONABLE_SCORE ||
-      !Number.isInteger(score) ||
-      score < 0 ||
-      score > maxScore ||
-      !Number.isInteger(lives) ||
-      lives < 0 ||
-      lives > MAX_REASONABLE_LIVES
-    ) {
-      return '';
-    }
+    const lives = payload.lives != null ? Number(payload.lives) : 0;
+    if (!isValidStats(score, maxScore, lives)) return '';
     const rawOutcome =
       payload.outcome || (payload.won ? 'win' : payload.isPartial ? 'partial' : 'loss');
     const o = OUTCOME_TO_CODE[rawOutcome] || (CODE_TO_OUTCOME[rawOutcome] ? rawOutcome : 'l');
@@ -8341,30 +8317,7 @@
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     if (parsed.v !== CHALLENGE_SCHEMA_VERSION) return null;
-    if (
-      typeof parsed.m !== 'number' ||
-      !Number.isInteger(parsed.m) ||
-      parsed.m < 1 ||
-      parsed.m > MAX_REASONABLE_SCORE
-    ) {
-      return null;
-    }
-    if (
-      typeof parsed.s !== 'number' ||
-      !Number.isInteger(parsed.s) ||
-      parsed.s < 0 ||
-      parsed.s > parsed.m
-    ) {
-      return null;
-    }
-    if (
-      typeof parsed.l !== 'number' ||
-      !Number.isInteger(parsed.l) ||
-      parsed.l < 0 ||
-      parsed.l > MAX_REASONABLE_LIVES
-    ) {
-      return null;
-    }
+    if (!isValidStats(parsed.s, parsed.m, parsed.l)) return null;
     const outcome = typeof parsed.o === 'string' ? CODE_TO_OUTCOME[parsed.o] : null;
     if (!outcome) return null;
     if (parsed.n !== undefined && typeof parsed.n !== 'string') return null;
@@ -8383,15 +8336,9 @@
     if (!playerResult || !challenge) return null;
     const pScore = Number(playerResult.score);
     const cScore = Number(challenge.score);
-    const pLives =
-      playerResult.lives !== undefined && playerResult.lives !== null
-        ? Number(playerResult.lives)
-        : 0;
+    const pLives = playerResult.lives != null ? Number(playerResult.lives) : 0;
     const cLives = Number(challenge.lives) || 0;
-    const pMax =
-      playerResult.maxScore !== undefined && playerResult.maxScore !== null
-        ? Number(playerResult.maxScore)
-        : challenge.maxScore;
+    const pMax = playerResult.maxScore != null ? Number(playerResult.maxScore) : challenge.maxScore;
     if (
       !Number.isFinite(pScore) ||
       !Number.isFinite(cScore) ||
@@ -8400,11 +8347,8 @@
     ) {
       return null;
     }
-    let verdict = 'tie';
-    if (pScore > cScore) verdict = 'win';
-    else if (pScore < cScore) verdict = 'loss';
-    else if (pLives > cLives) verdict = 'win';
-    else if (pLives < cLives) verdict = 'loss';
+    const diff = pScore - cScore || pLives - cLives;
+    const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
     return {
       verdict,
@@ -8425,18 +8369,20 @@
   function readSessionChallenge(key) {
     if (!key) return null;
     try {
-      if (typeof sessionStorage === 'undefined') return null;
       const raw = sessionStorage.getItem(key);
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== 'object') return null;
-      const validated = decodeChallengePayload(encodeChallengePayload(data));
-      if (!validated) return null;
-      return Object.assign(validated, {
-        gameId: data.gameId || '',
-        puzzleNum: Number(data.puzzleNum) || 0,
-        dismissed: Boolean(data.dismissed),
-      });
+      const data = raw && JSON.parse(raw);
+      const validated =
+        data && typeof data === 'object'
+          ? decodeChallengePayload(encodeChallengePayload(data))
+          : null;
+      return (
+        validated &&
+        Object.assign(validated, {
+          gameId: data.gameId || '',
+          puzzleNum: Number(data.puzzleNum) || 0,
+          dismissed: Boolean(data.dismissed),
+        })
+      );
     } catch (_) {
       return null;
     }
@@ -8445,16 +8391,14 @@
   function writeSessionChallenge(key, record) {
     if (!key || !record) return;
     try {
-      if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem(key, JSON.stringify(record));
-      }
+      sessionStorage.setItem(key, JSON.stringify(record));
     } catch (_) {}
   }
 
   function getActiveChallenge(gameId, puzzleNum) {
     const meta = getActiveGameMetadata();
     const gId = gameId || meta.gameId;
-    const pNum = puzzleNum !== undefined && puzzleNum !== null ? Number(puzzleNum) : meta.puzzleNum;
+    const pNum = puzzleNum != null ? Number(puzzleNum) : meta.puzzleNum;
     const current = runtimeState.activeChallenge;
     if (
       current &&
@@ -8491,25 +8435,26 @@
   function renderChallengeBanner(challenge) {
     if (!challenge || challenge.dismissed || typeof document === 'undefined') return null;
     const livesBar = $id('fa-lives-bar');
-    let anchorParent = null;
-    let anchorBefore = null;
-    if (livesBar && livesBar.parentNode && typeof livesBar.parentNode.insertBefore === 'function') {
-      anchorParent = livesBar.parentNode;
-      anchorBefore = livesBar;
-    } else if (typeof document.querySelector === 'function') {
-      const mainEl = document.querySelector('main');
-      if (mainEl && typeof mainEl.insertBefore === 'function') {
-        anchorParent = mainEl;
-        const firstSec = mainEl.querySelector?.('section');
-        anchorBefore =
-          firstSec && firstSec.parentNode === mainEl ? firstSec.nextSibling : mainEl.firstChild;
-      }
-    }
+    const mainEl = !livesBar?.parentNode?.insertBefore ? document.querySelector?.('main') : null;
+    const anchorParent = livesBar?.parentNode?.insertBefore
+      ? livesBar.parentNode
+      : mainEl?.insertBefore
+        ? mainEl
+        : null;
     if (!anchorParent) return null;
+    const firstSec = mainEl?.querySelector?.('section');
+    const anchorBefore =
+      anchorParent === livesBar?.parentNode
+        ? livesBar
+        : firstSec?.parentNode === mainEl
+          ? firstSec.nextSibling
+          : mainEl.firstChild;
 
     const isEs = isSpanishLocale();
     const lang = isEs ? 'es' : 'en';
-    const safeName = challenge.name ? escapeStatsHtml(challenge.name) : '';
+    const { score, maxScore, lives, name } = challenge;
+    const safeName = name ? escapeStatsHtml(name) : '';
+    const statsStr = `${score}/${maxScore} (${lives} ❤️)`;
     const bannerLabel = _tKey(
       'challenge_banner_aria',
       isEs ? 'Reto de un amigo' : 'Friend challenge',
@@ -8526,22 +8471,15 @@
       ? _tKey(
           'challenge_banner_named',
           isEs
-            ? `${safeName} te retó · Supera ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`
-            : `${safeName} challenged you · Beat ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`,
-          {
-            name: safeName,
-            score: challenge.score,
-            maxScore: challenge.maxScore,
-            lives: challenge.lives,
-          },
+            ? `${safeName} te retó · Supera ${statsStr}`
+            : `${safeName} challenged you · Beat ${statsStr}`,
+          { name: safeName, score, maxScore, lives },
           lang
         )
       : _tKey(
           'challenge_banner_anon',
-          isEs
-            ? `Reto de amigo · Supera ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`
-            : `Friend Challenge · Beat ${challenge.score}/${challenge.maxScore} (${challenge.lives} ❤️)`,
-          { score: challenge.score, maxScore: challenge.maxScore, lives: challenge.lives },
+          isEs ? `Reto de amigo · Supera ${statsStr}` : `Friend Challenge · Beat ${statsStr}`,
+          { score, maxScore, lives },
           lang
         );
 
@@ -8585,8 +8523,9 @@
     const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
     let rawParam = null;
     try {
-      const params = new URLSearchParams(window.location.search || '');
-      if (params.has('c')) rawParam = params.get('c');
+      const { hash = '', search = '' } = window.location;
+      rawParam =
+        new URLSearchParams(hash.replace('#', '')).get('c') ?? new URLSearchParams(search).get('c');
     } catch (_) {}
 
     if (rawParam !== null) {
@@ -8598,11 +8537,7 @@
       const existing = readSessionChallenge(key);
       const isSameAsStored =
         existing &&
-        existing.score === decoded.score &&
-        existing.maxScore === decoded.maxScore &&
-        existing.lives === decoded.lives &&
-        existing.outcome === decoded.outcome &&
-        existing.name === decoded.name;
+        ['score', 'maxScore', 'lives', 'outcome', 'name'].every((f) => existing[f] === decoded[f]);
       const record = Object.assign(decoded, {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
@@ -8712,10 +8647,10 @@
         typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
           ? window.FootyLeagueMode.active
           : null;
+      const psp = parsed.searchParams;
       const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
       const activeLeague =
-        rawActiveLeague &&
-        rawActiveLeague.slug &&
+        rawActiveLeague?.slug &&
         !isArchivePath &&
         (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
           ? rawActiveLeague
@@ -8726,22 +8661,17 @@
       let targetUrl;
       if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
         targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
-        targetUrl.searchParams.set('league', leagueSlug);
-        const queryMatch = (parsed.searchParams.get('match') || '').trim();
+        const tsp = targetUrl.searchParams;
+        tsp.set('league', leagueSlug);
         const leagueMatch =
-          queryMatch ||
-          (activeLeague && resolvedGameId === 'linem_up' && activeLeague.matchId
+          (psp.get('match') || '').trim() ||
+          (resolvedGameId === 'linem_up' && activeLeague?.matchId
             ? String(activeLeague.matchId).trim()
             : '');
         if (leagueMatch) {
-          targetUrl.searchParams.set('match', leagueMatch);
+          tsp.set('match', leagueMatch);
         } else {
-          const rawQueryPage = (
-            parsed.searchParams.get('p') ||
-            parsed.searchParams.get('idx') ||
-            ''
-          ).trim();
-          const parsedQueryPage = parseInt(rawQueryPage, 10);
+          const parsedQueryPage = parseInt((psp.get('p') || psp.get('idx') || '').trim(), 10);
           const queryPage =
             Number.isInteger(parsedQueryPage) && parsedQueryPage > 0 ? parsedQueryPage : 0;
           const activePage =
@@ -8750,9 +8680,7 @@
               : 0;
           const leaguePage =
             queryPage || activePage || (resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0);
-          if (leaguePage > 0) {
-            targetUrl.searchParams.set('p', String(leaguePage));
-          }
+          if (leaguePage > 0) tsp.set('p', String(leaguePage));
         }
       } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
         targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));
@@ -8760,20 +8688,23 @@
         targetUrl = parsed;
       }
 
+      const sp = targetUrl.searchParams;
       ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
-        targetUrl.searchParams.delete(k)
+        sp.delete(k)
       );
       if (source) {
-        targetUrl.searchParams.set('utm_source', source);
-        targetUrl.searchParams.set('utm_medium', 'social_share');
-        if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+        sp.set('utm_source', source);
+        sp.set('utm_medium', 'social_share');
+        if (resolvedGameId) sp.set('utm_campaign', resolvedGameId);
       }
       if (encodedChallenge) {
-        targetUrl.searchParams.set('c', encodedChallenge);
+        targetUrl.hash = `c=${encodedChallenge}`;
+      } else if (new URLSearchParams(targetUrl.hash.slice(1)).has('c')) {
+        targetUrl.hash = '';
       }
       return targetUrl.toString();
     } catch (e) {
-      const clean = (base || 'https://playmaker.best/').split('?')[0];
+      const clean = (base || 'https://playmaker.best/').split('#')[0].split('?')[0];
       const resolvedGameId = resolveCampaignGameId(clean);
       const resolvedPuzzleNum = resolvePuzzleNum(clean);
       const finalBase =
@@ -8785,8 +8716,8 @@
         parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
         if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
       }
-      if (encodedChallenge) parts.push(`c=${encodeURIComponent(encodedChallenge)}`);
-      return parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+      const query = parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+      return encodedChallenge ? `${query}#c=${encodeURIComponent(encodedChallenge)}` : query;
     }
   }
 

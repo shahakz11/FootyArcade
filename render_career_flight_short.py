@@ -21,7 +21,6 @@ import json
 import argparse
 import datetime
 import tempfile
-import subprocess
 import numpy as np
 import cv2
 import pandas as pd
@@ -46,6 +45,7 @@ from scripts.render_helpers import (
     build_rawvideo_pipe_cmd,
     get_font,
     get_n_minus_2_date,
+    open_rawvideo_ffmpeg_pipe,
 )
 from audio_sfx import (
     SAMPLE_RATE,
@@ -1232,34 +1232,22 @@ def render_career_flight_video(
             ffmpeg_exe=FFMPEG_EXE,
         )
 
-        proc = subprocess.Popen(
-            ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-        )
+        with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
+            for f_idx in range(timeline["total_frames"]):
+                frame_img = render_flight_frame(
+                    f_idx,
+                    timeline,
+                    puzzle_data,
+                    globe_renderer,
+                    airplane_sprite,
+                    player_portrait_img,
+                    car_sprite=car_sprite,
+                )
+                pipe_stdin.write(frame_img.tobytes())
 
-        for f_idx in range(timeline["total_frames"]):
-            frame_img = render_flight_frame(
-                f_idx,
-                timeline,
-                puzzle_data,
-                globe_renderer,
-                airplane_sprite,
-                player_portrait_img,
-                car_sprite=car_sprite,
-            )
-            proc.stdin.write(frame_img.tobytes())
-
-            if (f_idx + 1) % 60 == 0 or f_idx == timeline["total_frames"] - 1:
-                pct = ((f_idx + 1) / float(timeline["total_frames"])) * 100.0
-                print(f"   Rendering: {f_idx + 1}/{timeline['total_frames']} ({pct:.1f}%)")
-
-        proc.stdin.close()
-        stderr_output = proc.stderr.read()
-        proc.wait()
-
-        if proc.returncode != 0:
-            raise RuntimeError(
-                f"FFmpeg encoding failed: {stderr_output.decode('utf-8', errors='ignore')}"
-            )
+                if (f_idx + 1) % 60 == 0 or f_idx == timeline["total_frames"] - 1:
+                    pct = ((f_idx + 1) / float(timeline["total_frames"])) * 100.0
+                    print(f"   Rendering: {f_idx + 1}/{timeline['total_frames']} ({pct:.1f}%)")
 
     print(
         f"✅ Successfully rendered career flight short: {output_path} ({os.path.getsize(output_path):,} bytes)"
