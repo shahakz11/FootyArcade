@@ -1,5 +1,55 @@
 /* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */
 /* src/footy-ui/css/tokens-and-base.css */
+@font-face {
+  font-family: "Anton Fallback";
+  src:
+    local("Arial"),
+    local("Helvetica Neue"),
+    local("Roboto");
+  font-weight: 400;
+  font-style: normal;
+  size-adjust: 88%;
+  ascent-override: 112%;
+  descent-override: 32%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Space Grotesk Fallback";
+  src:
+    local("Arial"),
+    local("Helvetica Neue"),
+    local("Roboto");
+  font-weight: 300 700;
+  font-style: normal;
+  size-adjust: 101%;
+  ascent-override: 97%;
+  descent-override: 29%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Archivo Narrow Fallback";
+  src:
+    local("Arial Narrow"),
+    local("Arial"),
+    local("Helvetica Neue"),
+    local("Roboto");
+  font-weight: 400 700;
+  font-style: normal;
+  size-adjust: 83%;
+  ascent-override: 107%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+:where(.material-symbols-outlined) {
+  box-sizing: content-box;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 :root {
   color-scheme: dark;
   --fa-header-height: 64px;
@@ -305,6 +355,7 @@ body.fa-consent-open {
   display: inline-block;
   font-family:
     "Space Grotesk",
+    "Space Grotesk Fallback",
     ui-monospace,
     SFMono-Regular,
     Menlo,

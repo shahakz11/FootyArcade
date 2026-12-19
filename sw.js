@@ -4,6 +4,8 @@
  *  - Network-First with localized offline fallback for HTML navigation
  *  - Stale-While-Revalidate keyed by canonical pathname for games.json
  *  - Network-First with pathname cache fallback and structured HTTP 503 for dynamic JSON/CSV data
+ *  - Stale-While-Revalidate for https://fonts.googleapis.com CSS stylesheets
+ *  - Cache-First for immutable https://fonts.gstatic.com WOFF2 font files
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
@@ -62,7 +64,78 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Let the browser handle cross-origin requests directly (analytics, fonts, APIs)
+  // Allowlist Google Fonts cross-origin caching; bypass all other cross-origin requests (analytics, APIs)
+  if (url.origin === 'https://fonts.googleapis.com') {
+    // Stale-While-Revalidate for Google Fonts CSS stylesheets
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) => {
+        return cache.match(request).then((cachedResponse) => {
+          const networkFetch = fetch(request)
+            .then((networkResponse) => {
+              if (
+                networkResponse &&
+                (networkResponse.status === 200 || networkResponse.type === 'opaque')
+              ) {
+                cache.put(request, networkResponse.clone());
+              }
+              return networkResponse;
+            })
+            .catch(() => null);
+
+          if (cachedResponse) {
+            if (typeof event.waitUntil === 'function') {
+              event.waitUntil(networkFetch);
+            }
+            return cachedResponse;
+          }
+
+          return networkFetch.then((networkResponse) => {
+            if (networkResponse) {
+              return networkResponse;
+            }
+            return new Response('', {
+              status: 503,
+              statusText: 'Service Unavailable',
+              headers: { 'Content-Type': 'text/css; charset=utf-8' },
+            });
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  if (url.origin === 'https://fonts.gstatic.com') {
+    // Cache-First for immutable Google Fonts WOFF2 font files
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) => {
+        return cache.match(request).then((cachedResponse) => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          return fetch(request)
+            .then((networkResponse) => {
+              if (
+                networkResponse &&
+                (networkResponse.status === 200 || networkResponse.type === 'opaque')
+              ) {
+                cache.put(request, networkResponse.clone());
+              }
+              return networkResponse;
+            })
+            .catch(() => {
+              return new Response('', {
+                status: 503,
+                statusText: 'Service Unavailable',
+              });
+            });
+        });
+      })
+    );
+    return;
+  }
+
+  // Let the browser handle all other cross-origin requests directly (analytics, APIs)
   if (url.origin !== self.location.origin) {
     return;
   }

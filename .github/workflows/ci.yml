@@ -37,6 +37,7 @@ jobs:
             tests/test_anyone_but_dataset.py \
             tests/test_anyone_but_frontend.py \
             tests/test_anyone_but_verifier.py \
+            tests/test_async_google_fonts.py \
             tests/test_audio_manager.py \
             tests/test_auto_reply_comments.py \
             tests/test_borders_touch_targets_formatting.py \
