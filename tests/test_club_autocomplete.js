@@ -295,7 +295,10 @@ const lyon = clubsById.get(1041);
 const alHilal = clubsById.get(1114);
 const leicester = clubsById.get(1003);
 
-assert(psg && interMiami && psv && lyon && alHilal && leicester, 'All 6 canonical clubs must exist');
+assert(
+  psg && interMiami && psv && lyon && alHilal && leicester,
+  'All 6 canonical clubs must exist'
+);
 
 const distinctPairs = [
   ['Paris FC', psg],
