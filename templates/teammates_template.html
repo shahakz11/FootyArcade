@@ -844,8 +844,8 @@
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
                 },
                 isUsedFn: p => Boolean(p && (
-                    currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, p.Name))
-                    || roundResults.some(r => r && r.status === 'guessed' && FootyUI.isPlayerMatch(r.name, p.Name))
+                    currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, p))
+                    || roundResults.some(r => r && r.status === 'guessed' && FootyUI.isPlayerMatch(r, p))
                 ))
             });
 
@@ -950,7 +950,7 @@
             const fbEl = document.getElementById(fallbackId);
             if (!imgEl || !fbEl) return;
 
-            imgEl.alt = altText || 'Player portrait';
+            imgEl.alt = altText || tr('teammates_player_portrait_alt', null, isSpanish() ? 'Retrato del jugador' : 'Player portrait');
             if (!url || /default\.jpg$/i.test(url)) {
                 imgEl.classList.add('hidden');
                 imgEl.removeAttribute('src');
@@ -988,7 +988,7 @@
                     cls += 'bg-white/10';
                 }
                 seg.className = cls;
-                seg.title = `Round ${i + 1}`;
+                seg.title = tr('teammates_round_title', { round: i + 1 }, isSpanish() ? `Ronda ${i + 1}` : `Round ${i + 1}`);
                 bar.appendChild(seg);
             }
 
@@ -1024,7 +1024,7 @@
             document.getElementById('round-tier-badge').textContent = tr('teammates_round_of', { round: roundNumber }, `Round ${roundNumber}/${total}`);
             document.getElementById('teammate-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(teammate.peak_value_eur) }, `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`);
 
-            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, `Teammate #${roundNumber}`);
+            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, tr('teammates_teammate_num_alt', { num: roundNumber }, isSpanish() ? `Compañero #${roundNumber}` : `Teammate #${roundNumber}`));
 
             // Hint state
             const hintBtn = document.getElementById('hint-btn');
@@ -1148,7 +1148,9 @@
                 return;
             }
             container.classList.remove('hidden');
-            currentRoundWrongGuesses.forEach(name => {
+            currentRoundWrongGuesses.forEach(entry => {
+                const name = typeof entry === 'string' ? entry : (entry && entry.name ? entry.name : '');
+                if (!name) return;
                 const chip = document.createElement('span');
                 chip.className = 'px-2.5 py-1 rounded-lg bg-error/15 border border-error/30 text-error font-mono text-xs';
                 chip.textContent = name;
@@ -1156,6 +1158,7 @@
             });
         }
 
+        window.submitGuess = submitGuess;
         async function submitGuess() {
             if (gameOver || !activeGameData) return;
             const teammate = activeGameData.teammates[currentRoundIdx];
@@ -1166,24 +1169,24 @@
             if (!rawVal) return;
 
             const normVal = FootyUI.normalizeStr(rawVal);
-            let candidateName = null;
+            const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+            const matchedPlayer = selected
+                || allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === normVal)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal) : null)
+                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawVal) : null);
 
-            // Accept exact teammate name directly even if not in catalog
-            if (FootyUI.isPlayerMatch(rawVal, teammate.name)) {
-                candidateName = teammate.name;
-            } else {
-                const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
-                const matchedPlayer = selected
-                    || allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === normVal)
-                    || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal) : null)
-                    || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawVal) : null);
-
-                if (matchedPlayer) {
-                    candidateName = matchedPlayer.Name;
-                }
+            let candidateObj = matchedPlayer || null;
+            // Fallback: accept exact teammate name directly when not found in catalog
+            if (!candidateObj && FootyUI.isPlayerMatch(rawVal, teammate)) {
+                candidateObj = {
+                    name: teammate.name,
+                    player_id: teammate.player_id != null ? teammate.player_id : null
+                };
             }
 
-            if (!candidateName) {
+            const candidateName = candidateObj ? (candidateObj.Name || candidateObj.name || '') : null;
+
+            if (!candidateObj || !candidateName) {
                 const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
                 if (isFetchErr) {
                     const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
@@ -1202,11 +1205,12 @@
                 dropdown.clearSelection();
             }
 
-            if (FootyUI.isPlayerMatch(candidateName, teammate.name)) {
+            if (FootyUI.isPlayerMatch(candidateObj, teammate)) {
                 // Correct!
                 roundResults.push({
                     round: currentRoundIdx + 1,
                     name: teammate.name,
+                    player_id: teammate.player_id != null ? teammate.player_id : null,
                     peak_value_eur: teammate.peak_value_eur,
                     shared_clubs: teammate.shared_clubs,
                     status: 'guessed',
@@ -1225,7 +1229,7 @@
                 FootyUI.toast(tr('teammates_correct_toast', { name: teammate.name }, `Correct! It is ${teammate.name} ⚽`), 'success');
                 advanceRound();
             } else {
-                if (currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, candidateName))) {
+                if (currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, candidateObj))) {
                     if (typeof FootyUI.trackGuess === 'function') {
                         FootyUI.trackGuess({
                             guess: candidateName,
@@ -1241,7 +1245,10 @@
                     FootyUI.toast(tr('toast_already_guessed', { name: candidateName }, `"${candidateName}" was already guessed!`), 'warning');
                     return;
                 }
-                currentRoundWrongGuesses.push(candidateName);
+                currentRoundWrongGuesses.push({
+                    name: candidateName,
+                    player_id: candidateObj.player_id != null ? candidateObj.player_id : null
+                });
                 shakeInput();
                 FootyUI.toast(tr('teammates_wrong_guess', { name: candidateName }, `Not ${candidateName} — try again or use a hint!`), 'error');
                 FootyUI.trackGuess({
@@ -1265,6 +1272,7 @@
             roundResults.push({
                 round: currentRoundIdx + 1,
                 name: teammate.name,
+                player_id: teammate.player_id != null ? teammate.player_id : null,
                 peak_value_eur: teammate.peak_value_eur,
                 shared_clubs: teammate.shared_clubs,
                 status: 'skipped',
@@ -1308,6 +1316,7 @@
                         roundResults.push({
                             round: i + 1,
                             name: tm.name,
+                            player_id: tm.player_id != null ? tm.player_id : null,
                             peak_value_eur: tm.peak_value_eur,
                             shared_clubs: tm.shared_clubs,
                             status: 'skipped',
@@ -1499,7 +1508,11 @@
             currentRoundHintRevealed = Boolean(inProgress.currentRoundHintRevealed);
             currentRoundNatHintRevealed = Boolean(inProgress.currentRoundNatHintRevealed);
             if (Array.isArray(inProgress.currentRoundWrongGuesses)) {
-                currentRoundWrongGuesses = inProgress.currentRoundWrongGuesses;
+                currentRoundWrongGuesses = inProgress.currentRoundWrongGuesses
+                    .filter(g => g && (typeof g === 'string' || typeof g.name === 'string'))
+                    .map(g => (typeof g === 'string'
+                        ? { name: g, player_id: null }
+                        : { name: g.name, player_id: g.player_id != null ? g.player_id : null }));
             }
         }
 

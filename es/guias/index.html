@@ -77,7 +77,7 @@
         {
           "@type": "ItemList",
           "name": "Guías de Playmaker",
-          "numberOfItems": 2,
+          "numberOfItems": 3,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -90,6 +90,12 @@
               "position": 2,
               "name": "Cómo Jugar los 11 Modos",
               "url": "https://playmaker.best/es/guias/como-jugar/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Verificación de Datos de Fichajes",
+              "url": "https://playmaker.best/es/guias/verificacion-datos-fichajes/"
             }
           ]
         },
@@ -116,7 +122,7 @@
 </head>
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
-        <a href="/es/" class="flex items-center group" aria-label="PLAYMAKER Home">
+        <a href="/es/" class="flex items-center group" aria-label="Inicio de PLAYMAKER">
             <img src="../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
@@ -141,7 +147,7 @@
     </header>
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="Ruta de navegación" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">Guías</span>
@@ -150,7 +156,7 @@
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Guías editoriales, comparativas de formatos y reglas paso a paso para los 11 modos diarios gratuitos de Playmaker.</p>
         </section>
 
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-6 group">
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-3">
@@ -180,6 +186,22 @@
                 </div>
                 <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold" style="color:#f59e0b">
                     <span>Ver Reglas</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>
+            <a href="/es/guias/verificacion-datos-fichajes/" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-6 group">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold" style="color:#10b981">TRANSFERMARKT · FACT-CHECK</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background:#10b98118;border-color:#10b98145;color:#10b981">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+                        </span>
+                    </div>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">Verificación de Datos de Fichajes</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">Aclara importes en euros (€), exclusión de cesiones, reglas de doble nacionalidad en Pasaporte FC, trayectorias inversas y casos VAR.</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold" style="color:#10b981">
+                    <span>Ver Datos</span>
                     <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </div>
             </a>
@@ -286,7 +308,7 @@
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
     </footer>
     <script src="../../games/footy-i18n.min.js?v=17"></script>
     <script src="../../games/footy-ui.min.js?v=17"></script>

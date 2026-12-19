@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Verificación de Datos de Fichajes Transfermarkt | Playmaker</title>
+    <meta name="description" content="Verifica importes de fichajes en euros, exclusión de cesiones, reglas de doble nacionalidad en Pasaporte FC y apelaciones VAR en Playmaker."/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="https://playmaker.best/es/guias/verificacion-datos-fichajes/"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/verificacion-datos-fichajes/"/>
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
+
+    <link rel="manifest" href="../../../manifest.json"/>
+    <link rel="shortcut icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../../../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../../../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../../../assets/apple-touch-icon.png"/>
+
+    <meta property="og:title" content="Verificación de Datos de Fichajes Transfermarkt | Playmaker"/>
+    <meta property="og:description" content="Verifica importes de fichajes en euros, exclusión de cesiones, reglas de doble nacionalidad en Pasaporte FC y apelaciones VAR en Playmaker."/>
+    <meta property="og:url" content="https://playmaker.best/es/guias/verificacion-datos-fichajes/"/>
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:type" content="article"/>
+    <meta property="og:locale" content="es_ES"/>
+    <meta property="og:locale:alternate" content="en_US"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Verificación de Datos de Fichajes Transfermarkt | Playmaker"/>
+    <meta name="twitter:description" content="Verifica importes de fichajes en euros, exclusión de cesiones, reglas de doble nacionalidad en Pasaporte FC y apelaciones VAR en Playmaker."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
+
+    <script src="../../../games/footy-consent-init.js?v=17"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=17"/>
+    <style>
+        :root {
+            --fa-accent-rgb: 57,255,20;
+            --fa-text-glow-blur: 18px;
+            --fa-text-glow-color: rgba(57,255,20,0.45);
+        }
+        .hub-hero-glow {
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
+                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+        }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Article",
+          "headline": "Verificación de Datos de Fichajes Transfermarkt",
+          "description": "Verifica importes de fichajes en euros, exclusión de cesiones, reglas de doble nacionalidad en Pasaporte FC y apelaciones VAR en Playmaker.",
+          "url": "https://playmaker.best/es/guias/verificacion-datos-fichajes/",
+          "inLanguage": "es",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-14",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "author": {
+            "@type": "Organization",
+            "name": "Playmaker",
+            "url": "https://playmaker.best/es/"
+          },
+          "publisher": {
+            "@type": "Organization",
+            "name": "Playmaker",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://playmaker.best/assets/logo.png"
+            }
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Inicio",
+              "item": "https://playmaker.best/es/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Guías",
+              "item": "https://playmaker.best/es/guias/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Verificación de Fichajes",
+              "item": "https://playmaker.best/es/guias/verificacion-datos-fichajes/"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "¿Por qué Playmaker muestra todos los importes de fichajes en euros (€)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Transfermarkt registra todos los traspasos internacionales en euros (€) usando la tasa histórica del movimiento, lo que permite comparar con precisión clubes de la Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 y ligas americanas."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Por qué no cuentan las cesiones en Top Fichajes pero sí en Destino de Fichaje?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Top Fichajes clasifica únicamente tarifas de traspaso permanente sin cesiones, mientras que Destino de Fichaje reconstruye toda la trayectoria sénior inversa incluyendo traspasos pagados, agentes libres y cesiones."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cómo decide Pasaporte FC el país de un futbolista con doble nacionalidad?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Pasaporte FC utiliza la nacionalidad FIFA principal registrada en Transfermarkt para cada jugador dentro de sus 1,440 filas verificadas de club-nacionalidad desde 1990."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Hasta qué fecha están actualizados los datos de Transfermarkt en Playmaker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Todos los archivos verificados de Playmaker —fichajes por club, 50 nacionalidades FIFA, goleadores, trayectorias y Pasaporte FC— están actualizados a junio de 2026."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Quién tiene el fichaje verificado más caro de Colombia y de México en Playmaker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "En nuestros registros verificados hasta junio de 2026, Jhon Durán lidera Colombia con €77.0M (por delante de los €75.0M de James Rodríguez) e Hirving Lozano lidera México con €50.0M."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Qué fuente oficial respalda las alineaciones de Once Inicial y los reclamos al VAR?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Las alineaciones históricas de Once Inicial cruzan Transfermarkt con actas oficiales de UEFA, FIFA y ligas domésticas, y el botón Revisar VAR audita en vivo cualquier respuesta discutida."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
+        <a href="/es/" class="flex items-center group" aria-label="Inicio de PLAYMAKER">
+            <img src="../../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+        </a>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/guides/transfer-trivia-fact-check/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/guias/verificacion-datos-fichajes/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en TikTok" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en YouTube" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+            <a href="/es/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIARIO</a>
+        </div>
+    </header>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="Ruta de navegación" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/es/guias/" class="hover:text-on-background transition-colors">Guías</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">Verificación de Fichajes</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">VERIFICACIÓN DE <span class="text-primary-container neon-text-glow">DATOS DE FICHAJES</span></h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Guía basada en los registros verificados de Transfermarkt (actualizados a junio de 2026) para resolver los mitos y dudas más frecuentes de la trivia de fútbol.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">RESUMEN DE VERIFICACIÓN TRANSFERMARKT</div>
+            <p class="font-body text-base text-on-background leading-relaxed">Los debates en trivia de fútbol casi siempre nacen de cinco fuentes de confusión: confundir cesiones con traspasos permanentes en Top Fichajes, mezclar titulares en libras esterlinas con cifras oficiales en euros (€), asumir dobles nacionalidades en Pasaporte FC, olvidar que Destino de Fichaje incluye cesiones y agentes libres en orden cronológico inverso, o ignorar el botón Revisar VAR. Esta guía documenta cada regla con cifras exactas extraídas de los archivos CSV verificados de los 11 modos activos de Playmaker, actualizados a junio de 2026.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="fact-check-reference-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">TABLA DE REFERENCIA RÁPIDA: CIFRAS VERIFICADAS EN TRANSFERMARKT</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">DATOS EN EUROS (€) · JUNIO 2026</span>
+            </div>
+            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="fact-check-reference-table-heading">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">Futbolista</th>
+                            <th scope="col" class="py-3 px-4">Traspaso Verificado</th>
+                            <th scope="col" class="py-3 px-4">Importe (€)</th>
+                            <th scope="col" class="py-3 pl-4">Regla / Aclaración Clave</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Neymar</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Barcelona → Paris Saint-Germain (2017)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€222.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Récord absoluto global y de Brasil en Top Fichajes (cláusula permanente).</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Kylian Mbappé</td>
+                            <td class="py-3 px-4 text-on-surface-variant">AS Monaco → Paris Saint-Germain (2018)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€180.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">La cesión inicial de 2017 no cuenta en Top Fichajes; cuenta el fichaje definitivo de 2018.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Jude Bellingham</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Borussia Dortmund → Real Madrid (2023)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€127.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Cifra oficial en euros en Transfermarkt (por encima de la estimación inicial en prensa).</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Florian Wirtz</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Bayer Leverkusen → Liverpool (2025)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€125.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Récord verificado de Alemania en Top Fichajes por nacionalidad (actualizado a junio de 2026).</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Enzo Fernández</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Benfica → Chelsea (2023)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€121.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Récord permanente de Argentina; convertido a euros frente a titulares ingleses de £106.8M.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Moisés Caicedo</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Brighton → Chelsea (2023)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€116.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Récord verificado de Ecuador; los titulares en libras incluyen variables no fijas.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Declan Rice</td>
+                            <td class="py-3 px-4 text-on-surface-variant">West Ham United → Arsenal (2023)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€116.6M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Registrado en euros por Transfermarkt; diferente a la cifra mediática de £105M.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Hirving Lozano</td>
+                            <td class="py-3 px-4 text-on-surface-variant">PSV Eindhoven → Napoli (2019)</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">€50.0M</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Récord permanente verificado de México en Top Fichajes por delante de Edson Álvarez (€38.0M).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <article id="fact-check-01" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#00f0ff">#01 · TOP FICHAJES Y CONEXIÓN DE CLUBES</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#00f0ff" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Por qué las cesiones se excluyen en Top Fichajes (y cómo cuentan las compras diferidas)</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#00f0ff">Mito habitual: «Un jugador cedido con tarifa de préstamo u opción de compra debería figurar entre los 10 fichajes más caros del club en el año de la cesión».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: Top Fichajes y Conexión de Clubes utilizan exclusivamente traspasos permanentes registrados en Transfermarkt, excluyendo cesiones puras y devoluciones de préstamo. El caso más citado es Kylian Mbappé: aunque llegó al Paris Saint-Germain en verano de 2017 mediante cesión desde el AS Monaco, nuestro registro verificado contabiliza su traspaso permanente de €180.0M con fecha 2018-07-01. De forma similar, Romelu Lukaku aparece en nuestro archivo por sus cinco traspasos definitivos verificados —Inter → Chelsea (€113.0M, 2021), Everton → Manchester United (€84.7M, 2017), Manchester United → Inter (€74.0M, 2019), Chelsea → Everton (€35.36M, 2014) y Chelsea → Napoli (€30.7M, 2024)—, mientras que sus cesiones intermedias al Inter y a la Roma quedan fuera del ranking de costes permanentes. Lo mismo ocurre con Antony: su venta definitiva del Ajax al Manchester United (€95.0M, 2022) y su traspaso permanente al Real Betis (€22.0M, 2025) sí computan, pero no las cesiones simples.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#00f0ff">CONSEJO PRÁCTICO:</strong> Si un fichaje famoso llegó primero cedido, comprueba el año en que se ejecutó la compra definitiva antes de gastar una vida en Top Fichajes.
+                </p>
+            </article>
+            <article id="fact-check-02" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#39ff14">#02 · CONVERSIÓN A EUROS (€) VS. LIBRAS (£)</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#39ff14" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Por qué las cifras en euros de Transfermarkt difieren de los titulares en libras esterlinas</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#39ff14">Mito habitual: «Moisés Caicedo costó £115M y Declan Rice £105M, así que el orden del ranking está mal».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: Todos los importes de Playmaker se estandarizan en euros (€) según la tasa histórica y el criterio contable de Transfermarkt, que registra la tarifa fija acordada y las variables ya devengadas en lugar de los máximos hipotéticos que publican los tabloides británicos. En nuestros archivos verificados actualizados a junio de 2026, Jude Bellingham figura en €127.0M (Borussia Dortmund → Real Madrid, 2023), Florian Wirtz en €125.0M (Bayer Leverkusen → Liverpool, 2025), Enzo Fernández en €121.0M (Benfica → Chelsea, 2023), Jack Grealish en €117.5M (Aston Villa → Manchester City, 2021), Declan Rice en €116.6M (West Ham United → Arsenal, 2023) y Moisés Caicedo en €116.0M (Brighton → Chelsea, 2023). También explica por qué Ousmane Dembélé (€148.0M, 2017) supera a Philippe Coutinho (€135.0M, 2018) en el Barcelona y por qué Darwin Núñez aparece en €85.0M (Benfica → Liverpool, 2022) y Kepa Arrizabalaga en €80.0M (Athletic Club → Chelsea, 2018).</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#39ff14">CONSEJO PRÁCTICO:</strong> En clubes de la Premier League piensa siempre en el valor base convertido a euros (€), no en el titular máximo con bonus en libras (£).
+                </p>
+            </article>
+            <article id="fact-check-03" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#a855f7">#03 · PASAPORTE FC Y DOBLE NACIONALIDAD</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#a855f7" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Reglas de doble nacionalidad FIFA y unicornios verificados en Pasaporte FC</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#a855f7">Mito habitual: «Un jugador con doble pasaporte sirve para cualquiera de sus dos países en Pasaporte FC».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: Pasaporte FC se construye sobre 1,440 filas verificadas de club y nacionalidad con apariciones sénior desde 1990. Cada futbolista se asigna a su nacionalidad FIFA principal registrada en Transfermarkt —la selección absoluta a la que representa oficialmente o su nacionalidad primaria en ficha— para evitar ambigüedades y duplicidades en el tamaño de cada bolsa. Ese rigor es lo que hace posibles los sellos de nivel El Unicornio (bolsa de 1 jugador): por ejemplo, en nuestros datos verificados, Eiður Guðjohnsen es el único futbolista de Islandia en el Barcelona (pool_size=1) y Alexis Sánchez es el único chileno verificado del Arsenal (pool_size=1), mientras que en niveles Fácil abundan bolsas amplias como Francia en el Barcelona (14 jugadores), Inglaterra en el Arsenal (71 jugadores) o Argentina en la Juventus (12 jugadores).</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#a855f7">CONSEJO PRÁCTICO:</strong> Guarda tus 5 vidas en los niveles Fácil y Medio usando internacionales absolutos inequívocos para llegar intacto al nivel 4 (El Unicornio).
+                </p>
+            </article>
+            <article id="fact-check-04" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#f59e0b">#04 · DESTINO DE FICHAJE EN ORDEN INVERSO</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#f59e0b" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Por qué Destino de Fichaje incluye cesiones y agentes libres en orden cronológico inverso</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#f59e0b">Mito habitual: «Destino de Fichaje solo cuenta fichajes millonarios y avanza desde el primer club juvenil hasta hoy».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: A diferencia de Top Fichajes, Destino de Fichaje recorre estrictamente hacia atrás la trayectoria sénior del futbolista —desde su club más reciente hasta su punto de partida— e incluye traspasos pagados, agentes libres y cesiones sénior oficiales según Transfermarkt. Por ejemplo, en nuestro CSV verificado de Destino de Fichaje (1,028 movimientos), Anthony Elanga se reconstruye hacia atrás desde Newcastle United (€61.4M, 2025) pasando por Nottingham Forest (€22.93M, 2023) hasta Manchester United; James Maddison retrocede desde Tottenham (€46.3M, 2023) y Leicester City (€25.0M, 2018) hasta Norwich City (€2.65M, 2016) y Coventry; Ferland Mendy enlaza Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017) y Le Havre AC; y Sam Beukema conecta Napoli (€31.0M, 2025), Bologna (€10.88M, 2023) y AZ Alkmaar.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#f59e0b">CONSEJO PRÁCTICO:</strong> Lee siempre el año y el importe de cada salto antes de elegir: un movimiento a coste cero o una cifra modesta suele revelar el club puente intermedio.
+                </p>
+            </article>
+            <article id="fact-check-05" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#10b981">#05 · CONMEBOL, COPA AMÉRICA Y CONCACAF</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#10b981" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Fichajes récord verificados de selecciones de América Latina y CONCACAF</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#10b981">Mito habitual: «James Rodríguez sigue siendo el fichaje más caro de Colombia y Raúl Jiménez lidera en solitario a México».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: El mercado internacional actualizado a junio de 2026 ha reordenado varios récords históricos en nuestro archivo de 50 nacionalidades FIFA. En Colombia, Jhon Durán (€77.0M, Aston Villa → Al-Nassr, enero de 2025) superó la marca de James Rodríguez (€75.0M, AS Monaco → Real Madrid, 2014). En México, Hirving Lozano mantiene el récord con €50.0M (PSV Eindhoven → Napoli, 2019), seguido por Edson Álvarez (€38.0M, Ajax → West Ham United, 2023) y Raúl Jiménez (€38.0M, Benfica → Wolverhampton Wanderers, 2019). En Sudamérica completan la referencia Neymar en Brasil (€222.0M), Enzo Fernández en Argentina (€121.0M), Moisés Caicedo en Ecuador (€116.0M), Darwin Núñez en Uruguay (€85.0M, por delante de los €81.72M de Luis Suárez), Alexis Sánchez en Chile (€42.5M) y Juan Iturbe en Paraguay (€24.5M, apenas por encima de los €24.0M de Miguel Almirón).</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#10b981">CONSEJO PRÁCTICO:</strong> Cuando juegues Top Fichajes por nacionalidad, recuerda que los traspasos de 2024–2026 ya están integrados hasta junio de 2026.
+                </p>
+            </article>
+            <article id="fact-check-06" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:#ec4899">#06 · APELACIONES VAR, GOLEADORES Y ACTAS OFICIALES</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:#ec4899" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Casos límite de apelación VAR, empates de goleadores y alineaciones en Once Inicial</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:#ec4899">Mito habitual: «Si el buscador rechaza a un jugador con tilde o un traspaso reciente, no hay forma de comprobarlo».</p>
+                <p class="font-body text-base text-on-background leading-relaxed">Hecho verificado: Cada tablero diario de Playmaker incorpora un botón Revisar VAR en tiempo real para auditar fallos discutidos sin salir de la partida. El motor VAR contrasta alias ortográficos, traspasos permanentes frente a cesiones, registros de apariciones compartidas en Jugó Con y Compañeros (sin límite (10 rondas)), empates exactos de goleadores por temporada en Máximos Goleadores (temporadas 2012/13 a 2024/25) y actas oficiales de UEFA y FIFA para los titulares de Once Inicial. Si una respuesta cumple los criterios verificados del modo, el VAR revoca el fallo al instante y protege tu racha.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:#ec4899">CONSEJO PRÁCTICO:</strong> Antes de apelar al VAR, verifica si el modo excluye cesiones (Top Fichajes) o exige partidos oficiales compartidos (Jugó Con).
+                </p>
+            </article>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PON A PRUEBA ESTOS DATOS EN LOS 11 MODOS DIARIOS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/games/top_transfers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#00f0ff">Top Fichajes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#00f0ff" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/transfer_destination.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#39ff14">Destino de Fichaje</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#39ff14" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/top_scorers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#f59e0b">Máximos Goleadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">6 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#f59e0b" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/club_connect.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#e879f9">Conexión de Clubes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">3 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#e879f9" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/player_chain.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#38bdf8">Cadena de Jugadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#38bdf8" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/played_with.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#f97316">Jugó Con</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#f97316" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/passport_fc.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#10b981">Pasaporte FC</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#10b981" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/this_and_that.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#c084fc">Esto y Aquello</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#c084fc" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/anyone_but.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#ff6699">Cualquiera Menos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#ff6699" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/linem_up.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#a3e635">Once Inicial</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#a3e635" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/teammates.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:#06b6d4">Compañeros</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Sin límite (10 rondas)</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:#06b6d4" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PREGUNTAS FRECUENTES</h2>
+            <div class="space-y-4">
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Por qué Playmaker muestra todos los importes de fichajes en euros (€)?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Transfermarkt registra todos los traspasos internacionales en euros (€) usando la tasa histórica del movimiento, lo que permite comparar con precisión clubes de la Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 y ligas americanas.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Por qué no cuentan las cesiones en Top Fichajes pero sí en Destino de Fichaje?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Top Fichajes clasifica únicamente tarifas de traspaso permanente sin cesiones, mientras que Destino de Fichaje reconstruye toda la trayectoria sénior inversa incluyendo traspasos pagados, agentes libres y cesiones.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo decide Pasaporte FC el país de un futbolista con doble nacionalidad?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Pasaporte FC utiliza la nacionalidad FIFA principal registrada en Transfermarkt para cada jugador dentro de sus 1,440 filas verificadas de club-nacionalidad desde 1990.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Hasta qué fecha están actualizados los datos de Transfermarkt en Playmaker?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Todos los archivos verificados de Playmaker —fichajes por club, 50 nacionalidades FIFA, goleadores, trayectorias y Pasaporte FC— están actualizados a junio de 2026.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Quién tiene el fichaje verificado más caro de Colombia y de México en Playmaker?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>En nuestros registros verificados hasta junio de 2026, Jhon Durán lidera Colombia con €77.0M (por delante de los €75.0M de James Rodríguez) e Hirving Lozano lidera México con €50.0M.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Qué fuente oficial respalda las alineaciones de Once Inicial y los reclamos al VAR?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Las alineaciones históricas de Once Inicial cruzan Transfermarkt con actas oficiales de UEFA, FIFA y ligas domésticas, y el botón Revisar VAR audita en vivo cualquier respuesta discutida.</p></div>
+                </details>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA HUBS DE LIGAS, RESPUESTAS Y GUÍAS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Champions League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/serie-a/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Serie A</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/mundial/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mundial</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>
+                <a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#f59e0b">Cómo Jugar los 11 Modos</span><span class="material-symbols-outlined text-[18px]" style="color:#f59e0b" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#00f0ff">Juegos Wordle de Fútbol</span><span class="material-symbols-outlined text-[18px]" style="color:#00f0ff" aria-hidden="true">arrow_forward</span></a><a href="/es/respuestas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase" style="color:#10b981">Respuestas de Ayer y 7 Días</span><span class="material-symbols-outlined text-[18px]" style="color:#10b981" aria-hidden="true">arrow_forward</span></a>
+            </div>
+        </section>
+    </main>
+    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
+        <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
+    </footer>
+    <script src="../../../games/footy-i18n.min.js?v=17"></script>
+    <script src="../../../games/footy-ui.min.js?v=17"></script>
+</body>
+</html>

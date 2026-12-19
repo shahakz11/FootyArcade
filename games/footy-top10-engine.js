@@ -556,16 +556,11 @@
         alreadyWrong = Boolean(matchRes.alreadyWrong);
         matchedIndices = Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
       } else {
-        alreadyCorrect = Array.from(guessedPlayers).some((p) =>
-          FootyUI.isPlayerMatch(p, matched.Name)
-        );
+        alreadyCorrect = Array.from(guessedPlayers).some((p) => FootyUI.isPlayerMatch(p, matched));
         alreadyWrong = wrongGuesses.has(matched.Name);
         if (!alreadyCorrect && !alreadyWrong) {
           items.forEach((item, idx) => {
-            if (
-              FootyUI.isPlayerMatch(matched.Name, item.player_name) &&
-              !guessedPlayers.has(item.player_name)
-            ) {
+            if (FootyUI.isPlayerMatch(matched, item) && !guessedPlayers.has(item.player_name)) {
               matchedIndices.push(idx);
             }
           });
@@ -945,7 +940,7 @@
             return Boolean(res && (res.alreadyCorrect || res.alreadyWrong));
           }
           return Boolean(
-            Array.from(guessedPlayers).some((g) => FootyUI.isPlayerMatch(g, p.Name)) ||
+            Array.from(guessedPlayers).some((g) => FootyUI.isPlayerMatch(g, p)) ||
             (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name))
           );
         },

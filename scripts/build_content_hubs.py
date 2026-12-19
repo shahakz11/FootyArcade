@@ -1437,6 +1437,18 @@ LEAGUE_CONFIGS = [
                 "fees in euros, spot rare club-country overlaps, and switch seamlessly between English "
                 "and Spanish at any time without losing your daily streak.",
             ),
+            (
+                "CONMEBOL, Copa America & CONCACAF Stars in Playmaker's Americas Archive",
+                "International football trivia spans far beyond Europe. Playmaker's verified "
+                "Transfermarkt nationality archive tracks Copa America, CONMEBOL, Copa Libertadores, "
+                "and CONCACAF nations across 50 FIFA countries: Brazil (Neymar, €222.0M), Argentina "
+                "(Enzo Fernández, €121.0M; Gonzalo Higuaín, €90.0M), Ecuador (Moisés Caicedo, "
+                "€116.0M), Uruguay (Darwin Núñez, €85.0M; Luis Suárez, €81.72M), Colombia (Jhon "
+                "Durán, €77.0M; James Rodríguez, €75.0M), United States (Christian Pulisic, €64.0M), "
+                "Mexico (Hirving Lozano, €50.0M; Edson Álvarez, €38.0M; Raúl Jiménez, €38.0M), "
+                "Chile (Alexis Sánchez, €42.5M; Arturo Vidal, €39.25M), and Paraguay (Juan Iturbe, "
+                "€24.5M; Miguel Almirón, €24.0M).",
+            ),
         ],
         "editorial_es": [
             (
@@ -1450,6 +1462,21 @@ LEAGUE_CONFIGS = [
                 "{top_transfer_player} marca el techo histórico entre selecciones campeonas con "
                 "{top_transfer_fee} ({top_transfer_nation_es}, {top_transfer_year}). Dominar los "
                 "fichajes récord de cada campeona te da ventaja inmediata en Top Fichajes.",
+            ),
+            (
+                "Copa América, CONMEBOL, Copa Libertadores y CONCACAF en Transfermarkt",
+                "El fútbol de selecciones en América Latina y CONCACAF ocupa un lugar central en "
+                "Playmaker. Desde campeones de Copa América y figuras surgidas de la Copa "
+                "Libertadores hasta referentes de CONMEBOL y México, nuestro archivo verificado de "
+                "Transfermarkt recoge los traspasos permanentes récord en euros de las grandes "
+                "selecciones americanas: Brasil (Neymar, €222.0M; Philippe Coutinho, €135.0M), "
+                "Argentina (Enzo Fernández, €121.0M; Gonzalo Higuaín, €90.0M), Ecuador (Moisés "
+                "Caicedo, €116.0M), Uruguay (Darwin Núñez, €85.0M; Luis Suárez, €81.72M), Colombia "
+                "(Jhon Durán, €77.0M; James Rodríguez, €75.0M), México (Hirving Lozano, €50.0M; "
+                "Edson Álvarez, €38.0M; Raúl Jiménez, €38.0M), Chile (Alexis Sánchez, €42.5M; "
+                "Arturo Vidal, €39.25M) y Paraguay (Juan Iturbe, €24.5M; Miguel Almirón, €24.0M). "
+                "Conocer estos registros verificados te permite resolver tableros de Top Fichajes "
+                "y Pasaporte FC sin fallar vidas.",
             ),
             (
                 "50 nacionalidades FIFA verificadas en Top Fichajes",
@@ -1550,6 +1577,10 @@ LEAGUE_CONFIGS = [
                 "¿Puedo cambiar entre español e inglés en el hub del Mundial?",
                 "Sí. Pulsa EN | ES en la cabecera para pasar directamente entre /es/ligas/mundial/ y /leagues/world-cup/ y jugar los {mode_count} modos diarios en ambos idiomas.",
             ),
+            (
+                "¿Incluye Playmaker selecciones de Copa América, CONMEBOL y México?",
+                "Sí. Nuestro archivo verificado de Transfermarkt cubre selecciones de CONMEBOL y CONCACAF como Argentina, Brasil, Uruguay, México, Colombia, Ecuador, Chile y Paraguay en Top Fichajes y Pasaporte FC.",
+            ),
         ],
     },
 ]
@@ -1584,6 +1615,10 @@ GUIDE_ROUTES = {
     "how_to_play": {
         "en_path": "/guides/how-to-play/",
         "es_path": "/es/guias/como-jugar/",
+    },
+    "transfer_fact_check": {
+        "en_path": "/guides/transfer-trivia-fact-check/",
+        "es_path": "/es/guias/verificacion-datos-fichajes/",
     },
 }
 
@@ -2063,9 +2098,10 @@ def render_header(lang, asset_prefix, en_path, es_path):
     ig_aria = "Playmaker en Instagram" if is_es else "Playmaker on Instagram"
     tt_aria = "Playmaker en TikTok" if is_es else "Playmaker on TikTok"
     yt_aria = "Playmaker en YouTube" if is_es else "Playmaker on YouTube"
+    home_aria = "Inicio de PLAYMAKER" if is_es else "PLAYMAKER Home"
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
-        <a href="{home_href}" class="flex items-center group" aria-label="PLAYMAKER Home">
+        <a href="{home_href}" class="flex items-center group" aria-label="{home_aria}">
             <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
@@ -2115,6 +2151,7 @@ def render_footer(lang, asset_prefix):
             ("/es/ligas/mundial/", "Mundial"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
+            ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
             ("/es/trivia/", "Preguntas de Trivia"),
             ("/es/respuestas/", "Respuestas de Ayer"),
         ]
@@ -2141,6 +2178,7 @@ def render_footer(lang, asset_prefix):
             ("/leagues/world-cup/", "World Cup Trivia"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
+            ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
             ("/trivia/", "Football Trivia Bank"),
             ("/answers/", "Yesterday's Answers"),
         ]
@@ -2835,7 +2873,7 @@ def render_league_hub(cfg, records, lang, games=None):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-14">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{leagues_anchor}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
@@ -3359,7 +3397,7 @@ def render_wordle_guide(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -3686,7 +3724,7 @@ def render_how_to_play_guide(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
@@ -3733,6 +3771,734 @@ def render_how_to_play_guide(games, lang):
 """
 
 
+def render_transfer_fact_check_guide(games, lang):
+    is_es = lang == "es"
+    mode_count = len(games)
+    games_by_id = {g["id"]: g for g in games}
+    linem_name = games_by_id.get("linem_up", {}).get(
+        "name_es" if is_es else "name", "Once Inicial" if is_es else "Lin'em Up"
+    )
+    teammates_cfg = games_by_id.get("teammates", {"initialLives": 0})
+    teammates_name = teammates_cfg.get(
+        "name_es" if is_es else "name", "Compañeros" if is_es else "Teammates"
+    )
+    teammates_lives_lbl = format_lives_label(teammates_cfg, lang=lang)
+
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = GUIDE_ROUTES["transfer_fact_check"]["en_path"]
+    es_path = GUIDE_ROUTES["transfer_fact_check"]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    guides_anchor = (
+        GUIDE_ROUTES["guides_index"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["guides_index"]["en_path"]
+    )
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    if is_es:
+        title = "Verificación de Datos de Fichajes Transfermarkt | Playmaker"
+        description = (
+            "Verifica importes de fichajes en euros, exclusión de cesiones, reglas de doble "
+            "nacionalidad en Pasaporte FC y apelaciones VAR en Playmaker."
+        )
+        h1_html = (
+            'VERIFICACIÓN DE <span class="text-primary-container neon-text-glow">'
+            "DATOS DE FICHAJES</span>"
+        )
+        subtitle = (
+            "Guía basada en los registros verificados de Transfermarkt (actualizados a junio de "
+            "2026) para resolver los mitos y dudas más frecuentes de la trivia de fútbol."
+        )
+        crumb_label = "Verificación de Fichajes"
+        summary_label = "RESUMEN DE VERIFICACIÓN TRANSFERMARKT"
+        summary_body = (
+            "Los debates en trivia de fútbol casi siempre nacen de cinco fuentes de confusión: "
+            "confundir cesiones con traspasos permanentes en Top Fichajes, mezclar titulares en "
+            "libras esterlinas con cifras oficiales en euros (€), asumir dobles nacionalidades en "
+            "Pasaporte FC, olvidar que Destino de Fichaje incluye cesiones y agentes libres en "
+            "orden cronológico inverso, o ignorar el botón Revisar VAR. Esta guía documenta "
+            f"cada regla con cifras exactas extraídas de los archivos CSV verificados de los "
+            f"{mode_count} modos activos de Playmaker, actualizados a junio de 2026."
+        )
+        table_h2 = "TABLA DE REFERENCIA RÁPIDA: CIFRAS VERIFICADAS EN TRANSFERMARKT"
+        table_pill = "DATOS EN EUROS (€) · JUNIO 2026"
+        th_player = "Futbolista"
+        th_move = "Traspaso Verificado"
+        th_fee = "Importe (€)"
+        th_rule = "Regla / Aclaración Clave"
+        ref_rows = [
+            (
+                "Neymar",
+                "Barcelona → Paris Saint-Germain (2017)",
+                "€222.0M",
+                "Récord absoluto global y de Brasil en Top Fichajes (cláusula permanente).",
+            ),
+            (
+                "Kylian Mbappé",
+                "AS Monaco → Paris Saint-Germain (2018)",
+                "€180.0M",
+                "La cesión inicial de 2017 no cuenta en Top Fichajes; cuenta el fichaje definitivo de 2018.",
+            ),
+            (
+                "Jude Bellingham",
+                "Borussia Dortmund → Real Madrid (2023)",
+                "€127.0M",
+                "Cifra oficial en euros en Transfermarkt (por encima de la estimación inicial en prensa).",
+            ),
+            (
+                "Florian Wirtz",
+                "Bayer Leverkusen → Liverpool (2025)",
+                "€125.0M",
+                "Récord verificado de Alemania en Top Fichajes por nacionalidad (actualizado a junio de 2026).",
+            ),
+            (
+                "Enzo Fernández",
+                "Benfica → Chelsea (2023)",
+                "€121.0M",
+                "Récord permanente de Argentina; convertido a euros frente a titulares ingleses de £106.8M.",
+            ),
+            (
+                "Moisés Caicedo",
+                "Brighton → Chelsea (2023)",
+                "€116.0M",
+                "Récord verificado de Ecuador; los titulares en libras incluyen variables no fijas.",
+            ),
+            (
+                "Declan Rice",
+                "West Ham United → Arsenal (2023)",
+                "€116.6M",
+                "Registrado en euros por Transfermarkt; diferente a la cifra mediática de £105M.",
+            ),
+            (
+                "Hirving Lozano",
+                "PSV Eindhoven → Napoli (2019)",
+                "€50.0M",
+                "Récord permanente verificado de México en Top Fichajes por delante de Edson Álvarez (€38.0M).",
+            ),
+        ]
+        case_files = [
+            {
+                "num": "01",
+                "badge": "TOP FICHAJES Y CONEXIÓN DE CLUBES",
+                "accent": "#00f0ff",
+                "title": "Por qué las cesiones se excluyen en Top Fichajes (y cómo cuentan las compras diferidas)",
+                "myth": "Mito habitual: «Un jugador cedido con tarifa de préstamo u opción de compra debería figurar entre los 10 fichajes más caros del club en el año de la cesión».",
+                "verdict": (
+                    "Hecho verificado: Top Fichajes y Conexión de Clubes utilizan exclusivamente "
+                    "traspasos permanentes registrados en Transfermarkt, excluyendo cesiones puras "
+                    "y devoluciones de préstamo. El caso más citado es Kylian Mbappé: aunque llegó "
+                    "al Paris Saint-Germain en verano de 2017 mediante cesión desde el AS Monaco, "
+                    "nuestro registro verificado contabiliza su traspaso permanente de €180.0M con "
+                    "fecha 2018-07-01. De forma similar, Romelu Lukaku aparece en nuestro archivo "
+                    "por sus cinco traspasos definitivos verificados —Inter → Chelsea (€113.0M, "
+                    "2021), Everton → Manchester United (€84.7M, 2017), Manchester United → Inter "
+                    "(€74.0M, 2019), Chelsea → Everton (€35.36M, 2014) y Chelsea → Napoli (€30.7M, "
+                    "2024)—, mientras que sus cesiones intermedias al Inter y a la Roma quedan "
+                    "fuera del ranking de costes permanentes. Lo mismo ocurre con Antony: su venta "
+                    "definitiva del Ajax al Manchester United (€95.0M, 2022) y su traspaso "
+                    "permanente al Real Betis (€22.0M, 2025) sí computan, pero no las cesiones "
+                    "simples."
+                ),
+                "tip": "Si un fichaje famoso llegó primero cedido, comprueba el año en que se ejecutó la compra definitiva antes de gastar una vida en Top Fichajes.",
+            },
+            {
+                "num": "02",
+                "badge": "CONVERSIÓN A EUROS (€) VS. LIBRAS (£)",
+                "accent": "#39ff14",
+                "title": "Por qué las cifras en euros de Transfermarkt difieren de los titulares en libras esterlinas",
+                "myth": "Mito habitual: «Moisés Caicedo costó £115M y Declan Rice £105M, así que el orden del ranking está mal».",
+                "verdict": (
+                    "Hecho verificado: Todos los importes de Playmaker se estandarizan en euros "
+                    "(€) según la tasa histórica y el criterio contable de Transfermarkt, que "
+                    "registra la tarifa fija acordada y las variables ya devengadas en lugar de "
+                    "los máximos hipotéticos que publican los tabloides británicos. En nuestros "
+                    "archivos verificados actualizados a junio de 2026, Jude Bellingham figura en "
+                    "€127.0M (Borussia Dortmund → Real Madrid, 2023), Florian Wirtz en €125.0M "
+                    "(Bayer Leverkusen → Liverpool, 2025), Enzo Fernández en €121.0M (Benfica → "
+                    "Chelsea, 2023), Jack Grealish en €117.5M (Aston Villa → Manchester City, "
+                    "2021), Declan Rice en €116.6M (West Ham United → Arsenal, 2023) y Moisés "
+                    "Caicedo en €116.0M (Brighton → Chelsea, 2023). También explica por qué "
+                    "Ousmane Dembélé (€148.0M, 2017) supera a Philippe Coutinho (€135.0M, 2018) "
+                    "en el Barcelona y por qué Darwin Núñez aparece en €85.0M (Benfica → "
+                    "Liverpool, 2022) y Kepa Arrizabalaga en €80.0M (Athletic Club → Chelsea, "
+                    "2018)."
+                ),
+                "tip": "En clubes de la Premier League piensa siempre en el valor base convertido a euros (€), no en el titular máximo con bonus en libras (£).",
+            },
+            {
+                "num": "03",
+                "badge": "PASAPORTE FC Y DOBLE NACIONALIDAD",
+                "accent": "#a855f7",
+                "title": "Reglas de doble nacionalidad FIFA y unicornios verificados en Pasaporte FC",
+                "myth": "Mito habitual: «Un jugador con doble pasaporte sirve para cualquiera de sus dos países en Pasaporte FC».",
+                "verdict": (
+                    "Hecho verificado: Pasaporte FC se construye sobre 1,440 filas verificadas de "
+                    "club y nacionalidad con apariciones sénior desde 1990. Cada futbolista se "
+                    "asigna a su nacionalidad FIFA principal registrada en Transfermarkt —la "
+                    "selección absoluta a la que representa oficialmente o su nacionalidad "
+                    "primaria en ficha— para evitar ambigüedades y duplicidades en el tamaño de "
+                    "cada bolsa. Ese rigor es lo que hace posibles los sellos de nivel El "
+                    "Unicornio (bolsa de 1 jugador): por ejemplo, en nuestros datos verificados, "
+                    "Eiður Guðjohnsen es el único futbolista de Islandia en el Barcelona "
+                    "(pool_size=1) y Alexis Sánchez es el único chileno verificado del Arsenal "
+                    "(pool_size=1), mientras que en niveles Fácil abundan bolsas amplias como "
+                    "Francia en el Barcelona (14 jugadores), Inglaterra en el Arsenal (71 "
+                    "jugadores) o Argentina en la Juventus (12 jugadores)."
+                ),
+                "tip": "Guarda tus 5 vidas en los niveles Fácil y Medio usando internacionales absolutos inequívocos para llegar intacto al nivel 4 (El Unicornio).",
+            },
+            {
+                "num": "04",
+                "badge": "DESTINO DE FICHAJE EN ORDEN INVERSO",
+                "accent": "#f59e0b",
+                "title": "Por qué Destino de Fichaje incluye cesiones y agentes libres en orden cronológico inverso",
+                "myth": "Mito habitual: «Destino de Fichaje solo cuenta fichajes millonarios y avanza desde el primer club juvenil hasta hoy».",
+                "verdict": (
+                    "Hecho verificado: A diferencia de Top Fichajes, Destino de Fichaje recorre "
+                    "estrictamente hacia atrás la trayectoria sénior del futbolista —desde su "
+                    "club más reciente hasta su punto de partida— e incluye traspasos pagados, "
+                    "agentes libres y cesiones sénior oficiales según Transfermarkt. Por ejemplo, "
+                    "en nuestro CSV verificado de Destino de Fichaje (1,028 movimientos), Anthony "
+                    "Elanga se reconstruye hacia atrás desde Newcastle United (€61.4M, 2025) "
+                    "pasando por Nottingham Forest (€22.93M, 2023) hasta Manchester United; James "
+                    "Maddison retrocede desde Tottenham (€46.3M, 2023) y Leicester City (€25.0M, "
+                    "2018) hasta Norwich City (€2.65M, 2016) y Coventry; Ferland Mendy enlaza "
+                    "Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017) y Le Havre AC; y Sam Beukema "
+                    "conecta Napoli (€31.0M, 2025), Bologna (€10.88M, 2023) y AZ Alkmaar."
+                ),
+                "tip": "Lee siempre el año y el importe de cada salto antes de elegir: un movimiento a coste cero o una cifra modesta suele revelar el club puente intermedio.",
+            },
+            {
+                "num": "05",
+                "badge": "CONMEBOL, COPA AMÉRICA Y CONCACAF",
+                "accent": "#10b981",
+                "title": "Fichajes récord verificados de selecciones de América Latina y CONCACAF",
+                "myth": "Mito habitual: «James Rodríguez sigue siendo el fichaje más caro de Colombia y Raúl Jiménez lidera en solitario a México».",
+                "verdict": (
+                    "Hecho verificado: El mercado internacional actualizado a junio de 2026 ha "
+                    "reordenado varios récords históricos en nuestro archivo de 50 nacionalidades "
+                    "FIFA. En Colombia, Jhon Durán (€77.0M, Aston Villa → Al-Nassr, enero de "
+                    "2025) superó la marca de James Rodríguez (€75.0M, AS Monaco → Real Madrid, "
+                    "2014). En México, Hirving Lozano mantiene el récord con €50.0M (PSV "
+                    "Eindhoven → Napoli, 2019), seguido por Edson Álvarez (€38.0M, Ajax → West "
+                    "Ham United, 2023) y Raúl Jiménez (€38.0M, Benfica → Wolverhampton Wanderers, "
+                    "2019). En Sudamérica completan la referencia Neymar en Brasil (€222.0M), "
+                    "Enzo Fernández en Argentina (€121.0M), Moisés Caicedo en Ecuador (€116.0M), "
+                    "Darwin Núñez en Uruguay (€85.0M, por delante de los €81.72M de Luis Suárez), "
+                    "Alexis Sánchez en Chile (€42.5M) y Juan Iturbe en Paraguay (€24.5M, apenas "
+                    "por encima de los €24.0M de Miguel Almirón)."
+                ),
+                "tip": "Cuando juegues Top Fichajes por nacionalidad, recuerda que los traspasos de 2024–2026 ya están integrados hasta junio de 2026.",
+            },
+            {
+                "num": "06",
+                "badge": "APELACIONES VAR, GOLEADORES Y ACTAS OFICIALES",
+                "accent": "#ec4899",
+                "title": "Casos límite de apelación VAR, empates de goleadores y alineaciones en Once Inicial",
+                "myth": "Mito habitual: «Si el buscador rechaza a un jugador con tilde o un traspaso reciente, no hay forma de comprobarlo».",
+                "verdict": (
+                    "Hecho verificado: Cada tablero diario de Playmaker incorpora un botón "
+                    "Revisar VAR en tiempo real para auditar fallos discutidos sin salir de la "
+                    "partida. El motor VAR contrasta alias ortográficos, traspasos permanentes "
+                    "frente a cesiones, registros de apariciones compartidas en Jugó Con y "
+                    f"{teammates_name} ({teammates_lives_lbl.lower()}), empates exactos de "
+                    "goleadores por temporada en Máximos Goleadores (temporadas 2012/13 a "
+                    f"2024/25) y actas oficiales de UEFA y FIFA para los titulares de {linem_name}. "
+                    "Si una respuesta cumple los criterios verificados del modo, el VAR revoca el "
+                    "fallo al instante y protege tu racha."
+                ),
+                "tip": "Antes de apelar al VAR, verifica si el modo excluye cesiones (Top Fichajes) o exige partidos oficiales compartidos (Jugó Con).",
+            },
+        ]
+        modes_h2 = f"PON A PRUEBA ESTOS DATOS EN LOS {mode_count} MODOS DIARIOS"
+        faqs = [
+            (
+                "¿Por qué Playmaker muestra todos los importes de fichajes en euros (€)?",
+                "Transfermarkt registra todos los traspasos internacionales en euros (€) usando la tasa histórica del movimiento, lo que permite comparar con precisión clubes de la Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 y ligas americanas.",
+            ),
+            (
+                "¿Por qué no cuentan las cesiones en Top Fichajes pero sí en Destino de Fichaje?",
+                "Top Fichajes clasifica únicamente tarifas de traspaso permanente sin cesiones, mientras que Destino de Fichaje reconstruye toda la trayectoria sénior inversa incluyendo traspasos pagados, agentes libres y cesiones.",
+            ),
+            (
+                "¿Cómo decide Pasaporte FC el país de un futbolista con doble nacionalidad?",
+                "Pasaporte FC utiliza la nacionalidad FIFA principal registrada en Transfermarkt para cada jugador dentro de sus 1,440 filas verificadas de club-nacionalidad desde 1990.",
+            ),
+            (
+                "¿Hasta qué fecha están actualizados los datos de Transfermarkt en Playmaker?",
+                "Todos los archivos verificados de Playmaker —fichajes por club, 50 nacionalidades FIFA, goleadores, trayectorias y Pasaporte FC— están actualizados a junio de 2026.",
+            ),
+            (
+                "¿Quién tiene el fichaje verificado más caro de Colombia y de México en Playmaker?",
+                "En nuestros registros verificados hasta junio de 2026, Jhon Durán lidera Colombia con €77.0M (por delante de los €75.0M de James Rodríguez) e Hirving Lozano lidera México con €50.0M.",
+            ),
+            (
+                f"¿Qué fuente oficial respalda las alineaciones de {linem_name} y los reclamos al VAR?",
+                f"Las alineaciones históricas de {linem_name} cruzan Transfermarkt con actas oficiales de UEFA, FIFA y ligas domésticas, y el botón Revisar VAR audita en vivo cualquier respuesta discutida.",
+            ),
+        ]
+        explore_h2 = "EXPLORA HUBS DE LIGAS, RESPUESTAS Y GUÍAS"
+        companion_links = [
+            (
+                GUIDE_ROUTES["how_to_play"]["es_path"],
+                f"Cómo Jugar los {mode_count} Modos",
+                "#f59e0b",
+            ),
+            (GUIDE_ROUTES["football_wordle"]["es_path"], "Juegos Wordle de Fútbol", "#00f0ff"),
+            ("/es/respuestas/", "Respuestas de Ayer y 7 Días", "#10b981"),
+        ]
+    else:
+        title = "Transfer Trivia Fact-Check: Transfermarkt Rules | Playmaker"
+        description = (
+            "Verify disputed football transfer fees, loan exclusions, Euro conversions, "
+            "dual-nationality Passport FC rules, and VAR appeals in Playmaker."
+        )
+        h1_html = (
+            'TRANSFER TRIVIA <span class="text-primary-container neon-text-glow">'
+            "FACT-CHECK GUIDE</span>"
+        )
+        subtitle = (
+            "Grounded strictly in Playmaker's verified Transfermarkt datasets (updated to June "
+            "2026) to settle the most disputed football trivia fees, loans, and nationality rules."
+        )
+        crumb_label = "Transfer Fact-Check"
+        summary_label = "TRANSFERMARKT FACT-CHECK OVERVIEW"
+        summary_body = (
+            "Disputed football trivia answers almost always trace back to five recurring traps: "
+            "counting loan spells inside Top Transfers, comparing British pound (£) tabloid "
+            "headlines against Transfermarkt Euro (€) fees, assuming dual-nationality eligibility "
+            "in Passport FC, forgetting that Transfer Destination includes loans and free moves "
+            "in reverse chronological order, or skipping the live Check VAR button. This guide "
+            "documents every rule with verified numbers pulled directly from Playmaker's CSV "
+            f"ledgers powering all {mode_count} active daily modes, updated to June 2026."
+        )
+        table_h2 = "QUICK REFERENCE: VERIFIED TRANSFERMARKT BENCHMARKS"
+        table_pill = "EURO (€) LEDGER · JUNE 2026"
+        th_player = "Player"
+        th_move = "Verified Transfer"
+        th_fee = "Verified Fee (€)"
+        th_rule = "Key Rule / Fact-Check Note"
+        ref_rows = [
+            (
+                "Neymar",
+                "Barcelona → Paris Saint-Germain (2017)",
+                "€222.0M",
+                "All-time global and Brazil permanent transfer benchmark in Top Transfers.",
+            ),
+            (
+                "Kylian Mbappé",
+                "AS Monaco → Paris Saint-Germain (2018)",
+                "€180.0M",
+                "Initial 2017 loan is excluded from Top Transfers; permanent 2018 transfer counts.",
+            ),
+            (
+                "Jude Bellingham",
+                "Borussia Dortmund → Real Madrid (2023)",
+                "€127.0M",
+                "Verified Transfermarkt Euro fee (higher than early base-fee press reports).",
+            ),
+            (
+                "Florian Wirtz",
+                "Bayer Leverkusen → Liverpool (2025)",
+                "€125.0M",
+                "Verified Germany nationality record in Top Transfers (updated to June 2026).",
+            ),
+            (
+                "Enzo Fernández",
+                "Benfica → Chelsea (2023)",
+                "€121.0M",
+                "Verified Argentina record; Euro conversion vs. £106.8M UK press headlines.",
+            ),
+            (
+                "Moisés Caicedo",
+                "Brighton → Chelsea (2023)",
+                "€116.0M",
+                "Verified Ecuador record; UK £115M headlines bundle unguaranteed add-ons.",
+            ),
+            (
+                "Declan Rice",
+                "West Ham United → Arsenal (2023)",
+                "€116.6M",
+                "Tracked in Euros on Transfermarkt rather than £105M domestic reporting.",
+            ),
+            (
+                "Hirving Lozano",
+                "PSV Eindhoven → Napoli (2019)",
+                "€50.0M",
+                "Verified Mexico permanent record ahead of Edson Álvarez (€38.0M) and Raúl Jiménez (€38.0M).",
+            ),
+        ]
+        case_files = [
+            {
+                "num": "01",
+                "badge": "TOP TRANSFERS & CLUB CONNECT",
+                "accent": "#00f0ff",
+                "title": "Why Loan Moves Are Excluded in Top Transfers (and How Loan-to-Permanent Deals Count)",
+                "myth": "Common misconception: 'A star who arrived on a paid loan with an obligation to buy should rank in that club's Top Transfers under the loan year.'",
+                "verdict": (
+                    "Verified fact: Top Transfers and Club Connect rank strictly permanent "
+                    "Transfermarkt fees and exclude pure loan moves and loan returns. Kylian "
+                    "Mbappé is the classic example: although he joined Paris Saint-Germain from "
+                    "AS Monaco on an initial loan in 2017, Playmaker's verified ledger records "
+                    "his permanent €180.0M transfer on 2018-07-01. Similarly, Romelu Lukaku "
+                    "appears across five verified permanent fees—Inter → Chelsea (€113.0M, 2021), "
+                    "Everton → Manchester United (€84.7M, 2017), Manchester United → Inter "
+                    "(€74.0M, 2019), Chelsea → Everton (€35.36M, 2014), and Chelsea → Napoli "
+                    "(€30.7M, 2024)—while his temporary loan spells back to Inter and Roma are "
+                    "excluded from permanent fee leaderboards. Antony follows the same rule: his "
+                    "permanent Ajax → Manchester United move (€95.0M, 2022) and Manchester United "
+                    "→ Real Betis move (€22.0M, 2025) count, while pure loans do not."
+                ),
+                "tip": "Whenever a marquee signing arrived on loan first, anchor on the permanent transfer year before risking a life in Top Transfers.",
+            },
+            {
+                "num": "02",
+                "badge": "EURO (€) CONVERSIONS VS. GBP (£) HEADLINES",
+                "accent": "#39ff14",
+                "title": "Why Transfermarkt Euro (€) Fees Differ From British Pound (£) Press Headlines",
+                "myth": "Common misconception: 'Moisés Caicedo cost £115M and Declan Rice cost £105M, so their ranking order must be reversed.'",
+                "verdict": (
+                    "Verified fact: Playmaker normalizes every fee in Euros (€) using "
+                    "Transfermarkt's verified historical ledger, which tracks agreed fixed fees "
+                    "and triggered bonuses rather than maximum hypothetical add-on packages "
+                    "quoted in British media. In our verified CSVs updated to June 2026, Jude "
+                    "Bellingham stands at €127.0M (Borussia Dortmund → Real Madrid, 2023), "
+                    "Florian Wirtz at €125.0M (Bayer Leverkusen → Liverpool, 2025), Enzo "
+                    "Fernández at €121.0M (Benfica → Chelsea, 2023), Jack Grealish at €117.5M "
+                    "(Aston Villa → Manchester City, 2021), Declan Rice at €116.6M (West Ham "
+                    "United → Arsenal, 2023), and Moisés Caicedo at €116.0M (Brighton → Chelsea, "
+                    "2023). The same Euro accounting explains why Ousmane Dembélé (€148.0M, 2017) "
+                    "ranks above Philippe Coutinho (€135.0M, 2018) at Barcelona, and why Darwin "
+                    "Núñez records at €85.0M (Benfica → Liverpool, 2022) and Kepa Arrizabalaga "
+                    "at €80.0M (Athletic Club → Chelsea, 2018)."
+                ),
+                "tip": "For Premier League clubs, convert mentally to Transfermarkt base Euros (€) rather than headline GBP (£) packages with unreached clauses.",
+            },
+            {
+                "num": "03",
+                "badge": "PASSPORT FC & DUAL NATIONALITY",
+                "accent": "#a855f7",
+                "title": "Dual-Nationality FIFA Eligibility Rules & Verified Unicorns in Passport FC",
+                "myth": "Common misconception: 'Any player holding dual citizenship unlocks both nations on a Passport FC board.'",
+                "verdict": (
+                    "Verified fact: Passport FC is built from 1,440 verified club-nationality "
+                    "rows covering senior appearances since 1990. Each player maps to their "
+                    "primary FIFA nationality recorded on Transfermarkt—the senior national team "
+                    "they represent or primary listed citizenship—so every stamp pool size is "
+                    "deterministic and unambiguous. That strict mapping creates genuine 1-player "
+                    "Unicorns in Tier 4: in our verified CSV, Eiður Guðjohnsen is Barcelona's "
+                    "sole verified Iceland stamp (pool_size=1) and Alexis Sánchez is Arsenal's "
+                    "sole verified Chile stamp (pool_size=1), contrasting with deep Easy-tier "
+                    "pools such as France at Barcelona (14 players), England at Arsenal (71 "
+                    "players), and Argentina at Juventus (12 players)."
+                ),
+                "tip": "Use unambiguous senior internationals to clear Tiers 1–3 cleanly so you reach Tier 4 (The Unicorn) with all 5 lives intact.",
+            },
+            {
+                "num": "04",
+                "badge": "REVERSE-CHRONOLOGICAL TRANSFER DESTINATION",
+                "accent": "#f59e0b",
+                "title": "Why Transfer Destination Includes Loans & Free Moves in Reverse Chronological Order",
+                "myth": "Common misconception: 'Transfer Destination only lists paid permanent transfers and runs forward from a player's youth academy.'",
+                "verdict": (
+                    "Verified fact: Unlike Top Transfers, Transfer Destination moves strictly "
+                    "backward from a player's most recent senior club to their earlier career "
+                    "stops, including paid transfers, free transfers, and official senior loans "
+                    "recorded on Transfermarkt. Across our verified 1,028-row Transfer "
+                    "Destination dataset, Anthony Elanga traces backward from Newcastle United "
+                    "(€61.4M, 2025) through Nottingham Forest (€22.93M, 2023) to Manchester "
+                    "United; James Maddison steps back from Tottenham (€46.3M, 2023) and "
+                    "Leicester City (€25.0M, 2018) to Norwich City (€2.65M, 2016) and Coventry; "
+                    "Ferland Mendy links Real Madrid (€48.0M, 2019), Lyon (€5.0M, 2017), and Le "
+                    "Havre AC; and Sam Beukema connects Napoli (€31.0M, 2025), Bologna (€10.88M, "
+                    "2023), and AZ Alkmaar."
+                ),
+                "tip": "Check the transfer year and fee clue on every step: a free transfer or modest fee almost always signals an intermediate stepping-stone club.",
+            },
+            {
+                "num": "05",
+                "badge": "AMERICAS, CONMEBOL & CONCACAF BENCHMARKS",
+                "accent": "#10b981",
+                "title": "Verified CONMEBOL, Copa America & CONCACAF Nationality Transfer Records",
+                "myth": "Common misconception: 'James Rodríguez still holds Colombia's transfer record and Raúl Jiménez is Mexico's sole record holder.'",
+                "verdict": (
+                    "Verified fact: Updated to June 2026 across 50 tracked FIFA nationalities, "
+                    "several Americas records have shifted. For Colombia, Jhon Durán (€77.0M, "
+                    "Aston Villa → Al-Nassr, January 2025) passed James Rodríguez (€75.0M, AS "
+                    "Monaco → Real Madrid, 2014). For Mexico, Hirving Lozano leads at €50.0M "
+                    "(PSV Eindhoven → Napoli, 2019), ahead of Edson Álvarez (€38.0M, Ajax → West "
+                    "Ham United, 2023) and Raúl Jiménez (€38.0M, Benfica → Wolverhampton "
+                    "Wanderers, 2019). Rounding out key Americas benchmarks are Neymar for Brazil "
+                    "(€222.0M), Enzo Fernández for Argentina (€121.0M), Moisés Caicedo for "
+                    "Ecuador (€116.0M), Darwin Núñez for Uruguay (€85.0M, ahead of Luis Suárez's "
+                    "€81.72M), Christian Pulisic for the United States (€64.0M), Alexis Sánchez "
+                    "for Chile (€42.5M), and Juan Iturbe for Paraguay (€24.5M, edging Miguel "
+                    "Almirón's €24.0M)."
+                ),
+                "tip": "When playing nationality Top Transfers boards, remember that 2024–2026 transfers are already reflected through June 2026.",
+            },
+            {
+                "num": "06",
+                "badge": "VAR APPEALS, GOLDEN BOOTS & MATCH SHEETS",
+                "accent": "#ec4899",
+                "title": "VAR Appeal Edge Cases, Golden Boot Ties & Official Match Sheets in Lin'em Up",
+                "myth": "Common misconception: 'If autocomplete misses a diacritic or a disputed appearance is marked wrong, there is no way to contest it.'",
+                "verdict": (
+                    "Verified fact: Every daily Playmaker board includes a live Check VAR appeal "
+                    "button that audits disputed guesses directly inside the game. The automated "
+                    "VAR check evaluates spelling/accent aliases, permanent vs. loan eligibility, "
+                    f"shared-match totals in Played With and {teammates_name} "
+                    f"({teammates_lives_lbl.lower()}), exact single-season Top Scorers ties "
+                    "(2012/13 through 2024/25), and official UEFA/FIFA match sheets for "
+                    f"{linem_name}. Whenever a contested guess meets the verified criteria for "
+                    "that mode, VAR overturns the call immediately and protects your daily streak."
+                ),
+                "tip": "Before clicking Check VAR, double-check whether the mode excludes loans (Top Transfers) or counts official matches together (Played With).",
+            },
+        ]
+        modes_h2 = f"PUT THESE FACTS TO THE TEST ACROSS ALL {mode_count} DAILY MODES"
+        faqs = [
+            (
+                "Why does Playmaker list all transfer fees in Euros (€) instead of pounds (£)?",
+                "Transfermarkt standardizes international transfers in Euros (€) at the historical transfer rate, allowing consistent comparison across Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and Americas clubs.",
+            ),
+            (
+                "Why are loans excluded from Top Transfers but included in Transfer Destination?",
+                "Top Transfers ranks permanent non-loan transfer fees only, whereas Transfer Destination reconstructs a player's full reverse-chronological senior career including paid transfers, free moves, and loans.",
+            ),
+            (
+                "How does Passport FC handle players with dual nationality?",
+                "Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990 so every pool size and Unicorn stamp stays exact.",
+            ),
+            (
+                "How up to date are Playmaker's Transfermarkt transfer and scorer datasets?",
+                "All Playmaker datasets—club transfers, 50 FIFA nationalities, Top Scorers seasons, Transfer Destination paths, and Passport FC stamps—are verified and updated to June 2026.",
+            ),
+            (
+                "Who holds the verified transfer fee records for Colombia and Mexico in Playmaker?",
+                "Updated to June 2026, Jhon Durán leads Colombia at €77.0M (ahead of James Rodríguez at €75.0M) and Hirving Lozano leads Mexico at €50.0M (ahead of Edson Álvarez and Raúl Jiménez at €38.0M).",
+            ),
+            (
+                f"What official sources back {linem_name} lineups and Check VAR appeals?",
+                f"{linem_name} cross-checks Transfermarkt with official UEFA, FIFA, and domestic league match sheets, while Check VAR audits contested guesses in real time inside every mode.",
+            ),
+        ]
+        explore_h2 = "EXPLORE LEAGUE HUBS, ANSWERS & GUIDES"
+        companion_links = [
+            (
+                GUIDE_ROUTES["how_to_play"]["en_path"],
+                f"How to Play All {mode_count} Modes",
+                "#f59e0b",
+            ),
+            (GUIDE_ROUTES["football_wordle"]["en_path"], "Football Wordle Guide", "#00f0ff"),
+            ("/answers/", "Yesterday's & 7-Day Answers", "#10b981"),
+        ]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Article",
+                "headline": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": DATE_MODIFIED,
+                "image": SOCIAL_IMAGE_URL,
+                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Inicio" if is_es else "Home",
+                        "item": home_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": "Guías" if is_es else "Guides",
+                        "item": f"{SITE_URL}{guides_anchor}",
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 3,
+                        "name": crumb_label,
+                        "item": canonical_url,
+                    },
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    ref_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(pl)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(mv)}</td>
+                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">{esc(fe)}</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">{esc(rl)}</td>
+                        </tr>"""
+        for pl, mv, fe, rl in ref_rows
+    )
+
+    ref_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{esc(th_player)}</th>
+                            <th scope="col" class="py-3 px-4">{esc(th_move)}</th>
+                            <th scope="col" class="py-3 px-4">{esc(th_fee)}</th>
+                            <th scope="col" class="py-3 pl-4">{esc(th_rule)}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{ref_rows_html}
+                    </tbody>
+                </table>"""
+
+    tip_lbl = "CONSEJO PRÁCTICO:" if is_es else "PRACTICAL TIP:"
+    case_cards_html = "\n".join(
+        f"""            <article id="fact-check-{c["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:{c["accent"]}">#{c["num"]} · {esc(c["badge"])}</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:{c["accent"]}" aria-hidden="true">shield</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(c["title"])}</h2>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:{c["accent"]}">{esc(c["myth"])}</p>
+                <p class="font-body text-base text-on-background leading-relaxed">{esc(c["verdict"])}</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:{c["accent"]}">{tip_lbl}</strong> {esc(c["tip"])}
+                </p>
+            </article>"""
+        for c in case_files
+    )
+
+    mode_pills_html = "\n".join(
+        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get("accentHex", "#39ff14")}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get("accentHex", "#39ff14")}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    league_links = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in LEAGUE_CONFIGS
+    )
+    companion_html = "".join(
+        f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase" style="color:{col}">{esc(lbl)}</span>'
+        f'<span class="material-symbols-outlined text-[18px]" style="color:{col}" aria-hidden="true">arrow_forward</span></a>'
+        for href, lbl, col in companion_links
+    )
+
+    head_html = render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="article",
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(crumb_label)}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{esc(summary_label)}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{esc(summary_body)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="fact-check-reference-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(table_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(table_pill)}</span>
+            </div>
+{render_scrollable_table_wrapper(ref_table_html, "fact-check-reference-table-heading")}
+        </section>
+
+        <section class="space-y-6">
+{case_cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{mode_pills_html}
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {league_links}
+                {companion_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def render_guides_index(games, lang):
     is_es = lang == "es"
     mode_count = len(games)
@@ -3752,6 +4518,11 @@ def render_guides_index(games, lang):
     )
     howto_path = (
         GUIDE_ROUTES["how_to_play"]["es_path"] if is_es else GUIDE_ROUTES["how_to_play"]["en_path"]
+    )
+    fact_check_path = (
+        GUIDE_ROUTES["transfer_fact_check"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["transfer_fact_check"]["en_path"]
     )
 
     if is_es:
@@ -3794,6 +4565,19 @@ def render_guides_index(games, lang):
                 "cta": "Ver Reglas",
                 "accent": "#f59e0b",
                 "icon": "rule",
+            },
+            {
+                "href": fact_check_path,
+                "url": f"{SITE_URL}{fact_check_path}",
+                "badge": "TRANSFERMARKT · FACT-CHECK",
+                "title": "Verificación de Datos de Fichajes",
+                "desc": (
+                    "Aclara importes en euros (€), exclusión de cesiones, reglas de doble "
+                    "nacionalidad en Pasaporte FC, trayectorias inversas y casos VAR."
+                ),
+                "cta": "Ver Datos",
+                "accent": "#10b981",
+                "icon": "shield",
             },
         ]
         modes_heading = f"LOS {mode_count} MODOS DIARIOS ACTIVOS"
@@ -3840,6 +4624,19 @@ def render_guides_index(games, lang):
                 "cta": "View Rules",
                 "accent": "#f59e0b",
                 "icon": "rule",
+            },
+            {
+                "href": fact_check_path,
+                "url": f"{SITE_URL}{fact_check_path}",
+                "badge": "TRANSFERMARKT · FACT-CHECK",
+                "title": "Transfer Trivia Fact-Check Guide",
+                "desc": (
+                    "Verify Euro (€) transfer fees, loan exclusions, dual-nationality Passport "
+                    "FC rules, reverse-chronological moves, and VAR appeal edge cases."
+                ),
+                "cta": "Read Fact-Check",
+                "accent": "#10b981",
+                "icon": "shield",
             },
         ]
         modes_heading = f"ALL {mode_count} ACTIVE DAILY MODES"
@@ -3950,7 +4747,7 @@ def render_guides_index(games, lang):
 {header_html}
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
         <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{esc(crumb_label)}</span>
@@ -3959,7 +4756,7 @@ def render_guides_index(games, lang):
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
         </section>
 
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 {guide_cards_html}
         </section>
 
@@ -4062,6 +4859,20 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             root_dir,
             GUIDE_ROUTES["how_to_play"]["es_path"],
             render_how_to_play_guide(games, lang="es"),
+        )
+    )
+    written.append(
+        write_page(
+            root_dir,
+            GUIDE_ROUTES["transfer_fact_check"]["en_path"],
+            render_transfer_fact_check_guide(games, lang="en"),
+        )
+    )
+    written.append(
+        write_page(
+            root_dir,
+            GUIDE_ROUTES["transfer_fact_check"]["es_path"],
+            render_transfer_fact_check_guide(games, lang="es"),
         )
     )
 
