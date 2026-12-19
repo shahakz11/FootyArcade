@@ -472,12 +472,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -1007,13 +1007,21 @@
         },
 
         getEndModalCopy({ isFullWin, isPartial, score, total }) {
+            const t = (key, params, fallback) =>
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t(key, params)
+                    : fallback;
             return {
-                title: isFullWin ? 'GOLDEN BOOT' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER'),
-                message: isFullWin
-                    ? 'Incredible! You solved the scorers grid flawlessly.'
+                title: isFullWin
+                    ? '¡BOTA DE ORO!'
                     : (isPartial
-                        ? `Full time whistle! You cleared the board and found ${score} out of ${total} top scorers.`
-                        : `You found ${score} out of ${total} top scorers.`)
+                        ? t('top10_solid_effort_title', null, '¡BUEN INTENTO!')
+                        : t('top10_game_over_title', null, 'FIN DE LA PARTIDA')),
+                message: isFullWin
+                    ? '¡Increíble! Resolviste la tabla de goleadores sin fallos.'
+                    : (isPartial
+                        ? `¡Pitido final! Completaste el tablero y acertaste ${score} de ${total} máximos goleadores.`
+                        : `Acertaste ${score} de ${total} máximos goleadores.`)
             };
         },
 

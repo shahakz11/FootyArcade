@@ -203,6 +203,10 @@ input#guess-input::placeholder {
     color: var(--fa-text-placeholder, #a3a3a3);
     opacity: 1;
 }
+.fa-feedback-input::placeholder {
+    color: var(--fa-text-placeholder, #a3a3a3);
+    opacity: 1;
+}
 
 /* ── Shared high-contrast keyboard focus outlines (WCAG 2.2 G195) ────────── */
 input#guess-input:focus-visible,

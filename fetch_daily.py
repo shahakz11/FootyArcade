@@ -527,6 +527,11 @@ def render_head_metadata_and_jsonld(
     return head_html + rest_html
 
 
+def _split_script_segments(html_body):
+    """Splits HTML body into alternating [non_script_html, script_block, ...] segments."""
+    return re.split(r"(<script\b[^>]*>[\s\S]*?</script>)", html_body, flags=re.IGNORECASE)
+
+
 def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None):
     """
     Transforms English compiled HTML into a fully localized Spanish game page:
@@ -888,6 +893,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (
             '<strong class="text-white font-title">3. Multi-Hit Crossovers:</strong> A player who fits multiple tables will automatically fill slots across all matching tables with a single guess!',
             '<strong class="text-white font-title">3. Aciertos Múltiples:</strong> ¡Un jugador que coincida con varias tablas completará casillas en todas ellas con un solo intento!',
+        ),
+        (
+            '<strong class="text-white font-title">4. Lives &amp; VAR:</strong> You start with 5 lives. An incorrect guess deducts 1 life (guessing the excluded star reminds you without costing a life). Think a rejected guess qualifies? Appeal with VAR!',
+            '<strong class="text-white font-title">4. Vidas y VAR:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida (adivinar a la estrella excluida te avisará sin restar vidas). ¿Crees que un intento rechazado es válido? ¡Apela con el VAR!',
         ),
         (
             '<strong class="text-white font-title">4. Lives:</strong> You start with 5 lives. An incorrect guess deducts 1 life. (Guessing the excluded star will remind you without costing a life!)',
@@ -1520,15 +1529,43 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
             '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
+        # Static HTML elements previously translated via js_replacements (scoped to HTML-only phase)
+        (
+            "STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:",
+            "PASO 1 — NOMBRA A UN JUGADOR QUE HAYA JUGADO EN:",
+        ),
+        (
+            '<span>Nationality: <strong id="revealed-target-nat"',
+            '<span>Nacionalidad: <strong id="revealed-target-nat"',
+        ),
+        (
+            '<span>Position: <strong id="revealed-target-pos"',
+            '<span>Posición: <strong id="revealed-target-pos"',
+        ),
+        ("Collect all 4 nationality stamps for", "¡Consigue los 4 sellos de nacionalidad de"),
+        ("Position: Forward", "Posición: Delantero"),
+        ("Position: Midfield", "Posición: Centrocampista"),
+        ("Position: Defender", "Posición: Defensa"),
+        ("Position: Goalkeeper", "Posición: Portero"),
+        ("The Solution Board", "El Panel de Respuestas"),
+        ("Find all matching players", "Encuentra a todos los jugadores"),
+        ("Locked Player", "Jugador Bloqueado"),
+        ("What is This & That?", "¿Qué es Esto y Aquello?"),
+        ("Full Board Revealed", "Panel Completo Revelado"),
+        (
+            "Review all matching players and their verified career credentials above.",
+            "Revisa todos los jugadores elegibles y sus registros de carrera verificados arriba.",
+        ),
+        ("VIEW RESULTS &amp; SHARE", "VER RESULTADOS Y COMPARTIR"),
+        ("Surrender", "Rendirse"),
+        ("Peak: €", "Pico: €"),
     ]
 
-    for orig, rep in global_replacements:
-        es_html = es_html.replace(orig, rep)
+    # Split body into alternating non-script HTML segments (even indices) and <script> blocks (odd indices)
+    # so HTML token replacements like "Lives:" and "Step:" never mutate JavaScript identifiers/keys.
+    body_segments = _split_script_segments(es_html)
 
-    # Translate standalone "Lives:" labels without corrupting JS keys like "initialLives:"
-    es_html = re.sub(r"(?<![A-Za-z0-9_$])Lives:", "Vidas:", es_html)
-
-    # Multiline / Flexible whitespace heading replacements
+    # Multiline / Flexible whitespace heading replacements (HTML-only phase)
     regex_headings = [
         (r">\s*The Career Path Puzzle\s*<", ">El Puzzle de Trayectoria<"),
         (r">\s*Stamp The Club Passport\s*<", ">Sella el Pasaporte del Club<"),
@@ -1603,11 +1640,122 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             ">Por favor selecciona un futbolista de la lista desplegable.<",
         ),
     ]
-    for pattern, rep in regex_headings:
-        es_html = re.sub(pattern, rep, es_html)
 
-    # 5. JavaScript Dynamic Logic Replacements
+    for seg_idx in range(0, len(body_segments), 2):
+        seg = body_segments[seg_idx]
+        for orig, rep in global_replacements:
+            seg = seg.replace(orig, rep)
+        seg = re.sub(r"(?<![A-Za-z0-9_$])Lives:", "Vidas:", seg)
+        for pattern, rep in regex_headings:
+            seg = re.sub(pattern, rep, seg)
+        body_segments[seg_idx] = seg
+
+    # 5. JavaScript Dynamic Logic Replacements (script-only phase)
     js_replacements = [
+        # Shared script-level labels & dropdown alerts
+        ("`PUZZLE #${puzzleNum} — PAST`", "`PUZZLE #${puzzleNum} — ANTERIOR`"),
+        (
+            "Please select a footballer from the dropdown list.",
+            "Por favor selecciona un futbolista de la lista desplegable.",
+        ),
+        (
+            "Please select a player name from the dropdown.",
+            "Por favor selecciona un jugador de la lista desplegable.",
+        ),
+        (
+            "Please select a valid footballer from the list.",
+            "Por favor selecciona un futbolista válido de la lista.",
+        ),
+        (
+            "Please select a club from the autocomplete list.",
+            "Por favor selecciona un club de la lista desplegable.",
+        ),
+        (
+            "Please select a club from the dropdown.",
+            "Por favor selecciona un club de la lista desplegable.",
+        ),
+        (
+            "Please pick a footballer from the dropdown.",
+            "Por favor selecciona un futbolista de la lista desplegable.",
+        ),
+        ('title="Reveal matches together"', 'title="Revelar partidos jugados juntos"'),
+        # Catalog network-error fallback strings across all 11 modes
+        (
+            "'Could not verify player — connection issue. Check your connection and try again.'",
+            "'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'",
+        ),
+        (
+            "'Could not verify club — connection issue. Check your connection and try again.'",
+            "'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'",
+        ),
+        # Top Transfers end-game modal copy
+        ("'MASTERMIND'", "'¡GENIO TOTAL!'"),
+        (
+            "'Incredible! You solved the transfer grid flawlessly.'",
+            "'¡Increíble! Resolviste la tabla de fichajes sin fallos.'",
+        ),
+        (
+            "`Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`",
+            "`¡Gran esfuerzo! Completaste el tablero y acertaste ${score} de ${total} fichajes récord.`",
+        ),
+        (
+            "`You found ${score} out of ${total} record transfers.`",
+            "`Acertaste ${score} de ${total} fichajes récord.`",
+        ),
+        # Top Scorers end-game modal copy
+        ("'GOLDEN BOOT'", "'¡BOTA DE ORO!'"),
+        (
+            "'Incredible! You solved the scorers grid flawlessly.'",
+            "'¡Increíble! Resolviste la tabla de goleadores sin fallos.'",
+        ),
+        (
+            "`Full time whistle! You cleared the board and found ${score} out of ${total} top scorers.`",
+            "`¡Pitido final! Completaste el tablero y acertaste ${score} de ${total} máximos goleadores.`",
+        ),
+        (
+            "`You found ${score} out of ${total} top scorers.`",
+            "`Acertaste ${score} de ${total} máximos goleadores.`",
+        ),
+        # Shared restore & end-game modal fallbacks (Transfer Destination / Top 10)
+        ("'CAREER SOLVED!'", "'¡TRAYECTORIA COMPLETADA!'"),
+        ("'CAREER SURVIVED!'", "'¡TRAYECTORIA SUPERADA!'"),
+        ("'GAME OVER'", "'FIN DE LA PARTIDA'"),
+        (
+            "'You have already completed this puzzle.'",
+            "'Ya has completado este puzzle.'",
+        ),
+        (
+            "`You already played this puzzle. Final score: ${score} / ${total}.`",
+            "`Ya jugaste este puzzle. Puntuación final: ${score} / ${total}.`",
+        ),
+        # Player Chain runtime feedback & toasts
+        ("title: '⭐️ INSTANT WIN! ⭐️'", "title: '⭐️ ¡VICTORIA DIRECTA! ⭐️'"),
+        (
+            "`You guessed the Player of the Day (${activeGameData.target_player}) directly!`",
+            "`¡Adivinaste directamente al Jugador del Día (${activeGameData.target_player})!`",
+        ),
+        ("title: 'STEP SOLVED!'", "title: '¡PASO SUPERADO!'"),
+        (
+            "`${matched} meets all active constraints!`",
+            "`¡${matched} cumple con todos los criterios activos!`",
+        ),
+        ("title: 'WRONG GUESS'", "title: 'INTENTO INCORRECTO'"),
+        (
+            "`${matched} did not play for ${activeClubsStr}. Lost 1 life.`",
+            "`${matched} no jugó en ${activeClubsStr}. Pierdes 1 vida.`",
+        ),
+        (
+            '`VAR Overruled: Step ${currStep.step_number} solved with "${matched}"!`',
+            '`VAR Corrige: ¡Paso ${currStep.step_number} resuelto con "${matched}"!`',
+        ),
+        (
+            '`VAR Overruled: ${currentStep.nationality} stamp unlocked with "${matched}"!`',
+            '`VAR Corrige: ¡Sello de ${currentStep.nationality} desbloqueado con "${matched}"!`',
+        ),
+        (
+            "`Skipped Step ${currStep.step_number}. Next constraint unlocked!`",
+            "`Paso ${currStep.step_number} saltado. ¡Siguiente criterio desbloqueado!`",
+        ),
         # Top Transfers JS dynamic labels
         (
             "document.getElementById('game-title').textContent    = 'Club Record Signings';",
@@ -2016,8 +2164,13 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ("'MATCH COMPLETED'", "'PARTIDO FINALIZADO'"),
     ]
 
-    for orig, rep in js_replacements:
-        es_html = es_html.replace(orig, rep)
+    for seg_idx in range(1, len(body_segments), 2):
+        seg = body_segments[seg_idx]
+        for orig, rep in js_replacements:
+            seg = seg.replace(orig, rep)
+        body_segments[seg_idx] = seg
+
+    es_html = "".join(body_segments)
 
     # 6. Game Specific Titles, Descriptions & SEO Meta Tags
     game_titles = {

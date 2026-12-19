@@ -476,12 +476,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -681,7 +681,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Tiemoué Bakayoko", "nationality": "France", "position": "Midfield", "transfers": [{"transfer_date": "2017-07-15 00:00:00", "from_club_name": "AS Monaco", "from_club_id": 162, "to_club_name": "Chelsea", "to_club_id": 631, "transfer_fee": 40000000.0, "market_value_in_eur": 16000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-07-28 00:00:00", "from_club_name": "Stade Rennais", "from_club_id": 273, "to_club_name": "AS Monaco", "to_club_id": 162, "transfer_fee": 8000000.0, "market_value_in_eur": 1250000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 182618, "player_name": "Tiemoué Bakayoko", "nationality": "France", "position": "Midfield", "transfers": [{"transfer_date": "2017-07-15 00:00:00", "from_club_name": "AS Monaco", "from_club_id": 162, "to_club_name": "Chelsea", "to_club_id": 631, "transfer_fee": 40000000.0, "market_value_in_eur": 16000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-07-28 00:00:00", "from_club_name": "Stade Rennais", "from_club_id": 273, "to_club_name": "AS Monaco", "to_club_id": 162, "transfer_fee": 8000000.0, "market_value_in_eur": 1250000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.";
         const PUZZLE_NUMBER    = 144;
         const PUZZLE_ID        = 144;
@@ -764,7 +764,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({
@@ -883,18 +887,27 @@
         const isPartial = result.outcome === 'partial' || (!result.won && score > 0 && score < total);
         const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
 
+        const t = (key, params, fallback) =>
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+                ? FootyI18n.t(key, params)
+                : fallback;
+
         modal.show({
             isRestore: true,
             gameId: GAME_ID,
             won: result.won,
             outcome,
             isPartial,
-            title: result.won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER'),
+            title: result.won
+                ? '¡TRAYECTORIA COMPLETADA!'
+                : (isPartial ? '¡TRAYECTORIA SUPERADA!' : t('top10_game_over_title', null, 'FIN DE LA PARTIDA')),
             message: result.won
-                ? 'You have already completed this puzzle.'
-                : (isPartial
-                    ? `You already played this puzzle. Final score: ${score} / ${total}.`
-                    : `You already played this puzzle. Final score: ${score} / ${total}.`),
+                ? t('top10_already_completed_msg', null, 'Ya has completado este puzzle.')
+                : t(
+                    'top10_already_played_msg',
+                    { score, total },
+                    `Ya jugaste este puzzle. Puntuación final: ${score} / ${total}.`
+                ),
             score: score,
             maxScore: total,
             lives: livesCtrl.get(),
@@ -912,7 +925,7 @@
     function saveCurrentProgress() {
         if (gameOver) return;
         storage.saveInProgress(puzzleNum, {
-            activePaso: activeStep,
+            activeStep: activeStep,
             score: score,
             lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             revealedSteps: Array.from(revealedSteps),
@@ -1119,7 +1132,7 @@
             const errMsg = isFetchErr
                 ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                     ? FootyI18n.t('catalog_submit_error_clubs')
-                    : 'Could not verify club — connection issue. Check your connection and try again.')
+                    : 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                 : errEl.dataset.defaultMsg;
             errEl.textContent = errMsg;
             errEl.classList.remove('hidden');
@@ -1278,7 +1291,13 @@
 
         const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
-        const modalTitle = won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER');
+        const modalTitle = won
+            ? '¡TRAYECTORIA COMPLETADA!'
+            : (isPartial
+                ? '¡TRAYECTORIA SUPERADA!'
+                : (typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('top10_game_over_title')
+                    : 'FIN DE LA PARTIDA'));
         const modalMsg = won
             ? '¡Excelente! Has acertado toda la trayectoria de fichajes.'
             : (isPartial

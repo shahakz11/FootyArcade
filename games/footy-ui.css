@@ -1167,6 +1167,10 @@ input#guess-input::placeholder {
   color: var(--fa-text-placeholder, #a3a3a3);
   opacity: 1;
 }
+.fa-feedback-input::placeholder {
+  color: var(--fa-text-placeholder, #a3a3a3);
+  opacity: 1;
+}
 input#guess-input:focus-visible,
 input.fa-feedback-input:focus-visible,
 select.fa-feedback-input:focus-visible,

@@ -541,12 +541,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -871,6 +871,16 @@
                     const nat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.Nationality || '') : (p.Nationality || '');
                     const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
                     return `${nat}${pos ? ' · ' + pos : ''}`;
+                },
+                isUsedFn: p => {
+                    if (!p) return false;
+                    const normName = norm(p.Name || '');
+                    if (guessedPlayers.has(normName)) return true;
+                    if (wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(p.Name)) return true;
+                    if (puzzleData && Array.isArray(puzzleData.answers) && manuallyRevealed.size > 0) {
+                        return puzzleData.answers.some((ans, idx) => manuallyRevealed.has(idx) && FootyUI.isPlayerMatch(p, ans));
+                    }
+                    return false;
                 }
             });
 
@@ -1136,7 +1146,7 @@
                 showResultModal(isFullWin, outcome, isPartial, gameRendirseed, null, true);
             });
 
-            // +1 Vida Button
+            // +1 Life Button
             document.getElementById('add-life-btn')?.addEventListener('click', () => {
                 if (!gameOver) livesCtrl.add();
             });
@@ -1230,7 +1240,7 @@
                     const errMsg = isFetchErr
                         ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                             ? FootyI18n.t('catalog_submit_error_players')
-                            : 'Could not verify player — connection issue. Check your connection and try again.')
+                            : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                         : errEl.dataset.defaultMsg;
                     errEl.textContent = errMsg;
                     errEl.classList.remove('hidden');
@@ -1479,7 +1489,7 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
             const isEs = isSpanish();
 
-            let modalTitle = won ? 'MASTERMIND' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER');
+            let modalTitle = won ? '¡GENIO TOTAL!' : (isPartial ? '¡BUEN INTENTO!' : 'FIN DE LA PARTIDA');
             let modalMsg = won
                 ? 'Flawless intersection! You identified every qualifying footballer.'
                 : (isPartial
@@ -1706,7 +1716,7 @@
                 : `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`;
 
             if (isFullWin) {
-                modalTitle = isEs ? '¡MAESTRO TOTAL!' : 'MASTERMIND';
+                modalTitle = isEs ? '¡MAESTRO TOTAL!' : '¡GENIO TOTAL!';
                 modalMsg = isEs
                     ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
                     : 'Flawless intersection! You identified every qualifying footballer.';
