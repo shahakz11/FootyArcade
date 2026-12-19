@@ -1155,6 +1155,103 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                         f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
                     )
 
+        # Keep same-nationality nat_goals tables in ascending threshold order (e.g., 75+ before 100+)
+        for i in range(len(processed)):
+            mi = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", processed[i]["label"])
+            if not mi:
+                continue
+            for j in range(i + 1, len(processed)):
+                mj = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", processed[j]["label"])
+                if not mj:
+                    continue
+                if mi.group(1).strip() == mj.group(1).strip() and int(mi.group(2)) > int(
+                    mj.group(2)
+                ):
+                    processed[i]["label"], processed[j]["label"] = (
+                        processed[j]["label"],
+                        processed[i]["label"],
+                    )
+                    processed[i]["answers"], processed[j]["answers"] = (
+                        processed[j]["answers"],
+                        processed[i]["answers"],
+                    )
+                    mi = mj
+
+        # Puzzle-level total-unique bounding pass: ensure unique answers across all 3 tables <= MAX_TOTAL_UNIQUE
+        for _ in range(3):
+            total_unique = len({a for item in processed for a in item["answers"]})
+            if total_unique <= MAX_TOTAL_UNIQUE:
+                break
+
+            tightened = False
+            # Try tightening nat_goals tables first (raising threshold), then largest tables via replacement
+            order = sorted(
+                range(len(processed)),
+                key=lambda i: (
+                    0 if _classify_label(processed[i]["label"]) == "nat_goals" else 1,
+                    -len(processed[i]["answers"]),
+                ),
+            )
+            for idx in order:
+                item = processed[idx]
+                lbl = item["label"]
+                excluded = item["row"]["excluded_player"]
+                other_tables = [p for j, p in enumerate(processed) if j != idx]
+                other_labels = {p["label"] for p in other_tables}
+                other_union = {a for p in other_tables for a in p["answers"]}
+
+                m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
+                if m_ng:
+                    adj = m_ng.group(1).strip()
+                    cur_n = int(m_ng.group(2))
+                    nat = get_nation_from_demonym(adj)
+                    if nat:
+                        excl_goals = get_player_goals_by_identity(
+                            excluded, nat, player_goals, by_norm_name_nat
+                        )
+                        for next_t in GOAL_THRESHOLDS:
+                            if next_t <= cur_n or excl_goals < next_t:
+                                continue
+                            new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                            new_unique = len(other_union | set(new_ans))
+                            if (
+                                MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
+                                and new_lbl not in other_labels
+                                and MIN_TOTAL_UNIQUE <= new_unique <= MAX_TOTAL_UNIQUE
+                            ):
+                                print(
+                                    f"  Day {gday} T{item['row']['table_number']} ({excluded}): "
+                                    f"tightened total unique {total_unique} -> {new_unique} via '{lbl}' -> '{new_lbl}' ({len(new_ans)})"
+                                )
+                                item["label"] = new_lbl
+                                item["answers"] = sorted(new_ans)
+                                rebound_count += 1
+                                tightened = True
+                                break
+                if tightened:
+                    break
+
+                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                if sub is not None:
+                    new_lbl, new_ans = sub
+                    new_unique = len(other_union | set(new_ans))
+                    if MIN_TOTAL_UNIQUE <= new_unique <= MAX_TOTAL_UNIQUE:
+                        print(
+                            f"  Day {gday} T{item['row']['table_number']} ({excluded}): "
+                            f"tightened total unique {total_unique} -> {new_unique} via '{lbl}' -> '{new_lbl}' ({len(new_ans)})"
+                        )
+                        item["label"] = new_lbl
+                        item["answers"] = new_ans
+                        rebound_count += 1
+                        tightened = True
+                        break
+
+            if not tightened:
+                print(
+                    f"  WARNING: Day {gday} ({processed[0]['row']['excluded_player']}) still has {total_unique} unique answers (> {MAX_TOTAL_UNIQUE})"
+                )
+                break
+
         for item in processed:
             r = item["row"]
             sorted_ans = item["answers"]
