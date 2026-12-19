@@ -306,6 +306,23 @@
     return `${EN_SHORT_MONTHS[month - 1]} ${day}, ${year}`;
   }
 
+  function initGameNote(note, opts) {
+    if (!note) return false;
+    const bar = $id(opts?.barId || 'game-note-bar');
+    const text = $id(opts?.textId || 'game-note-text');
+    if (!bar || !text) return false;
+    text.textContent = note;
+    bar.classList.remove('hidden');
+    return true;
+  }
+
+  function shakeElement(elOrId, durationMs = 400) {
+    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+    if (!el?.classList) return;
+    el.classList.add('animate-shake');
+    setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+  }
+
   // ── Module: src/footy-ui/js/normalization.js ──
   // Accent-insensitive text normalization and entity matching helpers
 
@@ -769,6 +786,40 @@
       if (normA && normA === normG) return true;
     }
     return false;
+  }
+
+  function dedupePlayers(rawPlayers) {
+    if (!Array.isArray(rawPlayers)) return [];
+    const map = new Map();
+    // eslint-disable-next-line no-control-regex
+    const hasNonAscii = (s) => /[^\x00-\x7F]/.test(s);
+    for (const p of rawPlayers) {
+      if (!p) continue;
+      const pName = p.Name || p.name;
+      if (!pName) continue;
+      const nat = p.Nationality || p.country || '';
+      const pos = p.Position || p.position || '';
+      const mv = Number(p.MarketValue || p.market_value || 0) || 0;
+      const hasPid = p.player_id !== undefined && p.player_id !== null && p.player_id !== '';
+      const key = hasPid
+        ? `pid:${p.player_id}`
+        : `${normalizeStr(pName)}|${normalizeStr(nat)}|${normalizeStr(pos)}`;
+      const prev = map.get(key);
+      if (!prev) {
+        const entry = { ...p, Name: pName, Nationality: nat, Position: pos, MarketValue: mv };
+        if (hasPid) entry.player_id = p.player_id;
+        map.set(key, entry);
+      } else {
+        map.set(key, {
+          ...prev,
+          Name: hasNonAscii(pName) && !hasNonAscii(prev.Name) ? pName : prev.Name,
+          Nationality: prev.Nationality || nat,
+          Position: prev.Position && prev.Position !== 'Player' ? prev.Position : pos,
+          MarketValue: Math.max(mv, prev.MarketValue || 0),
+        });
+      }
+    }
+    return Array.from(map.values());
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -2275,6 +2326,16 @@
     return result;
   }
 
+  function showGuessError(msg, elOrId = 'error-message') {
+    const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
+    if (el) {
+      el.textContent = msg;
+      el.classList?.remove('hidden');
+    }
+    FootyAnnouncer.announce(msg, 'assertive');
+    return msg;
+  }
+
   // ── Module: src/footy-ui/js/notifications.js ──
   // Theme-aware toast notifications and confirmation dialogs
 
@@ -3651,6 +3712,13 @@
     // Public method — returns whether the latest catalog fetch failed
     this.hasFetchError = () => lastFetchError;
 
+    // Public method — report submit error (fetch error or fallback) and clear stale selection
+    this.reportSubmitError = (opts) =>
+      reportCatalogError(
+        this,
+        Object.assign({ entity: isClubDropdown ? 'clubs' : 'players' }, opts)
+      );
+
     // Public method — update dataset
     this.setData = (newData) => {
       cfg.data = newData;
@@ -3930,6 +3998,41 @@
     });
   }
 
+  function reportCatalogError(dropdown, opts = {}) {
+    const isFetchErr = Boolean(
+      dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
+    );
+    const errEl =
+      typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
+    if (errEl && errEl.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
+      errEl.dataset.defaultMsg = errEl.textContent.trim();
+    }
+    const isClub = opts.entity === 'clubs' || opts.entity === 'club';
+    let msg;
+    if (isFetchErr) {
+      const key = isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players';
+      const fallback = isSpanishLocale()
+        ? isClub
+          ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+          : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+        : isClub
+          ? 'Could not verify club — connection issue. Check your connection and try again.'
+          : 'Could not verify player — connection issue. Check your connection and try again.';
+      msg = _tKey(key, fallback);
+    } else {
+      msg = opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
+    }
+    showGuessError(msg, errEl);
+    if (
+      opts.clearSelection !== false &&
+      dropdown &&
+      typeof dropdown.clearSelection === 'function'
+    ) {
+      dropdown.clearSelection();
+    }
+    return isFetchErr;
+  }
+
   // ── Module: src/footy-ui/js/lives.js ──
   // Animated life counter with ARIA live announcements
 
@@ -3949,9 +4052,19 @@
       typeof cfg === 'number'
         ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
         : cfg || {};
-    let lives = options.initial !== undefined ? options.initial : 5;
+    const initialLives = options.initial !== undefined ? options.initial : 5;
+    let lives = initialLives;
     const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
     const heartEl = options.heartId ? $id(options.heartId) : null;
+    const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
+    const maxForAdd = options.maxLivesForAdd !== undefined ? options.maxLivesForAdd : initialLives;
+
+    const isOver = () => typeof options.isGameOver === 'function' && Boolean(options.isGameOver());
+
+    function syncAddBtn() {
+      if (!addBtn?.classList) return;
+      addBtn.classList.toggle('hidden', isOver() || lives <= 0 || lives >= maxForAdd);
+    }
 
     function announceLivesCount(count) {
       const isEs = isSpanishLocale();
@@ -3984,8 +4097,9 @@
         announceLivesCount(lives);
       }
 
-      if (cfg.onChange) cfg.onChange(lives);
-      if (lives <= 0 && cfg.onDead) cfg.onDead();
+      if (options.onChange) options.onChange(lives);
+      if (lives <= 0 && options.onDead) options.onDead();
+      syncAddBtn();
     }
 
     this.get = () => lives;
@@ -4018,9 +4132,19 @@
     };
     this.loseLife = this.lose;
     this.isDead = () => lives <= 0;
+    this.syncAddBtn = syncAddBtn;
+
+    if (addBtn?.addEventListener) {
+      addBtn.addEventListener('click', () => {
+        if (isOver() || lives >= maxForAdd) return;
+        this.add();
+        if (typeof options.onAddLife === 'function') options.onAddLife();
+      });
+    }
 
     // Render initial value
     if (counterEl) counterEl.textContent = lives;
+    syncAddBtn();
   }
 
   // ── Module: src/footy-ui/js/storage.js ──
@@ -10077,12 +10201,17 @@
       preserveFocusOnRemoval,
       FootyDropdown,
       formatPlayerBadge,
+      reportCatalogError,
       FootyLives,
       FootyModal,
       FootyStorage,
       FootyWrongGuesses,
       buildBackInTimeLinks,
       initAccentColor,
+      initGameNote,
+      isSpanishLocale,
+      showGuessError,
+      shakeElement,
       share,
       shareWhatsApp,
       buildShareText,
@@ -10119,6 +10248,7 @@
       canonicalClub,
       isClubMatch,
       isPlayerMatch,
+      dedupePlayers,
       initPWAInstall,
       showIOSInstallSheet,
       renderPWABanner,

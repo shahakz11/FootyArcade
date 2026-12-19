@@ -589,9 +589,22 @@ test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic=
     path.join(ROOT_DIR, 'games', 'footy-top10-engine.js'),
     'utf8'
   );
+  const accessibilitySrc = fs.readFileSync(
+    path.join(ROOT_DIR, 'src', 'footy-ui', 'js', 'accessibility.js'),
+    'utf8'
+  );
   assert.ok(
-    top10Engine.includes('FootyUI.announce('),
-    'games/footy-top10-engine.js must route validation error through FootyUI.announce'
+    accessibilitySrc.includes('export function showGuessError') &&
+      accessibilitySrc.includes("FootyAnnouncer.announce(msg, 'assertive')"),
+    'src/footy-ui/js/accessibility.js showGuessError() must announce assertively'
+  );
+  const hasAnnounceOrHelper = (code) =>
+    code.includes('FootyUI.announce(') ||
+    code.includes('FootyUI.reportCatalogError(') ||
+    code.includes('FootyUI.showGuessError(');
+  assert.ok(
+    hasAnnounceOrHelper(top10Engine),
+    'games/footy-top10-engine.js must route validation error through FootyUI.announce or FootyUI.reportCatalogError'
   );
 
   const alertRe = /<div[^>]*id="error-message"[^>]*role="alert"[^>]*aria-atomic="true"/;
@@ -608,8 +621,8 @@ test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic=
       );
     } else if (g.id !== 'this_and_that') {
       assert.ok(
-        engineCode.includes('FootyUI.announce('),
-        `src/engines/${g.id}.js must route validation error through FootyUI.announce`
+        hasAnnounceOrHelper(engineCode),
+        `src/engines/${g.id}.js must route validation error through FootyUI.announce or FootyUI.reportCatalogError`
       );
     }
 

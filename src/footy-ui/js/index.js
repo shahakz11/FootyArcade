@@ -12,7 +12,10 @@
 
 import {
   enforceCanonicalDomain,
+  isSpanishLocale,
   initAccentColor,
+  initGameNote,
+  shakeElement,
   formatFee,
   formatCompetition,
   formatMatchDate,
@@ -27,6 +30,7 @@ import {
   canonicalClub,
   isClubMatch,
   isPlayerMatch,
+  dedupePlayers,
 } from './normalization.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyCatalog } from './catalog.js';
@@ -35,9 +39,10 @@ import {
   FootyDialog,
   moveFocusSafely,
   preserveFocusOnRemoval,
+  showGuessError,
 } from './accessibility.js';
 import { toast, confirmModal } from './notifications.js';
-import { FootyDropdown, formatPlayerBadge } from './dropdown.js';
+import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
 import { FootyLives } from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
@@ -109,12 +114,17 @@ function initFootyUIRuntime(global) {
     preserveFocusOnRemoval,
     FootyDropdown,
     formatPlayerBadge,
+    reportCatalogError,
     FootyLives,
     FootyModal,
     FootyStorage,
     FootyWrongGuesses,
     buildBackInTimeLinks,
     initAccentColor,
+    initGameNote,
+    isSpanishLocale,
+    showGuessError,
+    shakeElement,
     share,
     shareWhatsApp,
     buildShareText,
@@ -151,6 +161,7 @@ function initFootyUIRuntime(global) {
     canonicalClub,
     isClubMatch,
     isPlayerMatch,
+    dedupePlayers,
     initPWAInstall,
     showIOSInstallSheet,
     renderPWABanner,
