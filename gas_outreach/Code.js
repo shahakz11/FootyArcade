@@ -10,6 +10,7 @@ const SPREADSHEET_ID = '1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q';
 const OUTREACH_API_TOKEN_PROPERTY = 'OUTREACH_API_TOKEN';
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
+  'NEEDS_FALLBACK',
   'READY',
   'SENT',
   'BOUNCED',
@@ -17,6 +18,8 @@ const STATUS_OPTIONS = [
   'SKIP',
   'ERROR',
 ];
+const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
+const MAX_REDIRECT_HOPS = 3;
 const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const IPV4_LITERAL_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const BLOCKED_DOMAIN_SUFFIXES = [
@@ -116,6 +119,343 @@ function validateAndNormalizeDomain(rawDomain) {
   }
 
   return domain;
+}
+
+/**
+ * Escapes special RegExp characters in a literal string.
+ */
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Normalizes a hostname for exact domain-boundary comparison (lowercase, no leading www.).
+ */
+function normalizeHostForComparison(host) {
+  return String(host || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, '');
+}
+
+/**
+ * Parses an absolute http/https URL into its components without relying on the
+ * browser/Node URL global (which is unavailable in Google Apps Script).
+ */
+function parseHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\s\\]/.test(trimmed)) return null;
+
+  const match = trimmed.match(/^(https?):\/\/([^/?#]+)([^?#]*)(\?[^#]*)?(?:#.*)?$/i);
+  if (!match) return null;
+
+  const scheme = match[1].toLowerCase();
+  const authority = match[2].toLowerCase();
+  const path = match[3] || '/';
+  const query = match[4] || '';
+
+  return {
+    scheme: scheme,
+    authority: authority,
+    path: path,
+    query: query,
+    baseUrl: scheme + '://' + authority,
+    normalizedUrl: scheme + '://' + authority + path + query,
+  };
+}
+
+/**
+ * Resolves "." and ".." path segments per RFC 3986.
+ */
+function normalizePathSegments(rawPath) {
+  const path = rawPath || '/';
+  const isTrailingSlash = path.endsWith('/');
+  const segments = path.split('/');
+  const resolved = [];
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (!seg || seg === '.') continue;
+    if (seg === '..') {
+      if (resolved.length > 0) resolved.pop();
+    } else {
+      resolved.push(seg);
+    }
+  }
+
+  let out = '/' + resolved.join('/');
+  if (isTrailingSlash && out !== '/') {
+    out += '/';
+  }
+  return out;
+}
+
+/**
+ * Resolves an HTTP Location header value (absolute, protocol-relative, or path-relative)
+ * against the current request URL. Returns null for unsupported or malformed targets.
+ */
+function resolveRedirectUrl(currentUrl, locationHeader) {
+  if (typeof locationHeader !== 'string') return null;
+  const location = locationHeader.trim();
+  if (!location || /[\r\n\t\\]/.test(location) || /\s/.test(location)) {
+    return null;
+  }
+
+  const base = parseHttpUrl(currentUrl);
+  if (!base) return null;
+
+  // Strip fragment from redirect target
+  const hashIdx = location.indexOf('#');
+  const locNoHash = hashIdx >= 0 ? location.slice(0, hashIdx) : location;
+  if (!locNoHash) return null;
+
+  // Protocol-relative URL (e.g. //www.fotmob.com/path)
+  if (locNoHash.startsWith('//')) {
+    const parsed = parseHttpUrl(base.scheme + ':' + locNoHash);
+    return parsed ? parsed.normalizedUrl : null;
+  }
+
+  // Absolute URL with explicit scheme (only http/https permitted)
+  if (/^[a-z][a-z0-9+.-]*:/i.test(locNoHash)) {
+    const parsed = parseHttpUrl(locNoHash);
+    return parsed ? parsed.normalizedUrl : null;
+  }
+
+  // Root-relative path (e.g. /contact/ or /contact?lang=en)
+  if (locNoHash.startsWith('/')) {
+    const qIdx = locNoHash.indexOf('?');
+    const rawPath = qIdx >= 0 ? locNoHash.slice(0, qIdx) : locNoHash;
+    const query = qIdx >= 0 ? locNoHash.slice(qIdx) : '';
+    const parsed = parseHttpUrl(base.baseUrl + normalizePathSegments(rawPath) + query);
+    return parsed ? parsed.normalizedUrl : null;
+  }
+
+  // Query-only relative target (e.g. ?page=2)
+  if (locNoHash.startsWith('?')) {
+    const parsed = parseHttpUrl(base.baseUrl + base.path + locNoHash);
+    return parsed ? parsed.normalizedUrl : null;
+  }
+
+  // Path-relative target (e.g. contact/, ./about, ../contacto)
+  const qIdx = locNoHash.indexOf('?');
+  const relPath = qIdx >= 0 ? locNoHash.slice(0, qIdx) : locNoHash;
+  const query = qIdx >= 0 ? locNoHash.slice(qIdx) : '';
+  const lastSlash = base.path.lastIndexOf('/');
+  const baseDir = lastSlash >= 0 ? base.path.slice(0, lastSlash + 1) : '/';
+  const combinedPath = normalizePathSegments(baseDir + relPath);
+  const parsed = parseHttpUrl(base.baseUrl + combinedPath + query);
+  return parsed ? parsed.normalizedUrl : null;
+}
+
+/**
+ * Extracts the Location header value case-insensitively from an UrlFetchApp HTTPResponse.
+ */
+function getLocationHeader(response) {
+  if (!response) return '';
+  let headers = null;
+  if (typeof response.getHeaders === 'function') {
+    headers = response.getHeaders();
+  } else if (typeof response.getAllHeaders === 'function') {
+    headers = response.getAllHeaders();
+  }
+  if (!headers || typeof headers !== 'object') return '';
+
+  const keys = Object.keys(headers);
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i].toLowerCase() === 'location') {
+      const val = headers[keys[i]];
+      if (Array.isArray(val)) return val.length > 0 ? String(val[0] || '') : '';
+      return val !== undefined && val !== null ? String(val) : '';
+    }
+  }
+  return '';
+}
+
+/**
+ * Validates a redirect target URL against SSRF rules (via validateAndNormalizeDomain)
+ * and enforces same-site equivalence (exact apex or www. apex host over http/https).
+ */
+function isAllowedSameSiteRedirectTarget(targetUrl, expectedApexDomain) {
+  const parsed = parseHttpUrl(targetUrl);
+  if (!parsed) return false;
+
+  let normalizedHost;
+  try {
+    normalizedHost = validateAndNormalizeDomain(parsed.authority);
+  } catch (err) {
+    return false;
+  }
+
+  if (normalizedHost !== expectedApexDomain) {
+    return false;
+  }
+
+  return (
+    parsed.authority === expectedApexDomain || parsed.authority === 'www.' + expectedApexDomain
+  );
+}
+
+/**
+ * Fetches an URL with manual, bounded same-site redirect handling.
+ * Every UrlFetchApp.fetch call enforces followRedirects: false and muteHttpExceptions: true.
+ * Every redirect target is re-validated via validateAndNormalizeDomain() before fetching.
+ */
+function fetchWithBoundedSameSiteRedirects(initialUrl, expectedApexDomain, fetchOptions, maxHops) {
+  const hopLimit = typeof maxHops === 'number' && maxHops >= 0 ? maxHops : MAX_REDIRECT_HOPS;
+  let currentUrl = initialUrl;
+  let parsedCurrent = parseHttpUrl(currentUrl);
+  if (!parsedCurrent || !isAllowedSameSiteRedirectTarget(currentUrl, expectedApexDomain)) {
+    return {
+      response: null,
+      finalUrl: currentUrl,
+      baseUrl: parsedCurrent ? parsedCurrent.baseUrl : '',
+      statusCode: 0,
+      hops: 0,
+      abortedReason: 'invalid_initial_url',
+    };
+  }
+
+  const baseOpts = fetchOptions && typeof fetchOptions === 'object' ? fetchOptions : {};
+
+  for (let hop = 0; hop <= hopLimit; hop++) {
+    const reqOpts = Object.assign({}, baseOpts, {
+      muteHttpExceptions: true,
+      followRedirects: false,
+    });
+    const res = UrlFetchApp.fetch(currentUrl, reqOpts);
+    const code = res.getResponseCode();
+
+    if (REDIRECT_STATUS_CODES.indexOf(code) !== -1) {
+      if (hop >= hopLimit) {
+        return {
+          response: res,
+          finalUrl: currentUrl,
+          baseUrl: parsedCurrent.baseUrl,
+          statusCode: code,
+          hops: hop,
+          abortedReason: 'max_hops_exceeded',
+        };
+      }
+
+      const location = getLocationHeader(res);
+      const nextUrl = resolveRedirectUrl(currentUrl, location);
+      if (!nextUrl || !isAllowedSameSiteRedirectTarget(nextUrl, expectedApexDomain)) {
+        return {
+          response: null,
+          finalUrl: currentUrl,
+          baseUrl: parsedCurrent.baseUrl,
+          statusCode: code,
+          hops: hop,
+          abortedReason: 'blocked_redirect',
+        };
+      }
+
+      currentUrl = nextUrl;
+      parsedCurrent = parseHttpUrl(currentUrl);
+      continue;
+    }
+
+    return {
+      response: res,
+      finalUrl: currentUrl,
+      baseUrl: parsedCurrent.baseUrl,
+      statusCode: code,
+      hops: hop,
+      abortedReason: null,
+    };
+  }
+
+  return {
+    response: null,
+    finalUrl: currentUrl,
+    baseUrl: parsedCurrent.baseUrl,
+    statusCode: 0,
+    hops: hopLimit,
+    abortedReason: 'max_hops_exceeded',
+  };
+}
+
+/**
+ * Checks whether a sheet row matches targetDomain on normalized domain boundaries:
+ * - Email domain after '@'
+ * - Exact normalized host in http(s) URLs
+ * - Boundary-delimited domain token in notes/fallback text
+ */
+function rowMatchesDomain(row, targetDomain) {
+  if (!Array.isArray(row) || !targetDomain) return false;
+
+  const existingEmail = String(row[3] || '');
+  const existingUrl = String(row[5] || '');
+  const existingNotes = String(row[9] || '');
+
+  // 1. Check email domains after '@' in email and fallback columns
+  const emailSources = [existingEmail, existingUrl];
+  const emailDomainRegex =
+    /@([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)/gi;
+  for (let i = 0; i < emailSources.length; i++) {
+    const src = emailSources[i];
+    if (!src) continue;
+    emailDomainRegex.lastIndex = 0;
+    let match;
+    while ((match = emailDomainRegex.exec(src)) !== null) {
+      if (normalizeHostForComparison(match[1]) === targetDomain) {
+        return true;
+      }
+    }
+  }
+
+  // 2. Check exact normalized host in http(s) URLs in fallback and notes columns
+  const urlSources = [existingUrl, existingNotes];
+  const urlHostRegex = /https?:\/\/([^/\s?#)>"']+)/gi;
+  for (let i = 0; i < urlSources.length; i++) {
+    const src = urlSources[i];
+    if (!src) continue;
+    urlHostRegex.lastIndex = 0;
+    let match;
+    while ((match = urlHostRegex.exec(src)) !== null) {
+      let host = match[1].replace(/[,.;:!]+$/, '');
+      const atIdx = host.lastIndexOf('@');
+      if (atIdx >= 0) host = host.slice(atIdx + 1);
+      const colonIdx = host.indexOf(':');
+      if (colonIdx >= 0) host = host.slice(0, colonIdx);
+      if (normalizeHostForComparison(host) === targetDomain) {
+        return true;
+      }
+    }
+  }
+
+  // 3. Check boundary-delimited domain token in notes (and non-URL fallback text)
+  const tokenRegex = new RegExp(
+    '(?:^|[^a-z0-9.-/])(?:www\\.)?' + escapeRegex(targetDomain) + '(?=$|[^a-z0-9.-@])',
+    'i'
+  );
+  if (existingNotes && tokenRegex.test(existingNotes)) {
+    return true;
+  }
+  if (existingUrl && tokenRegex.test(existingUrl)) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Scans both Spanish and English outreach tabs for an existing match on targetDomain.
+ */
+function isDomainDuplicateAcrossTabs(ss, targetDomain) {
+  const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+  for (let t = 0; t < tabs.length; t++) {
+    const tabSheet = ss.getSheetByName(tabs[t]);
+    if (!tabSheet) continue;
+    const data = tabSheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      if (rowMatchesDomain(data[r], targetDomain)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -547,46 +887,44 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
   const ss = getTargetSpreadsheet();
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
+
+  // Prevent duplicates across both Spanish and English tabs before any sheet mutation or HTTP call
+  if (isDomainDuplicateAcrossTabs(ss, domain)) {
+    return { success: false, duplicate: true, domain: domain };
+  }
+
   let sheet = ss.getSheetByName(tabName);
   if (!sheet) {
     if (isSpanish) setupSpanishOutreachTab();
     else setupEnglishOutreachTab();
     sheet = ss.getSheetByName(tabName);
-  }
-
-  // Prevent duplicates
-  const existingData = sheet.getDataRange().getValues();
-  for (let r = 1; r < existingData.length; r++) {
-    const existingEmail = String(existingData[r][3] || '').toLowerCase();
-    const existingUrl = String(existingData[r][5] || '').toLowerCase();
-    const existingNotes = String(existingData[r][9] || '').toLowerCase();
-    if (
-      existingUrl.includes(domain) ||
-      existingNotes.includes(domain) ||
-      (existingEmail && existingEmail.includes(domain))
-    ) {
+    if (isDomainDuplicateAcrossTabs(ss, domain)) {
       return { success: false, duplicate: true, domain: domain };
     }
   }
 
-  // 1. Fetch Homepage
+  // 1. Fetch Homepage (following bounded same-site redirects with followRedirects: false)
   let html = '';
-  let homeUrl = 'https://' + domain;
+  let canonicalBaseUrl = 'https://' + domain;
+  const homeHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
   try {
-    const res = UrlFetchApp.fetch(homeUrl, {
-      muteHttpExceptions: true,
-      followRedirects: false,
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+    const homeFetch = fetchWithBoundedSameSiteRedirects(canonicalBaseUrl, domain, {
+      headers: homeHeaders,
     });
-    if (res.getResponseCode() === 200) {
-      html = res.getContentText() || '';
+    if (homeFetch.baseUrl) {
+      canonicalBaseUrl = homeFetch.baseUrl;
+    }
+    if (homeFetch.response && homeFetch.statusCode === 200) {
+      html = homeFetch.response.getContentText() || '';
     }
   } catch (e) {
     try {
-      homeUrl = 'http://' + domain;
-      const res = UrlFetchApp.fetch(homeUrl, { muteHttpExceptions: true, followRedirects: false });
-      if (res.getResponseCode() === 200) {
-        html = res.getContentText() || '';
+      const httpHomeFetch = fetchWithBoundedSameSiteRedirects('http://' + domain, domain, {});
+      if (httpHomeFetch.baseUrl) {
+        canonicalBaseUrl = httpHomeFetch.baseUrl;
+      }
+      if (httpHomeFetch.response && httpHomeFetch.statusCode === 200) {
+        html = httpHomeFetch.response.getContentText() || '';
       }
     } catch (e2) {}
   }
@@ -619,23 +957,21 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
     }
   });
 
-  // 2. Fetch Contact subpage if needed
+  // 2. Fetch Contact subpage if needed (reusing resolved canonical base URL)
   let fallbackFormUrl = '';
   const subpages = isSpanish
     ? ['contacto', 'contact', 'acerca', 'about', 'publicidad', 'aviso-legal']
     : ['contact', 'contact-us', 'about', 'about-us', 'advertise'];
 
   for (let s = 0; s < subpages.length; s++) {
-    const subUrl = 'https://' + domain + '/' + subpages[s];
+    const subUrl = canonicalBaseUrl + '/' + subpages[s];
     try {
-      const subRes = UrlFetchApp.fetch(subUrl, {
-        muteHttpExceptions: true,
-        followRedirects: false,
+      const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
       });
-      if (subRes.getResponseCode() === 200) {
-        fallbackFormUrl = subUrl;
-        const subHtml = subRes.getContentText() || '';
+      if (subFetch.response && subFetch.statusCode === 200) {
+        fallbackFormUrl = subFetch.finalUrl || subUrl;
+        const subHtml = subFetch.response.getContentText() || '';
         const subMatches = subHtml.match(emailRegex) || [];
         subMatches.forEach((e) => {
           const em = e.toLowerCase().trim();
@@ -676,7 +1012,7 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
   // Build Fallback Details
   let fallbackChannel = 'Web Form / Direct';
-  let fallbackUrl = fallbackFormUrl || 'https://' + domain;
+  let fallbackUrl = fallbackFormUrl || canonicalBaseUrl;
   if (twitterHandle) {
     fallbackUrl += ' (Twitter: ' + twitterHandle + ')';
     fallbackChannel = fallbackFormUrl ? 'Web Form / Twitter DM' : 'Twitter DM';
@@ -730,10 +1066,12 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       'Best regards,\n\nPlaymaker Team\nhttps://playmaker.best';
   }
 
-  const initialStatus = primaryEmail ? 'PENDING_REVIEW' : 'FALLBACK_SENT';
+  const initialStatus = primaryEmail ? 'PENDING_REVIEW' : 'NEEDS_FALLBACK';
   const notesLog = primaryEmail
     ? 'Auto-prospectado desde ' + domain + ' (Pendiente de revisión)'
-    : 'Sin email público detectado. Usar Fallback Channel';
+    : 'Auto-prospectado desde ' +
+      domain +
+      ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
   sheet.appendRow(
     sanitizeRow([
@@ -961,8 +1299,10 @@ function resetActiveTabToReady() {
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
     for (let r = 2; r <= lastRow; r++) {
-      const current = sheet.getRange(r, 1).getValue();
-      if (current !== 'SKIP' && current !== 'PENDING_REVIEW') {
+      const current = String(sheet.getRange(r, 1).getValue() || '')
+        .trim()
+        .toUpperCase();
+      if (current !== 'SKIP' && current !== 'PENDING_REVIEW' && current !== 'NEEDS_FALLBACK') {
         sheet.getRange(r, 1).setValue('READY');
         sheet.getRange(r, 9).setValue('');
         sheet.getRange(r, 10).setValue('');
