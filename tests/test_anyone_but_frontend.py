@@ -37,11 +37,11 @@ class TestAnyoneButFrontend(unittest.TestCase):
             "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", self.engine_js
         )
         self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.engine_js)
-        self.assertIn("wrongGuessesCtrl.has(canonicalName)", self.engine_js)
+        self.assertIn("wrongGuessesCtrl.has(matchCandidate)", self.engine_js)
         self.assertIn("saved.guessedPlayers.map(normalizePlayerName)", self.engine_js)
 
-        # Ensure wrongGuessesCtrl.has(canonicalName) runs before livesCtrl.lose()
-        has_idx = self.engine_js.find("wrongGuessesCtrl.has(canonicalName)")
+        # Ensure wrongGuessesCtrl.has(matchCandidate) runs before livesCtrl.lose()
+        has_idx = self.engine_js.find("wrongGuessesCtrl.has(matchCandidate)")
         lose_idx = self.engine_js.find("livesCtrl.lose();")
         self.assertGreater(has_idx, 0)
         self.assertGreater(lose_idx, 0)

@@ -272,6 +272,7 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
     `
         this.__testHooks = {
             getState: () => window.__footyTop10Instance.getState(),
+            getControls: () => window.__footyTop10Instance.getControls(),
             selectAndSubmit: async (playerObj) => {
                 const input = document.getElementById('guess-input');
                 input.value = playerObj.Name;
@@ -554,6 +555,45 @@ const catalogPlayers = [
     assert.deepStrictEqual(env.hooks.getState().guessedPlayers.sort(), ['130535', '236202']);
     console.log(
       '  ✓ Test 3 passed: Modern player_id save restores specific homonym row and allows guessing the other'
+    );
+  }
+
+  // Test 4: Guessing a wrong homonym disables only that player_id and leaves board homonyms selectable
+  {
+    const env = createHarness(homonymBoard, catalogPlayers);
+    const wrongWanderson = {
+      player_id: 999999,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Defender',
+    };
+    const validWanderson = {
+      player_id: 236202,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Attack',
+    };
+    await env.hooks.selectAndSubmit(wrongWanderson);
+    assert.strictEqual(env.hooks.getState().lives, 5, 'Wrong homonym loses 1 life');
+
+    const controls = env.hooks.getControls();
+    assert.strictEqual(
+      controls.wrongGuesses.has(wrongWanderson),
+      true,
+      'Guessed wrong homonym player_id must be marked used in wrongGuesses'
+    );
+    assert.strictEqual(
+      controls.wrongGuesses.has(validWanderson),
+      false,
+      'Distinct valid homonym player_id must NOT be marked used in wrongGuesses'
+    );
+
+    // Selecting the valid homonym afterwards succeeds
+    await env.hooks.selectAndSubmit(validWanderson);
+    assert.strictEqual(env.hooks.getState().score, 1, 'Valid homonym must still be guessable');
+    assert.deepStrictEqual(env.hooks.getState().guessedPlayers, ['236202']);
+    console.log(
+      '  ✓ Test 4 passed: Wrong homonym guess disables only its player_id and keeps distinct homonyms selectable'
     );
   }
 
