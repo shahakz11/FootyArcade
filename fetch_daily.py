@@ -36,7 +36,6 @@ from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
     filter_and_canonicalize_clubs,
-    filter_and_canonicalize_players,
     clean_career_transfers,
     canonicalize_club_key,
     canonicalize_country,
@@ -51,6 +50,10 @@ from scripts.name_normalization import (
     dedupe_canonical_records,
 )
 from scripts.nationality_utils import get_flag_emoji
+from scripts.player_catalog_cache import (
+    get_player_catalog_cache_key,
+    load_sorted_canonical_all_players,
+)
 from scripts import build_geo_surfaces
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1851,6 +1854,7 @@ def load_schedule_ledger(ledger_path=LEDGER_FILE):
 
 _CACHED_PROCESSED_CLUBS = None
 _CACHED_PROCESSED_PLAYERS = None
+_CACHED_PROCESSED_PLAYERS_KEY = None
 
 
 def get_processed_all_clubs():
@@ -1873,34 +1877,36 @@ def get_processed_all_clubs():
     return _CACHED_PROCESSED_CLUBS
 
 
+def get_processed_all_players_list():
+    """Returns the cached sorted canonicalized player sequence directly (no JSON round-trip)."""
+    if not os.path.exists("all_players.json"):
+        print("  WARNING: all_players.json not found.")
+        return ()
+    try:
+        return load_sorted_canonical_all_players("all_players.json")
+    except Exception as e:
+        print(f"  WARNING: Error processing all_players.json: {e}")
+        return ()
+
+
 def get_processed_all_players():
-    global _CACHED_PROCESSED_PLAYERS
-    if _CACHED_PROCESSED_PLAYERS is not None:
-        return _CACHED_PROCESSED_PLAYERS
+    global _CACHED_PROCESSED_PLAYERS, _CACHED_PROCESSED_PLAYERS_KEY
     if not os.path.exists("all_players.json"):
         print("  WARNING: all_players.json not found.")
         _CACHED_PROCESSED_PLAYERS = "[]"
+        _CACHED_PROCESSED_PLAYERS_KEY = None
         return _CACHED_PROCESSED_PLAYERS
     try:
-        with open("all_players.json", "r", encoding="utf-8") as f:
-            raw_players = json.load(f)
-        alias_cfg = load_aliases_config()
-        filtered = filter_and_canonicalize_players(raw_players, alias_cfg)
-        filtered.sort(
-            key=lambda p: (
-                (
-                    -float(p.get("MarketValue") or p.get("market_value") or 0),
-                    str(p.get("Name") or p.get("name") or p.get("player_name") or "").lower(),
-                    str(p.get("Name") or p.get("name") or p.get("player_name") or ""),
-                )
-                if isinstance(p, dict)
-                else (0.0, str(p).lower(), str(p))
-            )
-        )
+        cache_key = get_player_catalog_cache_key("all_players.json")
+        if _CACHED_PROCESSED_PLAYERS is not None and _CACHED_PROCESSED_PLAYERS_KEY == cache_key:
+            return _CACHED_PROCESSED_PLAYERS
+        filtered = load_sorted_canonical_all_players("all_players.json")
         _CACHED_PROCESSED_PLAYERS = json.dumps(filtered, ensure_ascii=False)
+        _CACHED_PROCESSED_PLAYERS_KEY = cache_key
     except Exception as e:
         print(f"  WARNING: Error processing all_players.json: {e}")
         _CACHED_PROCESSED_PLAYERS = "[]"
+        _CACHED_PROCESSED_PLAYERS_KEY = None
     return _CACHED_PROCESSED_PLAYERS
 
 
@@ -2108,17 +2114,22 @@ def _get_player_catalog_index():
     global _CACHED_PLAYER_INDEX
     if _CACHED_PLAYER_INDEX is not None:
         return _CACHED_PLAYER_INDEX
-    players = json.loads(get_processed_all_players())
+    players = get_processed_all_players_list()
     by_name_nat = {}
     by_name = {}
     by_id = {}
+    nat_norm_cache = {}
     for p in players:
         if not isinstance(p, dict):
             continue
         pid = p.get("player_id")
         if pid is not None:
             by_id[str(pid)] = p
-        nat_norm = normalize_catalog_str(canonicalize_country(p.get("Nationality", "")))
+        raw_nat = p.get("Nationality", "")
+        nat_norm = nat_norm_cache.get(raw_nat)
+        if nat_norm is None:
+            nat_norm = normalize_catalog_str(canonicalize_country(raw_nat))
+            nat_norm_cache[raw_nat] = nat_norm
         names = [p.get("Name", "")] + list(p.get("Aliases") or [])
         for nm in names:
             nn = normalize_catalog_str(nm)
@@ -2459,7 +2470,7 @@ def export_static_libraries():
     players_dir = os.path.join(CATALOG_DIR, "players")
     clubs_dir = os.path.join(CATALOG_DIR, "clubs")
 
-    players = json.loads(get_processed_all_players())
+    players = get_processed_all_players_list()
     p_shards, p_bytes, p_seed_bytes = _write_catalog_shards(
         players_dir,
         players,

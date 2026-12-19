@@ -32,12 +32,12 @@ from collections import defaultdict
 from itertools import combinations
 
 from scripts.alias_utils import (
-    filter_and_canonicalize_players,
     load_aliases_config,
     get_player_alias_map,
     normalize_search_text,
 )
 from scripts.nationality_utils import normalize_nationality
+from scripts.player_catalog_cache import load_canonical_all_players
 
 KNOWN_MANUAL_ALIASES = {
     "Rafa Márquez": "Rafael Márquez",
@@ -485,37 +485,37 @@ def load_career_db():
     )
 
 
-def load_player_whitelist_by_id():
-    """Load all_players.json → {player_id: {MarketValue, Nationality, Position, Name}}."""
-    path = os.path.join(ROOT_DIR, "all_players.json")
-    with open(path, "r", encoding="utf-8") as f:
-        raw_data = json.load(f)
-    data = filter_and_canonicalize_players(raw_data, load_aliases_config())
+def load_player_whitelists(path=None):
+    """
+    Load all_players.json via the shared canonicalized cache and build both
+    `by_name` and `by_id` lookup maps in a single pass without mutating cached dicts.
+    """
+    target_path = path or os.path.join(ROOT_DIR, "all_players.json")
+    data = load_canonical_all_players(target_path)
+    info = {}
     by_id = {}
     for p in data:
-        pid = p.get("player_id")
-        if pid is None or pid == "":
-            continue
         p_norm = dict(p)
         p_norm["Nationality"] = normalize_nationality(p.get("Nationality", ""))
-        by_id[pid] = p_norm
-        by_id[str(pid)] = p_norm
+        n = p_norm["Name"]
+        if n not in info or p_norm.get("MarketValue", 0) > info[n].get("MarketValue", 0):
+            info[n] = p_norm
+        pid = p_norm.get("player_id")
+        if pid is not None and pid != "":
+            by_id[pid] = p_norm
+            by_id[str(pid)] = p_norm
+    return info, by_id
+
+
+def load_player_whitelist_by_id():
+    """Load all_players.json → {player_id: {MarketValue, Nationality, Position, Name}}."""
+    _, by_id = load_player_whitelists()
     return by_id
 
 
 def load_player_whitelist():
     """Load all_players.json → {name: {MarketValue, Nationality, Position}}."""
-    path = os.path.join(ROOT_DIR, "all_players.json")
-    with open(path, "r", encoding="utf-8") as f:
-        raw_data = json.load(f)
-    data = filter_and_canonicalize_players(raw_data, load_aliases_config())
-    info = {}
-    for p in data:
-        n = p["Name"]
-        p_norm = dict(p)
-        p_norm["Nationality"] = normalize_nationality(p.get("Nationality", ""))
-        if n not in info or p_norm.get("MarketValue", 0) > info[n].get("MarketValue", 0):
-            info[n] = p_norm
+    info, _ = load_player_whitelists()
     return info
 
 
@@ -583,8 +583,7 @@ class ThisAndThatEngine:
         print(f"  ✓ {len(self.club_to_entities)} clubs | {len(self.entity_name)} entities")
 
         print("Loading player whitelist (all_players.json)...")
-        self.player_info = load_player_whitelist()
-        self.player_info_by_id = load_player_whitelist_by_id()
+        self.player_info, self.player_info_by_id = load_player_whitelists()
         self.whitelist = set(self.player_info.keys())
         self._league_roster_pids_cache = {}
         print(f"  ✓ {len(self.whitelist)} players whitelisted")

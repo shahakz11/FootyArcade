@@ -79,6 +79,7 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
+from scripts.player_catalog_cache import load_raw_all_players
 
 try:
     from scripts.alias_utils import (
@@ -246,8 +247,7 @@ def load_master_entities():
             all_clubs = json.load(f)
 
     if os.path.exists("all_players.json"):
-        with open("all_players.json", "r", encoding="utf-8") as f:
-            all_players = json.load(f)
+        all_players = list(load_raw_all_players("all_players.json"))
 
     from scripts.alias_utils import canonicalize_club_key
 
@@ -930,54 +930,54 @@ class PuzzleVerifier:
         self.check_pool_parity = check_pool_parity
         self.strict_league_data = strict_league_data
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
-        self.player_ids_in_all = {
-            str(p.get("player_id"))
-            for p in self.all_players
-            if isinstance(p, dict) and p.get("player_id") is not None
-        }
-        self.players_by_id = {
-            str(p.get("player_id")): p
-            for p in self.all_players
-            if isinstance(p, dict) and p.get("player_id") is not None
-        }
         self._shard_player_ids = None
         self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(
             self.all_clubs
         )
-        self.nationality_set = {
-            normalize_str(p.get("Nationality", ""))
-            for p in self.all_players
-            if p.get("Nationality")
-        }
-        self._player_ids = {
-            str(p.get("player_id")).strip()
-            for p in self.all_players
-            if isinstance(p, dict)
-            and p.get("player_id") is not None
-            and str(p.get("player_id")).strip()
-        }
-        self.players_by_id = {
-            str(p.get("player_id")).strip(): p
-            for p in self.all_players
-            if isinstance(p, dict)
-            and p.get("player_id") is not None
-            and str(p.get("player_id")).strip()
-        }
+        self.player_ids_in_all = set()
+        self._player_ids = set()
+        self.players_by_id = {}
+        self.nationality_set = set()
         self._player_nationalities_by_norm = {}
+        self.player_exact_names = set()
+        self.player_exact_nationalities = {}
+        nat_norm_cache = {}
         for p in self.all_players:
             if not isinstance(p, dict):
                 continue
-            p_nat = (p.get("Nationality") or "").strip()
-            if not p_nat:
-                continue
-            canon_nat = normalize_nationality(p_nat)
-            p_name = normalize_str(p.get("Name", ""))
-            if p_name:
-                self._player_nationalities_by_norm.setdefault(p_name, set()).add(canon_nat)
-            for alias in p.get("Aliases") or p.get("aliases") or []:
-                alias_norm = normalize_str(alias)
-                if alias_norm:
-                    self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
+            raw_pid = p.get("player_id")
+            if raw_pid is not None:
+                pid_str = str(raw_pid)
+                self.player_ids_in_all.add(pid_str)
+                pid_stripped = pid_str.strip()
+                if pid_stripped:
+                    self._player_ids.add(pid_stripped)
+                    self.players_by_id[pid_stripped] = p
+            raw_name = p.get("Name") or ""
+            pname = raw_name.strip()
+            if pname:
+                self.player_exact_names.add(pname)
+            raw_nat = p.get("Nationality")
+            if raw_nat:
+                norm_nat = nat_norm_cache.get(raw_nat)
+                if norm_nat is None:
+                    norm_nat = normalize_str(raw_nat)
+                    nat_norm_cache[raw_nat] = norm_nat
+                self.nationality_set.add(norm_nat)
+            p_nat = (raw_nat or "").strip()
+            if p_nat:
+                canon_nat = normalize_nationality(p_nat)
+                p_name_norm = normalize_str(raw_name)
+                if p_name_norm:
+                    self._player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
+                for alias in p.get("Aliases") or p.get("aliases") or []:
+                    alias_norm = normalize_str(alias)
+                    if alias_norm:
+                        self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(
+                            canon_nat
+                        )
+                if pname and canon_nat:
+                    self.player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
         self._played_with_pair_clubs = None
         self._played_with_pair_counts = None
         self.canonical_nationalities = get_canonical_nationalities()
@@ -986,19 +986,6 @@ class PuzzleVerifier:
             for c in self.all_clubs
             if isinstance(c, dict) and (c.get("name") or "").strip()
         }
-        self.player_exact_names = {
-            (p.get("Name") or "").strip()
-            for p in self.all_players
-            if isinstance(p, dict) and (p.get("Name") or "").strip()
-        }
-        self.player_exact_nationalities = {}
-        for p in self.all_players:
-            if not isinstance(p, dict):
-                continue
-            pname = (p.get("Name") or "").strip()
-            pnat = normalize_nationality(p.get("Nationality", ""))
-            if pname and pnat:
-                self.player_exact_nationalities.setdefault(pname, set()).add(pnat)
         self.issues = []
         self.fixes = []
         self.ai_checks = []
@@ -1404,6 +1391,7 @@ class PuzzleVerifier:
         seen_player_ids = {}
         numeric_players_by_key = {}
         records_by_key = {}
+        nat_lower_cache = {}
 
         for idx, p in enumerate(self.all_players):
             if not isinstance(p, dict):
@@ -1477,7 +1465,13 @@ class PuzzleVerifier:
                     seen_player_ids[pid_key] = idx
 
             norm_name = normalize_search_text(name)
-            norm_nat = canonicalize_country(nat).strip().lower() if nat else ""
+            if nat:
+                norm_nat = nat_lower_cache.get(nat)
+                if norm_nat is None:
+                    norm_nat = canonicalize_country(nat).strip().lower()
+                    nat_lower_cache[nat] = norm_nat
+            else:
+                norm_nat = ""
             if norm_name:
                 key = (norm_name, norm_nat)
                 records_by_key.setdefault(key, []).append((idx, pid, name, pos))
@@ -4917,8 +4911,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     # 1. all_players.json
     ap_path = os.path.join(root_dir, "all_players.json")
     if os.path.exists(ap_path):
-        with open(ap_path, "r", encoding="utf-8") as f:
-            ap_data = json.load(f)
+        ap_data = load_raw_all_players(ap_path)
         seen_ap = set()
         for p in ap_data:
             nat = p.get("Nationality", "")

@@ -42,8 +42,6 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
 from scripts.alias_utils import (
-    filter_and_canonicalize_players,
-    load_aliases_config,
     normalize_entity_id,
     normalize_search_text,
 )
@@ -54,6 +52,7 @@ from scripts.nationality_utils import (
     get_nation_from_demonym,
     is_known_nationality,
 )
+from scripts.player_catalog_cache import load_canonical_all_players
 
 
 # ── Tuning constants ─────────────────────────────────────────────────────
@@ -250,9 +249,7 @@ def load_player_whitelist_with_lookups(whitelist_file=None):
     """Load all_players.json and return (players_by_name, by_id, by_norm_name_nat)."""
     if whitelist_file is None:
         whitelist_file = os.path.join(ROOT_DIR, "all_players.json")
-    with open(whitelist_file, "r", encoding="utf-8") as f:
-        raw_data = json.load(f)
-    data = filter_and_canonicalize_players(raw_data, load_aliases_config())
+    data = load_canonical_all_players(whitelist_file)
     players, by_id, by_norm_name_nat = build_whitelist_lookups(data)
     print(f"Loaded {len(players)} players ({len(by_id)} IDs) from {whitelist_file}")
     return players, by_id, by_norm_name_nat
