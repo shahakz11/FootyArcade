@@ -125,18 +125,6 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          const nat =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
-              ? FootyI18n.translateNationality(p.Nationality || '')
-              : p.Nationality || '';
-          const pos =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
-              ? FootyI18n.translatePosition(p.Position || '')
-              : p.Position || '';
-          return `${nat}${pos ? ' · ' + pos : ''}`;
-        },
         isUsedFn: (p) => {
           if (!p) return false;
           const normName = norm(p.Name || '');
@@ -144,7 +132,7 @@ FootyUI.bootGamePermalink(
           if (
             wrongGuessesCtrl &&
             typeof wrongGuessesCtrl.has === 'function' &&
-            wrongGuessesCtrl.has(p.Name)
+            wrongGuessesCtrl.has(p)
           )
             return true;
           if (puzzleData && Array.isArray(puzzleData.answers) && manuallyRevealed.size > 0) {
@@ -616,7 +604,7 @@ FootyUI.bootGamePermalink(
         guessedPlayers.has(canonicalNorm) ||
         guessedPlayers.has(normPlayerName) ||
         (match && manuallyRevealed.has(match.index)) ||
-        (wrongGuessesCtrl && wrongGuessesCtrl.has(playerName));
+        (wrongGuessesCtrl && wrongGuessesCtrl.has(matchedPlayer));
 
       const targetLabel = `${puzzleData.statement_a} & ${puzzleData.statement_b}`;
 
@@ -673,7 +661,7 @@ FootyUI.bootGamePermalink(
         }
       } else {
         // Wrong guess
-        wrongGuessesCtrl.add(playerName);
+        wrongGuessesCtrl.add(matchedPlayer);
         const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({

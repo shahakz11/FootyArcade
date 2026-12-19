@@ -189,35 +189,24 @@ FootyUI.bootGamePermalink(
         listId: 'autocomplete-list',
         data: playersData,
         labelFn: (p) => p.Name || p.name || '',
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          const nat =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
-              ? FootyI18n.translateNationality(p.Nationality || '')
-              : p.Nationality || '';
-          const pos =
-            typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
-              ? FootyI18n.translatePosition(p.Position || '')
-              : p.Position || '';
-          return `${nat}${pos ? ' · ' + pos : ''}`;
-        },
         maxResults: 8,
         isUsedFn: (p) => {
           if (!p) return false;
-          const pName = p.Name || p.name || '';
-          const normName = normStr(pName);
-          if (Array.from(wrongGuessesSet).some((w) => normStr(w) === normName)) return true;
+          if (
+            wrongGuessesCtrl &&
+            typeof wrongGuessesCtrl.has === 'function' &&
+            wrongGuessesCtrl.has(p)
+          )
+            return true;
+          if (Array.from(wrongGuessesSet).some((w) => FootyUI.isPlayerMatch(w, p))) return true;
           const starters = puzzleData
             ? (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || [])
             : [];
           return starters.some((s) => {
             if (!s || (s.is_hidden && !foundPlayerIds.has(s.player_id))) return false;
-            if (
-              p.player_id != null &&
-              s.player_id != null &&
-              String(p.player_id) === String(s.player_id)
-            )
-              return true;
+            if (p.player_id != null && s.player_id != null) {
+              return FootyUI.isPlayerMatch(p, s);
+            }
             return FootyUI.isPlayerMatch(p, s.autocomplete_name || s.player_name);
           });
         },
@@ -912,7 +901,11 @@ FootyUI.bootGamePermalink(
       }
 
       // 4. Check if already guessed wrong
-      const alreadyWrong = Array.from(wrongGuessesSet).some((w) => normStr(w) === normGuess);
+      const alreadyWrong =
+        (wrongGuessesCtrl &&
+          typeof wrongGuessesCtrl.has === 'function' &&
+          wrongGuessesCtrl.has(matchedPlayer)) ||
+        Array.from(wrongGuessesSet).some((w) => FootyUI.isPlayerMatch(w, matchedPlayer));
       if (alreadyWrong) {
         FootyUI.toast(
           isEs ? `¡Ya habías intentado ${guessName}!` : `You already guessed ${guessName}!`,
@@ -925,8 +918,12 @@ FootyUI.bootGamePermalink(
       }
 
       // 5. Incorrect guess: player was not in this starting XI
-      wrongGuessesSet.add(guessName);
-      wrongGuessesCtrl.add(guessName);
+      const wrongEntry =
+        matchedPlayer && matchedPlayer.player_id != null
+          ? { name: guessName, player_id: matchedPlayer.player_id }
+          : guessName;
+      wrongGuessesSet.add(wrongEntry);
+      wrongGuessesCtrl.add(matchedPlayer);
       const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
       if (typeof FootyUI.trackGuess === 'function') {
         FootyUI.trackGuess({
@@ -1174,7 +1171,10 @@ FootyUI.bootGamePermalink(
       if (gameOver) return;
       const state = {
         found: Array.from(foundPlayerIds),
-        wrong: Array.from(wrongGuessesSet),
+        wrong:
+          wrongGuessesCtrl && typeof wrongGuessesCtrl.getAll === 'function'
+            ? wrongGuessesCtrl.getAll()
+            : Array.from(wrongGuessesSet),
         hints: Array.from(revealedHints),
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
       };
