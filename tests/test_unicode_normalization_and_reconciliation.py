@@ -260,11 +260,22 @@ class TestCareerDbReconciliation(unittest.TestCase):
         for eid, name in entity_name.items():
             by_norm[normalize_player_name(name)].append((eid, name))
 
-        mixed = [
-            k
-            for k, v in by_norm.items()
-            if any(isinstance(e, int) for e, _ in v) and any(isinstance(e, str) for e, _ in v)
-        ]
+        mixed = []
+        for k, v in by_norm.items():
+            num_ids = [e for e, _ in v if isinstance(e, int)]
+            str_ids = [e for e, _ in v if isinstance(e, str)]
+            if not (num_ids and str_ids):
+                continue
+            # Flag any legacy synthetic `legend_*` / `manual_*` duplicate alongside a numeric ID,
+            # or any `custom:player:*` entity that actually overlaps clubs with a numeric namesake.
+            for sid in str_ids:
+                if not sid.startswith("custom:player:"):
+                    mixed.append((k, sid))
+                    break
+                s_clubs = _entity_clubs.get(sid, set())
+                if any(s_clubs & _entity_clubs.get(nid, set()) for nid in num_ids):
+                    mixed.append((k, sid))
+                    break
         self.assertEqual(len(mixed), 0, f"Unexpected mixed numeric+synthetic groups: {mixed[:10]}")
 
         # True homonyms remain separated under distinct numeric Transfermarkt IDs
@@ -348,10 +359,12 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         finally:
             os.chdir(orig_cwd)
         self.assertIsNotNone(data)
-        self.assertEqual(data["total_answers"], 9)
-        self.assertEqual(len(data["answer_names"]), 9)
-        self.assertEqual(len(data["answer_details"]), 9)
-        self.assertIn("Luis Suárez", data["answer_names"])
+        # Uruguayan Luis Suárez never played for Sporting CP (Colombian namesake did);
+        # entity-ID joins yield the 8 true Sporting CP + Uruguay players.
+        self.assertEqual(data["total_answers"], 8)
+        self.assertEqual(len(data["answer_names"]), 8)
+        self.assertEqual(len(data["answer_details"]), 8)
+        self.assertNotIn("Luis Suárez", data["answer_names"])
         self.assertNotIn("Luis Suarez", data["answer_names"])
         self.assertIn("Sebastián Coates", data["answer_names"])
         self.assertNotIn("Sebastian Coates", data["answer_names"])

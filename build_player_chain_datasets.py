@@ -1412,9 +1412,20 @@ def reconcile_cached_career_db(cache_path=None):
                 entity_clubs[eid].add(tok)
                 club_to_entities[tok].add(eid)
 
-    # Re-apply manual legends and historical careers with entity reconciliation
+    # Re-apply historical careers (with verified crosswalk player_ids) and manual legends
+    # Attach explicit crosswalk player_id to MANUAL_LEGENDS entries when present in hist_data
+    # so we never create a duplicate synthetic legend_* entity alongside a verified numeric ID.
+    manual_with_pids = {}
+    for mname, minfo in MANUAL_LEGENDS.items():
+        merged_info = dict(minfo)
+        if not merged_info.get("player_id") and mname in hist_data:
+            h_pid = hist_data[mname].get("player_id")
+            if h_pid is not None:
+                merged_info["player_id"] = h_pid
+        manual_with_pids[mname] = merged_info
+
     reconcile_legend_records(
-        MANUAL_LEGENDS,
+        manual_with_pids,
         entity_name=entity_name,
         entity_clubs=entity_clubs,
         entity_nationality=entity_nationality,

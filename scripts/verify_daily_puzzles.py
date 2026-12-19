@@ -1299,7 +1299,11 @@ class PuzzleVerifier:
                         for c in (legend_entry.get("clubs") or [])
                         if normalize_search_text(c)
                     }
-                    if pos_matches and expected_pid is not None and str(expected_pid) != pid_key:
+                    if (
+                        (pos_matches or game_id == "anyone_but")
+                        and expected_pid is not None
+                        and str(expected_pid) != pid_key
+                    ):
                         _c2e, _ename, eclubs = self._get_career_db_entities()
                         ent_clubs = {
                             normalize_search_text(c)

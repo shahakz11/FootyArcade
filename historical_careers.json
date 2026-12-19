@@ -5156,7 +5156,7 @@
       "Denizlispor",
       "SCR Altach"
     ],
-    "player_id": "custom:player:neven-subotic-serbia-defender",
+    "player_id": 40995,
     "wikidata_qid": "Q161038"
   },
   "Marcel Schmelzer": {
@@ -6728,7 +6728,7 @@
       "Stoke City",
       "Kuwait SC"
     ],
-    "player_id": "custom:player:john-obi-mikel-nigeria-midfield"
+    "player_id": 30739
   },
   "Victor Moses": {
     "nationality": "Nigeria",

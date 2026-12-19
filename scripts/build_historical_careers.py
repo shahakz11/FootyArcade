@@ -5027,7 +5027,7 @@ LEGEND_CROSSWALK = {
     "John Arne Riise": {"player_id": 3220, "wikidata_qid": "Q189827"},
     "John Barnes": {"player_id": "custom:player:john-barnes-england-midfield", "wikidata_qid": ""},
     "John Obi Mikel": {
-        "player_id": "custom:player:john-obi-mikel-nigeria-midfield",
+        "player_id": 30739,
         "wikidata_qid": "",
     },
     "John Terry": {"player_id": 3160, "wikidata_qid": "Q83456"},
@@ -5215,7 +5215,7 @@ LEGEND_CROSSWALK = {
     "Nemanja Matić": {"player_id": 74683, "wikidata_qid": "Q297603"},
     "Nemanja Vidić": {"player_id": 19726, "wikidata_qid": "Q163564"},
     "Neven Subotić": {
-        "player_id": "custom:player:neven-subotic-serbia-defender",
+        "player_id": 40995,
         "wikidata_qid": "Q161038",
     },
     "Neymar": {"player_id": 68290, "wikidata_qid": "Q142794"},
