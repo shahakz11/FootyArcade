@@ -372,12 +372,12 @@ class TestOutreachCsvCompliance(unittest.TestCase):
 
     def test_english_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_english_leads.csv", 9, "partner_outreach_en", OUTREACH_OPTOUT_EN
+            "outreach_english_leads.csv", 31, "partner_outreach_en", OUTREACH_OPTOUT_EN
         )
 
     def test_spanish_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_spanish_leads.csv", 14, "partner_outreach_es", OUTREACH_OPTOUT_ES
+            "outreach_spanish_leads.csv", 36, "partner_outreach_es", OUTREACH_OPTOUT_ES
         )
 
 

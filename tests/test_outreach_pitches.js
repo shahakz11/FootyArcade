@@ -208,8 +208,8 @@ function run() {
   );
 
   // 1. Verify exact lead counts & 1:1 sync between CSVs and Code.js
-  assert.strictEqual(enCsvRows.length, 9, 'Expected 9 English leads in CSV');
-  assert.strictEqual(esCsvRows.length, 14, 'Expected 14 Spanish leads in CSV');
+  assert.strictEqual(enCsvRows.length, 31, 'Expected 31 English leads in CSV');
+  assert.strictEqual(esCsvRows.length, 36, 'Expected 36 Spanish leads in CSV');
   assert.strictEqual(
     outreach.ENGLISH_LEADS.length,
     enCsvRows.length,
@@ -260,7 +260,9 @@ function run() {
     assert.strictEqual(csv['Subject'], js.subject, `ES row ${i} subject mismatch`);
     assert.strictEqual(csv['Email Body'], js.body, `ES row ${i} body mismatch`);
   }
-  console.log('  ✓ Verified 1:1 synchronization across all 23 CSV rows and gas_outreach/Code.js');
+  console.log(
+    `  ✓ Verified 1:1 synchronization across all ${enCsvRows.length + esCsvRows.length} CSV rows and gas_outreach/Code.js`
+  );
 
   // 2. Audit all 23 static leads
   const enterpriseEnCompanies = new Set([
@@ -300,7 +302,7 @@ function run() {
     );
   }
   console.log(
-    `  ✓ Audited all 23 static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, scoped opt-in pilot notes`
+    `  ✓ Audited all ${enCsvRows.length + esCsvRows.length} static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, scoped opt-in pilot notes`
   );
 
   // 3. Audit dynamic pitch builders across all 4 archetypes in EN & ES

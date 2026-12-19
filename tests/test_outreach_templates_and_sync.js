@@ -359,16 +359,16 @@ function runTests() {
     fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
   );
 
-  assert.strictEqual(enCsvRows.length, 9, 'Expected 9 rows in outreach_english_leads.csv');
-  assert.strictEqual(esCsvRows.length, 14, 'Expected 14 rows in outreach_spanish_leads.csv');
+  assert.strictEqual(enCsvRows.length, 31, 'Expected 31 rows in outreach_english_leads.csv');
+  assert.strictEqual(esCsvRows.length, 36, 'Expected 36 rows in outreach_spanish_leads.csv');
 
   validateCsvAndGasParity(enCsvRows, gas.ENGLISH_LEADS, 'ENGLISH_LEADS');
   validateCsvAndGasParity(esCsvRows, gas.SPANISH_LEADS, 'SPANISH_LEADS');
   console.log(
-    '  ✓ Zero field drift between both outreach CSVs and gas_outreach/Code.js (23/23 leads)'
+    `  ✓ Zero field drift between both outreach CSVs and gas_outreach/Code.js (${enCsvRows.length + esCsvRows.length}/${enCsvRows.length + esCsvRows.length} leads)`
   );
 
-  // 3. Verify 100% UTM coverage and opt-out footers across all 23 static templates
+  // 3. Verify 100% UTM coverage and opt-out footers across all static templates
   for (const lead of gas.ENGLISH_LEADS) {
     validateTemplateCompliance({
       body: lead.body,
@@ -388,7 +388,7 @@ function runTests() {
     });
   }
   console.log(
-    '  ✓ 100% of static EN (9) and ES (14) templates carry valid UTMs and opt-out footers'
+    `  ✓ 100% of static EN (${enCsvRows.length}) and ES (${esCsvRows.length}) templates carry valid UTMs and opt-out footers`
   );
 
   // 4. Verify both dynamic auto-prospector templates in gas_outreach/Code.js
