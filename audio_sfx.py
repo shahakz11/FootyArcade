@@ -256,7 +256,7 @@ def mux_audio_to_video(video_path, wav_path, final_output_path):
         temp_out,
     ]
 
-    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    res = subprocess.run(cmd, capture_output=True)
     if res.returncode == 0 and os.path.exists(temp_out):
         os.replace(temp_out, final_output_path)
         if os.path.exists(video_path) and video_path != final_output_path:

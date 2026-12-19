@@ -32,7 +32,7 @@ def _to_playmaker_date_str(iso_timestamp):
         normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
         dt = datetime.datetime.fromisoformat(normalized)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
+            dt = dt.replace(tzinfo=datetime.UTC)
         return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
     except Exception:
         return raw[:10]

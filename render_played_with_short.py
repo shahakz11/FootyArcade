@@ -18,7 +18,7 @@ import math
 import argparse
 import datetime
 import subprocess
-from typing import Optional, Any
+from typing import Any
 
 import numpy as np
 import cv2
@@ -75,9 +75,7 @@ def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
     return (diff % 365) + 1
 
 
-def load_played_with_puzzle(
-    day: Optional[int] = None, date_str: Optional[str] = None
-) -> dict[str, Any]:
+def load_played_with_puzzle(day: int | None = None, date_str: str | None = None) -> dict[str, Any]:
     """
     Loads 5-tier Played With puzzle from daily_played_with_games.csv.
     Raises ValueError on invalid day (< 1 or > 365) or malformed date_str.
@@ -284,7 +282,7 @@ def render_played_with_frame(
     puzzle_data: dict,
     frame_idx: int = 0,
     total_frames: int = 225,
-    font_size: Optional[int] = None,
+    font_size: int | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Played With Short:
@@ -520,8 +518,8 @@ def render_played_with_frame(
 def render_played_with_video(
     puzzle_data: dict,
     output_path: str,
-    bg_clip: Optional[str] = None,
-    audio_track: Optional[str] = None,
+    bg_clip: str | None = None,
+    audio_track: str | None = None,
     duration: float = DURATION_SEC,
     fps: int = FPS,
 ) -> str:
@@ -550,7 +548,7 @@ def render_played_with_video(
 
     cap = cv2.VideoCapture(bg_clip)
     if not cap.isOpened():
-        raise IOError(f"Could not open background video: {bg_clip}")
+        raise OSError(f"Could not open background video: {bg_clip}")
 
     # Ensure parent output directory exists
     out_dir = os.path.dirname(os.path.abspath(output_path))
@@ -587,7 +585,7 @@ def render_played_with_video(
                 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 ret, frame = cap.read()
             if not ret:
-                raise IOError(f"Failed to read frame {f_idx} from {bg_clip}")
+                raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
 
             pil_frame = render_played_with_frame(
                 frame,
