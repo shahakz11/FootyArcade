@@ -724,6 +724,34 @@ jobs:
             f"firebaseToolsVersion must be a pinned semver version, got {pinned_version!r}",
         )
 
+    def test_auto_update_prs_workflow_handles_403_without_aborting_loop(self):
+        auto_update_path = WORKFLOWS_DIR / "auto-update-prs.yml"
+        self.assertTrue(
+            auto_update_path.is_file(),
+            ".github/workflows/auto-update-prs.yml must exist",
+        )
+        workflow_text = auto_update_path.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "status === 401 || status === 403",
+            workflow_text,
+            "auto-update-prs.yml must not treat HTTP 403 as a fatal abort alongside HTTP 401",
+        )
+        self.assertIn(
+            ".github/workflows/",
+            workflow_text,
+            "auto-update-prs.yml must detect PRs modifying .github/workflows/* on HTTP 403",
+        )
+        self.assertIn(
+            "pulls.listFiles",
+            workflow_text,
+            "auto-update-prs.yml must inspect changed PR files on HTTP 403",
+        )
+        self.assertIn(
+            "if (status === 401)",
+            workflow_text,
+            "auto-update-prs.yml must still fail fast on HTTP 401 invalid/expired tokens",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
