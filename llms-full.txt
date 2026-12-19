@@ -72,7 +72,7 @@
 - **Format:** Reverse chronological career timeline revealed step-by-step
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
 - **Database Coverage:** Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.
-- **Verification:** Fixed-answer mode (use Report Issue / /report-bug.html)
+- **Verification:** Automated Check VAR appeals enabled
 - **Dedicated Strategy Guide:** https://playmaker.best/guides/transfer-destination-strategy/
 - **Overview:** Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.
 - **How to Play:**
@@ -109,7 +109,7 @@
 - **Format:** 5 player cards revealed one-by-one from cheapest to most expensive signing
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
 - **Database Coverage:** Verified senior domestic and international club signings sourced from Transfermarkt, updated to June 2026.
-- **Verification:** Fixed-answer mode (use Report Issue / /report-bug.html)
+- **Verification:** Automated Check VAR appeals enabled
 - **Overview:** Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.
 - **How to Play:**
   1. **Study the First Revealed Signing:** Begin with the first revealed footballer card, starting from the lowest transfer fee among the five signings.
@@ -294,7 +294,7 @@
 - **Formato:** Cronología inversa de traspasos revelada paso a paso
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
 - **Cobertura de Datos:** Traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt, actualizados a junio de 2026.
-- **Verificación:** Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)
+- **Verificación:** Apelaciones automáticas de Revisar VAR activas
 - **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-destino-de-fichaje/
 - **Resumen:** Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt incluyen traspasos oficiales sénior, agentes libres y cesiones para reflejar historiales completos. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.
 - **Cómo Jugar:**
@@ -331,7 +331,7 @@
 - **Formato:** 5 cartas reveladas una a una del fichaje más barato al más caro
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
 - **Cobertura de Datos:** Fichajes oficiales nacionales e internacionales verificados en Transfermarkt, actualizados a junio de 2026.
-- **Verificación:** Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)
+- **Verificación:** Apelaciones automáticas de Revisar VAR activas
 - **Resumen:** Conexión de Clubes es un puzzle diario de fútbol de Playmaker: ¿Qué Club Fichó a los 5 Jugadores? Cada reto diario muestra cinco cartas de fichajes ordenadas desde el traspaso más barato hasta la contratación estrella. Un futbolista aparece revelado desde el inicio como primera pista. Envía el nombre del club antes de agotar tus 3 vidas; cada error resta una vida y destapa la siguiente carta con detalles de coste, año y posición. Basado en historiales verificados de Transfermarkt, el juego se actualiza diariamente a las 00:00 UTC con rachas locales y 7 días de archivo jugable.
 - **Cómo Jugar:**
   1. **Analiza el primer fichaje revelado:** Comienza con la primera carta visible, correspondiente al traspaso más económico de los cinco jugadores.

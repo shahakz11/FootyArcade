@@ -946,11 +946,11 @@ class TestGeoParity(unittest.TestCase):
             "passport_fc",
             "anyone_but",
             "this_and_that",
+            "club_connect",
+            "transfer_destination",
         }
         non_var_ids = {
-            "club_connect",
             "played_with",
-            "transfer_destination",
             "linem_up",
             "teammates",
         }
@@ -1143,6 +1143,41 @@ class TestGeoParity(unittest.TestCase):
                 cp.get("description", ""),
                 f"{rel} CollectionPage.description must match ItemList.numberOfItems={num_items}: {cp.get('description')}",
             )
+
+    def test_more_or_less_intent_copy_and_terms_12_mode_parity(self):
+        """Verify More or Less Higher or Lower / Mayor o Menor copy and 12-mode Terms pages."""
+        mol = next(g for g in self.live_games if g["id"] == "more_or_less")
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+            seo_meta = json.load(f)
+
+        self.assertEqual(
+            mol["title_es"],
+            seo_meta["more_or_less"]["es"]["title"],
+            "games.json more_or_less.title_es must match data/seo_metadata.json",
+        )
+        self.assertIn("higher or lower", mol["description"].lower())
+        self.assertIn("higher or lower", mol["geoSummary"].lower())
+        self.assertIn("mayor o menor", mol["title_es"].lower())
+        self.assertIn("mayor o menor", mol["description_es"].lower())
+        self.assertIn("mayor o menor", mol["geoSummary_es"].lower())
+
+        with open(os.path.join(ROOT_DIR, "index.html"), "r", encoding="utf-8") as f:
+            en_home = f.read()
+        with open(os.path.join(ROOT_DIR, "es", "index.html"), "r", encoding="utf-8") as f:
+            es_home = f.read()
+        self.assertIn("higher or lower", en_home.lower())
+        self.assertIn("mayor o menor", es_home.lower())
+
+        with open(os.path.join(ROOT_DIR, "terms.html"), "r", encoding="utf-8") as f:
+            en_terms = f.read()
+        with open(os.path.join(ROOT_DIR, "es", "terms.html"), "r", encoding="utf-8") as f:
+            es_terms = f.read()
+        self.assertIn("all 12 live game modes", en_terms)
+        self.assertNotIn("all 11 live game modes", en_terms)
+        self.assertIn("More or Less", en_terms)
+        self.assertIn("nuestros 12 modos de juego", es_terms)
+        self.assertNotIn("nuestros 11 modos de juego", es_terms)
+        self.assertIn("Más o Menos", es_terms)
 
     def test_all_72_canonical_pages_unified_jsonld_graph_dates_breadcrumbs_and_footer_parity(self):
         """Verify all 72 sitemap pages have canonical #organization/#website nodes, 0 unresolved @ids, synchronized dates, 3-level guide breadcrumbs, and fact-check footer parity."""

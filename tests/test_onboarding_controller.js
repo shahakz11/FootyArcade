@@ -392,7 +392,7 @@ function createDomHarness({
   );
   const bodyHost = hBackdrop.htpCard.querySelector('[data-htp-body="true"]');
   assert(bodyHost.innerHTML.includes('3 LIVES'), 'Club Connect must show 3 LIVES badge');
-  assert(!bodyHost.innerHTML.includes('VAR APPEALS ON'), 'Club Connect must not show VAR badge');
+  assert(bodyHost.innerHTML.includes('VAR APPEALS ON'), 'Club Connect must show VAR badge');
 
   hBackdrop.htpModal._dispatch('click', { target: hBackdrop.htpModal });
   assert(hBackdrop.htpModal.classList.contains('hidden'), 'Backdrop click closes modal');
