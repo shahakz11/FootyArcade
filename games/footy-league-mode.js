@@ -794,6 +794,9 @@
               window.IS_BACK_IN_TIME = false;
               window.DAY_OFFSET = 0;
               window.FootyLeagueMode.active = activeState;
+              if (window.FootyUI && typeof window.FootyUI.syncChallengePuzzleNum === 'function') {
+                window.FootyUI.syncChallengePuzzleNum(puzzleNum, gameId);
+              }
             }
 
             renderContextBar(activeState, puzzles);

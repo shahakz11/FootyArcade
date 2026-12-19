@@ -146,7 +146,7 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
-The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
 
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
@@ -169,9 +169,9 @@ Notes:
    ```
    Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install --no-cache-dir -c requirements.txt numpy Pillow` + `ffmpeg`:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`:
    ```bash
-   cd video_engine && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+   cd video_engine && npm ci --no-audit --no-fund && npm run build
    cd .. && python3 -m unittest tests/test_remotion_composition.py
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
@@ -211,17 +211,25 @@ pip-compile --output-file=requirements.txt requirements.in
 
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
-- **Validating GitHub Actions workflow YAML and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
+- **Automated dependency updates (`.github/dependabot.yml`)**:
+  - Dependabot monitors four ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
+    - `github-actions` at `/` (GitHub Actions workflow pins)
+    - `npm` at `/` (`package.json` and `package-lock.json`)
+    - `npm` at `/video_engine` (`video_engine/package.json` and `video_engine/package-lock.json`)
+    - `pip` at `/` (`requirements.in` and the `pip-compile` lockfile `requirements.txt`)
+  - All `npm` and `pip` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all four ecosystem/directory entries remain configured.
+
+- **Validating GitHub Actions workflow, Dependabot YAML, and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
 ```bash
 actionlint .github/workflows/*.yml
 pre-commit run --all-files
 ```
 
-If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax with:
+If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax (including `.github/dependabot.yml`) with:
 
 ```bash
-python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml')]; print('YAML OK')"
+python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml') + ['.github/dependabot.yml']]; print('YAML OK')"
 ```
 
 ## PR Auto-Update & Auto-Merge Workflow
@@ -232,4 +240,3 @@ Required GitHub repository settings (personal account, no organization transfer 
 1. **Settings → Branches** (`main` protection rule): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (with the required PR CI checks from `.github/workflows/deploy.yml`, `.github/workflows/ci.yml`, and `.github/workflows/lint.yml`).
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`).
-

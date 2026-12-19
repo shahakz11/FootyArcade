@@ -247,22 +247,65 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIn("/games/catalog/", sw)
         self.assertNotIn("ignoreSearch: true", sw)
 
-        # Versioned shared bundles + localized offline fallbacks must be precached
-        for entry in (
-            "'./'",
-            "'./es/'",
-            "'./offline.html'",
-            "'./es/offline.html'",
-            f"'./games/tailwind.min.css?v={expected_v}'",
-            f"'./games/footy-ui.min.css?v={expected_v}'",
-            f"'./games/footy-i18n.min.js?v={expected_v}'",
-            f"'./games/footy-ui.min.js?v={expected_v}'",
-            f"'./games/footy-league-mode.min.js?v={expected_v}'",
-            f"'./games/footy-top10-engine.min.js?v={expected_v}'",
-            f"'./games/footy-engine-kit.min.js?v={expected_v}'",
-            f"'./games/footy-lobby.min.js?v={expected_v}'",
+        # Only core shell bundles and localized offline fallbacks must be precached
+        precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw, re.DOTALL)
+        self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
+        precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
+        expected_precache_entries = [
+            "./games.json",
+            "./offline.html",
+            "./es/offline.html",
+            "./manifest.json",
+            "./favicon.ico",
+            "./assets/favicon-192.png",
+            f"./games/tailwind.min.css?v={expected_v}",
+            f"./games/footy-ui.min.css?v={expected_v}",
+            f"./games/footy-i18n.min.js?v={expected_v}",
+            f"./games/footy-ui.min.js?v={expected_v}",
+            f"./games/footy-lobby.min.js?v={expected_v}",
+        ]
+        self.assertEqual(
+            precache_entries,
+            expected_precache_entries,
+            "sw.js PRECACHE_ASSETS must contain only the 11 core shell and offline fallback entries",
+        )
+        for removed_entry in (
+            "./",
+            "./es/",
+            "./assets/favicon.png",
+            f"./games/footy-permalink.min.js?v={expected_v}",
+            f"./games/footy-league-mode.min.js?v={expected_v}",
+            f"./games/footy-engine-kit.min.js?v={expected_v}",
+            f"./games/footy-top10-engine.min.js?v={expected_v}",
+            "./games/more_or_less.html",
+            "./es/games/more_or_less.html",
+            f"./games/engines/more_or_less.min.js?v={expected_v}",
         ):
-            self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
+            self.assertNotIn(
+                removed_entry,
+                precache_entries,
+                f"Non-essential entry {removed_entry} must not be precached in sw.js",
+            )
+
+        # Regression cap: total gzipped precache payload must stay at or below 175 KiB
+        total_precache_gzip_bytes = 0
+        for entry in precache_entries:
+            rel_path = entry.split("?", 1)[0].lstrip("./")
+            if rel_path == "" or rel_path.endswith("/"):
+                rel_path = os.path.join(rel_path, "index.html")
+            full_path = os.path.join(ROOT_DIR, rel_path)
+            self.assertTrue(
+                os.path.isfile(full_path),
+                f"Precache asset missing on disk: {entry} -> {rel_path}",
+            )
+            with open(full_path, "rb") as asset_f:
+                total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
+        max_precache_gzip_bytes = 175 * 1024
+        self.assertLessEqual(
+            total_precache_gzip_bytes,
+            max_precache_gzip_bytes,
+            f"sw.js PRECACHE_ASSETS gzipped total ({total_precache_gzip_bytes} B) exceeds {max_precache_gzip_bytes} B",
+        )
         self.assertIn(
             "url.pathname.includes('/games/league-packs/')",
             sw,
@@ -276,12 +319,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertNotIn(
             "'./games/footy-top10-engine.js'",
             sw,
-            "sw.js must precache versioned footy-top10-engine.min.js instead of unminified engine",
+            "sw.js must not precache unminified footy-top10-engine.js",
         )
         self.assertNotIn(
             "'./games/footy-engine-kit.js'",
             sw,
-            "sw.js must precache versioned footy-engine-kit.min.js instead of unminified kit",
+            "sw.js must not precache unminified footy-engine-kit.js",
         )
         self.assertIn("url.searchParams.has('v')", sw)
         self.assertIn("!isCatalogShard && !isVersionedAsset", sw)

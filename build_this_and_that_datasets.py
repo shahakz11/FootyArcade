@@ -39,7 +39,11 @@ from scripts.alias_utils import (
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
-from scripts.player_catalog_cache import load_canonical_all_players
+from scripts.player_catalog_cache import (
+    load_canonical_player_indexes,
+    load_career_db_cached,
+    load_json_cached,
+)
 
 KNOWN_MANUAL_ALIASES = {
     "Rafa Márquez": "Rafael Márquez",
@@ -407,8 +411,7 @@ def load_honours_registry(registry_path=HONOURS_REGISTRY_PATH):
         raise FileNotFoundError(
             f"{registry_path} not found. Run scripts/sync_honours_registry.py first."
         )
-    with open(registry_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = load_json_cached(registry_path)
     return data.get("honours", [])
 
 
@@ -472,10 +475,7 @@ def _best_dc_path():
 def load_career_db():
     cache = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache):
-        import pickle
-
-        with open(cache, "rb") as f:
-            return pickle.load(f)
+        return load_career_db_cached(cache)
     raise FileNotFoundError(
         ".player_career_db.pkl not found. Run build_player_chain_datasets.py first."
     )
@@ -483,24 +483,11 @@ def load_career_db():
 
 def load_player_whitelists(path=None):
     """
-    Load all_players.json via the shared canonicalized cache and build both
-    `by_name` and `by_id` lookup maps in a single pass without mutating cached dicts.
+    Load all_players.json via the shared canonicalized index cache and return
+    `(by_name, by_id)` lookup maps without mutating canonical cached dicts.
     """
     target_path = path or os.path.join(ROOT_DIR, "all_players.json")
-    data = load_canonical_all_players(target_path)
-    info = {}
-    by_id = {}
-    for p in data:
-        p_norm = dict(p)
-        p_norm["Nationality"] = normalize_nationality(p.get("Nationality", ""))
-        n = p_norm["Name"]
-        if n not in info or p_norm.get("MarketValue", 0) > info[n].get("MarketValue", 0):
-            info[n] = p_norm
-        pid = p_norm.get("player_id")
-        if pid is not None and pid != "":
-            by_id[pid] = p_norm
-            by_id[str(pid)] = p_norm
-    return info, by_id
+    return load_canonical_player_indexes(path=target_path)["tat"]
 
 
 def load_player_whitelist_by_id():
@@ -518,8 +505,7 @@ def load_player_whitelist():
 def load_historical_legends():
     """Load historical_careers.json → set of canonical player names."""
     path = os.path.join(ROOT_DIR, "historical_careers.json")
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = load_json_cached(path)
     return set(data.keys())
 
 
