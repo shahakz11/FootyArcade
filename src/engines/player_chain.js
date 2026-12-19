@@ -220,6 +220,7 @@ FootyUI.bootGamePermalink(
         wrongGuesses: true,
         lives: {
           initial: INITIAL_LIVES,
+          addBtnId: 'add-life-btn',
           isGameOver: () => gameOver,
           onDead: () => {
             endGame(false, false);
