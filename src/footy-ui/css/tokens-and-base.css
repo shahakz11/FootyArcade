@@ -5,6 +5,52 @@
    or that are animation-heavy and repeated across all games.
    ============================================================ */
 
+/* ── Metric-adjusted fallback fonts to prevent CLS during async Google Fonts swap ── */
+@font-face {
+    font-family: 'Anton Fallback';
+    src: local('Arial'), local('Helvetica Neue'), local('Roboto');
+    font-weight: 400;
+    font-style: normal;
+    size-adjust: 88%;
+    ascent-override: 112%;
+    descent-override: 32%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: 'Space Grotesk Fallback';
+    src: local('Arial'), local('Helvetica Neue'), local('Roboto');
+    font-weight: 300 700;
+    font-style: normal;
+    size-adjust: 101%;
+    ascent-override: 97%;
+    descent-override: 29%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: 'Archivo Narrow Fallback';
+    src: local('Arial Narrow'), local('Arial'), local('Helvetica Neue'), local('Roboto');
+    font-weight: 400 700;
+    font-style: normal;
+    size-adjust: 83%;
+    ascent-override: 107%;
+    descent-override: 30%;
+    line-gap-override: 0%;
+}
+
+/* ── Fixed 1em box containment for Material Symbols ligatures before font swap ── */
+:where(.material-symbols-outlined) {
+    box-sizing: content-box;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
 /* ── Layout tokens & root scroll padding (WCAG 2.2 SC 2.4.11 / C43) ── */
 :root {
     color-scheme: dark;
@@ -199,7 +245,7 @@ body.fa-consent-open {
 }
 .fa-h1-mod {
     display: inline-block;
-    font-family: 'Space Grotesk', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: 'Space Grotesk', 'Space Grotesk Fallback', ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.6rem;
     line-height: 1;
     font-weight: 500;

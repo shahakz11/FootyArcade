@@ -75,7 +75,7 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Pre-Commit, Linting, Formatting & Typechecking
 
-All Python, JavaScript, and TypeScript code is checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml`.
+All Python, JavaScript, TypeScript, and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs).
 
 ### One-Time Setup
 
@@ -105,7 +105,8 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+| `actionlint .github/workflows/*.yml` | GitHub Actions workflow syntax & expression check (`repo-hygiene` CI job) | `.github/workflows/*.yml` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer`; plus `actionlint`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
 
 Auto-formatting helpers (run before committing when format checks fail):
 
@@ -145,7 +146,7 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
-The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core stdlib Python deployment guardrails via `scripts/run_unittest.py --fail-on-skip` (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `tests.test_content_hubs_and_guides.TestContentHubsAndGuides`, `tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
 
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
@@ -168,25 +169,42 @@ Notes:
    ```
    Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install --no-cache-dir -c requirements.txt numpy Pillow` + `ffmpeg`:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`:
    ```bash
-   cd video_engine && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+   cd video_engine && npm ci --no-audit --no-fund && npm run build
    cd .. && python3 -m unittest tests/test_remotion_composition.py
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
 
-4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only:
-   Runs all non-deploy stdlib Python unit test suites in `tests/` (dataset, frontend, accessibility, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only, zero-skip enforced:
+   Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-tests` and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
 5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`:
-   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling). See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
-
-6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`):
+   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite):
    ```bash
+   python3 scripts/run_unittest.py --fail-on-skip tests.test_seo_robots_sitemap.TestSocialSharePngHelper
+   ```
+   See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+
+6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + Node.js 22 (`npm ci` for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`), zero-skip enforced:
+   ```bash
+   npm ci --no-audit --no-fund
    python3 tests/test_played_with_e2e.py
    python3 tests/test_teammates_e2e.py
-   python3 -m unittest tests/test_hint_focus_preservation.py
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_hint_focus_preservation.py \
+     tests/test_contrast_accessibility.py \
+     tests/test_text_spacing.py \
+     tests/test_responsive_reflow.py \
+     tests/test_focus_indicator_accessibility.py \
+     tests/test_passport_fc_initial_load.py \
+     tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
    ```
+
+#### Zero-Skip CI Guardrail & Dependency Parity
+- `python-stdlib-tests`, `playwright-e2e-tests`, and `compile_and_stage` execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips.
+- Running `npm test` (`python3 -m unittest discover tests`) locally without `FAIL_ON_SKIP=1` preserves existing `skipTest` / `skipUnless` fallbacks in minimal environments without Playwright, Pillow, or `axe-core`.
+- `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-tests` and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
 
 ## Python Dependencies & Workflow Validation
 
@@ -210,16 +228,25 @@ pip-compile --output-file=requirements.txt requirements.in
 
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
-- **Validating GitHub Actions workflow YAML locally**:
+- **Automated dependency updates (`.github/dependabot.yml`)**:
+  - Dependabot monitors four ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
+    - `github-actions` at `/` (GitHub Actions workflow pins)
+    - `npm` at `/` (`package.json` and `package-lock.json`)
+    - `npm` at `/video_engine` (`video_engine/package.json` and `video_engine/package-lock.json`)
+    - `pip` at `/` (`requirements.in` and the `pip-compile` lockfile `requirements.txt`)
+  - All `npm` and `pip` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all four ecosystem/directory entries remain configured.
+
+- **Validating GitHub Actions workflow, Dependabot YAML, and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
 ```bash
 actionlint .github/workflows/*.yml
+pre-commit run --all-files
 ```
 
-If `actionlint` is not installed locally, you can also verify basic YAML syntax with:
+If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax (including `.github/dependabot.yml`) with:
 
 ```bash
-python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml')]; print('YAML OK')"
+python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml') + ['.github/dependabot.yml']]; print('YAML OK')"
 ```
 
 ## PR Auto-Update & Auto-Merge Workflow
@@ -230,4 +257,3 @@ Required GitHub repository settings (personal account, no organization transfer 
 1. **Settings → Branches** (`main` protection rule): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (with the required PR CI checks from `.github/workflows/deploy.yml`, `.github/workflows/ci.yml`, and `.github/workflows/lint.yml`).
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`).
-
