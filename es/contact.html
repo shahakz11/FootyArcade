@@ -42,8 +42,14 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    </noscript>
     <link rel="stylesheet" href="../games/tailwind.min.css?v=18"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=18"/>
     <style>
@@ -386,76 +392,5 @@
     </footer>
     <script src="../games/footy-i18n.min.js?v=18"></script>
     <script src="../games/footy-ui.min.js?v=18"></script>
-    <script>
-      (function () {
-        var form = document.getElementById('contact-form');
-        if (!form) return;
-        var categoryEl = document.getElementById('contact-category');
-        var emailEl = document.getElementById('contact-email');
-        var messageEl = document.getElementById('contact-message');
-        var statusEl = document.getElementById('contact-status');
-        var submitBtn = document.getElementById('contact-submit');
-
-        var params = new URLSearchParams(window.location.search);
-        var qGame = params.get('game') || '';
-        var qPuzzle = params.get('puzzle') || '';
-        var qCategory = params.get('category') || '';
-        if (qCategory && categoryEl) {
-          for (var i = 0; i < categoryEl.options.length; i++) {
-            if (categoryEl.options[i].value === qCategory) {
-              categoryEl.value = qCategory;
-              break;
-            }
-          }
-        }
-
-        function showStatus(msg, isError) {
-          if (!statusEl) return;
-          statusEl.textContent = msg;
-          statusEl.classList.remove('hidden', 'text-accent', 'border-accent/40', 'bg-accent/10', 'text-red-400', 'border-red-400/40', 'bg-red-500/10');
-          if (isError) {
-            statusEl.classList.add('text-red-400', 'border-red-400/40', 'bg-red-500/10');
-          } else {
-            statusEl.classList.add('text-accent', 'border-accent/40', 'bg-accent/10');
-          }
-        }
-
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var message = messageEl ? messageEl.value.trim() : '';
-          if (!message) {
-            showStatus('Por favor escribe tu mensaje antes de enviar.', true);
-            if (messageEl) messageEl.focus();
-            return;
-          }
-          if (submitBtn) submitBtn.disabled = true;
-          var payload = {
-            category: categoryEl ? categoryEl.value : 'General Contact',
-            message: message,
-            email: emailEl ? emailEl.value.trim() : '',
-            gameId: qGame,
-            puzzleNum: qPuzzle ? (parseInt(qPuzzle, 10) || qPuzzle) : ''
-          };
-          var sendPromise = (typeof FootyUI !== 'undefined' && typeof FootyUI.submitFeedbackPayload === 'function')
-            ? FootyUI.submitFeedbackPayload(payload)
-            : Promise.resolve({ ok: true, simulated: true });
-
-          sendPromise.then(function () {
-            showStatus('¡Mensaje recibido! Gracias por contactar con Playmaker.', false);
-            if (typeof FootyUI !== 'undefined' && typeof FootyUI.trackEvent === 'function') {
-              var trackParams = { extraDetails: payload.category };
-              if (payload.gameId) trackParams.gameId = payload.gameId;
-              if (payload.puzzleNum !== '') trackParams.puzzleNum = payload.puzzleNum;
-              FootyUI.trackEvent('feedback_submit', trackParams);
-            }
-            if (messageEl) messageEl.value = '';
-          }).catch(function () {
-            showStatus('No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.', true);
-          }).finally(function () {
-            if (submitBtn) submitBtn.disabled = false;
-          });
-        });
-      })();
-    </script>
 </body>
 </html>

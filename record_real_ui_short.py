@@ -7,7 +7,6 @@ import re
 import math
 import json
 import fcntl
-import subprocess
 import tempfile
 import argparse
 import cv2
@@ -20,7 +19,11 @@ from narration_tts import (
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
 )
-from scripts.render_helpers import FFMPEG_EXE, build_rawvideo_pipe_cmd
+from scripts.render_helpers import (
+    FFMPEG_EXE,
+    build_rawvideo_pipe_cmd,
+    open_rawvideo_ffmpeg_pipe,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
@@ -864,35 +867,16 @@ async def record_short_video(
                     faststart=True,
                     ffmpeg_exe=FFMPEG_EXE,
                 )
-                proc = subprocess.Popen(
-                    ffmpeg_cmd,
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                )
-                stderr_output = b""
                 try:
-                    for f in frames:
-                        try:
-                            proc.stdin.write(np.ascontiguousarray(f).tobytes())
-                        except BrokenPipeError:
-                            break
+                    with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
+                        for f in frames:
+                            pipe_stdin.write(np.ascontiguousarray(f).tobytes())
                 finally:
-                    if proc.stdin and not proc.stdin.closed:
-                        proc.stdin.close()
-                    if proc.stderr:
-                        stderr_output = proc.stderr.read()
-                        proc.stderr.close()
-                    proc.wait()
                     if os.path.exists(wav_track_path):
                         try:
                             os.remove(wav_track_path)
                         except Exception:
                             pass
-
-                if proc.returncode != 0:
-                    err_msg = stderr_output.decode("utf-8", errors="ignore")
-                    raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
 
                 print(f"✨ Video successfully created with audio: {output_mp4}")
                 return output_mp4, target_name

@@ -42,8 +42,14 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap"/>
+    </noscript>
     <link rel="stylesheet" href="games/tailwind.min.css?v=18"/>
     <link rel="stylesheet" href="games/footy-ui.min.css?v=18"/>
     <style>
@@ -359,113 +365,5 @@
 
     <script src="games/footy-i18n.min.js?v=18"></script>
     <script src="games/footy-ui.min.js?v=18"></script>
-    <script>
-      (function () {
-        const params = new URLSearchParams(window.location.search);
-        const gameEl = document.getElementById('rb-game');
-        const puzzleEl = document.getElementById('rb-puzzle');
-        const categoryEl = document.getElementById('rb-category');
-        const guessEl = document.getElementById('rb-guess');
-        const messageEl = document.getElementById('rb-message');
-        const emailEl = document.getElementById('rb-email');
-        const pillEl = document.getElementById('rb-context-pill');
-        const statusEl = document.getElementById('rb-status');
-        const submitBtn = document.getElementById('rb-submit');
-        const form = document.getElementById('report-bug-form');
-
-        const qGame = (params.get('game') || params.get('gameId') || '').trim();
-        const qPuzzle = (params.get('puzzle') || params.get('puzzleNum') || '').trim();
-        const qPuzzleId = (params.get('puzzleId') || '').trim();
-        const qGuess = (params.get('guess') || '').trim();
-        const qCategory = (params.get('category') || '').trim();
-        const isBackInTime = params.get('backInTime') === '1' || params.get('backInTime') === 'true';
-
-        if (qGame && Array.from(gameEl.options).some(o => o.value === qGame)) {
-          gameEl.value = qGame;
-        }
-        if (qPuzzle && /^\d+$/.test(qPuzzle)) {
-          puzzleEl.value = qPuzzle;
-        }
-        if (qGuess) {
-          guessEl.value = qGuess;
-        }
-        if (qCategory && Array.from(categoryEl.options).some(o => o.value === qCategory)) {
-          categoryEl.value = qCategory;
-        }
-
-        function refreshContextPill() {
-          const gid = gameEl.value;
-          const pnum = puzzleEl.value.trim();
-          const guess = guessEl.value.trim();
-          if (gid && gid !== 'lobby') {
-            const label = gameEl.options[gameEl.selectedIndex] ? gameEl.options[gameEl.selectedIndex].textContent : gid;
-            const parts = [label];
-            if (pnum) parts.push('Puzzle #' + pnum);
-            if (isBackInTime) parts.push('Archive');
-            if (guess) parts.push('Guess: ' + guess);
-            pillEl.textContent = parts.join(' · ');
-            pillEl.classList.remove('hidden');
-          } else {
-            pillEl.textContent = '';
-            pillEl.classList.add('hidden');
-          }
-        }
-        refreshContextPill();
-        gameEl.addEventListener('change', refreshContextPill);
-        puzzleEl.addEventListener('input', refreshContextPill);
-        guessEl.addEventListener('input', refreshContextPill);
-
-        function showStatus(text, ok) {
-          statusEl.textContent = text;
-          statusEl.className = ok
-            ? 'rounded-xl p-3 text-xs font-mono bg-accent/10 border border-accent/40 text-accent'
-            : 'rounded-xl p-3 text-xs font-mono bg-red-500/10 border border-red-500/40 text-red-300';
-        }
-
-        form.addEventListener('submit', async function (e) {
-          e.preventDefault();
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'SUBMITTING...';
-          statusEl.className = 'hidden';
-
-          const parsedPuzzle = puzzleEl.value.trim() ? parseInt(puzzleEl.value.trim(), 10) : 0;
-          const parsedPuzzleId = qPuzzleId && /^\d+$/.test(qPuzzleId) ? parseInt(qPuzzleId, 10) : parsedPuzzle;
-
-          try {
-            const res = await FootyUI.submitFeedbackPayload({
-              category: categoryEl.value,
-              message: messageEl.value,
-              email: emailEl.value,
-              gameId: gameEl.value || 'lobby',
-              puzzleNum: parsedPuzzle,
-              puzzleId: parsedPuzzleId,
-              isBackInTime: isBackInTime,
-              guess: guessEl.value.trim()
-            });
-            if (res && res.skipped) {
-              showStatus('Preview mode: reports are only sent to the live sheet from playmaker.best.', true);
-            } else {
-              showStatus('Report submitted! Thank you for helping keep Playmaker accurate.', true);
-              FootyUI.trackEvent('feedback_submit', {
-                extraDetails: categoryEl.value,
-                gameId: gameEl.value || 'report_bug',
-                puzzleNum: parsedPuzzle,
-                puzzleId: parsedPuzzleId,
-                isBackInTime: isBackInTime
-              });
-              messageEl.value = '';
-              guessEl.value = '';
-              refreshContextPill();
-            }
-          } catch (err) {
-            console.error('[ReportBug] Submission failed:', err);
-            showStatus('Could not send your report right now. Your message was preserved — please try again.', false);
-          } finally {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'SUBMIT REPORT';
-          }
-        });
-      })();
-    </script>
 </body>
 </html>
