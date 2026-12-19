@@ -216,6 +216,24 @@
     box-shadow: 0 0 6px rgba(var(--fa-correct-rgb, 245, 121, 58), 0.45);
 }
 
+:root[data-contrast="high"] .fa-daily-strip-streak {
+    background: rgba(var(--fa-correct-rgb, 245, 121, 58), 0.18);
+    border-color: var(--fa-correct-hex, #f5793a);
+    color: var(--fa-correct-hex, #f5793a);
+}
+
+:root[data-contrast="high"] .fa-daily-strip-share-btn {
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+}
+
+:root[data-contrast="high"] .fa-daily-strip-share-btn--primary {
+    background: var(--fa-correct-hex, #f5793a);
+    border-color: transparent;
+    color: #0b0d0e;
+    box-shadow: none;
+}
+
 :root[data-contrast="high"] .fa-daily-strip-seg--partial,
 :root[data-contrast="high"] .fa-daily-strip-seg--in_progress {
     background: var(--fa-partial-text, #85c0f9);
@@ -415,8 +433,45 @@
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
 }
 
-:root[data-theme="light"] .fa-daily-strip-cta .fa-modal-next-cta-pill {
+:root[data-theme="light"] .fa-daily-strip-cta .fa-modal-next-cta-pill,
+:root[data-theme="light"] .fa-daily-strip-cta .fa-daily-strip-cta-pill {
     background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
+:root[data-theme="light"] .fa-daily-strip-streak {
+    background: rgba(var(--fa-correct-rgb, 13, 122, 58), 0.12);
+    border-color: rgba(var(--fa-correct-rgb, 13, 122, 58), 0.4);
+    color: var(--fa-correct-hex, #0d7a3a);
+}
+
+:root[data-theme="light"] .fa-daily-strip-done-badge {
+    background: rgba(var(--fa-correct-rgb, 13, 122, 58), 0.12);
+    border-color: rgba(var(--fa-correct-rgb, 13, 122, 58), 0.4);
+    color: var(--fa-correct-hex, #0d7a3a);
+}
+
+:root[data-theme="light"] .fa-daily-strip-share-btn {
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.22);
+    color: #0f172a;
+}
+
+:root[data-theme="light"] .fa-daily-strip-share-btn:hover {
+    background: rgba(15, 23, 42, 0.1);
+    border-color: rgba(15, 23, 42, 0.36);
+    color: #0f172a;
+}
+
+:root[data-theme="light"] .fa-daily-strip-share-btn--primary {
+    background: rgb(var(--fa-accent-rgb, 13, 122, 58));
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme="light"] .fa-daily-strip-share-btn--primary:hover {
+    background: rgb(var(--fa-accent-rgb, 13, 122, 58));
     color: #ffffff;
 }
 

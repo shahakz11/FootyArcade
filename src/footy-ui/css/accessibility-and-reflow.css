@@ -444,6 +444,10 @@ footer {
         width: 100%;
     }
 
+    div.fa-standings-stats.fa-standings-stats-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     div.fa-standings-stats > div {
         min-width: 0;
         padding-left: 6px;

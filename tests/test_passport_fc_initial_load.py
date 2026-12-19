@@ -284,7 +284,9 @@ class TestPassportFcInitialLoad(unittest.TestCase):
                             # 2. Reload with saved in-progress state in localStorage
                             page.evaluate("""() => {
                                 const st = new FootyUI.FootyStorage('passport_fc');
-                                st.saveInProgress(puzzleNum, {
+                                const activePuzzleNum =
+                                    typeof puzzleNum !== 'undefined' ? puzzleNum : PUZZLE_NUMBER;
+                                st.saveInProgress(activePuzzleNum, {
                                     activeStepIndex: 1,
                                     lives: 4,
                                     guessedPlayers: ['Saved Test Player'],
