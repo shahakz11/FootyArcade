@@ -101,13 +101,17 @@ class TestGeoParity(unittest.TestCase):
             gid = g["id"]
             for key in required_keys:
                 self.assertIn(key, g, f"games.json '{gid}' missing required GEO field '{key}'")
+            expected_en_fresh = "September 2025" if gid == "more_or_less" else "June 2026"
+            expected_es_fresh = "septiembre de 2025" if gid == "more_or_less" else "junio de 2026"
             self.assertEqual(
-                g["freshnessDate"], "June 2026", f"{gid} must use unified EN freshnessDate"
+                g["freshnessDate"],
+                expected_en_fresh,
+                f"{gid} must use verified EN freshnessDate",
             )
             self.assertEqual(
                 g["freshnessDate_es"],
-                "junio de 2026",
-                f"{gid} must use unified ES freshnessDate_es",
+                expected_es_fresh,
+                f"{gid} must use verified ES freshnessDate_es",
             )
             self.assertIn(
                 "Transfermarkt", g["dataSource"], f"{gid} dataSource must cite Transfermarkt"
@@ -490,7 +494,7 @@ class TestGeoParity(unittest.TestCase):
                 self.assertNotIn("0 Vidas", row_map[lives_key])
                 self.assertEqual(row_map[reset_key], "00:00 UTC")
                 self.assertIn("Transfermarkt", row_map[source_key])
-                expected_fresh = "junio de 2026" if lang == "es" else "June 2026"
+                expected_fresh = g["freshnessDate_es"] if lang == "es" else g["freshnessDate"]
                 self.assertIn(expected_fresh, row_map[source_key])
                 if gid == "linem_up":
                     self.assertIn("UEFA", row_map[source_key])
@@ -617,7 +621,7 @@ class TestGeoParity(unittest.TestCase):
                 self.assertIn(
                     "Transfermarkt", article_text, f"{rel} <article> must cite Transfermarkt"
                 )
-                expected_freshness = "June 2026" if lang == "en" else "junio de 2026"
+                expected_freshness = g["freshnessDate"] if lang == "en" else g["freshnessDate_es"]
                 self.assertIn(
                     expected_freshness,
                     article_text,

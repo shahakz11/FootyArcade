@@ -162,13 +162,14 @@ STAGES: dict[str, tuple[Check, ...]] = {
     ),
     "verify_puzzle_integrity": (
         Check(
-            name="Verify puzzle verifier and This & That integrity",
+            name="Verify puzzle verifier, This & That, and More or Less integrity",
             runtime="python",
             args=(
                 "-m",
                 "unittest",
                 "tests/test_puzzle_verifier.py",
                 "tests/test_this_and_that_integrity.py",
+                "tests/test_more_or_less.py",
             ),
         ),
     ),

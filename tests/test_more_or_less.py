@@ -100,6 +100,50 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertIn("./games/more_or_less.html", sw_js)
         self.assertIn("./es/games/more_or_less.html", sw_js)
 
+    def test_all_365_days_have_no_total_assists_and_disambiguate_all_homonyms(self):
+        import unicodedata
+        from collections import Counter
+
+        stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+        with open(stats_path, "r", encoding="utf-8") as f:
+            summary_payload = json.load(f)
+
+        self.assertEqual(summary_payload.get("as_of_date"), "2025-09-30")
+        self.assertNotIn("overall.total_assists", mol.COMPARABLE_STAT_KEYS)
+
+        pool = mol.load_eligible_profiles(stats_path)
+        name_counts = Counter(mol._normalize_name_key(p["name"]) for p in pool)
+        homonym_keys = {k for k, v in name_counts.items() if v > 1}
+        self.assertGreaterEqual(len(homonym_keys), 4, "Expected at least 4 homonym pairs in pool")
+
+        for p in pool:
+            if mol._normalize_name_key(p["name"]) in homonym_keys:
+                self.assertTrue(
+                    str(p.get("disambiguation") or "").strip(),
+                    f"Pool homonym {p['name']} ({p['player_id']}) missing disambiguation",
+                )
+
+        for day in range(1, 366):
+            puzzle = mol.generate_more_or_less_puzzle(day, stats_path=stats_path)
+            for node in puzzle["chain"]:
+                self.assertNotEqual(node["stat_key"], "overall.total_assists")
+                self.assertFalse(
+                    any(unicodedata.category(ch) == "Cf" for ch in node["name"]),
+                    f"Day {day}: invisible Unicode char in {node['name']!r}",
+                )
+                self.assertNotEqual(node["nationality"].lower(), "unknown")
+                if mol._normalize_name_key(node["name"]) in homonym_keys:
+                    self.assertTrue(
+                        str(node.get("disambiguation") or "").strip(),
+                        f"Day {day}: homonym {node['name']} ({node['player_id']}) missing disambiguation",
+                    )
+
+        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        mol_cfg = next(g for g in games if g["id"] == "more_or_less")
+        self.assertEqual(mol_cfg["freshnessDate"], "September 2025")
+        self.assertEqual(mol_cfg["freshnessDate_es"], "septiembre de 2025")
+
 
 if __name__ == "__main__":
     unittest.main()

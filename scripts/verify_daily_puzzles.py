@@ -38,6 +38,7 @@ import csv
 import pickle
 import re
 import time
+import unicodedata
 import argparse
 import tempfile
 import threading
@@ -3709,6 +3710,120 @@ class PuzzleVerifier:
                 else:
                     profiles = pcs.get("profiles")
                     count = pcs.get("count")
+                    as_of_date = pcs.get("as_of_date")
+                    if not isinstance(as_of_date, str) or not re.match(
+                        r"^\d{4}-\d{2}-\d{2}$", as_of_date.strip()
+                    ):
+                        self.log_issue(
+                            "player_career_stats_summary",
+                            0,
+                            "ERROR",
+                            f"data/player_career_stats_summary.json: missing or invalid 'as_of_date' ({as_of_date!r}); expected YYYY-MM-DD",
+                        )
+                    else:
+                        # Verify freshness date alignment with games.json[more_or_less]
+                        games_json_path = os.path.join(root_dir, "games.json")
+                        if os.path.exists(games_json_path):
+                            try:
+                                with open(games_json_path, "r", encoding="utf-8") as gf:
+                                    games_list = json.load(gf)
+                                mol_cfg = next(
+                                    (
+                                        g
+                                        for g in games_list
+                                        if isinstance(g, dict) and g.get("id") == "more_or_less"
+                                    ),
+                                    None,
+                                )
+                                if mol_cfg:
+                                    yyyy, mm, _dd = as_of_date.strip().split("-")
+                                    en_months = {
+                                        "01": "January",
+                                        "02": "February",
+                                        "03": "March",
+                                        "04": "April",
+                                        "05": "May",
+                                        "06": "June",
+                                        "07": "July",
+                                        "08": "August",
+                                        "09": "September",
+                                        "10": "October",
+                                        "11": "November",
+                                        "12": "December",
+                                    }
+                                    es_months = {
+                                        "01": "enero",
+                                        "02": "febrero",
+                                        "03": "marzo",
+                                        "04": "abril",
+                                        "05": "mayo",
+                                        "06": "junio",
+                                        "07": "julio",
+                                        "08": "agosto",
+                                        "09": "septiembre",
+                                        "10": "octubre",
+                                        "11": "noviembre",
+                                        "12": "diciembre",
+                                    }
+                                    expected_en = f"{en_months.get(mm, '')} {yyyy}".strip()
+                                    expected_es = f"{es_months.get(mm, '')} de {yyyy}".strip()
+                                    if mol_cfg.get("freshnessDate") != expected_en:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"games.json[more_or_less].freshnessDate={mol_cfg.get('freshnessDate')!r} "
+                                            f"drifts from player_career_stats_summary.json as_of_date={as_of_date!r} "
+                                            f"(expected {expected_en!r})",
+                                        )
+                                    if mol_cfg.get("freshnessDate_es") != expected_es:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"games.json[more_or_less].freshnessDate_es={mol_cfg.get('freshnessDate_es')!r} "
+                                            f"drifts from player_career_stats_summary.json as_of_date={as_of_date!r} "
+                                            f"(expected {expected_es!r})",
+                                        )
+                            except Exception:
+                                pass
+
+                    youth_club_re = re.compile(
+                        r"(?:"
+                        r"\bU\s?(?:1[2-9]|2[0-3])\b"
+                        r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
+                        r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
+                        r"|\bPrimavera\b"
+                        r"|\bReserves?\b"
+                        r"|\bCastilla\b"
+                        r"|\bYouth\b"
+                        r"|\bJuvenil\b"
+                        r"|\bJong\s+"
+                        r"|\bNext Gen\b"
+                        r"|\bEDS\b"
+                        r"|\bAcademy\b"
+                        r"|\bBerretti\b"
+                        r"|\bAllievi\b"
+                        r"|\bJuniores\b"
+                        r"|\bInfantil\b"
+                        r"|\bCadete\b"
+                        r"|\bPromesas\b"
+                        r"|\bMestalla\b"
+                        r"|\bVetusta\b"
+                        r"|\bFabril\b"
+                        r"|\bSanse\b"
+                        r"|\bMirandilla\b"
+                        r"|\bB[- ]Team\b"
+                        r"|\bAtlètic\b"
+                        r"|\bFC\s+Barcelona\s+Atletic\b"
+                        r"|\bPolvorín\b"
+                        r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
+                        r"|\s2\s*$"
+                        r"|\bChertanovo\s+2\b"
+                        r")",
+                        re.IGNORECASE,
+                    )
+
                     if not isinstance(profiles, dict):
                         self.log_issue(
                             "player_career_stats_summary",
@@ -3750,11 +3865,19 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"{label} ({prof.get('name', '')}): player_id '{pid_str}' missing from all_players.json",
                                 )
+                            pname_raw = str(prof.get("name") or "")
+                            if any(unicodedata.category(ch) == "Cf" for ch in pname_raw):
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: player name contains invisible Unicode format character(s): {pname_raw!r}",
+                                )
                             _check_nat(
                                 "player_career_stats_summary",
-                                f"{label} ({prof.get('name', '')})",
+                                f"{label} ({pname_raw})",
                                 prof.get("nationality", ""),
-                                allow_empty=True,
+                                allow_empty=False,
                             )
                             peak_mv = prof.get("peak_market_value")
                             if isinstance(peak_mv, (int, float)) and peak_mv < 0:
@@ -3783,6 +3906,15 @@ class PuzzleVerifier:
                                         "ERROR",
                                         f"{label}: club.clubs must be a list of non-empty strings",
                                     )
+                                else:
+                                    youth_clubs = [c for c in clubs if youth_club_re.search(c)]
+                                    if youth_clubs:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): youth/reserve/B-team club(s) leaked into club.clubs: {youth_clubs}",
+                                        )
                             for sec_name in ("club", "international", "overall"):
                                 sec_data = prof.get(sec_name)
                                 if isinstance(sec_data, dict):
@@ -3817,6 +3949,19 @@ class PuzzleVerifier:
                                         0,
                                         "ERROR",
                                         f"{label} ({prof.get('name', '')}): zero club appearances with {intl_caps} international caps",
+                                    )
+
+                                wc_goals = intl_sec.get("world_cup_goals", 0)
+                                if (
+                                    isinstance(wc_goals, (int, float))
+                                    and not isinstance(wc_goals, bool)
+                                    and wc_goals > 16
+                                ):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({prof.get('name', '')}): impossible world_cup_goals={wc_goals} (> 16 FIFA World Cup finals record)",
                                     )
 
                                 sub_keys = (
@@ -4155,7 +4300,9 @@ class PuzzleVerifier:
         from more_or_less_generator import (
             COMPARABLE_STAT_KEYS,
             STAT_META_BY_KEY,
+            _normalize_name_key,
             generate_more_or_less_puzzle,
+            load_eligible_profiles,
         )
 
         stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
@@ -4171,6 +4318,13 @@ class PuzzleVerifier:
         if not hasattr(self, "_mol_stats_profiles"):
             with open(stats_path, "r", encoding="utf-8") as f:
                 self._mol_stats_profiles = json.load(f).get("profiles") or {}
+        if not hasattr(self, "_mol_homonym_names"):
+            pool = load_eligible_profiles(stats_path)
+            name_counts = {}
+            for item in pool:
+                nk = _normalize_name_key(item.get("name", ""))
+                name_counts[nk] = name_counts.get(nk, 0) + 1
+            self._mol_homonym_names = {nk for nk, cnt in name_counts.items() if cnt > 1}
 
         puzzle = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
         chain = puzzle.get("chain") or []
@@ -4187,6 +4341,39 @@ class PuzzleVerifier:
             pid_key = str(node.get("player_id"))
             sk = node.get("stat_key")
             val = node.get("stat_value")
+            node_name = str(node.get("name") or "")
+            node_nat = str(node.get("nationality") or "").strip()
+            if sk == "overall.total_assists":
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} ({node_name}) uses forbidden club-only stat_key 'overall.total_assists'",
+                )
+            if any(unicodedata.category(ch) == "Cf" for ch in node_name):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} name contains invisible Unicode format character(s): {node_name!r}",
+                )
+            if not node_nat or node_nat.lower() in ("unknown", "nan", "none"):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} ({node_name}) has missing or invalid nationality {node_nat!r}",
+                )
+            if (
+                _normalize_name_key(node_name) in self._mol_homonym_names
+                and not str(node.get("disambiguation") or "").strip()
+            ):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} homonym '{node_name}' (player_id={pid_key}) is missing a disambiguation hint",
+                )
             if sk not in COMPARABLE_STAT_KEYS:
                 self.log_issue(
                     "more_or_less",
