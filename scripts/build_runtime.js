@@ -52,6 +52,7 @@ const ENGINE_GAMES = [
 ];
 
 const STANDALONE_TARGETS = [
+  { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
   {
     src: 'games/footy-i18n.js',
     out: 'games/footy-i18n.min.js',
