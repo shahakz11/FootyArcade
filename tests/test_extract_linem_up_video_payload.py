@@ -25,7 +25,12 @@ from scripts.extract_linem_up_video_payload import (
 
 class TestExtractLinemUpVideoPayload(unittest.TestCase):
     def setUp(self):
-        self.extractor = LineUpVideoExtractor()
+        self._tmp_portraits_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp_portraits_dir.cleanup)
+        self.extractor = LineUpVideoExtractor(
+            portraits_dir=self._tmp_portraits_dir.name,
+            cache_portraits=False,
+        )
 
     def test_extraction_days_1_through_5(self):
         """Verifies successful payload extraction and schema integrity for Days 1 through 5."""
@@ -106,16 +111,14 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                         f"Day {day} R{idx} {side} invalid zone",
                     )
 
-                    # Transfermarkt CDN Image URL check
+                    # Portrait image path check (either locally cached under assets/portraits/ or TM CDN fallback)
                     img_url = p["image_url"]
+                    self.assertEqual(img_url, p["imageUrl"])
+                    is_local_portrait = img_url.startswith("assets/portraits/")
+                    is_tm_cdn = img_url.startswith("http") and "transfermarkt" in img_url.lower()
                     self.assertTrue(
-                        img_url.startswith("http"),
+                        is_local_portrait or is_tm_cdn,
                         f"Day {day} R{idx} {side} player {p['name']} image URL invalid: {img_url}",
-                    )
-                    self.assertIn(
-                        "transfermarkt",
-                        img_url.lower(),
-                        f"Day {day} R{idx} image not from TM CDN: {img_url}",
                     )
 
                     # Market value sanity
@@ -284,6 +287,59 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
         )
         self.assertNotEqual(res_invalid.returncode, 0)
         self.assertIn("not found", res_invalid.stderr.lower())
+
+    def test_portrait_caching_idempotent_and_fallback(self):
+        """Verifies portraits download once to disk, reuse cached files without re-fetching, and fall back cleanly on error."""
+        fake_jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+        fetch_calls: list[str] = []
+
+        class _FakeResp:
+            headers = {"Content-Type": "image/jpeg"}
+
+            def __init__(self, payload: bytes):
+                self._payload = payload
+
+            def read(self, _n: int = -1) -> bytes:
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        def fake_opener(req, timeout=None):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            fetch_calls.append(url)
+            if "fail_player" in url:
+                raise OSError("Simulated network failure")
+            return _FakeResp(fake_jpeg)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            extractor = LineUpVideoExtractor(
+                portraits_dir=tmpdir,
+                cache_portraits=True,
+                portrait_timeout=1.0,
+                url_opener=fake_opener,
+            )
+
+            # First fetch downloads and caches locally
+            ok_url = "https://img.a.transfermarkt.technology/portrait/header/12345.jpg?lm=1"
+            first_result = extractor._cache_player_portrait(12345, ok_url)
+            self.assertEqual(first_result, "assets/portraits/tm_12345.jpg")
+            self.assertTrue(os.path.isfile(os.path.join(tmpdir, "tm_12345.jpg")))
+            self.assertEqual(len(fetch_calls), 1)
+
+            # Second fetch is idempotent and does NOT hit network again
+            second_result = extractor._cache_player_portrait(12345, ok_url)
+            self.assertEqual(second_result, "assets/portraits/tm_12345.jpg")
+            self.assertEqual(len(fetch_calls), 1)
+
+            # Failed download falls back cleanly to original URL without writing a broken file
+            fail_url = "https://img.a.transfermarkt.technology/portrait/header/fail_player.jpg"
+            fallback_result = extractor._cache_player_portrait(99999, fail_url)
+            self.assertEqual(fallback_result, fail_url)
+            self.assertFalse(os.path.exists(os.path.join(tmpdir, "tm_99999.jpg")))
 
 
 if __name__ == "__main__":

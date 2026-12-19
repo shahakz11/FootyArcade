@@ -17,6 +17,10 @@ import os
 import sys
 import json
 import argparse
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 from typing import Any
 
 try:
@@ -38,9 +42,14 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 BADGES_DIR = os.path.join(ASSETS_DIR, "badges")
+PORTRAITS_DIR = os.path.join(ASSETS_DIR, "portraits")
 PAYLOADS_DIR = os.path.join(DATA_DIR, "video_payloads")
 GAMES_JSON_PATH = os.path.join(DATA_DIR, "daily_linem_up_games.json")
 STATS_SUMMARY_PATH = os.path.join(DATA_DIR, "player_career_stats_summary.json")
+
+DEFAULT_PORTRAIT_TIMEOUT_SEC = 3.0
+MAX_PORTRAIT_BYTES = 5 * 1024 * 1024
+VALID_PORTRAIT_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 
 # Tactical pitch coordinates: (depth: 0.0=GK -> 1.0=ST, lateral: 0.0=Right -> 1.0=Left)
 POSITION_COORDS = {
@@ -343,12 +352,57 @@ def format_currency_eur(value: float) -> str:
     return f"€{int(value)}"
 
 
+def _is_valid_image_bytes(data: bytes) -> bool:
+    """Checks common raster image magic headers so HTML error responses are never cached."""
+    if not data or len(data) < 12:
+        return False
+    if data.startswith(b"\xff\xd8\xff"):  # JPEG
+        return True
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
+        return True
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":  # WebP
+        return True
+    if data.startswith((b"GIF87a", b"GIF89a")):  # GIF
+        return True
+    return False
+
+
+def _infer_portrait_extension(remote_url: str, content_type: str = "") -> str:
+    """Infers a normalized lowercase image extension from URL path or Content-Type."""
+    parsed_path = urllib.parse.urlparse(remote_url).path
+    _, ext = os.path.splitext(parsed_path)
+    ext_lower = ext.lower()
+    if ext_lower == ".jpeg":
+        return ".jpg"
+    if ext_lower in VALID_PORTRAIT_EXTENSIONS:
+        return ext_lower
+
+    ct = (content_type or "").lower()
+    if "png" in ct:
+        return ".png"
+    if "webp" in ct:
+        return ".webp"
+    return ".jpg"
+
+
 class LineUpVideoExtractor:
     """Service to load Line'm Up games, pair 1-on-1 matchups, and compile video payloads."""
 
-    def __init__(self, games_path: str = GAMES_JSON_PATH, stats_path: str = STATS_SUMMARY_PATH):
+    def __init__(
+        self,
+        games_path: str = GAMES_JSON_PATH,
+        stats_path: str = STATS_SUMMARY_PATH,
+        portraits_dir: str = PORTRAITS_DIR,
+        cache_portraits: bool = True,
+        portrait_timeout: float = DEFAULT_PORTRAIT_TIMEOUT_SEC,
+        url_opener: Any | None = None,
+    ):
         self.games_path = games_path
         self.stats_path = stats_path
+        self.portraits_dir = portraits_dir
+        self.cache_portraits = cache_portraits
+        self.portrait_timeout = portrait_timeout
+        self._url_opener = url_opener
         self._games_cache: list[dict[str, Any]] | None = None
         self._stats_cache: dict[str, Any] | None = None
 
@@ -388,10 +442,80 @@ class LineUpVideoExtractor:
         fallback = "assets/badges/mystery_origin.png"
         return fallback
 
+    def _portrait_relpath(self, file_path: str) -> str:
+        """Converts a cached portrait disk path into a POSIX relative asset path."""
+        try:
+            rel = os.path.relpath(file_path, BASE_DIR)
+            if not rel.startswith(".."):
+                return rel.replace(os.sep, "/")
+        except ValueError:
+            pass
+        return f"assets/portraits/{os.path.basename(file_path)}"
+
+    def _find_cached_portrait(self, pid: int) -> str | None:
+        """Returns the relative asset path if a non-empty cached portrait already exists on disk."""
+        for ext in VALID_PORTRAIT_EXTENSIONS:
+            candidate = os.path.join(self.portraits_dir, f"tm_{pid}{ext}")
+            if os.path.isfile(candidate) and os.path.getsize(candidate) > 0:
+                return self._portrait_relpath(candidate)
+        return None
+
+    def _cache_player_portrait(self, pid: int, remote_url: str, allow_download: bool = True) -> str:
+        """Downloads and caches a Transfermarkt portrait locally under assets/portraits/."""
+        if not remote_url:
+            return ""
+        if not (remote_url.startswith("http://") or remote_url.startswith("https://")):
+            return remote_url
+
+        cached_path = self._find_cached_portrait(pid)
+        if cached_path:
+            return cached_path
+
+        if not self.cache_portraits or not allow_download:
+            return remote_url
+
+        tmp_path: str | None = None
+        try:
+            req = urllib.request.Request(
+                remote_url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; PlaymakerVideoBot/1.0)"},
+            )
+            opener = self._url_opener or urllib.request.urlopen
+            with opener(req, timeout=self.portrait_timeout) as resp:
+                data = resp.read(MAX_PORTRAIT_BYTES + 1)
+                headers = getattr(resp, "headers", None)
+                content_type = headers.get("Content-Type", "") if headers else ""
+
+            if len(data) > MAX_PORTRAIT_BYTES or not _is_valid_image_bytes(data):
+                return remote_url
+
+            ext = _infer_portrait_extension(remote_url, content_type)
+            os.makedirs(self.portraits_dir, exist_ok=True)
+            dest_path = os.path.join(self.portraits_dir, f"tm_{pid}{ext}")
+            fd, tmp_path = tempfile.mkstemp(
+                prefix=f".tm_{pid}_", suffix=ext, dir=self.portraits_dir
+            )
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(data)
+                os.replace(tmp_path, dest_path)
+                tmp_path = None
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            return self._portrait_relpath(dest_path)
+        except Exception:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+            return remote_url
+
     def _enrich_player(
         self, starter: dict[str, Any], club_name: str, club_crest: str, hidden_names_normalized: set
     ) -> dict[str, Any]:
-        """Enriches starting lineup player object with career statistics, peak value, and CDN image."""
+        """Enriches starting lineup player object with career statistics, peak value, and cached portrait."""
         pid = starter["player_id"]
         pid_str = str(pid)
         stats_profiles = self._load_stats()
@@ -406,11 +530,16 @@ class LineUpVideoExtractor:
         norm_name = normalize_str(player_name)
         is_hidden_starter = bool(starter.get("is_hidden")) or (norm_name in hidden_names_normalized)
 
-        # Image URL resolution (Transfermarkt CDN image URL)
-        image_url = (
+        # Image URL resolution (cache Transfermarkt portrait locally under assets/portraits/)
+        remote_image_url = (
             profile.get("image_url")
             or fallback.get("image_url")
             or f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
+        )
+        image_url = self._cache_player_portrait(
+            pid,
+            remote_image_url,
+            allow_download=not is_hidden_starter,
         )
 
         # Market values
