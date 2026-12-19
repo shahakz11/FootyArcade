@@ -177,6 +177,21 @@
       daily_all_done_cta: 'ALL DONE — BACK TO HUB',
       daily_all_done_badge: 'ALL {total} COMPLETED',
 
+      // Lobby Filters & Format Cues
+      lobby_filter_categories_aria: 'Challenge categories',
+      lobby_cat_all: 'All',
+      lobby_cat_transfers: 'Transfers',
+      lobby_cat_connections: 'Connections',
+      lobby_cat_records: 'Stats & Lineups',
+      lobby_cat_logic: 'Criteria & Logic',
+      lobby_unplayed_only: 'Unplayed only',
+      lobby_showing_count: 'Showing {shown} of {total}',
+      lobby_empty_title: 'No challenges match these filters.',
+      lobby_empty_subtitle: "You've completed all challenges in this view.",
+      lobby_reset_filters: 'Reset filters',
+      lobby_lives_many: '{count} lives',
+      lobby_lives_one: '1 life',
+
       // Share Card Titles & Descriptions
       share_challenge: 'Can you beat my score?',
       challenge_banner_aria: 'Friend challenge',
@@ -681,6 +696,21 @@
       daily_left_one: '1 RESTANTE',
       daily_all_done_cta: 'TODO COMPLETADO — IR AL INICIO',
       daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
+
+      // Lobby Filters & Format Cues
+      lobby_filter_categories_aria: 'Categorías de retos',
+      lobby_cat_all: 'Todos',
+      lobby_cat_transfers: 'Fichajes',
+      lobby_cat_connections: 'Conexiones',
+      lobby_cat_records: 'Estadísticas y Onces',
+      lobby_cat_logic: 'Criterios y Lógica',
+      lobby_unplayed_only: 'Solo sin jugar',
+      lobby_showing_count: 'Mostrando {shown} de {total}',
+      lobby_empty_title: 'No hay retos que coincidan con estos filtros.',
+      lobby_empty_subtitle: 'Ya completaste todos los retos de esta vista.',
+      lobby_reset_filters: 'Restablecer filtros',
+      lobby_lives_many: '{count} vidas',
+      lobby_lives_one: '1 vida',
 
       // Share Card Titles & Descriptions
       share_challenge: '¿Puedes superar mi puntuación?',
