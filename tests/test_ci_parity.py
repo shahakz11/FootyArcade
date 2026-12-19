@@ -116,6 +116,165 @@ def _parse_workflow_job_timeouts(workflow_text: str) -> dict[str, int | None]:
     return jobs
 
 
+def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
+    """
+    Parse top-level/job-level `contents: write` permissions and `actions/checkout`
+    `persist-credentials` settings from workflow YAML using stdlib only.
+    """
+    top_level_contents_write = False
+    jobs: dict[str, dict] = {}
+
+    in_top_permissions = False
+    in_jobs = False
+    job_indent: int | None = None
+    prop_indent: int | None = None
+    current_job: str | None = None
+    in_job_permissions = False
+    in_steps = False
+    step_item_indent: int | None = None
+    in_checkout_step = False
+    checkout_prop_indent: int | None = None
+    in_checkout_with = False
+    checkout_with_indent: int | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for line_no, raw_line in enumerate(workflow_text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if indent > block_scalar_parent_indent:
+                continue
+            block_scalar_parent_indent = None
+
+        if indent == 0:
+            in_top_permissions = False
+            if re.match(r"^permissions:\s*write-all\s*(?:#.*)?$", stripped):
+                top_level_contents_write = True
+                continue
+            if re.match(r"^permissions:\s*(?:#.*)?$", stripped):
+                in_top_permissions = True
+                continue
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                break
+            if _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if in_top_permissions:
+            if re.match(r"^contents:\s*write\s*(?:#.*)?$", stripped):
+                top_level_contents_write = True
+            continue
+
+        if not in_jobs:
+            if _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if job_indent is None:
+            job_indent = indent
+
+        if indent == job_indent:
+            job_match = _JOB_KEY_RE.match(stripped)
+            if job_match:
+                current_job = job_match.group(1)
+                jobs[current_job] = {
+                    "contents_write": False,
+                    "checkouts": [],
+                }
+                prop_indent = None
+                in_job_permissions = False
+                in_steps = False
+                step_item_indent = None
+                in_checkout_step = False
+                checkout_prop_indent = None
+                in_checkout_with = False
+                checkout_with_indent = None
+            continue
+
+        if current_job is None or indent < job_indent:
+            continue
+
+        if prop_indent is None:
+            prop_indent = indent
+
+        if indent == prop_indent:
+            in_job_permissions = False
+            in_steps = False
+            step_item_indent = None
+            in_checkout_step = False
+            checkout_prop_indent = None
+            in_checkout_with = False
+            checkout_with_indent = None
+
+            if re.match(r"^permissions:\s*write-all\s*(?:#.*)?$", stripped):
+                jobs[current_job]["contents_write"] = True
+            elif re.match(r"^permissions:\s*(?:#.*)?$", stripped):
+                in_job_permissions = True
+            elif re.match(r"^steps:\s*(?:#.*)?$", stripped):
+                in_steps = True
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if in_job_permissions:
+            if re.match(r"^contents:\s*write\s*(?:#.*)?$", stripped):
+                jobs[current_job]["contents_write"] = True
+            continue
+
+        if in_steps:
+            if stripped.startswith("- ") and (
+                step_item_indent is None or indent == step_item_indent
+            ):
+                step_item_indent = indent
+                in_checkout_step = False
+                checkout_prop_indent = None
+                in_checkout_with = False
+                checkout_with_indent = None
+
+            if re.match(r"^(?:-\s*)?uses:\s*['\"]?actions/checkout@", stripped):
+                jobs[current_job]["checkouts"].append([line_no, None])
+                in_checkout_step = True
+                checkout_prop_indent = indent + (2 if stripped.startswith("- ") else 0)
+                in_checkout_with = False
+                checkout_with_indent = None
+            elif in_checkout_step:
+                if (
+                    checkout_prop_indent is not None
+                    and indent <= checkout_prop_indent
+                    and re.match(r"^with:\s*(?:#.*)?$", stripped)
+                ):
+                    in_checkout_with = True
+                    checkout_with_indent = indent
+                elif in_checkout_with:
+                    if checkout_with_indent is not None and indent <= checkout_with_indent:
+                        in_checkout_with = False
+                    else:
+                        persist_match = re.match(
+                            r"^persist-credentials:\s*(true|false)\s*(?:#.*)?$",
+                            stripped,
+                            re.IGNORECASE,
+                        )
+                        if persist_match:
+                            jobs[current_job]["checkouts"][-1][1] = (
+                                persist_match.group(1).lower() == "true"
+                            )
+
+        if _BLOCK_SCALAR_RE.search(stripped):
+            block_scalar_parent_indent = indent
+
+    return {
+        "top_level_contents_write": top_level_contents_write,
+        "jobs": jobs,
+    }
+
+
 class TestCiParity(unittest.TestCase):
     def test_expected_stages_are_defined(self):
         self.assertEqual(
@@ -801,6 +960,86 @@ jobs:
                 agents_text,
                 f"AGENTS.md must document {expected!r}",
             )
+
+    def test_workflows_scope_contents_write_and_disable_checkout_credential_persistence(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
+
+        for workflow_path in workflow_files:
+            parsed = _parse_workflow_write_permissions_and_checkouts(
+                workflow_path.read_text(encoding="utf-8")
+            )
+            self.assertFalse(
+                parsed["top_level_contents_write"],
+                (
+                    f".github/workflows/{workflow_path.name} must not grant top-level "
+                    "'contents: write' permissions; scope write permissions to individual jobs"
+                ),
+            )
+            for job_id, job_info in parsed["jobs"].items():
+                if not job_info["contents_write"]:
+                    continue
+                for line_no, persist_creds in job_info["checkouts"]:
+                    self.assertIs(
+                        persist_creds,
+                        False,
+                        (
+                            f".github/workflows/{workflow_path.name}:{line_no} in job {job_id!r} "
+                            "grants 'contents: write' and must set 'persist-credentials: false' "
+                            "on actions/checkout"
+                        ),
+                    )
+
+    def test_workflow_write_permissions_and_checkout_parser_edge_cases(self):
+        sample_workflow = """
+name: Sample
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  hardened_job:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout with disabled persistence
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Script with misleading text
+        run: |
+          echo "contents: write"
+          echo "persist-credentials: true"
+
+  unhardened_job:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # needed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Explicit true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+"""
+        parsed = _parse_workflow_write_permissions_and_checkouts(sample_workflow)
+        self.assertTrue(parsed["top_level_contents_write"])
+        self.assertTrue(parsed["jobs"]["hardened_job"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed["jobs"]["hardened_job"]["checkouts"]],
+            [False],
+        )
+        self.assertTrue(parsed["jobs"]["unhardened_job"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed["jobs"]["unhardened_job"]["checkouts"]],
+            [None, True],
+        )
 
 
 if __name__ == "__main__":

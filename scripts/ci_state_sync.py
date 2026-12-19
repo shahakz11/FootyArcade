@@ -18,6 +18,7 @@ Allowlisted state files (ONLY these files may ever enter `automation-state`):
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_BRANCH = "automation-state"
@@ -66,29 +68,122 @@ def _sha256_file(path: str) -> str | None:
         return _sha256_bytes(f.read())
 
 
-def _run_git(args: list[str], cwd: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        text=True,
-        capture_output=True,
-        check=check,
+def _encode_github_basic_auth(token: str) -> str:
+    return base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+
+
+def _redact_token(text: str, token: str | None = None) -> str:
+    if not text:
+        return text
+    resolved = token if token is not None else os.environ.get("GITHUB_TOKEN", "")
+    resolved = resolved.strip()
+    if not resolved:
+        return text
+    redacted = text.replace(resolved, "[REDACTED]")
+    encoded = _encode_github_basic_auth(resolved)
+    return redacted.replace(encoded, "[REDACTED]")
+
+
+def _is_https_github_remote(remote_url: str) -> bool:
+    parsed = urllib.parse.urlparse(remote_url.strip())
+    return (
+        parsed.scheme.lower() == "https"
+        and (parsed.hostname or "").lower() == "github.com"
+        and parsed.port in (None, 443)
     )
 
 
-def _remote_branch_exists(repo_dir: str, remote: str, branch: str) -> bool:
+def _get_remote_url(repo_dir: str, remote: str) -> str:
+    if _is_https_github_remote(remote):
+        return remote.strip()
+    res = _run_git(["remote", "get-url", remote], cwd=repo_dir, check=False)
+    if res.returncode != 0:
+        return ""
+    return res.stdout.strip()
+
+
+def _build_remote_git_env(repo_dir: str, remote: str) -> dict[str, str] | None:
+    """
+    Returns a transient environment mapping injecting `http.https://github.com/.extraheader`
+    when `GITHUB_TOKEN` is set and the target remote is an HTTPS GitHub URL.
+    Returns None otherwise (e.g., local bare remotes or unauthenticated public fetches).
+    """
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if not token:
+        return None
+    remote_url = _get_remote_url(repo_dir, remote)
+    if not _is_https_github_remote(remote_url):
+        return None
+
+    env = os.environ.copy()
+    try:
+        existing_count = int(env.get("GIT_CONFIG_COUNT", "0"))
+    except ValueError:
+        existing_count = 0
+    if existing_count < 0:
+        existing_count = 0
+
+    env["GIT_CONFIG_COUNT"] = str(existing_count + 1)
+    env[f"GIT_CONFIG_KEY_{existing_count}"] = "http.https://github.com/.extraheader"
+    env[f"GIT_CONFIG_VALUE_{existing_count}"] = (
+        f"AUTHORIZATION: basic {_encode_github_basic_auth(token)}"
+    )
+    return env
+
+
+def _run_git(
+    args: list[str],
+    cwd: str,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    token = (env or os.environ).get("GITHUB_TOKEN", "").strip()
+    try:
+        res = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            text=True,
+            capture_output=True,
+            check=check,
+            env=env,
+        )
+    except subprocess.CalledProcessError as exc:
+        if token:
+            exc.output = _redact_token(exc.output or "", token) if exc.output is not None else None
+            exc.stderr = _redact_token(exc.stderr or "", token) if exc.stderr is not None else None
+        raise
+    if token:
+        res.stdout = _redact_token(res.stdout or "", token)
+        res.stderr = _redact_token(res.stderr or "", token)
+    return res
+
+
+def _remote_branch_exists(
+    repo_dir: str,
+    remote: str,
+    branch: str,
+    git_env: dict[str, str] | None = None,
+) -> bool:
+    extra_kwargs = {"env": git_env} if git_env is not None else {}
     res = _run_git(
         ["ls-remote", "--heads", remote, f"refs/heads/{branch}"],
         cwd=repo_dir,
         check=False,
+        **extra_kwargs,
     )
     return res.returncode == 0 and bool(res.stdout.strip())
 
 
-def _fetch_state_branch(repo_dir: str, remote: str, branch: str) -> bool:
+def _fetch_state_branch(
+    repo_dir: str,
+    remote: str,
+    branch: str,
+    git_env: dict[str, str] | None = None,
+) -> bool:
     """Fetches remote state branch into refs/remotes/<remote>/<branch>. Returns True if it exists."""
-    if not _remote_branch_exists(repo_dir, remote, branch):
+    if not _remote_branch_exists(repo_dir, remote, branch, git_env=git_env):
         return False
+    extra_kwargs = {"env": git_env} if git_env is not None else {}
     res = _run_git(
         [
             "fetch",
@@ -98,6 +193,7 @@ def _fetch_state_branch(repo_dir: str, remote: str, branch: str) -> bool:
         ],
         cwd=repo_dir,
         check=False,
+        **extra_kwargs,
     )
     return res.returncode == 0
 
@@ -187,7 +283,8 @@ def restore_state(
     baseline: dict[str, str] = {}
     restored: list[str] = []
 
-    if not _fetch_state_branch(repo_dir, remote, branch):
+    git_env = _build_remote_git_env(repo_dir, remote)
+    if not _fetch_state_branch(repo_dir, remote, branch, git_env=git_env):
         print(f"ℹ️ Remote state branch '{branch}' not found yet; starting with fresh state.")
         _write_baseline(private_dir, baseline)
         return restored
@@ -297,12 +394,14 @@ def save_state(
         print("ℹ️ No allowlisted state files present in private/; nothing to save.")
         return False
 
+    git_env = _build_remote_git_env(repo_dir, remote)
+    push_env_kwargs = {"env": git_env} if git_env is not None else {}
     last_error = ""
     for attempt in range(1, max_retries + 1):
         worktree_dir = tempfile.mkdtemp(prefix="ci_state_worktree_")
         temp_orphan_branch: str | None = None
         try:
-            branch_exists = _fetch_state_branch(repo_dir, remote, branch)
+            branch_exists = _fetch_state_branch(repo_dir, remote, branch, git_env=git_env)
             if branch_exists:
                 ref = f"refs/remotes/{remote}/{branch}"
                 _run_git(["worktree", "add", "--detach", worktree_dir, ref], cwd=repo_dir)
@@ -398,6 +497,7 @@ def save_state(
                 ["push", remote, f"HEAD:refs/heads/{branch}"],
                 cwd=worktree_dir,
                 check=False,
+                **push_env_kwargs,
             )
             if push_res.returncode == 0:
                 print(
@@ -405,7 +505,7 @@ def save_state(
                 )
                 return True
 
-            last_error = (push_res.stderr or push_res.stdout).strip()
+            last_error = _redact_token((push_res.stderr or push_res.stdout).strip())
             print(f"⚠️ Push to '{branch}' rejected on attempt {attempt}/{max_retries}; retrying...")
             if attempt < max_retries and base_backoff > 0:
                 delay = base_backoff * (2 ** (attempt - 1)) + random.uniform(0.0, 0.5)
