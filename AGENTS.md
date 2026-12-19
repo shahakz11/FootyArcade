@@ -210,16 +210,24 @@ pip-compile --output-file=requirements.txt requirements.in
 
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
-- **Validating GitHub Actions workflow YAML locally**:
+- **Automated dependency updates (`.github/dependabot.yml`)**:
+  - Dependabot monitors four ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
+    - `github-actions` at `/` (GitHub Actions workflow pins)
+    - `npm` at `/` (`package.json` and `package-lock.json`)
+    - `npm` at `/video_engine` (`video_engine/package.json` and `video_engine/package-lock.json`)
+    - `pip` at `/` (`requirements.in` and the `pip-compile` lockfile `requirements.txt`)
+  - All `npm` and `pip` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all four ecosystem/directory entries remain configured.
+
+- **Validating GitHub Actions workflow and Dependabot YAML locally**:
 
 ```bash
 actionlint .github/workflows/*.yml
 ```
 
-If `actionlint` is not installed locally, you can also verify basic YAML syntax with:
+If `actionlint` is not installed locally, you can also verify basic YAML syntax (including `.github/dependabot.yml`) with:
 
 ```bash
-python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml')]; print('YAML OK')"
+python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml') + ['.github/dependabot.yml']]; print('YAML OK')"
 ```
 
 ## PR Auto-Update & Auto-Merge Workflow
