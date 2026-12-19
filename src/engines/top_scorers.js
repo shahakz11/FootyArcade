@@ -396,17 +396,21 @@ FootyUI.bootGamePermalink(
           (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog
             ? FootyUI.FootyCatalog.findCached('players', playerName)
             : null);
-        const natDisplay = poolPlayer?.Nationality || '—';
-        const clubDisplay = ov.to_club || ov.from_club || activeGameData.name || '—';
+        const natDisplay = ov.nationality || poolPlayer?.Nationality || '—';
+        const clubDisplay = ov.club || ov.to_club || ov.from_club || activeGameData.name || '—';
+        const resolvedPlayerId =
+          ov.player_id != null && ov.player_id !== ''
+            ? ov.player_id
+            : (poolPlayer?.player_id ?? null);
 
         return {
           sortValue: goalsNum,
           record: {
-            player_id: poolPlayer?.player_id ?? null,
+            player_id: resolvedPlayerId,
             player_name: playerName,
             club_name: clubDisplay,
             goals: goalsNum,
-            appearances: ov.stat?.match(/(\d+)\s*apps?/i)?.[1] || '—',
+            appearances: ov.appearances || ov.stat?.match(/(\d+)\s*apps?/i)?.[1] || '—',
             nationality: natDisplay,
             is_var: true,
             var_reason: ov.reason,

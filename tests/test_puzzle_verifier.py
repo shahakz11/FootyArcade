@@ -2115,6 +2115,426 @@ class TestPuzzleVerifier(unittest.TestCase):
             f"Expected This & That Frankencareer error, got: {msgs3}",
         )
 
+    def test_sync_approved_overrides_all_six_var_games_and_league_skip(self):
+        from scripts.verify_daily_puzzles import (
+            apply_approved_override_to_csv,
+            sync_approved_overrides,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_sync_overrides_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+
+        # 1. top_transfers (odd puzzle 1 -> daily_transfer_games.csv)
+        tt_csv = os.path.join(tmpdir, "daily_transfer_games.csv")
+        tt_cols = [
+            "player_name",
+            "from_club_name",
+            "to_club_name",
+            "transfer_fee",
+            "transfer_date",
+            "game_day",
+            "selected_club",
+        ]
+        with open(tt_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=tt_cols)
+            w.writeheader()
+            for i in range(10):
+                w.writerow(
+                    {
+                        "player_name": f"Player T{i}",
+                        "from_club_name": "Club A",
+                        "to_club_name": "Arsenal",
+                        "transfer_fee": str(float((20 - i) * 1_000_000)),
+                        "transfer_date": "2022-07-01",
+                        "game_day": "1",
+                        "selected_club": "Arsenal",
+                    }
+                )
+
+        # 2. top_scorers
+        ts_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
+        ts_cols = [
+            "game_day",
+            "selected_target",
+            "player_name",
+            "club_name",
+            "goals",
+            "appearances",
+            "nationality",
+            "player_id",
+        ]
+        with open(ts_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ts_cols)
+            w.writeheader()
+            for i in range(10):
+                w.writerow(
+                    {
+                        "game_day": "1",
+                        "selected_target": "Premier League 2024/25",
+                        "player_name": f"Scorer S{i}",
+                        "club_name": "Chelsea",
+                        "goals": str(25 - i),
+                        "appearances": "30",
+                        "nationality": "England",
+                        "player_id": str(1000 + i),
+                    }
+                )
+
+        # 3. passport_fc
+        pf_csv = os.path.join(tmpdir, "daily_passport_fc_games.csv")
+        pf_cols = [
+            "game_day",
+            "club",
+            "step_number",
+            "total_steps",
+            "difficulty",
+            "nationality",
+            "pool_size",
+            "sample_players",
+            "valid_players",
+        ]
+        with open(pf_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=pf_cols)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "club": "Barcelona",
+                    "step_number": "1",
+                    "total_steps": "2",
+                    "difficulty": "Easy",
+                    "nationality": "France",
+                    "pool_size": "1",
+                    "sample_players": json.dumps(["Thierry Henry"]),
+                    "valid_players": json.dumps(["Thierry Henry"]),
+                }
+            )
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "club": "Barcelona",
+                    "step_number": "2",
+                    "total_steps": "2",
+                    "difficulty": "Medium",
+                    "nationality": "Argentina",
+                    "pool_size": "1",
+                    "sample_players": json.dumps(["Lionel Messi"]),
+                    "valid_players": json.dumps(["Lionel Messi"]),
+                }
+            )
+
+        # 4. player_chain
+        pc_csv = os.path.join(tmpdir, "daily_player_chain_games.csv")
+        pc_cols = [
+            "game_day",
+            "target_player",
+            "target_nationality",
+            "target_position",
+            "total_steps",
+            "step_number",
+            "new_constraint",
+            "club",
+            "active_constraints",
+            "active_clubs",
+            "valid_players",
+        ]
+        with open(pc_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=pc_cols)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "target_player": "Ronaldo",
+                    "target_nationality": "Brazil",
+                    "target_position": "Attack",
+                    "total_steps": "2",
+                    "step_number": "1",
+                    "new_constraint": "Played for Real Madrid",
+                    "club": "Real Madrid",
+                    "active_constraints": json.dumps(["Played for Real Madrid"]),
+                    "active_clubs": json.dumps(["Real Madrid"]),
+                    "valid_players": json.dumps(["Raul"]),
+                }
+            )
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "target_player": "Ronaldo",
+                    "target_nationality": "Brazil",
+                    "target_position": "Attack",
+                    "total_steps": "2",
+                    "step_number": "2",
+                    "new_constraint": "Played for Inter",
+                    "club": "Inter",
+                    "active_constraints": json.dumps(
+                        ["Played for Real Madrid", "Played for Inter"]
+                    ),
+                    "active_clubs": json.dumps(["Real Madrid", "Inter"]),
+                    "valid_players": json.dumps(["Wesley Sneijder"]),
+                }
+            )
+
+        # 5. this_and_that
+        tat_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+        tat_cols = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "answer_details",
+        ]
+        with open(tat_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=tat_cols)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "category": "club_club",
+                    "statement_a": "Played for Barcelona",
+                    "statement_b": "Played for PSG",
+                    "statement_a_es": "Jugó en el Barcelona",
+                    "statement_b_es": "Jugó en el PSG",
+                    "total_answers": "1",
+                    "answer_names": json.dumps(["Lionel Messi"]),
+                    "answer_details": json.dumps(
+                        [{"name": "Lionel Messi", "nationality": "Argentina"}]
+                    ),
+                }
+            )
+
+        # 6. anyone_but
+        ab_csv = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        ab_cols = [
+            "game_day",
+            "excluded_player",
+            "excluded_player_id",
+            "table_number",
+            "total_tables",
+            "table_label",
+            "answers",
+            "answer_count",
+        ]
+        with open(ab_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ab_cols)
+            w.writeheader()
+            for tnum in (1, 2):
+                w.writerow(
+                    {
+                        "game_day": "1",
+                        "excluded_player": "Bernardo Silva",
+                        "excluded_player_id": "241641",
+                        "table_number": str(tnum),
+                        "total_tables": "2",
+                        "table_label": f"Table {tnum}",
+                        "answers": json.dumps([f"Initial Player {tnum}"]),
+                        "answer_count": "1",
+                    }
+                )
+
+        patched_schemas = {k: dict(v) for k, v in GAME_CSV_SCHEMAS.items()}
+        patched_schemas["top_transfers"]["csv_resolver"] = lambda _pnum: tt_csv
+        patched_schemas["top_scorers"]["csv_resolver"] = lambda _pnum: ts_csv
+        patched_schemas["passport_fc"]["csv_resolver"] = lambda _pnum: pf_csv
+        patched_schemas["player_chain"]["csv_resolver"] = lambda _pnum: pc_csv
+        patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tat_csv
+        patched_schemas["anyone_but"]["csv_resolver"] = lambda _pnum: ab_csv
+
+        mock_approved_overrides = {
+            "status": "success",
+            "approved": [
+                {
+                    "rowIndex": 2,
+                    "gameId": "top_transfers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Declan Rice",
+                    "fee_amount": 116600000,
+                    "year": "2023",
+                    "from_club": "West Ham United",
+                    "to_club": "Arsenal",
+                },
+                {
+                    "rowIndex": 3,
+                    "gameId": "top_scorers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Erling Haaland",
+                    "goals": 28,
+                    "club": "Manchester City",
+                    "appearances": "31",
+                    "nationality": "Norway",
+                    "player_id": "418560",
+                },
+                {
+                    "rowIndex": 4,
+                    "gameId": "passport_fc",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Javier Saviola",
+                    "step_number": 2,
+                    "nationality": "Argentina",
+                },
+                {
+                    "rowIndex": 5,
+                    "gameId": "player_chain",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Esteban Cambiasso",
+                    "step_number": 2,
+                },
+                {
+                    "rowIndex": 6,
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Ronaldinho",
+                    "nationality": "Brazil",
+                },
+                {
+                    "rowIndex": 7,
+                    "gameId": "anyone_but",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Ederson",
+                    "table_numbers": [2],
+                    "table_number": 2,
+                },
+                # Non-numeric League Mode puzzleId -> must be skipped, NOT marked applied
+                {
+                    "rowIndex": 8,
+                    "gameId": "top_scorers",
+                    "puzzleNum": 1,
+                    "puzzleId": "premier-league-2025-26",
+                    "player_name": "League Mode Player",
+                    "goals": 30,
+                },
+                # Missing step_number for passport_fc -> must be rejected, NOT marked applied
+                {
+                    "rowIndex": 9,
+                    "gameId": "passport_fc",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Unscoped Player",
+                    "step_number": 0,
+                },
+                # Already has Applied Date -> must NOT replay
+                {
+                    "rowIndex": 10,
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Already Applied Player",
+                    "appliedDate": "2026-12-18T00:00:00Z",
+                },
+            ],
+        }
+
+        post_requests = []
+
+        class FakeResp:
+            def __init__(self, body):
+                self._body = body.encode("utf-8")
+                self.status = 200
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            self.assertNotIn("adminToken", url)
+            body = json.loads(req.data.decode("utf-8"))
+            post_requests.append(body)
+            if body.get("type") == "get_approved_overrides":
+                return FakeResp(json.dumps(mock_approved_overrides))
+            return FakeResp(json.dumps({"status": "success", "rowIndex": body.get("rowIndex")}))
+
+        with (
+            patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-override-admin"}),
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+            patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
+            applied = sync_approved_overrides(recompile=True)
+
+        self.assertEqual(applied, 6)
+        self.assertEqual(mock_compile.call_count, 6)
+
+        # 1 get_approved_overrides + 6 mark_override_applied calls (rows 2..7 only)
+        self.assertEqual(len(post_requests), 7)
+        self.assertEqual(post_requests[0]["type"], "get_approved_overrides")
+        self.assertEqual(post_requests[0]["adminToken"], "test-override-admin")
+        marked_rows = [r["rowIndex"] for r in post_requests[1:]]
+        self.assertEqual(marked_rows, [2, 3, 4, 5, 6, 7])
+        for req_body in post_requests[1:]:
+            self.assertEqual(req_body["type"], "mark_override_applied")
+            self.assertEqual(req_body["adminToken"], "test-override-admin")
+
+        # Verify all 6 CSVs were updated accurately and scoped strictly
+        with open(tt_csv, "r", encoding="utf-8") as f:
+            tt_rows = list(csv.DictReader(f))
+        self.assertEqual(len(tt_rows), 10)
+        self.assertEqual(tt_rows[0]["player_name"], "Declan Rice")
+
+        with open(ts_csv, "r", encoding="utf-8") as f:
+            ts_rows = list(csv.DictReader(f))
+        self.assertEqual(len(ts_rows), 10)
+        self.assertEqual(ts_rows[0]["player_name"], "Erling Haaland")
+        self.assertEqual(ts_rows[0]["club_name"], "Manchester City")
+        self.assertEqual(ts_rows[0]["appearances"], "31")
+        self.assertEqual(ts_rows[0]["nationality"], "Norway")
+        self.assertEqual(ts_rows[0]["player_id"], "418560")
+        self.assertFalse(any(r["player_name"] == "League Mode Player" for r in ts_rows))
+
+        with open(pf_csv, "r", encoding="utf-8") as f:
+            pf_rows = list(csv.DictReader(f))
+        self.assertNotIn("Javier Saviola", json.loads(pf_rows[0]["valid_players"]))
+        self.assertIn("Javier Saviola", json.loads(pf_rows[1]["valid_players"]))
+        self.assertEqual(pf_rows[1]["pool_size"], "2")
+        self.assertNotIn("Unscoped Player", json.loads(pf_rows[0]["valid_players"]))
+        self.assertNotIn("Unscoped Player", json.loads(pf_rows[1]["valid_players"]))
+
+        with open(pc_csv, "r", encoding="utf-8") as f:
+            pc_rows = list(csv.DictReader(f))
+        self.assertNotIn("Esteban Cambiasso", json.loads(pc_rows[0]["valid_players"]))
+        self.assertIn("Esteban Cambiasso", json.loads(pc_rows[1]["valid_players"]))
+
+        with open(tat_csv, "r", encoding="utf-8") as f:
+            tat_rows = list(csv.DictReader(f))
+        self.assertEqual(tat_rows[0]["total_answers"], "2")
+        self.assertIn("Ronaldinho", json.loads(tat_rows[0]["answer_names"]))
+        self.assertNotIn("Already Applied Player", json.loads(tat_rows[0]["answer_names"]))
+
+        with open(ab_csv, "r", encoding="utf-8") as f:
+            ab_rows = list(csv.DictReader(f))
+        self.assertNotIn("Ederson", json.loads(ab_rows[0]["answers"]))
+        self.assertIn("Ederson", json.loads(ab_rows[1]["answers"]))
+        self.assertEqual(ab_rows[1]["answer_count"], "2")
+
+        # Direct check: League Mode non-numeric puzzleId returns False cleanly
+        ok_league, msg_league = apply_approved_override_to_csv(
+            {
+                "gameId": "top_scorers",
+                "puzzleNum": 1,
+                "puzzleId": "lazio-1",
+                "player_name": "Ciro Immobile",
+                "goals": 29,
+            },
+            recompile=False,
+        )
+        self.assertFalse(ok_league)
+        self.assertIn("League Mode", msg_league)
+
 
 if __name__ == "__main__":
     unittest.main()

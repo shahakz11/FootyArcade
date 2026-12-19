@@ -4872,6 +4872,514 @@ def sync_approved_reviews(recompile=True):
         return 0
 
 
+VAR_OVERRIDE_ALLOWED_GAMES = {
+    "top_transfers",
+    "top_scorers",
+    "passport_fc",
+    "player_chain",
+    "this_and_that",
+    "anyone_but",
+}
+
+
+def _parse_positive_int(val):
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        parsed = int(str(val).strip())
+        return parsed if parsed > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_override_table_numbers(raw_table_numbers, raw_table_number=None):
+    nums = []
+    seen = set()
+
+    def _add(v):
+        n = _parse_positive_int(v)
+        if n is not None and n not in seen:
+            seen.add(n)
+            nums.append(n)
+
+    if isinstance(raw_table_numbers, (list, tuple)):
+        for entry in raw_table_numbers:
+            _add(entry)
+    elif isinstance(raw_table_numbers, str):
+        trimmed = raw_table_numbers.strip()
+        if trimmed:
+            if trimmed.startswith("["):
+                try:
+                    parsed = json.loads(trimmed)
+                    if isinstance(parsed, list):
+                        for entry in parsed:
+                            _add(entry)
+                except Exception:
+                    pass
+            else:
+                for part in trimmed.split(","):
+                    _add(part)
+    elif raw_table_numbers is not None:
+        _add(raw_table_numbers)
+
+    if not nums and raw_table_number is not None:
+        _add(raw_table_number)
+
+    nums.sort()
+    return nums
+
+
+def _resolve_override_daily_puzzle_num(item):
+    """
+    Resolves (puzzle_num: int | None, is_league_mode: bool) for a Puzzle Overrides item.
+    Non-numeric puzzleId values (e.g. 'premier-league-2025-26', 'lazio-1') are flagged as
+    League Mode so daily CSV writeback skips them cleanly.
+    """
+    raw_pid = item.get("puzzleId")
+    pid_str = "" if raw_pid is None else str(raw_pid).strip()
+    if pid_str and pid_str != "0":
+        if re.fullmatch(r"\d+", pid_str):
+            pnum = int(pid_str)
+            return (pnum if pnum > 0 else None), False
+        return None, True
+
+    pnum = _parse_positive_int(item.get("puzzleNum"))
+    return pnum, False
+
+
+def mark_override_applied(
+    row_index, game_id, puzzle_id, puzzle_num=None, player_name=None, applied_date=None
+):
+    """Calls Google Apps Script mark_override_applied endpoint to write Applied Date."""
+    admin_token = get_admin_api_token()
+    if not admin_token:
+        print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping mark_override_applied.")
+        return False
+    iso_ts = applied_date or (
+        datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    )
+    payload = {
+        "type": "mark_override_applied",
+        "adminToken": admin_token,
+        "rowIndex": row_index,
+        "gameId": game_id,
+        "puzzleId": str(puzzle_id),
+        "appliedDate": iso_ts,
+    }
+    if puzzle_num is not None:
+        payload["puzzleNum"] = int(puzzle_num)
+    if player_name:
+        payload["player_name"] = str(player_name).strip()
+    req_data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        FEEDBACK_WEBHOOK_URL,
+        data=req_data,
+        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        res_text = resp.read().decode("utf-8")
+        try:
+            res_json = json.loads(res_text)
+            return res_json.get("status") == "success"
+        except Exception:
+            return resp.status == 200
+
+
+def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
+    """
+    Validates an approved Puzzle Overrides row for one of the 6 VAR games, applies it
+    atomically to the backing daily_*.csv file, runs deterministic re-validation
+    (rolling back on any ERROR), and recompiles the affected game HTML.
+    Returns (success: bool, message: str).
+    """
+    applied_date = str(item.get("appliedDate") or item.get("applied_date") or "").strip()
+    if applied_date:
+        return False, f"Override already applied on {applied_date}; refusing to replay"
+
+    gid = str(item.get("gameId") or "").strip()
+    if gid not in VAR_OVERRIDE_ALLOWED_GAMES:
+        return False, f"Unsupported VAR override gameId '{gid}'"
+
+    schema = GAME_CSV_SCHEMAS.get(gid)
+    if not schema:
+        return False, f"Unknown gameId '{gid}'"
+
+    pnum, is_league_mode = _resolve_override_daily_puzzle_num(item)
+    if is_league_mode:
+        return False, f"Skipped non-numeric League Mode puzzleId '{item.get('puzzleId')}'"
+    if pnum is None:
+        return (
+            False,
+            f"Invalid puzzleId/puzzleNum '{item.get('puzzleId') or item.get('puzzleNum')}'",
+        )
+
+    player_name = str(item.get("player_name") or "").strip()
+    if not player_name:
+        return False, f"Empty player_name for [{gid} #{pnum}]"
+
+    csv_path = schema["csv_resolver"](pnum)
+    if not os.path.exists(csv_path):
+        return False, f"Backing CSV '{csv_path}' does not exist"
+
+    with open(csv_path, "rb") as orig_f:
+        original_bytes = orig_f.read()
+
+    with open(csv_path, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or []
+        rows = list(reader)
+
+    day_indices = []
+    for idx, r in enumerate(rows):
+        try:
+            row_day = int(r.get("game_day", 0))
+        except (TypeError, ValueError):
+            continue
+        if row_day == pnum:
+            day_indices.append(idx)
+
+    if not day_indices:
+        return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
+
+    norm_target = normalize_str(player_name)
+
+    if gid == "top_transfers":
+        try:
+            fee_val = float(item.get("fee_amount") or 0)
+        except (TypeError, ValueError):
+            fee_val = 0.0
+        if fee_val <= 0:
+            return False, f"Invalid fee_amount '{item.get('fee_amount')}' for [{gid} #{pnum}]"
+
+        day_rows = [rows[idx] for idx in day_indices]
+        already_present = any(
+            normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
+        )
+        if not already_present:
+            existing_fees = []
+            for r in day_rows:
+                try:
+                    existing_fees.append(float(r.get("transfer_fee", 0) or 0))
+                except (TypeError, ValueError):
+                    existing_fees.append(0.0)
+            if len(day_rows) >= 10 and existing_fees and fee_val < min(existing_fees):
+                return (
+                    False,
+                    f"Transfer fee {fee_val} for '{player_name}' is below cutoff {min(existing_fees)}",
+                )
+
+            template_row = day_rows[0]
+            year_raw = str(item.get("year") or "").strip()
+            if re.fullmatch(r"\d{4}", year_raw):
+                transfer_date = f"{year_raw}-07-01"
+            elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", year_raw):
+                transfer_date = year_raw
+            else:
+                transfer_date = "2020-07-01"
+
+            from_club = str(item.get("from_club") or "").strip() or "Unknown"
+            new_row = {col: "" for col in fieldnames}
+            new_row["game_day"] = str(pnum)
+            new_row["player_name"] = player_name
+            new_row["from_club_name"] = from_club
+            new_row["transfer_fee"] = str(fee_val)
+            new_row["transfer_date"] = transfer_date
+            if "selected_club" in fieldnames:
+                selected_club = str(template_row.get("selected_club") or "").strip()
+                new_row["selected_club"] = selected_club
+                new_row["to_club_name"] = (
+                    str(item.get("to_club") or item.get("club") or selected_club).strip()
+                    or selected_club
+                )
+            else:
+                selected_nat = str(template_row.get("selected_nationality") or "").strip()
+                new_row["selected_nationality"] = selected_nat
+                if "nationality_name" in fieldnames:
+                    new_row["nationality_name"] = (
+                        str(item.get("nationality") or selected_nat).strip() or selected_nat
+                    )
+                new_row["to_club_name"] = (
+                    str(item.get("to_club") or item.get("club") or "").strip() or "Unknown"
+                )
+
+            combined = day_rows + [new_row]
+            combined.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0), reverse=True)
+            trimmed = combined[: len(day_indices)]
+            for pos, idx in enumerate(day_indices):
+                rows[idx] = trimmed[pos]
+
+    elif gid == "top_scorers":
+        goals_val = _parse_positive_int(item.get("goals"))
+        if goals_val is None:
+            return False, f"Invalid goals '{item.get('goals')}' for [{gid} #{pnum}]"
+
+        day_rows = [rows[idx] for idx in day_indices]
+        already_present = any(
+            normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
+        )
+        if not already_present:
+            existing_goals = []
+            for r in day_rows:
+                try:
+                    existing_goals.append(int(r.get("goals", 0) or 0))
+                except (TypeError, ValueError):
+                    existing_goals.append(0)
+            if len(day_rows) >= 10 and existing_goals and goals_val < min(existing_goals):
+                return (
+                    False,
+                    f"Goals {goals_val} for '{player_name}' is below cutoff {min(existing_goals)}",
+                )
+
+            template_row = day_rows[0]
+            new_row = {col: "" for col in fieldnames}
+            new_row["game_day"] = str(pnum)
+            if "selected_target" in fieldnames:
+                new_row["selected_target"] = template_row.get("selected_target", "")
+            new_row["player_name"] = player_name
+            if "club_name" in fieldnames:
+                new_row["club_name"] = (
+                    str(
+                        item.get("club") or item.get("to_club") or item.get("from_club") or ""
+                    ).strip()
+                    or "Unknown"
+                )
+            new_row["goals"] = str(goals_val)
+            if "appearances" in fieldnames:
+                new_row["appearances"] = str(item.get("appearances") or "").strip()
+            if "nationality" in fieldnames:
+                new_row["nationality"] = str(item.get("nationality") or "").strip()
+            if "player_id" in fieldnames:
+                new_row["player_id"] = str(item.get("player_id") or "").strip()
+
+            combined = day_rows + [new_row]
+            combined.sort(key=lambda r: int(r.get("goals", 0) or 0), reverse=True)
+            trimmed = combined[: len(day_indices)]
+            for pos, idx in enumerate(day_indices):
+                rows[idx] = trimmed[pos]
+
+    elif gid in ("passport_fc", "player_chain"):
+        step_num = _parse_positive_int(item.get("step_number") or item.get("stepNumber"))
+        if step_num is None:
+            return False, f"Missing required step_number for [{gid} #{pnum}] '{player_name}'"
+
+        step_indices = [
+            idx
+            for idx in day_indices
+            if _parse_positive_int(rows[idx].get("step_number")) == step_num
+        ]
+        if not step_indices:
+            return False, f"No row found for [{gid} #{pnum}] step {step_num}"
+
+        for idx in step_indices:
+            r = rows[idx]
+            try:
+                existing_list = json.loads(r.get("valid_players", "[]"))
+                if not isinstance(existing_list, list):
+                    return False, f"Malformed valid_players list in [{gid} #{pnum}] step {step_num}"
+            except Exception:
+                return False, f"Malformed JSON in valid_players for [{gid} #{pnum}] step {step_num}"
+
+            new_list = _dedupe_canonical_names(existing_list + [player_name])
+            r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
+            if gid == "passport_fc" and "pool_size" in fieldnames:
+                r["pool_size"] = str(len(new_list))
+
+    elif gid == "this_and_that":
+        for idx in day_indices:
+            r = rows[idx]
+            try:
+                existing_list = json.loads(r.get("answer_names", "[]"))
+                if not isinstance(existing_list, list):
+                    return False, f"Malformed answer_names list in [{gid} #{pnum}]"
+            except Exception:
+                return False, f"Malformed JSON in answer_names for [{gid} #{pnum}]"
+
+            new_list = _dedupe_canonical_names(existing_list + [player_name])
+            r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
+            if "total_answers" in fieldnames:
+                r["total_answers"] = str(len(new_list))
+            if "answer_details" in fieldnames and r.get("answer_details"):
+                try:
+                    details = json.loads(r.get("answer_details", "[]"))
+                    if isinstance(details, list):
+                        has_detail = any(
+                            isinstance(d, dict)
+                            and normalize_str(str(d.get("name", ""))) == norm_target
+                            for d in details
+                        )
+                        if not has_detail:
+                            details.append(
+                                {
+                                    "name": player_name,
+                                    "nationality": str(item.get("nationality") or "").strip(),
+                                    "position": "",
+                                    "market_value": 0,
+                                    "detail_a": r.get("statement_a", ""),
+                                    "detail_b": r.get("statement_b", ""),
+                                    "detail_a_es": r.get("statement_a_es", ""),
+                                    "detail_b_es": r.get("statement_b_es", ""),
+                                }
+                            )
+                            r["answer_details"] = json.dumps(details, ensure_ascii=False)
+                except Exception:
+                    pass
+
+    elif gid == "anyone_but":
+        target_tables = _parse_override_table_numbers(
+            item.get("table_numbers"), item.get("table_number")
+        )
+        if not target_tables:
+            return (
+                False,
+                f"Missing required table_number/table_numbers for [{gid} #{pnum}] '{player_name}'",
+            )
+
+        table_row_map = {}
+        for idx in day_indices:
+            tnum = _parse_positive_int(rows[idx].get("table_number"))
+            if tnum is not None:
+                table_row_map[tnum] = idx
+
+        missing_tables = [t for t in target_tables if t not in table_row_map]
+        if missing_tables:
+            return (
+                False,
+                f"Table number(s) {missing_tables} not found for [{gid} #{pnum}]",
+            )
+
+        for tnum in target_tables:
+            r = rows[table_row_map[tnum]]
+            try:
+                existing_list = json.loads(r.get("answers", "[]"))
+                if not isinstance(existing_list, list):
+                    return False, f"Malformed answers list in [{gid} #{pnum}] table {tnum}"
+            except Exception:
+                return False, f"Malformed JSON in answers for [{gid} #{pnum}] table {tnum}"
+
+            new_list = _dedupe_canonical_names(existing_list + [player_name])
+            r["answers"] = json.dumps(new_list, ensure_ascii=False)
+            if "answer_count" in fieldnames:
+                r["answer_count"] = str(len(new_list))
+
+    # Atomically write updated CSV, then re-validate deterministically
+    _atomic_write_csv(csv_path, fieldnames, rows)
+
+    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+    check_verifier.run_deterministic_audit(gid, pnum)
+    errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
+    if errors:
+        _atomic_write_bytes(csv_path, original_bytes)
+        return (
+            False,
+            f"Deterministic re-validation failed after override (rolled back): {errors[0]['message']}",
+        )
+
+    if recompile:
+        if games_by_id is None and os.path.exists(GAMES_JSON):
+            with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                games_by_id = {g["id"]: g for g in json.load(gf)}
+        gcfg = (games_by_id or {}).get(gid)
+        if gcfg:
+            compile_game(gcfg, pnum, day_offset=0)
+
+    return True, f"Applied override '{player_name}' to {csv_path} [{gid} #{pnum}]"
+
+
+def sync_approved_overrides(recompile=True):
+    """
+    Queries Google Sheet ('Puzzle Overrides') for human-approved VAR overrides that have not
+    yet been applied. Applies approved daily overrides atomically to daily_*.csv, runs
+    deterministic re-validation, recompiles HTML via compile_game, and marks Applied Date.
+    Non-numeric League Mode puzzleId rows are skipped cleanly so they remain served by GAS.
+    """
+    try:
+        admin_token = get_admin_api_token()
+        if not admin_token:
+            print(
+                "  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved overrides sync."
+            )
+            return 0
+        req_payload = json.dumps(
+            {
+                "type": "get_approved_overrides",
+                "adminToken": admin_token,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            FEEDBACK_WEBHOOK_URL,
+            data=req_payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("status") != "success":
+                print(
+                    f"  [Google Sheets] Note: Could not fetch approved overrides: {data.get('message', 'unexpected status')}"
+                )
+                return 0
+            approved = data.get("approved", [])
+            if not approved:
+                return 0
+
+            games_by_id = {}
+            if os.path.exists(GAMES_JSON):
+                with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                    games_by_id = {g["id"]: g for g in json.load(gf)}
+
+            print(
+                f"\n📋 Found {len(approved)} Approved Puzzle Override(s) in Google Sheet! Applying..."
+            )
+            applied_count = 0
+            for item in approved:
+                gid = str(item.get("gameId") or "").strip()
+                row_index = item.get("rowIndex")
+                player_name = str(item.get("player_name") or "").strip()
+
+                applied_date = str(
+                    item.get("appliedDate") or item.get("applied_date") or ""
+                ).strip()
+                if applied_date:
+                    print(
+                        f"  ⏭️ Skipping already-applied override [{gid} row {row_index}] '{player_name}' ({applied_date})"
+                    )
+                    continue
+
+                pnum, is_league_mode = _resolve_override_daily_puzzle_num(item)
+                if is_league_mode:
+                    print(
+                        f"  ⏭️ Skipping League Mode override [{gid} {item.get('puzzleId')}] '{player_name}' (served via GAS)"
+                    )
+                    continue
+
+                ok, msg = apply_approved_override_to_csv(
+                    item, games_by_id=games_by_id, recompile=recompile
+                )
+                if not ok:
+                    print(f"  ✗ Rejected approved override [{gid} #{pnum}] '{player_name}': {msg}")
+                    continue
+
+                if row_index is not None:
+                    try:
+                        mark_override_applied(
+                            row_index,
+                            gid,
+                            str(item.get("puzzleId") or pnum),
+                            puzzle_num=pnum,
+                            player_name=player_name,
+                        )
+                    except Exception as mark_err:
+                        print(
+                            f"  ⚠️ Applied CSV override for [{gid} #{pnum}] '{player_name}', but failed to mark_override_applied: {mark_err}"
+                        )
+                print(f"  ✓ {msg}")
+                applied_count += 1
+
+            return applied_count
+    except Exception as e:
+        print(f"  [Google Sheets] Note: Could not fetch approved overrides: {e}")
+        return 0
+
+
 def send_webhook_report(
     target_date,
     puzzle_num,
@@ -5288,9 +5796,10 @@ def main():
     puzzles_verified = {}
     game_meta = {}
 
-    # Phase 0: Sync any Human-Approved Reviews from Google Sheet
+    # Phase 0: Sync any Human-Approved Reviews & VAR Overrides from Google Sheet
     if not args.dry_run and args.fix:
         sync_approved_reviews()
+        sync_approved_overrides()
 
     # Phase 0.5: Build-time nationality taxonomy & flag integrity check
     tax_errors = verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=verifier)

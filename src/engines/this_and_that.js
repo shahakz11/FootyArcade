@@ -165,11 +165,19 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
+        const expectedPuzzleId = String(puzzleId || '').trim();
         FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
           const grid = document.getElementById('answers-grid');
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
+            if (
+              ov.puzzleId &&
+              expectedPuzzleId &&
+              String(ov.puzzleId).trim() !== expectedPuzzleId
+            ) {
+              return;
+            }
             const nVal = norm(playerName);
             if (!(nVal in validNormMap)) {
               const targetIndex = validAnswerNames.length;
