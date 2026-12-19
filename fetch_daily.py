@@ -52,6 +52,7 @@ from scripts.name_normalization import (
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts import build_geo_surfaces
+from more_or_less_generator import generate_more_or_less_puzzle
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -1598,6 +1599,37 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
             '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
+        # More or Less specific static template strings
+        (">ANCHOR<", ">BASE<"),
+        (">CHALLENGER<", ">RETADOR<"),
+        (">MORE<", ">MÁS<"),
+        (">LESS<", ">MENOS<"),
+        (">Club Goals<", ">Goles en Clubes<"),
+        (">International Caps<", ">Partidos Internacionales<"),
+        (
+            "Does the challenger have MORE or LESS?",
+            "¿Tiene el retador MÁS o MENOS?",
+        ),
+        (
+            "Keyboard: ↑ / M for More · ↓ / L for Less",
+            "Teclado: ↑ / M para Más · ↓ / L para Menos",
+        ),
+        (
+            "<p><strong class=\"text-white font-title\">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>",
+            '<p><strong class="text-white font-title">1. Objetivo:</strong> Compara la estadística revelada del jugador base frente a la estadística oculta del retador durante 10 rondas.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger\'s stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>',
+            '<p><strong class="text-white font-title">2. Elige Más o Menos:</strong> Decide si la estadística del retador es mayor o menor (o usa ↑/M y ↓/L en tu teclado).</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">3. Sliding Chain:</strong> After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat.</p>',
+            '<p><strong class="text-white font-title">3. Cadena Deslizante:</strong> Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo jugador y una nueva estadística.</p>',
+        ),
+        (
+            '<p><strong class="text-white font-title">4. 5 Lives &amp; 10 Rounds:</strong> Every matchup has a clear winner with zero ties. Complete all 10 rounds before losing 5 lives!</p>',
+            '<p><strong class="text-white font-title">4. 5 Vidas y 10 Rondas:</strong> Cada duelo tiene un ganador claro sin empates. ¡Completa las 10 rondas antes de perder tus 5 vidas!</p>',
+        ),
         # Static HTML elements previously translated via js_replacements (scoped to HTML-only phase)
         (
             "STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:",
@@ -1736,6 +1768,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
         "linem_up": ("LIN'EM UP", "ONCE INICIAL"),
         "teammates": ("TEAMMATES", "COMPAÑEROS"),
+        "more_or_less": ("MORE OR LESS", "MÁS O MENOS"),
     }
     if game_id in game_titles:
         en_t, es_t = game_titles[game_id]
@@ -1786,6 +1819,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             "Daily Football &amp; Soccer Teammate Portrait Quiz",
             "Quiz Diario de Retratos de Compañeros de Fútbol",
         ),
+        "more_or_less": (
+            "Daily Football &amp; Soccer Stats Higher or Lower Quiz",
+            "Quiz Diario de Estadísticas de Fútbol: Más o Menos",
+        ),
     }
     if game_id in game_intent_subtitles:
         en_sub, es_sub = game_intent_subtitles[game_id]
@@ -1803,6 +1840,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
         "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
         "teammates": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+        "more_or_less": ("· Daily Football Stats Quiz", "· Quiz de Estadísticas de Fútbol"),
     }
     if game_id in game_h1_modifiers:
         en_mod, es_mod = game_h1_modifiers[game_id]
@@ -1848,6 +1886,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "teammates": (
             "Name 10 Teammates of Today's Star",
             "Nombra 10 Compañeros de la Estrella de Hoy",
+        ),
+        "more_or_less": (
+            "Compare Verified Career Stats Across 10 Rounds",
+            "Compara Estadísticas Verificadas en 10 Rondas",
         ),
     }
     if game_id in game_descriptions:
@@ -3161,6 +3203,20 @@ def load_teammates(puzzle_num):
     return game_data, {}
 
 
+def load_more_or_less(puzzle_num):
+    """Returns (game_data_dict, extra_data_dict) for the more_or_less game."""
+    stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+    if not os.path.exists(stats_path):
+        print(f"  ERROR: {stats_path} not found.")
+        return None, None
+
+    game_data = generate_more_or_less_puzzle(puzzle_num, stats_path=stats_path)
+    for node in game_data.get("chain", []):
+        nat = str(node.get("nationality", "") or "").strip()
+        node["flag"] = get_flag_emoji(nat) if nat else ""
+    return game_data, {}
+
+
 # Map game id → loader function
 GAME_LOADERS = {
     "top_transfers": load_top_transfers,
@@ -3174,6 +3230,7 @@ GAME_LOADERS = {
     "anyone_but": load_anyone_but,
     "linem_up": load_linem_up,
     "teammates": load_teammates,
+    "more_or_less": load_more_or_less,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -3189,6 +3246,7 @@ GAME_DATA_VAR = {
     "anyone_but": "DAILY_ANYONEBUT_GAME",
     "linem_up": "DAILY_LINEMUP_GAME",
     "teammates": "TEAMMATES_DATA",
+    "more_or_less": "DAILY_MOREORLESS_GAME",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -3297,6 +3355,15 @@ STRIP_PATTERNS = {
     "teammates": [
         r"const\s+TEAMMATES_DATA\s*=\s*\{[\s\S]*?\};",
         r"const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];",
+        r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
+        r"const\s+PUZZLE_ID\s*=\s*\d+;",
+        r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",
+        r"const\s+MAX_BACK_DAYS\s*=\s*\d+;",
+        r"const\s+DAY_OFFSET\s*=\s*\d+;",
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "more_or_less": [
+        r"const\s+DAILY_MOREORLESS_GAME\s*=\s*\{[\s\S]*?\};",
         r"const\s+PUZZLE_NUMBER\s*=\s*\d+;",
         r"const\s+PUZZLE_ID\s*=\s*\d+;",
         r"const\s+IS_BACK_IN_TIME\s*=\s*(true|false);",

@@ -1208,5 +1208,115 @@
         ]
       }
     }
+  },
+  "more_or_less": {
+    "en": {
+      "title": "Daily Football Stats Quiz - More or Less | Playmaker",
+      "description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "og_title": "Daily Football Stats Quiz - More or Less | Playmaker",
+      "og_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "og_url": "https://playmaker.best/games/more_or_less.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Daily Football Stats Quiz (More or Less)",
+      "twitter_title": "Daily Football Stats Quiz - More or Less | Playmaker",
+      "twitter_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Daily Football Stats Quiz - More or Less",
+        "video_game_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "More or Less",
+        "howto_name": "How to Play More or Less",
+        "howto_description": "Step-by-step instructions for playing More or Less on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Compare the Anchor and Challenger Stats",
+            "text": "Read the revealed stat on the Anchor player card and compare it against the hidden stat on the Challenger player card."
+          },
+          {
+            "name": "Pick More or Less",
+            "text": "Click More or Less — or press the Up and Down arrow keys — to predict whether the Challenger's stat is higher or lower before losing your 5 lives."
+          },
+          {
+            "name": "Ride the Sliding Chain",
+            "text": "After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat until you complete all 10 rounds."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is More or Less?",
+            "answer": "More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain."
+          },
+          {
+            "question": "How many lives do I get in More or Less?",
+            "answer": "You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied."
+          },
+          {
+            "question": "Which career stats appear in More or Less?",
+            "answer": "More or Less compares verified integer count metrics from Transfermarkt updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career totals."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
+      "description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+      "og_title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
+      "og_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+      "og_url": "https://playmaker.best/es/games/more_or_less.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Quiz Diario de Estadísticas de Fútbol (Más o Menos)",
+      "twitter_title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
+      "twitter_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Quiz Diario de Estadísticas de Fútbol - Más o Menos",
+        "video_game_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Más o Menos",
+        "howto_name": "Cómo jugar a Más o Menos",
+        "howto_description": "Instrucciones paso a paso para jugar a Más o Menos en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Compara las estadísticas de ambos jugadores",
+            "text": "Observa la estadística revelada en la carta base y compárala con la estadística oculta del nuevo retador."
+          },
+          {
+            "name": "Elige Más o Menos",
+            "text": "Pulsa Más o Menos — o usa las flechas Arriba y Abajo — para predecir si la cifra del retador es mayor o menor antes de perder tus 5 vidas."
+          },
+          {
+            "name": "Avanza por la cadena deslizante",
+            "text": "Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo futbolista y una nueva estadística hasta completar las 10 rondas."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Más o Menos?",
+            "answer": "Más o Menos es un puzzle diario de 10 rondas de estadísticas de fútbol de Playmaker donde cada ronda enfrenta a un nuevo jugador con una nueva estadística en una cadena deslizante."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Más o Menos?",
+            "answer": "Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate."
+          },
+          {
+            "question": "¿Qué estadísticas aparecen en Más o Menos?",
+            "answer": "Más o Menos compara métricas verificadas en Transfermarkt hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y totales de carrera."
+          }
+        ]
+      }
+    }
   }
 }

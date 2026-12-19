@@ -336,7 +336,7 @@ console.log('PASS');
                 f"src/engines/linem_up.js must not read or write un-dated progress key ({pat.pattern})",
             )
         self.assertIn(
-            "localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`)",
+            "localStorage.removeItem(`footy_v2_${GAME_ID}${leagueScope}_progress_${puzzleNum}`)",
             engine,
             "src/engines/linem_up.js should retain legacy localStorage.removeItem cleanup in endGame",
         )

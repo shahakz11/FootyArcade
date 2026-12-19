@@ -573,7 +573,7 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
         expected_v = fetch_daily.ASSET_VERSION
         with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
             live_game_ids = [g["id"] for g in json.load(f) if g.get("status") != "coming_soon"]
-        self.assertEqual(len(live_game_ids), 11)
+        self.assertEqual(len(live_game_ids), 12)
 
         # 1. Verify shared top10 engine and all 11 per-game engines have readable + minified files
         top10_src = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
