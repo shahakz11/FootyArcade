@@ -5,10 +5,11 @@ import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-ALL_11_MODES = (
+ALL_12_MODES = (
     "anyone_but",
     "club_connect",
     "linem_up",
+    "more_or_less",
     "passport_fc",
     "played_with",
     "player_chain",
@@ -18,6 +19,8 @@ ALL_11_MODES = (
     "top_transfers",
     "transfer_destination",
 )
+
+HINT_AND_GIVE_UP_EXCLUDED_MODES = ("more_or_less",)
 
 SKIP_TRACKED_MODES = (
     "passport_fc",
@@ -373,18 +376,18 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         # Verify FootyLives triggers extra_life
         self.assertTrue("'extra_life'" in ui_content or '"extra_life"' in ui_content)
 
-    def test_all_11_mode_templates_analytics_contract(self):
-        """Parameterized contract test covering all 11 Arcade mode templates."""
+    def test_all_12_mode_templates_analytics_contract(self):
+        """Parameterized contract test covering all 12 Arcade mode templates."""
         with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
         registry_modes = tuple(sorted(g["id"] for g in games))
         self.assertEqual(
             registry_modes,
-            ALL_11_MODES,
-            "ALL_11_MODES must stay in sync with every game mode in games.json",
+            ALL_12_MODES,
+            "ALL_12_MODES must stay in sync with every game mode in games.json",
         )
 
-        for mode in ALL_11_MODES:
+        for mode in ALL_12_MODES:
             rel_path = f"templates/{mode}_template.html"
             mode_engine_rel = f"src/engines/{mode}.js"
             with self.subTest(mode=mode):
@@ -425,16 +428,17 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     track_target_content,
                     f"{track_target_path} missing FootyUI.trackGuess",
                 )
-                self.assertIn(
-                    "FootyUI.trackHint(",
-                    track_target_content,
-                    f"{track_target_path} missing FootyUI.trackHint",
-                )
-                self.assertIn(
-                    "FootyUI.trackGiveUp(",
-                    track_target_content,
-                    f"{track_target_path} missing FootyUI.trackGiveUp",
-                )
+                if mode not in HINT_AND_GIVE_UP_EXCLUDED_MODES:
+                    self.assertIn(
+                        "FootyUI.trackHint(",
+                        track_target_content,
+                        f"{track_target_path} missing FootyUI.trackHint",
+                    )
+                    self.assertIn(
+                        "FootyUI.trackGiveUp(",
+                        track_target_content,
+                        f"{track_target_path} missing FootyUI.trackGiveUp",
+                    )
                 if mode in SKIP_TRACKED_MODES:
                     self.assertIn(
                         "FootyUI.trackSkip(",
@@ -489,12 +493,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     self.assertNotIn("footy-ui.js?v=9", tmpl_content)
                     self.assertIn("footy-ui.min.js?v=", tmpl_content)
 
-    def test_all_22_compiled_daily_mode_pages_have_full_funnel_coverage(self):
-        """Verify 100% core gameplay funnel coverage and call-signature contracts across all 22 EN and ES daily mode pages."""
+    def test_all_24_compiled_daily_mode_pages_have_full_funnel_coverage(self):
+        """Verify 100% core gameplay funnel coverage and call-signature contracts across all 24 EN and ES daily mode pages."""
         with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
 
-        self.assertEqual(len(games), 11, f"Expected 11 games in games.json, found {len(games)}")
+        self.assertEqual(len(games), 12, f"Expected 12 games in games.json, found {len(games)}")
 
         checked = 0
         for g in games:
@@ -538,16 +542,17 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                         track_target_content,
                         f"{track_target_path} missing FootyUI.trackGuess",
                     )
-                    self.assertIn(
-                        "FootyUI.trackHint(",
-                        track_target_content,
-                        f"{track_target_path} missing FootyUI.trackHint",
-                    )
-                    self.assertIn(
-                        "FootyUI.trackGiveUp(",
-                        track_target_content,
-                        f"{track_target_path} missing FootyUI.trackGiveUp",
-                    )
+                    if game_id not in HINT_AND_GIVE_UP_EXCLUDED_MODES:
+                        self.assertIn(
+                            "FootyUI.trackHint(",
+                            track_target_content,
+                            f"{track_target_path} missing FootyUI.trackHint",
+                        )
+                        self.assertIn(
+                            "FootyUI.trackGiveUp(",
+                            track_target_content,
+                            f"{track_target_path} missing FootyUI.trackGiveUp",
+                        )
                     self.assertIn(
                         'id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel"
                     )
@@ -559,7 +564,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     self._assert_track_calls_contract(track_target_path, track_target_content)
                     checked += 1
 
-        self.assertEqual(checked, 22)
+        self.assertEqual(checked, 24)
 
     def test_puzzle_id_injection_and_template_definitions(self):
         """Verify fetch_daily.py compiles PUZZLE_ID and game engines define puzzleId / PUZZLE_ID."""

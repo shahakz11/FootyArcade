@@ -290,6 +290,7 @@ const EXPECTED_TITLES = {
     anyone_but: 'Anyone But',
     linem_up: "Lin'em Up",
     teammates: 'Teammates',
+    more_or_less: 'More or Less',
   },
   es: {
     top_transfers: 'Top Fichajes',
@@ -303,15 +304,16 @@ const EXPECTED_TITLES = {
     anyone_but: 'Cualquiera Menos',
     linem_up: 'Once Inicial',
     teammates: 'Compañeros',
+    more_or_less: 'Más o Menos',
   },
 };
 
-// Test 1: Validate buildShareText() for all 11 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
+// Test 1: Validate buildShareText() for all 12 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
 for (const lang of ['en', 'es']) {
   const { mockWin } = createMockWindow({ lang });
   const { FootyUI } = loadFootyEnv(mockWin);
   const registryIds = FootyUI.GAMES_REGISTRY.map((g) => g.id);
-  assert.strictEqual(registryIds.length, 11, 'GAMES_REGISTRY should contain all 11 games');
+  assert.strictEqual(registryIds.length, 12, 'GAMES_REGISTRY should contain all 12 games');
 
   for (const gameId of registryIds) {
     const expectedTitle = EXPECTED_TITLES[lang][gameId];

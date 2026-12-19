@@ -343,11 +343,12 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
     });
 
     const cards = container.querySelectorAll('.fa-suggestion-card');
-    assert.strictEqual(cards.length, 10);
+    assert.strictEqual(cards.length, 11);
 
     const cardGameIds = cards.map((c) => c.getAttribute('data-game-id'));
     assert.deepStrictEqual(cardGameIds, [
       'teammates', // unplayed + NEW (newest)
+      'more_or_less', // unplayed + NEW
       'linem_up', // unplayed + NEW
       'player_chain', // unplayed
       'played_with', // unplayed
@@ -372,25 +373,25 @@ it('3. initGameSuggestions sorts remaining games by priority status and renders 
       'New game badge should be present on card 1'
     );
 
-    assert.strictEqual(cards[6].getAttribute('data-status'), 'in_progress');
-    assert.strictEqual(cards[7].getAttribute('data-status'), 'won');
-    assert.strictEqual(cards[8].getAttribute('data-status'), 'partial');
-    assert.strictEqual(cards[9].getAttribute('data-status'), 'loss');
+    assert.strictEqual(cards[7].getAttribute('data-status'), 'in_progress');
+    assert.strictEqual(cards[8].getAttribute('data-status'), 'won');
+    assert.strictEqual(cards[9].getAttribute('data-status'), 'partial');
+    assert.strictEqual(cards[10].getAttribute('data-status'), 'loss');
 
     assert(
-      cards[6].innerHTML.includes('fa-suggestion-badge-inprogress'),
+      cards[7].innerHTML.includes('fa-suggestion-badge-inprogress'),
       'In-progress badge should be present'
     );
     assert(
-      cards[7].innerHTML.includes('fa-suggestion-badge-solved'),
+      cards[8].innerHTML.includes('fa-suggestion-badge-solved'),
       'Solved badge should be present'
     );
     assert(
-      cards[8].innerHTML.includes('fa-suggestion-badge-partial'),
+      cards[9].innerHTML.includes('fa-suggestion-badge-partial'),
       'Partial badge should be present'
     );
     assert(
-      cards[9].innerHTML.includes('fa-suggestion-badge-failed'),
+      cards[10].innerHTML.includes('fa-suggestion-badge-failed'),
       'Failed badge should be present'
     );
   });
@@ -545,6 +546,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
       for (let k in mockElements) delete mockElements[k];
 
       setupMockGameState('teammates', status);
+      setupMockGameState('more_or_less', status);
       setupMockGameState('linem_up', status);
       setupMockGameState('club_connect', 'in_progress');
 
@@ -568,6 +570,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
           'anyone_but', // unplayed
           'club_connect', // in_progress
           'teammates', // completed + NEW (lower puzzleNum)
+          'more_or_less', // completed + NEW
           'linem_up', // completed + NEW
         ],
         `Unexpected suggestion order when new games are ${status}`
@@ -608,6 +611,7 @@ it('7. initGameSuggestions sorts won, partial, and lost new games below unplayed
       .querySelectorAll('.fa-suggestion-card')
       .map((c) => c.getAttribute('data-game-id'));
     assert.deepStrictEqual(mixedIds, [
+      'more_or_less', // unplayed + NEW
       'player_chain', // unplayed
       'played_with', // unplayed
       'this_and_that', // unplayed
@@ -670,12 +674,13 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
       return grid.children;
     };
 
-    // Unplayed state: teammates and linem_up remain at positions 0 and 1
+    // Unplayed state: teammates, more_or_less, and linem_up remain at positions 0, 1, 2
     global.localStorage.clear();
     const unplayedCards = runLobby('en');
     const unplayedIds = unplayedCards.map((c) => c.getAttribute('data-game-id'));
     assert.strictEqual(unplayedIds[0], 'teammates');
-    assert.strictEqual(unplayedIds[1], 'linem_up');
+    assert.strictEqual(unplayedIds[1], 'more_or_less');
+    assert.strictEqual(unplayedIds[2], 'linem_up');
 
     // Completed states: won, partial, loss
     const completedCases = [
@@ -686,6 +691,7 @@ it('8. FootyLobby.loadGames sorts won, partial, and lost new games below unplaye
     for (const { status, badgeClass } of completedCases) {
       global.localStorage.clear();
       setupMockGameState('teammates', status);
+      setupMockGameState('more_or_less', status);
       setupMockGameState('linem_up', status);
 
       for (const lang of ['en', 'es']) {

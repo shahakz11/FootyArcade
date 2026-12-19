@@ -743,7 +743,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
     def test_games_json_requires_non_empty_title_es(self):
         """Verify every live game in games.json defines a non-empty title_es string."""
-        self.assertEqual(len(self.live_games), 11, "Expected 11 live games in games.json")
+        self.assertEqual(len(self.live_games), 12, "Expected 12 live games in games.json")
         for game in self.live_games:
             gid = game["id"]
             self.assertIn(

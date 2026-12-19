@@ -1,0 +1,254 @@
+"""
+Deterministic daily chain generator for the "More or Less" football stats puzzle.
+
+Generates fixed-length chains of (player, stat_key, stat_value) nodes strictly from
+verified career profiles in ``data/player_career_stats_summary.json``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+from typing import Any
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_STATS_PATH = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+
+DEFAULT_CHAIN_ROUNDS = 10  # 10 comparisons => 11 nodes in the sliding chain
+MIN_STAR_PEAK_VALUE = 25_000_000
+
+# Comparable integer count stats allowed in consecutive comparisons
+COMPARABLE_STATS: tuple[tuple[str, str, str, str, str], ...] = (
+    # (stat_key, section, field, label_en, label_es)
+    ("club.goals", "club", "goals", "Club Goals", "Goles en Clubes"),
+    ("club.appearances", "club", "appearances", "Club Appearances", "Partidos en Clubes"),
+    ("club.assists", "club", "assists", "Club Assists", "Asistencias en Clubes"),
+    (
+        "international.caps",
+        "international",
+        "caps",
+        "International Caps",
+        "Partidos Internacionales",
+    ),
+    (
+        "international.goals",
+        "international",
+        "goals",
+        "International Goals",
+        "Goles Internacionales",
+    ),
+    (
+        "overall.total_appearances",
+        "overall",
+        "total_appearances",
+        "Career Appearances",
+        "Partidos Totales",
+    ),
+    ("overall.total_goals", "overall", "total_goals", "Career Goals", "Goles Totales"),
+    ("overall.total_assists", "overall", "total_assists", "Career Assists", "Asistencias Totales"),
+)
+
+COMPARABLE_STAT_KEYS: tuple[str, ...] = tuple(item[0] for item in COMPARABLE_STATS)
+STAT_META_BY_KEY: dict[str, tuple[str, str, str, str]] = {
+    key: (section, field, label_en, label_es)
+    for key, section, field, label_en, label_es in COMPARABLE_STATS
+}
+
+_CACHED_PROFILES: dict[str, list[dict[str, Any]]] = {}
+
+
+def _extract_stat_int(profile: dict[str, Any], stat_key: str) -> int | None:
+    meta = STAT_META_BY_KEY.get(stat_key)
+    if not meta:
+        return None
+    section, field, _, _ = meta
+    sec_obj = profile.get(section)
+    if not isinstance(sec_obj, dict):
+        return None
+    raw_val = sec_obj.get(field)
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    try:
+        val = int(raw_val)
+    except (TypeError, ValueError):
+        return None
+    if val < 0:
+        return None
+    return val
+
+
+def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[str, Any]]:
+    """Loads and caches sorted eligible player profiles from player_career_stats_summary.json."""
+    resolved = os.path.abspath(stats_path)
+    if resolved in _CACHED_PROFILES:
+        return _CACHED_PROFILES[resolved]
+
+    with open(resolved, "r", encoding="utf-8") as f:
+        payload = json.load(f)
+
+    profiles_map = payload.get("profiles") or {}
+    stars: list[dict[str, Any]] = []
+    fallback: list[dict[str, Any]] = []
+
+    for pid_key, profile in profiles_map.items():
+        if not isinstance(profile, dict):
+            continue
+        name = str(profile.get("name") or "").strip()
+        if not name:
+            continue
+        pid = profile.get("player_id")
+        if pid is None:
+            try:
+                pid = int(pid_key)
+            except (TypeError, ValueError):
+                pid = pid_key
+
+        stats: dict[str, int] = {}
+        for stat_key in COMPARABLE_STAT_KEYS:
+            val = _extract_stat_int(profile, stat_key)
+            if val is not None:
+                stats[stat_key] = val
+
+        # Need at least 2 positive comparable stats to participate cleanly
+        positive_keys = [k for k, v in stats.items() if v > 0]
+        if len(positive_keys) < 2:
+            continue
+
+        entry = {
+            "player_id": pid,
+            "name": name,
+            "nationality": str(profile.get("nationality") or "").strip(),
+            "position": str(profile.get("position") or "").strip(),
+            "peak_market_value": float(profile.get("peak_market_value") or 0.0),
+            "image_url": str(profile.get("image_url") or "").strip(),
+            "stats": stats,
+        }
+        fallback.append(entry)
+        if entry["peak_market_value"] >= MIN_STAR_PEAK_VALUE and entry["image_url"]:
+            stars.append(entry)
+
+    pool = stars if len(stars) >= 50 else fallback
+    pool.sort(key=lambda item: (str(item["player_id"]), item["name"]))
+    _CACHED_PROFILES[resolved] = pool
+    return pool
+
+
+def _make_seeded_rng(puzzle_num: int) -> random.Random:
+    digest = hashlib.sha256(f"playmaker:more_or_less:v1:day:{int(puzzle_num)}".encode("utf-8"))
+    return random.Random(int.from_bytes(digest.digest()[:8], "big"))
+
+
+def _pick_next_node(
+    pool: list[dict[str, Any]],
+    rng: random.Random,
+    used_player_ids: set[str],
+    prev_node: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Selects the next node ensuring distinct player, distinct stat_key, and unequal stat_value."""
+    prev_pid = str(prev_node["player_id"]) if prev_node else None
+    prev_stat_key = prev_node["stat_key"] if prev_node else None
+    prev_val = prev_node["stat_value"] if prev_node else None
+
+    # First pass: sample candidates preferring interesting, non-trivial comparisons (val > 0)
+    # and a balanced mix of ratios when prev_node is present.
+    candidate_indices = rng.sample(range(len(pool)), min(80, len(pool)))
+    preferred_choices: list[tuple[dict[str, Any], str, int]] = []
+    valid_choices: list[tuple[dict[str, Any], str, int]] = []
+
+    for idx in candidate_indices:
+        p = pool[idx]
+        pid_str = str(p["player_id"])
+        if pid_str in used_player_ids or pid_str == prev_pid:
+            continue
+        stat_keys = [k for k in COMPARABLE_STAT_KEYS if k in p["stats"] and k != prev_stat_key]
+        rng.shuffle(stat_keys)
+        for sk in stat_keys:
+            val = p["stats"][sk]
+            if prev_val is not None and val == prev_val:
+                continue
+            if val <= 0:
+                continue
+            valid_choices.append((p, sk, val))
+            if prev_val is not None:
+                lo = min(prev_val, val)
+                hi = max(prev_val, val)
+                # Prefer closer, more thought-provoking stat matchups (within 3.5x ratio)
+                if lo > 0 and (hi / lo) <= 3.5:
+                    preferred_choices.append((p, sk, val))
+            else:
+                preferred_choices.append((p, sk, val))
+            break
+
+    if preferred_choices:
+        chosen_p, chosen_sk, chosen_val = rng.choice(preferred_choices)
+    elif valid_choices:
+        chosen_p, chosen_sk, chosen_val = rng.choice(valid_choices)
+    else:
+        # Deterministic exhaustive fallback over the full pool
+        chosen_p = chosen_sk = chosen_val = None
+        for p in pool:
+            pid_str = str(p["player_id"])
+            if pid_str in used_player_ids or pid_str == prev_pid:
+                continue
+            for sk in COMPARABLE_STAT_KEYS:
+                if sk == prev_stat_key or sk not in p["stats"]:
+                    continue
+                val = p["stats"][sk]
+                if prev_val is not None and val == prev_val:
+                    continue
+                chosen_p, chosen_sk, chosen_val = p, sk, val
+                break
+            if chosen_p is not None:
+                break
+        if chosen_p is None or chosen_sk is None or chosen_val is None:
+            raise RuntimeError("Unable to construct valid non-tied More or Less chain node")
+
+    return {
+        "player_id": chosen_p["player_id"],
+        "name": chosen_p["name"],
+        "nationality": chosen_p["nationality"],
+        "position": chosen_p["position"],
+        "image_url": chosen_p["image_url"],
+        "stat_key": chosen_sk,
+        "stat_value": int(chosen_val),
+    }
+
+
+def generate_more_or_less_puzzle(
+    puzzle_num: int,
+    rounds: int = DEFAULT_CHAIN_ROUNDS,
+    stats_path: str = DEFAULT_STATS_PATH,
+) -> dict[str, Any]:
+    """
+    Deterministically builds a fixed-length More or Less puzzle for ``puzzle_num``.
+
+    Returns a dict with:
+      - ``game_day``: int(puzzle_num)
+      - ``total_rounds``: rounds (default 10)
+      - ``chain``: list of ``rounds + 1`` node dicts
+    """
+    if int(puzzle_num) < 1:
+        raise ValueError(f"puzzle_num must be >= 1, got {puzzle_num}")
+    if int(rounds) < 1:
+        raise ValueError(f"rounds must be >= 1, got {rounds}")
+
+    pool = load_eligible_profiles(stats_path)
+    rng = _make_seeded_rng(int(puzzle_num))
+
+    chain: list[dict[str, Any]] = []
+    used_player_ids: set[str] = set()
+    prev_node: dict[str, Any] | None = None
+
+    for _ in range(int(rounds) + 1):
+        node = _pick_next_node(pool, rng, used_player_ids, prev_node)
+        used_player_ids.add(str(node["player_id"]))
+        chain.append(node)
+        prev_node = node
+
+    return {
+        "game_day": int(puzzle_num),
+        "total_rounds": int(rounds),
+        "chain": chain,
+    }

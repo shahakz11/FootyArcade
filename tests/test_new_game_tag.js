@@ -755,13 +755,14 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
       return grid.children;
     };
 
-    // When all games are unplayed, teammates & linem_up stay at positions 0 and 1
+    // When all games are unplayed, teammates, more_or_less & linem_up stay at positions 0, 1, 2
     global.localStorage.clear();
     const unplayedCards = renderLobbyCards('en');
     assert.strictEqual(unplayedCards[0].getAttribute('data-game-id'), 'teammates');
-    assert.strictEqual(unplayedCards[1].getAttribute('data-game-id'), 'linem_up');
+    assert.strictEqual(unplayedCards[1].getAttribute('data-game-id'), 'more_or_less');
+    assert.strictEqual(unplayedCards[2].getAttribute('data-game-id'), 'linem_up');
 
-    // When teammates & linem_up are won, partial, or loss, unplayed older games render first
+    // When teammates, more_or_less & linem_up are won, partial, or loss, unplayed older games render first
     const cases = [
       { outcome: 'win', won: true, score: 5, status: 'won', badge: 'fa-status-badge-won' },
       {
@@ -777,6 +778,7 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
     for (const c of cases) {
       global.localStorage.clear();
       new FootyUI.FootyStorage('teammates').recordResult(2, c.won, c.score, 5, false, c.outcome);
+      new FootyUI.FootyStorage('more_or_less').recordResult(6, c.won, c.score, 5, false, c.outcome);
       new FootyUI.FootyStorage('linem_up').recordResult(25, c.won, c.score, 5, false, c.outcome);
 
       const snapshot = FootyUI.FootyDailyProgress.getSnapshot();
@@ -789,18 +791,23 @@ it('8. FootyLobby sorts completed new games below unplayed older games and match
           `${lang} lobby (${c.status}): first card must match PLAY NEXT (${snapshot.nextGame.id})`
         );
         assert.strictEqual(
-          ids[ids.length - 2],
+          ids[ids.length - 3],
           'teammates',
           `${lang} lobby (${c.status}): teammates must move after unplayed games`
         );
         assert.strictEqual(
+          ids[ids.length - 2],
+          'more_or_less',
+          `${lang} lobby (${c.status}): more_or_less must move after teammates`
+        );
+        assert.strictEqual(
           ids[ids.length - 1],
           'linem_up',
-          `${lang} lobby (${c.status}): linem_up must move after teammates`
+          `${lang} lobby (${c.status}): linem_up must move after more_or_less`
         );
         assert.ok(
-          cards[ids.length - 2].innerHTML.includes('fa-new-game-tag') &&
-            cards[ids.length - 2].innerHTML.includes(c.badge),
+          cards[ids.length - 3].innerHTML.includes('fa-new-game-tag') &&
+            cards[ids.length - 3].innerHTML.includes(c.badge),
           `${lang} lobby (${c.status}): teammates keeps NEW and status badges`
         );
         assert.ok(

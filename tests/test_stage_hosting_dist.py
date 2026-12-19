@@ -425,9 +425,9 @@ class TestStageHostingDist(unittest.TestCase):
                 [g["id"] for g in staged_games],
                 [g["id"] for g in source_games],
             )
-            self.assertLessEqual(len(staged_bytes), 5500)
+            self.assertLessEqual(len(staged_bytes), 6000)
             self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
-            self.assertLessEqual(len(staged_gzip_bytes), 2000)
+            self.assertLessEqual(len(staged_gzip_bytes), 2200)
 
             for src_entry, staged_entry in zip(source_games, staged_games):
                 staged_keys = set(staged_entry.keys())
