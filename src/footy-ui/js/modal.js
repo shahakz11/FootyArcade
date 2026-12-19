@@ -99,18 +99,11 @@ export function FootyModal(cfg) {
     }
 
     const isEs = isSpanishLocale();
-    const statusText =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? FootyI18n.t('post_game_completed')
-        : isEs
-          ? 'Juego Completado'
-          : 'Game Completed';
-    const reopenText =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? FootyI18n.t('view_results_share')
-        : isEs
-          ? 'Ver Resultados y Compartir'
-          : 'View Results & Share';
+    const statusText = _tKey('post_game_completed', isEs ? 'Juego Completado' : 'Game Completed');
+    const reopenText = _tKey(
+      'view_results_share',
+      isEs ? 'Ver Resultados y Compartir' : 'View Results & Share'
+    );
 
     let bar = existingBar;
     if (!bar) {
@@ -138,9 +131,7 @@ export function FootyModal(cfg) {
               </button>
           `;
 
-    const reopenBtn =
-      $id('fa-reopen-modal-btn') ||
-      (typeof bar.querySelector === 'function' ? bar.querySelector('#fa-reopen-modal-btn') : null);
+    const reopenBtn = $id('fa-reopen-modal-btn') || bar.querySelector?.('#fa-reopen-modal-btn');
     if (reopenBtn) {
       reopenBtn.onclick = () => {
         const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
@@ -181,23 +172,16 @@ export function FootyModal(cfg) {
   if (modal && !modal._faDialogCloseBound && typeof modal.querySelector === 'function') {
     modal._faDialogCloseBound = true;
     ['#modal-close-btn', '#modal-close-btn2'].forEach((sel) => {
-      const btn = modal.querySelector(sel);
-      if (btn && typeof btn.addEventListener === 'function') {
-        btn.addEventListener('click', () => {
-          if (FootyDialog.isOpen(modal)) {
-            this.hide();
-            if (sel === '#modal-close-btn2' && typeof cfg.onSecondaryClose === 'function') {
-              cfg.onSecondaryClose();
-            }
-          }
-        });
-      }
-    });
-    if (cfg.closeOnBackdrop && typeof modal.addEventListener === 'function') {
-      modal.addEventListener('click', (e) => {
-        if (e.target === modal && FootyDialog.isOpen(modal)) {
+      modal.querySelector(sel)?.addEventListener?.('click', () => {
+        if (FootyDialog.isOpen(modal)) {
           this.hide();
+          if (sel === '#modal-close-btn2') cfg.onSecondaryClose?.();
         }
+      });
+    });
+    if (cfg.closeOnBackdrop) {
+      modal.addEventListener?.('click', (e) => {
+        if (e.target === modal && FootyDialog.isOpen(modal)) this.hide();
       });
     }
   }
@@ -315,7 +299,13 @@ export function FootyModal(cfg) {
 
     if (iconEl) {
       iconEl.setAttribute('aria-hidden', 'true');
-      iconEl.textContent = isWin ? 'emoji_events' : isPartial ? 'military_tech' : 'dangerous';
+      if (isWin) {
+        iconEl.textContent = 'emoji_events';
+      } else if (isPartial) {
+        iconEl.textContent = 'military_tech';
+      } else {
+        iconEl.textContent = 'dangerous';
+      }
       iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
     }
     const defaultTitle = isWin
@@ -663,19 +653,15 @@ export function FootyModal(cfg) {
           ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
 
           const allDoneCtaEl =
-            (typeof ctaWrap.querySelector === 'function'
-              ? ctaWrap.querySelector('#fa-modal-all-done-cta')
-              : null) || $id('fa-modal-all-done-cta');
-          if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
-            allDoneCtaEl.addEventListener('click', () => {
-              trackEvent('all_done_hub_cta_click', {
-                from_game: activeGameId || 'unknown',
-                to_game: 'lobby',
-                daily_completed: snapshot.completed,
-                locale: snapshot.locale,
-              });
+            ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
+          allDoneCtaEl?.addEventListener?.('click', () => {
+            trackEvent('all_done_hub_cta_click', {
+              from_game: activeGameId || 'unknown',
+              to_game: 'lobby',
+              daily_completed: snapshot.completed,
+              locale: snapshot.locale,
             });
-          }
+          });
         }
       }
     } catch (_) {}
@@ -698,18 +684,14 @@ export function FootyModal(cfg) {
                   const m = String(link.href || '').match(/_d(\d+)\.html/i);
                   return m ? parseInt(m[1], 10) : idx + 1;
                 })();
-          if (typeof a.setAttribute === 'function') {
-            if (archiveGameId) a.setAttribute('data-game-id', archiveGameId);
-            a.setAttribute('data-days-ago', String(daysAgo));
-          }
-          if (typeof a.addEventListener === 'function') {
-            a.addEventListener('click', () => {
-              trackEvent('archive_replay_click', {
-                game_id: archiveGameId,
-                days_ago: daysAgo,
-              });
+          if (archiveGameId) a.setAttribute?.('data-game-id', archiveGameId);
+          a.setAttribute?.('data-days-ago', String(daysAgo));
+          a.addEventListener?.('click', () => {
+            trackEvent('archive_replay_click', {
+              game_id: archiveGameId,
+              days_ago: daysAgo,
             });
-          }
+          });
           container.appendChild(a);
         });
         container.parentElement?.classList.remove('hidden');
@@ -732,13 +714,15 @@ export function FootyModal(cfg) {
       const isEs = isSpanishLocale();
       const parts = [resolvedTitle];
       if (opts.score !== undefined && opts.maxScore !== undefined) {
-        const scoreAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_modal_score', { score: opts.score, maxScore: opts.maxScore })
-            : isEs
+        parts.push(
+          _tKey(
+            'a11y_modal_score',
+            isEs
               ? `Puntuación final ${opts.score} de ${opts.maxScore}.`
-              : `Final score ${opts.score} out of ${opts.maxScore}.`;
-        parts.push(scoreAnnouncement);
+              : `Final score ${opts.score} out of ${opts.maxScore}.`,
+            { score: opts.score, maxScore: opts.maxScore }
+          )
+        );
       } else if (resolvedMsg) {
         parts.push(resolvedMsg);
       }

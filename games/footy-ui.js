@@ -980,6 +980,34 @@
     return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
+  /**
+   * Resolves effective `isBackInTime` status for any game route:
+   * - `_d{N}.html` rolling archives always return `true`.
+   * - `_p{N}.html` permalinks return `false` on their live UTC release day
+   *   (`PUZZLE_DATE` match, falling back to `getGamePuzzleNum(gameId)`), else `true`.
+   * - Live non-archive routes return `false`.
+   */
+  function resolveIsBackInTime(path, gameId, puzzleNum) {
+    path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+    if (/_d\d+\.html$/.test(path)) return true;
+    const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
+    if (!pm) return false;
+    const pathGid = pm[1] || '';
+    const permNum = +pm[2];
+    const gid = gameId || pathGid;
+    if (pathGid && gid && pathGid !== gid) return true;
+    const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
+    const today = new Date().toISOString().slice(0, 10);
+    const pDate =
+      pNum === permNum
+        ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
+          (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+        : '';
+    if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
+    const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
+    return liveNum > 0 ? pNum !== liveNum : true;
+  }
+
   // ── Module: src/footy-ui/js/catalog.js ──
   // On-demand sharded player & club catalog loader
 
@@ -4064,6 +4092,12 @@
       return typeof key === 'string' && key.startsWith('bit_');
     }
 
+    function normBit(puzzleNum, isBackInTime) {
+      if (!isBackInTime) return false;
+      const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+      return /_p\d+\.html$/.test(p) ? resolveIsBackInTime(p, gameId, puzzleNum) : true;
+    }
+
     /**
      * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
      * Returns null if either input is missing or malformed.
@@ -4123,18 +4157,14 @@
     function resolveTodayStatus(d) {
       const res = resolveTodayResult(d);
       if (res) {
-        if (res.won || res.outcome === 'win') {
-          return { status: 'won', score: res.score, maxScore: res.maxScore, outcome: 'win' };
-        }
-        if (res.outcome === 'partial') {
-          return {
-            status: 'partial',
-            score: res.score,
-            maxScore: res.maxScore,
-            outcome: 'partial',
-          };
-        }
-        return { status: 'loss', score: res.score, maxScore: res.maxScore, outcome: 'loss' };
+        const outcome =
+          res.won || res.outcome === 'win' ? 'win' : res.outcome === 'partial' ? 'partial' : 'loss';
+        return {
+          status: outcome === 'win' ? 'won' : outcome,
+          score: res.score,
+          maxScore: res.maxScore,
+          outcome,
+        };
       }
       const data = loadInProgressData();
       if (data && data.date === todayStr() && data.state) {
@@ -4147,20 +4177,12 @@
     this.getTodayResult = () => resolveTodayResult(load());
 
     /** Returns true if this specific puzzleNum is already in history */
-    this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
-      const d = load();
-      const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
-      const res = d.history[histKey];
-      if (!res) return false;
-      // Strict date verification: today's puzzle is only already played if recorded today
-      if (!isBackInTime && res.date !== todayStr()) {
-        return false;
-      }
-      return true;
-    };
+    this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
+      Boolean(this.getPuzzleResult(puzzleNum, isBackInTime));
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       const d = load();
       const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
@@ -4173,6 +4195,7 @@
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
     this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       const d = load();
       const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
       if (d.history[histKey]) {
@@ -4245,6 +4268,7 @@
 
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         const map = loadArchiveInProgressMap();
@@ -4267,6 +4291,7 @@
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return;
@@ -4302,6 +4327,7 @@
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return null;
@@ -4363,6 +4389,7 @@
       outcome = null,
       extra = null
     ) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       this.clearInProgress(puzzleNum, isBackInTime);
       const d = load();
       const today = todayStr();
@@ -4391,17 +4418,11 @@
         d.lastPuzzleNum = puzzleNum;
       }
       // Always record in history (even back-in-time, separately keyed)
-      const entry =
+      const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+      d.history[histKey] =
         extra && typeof extra === 'object' && !Array.isArray(extra)
-          ? Object.assign({}, extra, {
-              won,
-              outcome: resolvedOutcome,
-              score,
-              maxScore,
-              date: today,
-            })
-          : { won, outcome: resolvedOutcome, score, maxScore, date: today };
-      d.history[histKey] = entry;
+          ? Object.assign({}, extra, base)
+          : base;
       save(d);
       return Object.assign({}, d, { streak: getActiveStreak(d) });
     };
@@ -4900,110 +4921,72 @@
   }
 
   // ── Visitor & Session Identification ─────────────────────
-  function getVisitorId() {
-    if (FootyConsent.getConsent() !== 'granted') {
-      return null;
-    }
-    let vid = null;
+  function getOrCreateStorageId(storage, key, prefix) {
+    if (FootyConsent.getConsent() !== 'granted') return null;
+    let id = null;
     try {
-      vid = localStorage.getItem('footy_visitor_id');
+      id = storage?.getItem(key) || null;
     } catch (_) {}
-    if (!vid) {
-      vid =
+    if (!id) {
+      id =
         typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
-          : 'v_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
+          : prefix + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
       try {
-        localStorage.setItem('footy_visitor_id', vid);
+        storage?.setItem(key, id);
       } catch (_) {}
     }
-    return vid;
+    return id;
+  }
+
+  function getVisitorId() {
+    return getOrCreateStorageId(
+      typeof localStorage !== 'undefined' ? localStorage : null,
+      'footy_visitor_id',
+      'v_'
+    );
   }
 
   function getSessionId() {
-    if (FootyConsent.getConsent() !== 'granted') {
-      return null;
-    }
-    let sid = null;
-    try {
-      if (typeof sessionStorage !== 'undefined') {
-        sid = sessionStorage.getItem('footy_session_id');
-      }
-    } catch (_) {}
-    if (!sid) {
-      sid =
-        typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID()
-          : 's_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
-      try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.setItem('footy_session_id', sid);
-        }
-      } catch (_) {}
-    }
-    return sid;
+    return getOrCreateStorageId(
+      typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+      'footy_session_id',
+      's_'
+    );
   }
 
   // ── Feedback System ──────────────────────────────────────
+  const ROUTE_PREFIX_MAP = [
+    ['guides', ['guides', 'guias']],
+    ['leagues', ['leagues', 'ligas']],
+    ['answers', ['answers', 'respuestas']],
+    ['trivia', ['trivia']],
+  ];
+  const STANDALONE_ROUTES = {
+    contact: 'contact',
+    'report-bug': 'report_bug',
+    about: 'about',
+    privacy: 'privacy',
+    terms: 'terms',
+    marketing: 'marketing',
+    404: '404',
+  };
+
   function classifyNonGameRoute(pathname) {
     if (!pathname || typeof pathname !== 'string') return 'lobby';
     let normalized = pathname.trim().toLowerCase();
     if (!normalized) return 'lobby';
     if (!normalized.startsWith('/')) normalized = '/' + normalized;
     normalized = normalized.replace(/\/{2,}/g, '/');
-
-    if (
-      normalized === '/' ||
-      normalized === '/index.html' ||
-      normalized === '/es' ||
-      normalized === '/es/' ||
-      normalized === '/es/index.html'
-    ) {
-      return 'lobby';
-    }
+    if (/^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(normalized)) return 'lobby';
 
     const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
-
-    if (
-      stripped === '/guides' ||
-      stripped.startsWith('/guides/') ||
-      stripped === '/guias' ||
-      stripped.startsWith('/guias/')
-    ) {
-      return 'guides';
-    }
-    if (
-      stripped === '/leagues' ||
-      stripped.startsWith('/leagues/') ||
-      stripped === '/ligas' ||
-      stripped.startsWith('/ligas/')
-    ) {
-      return 'leagues';
-    }
-    if (
-      stripped === '/answers' ||
-      stripped.startsWith('/answers/') ||
-      stripped === '/respuestas' ||
-      stripped.startsWith('/respuestas/')
-    ) {
-      return 'answers';
-    }
-    if (stripped === '/trivia' || stripped.startsWith('/trivia/')) {
-      return 'trivia';
+    for (const [route, segs] of ROUTE_PREFIX_MAP) {
+      if (segs.some((s) => stripped === `/${s}` || stripped.startsWith(`/${s}/`))) return route;
     }
 
-    const cleanStandalone = stripped.replace(/\/+$/, '');
-    if (cleanStandalone === '/contact' || cleanStandalone === '/contact.html') return 'contact';
-    if (cleanStandalone === '/report-bug' || cleanStandalone === '/report-bug.html')
-      return 'report_bug';
-    if (cleanStandalone === '/about' || cleanStandalone === '/about.html') return 'about';
-    if (cleanStandalone === '/privacy' || cleanStandalone === '/privacy.html') return 'privacy';
-    if (cleanStandalone === '/terms' || cleanStandalone === '/terms.html') return 'terms';
-    if (cleanStandalone === '/marketing' || cleanStandalone === '/marketing.html')
-      return 'marketing';
-    if (cleanStandalone === '/404' || cleanStandalone === '/404.html') return '404';
-
-    return 'lobby';
+    const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+    return STANDALONE_ROUTES[key] || 'lobby';
   }
 
   function getActiveGameMetadata() {
@@ -5015,7 +4998,6 @@
         : '';
     const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
     const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
-    const isBackInTime = /_(?:d|p)\d+\.html$/.test(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
     let puzzleNum = 0;
@@ -5047,6 +5029,7 @@
     if (!puzzleId) {
       puzzleId = puzzleNum;
     }
+    const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
     return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
   }
 
@@ -5135,21 +5118,21 @@
       detachGameStartListeners();
     } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
       const startParams = {};
-      if (params.gameId !== undefined) startParams.gameId = params.gameId;
-      if (params.puzzleNum !== undefined) startParams.puzzleNum = params.puzzleNum;
-      if (params.puzzleId !== undefined) startParams.puzzleId = params.puzzleId;
-      if (params.contentPuzzleId !== undefined)
-        startParams.contentPuzzleId = params.contentPuzzleId;
-      if (params.locale !== undefined) startParams.locale = params.locale;
-      if (params.isBackInTime !== undefined) startParams.isBackInTime = params.isBackInTime;
+      for (const k of [
+        'gameId',
+        'puzzleNum',
+        'puzzleId',
+        'contentPuzzleId',
+        'locale',
+        'isBackInTime',
+      ]) {
+        if (params[k] !== undefined) startParams[k] = params[k];
+      }
       trackEvent('game_start', startParams);
     }
 
     const meta = getActiveGameMetadata();
-    const attribution = getAttributionContext();
-    const urlSource = attribution.urlSource;
-    const utmMedium = attribution.utmMedium;
-    const utmCampaign = attribution.utmCampaign;
+    const { urlSource, utmMedium, utmCampaign } = getAttributionContext();
     const shareChannel = params.shareChannel || params.share_channel || '';
     const locale = getActiveLocale(params);
 
@@ -5165,72 +5148,59 @@
         : `method: ${params.method}`;
     }
 
-    const puzzleNum = params.puzzleNum !== undefined ? params.puzzleNum : meta.puzzleNum;
-    const puzzleId =
-      params.puzzleId !== undefined
-        ? params.puzzleId
-        : params.contentPuzzleId !== undefined
-          ? params.contentPuzzleId
-          : meta.puzzleId !== undefined
-            ? meta.puzzleId
-            : puzzleNum;
+    const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
+    const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
     const payload = {
       type: 'event',
-      eventName: eventName,
+      eventName,
       visitorId: getVisitorId(),
       sessionId: getSessionId(),
       gameId: params.gameId || params.game_id || meta.gameId,
-      puzzleNum: puzzleNum,
-      puzzleId: puzzleId,
+      puzzleNum,
+      puzzleId,
       score: params.score,
       maxScore: params.maxScore,
-      lives: params.lives !== undefined ? params.lives : params.livesLeft,
+      lives: params.lives ?? params.livesLeft,
       won: params.won,
-      outcome: params.outcome !== undefined ? params.outcome : undefined,
-      locale: locale,
-      isCorrect:
-        params.isCorrect !== undefined
-          ? params.isCorrect
-          : params.correct !== undefined
-            ? params.correct
-            : undefined,
-      guess: params.guess !== undefined ? params.guess : undefined,
-      step:
-        params.step !== undefined
-          ? params.step
-          : params.slot !== undefined
-            ? params.slot
-            : undefined,
-      target: params.target !== undefined ? params.target : undefined,
-      isBackInTime: params.isBackInTime !== undefined ? params.isBackInTime : meta.isBackInTime,
-      extraDetails: extraDetails,
+      outcome: params.outcome,
+      locale,
+      isCorrect: params.isCorrect ?? params.correct,
+      guess: params.guess,
+      step: params.step ?? params.slot,
+      target: params.target,
+      isBackInTime: params.isBackInTime ?? meta.isBackInTime,
+      extraDetails,
       url: window.location.href,
-      urlSource: urlSource,
+      urlSource,
       source: urlSource,
       trafficSource: urlSource,
-      utmMedium: utmMedium,
-      utmCampaign: utmCampaign,
+      utmMedium,
+      utmCampaign,
       referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
       method: params.method || '',
       shareUrl: params.shareUrl || '',
       timestamp: new Date().toISOString(),
     };
 
+    const EXTRA_EVENT_KEYS = [
+      'consent_status',
+      'from_game',
+      'to_game',
+      'daily_completed',
+      'target_status',
+      'sort_rank',
+      'card_status',
+      'days_ago',
+      'streak',
+      'is_returning_player',
+      'source_locale',
+      'target_locale',
+    ];
     if (shareChannel) payload.shareChannel = shareChannel;
-    if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
-    if (params.from_game !== undefined) payload.from_game = params.from_game;
-    if (params.to_game !== undefined) payload.to_game = params.to_game;
-    if (params.daily_completed !== undefined) payload.daily_completed = params.daily_completed;
-    if (params.target_status !== undefined) payload.target_status = params.target_status;
-    if (params.sort_rank !== undefined) payload.sort_rank = params.sort_rank;
-    if (params.card_status !== undefined) payload.card_status = params.card_status;
-    if (params.days_ago !== undefined) payload.days_ago = params.days_ago;
-    if (params.streak !== undefined) payload.streak = params.streak;
-    if (params.is_returning_player !== undefined)
-      payload.is_returning_player = params.is_returning_player;
-    if (params.source_locale !== undefined) payload.source_locale = params.source_locale;
-    if (params.target_locale !== undefined) payload.target_locale = params.target_locale;
+    for (const k of EXTRA_EVENT_KEYS) {
+      if (params[k] !== undefined) payload[k] = params[k];
+    }
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -5260,30 +5230,13 @@
         if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
         if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
         if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
-        [
-          'consent_status',
-          'from_game',
-          'to_game',
-          'daily_completed',
-          'target_status',
-          'sort_rank',
-          'card_status',
-          'days_ago',
-          'streak',
-          'is_returning_player',
-          'source_locale',
-          'target_locale',
-        ].forEach((k) => {
+        for (const k of EXTRA_EVENT_KEYS) {
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
-        });
+        }
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
       }
-    }
-
-    if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-      return;
     }
 
     fetch(FEEDBACK_WEBHOOK_URL, {
@@ -5513,19 +5466,17 @@
 
   function initDelegatedAnalyticsTracking() {
     if (hasBoundDelegatedAnalyticsTracking) return;
-    const delegateRoot =
-      typeof document !== 'undefined' &&
-      document.body &&
-      typeof document.body.addEventListener === 'function'
-        ? document.body
-        : typeof document !== 'undefined' && typeof document.addEventListener === 'function'
-          ? document
-          : null;
+    const doc = typeof document !== 'undefined' ? document : null;
+    const delegateRoot = doc?.body?.addEventListener
+      ? doc.body
+      : doc?.addEventListener
+        ? doc
+        : null;
     if (!delegateRoot) return;
     hasBoundDelegatedAnalyticsTracking = true;
 
     delegateRoot.addEventListener('click', (event) => {
-      const target = event && event.target;
+      const target = event?.target;
       if (!target) return;
 
       const langLink = findClosestAnchor(target, '#lang-switcher a');
@@ -5534,15 +5485,11 @@
         return;
       }
 
-      const meta = getActiveGameMetadata();
-      if (meta.gameId !== 'answers') return;
+      if (getActiveGameMetadata().gameId !== 'answers') return;
 
       const anchor = findClosestAnchor(target, 'a[href]');
       if (!anchor) return;
-      const href =
-        (typeof anchor.getAttribute === 'function' ? anchor.getAttribute('href') : null) ||
-        anchor.href ||
-        '';
+      const href = anchor.getAttribute?.('href') || anchor.href || '';
       const archiveMatch = String(href).match(
         /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
       );
@@ -5571,16 +5518,9 @@
         return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(titleKey, titleFb)}" hreflang="${code}">${label}</a>`;
       };
       container.innerHTML = `${mkLink('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}`;
-      if (typeof container.querySelectorAll === 'function') {
-        const links = container.querySelectorAll('a');
-        if (links && typeof links.forEach === 'function') {
-          links.forEach((link) => {
-            if (link && typeof link.addEventListener === 'function') {
-              link.addEventListener('click', (event) => handleLanguageSwitcherClick(link, event));
-            }
-          });
-        }
-      }
+      container.querySelectorAll?.('a')?.forEach?.((link) => {
+        link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
+      });
     }
   }
 
@@ -6310,7 +6250,8 @@
       typeof document !== 'undefined' &&
         $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
       window.GAME_ID,
-      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) ||
+        [])[1],
     ]) {
       const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;
@@ -7508,7 +7449,7 @@
         break;
       }
       case 'linem_up': {
-        titleLine = titleFor("Lin'em Up");
+        titleLine = titleFor("Lin'em Up", 'Once Inicial');
         const clash =
           opts.targetName ||
           (typeof DAILY_LINEM_UP_GAME !== 'undefined'
@@ -7627,10 +7568,13 @@
       const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
       const lines = fullText.split('\n');
       const title = lines[0] || 'Playmaker';
-      const shareBody =
-        lines.length > 1 && lines[lines.length - 1].trim() === shareUrl
+      const lastLine = lines[lines.length - 1].trim();
+      const normalizedLastLine = lastLine.replace(/^🔗\s*/, '');
+      const strippedBody =
+        lines.length > 1 && normalizedLastLine === shareUrl
           ? lines.slice(0, -1).join('\n').trim()
-          : fullText;
+          : '';
+      const shareBody = strippedBody || fullText;
 
       try {
         Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
@@ -8677,18 +8621,11 @@
       }
 
       const isEs = isSpanishLocale();
-      const statusText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('post_game_completed')
-          : isEs
-            ? 'Juego Completado'
-            : 'Game Completed';
-      const reopenText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('view_results_share')
-          : isEs
-            ? 'Ver Resultados y Compartir'
-            : 'View Results & Share';
+      const statusText = _tKey('post_game_completed', isEs ? 'Juego Completado' : 'Game Completed');
+      const reopenText = _tKey(
+        'view_results_share',
+        isEs ? 'Ver Resultados y Compartir' : 'View Results & Share'
+      );
 
       let bar = existingBar;
       if (!bar) {
@@ -8716,11 +8653,7 @@
               </button>
           `;
 
-      const reopenBtn =
-        $id('fa-reopen-modal-btn') ||
-        (typeof bar.querySelector === 'function'
-          ? bar.querySelector('#fa-reopen-modal-btn')
-          : null);
+      const reopenBtn = $id('fa-reopen-modal-btn') || bar.querySelector?.('#fa-reopen-modal-btn');
       if (reopenBtn) {
         reopenBtn.onclick = () => {
           const reopenOpts = Object.assign({}, runtimeState.lastEndGameOpts || {}, {
@@ -8761,23 +8694,16 @@
     if (modal && !modal._faDialogCloseBound && typeof modal.querySelector === 'function') {
       modal._faDialogCloseBound = true;
       ['#modal-close-btn', '#modal-close-btn2'].forEach((sel) => {
-        const btn = modal.querySelector(sel);
-        if (btn && typeof btn.addEventListener === 'function') {
-          btn.addEventListener('click', () => {
-            if (FootyDialog.isOpen(modal)) {
-              this.hide();
-              if (sel === '#modal-close-btn2' && typeof cfg.onSecondaryClose === 'function') {
-                cfg.onSecondaryClose();
-              }
-            }
-          });
-        }
-      });
-      if (cfg.closeOnBackdrop && typeof modal.addEventListener === 'function') {
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal && FootyDialog.isOpen(modal)) {
+        modal.querySelector(sel)?.addEventListener?.('click', () => {
+          if (FootyDialog.isOpen(modal)) {
             this.hide();
+            if (sel === '#modal-close-btn2') cfg.onSecondaryClose?.();
           }
+        });
+      });
+      if (cfg.closeOnBackdrop) {
+        modal.addEventListener?.('click', (e) => {
+          if (e.target === modal && FootyDialog.isOpen(modal)) this.hide();
         });
       }
     }
@@ -8895,7 +8821,13 @@
 
       if (iconEl) {
         iconEl.setAttribute('aria-hidden', 'true');
-        iconEl.textContent = isWin ? 'emoji_events' : isPartial ? 'military_tech' : 'dangerous';
+        if (isWin) {
+          iconEl.textContent = 'emoji_events';
+        } else if (isPartial) {
+          iconEl.textContent = 'military_tech';
+        } else {
+          iconEl.textContent = 'dangerous';
+        }
         iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
       }
       const defaultTitle = isWin
@@ -9252,19 +9184,15 @@
             ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =
-              (typeof ctaWrap.querySelector === 'function'
-                ? ctaWrap.querySelector('#fa-modal-all-done-cta')
-                : null) || $id('fa-modal-all-done-cta');
-            if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
-              allDoneCtaEl.addEventListener('click', () => {
-                trackEvent('all_done_hub_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  to_game: 'lobby',
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                });
+              ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
+            allDoneCtaEl?.addEventListener?.('click', () => {
+              trackEvent('all_done_hub_cta_click', {
+                from_game: activeGameId || 'unknown',
+                to_game: 'lobby',
+                daily_completed: snapshot.completed,
+                locale: snapshot.locale,
               });
-            }
+            });
           }
         }
       } catch (_) {}
@@ -9287,18 +9215,14 @@
                     const m = String(link.href || '').match(/_d(\d+)\.html/i);
                     return m ? parseInt(m[1], 10) : idx + 1;
                   })();
-            if (typeof a.setAttribute === 'function') {
-              if (archiveGameId) a.setAttribute('data-game-id', archiveGameId);
-              a.setAttribute('data-days-ago', String(daysAgo));
-            }
-            if (typeof a.addEventListener === 'function') {
-              a.addEventListener('click', () => {
-                trackEvent('archive_replay_click', {
-                  game_id: archiveGameId,
-                  days_ago: daysAgo,
-                });
+            if (archiveGameId) a.setAttribute?.('data-game-id', archiveGameId);
+            a.setAttribute?.('data-days-ago', String(daysAgo));
+            a.addEventListener?.('click', () => {
+              trackEvent('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
               });
-            }
+            });
             container.appendChild(a);
           });
           container.parentElement?.classList.remove('hidden');
@@ -9321,13 +9245,15 @@
         const isEs = isSpanishLocale();
         const parts = [resolvedTitle];
         if (opts.score !== undefined && opts.maxScore !== undefined) {
-          const scoreAnnouncement =
-            typeof FootyI18n !== 'undefined' && FootyI18n.t
-              ? FootyI18n.t('a11y_modal_score', { score: opts.score, maxScore: opts.maxScore })
-              : isEs
+          parts.push(
+            _tKey(
+              'a11y_modal_score',
+              isEs
                 ? `Puntuación final ${opts.score} de ${opts.maxScore}.`
-                : `Final score ${opts.score} out of ${opts.maxScore}.`;
-          parts.push(scoreAnnouncement);
+                : `Final score ${opts.score} out of ${opts.maxScore}.`,
+              { score: opts.score, maxScore: opts.maxScore }
+            )
+          );
         } else if (resolvedMsg) {
           parts.push(resolvedMsg);
         }

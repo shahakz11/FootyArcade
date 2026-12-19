@@ -3854,6 +3854,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("guides/", "es/guias/", "monthly", "0.85"),
         ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
         ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
+        (
+            "guides/transfer-trivia-fact-check/",
+            "es/guias/verificacion-datos-fichajes/",
+            "monthly",
+            "0.85",
+        ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
@@ -3979,6 +3985,7 @@ def compile_game(
     content_puzzle_id=None,
     all_games=None,
     force=False,
+    puzzle_date=None,
 ):
     """
     Compile a single game HTML for a given puzzle_num.
@@ -4018,6 +4025,11 @@ def compile_game(
         html = re.sub(pattern, "", html)
 
     is_back_in_time = day_offset > 0
+    resolved_puzzle_date = (
+        puzzle_date
+        if isinstance(puzzle_date, str) and re.match(r"^\d{4}-\d{2}-\d{2}$", puzzle_date)
+        else (datetime.now(timezone.utc) - timedelta(days=day_offset)).strftime("%Y-%m-%d")
+    )
     data_var_name = GAME_DATA_VAR.get(game_id, "DAILY_GAME")
 
     # Build shared data pieces once
@@ -4034,14 +4046,23 @@ def compile_game(
     resolved_games = all_games if all_games is not None else load_all_games()
     seo_meta = load_seo_metadata()
 
-    def _render_en_and_es(is_archive_page):
+    def _render_en_and_es(is_archive_page, is_permalink_page=False):
+        if is_permalink_page:
+            back_in_time_lines = (
+                f'        const PUZZLE_DATE      = "{resolved_puzzle_date}";\n'
+                f"        const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;"
+            )
+        else:
+            back_in_time_lines = (
+                f"        const IS_BACK_IN_TIME  = {'true' if is_archive_page else 'false'};"
+            )
         injection = f"""
     <script id="daily-game-data">
         const {data_var_name} = {safe_game_data_json};
 {chr(10).join(extra_lines)}
         const PUZZLE_NUMBER    = {puzzle_num};
         const PUZZLE_ID        = {content_id};
-        const IS_BACK_IN_TIME  = {"true" if is_archive_page else "false"};
+{back_in_time_lines}
         const MAX_BACK_DAYS    = {max_back_days};
         const DAY_OFFSET       = {day_offset};
     </script>
@@ -4126,10 +4147,7 @@ def compile_game(
     permalink_es_path = os.path.join(ES_OUTPUT_DIR, permalink_name)
     permalink_exists = os.path.exists(permalink_en_path) and os.path.exists(permalink_es_path)
     if force or not permalink_exists:
-        if is_back_in_time:
-            perm_en, perm_es = compiled, es_compiled
-        else:
-            perm_en, perm_es = _render_en_and_es(True)
+        perm_en, perm_es = _render_en_and_es(True, is_permalink_page=True)
         with open(permalink_en_path, "w", encoding="utf-8") as f:
             f.write(perm_en)
         with open(permalink_es_path, "w", encoding="utf-8") as f:
@@ -4261,6 +4279,9 @@ def main():
             0, g_launch, game_id=gid, cycle_days=g_cycle_days
         )
         if pnum_today is not None:
+            today_puzzle_date = (datetime.today() + timedelta(days=args.offset)).strftime(
+                "%Y-%m-%d"
+            )
             compile_game(
                 game_cfg,
                 pnum_today,
@@ -4269,6 +4290,7 @@ def main():
                 content_puzzle_id=content_today,
                 all_games=all_games,
                 force=args.force,
+                puzzle_date=today_puzzle_date,
             )
 
         # Back-in-time files
@@ -4285,6 +4307,9 @@ def main():
                 if os.path.exists(es_out_path):
                     os.remove(es_out_path)
                 continue
+            past_puzzle_date = (datetime.today() + timedelta(days=args.offset - d)).strftime(
+                "%Y-%m-%d"
+            )
             compile_game(
                 game_cfg,
                 pnum_past,
@@ -4293,6 +4318,7 @@ def main():
                 content_puzzle_id=content_past,
                 all_games=all_games,
                 force=args.force,
+                puzzle_date=past_puzzle_date,
             )
 
         print()

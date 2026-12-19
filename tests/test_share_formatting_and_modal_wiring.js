@@ -299,7 +299,7 @@ const EXPECTED_TITLES = {
     passport_fc: 'Pasaporte FC',
     this_and_that: 'Esto y Aquello',
     anyone_but: 'Cualquiera Menos',
-    linem_up: "Lin'em Up",
+    linem_up: 'Once Inicial',
     teammates: 'Compañeros',
   },
 };
@@ -842,7 +842,83 @@ async function runAsyncModalTests() {
     assert.strictEqual(bitLinks[0].href, 'top_transfers_p96.html');
     assert.strictEqual(bitLinks[1].href, 'top_transfers_p95.html');
     assert.strictEqual(bitLinks[2].href, 'top_transfers_p94.html');
-    console.log('  ✓ Verified _p{N}.html permalinks, metadata parsing, and back-in-time links');
+
+    // Same-day _p{todayNum}.html (EN & ES) classifies as live (isBackInTime === false)
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const todayNum = FootyUIPerm.getGamePuzzleNum('top_transfers');
+    assert.ok(todayNum > 0, 'top_transfers must have a positive live puzzleNum');
+
+    for (const [lang, prefix] of [
+      ['en', '/games/'],
+      ['es', '/es/games/'],
+    ]) {
+      const envSameDay = createMockWindow({
+        lang,
+        url: `https://playmaker.best${prefix}top_transfers_p${todayNum}.html?utm_source=whatsapp&utm_medium=social_share&utm_campaign=top_transfers`,
+      });
+      envSameDay.mockWin.PUZZLE_DATE = todayUtc;
+      const { FootyUI: uiSameDay } = loadFootyEnv(envSameDay.mockWin);
+      const sameDayMeta = uiSameDay.getActiveGameMetadata();
+      assert.strictEqual(
+        sameDayMeta.isBackInTime,
+        false,
+        `${lang.toUpperCase()} same-day _p${todayNum}.html must classify as live (isBackInTime=false)`
+      );
+      assert.strictEqual(sameDayMeta.gameId, 'top_transfers');
+      assert.strictEqual(sameDayMeta.puzzleNum, todayNum);
+
+      // Cached same-day _p{todayNum}.html without PUZZLE_DATE falls back to getGamePuzzleNum
+      const envCached = createMockWindow({
+        lang,
+        url: `https://playmaker.best${prefix}top_transfers_p${todayNum}.html`,
+      });
+      const { FootyUI: uiCached } = loadFootyEnv(envCached.mockWin);
+      assert.strictEqual(
+        uiCached.getActiveGameMetadata().isBackInTime,
+        false,
+        `${lang.toUpperCase()} cached same-day _p${todayNum}.html must fall back to live via getGamePuzzleNum`
+      );
+
+      // resolveOnboardingGameId resolves game ID from _p{N}.html when window.GAME_ID & DOM attrs are absent
+      delete envCached.mockWin.GAME_ID;
+      assert.strictEqual(
+        uiCached.resolveOnboardingGameId(),
+        'top_transfers',
+        `${lang.toUpperCase()} resolveOnboardingGameId must resolve _p{N}.html pathname`
+      );
+    }
+
+    // Next-day _p{todayNum}.html (PUZZLE_DATE = yesterday) classifies as archive (isBackInTime === true)
+    const envNextDay = createMockWindow({
+      lang: 'en',
+      url: `https://playmaker.best/games/top_transfers_p${todayNum}.html`,
+    });
+    envNextDay.mockWin.PUZZLE_DATE = yesterdayUtc;
+    const { FootyUI: uiNextDay } = loadFootyEnv(envNextDay.mockWin);
+    assert.strictEqual(
+      uiNextDay.getActiveGameMetadata().isBackInTime,
+      true,
+      'Next-day _p{N}.html must classify as archive (isBackInTime=true)'
+    );
+
+    // Rolling _d1.html archive always classifies as isBackInTime === true even if PUZZLE_DATE === today
+    const envRolling = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers_d1.html',
+    });
+    envRolling.mockWin.PUZZLE_DATE = todayUtc;
+    envRolling.mockWin.PUZZLE_NUMBER = todayNum;
+    const { FootyUI: uiRolling } = loadFootyEnv(envRolling.mockWin);
+    assert.strictEqual(
+      uiRolling.getActiveGameMetadata().isBackInTime,
+      true,
+      '_d1.html rolling archive must always classify as isBackInTime=true'
+    );
+
+    console.log(
+      '  ✓ Verified _p{N}.html same-day vs next-day classification, onboarding resolution, and back-in-time links'
+    );
   }
 
   // Test 3d: Native Web Share on mobile/touch, AbortError silence, and non-abort clipboard fallback
@@ -886,6 +962,14 @@ async function runAsyncModalTests() {
     assert.ok(
       webShareCalls[0].title.includes('Top Transfers #97'),
       'Web Share payload title must include game title and puzzle number'
+    );
+    assert.ok(
+      !webShareCalls[0].text.includes(webShareCalls[0].url),
+      'Web Share payload text must exclude shareUrl to prevent duplicate URLs'
+    );
+    assert.ok(
+      !webShareCalls[0].text.split('\n').some((line) => line.trim().startsWith('🔗')),
+      'Web Share payload text must end before the trailing 🔗 URL line'
     );
     assert.strictEqual(
       envMob.clipboardWrites.length,
@@ -957,6 +1041,72 @@ async function runAsyncModalTests() {
       envMob.clipboardWrites.length,
       2,
       'forceClipboard must copy directly to clipboard'
+    );
+    assert.ok(
+      envMob.clipboardWrites[1].includes('🔗 https://playmaker.best/games/top_transfers_p97.html'),
+      'forceClipboard text must still include the trailing 🔗 URL line'
+    );
+
+    // 5) Spanish linem_up mobile Web Share uses Once Inicial and strips the trailing 🔗 URL line
+    const esWebShareCalls = [];
+    const envMobEs = createMockWindow({
+      lang: 'es',
+      url: 'https://playmaker.best/es/games/linem_up.html',
+    });
+    envMobEs.mockWin.navigator.userAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148';
+    envMobEs.mockWin.navigator.maxTouchPoints = 5;
+    envMobEs.mockWin.navigator.share = (payload) => {
+      esWebShareCalls.push(payload);
+      return Promise.resolve();
+    };
+    const { FootyUI: FootyUIMobEs, FootyI18n: FootyI18nMobEs } = loadFootyEnv(envMobEs.mockWin);
+    assert.strictEqual(
+      FootyI18nMobEs.t('game_linem_up'),
+      'Once Inicial',
+      'Spanish FootyI18n game_linem_up key must be Once Inicial'
+    );
+    FootyUIMobEs.share({
+      gameId: 'linem_up',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 4,
+      targetName: 'Real Madrid vs Barcelona (2011)',
+      url: 'https://playmaker.best/es/games/linem_up.html',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      esWebShareCalls.length,
+      1,
+      'Spanish linem_up mobile share must invoke navigator.share()'
+    );
+    assert.strictEqual(
+      esWebShareCalls[0].url,
+      'https://playmaker.best/es/games/linem_up_p42.html?utm_source=web_share&utm_medium=social_share&utm_campaign=linem_up',
+      'Spanish linem_up Web Share payload url must point to /es/games/linem_up_p42.html'
+    );
+    assert.ok(
+      esWebShareCalls[0].title.includes('Once Inicial #42'),
+      'Spanish linem_up Web Share payload title must use Once Inicial'
+    );
+    assert.ok(
+      !esWebShareCalls[0].title.includes("Lin'em Up"),
+      'Spanish linem_up Web Share payload title must not leak English name'
+    );
+    assert.ok(
+      esWebShareCalls[0].text.includes('Once Inicial #42'),
+      'Spanish linem_up Web Share payload text must use Once Inicial'
+    );
+    assert.ok(
+      !esWebShareCalls[0].text.includes(esWebShareCalls[0].url),
+      'Spanish linem_up Web Share payload text must exclude shareUrl'
+    );
+    assert.ok(
+      !esWebShareCalls[0].text.split('\n').some((line) => line.trim().startsWith('🔗')),
+      'Spanish linem_up Web Share payload text must exclude the trailing 🔗 URL line'
     );
     console.log('  ✓ Verified native Web Share, AbortError silence, and clipboard fallback');
   }

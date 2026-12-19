@@ -1,6 +1,7 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
 import { $id, FEEDBACK_WEBHOOK_URL } from './core.js';
 import { runtimeState } from './state.js';
+import { resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
 
 export const ATTRIBUTION_STORAGE_KEYS = ['fa_url_source', 'fa_utm_medium', 'fa_utm_campaign'];
@@ -162,109 +163,72 @@ export function getUrlSource() {
 }
 
 // ── Visitor & Session Identification ─────────────────────
-export function getVisitorId() {
-  if (FootyConsent.getConsent() !== 'granted') {
-    return null;
-  }
-  let vid = null;
+function getOrCreateStorageId(storage, key, prefix) {
+  if (FootyConsent.getConsent() !== 'granted') return null;
+  let id = null;
   try {
-    vid = localStorage.getItem('footy_visitor_id');
+    id = storage?.getItem(key) || null;
   } catch (_) {}
-  if (!vid) {
-    vid =
+  if (!id) {
+    id =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
-        : 'v_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
+        : prefix + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
     try {
-      localStorage.setItem('footy_visitor_id', vid);
+      storage?.setItem(key, id);
     } catch (_) {}
   }
-  return vid;
+  return id;
+}
+
+export function getVisitorId() {
+  return getOrCreateStorageId(
+    typeof localStorage !== 'undefined' ? localStorage : null,
+    'footy_visitor_id',
+    'v_'
+  );
 }
 
 export function getSessionId() {
-  if (FootyConsent.getConsent() !== 'granted') {
-    return null;
-  }
-  let sid = null;
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      sid = sessionStorage.getItem('footy_session_id');
-    }
-  } catch (_) {}
-  if (!sid) {
-    sid =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : 's_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
-    try {
-      if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem('footy_session_id', sid);
-      }
-    } catch (_) {}
-  }
-  return sid;
+  return getOrCreateStorageId(
+    typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+    'footy_session_id',
+    's_'
+  );
 }
 
 // ── Feedback System ──────────────────────────────────────
+const ROUTE_PREFIX_MAP = [
+  ['guides', ['guides', 'guias']],
+  ['leagues', ['leagues', 'ligas']],
+  ['answers', ['answers', 'respuestas']],
+  ['trivia', ['trivia']],
+];
+const STANDALONE_ROUTES = {
+  contact: 'contact',
+  'report-bug': 'report_bug',
+  about: 'about',
+  privacy: 'privacy',
+  terms: 'terms',
+  marketing: 'marketing',
+  404: '404',
+};
+
 export function classifyNonGameRoute(pathname) {
   if (!pathname || typeof pathname !== 'string') return 'lobby';
   let normalized = pathname.trim().toLowerCase();
   if (!normalized) return 'lobby';
   if (!normalized.startsWith('/')) normalized = '/' + normalized;
   normalized = normalized.replace(/\/{2,}/g, '/');
-
-  if (
-    normalized === '/' ||
-    normalized === '/index.html' ||
-    normalized === '/es' ||
-    normalized === '/es/' ||
-    normalized === '/es/index.html'
-  ) {
-    return 'lobby';
-  }
+  if (/^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(normalized)) return 'lobby';
 
   const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
-
-  if (
-    stripped === '/guides' ||
-    stripped.startsWith('/guides/') ||
-    stripped === '/guias' ||
-    stripped.startsWith('/guias/')
-  ) {
-    return 'guides';
-  }
-  if (
-    stripped === '/leagues' ||
-    stripped.startsWith('/leagues/') ||
-    stripped === '/ligas' ||
-    stripped.startsWith('/ligas/')
-  ) {
-    return 'leagues';
-  }
-  if (
-    stripped === '/answers' ||
-    stripped.startsWith('/answers/') ||
-    stripped === '/respuestas' ||
-    stripped.startsWith('/respuestas/')
-  ) {
-    return 'answers';
-  }
-  if (stripped === '/trivia' || stripped.startsWith('/trivia/')) {
-    return 'trivia';
+  for (const [route, segs] of ROUTE_PREFIX_MAP) {
+    if (segs.some((s) => stripped === `/${s}` || stripped.startsWith(`/${s}/`))) return route;
   }
 
-  const cleanStandalone = stripped.replace(/\/+$/, '');
-  if (cleanStandalone === '/contact' || cleanStandalone === '/contact.html') return 'contact';
-  if (cleanStandalone === '/report-bug' || cleanStandalone === '/report-bug.html')
-    return 'report_bug';
-  if (cleanStandalone === '/about' || cleanStandalone === '/about.html') return 'about';
-  if (cleanStandalone === '/privacy' || cleanStandalone === '/privacy.html') return 'privacy';
-  if (cleanStandalone === '/terms' || cleanStandalone === '/terms.html') return 'terms';
-  if (cleanStandalone === '/marketing' || cleanStandalone === '/marketing.html') return 'marketing';
-  if (cleanStandalone === '/404' || cleanStandalone === '/404.html') return '404';
-
-  return 'lobby';
+  const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+  return STANDALONE_ROUTES[key] || 'lobby';
 }
 
 export function getActiveGameMetadata() {
@@ -274,7 +238,6 @@ export function getActiveGameMetadata() {
       : '';
   const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
   const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
-  const isBackInTime = /_(?:d|p)\d+\.html$/.test(path);
   const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
   let puzzleNum = 0;
@@ -306,6 +269,7 @@ export function getActiveGameMetadata() {
   if (!puzzleId) {
     puzzleId = puzzleNum;
   }
+  const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
   return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
 }
 
@@ -394,20 +358,21 @@ export function trackEvent(eventName, params = {}) {
     detachGameStartListeners();
   } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
     const startParams = {};
-    if (params.gameId !== undefined) startParams.gameId = params.gameId;
-    if (params.puzzleNum !== undefined) startParams.puzzleNum = params.puzzleNum;
-    if (params.puzzleId !== undefined) startParams.puzzleId = params.puzzleId;
-    if (params.contentPuzzleId !== undefined) startParams.contentPuzzleId = params.contentPuzzleId;
-    if (params.locale !== undefined) startParams.locale = params.locale;
-    if (params.isBackInTime !== undefined) startParams.isBackInTime = params.isBackInTime;
+    for (const k of [
+      'gameId',
+      'puzzleNum',
+      'puzzleId',
+      'contentPuzzleId',
+      'locale',
+      'isBackInTime',
+    ]) {
+      if (params[k] !== undefined) startParams[k] = params[k];
+    }
     trackEvent('game_start', startParams);
   }
 
   const meta = getActiveGameMetadata();
-  const attribution = getAttributionContext();
-  const urlSource = attribution.urlSource;
-  const utmMedium = attribution.utmMedium;
-  const utmCampaign = attribution.utmCampaign;
+  const { urlSource, utmMedium, utmCampaign } = getAttributionContext();
   const shareChannel = params.shareChannel || params.share_channel || '';
   const locale = getActiveLocale(params);
 
@@ -421,68 +386,59 @@ export function trackEvent(eventName, params = {}) {
       : `method: ${params.method}`;
   }
 
-  const puzzleNum = params.puzzleNum !== undefined ? params.puzzleNum : meta.puzzleNum;
-  const puzzleId =
-    params.puzzleId !== undefined
-      ? params.puzzleId
-      : params.contentPuzzleId !== undefined
-        ? params.contentPuzzleId
-        : meta.puzzleId !== undefined
-          ? meta.puzzleId
-          : puzzleNum;
+  const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
+  const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
   const payload = {
     type: 'event',
-    eventName: eventName,
+    eventName,
     visitorId: getVisitorId(),
     sessionId: getSessionId(),
     gameId: params.gameId || params.game_id || meta.gameId,
-    puzzleNum: puzzleNum,
-    puzzleId: puzzleId,
+    puzzleNum,
+    puzzleId,
     score: params.score,
     maxScore: params.maxScore,
-    lives: params.lives !== undefined ? params.lives : params.livesLeft,
+    lives: params.lives ?? params.livesLeft,
     won: params.won,
-    outcome: params.outcome !== undefined ? params.outcome : undefined,
-    locale: locale,
-    isCorrect:
-      params.isCorrect !== undefined
-        ? params.isCorrect
-        : params.correct !== undefined
-          ? params.correct
-          : undefined,
-    guess: params.guess !== undefined ? params.guess : undefined,
-    step:
-      params.step !== undefined ? params.step : params.slot !== undefined ? params.slot : undefined,
-    target: params.target !== undefined ? params.target : undefined,
-    isBackInTime: params.isBackInTime !== undefined ? params.isBackInTime : meta.isBackInTime,
-    extraDetails: extraDetails,
+    outcome: params.outcome,
+    locale,
+    isCorrect: params.isCorrect ?? params.correct,
+    guess: params.guess,
+    step: params.step ?? params.slot,
+    target: params.target,
+    isBackInTime: params.isBackInTime ?? meta.isBackInTime,
+    extraDetails,
     url: window.location.href,
-    urlSource: urlSource,
+    urlSource,
     source: urlSource,
     trafficSource: urlSource,
-    utmMedium: utmMedium,
-    utmCampaign: utmCampaign,
+    utmMedium,
+    utmCampaign,
     referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
     method: params.method || '',
     shareUrl: params.shareUrl || '',
     timestamp: new Date().toISOString(),
   };
 
+  const EXTRA_EVENT_KEYS = [
+    'consent_status',
+    'from_game',
+    'to_game',
+    'daily_completed',
+    'target_status',
+    'sort_rank',
+    'card_status',
+    'days_ago',
+    'streak',
+    'is_returning_player',
+    'source_locale',
+    'target_locale',
+  ];
   if (shareChannel) payload.shareChannel = shareChannel;
-  if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
-  if (params.from_game !== undefined) payload.from_game = params.from_game;
-  if (params.to_game !== undefined) payload.to_game = params.to_game;
-  if (params.daily_completed !== undefined) payload.daily_completed = params.daily_completed;
-  if (params.target_status !== undefined) payload.target_status = params.target_status;
-  if (params.sort_rank !== undefined) payload.sort_rank = params.sort_rank;
-  if (params.card_status !== undefined) payload.card_status = params.card_status;
-  if (params.days_ago !== undefined) payload.days_ago = params.days_ago;
-  if (params.streak !== undefined) payload.streak = params.streak;
-  if (params.is_returning_player !== undefined)
-    payload.is_returning_player = params.is_returning_player;
-  if (params.source_locale !== undefined) payload.source_locale = params.source_locale;
-  if (params.target_locale !== undefined) payload.target_locale = params.target_locale;
+  for (const k of EXTRA_EVENT_KEYS) {
+    if (params[k] !== undefined) payload[k] = params[k];
+  }
 
   // Bridge to Google Analytics 4 (gtag)
   // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -512,30 +468,13 @@ export function trackEvent(eventName, params = {}) {
       if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
       if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
       if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
-      [
-        'consent_status',
-        'from_game',
-        'to_game',
-        'daily_completed',
-        'target_status',
-        'sort_rank',
-        'card_status',
-        'days_ago',
-        'streak',
-        'is_returning_player',
-        'source_locale',
-        'target_locale',
-      ].forEach((k) => {
+      for (const k of EXTRA_EVENT_KEYS) {
         if (payload[k] !== undefined) gtagParams[k] = payload[k];
-      });
+      }
       window.gtag('event', eventName, gtagParams);
     } catch (gtagErr) {
       // Ignore analytics dispatch errors
     }
-  }
-
-  if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-    return;
   }
 
   fetch(FEEDBACK_WEBHOOK_URL, {
@@ -765,19 +704,13 @@ function findClosestAnchor(target, selector) {
 
 export function initDelegatedAnalyticsTracking() {
   if (hasBoundDelegatedAnalyticsTracking) return;
-  const delegateRoot =
-    typeof document !== 'undefined' &&
-    document.body &&
-    typeof document.body.addEventListener === 'function'
-      ? document.body
-      : typeof document !== 'undefined' && typeof document.addEventListener === 'function'
-        ? document
-        : null;
+  const doc = typeof document !== 'undefined' ? document : null;
+  const delegateRoot = doc?.body?.addEventListener ? doc.body : doc?.addEventListener ? doc : null;
   if (!delegateRoot) return;
   hasBoundDelegatedAnalyticsTracking = true;
 
   delegateRoot.addEventListener('click', (event) => {
-    const target = event && event.target;
+    const target = event?.target;
     if (!target) return;
 
     const langLink = findClosestAnchor(target, '#lang-switcher a');
@@ -786,15 +719,11 @@ export function initDelegatedAnalyticsTracking() {
       return;
     }
 
-    const meta = getActiveGameMetadata();
-    if (meta.gameId !== 'answers') return;
+    if (getActiveGameMetadata().gameId !== 'answers') return;
 
     const anchor = findClosestAnchor(target, 'a[href]');
     if (!anchor) return;
-    const href =
-      (typeof anchor.getAttribute === 'function' ? anchor.getAttribute('href') : null) ||
-      anchor.href ||
-      '';
+    const href = anchor.getAttribute?.('href') || anchor.href || '';
     const archiveMatch = String(href).match(
       /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
     );
@@ -823,15 +752,8 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
       return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(titleKey, titleFb)}" hreflang="${code}">${label}</a>`;
     };
     container.innerHTML = `${mkLink('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}`;
-    if (typeof container.querySelectorAll === 'function') {
-      const links = container.querySelectorAll('a');
-      if (links && typeof links.forEach === 'function') {
-        links.forEach((link) => {
-          if (link && typeof link.addEventListener === 'function') {
-            link.addEventListener('click', (event) => handleLanguageSwitcherClick(link, event));
-          }
-        });
-      }
-    }
+    container.querySelectorAll?.('a')?.forEach?.((link) => {
+      link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
+    });
   }
 }
