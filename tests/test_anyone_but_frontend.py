@@ -24,27 +24,31 @@ class TestAnyoneButFrontend(unittest.TestCase):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html")
         with open(self.template_path, "r", encoding="utf-8") as f:
             self.template_html = f.read()
+        self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js")
+        with open(self.engine_path, "r", encoding="utf-8") as f:
+            self.engine_js = f.read()
 
     def test_template_canonical_resolution_diacritics_aliases_and_dedupe(self):
-        """Verify Anyone But template uses resolvedPlayer.Name, FootyUI.normalizeStr, FootyUI.isPlayerMatch, and wrongGuessesCtrl.has."""
-        self.assertIn("resolvedPlayer.Name", self.template_html)
-        self.assertIn("FootyUI.normalizeStr(stripped)", self.template_html)
+        """Verify Anyone But engine uses resolvedPlayer.Name, FootyUI.normalizeStr, FootyUI.isPlayerMatch, and wrongGuessesCtrl.has."""
+        self.assertIn("engines/anyone_but.min.js?v=", self.template_html)
+        self.assertIn("resolvedPlayer.Name", self.engine_js)
+        self.assertIn("FootyUI.normalizeStr(stripped)", self.engine_js)
         self.assertIn(
-            "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", self.template_html
+            "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", self.engine_js
         )
-        self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.template_html)
-        self.assertIn("wrongGuessesCtrl.has(canonicalName)", self.template_html)
-        self.assertIn("saved.guessedPlayers.map(normalizePlayerName)", self.template_html)
+        self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.engine_js)
+        self.assertIn("wrongGuessesCtrl.has(canonicalName)", self.engine_js)
+        self.assertIn("saved.guessedPlayers.map(normalizePlayerName)", self.engine_js)
 
         # Ensure wrongGuessesCtrl.has(canonicalName) runs before livesCtrl.lose()
-        has_idx = self.template_html.find("wrongGuessesCtrl.has(canonicalName)")
-        lose_idx = self.template_html.find("livesCtrl.lose();")
+        has_idx = self.engine_js.find("wrongGuessesCtrl.has(canonicalName)")
+        lose_idx = self.engine_js.find("livesCtrl.lose();")
         self.assertGreater(has_idx, 0)
         self.assertGreater(lose_idx, 0)
         self.assertLess(has_idx, lose_idx)
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):
-        """Verify all 16 compiled EN and ES Anyone But pages include hardened guess validation."""
+        """Verify all 16 compiled EN and ES Anyone But pages load the versioned external engine."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html")))
         self.assertEqual(len(en_files), 8, f"Expected 8 EN anyone_but pages, found {len(en_files)}")
@@ -53,17 +57,10 @@ class TestAnyoneButFrontend(unittest.TestCase):
         for path in en_files + es_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            self.assertIn("resolvedPlayer.Name", html, f"{path} missing resolvedPlayer.Name")
             self.assertIn(
-                "FootyUI.normalizeStr(stripped)", html, f"{path} missing FootyUI.normalizeStr"
-            )
-            self.assertIn(
-                "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)",
+                "engines/anyone_but.min.js?v=",
                 html,
-                f"{path} missing FootyUI.isPlayerMatch",
-            )
-            self.assertIn(
-                "wrongGuessesCtrl.has(canonicalName)", html, f"{path} missing wrongGuessesCtrl.has"
+                f"{path} missing versioned engines/anyone_but.min.js",
             )
 
     def test_behavioral_rafinha_alias_edin_dzeko_diacritics_and_duplicate_wrong(self):
@@ -258,10 +255,10 @@ const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
 
-const html = fs.readFileSync(path.join(process.cwd(), 'templates', 'anyone_but_template.html'), 'utf8');
+const engineJs = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'anyone_but.js'), 'utf8');
 const permalinkJs = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-permalink.js'), 'utf8');
-const fnMatch = html.match(/function setupNavButtons\(\)\s*\{[\s\S]*?\n        \}/);
-assert.ok(fnMatch, 'Could not locate setupNavButtons() in templates/anyone_but_template.html');
+const fnMatch = engineJs.match(/function setupNavButtons\(\)\s*\{[\s\S]*?\n    \}/);
+assert.ok(fnMatch, 'Could not locate setupNavButtons() in src/engines/anyone_but.js');
 const fnSource = fnMatch[0];
 
 function makeBtn() {
