@@ -36,7 +36,7 @@ var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheServic
 var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v2_events';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v3_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
@@ -488,6 +488,24 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'won') return payload.won !== undefined ? payload.won : '';
     if (h === 'outcome' || h.indexOf('outcome') !== -1)
       return payload.outcome !== undefined ? payload.outcome : '';
+    if (h === 'source locale' || h === 'source_locale') {
+      return payload.source_locale || payload.sourceLocale || '';
+    }
+    if (h === 'target locale' || h === 'target_locale') {
+      return payload.target_locale || payload.targetLocale || '';
+    }
+    if (h === 'share method' || h === 'share_method') {
+      return payload.method || payload.shareMethod || payload.share_method || '';
+    }
+    if (h === 'share channel' || h === 'share_channel') {
+      return payload.shareChannel || payload.share_channel || '';
+    }
+    if (h === 'share surface' || h === 'share_surface') {
+      return payload.share_surface || payload.shareSurface || '';
+    }
+    if (h === 'share url' || h === 'share_url') {
+      return payload.shareUrl || payload.share_url || '';
+    }
     if (
       h === 'locale' ||
       h === 'lang' ||
@@ -604,6 +622,12 @@ function ensureEventsHeaders(sheet) {
     'Is Returning Player',
     'UTM Medium',
     'UTM Campaign',
+    'Share Method',
+    'Share Channel',
+    'Share Surface',
+    'Share URL',
+    'Source Locale',
+    'Target Locale',
   ];
 
   if (lastCol === 0) {
@@ -643,10 +667,14 @@ function ensureEventsHeaders(sheet) {
       check: function (n) {
         return n.some(function (h) {
           return (
-            h === 'locale' ||
-            h === 'lang' ||
-            h.indexOf('locale') !== -1 ||
-            h.indexOf('language') !== -1
+            (h === 'locale' ||
+              h === 'lang' ||
+              h.indexOf('locale') !== -1 ||
+              h.indexOf('language') !== -1) &&
+            h !== 'source locale' &&
+            h !== 'source_locale' &&
+            h !== 'target locale' &&
+            h !== 'target_locale'
           );
         });
       },
@@ -687,7 +715,13 @@ function ensureEventsHeaders(sheet) {
       name: 'Target',
       check: function (n) {
         return n.some(function (h) {
-          return h.indexOf('target') !== -1 && h !== 'target status' && h !== 'target_status';
+          return (
+            h.indexOf('target') !== -1 &&
+            h !== 'target status' &&
+            h !== 'target_status' &&
+            h !== 'target locale' &&
+            h !== 'target_locale'
+          );
         });
       },
     },
@@ -712,9 +746,11 @@ function ensureEventsHeaders(sheet) {
       check: function (n) {
         return n.some(function (h) {
           return (
-            h.indexOf('source') !== -1 ||
-            h.indexOf('traffic') !== -1 ||
-            h.indexOf('referrer') !== -1
+            (h.indexOf('source') !== -1 ||
+              h.indexOf('traffic') !== -1 ||
+              h.indexOf('referrer') !== -1) &&
+            h !== 'source locale' &&
+            h !== 'source_locale'
           );
         });
       },
@@ -812,6 +848,54 @@ function ensureEventsHeaders(sheet) {
       check: function (n) {
         return n.some(function (h) {
           return h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign';
+        });
+      },
+    },
+    {
+      name: 'Share Method',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'share method' || h === 'share_method';
+        });
+      },
+    },
+    {
+      name: 'Share Channel',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'share channel' || h === 'share_channel';
+        });
+      },
+    },
+    {
+      name: 'Share Surface',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'share surface' || h === 'share_surface';
+        });
+      },
+    },
+    {
+      name: 'Share URL',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'share url' || h === 'share_url';
+        });
+      },
+    },
+    {
+      name: 'Source Locale',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'source locale' || h === 'source_locale';
+        });
+      },
+    },
+    {
+      name: 'Target Locale',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'target locale' || h === 'target_locale';
         });
       },
     },

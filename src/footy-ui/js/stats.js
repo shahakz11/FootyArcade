@@ -252,17 +252,26 @@ export function openStatsModal(explicitGameId, triggerEl) {
     shareBtn.addEventListener('click', (e) => {
       e.preventDefault();
       if (runtimeState.lastEndGameOpts) {
-        share(runtimeState.lastEndGameOpts);
+        share(
+          Object.assign({}, runtimeState.lastEndGameOpts, {
+            shareSurface: 'stats_modal_share_btn',
+          })
+        );
       } else if (data.todayResult) {
         const meta = getActiveGameMetadata();
-        share({
+        const fallbackOpts = {
           gameId: activeStatsGameId,
           puzzleNum: data.lastPuzzleNum || (meta && meta.puzzleNum) || 0,
           won: Boolean(data.todayResult.won),
           outcome: data.todayResult.outcome || (data.todayResult.won ? 'win' : 'loss'),
           score: data.todayResult.score,
           maxScore: data.todayResult.maxScore,
-        });
+          shareSurface: 'stats_modal_share_btn',
+        };
+        if (data.todayResult.lives !== undefined) {
+          fallbackOpts.lives = data.todayResult.lives;
+        }
+        share(fallbackOpts);
       }
     });
   }
