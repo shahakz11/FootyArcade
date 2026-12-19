@@ -1105,6 +1105,11 @@
     '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
     '/guides/how-to-play/': '/es/guias/como-jugar/',
     '/guides/transfer-trivia-fact-check/': '/es/guias/verificacion-datos-fichajes/',
+    '/guides/more-or-less-strategy/': '/es/guias/estrategia-mas-o-menos/',
+    '/guides/transfer-destination-strategy/': '/es/guias/estrategia-destino-de-fichaje/',
+    '/guides/linem-up-strategy/': '/es/guias/estrategia-once-inicial/',
+    '/guides/top-transfers-strategy/': '/es/guias/estrategia-top-fichajes/',
+    '/guides/daily-football-trivia-alternatives/': '/es/guias/alternativas-trivia-futbol-diaria/',
     '/trivia/': '/es/trivia/',
     '/answers/': '/es/respuestas/',
   };

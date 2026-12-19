@@ -221,6 +221,51 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/guides/more-or-less-strategy/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/transfer-destination-strategy/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/linem-up-strategy/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/linem-up-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-once-inicial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/linem-up-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/top-transfers-strategy/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-transfers-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/top-transfers-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/daily-football-trivia-alternatives/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/trivia/</loc>
     <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
@@ -457,6 +502,51 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/verificacion-datos-fichajes/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/transfer-trivia-fact-check/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-mas-o-menos/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-mas-o-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/more-or-less-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-destino-de-fichaje/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-destino-de-fichaje/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/transfer-destination-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-once-inicial/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/linem-up-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-once-inicial/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/linem-up-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-top-fichajes/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-transfers-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-top-fichajes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/top-transfers-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/daily-football-trivia-alternatives/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/trivia/</loc>

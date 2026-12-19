@@ -21,8 +21,14 @@
 - **Football Wordle & Soccer Trivia Guide (EN / ES):** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/
 - **How to Play All 12 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
 - **Transfer Trivia Fact-Check Guide (EN / ES):** https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/
+- **More or Less Strategy Guide (EN / ES):** https://playmaker.best/guides/more-or-less-strategy/ | https://playmaker.best/es/guias/estrategia-mas-o-menos/
+- **Transfer Destination Strategy Guide (EN / ES):** https://playmaker.best/guides/transfer-destination-strategy/ | https://playmaker.best/es/guias/estrategia-destino-de-fichaje/
+- **Lin'em Up / Once Inicial Strategy Guide (EN / ES):** https://playmaker.best/guides/linem-up-strategy/ | https://playmaker.best/es/guias/estrategia-once-inicial/
+- **Top Transfers / Top Fichajes Strategy Guide (EN / ES):** https://playmaker.best/guides/top-transfers-strategy/ | https://playmaker.best/es/guias/estrategia-top-fichajes/
+- **Daily Football Trivia Alternatives Guide (EN / ES):** https://playmaker.best/guides/daily-football-trivia-alternatives/ | https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/
 - **Football Trivia Questions & Answers Bank (EN / ES):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/
 - **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/
+- **Full Machine-Readable Digest (llms-full.txt):** https://playmaker.best/llms-full.txt
 
 ## Daily Game Modes (English)
 

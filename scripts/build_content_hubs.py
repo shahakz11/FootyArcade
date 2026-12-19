@@ -1627,6 +1627,26 @@ GUIDE_ROUTES = {
         "en_path": "/guides/transfer-trivia-fact-check/",
         "es_path": "/es/guias/verificacion-datos-fichajes/",
     },
+    "more_or_less_strategy": {
+        "en_path": "/guides/more-or-less-strategy/",
+        "es_path": "/es/guias/estrategia-mas-o-menos/",
+    },
+    "transfer_destination_strategy": {
+        "en_path": "/guides/transfer-destination-strategy/",
+        "es_path": "/es/guias/estrategia-destino-de-fichaje/",
+    },
+    "linem_up_strategy": {
+        "en_path": "/guides/linem-up-strategy/",
+        "es_path": "/es/guias/estrategia-once-inicial/",
+    },
+    "top_transfers_strategy": {
+        "en_path": "/guides/top-transfers-strategy/",
+        "es_path": "/es/guias/estrategia-top-fichajes/",
+    },
+    "daily_alternatives": {
+        "en_path": "/guides/daily-football-trivia-alternatives/",
+        "es_path": "/es/guias/alternativas-trivia-futbol-diaria/",
+    },
 }
 
 MODE_STRATEGY_TIPS = {
@@ -3892,6 +3912,30 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "€50.0M",
                 "Récord permanente verificado de México en Top Fichajes por delante de Edson Álvarez (€38.0M).",
             ),
+            (
+                "Kepa Arrizabalaga",
+                "Athletic Club → Chelsea (2018)",
+                "€80.0M",
+                "Récord histórico de traspaso para un arquero / portero en Transfermarkt.",
+            ),
+            (
+                "Alisson",
+                "Roma → Liverpool (2018)",
+                "€72.5M",
+                "Arquero brasileño más caro y campeón de Copa América, escolta de Kepa en el arco.",
+            ),
+            (
+                "Julián Alvarez",
+                "Manchester City → Atlético Madrid (2024)",
+                "€75.0M",
+                "Campeón de Copa Libertadores y Copa América; iguala a Di María en el top 5 argentino.",
+            ),
+            (
+                "Luis Díaz",
+                "Liverpool → Bayern Munich (2025)",
+                "€70.0M",
+                "Tercer traspaso verificado más caro de Colombia tras Jhon Durán (€77.0M) y James (€75.0M).",
+            ),
         ]
         case_files = [
             {
@@ -4026,6 +4070,48 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 ),
                 "tip": "Antes de apelar al VAR, verifica si el modo excluye cesiones (Top Fichajes) o exige partidos oficiales compartidos (Jugó Con).",
             },
+            {
+                "num": "07",
+                "badge": "ARQUEROS Y RÉCORDS EN EL ARCO",
+                "accent": "#06b6d4",
+                "title": "Mitos sobre traspasos récord de arqueros en Top Fichajes y clubes europeos",
+                "myth": "Mito habitual: «Alisson o Gianluigi Buffon ostentan el récord histórico de traspaso para un arquero en Transfermarkt».",
+                "verdict": (
+                    "Hecho verificado: Aunque Alisson (Roma → Liverpool, €72.5M en 2018) rompió "
+                    "el techo del mercado durante unas semanas y Gianluigi Buffon (Parma → "
+                    "Juventus, €52.88M en 2001) sostuvo el récord durante 17 años, el traspaso "
+                    "más caro verificado para un arquero en nuestros archivos de Transfermarkt "
+                    "sigue siendo Kepa Arrizabalaga (Athletic Club → Chelsea, €80.0M en 2018). "
+                    "En América Latina también destacan arqueros con huella verificada en "
+                    "tableros por nacionalidad: Claudio Bravo (Barcelona → Manchester City, "
+                    "€18.0M en 2016), bicampeón de la Copa América, ocupa el cuarto lugar "
+                    "histórico de Chile por detrás de Alexis Sánchez (€42.5M), Arturo Vidal "
+                    "(€39.25M) y Marcelo Salas (€25.0M)."
+                ),
+                "tip": "Cuando un club de Premier League o una selección como Chile muestre una pista de 2016 o 2018, no descartes a los arqueros: suelen ser las casillas menos recordadas.",
+            },
+            {
+                "num": "08",
+                "badge": "COPA LIBERTADORES, COPA AMÉRICA Y LIGA MX",
+                "accent": "#f43f5e",
+                "title": "Traspasos puente desde Copa Libertadores y Liga MX que confunden a los jugadores",
+                "myth": "Mito habitual: «Las figuras de Copa América y Liga MX dieron el salto directo a la Premier League sin clubes puente y no figuran en los tableros europeos».",
+                "verdict": (
+                    "Hecho verificado: Varios de los mayores traspasos sudamericanos y "
+                    "mexicanos de Transfermarkt combinan etapas puente decisivas en Destino de "
+                    "Fichaje y Top Fichajes. Enzo Fernández salió de River Plate —campeón de "
+                    "Copa Libertadores— rumbo al Benfica por €44.25M en 2022 antes de su "
+                    "traspaso récord de €121.0M al Chelsea en 2023. Moisés Caicedo partió desde "
+                    "Independiente del Valle al Brighton (€28.2M, 2021) antes de pasar al "
+                    "Chelsea (€116.0M, 2023), mientras sus compatriotas Piero Hincapié (€52.0M "
+                    "al Arsenal en 2026) y Willian Pacho (€40.0M al PSG en 2024) consolidaron "
+                    "el podio ecuatoriano. En la Liga MX, canteranos como Edson Álvarez (€38.0M, "
+                    "Ajax → West Ham), Raúl Jiménez (€38.0M, Benfica → Wolves, 119 partidos y "
+                    "42 goles con México) y Santiago Gimenez (€32.0M, Feyenoord → Milan en "
+                    "2025) confirman el patrón de escalón europeo tras destacar en América."
+                ),
+                "tip": "En Destino de Fichaje y Top Fichajes por selección, recuerda los puentes clásicos: Benfica, Porto, Ajax, PSV y Feyenoord conectan Copa Libertadores y Liga MX con las cinco grandes ligas.",
+            },
         ]
         modes_h2 = f"PON A PRUEBA ESTOS DATOS EN LOS {mode_count} MODOS DIARIOS"
         faqs = [
@@ -4143,6 +4229,30 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "PSV Eindhoven → Napoli (2019)",
                 "€50.0M",
                 "Verified Mexico permanent record ahead of Edson Álvarez (€38.0M) and Raúl Jiménez (€38.0M).",
+            ),
+            (
+                "Kepa Arrizabalaga",
+                "Athletic Club → Chelsea (2018)",
+                "€80.0M",
+                "All-time verified goalkeeper transfer fee record on Transfermarkt.",
+            ),
+            (
+                "Alisson",
+                "Roma → Liverpool (2018)",
+                "€72.5M",
+                "Brazil's most expensive goalkeeper and Copa América winner, #2 all-time behind Kepa.",
+            ),
+            (
+                "Julián Alvarez",
+                "Manchester City → Atlético Madrid (2024)",
+                "€75.0M",
+                "Copa Libertadores & Copa América winner; tied with Ángel Di María in Argentina's top 5.",
+            ),
+            (
+                "Luis Díaz",
+                "Liverpool → Bayern Munich (2025)",
+                "€70.0M",
+                "Colombia's #3 verified permanent fee behind Jhon Durán (€77.0M) and James Rodríguez (€75.0M).",
             ),
         ]
         case_files = [
@@ -4271,6 +4381,47 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "that mode, VAR overturns the call immediately and protects your daily streak."
                 ),
                 "tip": "Before clicking Check VAR, double-check whether the mode excludes loans (Top Transfers) or counts official matches together (Played With).",
+            },
+            {
+                "num": "07",
+                "badge": "GOALKEEPER TRANSFER BENCHMARKS",
+                "accent": "#06b6d4",
+                "title": "Goalkeeper Transfer Record Myths Across Clubs and Nationalities",
+                "myth": "Common misconception: 'Alisson or Gianluigi Buffon holds the all-time goalkeeper transfer record on Transfermarkt.'",
+                "verdict": (
+                    "Verified fact: While Alisson (Roma → Liverpool, €72.5M in 2018) briefly "
+                    "reset the market and Gianluigi Buffon (Parma → Juventus, €52.88M in 2001) "
+                    "held the goalkeeper benchmark for 17 years, Kepa Arrizabalaga (Athletic "
+                    "Club → Chelsea, €80.0M in 2018) remains the highest verified goalkeeper "
+                    "fee in Playmaker's Transfermarkt ledger. Goalkeepers also appear on "
+                    "nationality Top Transfers boards: two-time Copa América winner Claudio "
+                    "Bravo (Barcelona → Manchester City, €18.0M in 2016) ranks fourth on "
+                    "Chile's verified leaderboard behind Alexis Sánchez (€42.5M), Arturo Vidal "
+                    "(€39.25M), and Marcelo Salas (€25.0M)."
+                ),
+                "tip": "When a Premier League club or Chile nationality board flashes a 2016 or 2018 year hint, check record goalkeepers—they are the easiest slots to overlook.",
+            },
+            {
+                "num": "08",
+                "badge": "COPA LIBERTADORES, COPA AMÉRICA & LIGA MX",
+                "accent": "#f43f5e",
+                "title": "Copa Libertadores and Liga MX Stepping-Stone Moves That Trip Up Players",
+                "myth": "Common misconception: 'Copa América and Liga MX stars moved straight into Europe's top clubs without stepping-stone transfers.'",
+                "verdict": (
+                    "Verified fact: Several of Transfermarkt's biggest Americas transfers "
+                    "feature crucial stepping-stone stops that decide Transfer Destination and "
+                    "nationality Top Transfers boards. Enzo Fernández moved from Copa "
+                    "Libertadores powerhouse River Plate to Benfica (€44.25M, 2022) before his "
+                    "€121.0M Chelsea record in 2023. Moisés Caicedo stepped from Independiente "
+                    "del Valle to Brighton (€28.2M, 2021) before Chelsea (€116.0M, 2023), while "
+                    "Ecuadorian defenders Piero Hincapié (€52.0M to Arsenal, 2026) and Willian "
+                    "Pacho (€40.0M to PSG, 2024) climbed into Ecuador's top three. Among Liga "
+                    "MX exports, Edson Álvarez (€38.0M, Ajax → West Ham), Raúl Jiménez (€38.0M, "
+                    "Benfica → Wolves; 119 caps and 42 goals for Mexico), and Santiago Gimenez "
+                    "(€32.0M, Feyenoord → Milan in 2025) highlight how Eredivisie and Primeira "
+                    "Liga bridges link Americas academies to Europe's top five leagues."
+                ),
+                "tip": "In Transfer Destination and nationality Top Transfers, think of Benfica, Porto, Ajax, PSV, and Feyenoord as the prime bridges from Copa Libertadores and Liga MX.",
             },
         ]
         modes_h2 = f"PUT THESE FACTS TO THE TEST ACROSS ALL {mode_count} DAILY MODES"
@@ -4496,6 +4647,270 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
 """
 
 
+def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alternatives=False):
+    """Shared deterministic renderer for per-mode strategy guides and the alternatives guide."""
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    mode_count = len(games)
+    asset_prefix = "../../../" if is_es else "../../"
+    route_key = spec["route_key"]
+    en_path = GUIDE_ROUTES[route_key]["en_path"]
+    es_path = GUIDE_ROUTES[route_key]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    guides_anchor = (
+        GUIDE_ROUTES["guides_index"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["guides_index"]["en_path"]
+    )
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    accent = spec["accent"]
+    cta_href = spec["cta_href"] if is_alternatives else f"{game_prefix}{spec['game_id']}.html"
+    h1_html = (
+        f'{esc(spec["h1_prefix"])} <span class="text-primary-container neon-text-glow">'
+        f"{esc(spec['h1_accent'])}</span>"
+    )
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            {
+                "@type": "Article",
+                "headline": spec["title"].replace(" | Playmaker", ""),
+                "description": spec["description"],
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": resolved_date_modified,
+                "image": SOCIAL_IMAGE_URL,
+                "isPartOf": {"@id": WEBSITE_ID},
+                "author": {"@id": ORG_ID},
+                "publisher": {"@id": ORG_ID},
+            },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
+                    (spec["crumb_label"], canonical_url),
+                ]
+            ),
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in spec["faqs"]
+                ],
+            },
+        ],
+    }
+
+    th_cells = "\n".join(
+        f'                            <th scope="col" class="py-3 {"pr-4" if i == 0 else ("pl-4" if i == len(spec["table_headers"]) - 1 else "px-4")}">{esc(h)}</th>'
+        for i, h in enumerate(spec["table_headers"])
+    )
+    rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(r[0])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(r[1])}</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:{accent}">{esc(r[2])}</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">{esc(r[3])}</td>
+                        </tr>"""
+        for r in spec["table_rows"]
+    )
+    table_html = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+{th_cells}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{rows_html}
+                    </tbody>
+                </table>"""
+
+    tip_lbl = "CONSEJO CLAVE:" if is_es else "PRO TIP:"
+    section_cards = []
+    for sec in spec["sections"]:
+        paras_html = "\n".join(
+            f'                <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>'
+            for p in sec["paragraphs"]
+        )
+        section_cards.append(
+            f"""            <article id="section-{sec["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:{accent}">#{sec["num"]} · {esc(sec["badge"])}</span>
+                    <span class="material-symbols-outlined text-[20px]" style="color:{accent}" aria-hidden="true">{spec["icon"]}</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(sec["title"])}</h2>
+{paras_html}
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:{accent}">{tip_lbl}</strong> {esc(sec["tip"])}
+                </p>
+            </article>"""
+        )
+    sections_html = "\n".join(section_cards)
+
+    mode_pills_html = "\n".join(
+        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get("accentHex", "#39ff14")}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get("accentHex", "#39ff14")}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in spec["faqs"]
+    )
+
+    if is_es:
+        modes_h2 = f"JUEGA LOS {mode_count} MODOS DIARIOS GRATIS"
+        explore_h2 = "EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER"
+        companion_links = [
+            (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
+            (
+                GUIDE_ROUTES["how_to_play"]["es_path"],
+                f"Cómo Jugar los {mode_count} Modos",
+                "#f59e0b",
+            ),
+            (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
+            (GUIDE_ROUTES["daily_alternatives"]["es_path"], "Alternativas de Trivia", "#a855f7"),
+            ("/es/respuestas/", "Respuestas de Ayer", "#39ff14"),
+        ]
+    else:
+        modes_h2 = f"PLAY ALL {mode_count} FREE DAILY MODES"
+        explore_h2 = "EXPLORE MORE PLAYMAKER GUIDES & HUBS"
+        companion_links = [
+            (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
+            (
+                GUIDE_ROUTES["how_to_play"]["en_path"],
+                f"How to Play All {mode_count} Modes",
+                "#f59e0b",
+            ),
+            (GUIDE_ROUTES["transfer_fact_check"]["en_path"], "Transfer Fact-Check", "#10b981"),
+            (GUIDE_ROUTES["daily_alternatives"]["en_path"], "Trivia Alternatives", "#a855f7"),
+            ("/answers/", "Yesterday's Answers", "#39ff14"),
+        ]
+    companion_links = [c for c in companion_links if c[0] != canonical_path]
+    companion_html = "".join(
+        f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase" style="color:{col}">{esc(lbl)}</span>'
+        f'<span class="material-symbols-outlined text-[18px]" style="color:{col}" aria-hidden="true">arrow_forward</span></a>'
+        for href, lbl, col in companion_links
+    )
+
+    head_html = render_head(
+        lang,
+        spec["title"],
+        spec["description"],
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="article",
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-5">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(spec["crumb_label"])}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(spec["subtitle"])}</p>
+            <div class="pt-1">
+                <a href="{cta_href}" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10" style="background:{accent}1a;border-color:{accent}66;color:{accent}">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{spec["icon"]}</span>
+                    <span>{esc(spec["cta_label"])}</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{esc(spec["summary_label"])}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{esc(spec["summary_body"])}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="{esc_attr(spec["table_id"])}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(spec["table_h2"])}</h2>
+                <span class="font-mono text-xs uppercase tracking-wider" style="color:{accent}">{esc(spec["table_pill"])}</span>
+            </div>
+{render_scrollable_table_wrapper(table_html, spec["table_id"])}
+        </section>
+
+        <section class="space-y-6">
+{sections_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{mode_pills_html}
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {companion_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_mode_strategy_guide(route_key, games, lang, date_modified=None):
+    from scripts.mode_guides_data import MODE_STRATEGY_SPECS
+
+    spec = MODE_STRATEGY_SPECS[route_key][lang]
+    return _render_structured_guide_page(
+        spec, games, lang=lang, date_modified=date_modified, is_alternatives=False
+    )
+
+
+def render_alternatives_guide(games, lang, date_modified=None):
+    from scripts.mode_guides_data import ALTERNATIVES_GUIDE_SPEC
+
+    spec = ALTERNATIVES_GUIDE_SPEC[lang]
+    return _render_structured_guide_page(
+        spec, games, lang=lang, date_modified=date_modified, is_alternatives=True
+    )
+
+
 def render_guides_index(games, lang, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
@@ -4521,6 +4936,31 @@ def render_guides_index(games, lang, date_modified=None):
         GUIDE_ROUTES["transfer_fact_check"]["es_path"]
         if is_es
         else GUIDE_ROUTES["transfer_fact_check"]["en_path"]
+    )
+    more_or_less_path = (
+        GUIDE_ROUTES["more_or_less_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["more_or_less_strategy"]["en_path"]
+    )
+    transfer_dest_path = (
+        GUIDE_ROUTES["transfer_destination_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["transfer_destination_strategy"]["en_path"]
+    )
+    linem_up_path = (
+        GUIDE_ROUTES["linem_up_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["linem_up_strategy"]["en_path"]
+    )
+    top_transfers_path = (
+        GUIDE_ROUTES["top_transfers_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["top_transfers_strategy"]["en_path"]
+    )
+    alternatives_path = (
+        GUIDE_ROUTES["daily_alternatives"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["daily_alternatives"]["en_path"]
     )
 
     if is_es:
@@ -4570,12 +5010,77 @@ def render_guides_index(games, lang, date_modified=None):
                 "badge": "TRANSFERMARKT · FACT-CHECK",
                 "title": "Verificación de Datos de Fichajes",
                 "desc": (
-                    "Aclara importes en euros (€), exclusión de cesiones, reglas de doble "
-                    "nacionalidad en Pasaporte FC, trayectorias inversas y casos VAR."
+                    "Aclara importes en euros (€), exclusión de cesiones, récords de arqueros, "
+                    "Copa Libertadores, Liga MX, Pasaporte FC y apelaciones VAR."
                 ),
                 "cta": "Ver Datos",
                 "accent": "#10b981",
                 "icon": "shield",
+            },
+            {
+                "href": more_or_less_path,
+                "url": f"{SITE_URL}{more_or_less_path}",
+                "badge": "ESTRATEGIA · MÁS O MENOS",
+                "title": "Estrategia de Más o Menos",
+                "desc": (
+                    "Domina las 8 métricas verificadas de Transfermarkt, la cadena deslizante "
+                    "de 10 rondas y las comparaciones cruzadas con 5 vidas."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#f43f5e",
+                "icon": "leaderboard",
+            },
+            {
+                "href": transfer_dest_path,
+                "url": f"{SITE_URL}{transfer_dest_path}",
+                "badge": "ESTRATEGIA · DESTINO DE FICHAJE",
+                "title": "Estrategia de Destino de Fichaje",
+                "desc": (
+                    "Aprende a trazar carreras en orden cronológico inverso leyendo años, "
+                    "importes en euros (€) y clubes puente verificados."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#39ff14",
+                "icon": "alt_route",
+            },
+            {
+                "href": linem_up_path,
+                "url": f"{SITE_URL}{linem_up_path}",
+                "badge": "ESTRATEGIA · ONCE INICIAL",
+                "title": "Estrategia de Once Inicial",
+                "desc": (
+                    "Resuelve los 6 titulares faltantes en 360 partidos históricos combinando "
+                    "formación táctica, dorsales, banderas y actas UEFA y FIFA."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#a3e635",
+                "icon": "scoreboard",
+            },
+            {
+                "href": top_transfers_path,
+                "url": f"{SITE_URL}{top_transfers_path}",
+                "badge": "ESTRATEGIA · TOP FICHAJES",
+                "title": "Estrategia de Top Fichajes",
+                "desc": (
+                    "Completa los Top 10 de clubes y 50 nacionalidades FIFA dominando euros (€), "
+                    "exclusión de cesiones, pistas de año y Revisar VAR."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#00f0ff",
+                "icon": "payments",
+            },
+            {
+                "href": alternatives_path,
+                "url": f"{SITE_URL}{alternatives_path}",
+                "badge": "COMPARATIVA · 12 MODOS GRATIS",
+                "title": "Alternativas de Trivia de Fútbol",
+                "desc": (
+                    "Guía honesta sobre los 12 modos gratuitos de Playmaker sin registro, con "
+                    "archivo de 7 días, datos de Transfermarkt y soporte bilingüe."
+                ),
+                "cta": "Ver Comparativa",
+                "accent": "#a855f7",
+                "icon": "emoji_events",
             },
         ]
         modes_heading = f"LOS {mode_count} MODOS DIARIOS ACTIVOS"
@@ -4629,12 +5134,77 @@ def render_guides_index(games, lang, date_modified=None):
                 "badge": "TRANSFERMARKT · FACT-CHECK",
                 "title": "Transfer Trivia Fact-Check Guide",
                 "desc": (
-                    "Verify Euro (€) transfer fees, loan exclusions, dual-nationality Passport "
-                    "FC rules, reverse-chronological moves, and VAR appeal edge cases."
+                    "Verify Euro (€) transfer fees, loan exclusions, goalkeeper records, "
+                    "Copa Libertadores & Liga MX bridges, Passport FC rules, and VAR appeals."
                 ),
                 "cta": "Read Fact-Check",
                 "accent": "#10b981",
                 "icon": "shield",
+            },
+            {
+                "href": more_or_less_path,
+                "url": f"{SITE_URL}{more_or_less_path}",
+                "badge": "STRATEGY · MORE OR LESS",
+                "title": "More or Less Strategy Guide",
+                "desc": (
+                    "Master all 8 Transfermarkt integer count metrics, the 10-round sliding "
+                    "chain, and cross-category matchups with 5 lives."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#f43f5e",
+                "icon": "leaderboard",
+            },
+            {
+                "href": transfer_dest_path,
+                "url": f"{SITE_URL}{transfer_dest_path}",
+                "badge": "STRATEGY · TRANSFER DESTINATION",
+                "title": "Transfer Destination Strategy Guide",
+                "desc": (
+                    "Trace star careers strictly in reverse chronological order using Euro (€) "
+                    "fee clues, signing years, and stepping-stone club patterns."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#39ff14",
+                "icon": "alt_route",
+            },
+            {
+                "href": linem_up_path,
+                "url": f"{SITE_URL}{linem_up_path}",
+                "badge": "STRATEGY · LIN'EM UP",
+                "title": "Lin'em Up Strategy Guide",
+                "desc": (
+                    "Identify all 6 missing starters across 360 historic matches using "
+                    "formation geometry, shirt numbers, and UEFA/FIFA match sheets."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#a3e635",
+                "icon": "scoreboard",
+            },
+            {
+                "href": top_transfers_path,
+                "url": f"{SITE_URL}{top_transfers_path}",
+                "badge": "STRATEGY · TOP TRANSFERS",
+                "title": "Top Transfers Strategy Guide",
+                "desc": (
+                    "Crack club and 50-nation Top 10 boards with permanent-only Euro (€) "
+                    "rules, signing-year hints, Americas records, and Check VAR appeals."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#00f0ff",
+                "icon": "payments",
+            },
+            {
+                "href": alternatives_path,
+                "url": f"{SITE_URL}{alternatives_path}",
+                "badge": "COMPARISON · 12 FREE MODES",
+                "title": "Daily Football Trivia Alternatives",
+                "desc": (
+                    "Honest switcher guide to Playmaker's 12 free instant-play modes, zero "
+                    "sign-up browser play, 7-day archive, and Transfermarkt VAR."
+                ),
+                "cta": "Read Comparison",
+                "accent": "#a855f7",
+                "icon": "emoji_events",
             },
         ]
         modes_heading = f"ALL {mode_count} ACTIVE DAILY MODES"
@@ -4879,6 +5449,44 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             root_dir,
             GUIDE_ROUTES["transfer_fact_check"]["es_path"],
             render_transfer_fact_check_guide(games, lang="es", date_modified=date_modified),
+        )
+    )
+    for strategy_key in (
+        "more_or_less_strategy",
+        "transfer_destination_strategy",
+        "linem_up_strategy",
+        "top_transfers_strategy",
+    ):
+        written.append(
+            write_page(
+                root_dir,
+                GUIDE_ROUTES[strategy_key]["en_path"],
+                render_mode_strategy_guide(
+                    strategy_key, games, lang="en", date_modified=date_modified
+                ),
+            )
+        )
+        written.append(
+            write_page(
+                root_dir,
+                GUIDE_ROUTES[strategy_key]["es_path"],
+                render_mode_strategy_guide(
+                    strategy_key, games, lang="es", date_modified=date_modified
+                ),
+            )
+        )
+    written.append(
+        write_page(
+            root_dir,
+            GUIDE_ROUTES["daily_alternatives"]["en_path"],
+            render_alternatives_guide(games, lang="en", date_modified=date_modified),
+        )
+    )
+    written.append(
+        write_page(
+            root_dir,
+            GUIDE_ROUTES["daily_alternatives"]["es_path"],
+            render_alternatives_guide(games, lang="es", date_modified=date_modified),
         )
     )
 

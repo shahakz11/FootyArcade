@@ -1,11 +1,12 @@
 User-agent: *
 Allow: /
 
-# Allow PWA manifest, game list JSON, and llms.txt for search engines and AI crawlers
+# Allow PWA manifest, game list JSON, and llms.txt / llms-full.txt for search engines and AI crawlers
 Allow: /manifest.json
 Allow: /games.json
 Allow: /games.json?*
 Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /games/*.html$
 Allow: /es/games/*.html$
 
@@ -50,6 +51,7 @@ User-agent: Applebot-Extended
 User-agent: Google-Extended
 Allow: /
 Allow: /llms.txt
+Allow: /llms-full.txt
 Allow: /trivia/
 Allow: /es/trivia/
 Allow: /answers/

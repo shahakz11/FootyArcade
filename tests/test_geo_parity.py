@@ -158,6 +158,58 @@ class TestGeoParity(unittest.TestCase):
                 format_lives_label(g, lang="es"), es_row[0], f"llms.txt ES lives mismatch for {gid}"
             )
 
+    def test_llms_full_txt_completeness_and_parity(self):
+        llms_full_path = os.path.join(ROOT_DIR, "llms-full.txt")
+        self.assertTrue(os.path.exists(llms_full_path), "llms-full.txt must exist")
+        with open(llms_full_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn(f"{SITE_URL}/llms-full.txt", content)
+        self.assertIn("Transfermarkt", content)
+        self.assertIn("June 2026", content)
+        self.assertIn("00:00 UTC", content)
+        for forbidden in FORBIDDEN_GLOBAL_PHRASES:
+            self.assertNotIn(
+                forbidden,
+                content.lower(),
+                f"llms-full.txt contains forbidden phrase: {forbidden}",
+            )
+
+        for g in self.live_games:
+            gid = g["id"]
+            self.assertIn(f"{SITE_URL}/games/{gid}.html", content)
+            self.assertIn(f"{SITE_URL}/es/games/{gid}.html", content)
+            self.assertIn(format_lives_label(g, lang="en"), content)
+            self.assertIn(format_lives_label(g, lang="es"), content)
+
+        for expected_route in (
+            "/guides/football-wordle-games/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/guides/how-to-play/",
+            "/es/guias/como-jugar/",
+            "/guides/transfer-trivia-fact-check/",
+            "/es/guias/verificacion-datos-fichajes/",
+            "/guides/more-or-less-strategy/",
+            "/es/guias/estrategia-mas-o-menos/",
+            "/guides/transfer-destination-strategy/",
+            "/es/guias/estrategia-destino-de-fichaje/",
+            "/guides/linem-up-strategy/",
+            "/es/guias/estrategia-once-inicial/",
+            "/guides/top-transfers-strategy/",
+            "/es/guias/estrategia-top-fichajes/",
+            "/guides/daily-football-trivia-alternatives/",
+            "/es/guias/alternativas-trivia-futbol-diaria/",
+            "/leagues/premier-league/",
+            "/es/ligas/premier-league/",
+            "/leagues/world-cup/",
+            "/es/ligas/mundial/",
+        ):
+            self.assertIn(
+                f"{SITE_URL}{expected_route}",
+                content,
+                f"llms-full.txt missing route {expected_route}",
+            )
+
     def test_homepages_jsonld_itemlist_and_faq_parity(self):
         pages = [
             (os.path.join(ROOT_DIR, "index.html"), "en"),
@@ -1127,8 +1179,8 @@ class TestGeoParity(unittest.TestCase):
         self.assertNotIn("nuestros 11 modos de juego", es_terms)
         self.assertIn("Más o Menos", es_terms)
 
-    def test_all_62_canonical_pages_unified_jsonld_graph_dates_breadcrumbs_and_footer_parity(self):
-        """Verify all 62 sitemap pages have canonical #organization/#website nodes, 0 unresolved @ids, synchronized dates, 3-level guide breadcrumbs, and fact-check footer parity."""
+    def test_all_72_canonical_pages_unified_jsonld_graph_dates_breadcrumbs_and_footer_parity(self):
+        """Verify all 72 sitemap pages have canonical #organization/#website nodes, 0 unresolved @ids, synchronized dates, 3-level guide breadcrumbs, and fact-check footer parity."""
         import xml.etree.ElementTree as ET
 
         org_id = f"{SITE_URL}/#organization"
@@ -1155,7 +1207,7 @@ class TestGeoParity(unittest.TestCase):
             for u in tree.getroot().findall("sm:url", ns)
         ]
         self.assertEqual(
-            len(url_entries), 62, f"Expected 62 canonical sitemap URLs, found {len(url_entries)}"
+            len(url_entries), 72, f"Expected 72 canonical sitemap URLs, found {len(url_entries)}"
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1179,6 +1231,16 @@ class TestGeoParity(unittest.TestCase):
             "es/guias/como-jugar/index.html": f"{SITE_URL}/es/guias/",
             "guides/transfer-trivia-fact-check/index.html": f"{SITE_URL}/guides/",
             "es/guias/verificacion-datos-fichajes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/more-or-less-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-mas-o-menos/index.html": f"{SITE_URL}/es/guias/",
+            "guides/transfer-destination-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-destino-de-fichaje/index.html": f"{SITE_URL}/es/guias/",
+            "guides/linem-up-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-once-inicial/index.html": f"{SITE_URL}/es/guias/",
+            "guides/top-transfers-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-top-fichajes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/daily-football-trivia-alternatives/index.html": f"{SITE_URL}/guides/",
+            "es/guias/alternativas-trivia-futbol-diaria/index.html": f"{SITE_URL}/es/guias/",
         }
 
         collection_page_count = 0
