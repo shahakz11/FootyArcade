@@ -654,15 +654,26 @@ FootyUI.bootGamePermalink(
           theme: `Excluded: ${activeGameData.excluded_player}`,
           context: `Anyone But puzzle with 3 distinct criteria tables: [${criteriaContext}]. Excluded star: ${activeGameData.excluded_player}. Guess: ${canonicalName}. YOU MUST VERIFY which specific table (1, 2, or 3) this player qualifies for. In your JSON response, return "table_number": (1, 2, or 3) and "table_numbers": [1, 2, or 3], and in "reason" explicitly state "Qualifies for Table X: ...".`,
           canVar: true,
-          onVarAccepted: (res) => {
-            handleVarApproved(canonicalName, res);
-          },
+          onVarAccepted: (res) => handleVarApproved(canonicalName, res),
         });
       }
     }
 
     function getMatchingTableIndices(matched, res) {
-      if (!activeGameData || !Array.isArray(activeGameData.tables)) return [0];
+      if (
+        !activeGameData ||
+        !Array.isArray(activeGameData.tables) ||
+        !res ||
+        typeof res !== 'object'
+      )
+        return [];
+      if (
+        activeGameData.excluded_player &&
+        normalizePlayerName(matched).toLowerCase() ===
+          normalizePlayerName(activeGameData.excluded_player).toLowerCase()
+      ) {
+        return [];
+      }
       const tables = activeGameData.tables;
       const matchedIndices = [];
 
@@ -817,25 +828,20 @@ FootyUI.bootGamePermalink(
         return validScores.filter((ts) => ts.score >= topScore - 1).map((ts) => ts.idx);
       }
 
-      // 5. Fallback: first table with unsolved slot
-      for (let idx = 0; idx < tables.length; idx++) {
-        const tbl = tables[idx];
-        const solvedSet = solvedAnswers[idx] || new Set();
-        if (solvedSet.size < tbl.answers.length) {
-          return [idx];
-        }
-      }
-
-      return [0];
+      // 5. Fail closed if no valid table matched
+      return [];
     }
 
     function handleVarApproved(matched, res) {
+      const assignedTableIndices = getMatchingTableIndices(matched, res);
+      if (!Array.isArray(assignedTableIndices) || assignedTableIndices.length === 0) {
+        return false;
+      }
+
       livesCtrl.add(1, 'var');
       if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
         wrongGuessesCtrl.delete(matched);
       }
-
-      const assignedTableIndices = getMatchingTableIndices(matched, res);
 
       assignedTableIndices.forEach((tIdx) => {
         const targetTable = activeGameData.tables[tIdx];
@@ -880,6 +886,7 @@ FootyUI.bootGamePermalink(
       updateScoreBar();
       saveCurrentProgress();
       checkWinCondition();
+      return true;
     }
 
     function checkWinCondition() {

@@ -29,9 +29,16 @@ from scripts.alias_utils import (
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
     filter_hidden_players,
+    is_youth_or_reserve_club_name,
     normalize_search_text,
 )
-from scripts.alias_portal import app, CSRF_TOKEN
+from scripts.alias_portal import (
+    app,
+    CSRF_TOKEN,
+    YouthClubAliasError,
+    _sanitize_groups,
+    reset_sync_status,
+)
 
 
 class TestAliasPortal(unittest.TestCase):
@@ -667,7 +674,12 @@ class TestAliasPortal(unittest.TestCase):
                 headers={"Origin": "http://localhost:5050", "X-CSRF-Token": CSRF_TOKEN},
             )
             self.assertEqual(res_sync.status_code, 200)
-            mock_run.assert_called_once()
+            self.assertEqual(mock_run.call_count, 2)
+            self.assertEqual(mock_run.call_args_list[0].args[0][1:], ["fetch_daily.py"])
+            self.assertEqual(
+                mock_run.call_args_list[1].args[0][1:],
+                ["scripts/verify_daily_puzzles.py", "--no-ai"],
+            )
 
     def test_compile_game_escapes_inline_script_json(self):
         import fetch_daily
@@ -761,6 +773,265 @@ class TestAliasPortal(unittest.TestCase):
             self.assertEqual(
                 json.loads(clubs_match.group(1)), ["Real </script><img src=x>", "A & B"]
             )
+
+    def test_is_youth_or_reserve_club_name_flags_audited_35_and_allows_senior_clubs(self):
+        audited_35_youth_and_reserve = [
+            "Monaco C",
+            "Ipswich Town Yo",
+            "Miami 2",
+            "PSV Amateurs",
+            "Ajax Am. 2",
+            "Ajax Amateurs",
+            "Liverpool U23",
+            "Valencia You",
+            "Betis C",
+            "Betis Deportivo",
+            "Aston Villa U21",
+            "Leicester U23",
+            "Juve Next Gen",
+            "Villarreal CF B",
+            "Bilbao Athletic",
+            "Real Sociedad C",
+            "Real Sociedad Y",
+            "Sevilla Atl",
+            "Sevilla C",
+            "Sevilla D",
+            "Benfica B",
+            "Benfica S15",
+            "Benfica S17",
+            "Paris SG U19",
+            "Paris SG B",
+            "Olymp. Lyon B",
+            "Man City U21",
+            "Man City U23",
+            "Chelsea U23",
+            "Real Madrid C",
+            "Barcelona Atl",
+            "Barcelona Atlco",
+            "Barcelona C",
+            "Barça Atlètic",
+            "Barça Amat",
+        ]
+        self.assertEqual(len(audited_35_youth_and_reserve), 35)
+        for name in audited_35_youth_and_reserve:
+            self.assertTrue(
+                is_youth_or_reserve_club_name(name),
+                f"Expected youth/reserve alias to be flagged: {name!r}",
+            )
+
+        # Also verify Juvenil squads are flagged
+        self.assertTrue(is_youth_or_reserve_club_name("Real Madrid Juvenil A"))
+        self.assertTrue(is_youth_or_reserve_club_name("Barcelona Juvenil"))
+
+        # Legitimate senior clubs must never match
+        senior_clubs = [
+            "Athletic Club",
+            "Athletic Bilbao",
+            "Athletic",
+            "Atletico Madrid",
+            "Atlético Madrid",
+            "Atlético de Madrid",
+            "Atlético",
+            "Atléti",
+            "Real Betis",
+            "Real Betis Balompié",
+            "Real Betis Balompié S.A.D",
+            "Barcelona",
+            "FC Barcelona",
+            "Barça",
+            "Real Madrid",
+            "Sevilla",
+            "Sevilla FC",
+            "Sevilla S.A.D",
+            "Valencia",
+            "Valencia S. A. D",
+            "Real Celta de Vigo S. A. D",
+            "D. Zagreb",
+            "Dinamo Zagreb",
+            "Benfica",
+            "SL Benfica",
+            "Willem II",
+            "Shakhtar D.",
+            "Atlético Mineiro",
+            "Club Atlético River Plate",
+        ]
+        for club in senior_clubs:
+            self.assertFalse(
+                is_youth_or_reserve_club_name(club),
+                f"Senior club must NOT be flagged as youth/reserve: {club!r}",
+            )
+
+    def test_aliases_config_and_all_clubs_contain_zero_youth_aliases(self):
+        cfg = load_aliases_config(ROOT_DIR)
+        offending_cfg = []
+        for g in cfg.get("clubs", {}).get("groups", []):
+            display = g.get("display_name", "")
+            if is_youth_or_reserve_club_name(display):
+                offending_cfg.append((display, display))
+            for a in g.get("aliases", []):
+                if is_youth_or_reserve_club_name(a):
+                    offending_cfg.append((display, a))
+        self.assertEqual(
+            offending_cfg,
+            [],
+            f"Found youth/reserve aliases in data/aliases_config.json: {offending_cfg}",
+        )
+
+        all_clubs_path = os.path.join(ROOT_DIR, "all_clubs.json")
+        with open(all_clubs_path, "r", encoding="utf-8") as f:
+            all_clubs = json.load(f)
+        offending_catalog = []
+        for entry in all_clubs:
+            if not isinstance(entry, dict):
+                continue
+            cname = entry.get("name", "")
+            if not is_youth_or_reserve_club_name(cname):
+                for a in entry.get("aliases", []):
+                    if is_youth_or_reserve_club_name(a):
+                        offending_catalog.append((cname, a))
+        self.assertEqual(
+            offending_catalog,
+            [],
+            f"Found youth/reserve aliases in all_clubs.json senior clubs: {offending_catalog}",
+        )
+
+    def test_api_save_config_rejects_youth_club_aliases_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        # Direct _sanitize_groups validation
+        with self.assertRaises(YouthClubAliasError) as ctx:
+            _sanitize_groups(
+                [{"display_name": "Barcelona", "aliases": ["FC Barcelona", "Barça Atlètic"]}],
+                validate_youth_clubs=True,
+            )
+        self.assertEqual(ctx.exception.rejected_aliases, ["Barça Atlètic"])
+
+        # POST /api/config rejection
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["clubs"]["groups"].append(
+            {
+                "display_name": "Test Senior FC",
+                "aliases": ["Test Senior", "Barça Atlètic", "Benfica S17"],
+                "hidden": False,
+            }
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertIn("Barça Atlètic", body["rejected_aliases"])
+        self.assertIn("Benfica S17", body["rejected_aliases"])
+        self.assertIn("Barça Atlètic", body["message"])
+        self.assertIn("Benfica S17", body["message"])
+
+        # Ensure data/aliases_config.json on disk is unchanged
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+    def test_verify_daily_puzzles_audit_master_entities_youth_aliases(self):
+        import scripts.verify_daily_puzzles as vdp
+
+        verifier = vdp.PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.audit_master_entities()
+        youth_errors = [
+            iss
+            for iss in verifier.issues
+            if iss.get("severity") == "ERROR"
+            and "youth/reserve/amateur alias" in iss.get("message", "")
+        ]
+        self.assertEqual(
+            youth_errors,
+            [],
+            f"Cleaned data/aliases_config.json should have 0 youth alias errors: {youth_errors}",
+        )
+
+        # Inject a youth alias via mocked load_aliases_config and confirm ERROR is logged
+        poisoned_cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "Barcelona",
+                        "aliases": ["FC Barcelona", "Barça Atlètic"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        verifier2 = vdp.PuzzleVerifier(fix_mode=False, dry_run=True)
+        with patch.object(vdp, "load_aliases_config", return_value=poisoned_cfg):
+            verifier2.audit_master_entities()
+        injected_errors = [
+            iss
+            for iss in verifier2.issues
+            if iss.get("severity") == "ERROR"
+            and "Barcelona" in iss.get("message", "")
+            and "Barça Atlètic" in iss.get("message", "")
+        ]
+        self.assertEqual(len(injected_errors), 1)
+
+    def test_sync_games_and_sync_status_chain_fetch_and_verify(self):
+        import scripts.alias_portal as ap
+
+        reset_sync_status()
+        status_res = self.client.get("/api/sync-status")
+        self.assertEqual(status_res.status_code, 200)
+        init_status = json.loads(status_res.data)["sync_status"]
+        self.assertEqual(init_status["state"], "idle")
+
+        # 1. Both fetch_daily.py and verify_daily_puzzles.py --no-ai succeed
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                MagicMock(returncode=0, stdout="verify ok", stderr=""),
+            ]
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 200)
+            body = json.loads(res.data)
+            self.assertEqual(body["status"], "success")
+            self.assertEqual(body["sync_status"]["state"], "passed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "passed")
+
+        live = json.loads(self.client.get("/api/sync-status").data)["sync_status"]
+        self.assertEqual(live["state"], "passed")
+        self.assertEqual(live["fetch_daily"]["status"], "passed")
+        self.assertEqual(live["verify_daily_puzzles"]["status"], "passed")
+
+        # 2. fetch_daily.py succeeds, verify_daily_puzzles.py --no-ai fails
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.side_effect = [
+                MagicMock(returncode=0, stdout="fetch ok", stderr=""),
+                MagicMock(returncode=1, stdout="", stderr="ERROR: youth alias detected"),
+            ]
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 500)
+            body = json.loads(res.data)
+            self.assertEqual(body["status"], "error")
+            self.assertEqual(body["sync_status"]["state"], "failed")
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "failed")
+            self.assertIn("youth alias detected", body["sync_status"]["error"])
+
+        # 3. fetch_daily.py fails -> verify_daily_puzzles.py is skipped
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="fetch boom")
+            res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
+            self.assertEqual(res.status_code, 500)
+            self.assertEqual(mock_run.call_count, 1)
+            body = json.loads(res.data)
+            self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "failed")
+            self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "skipped")
+
+        # 4. trigger_game_sync() skips subprocesses in TESTING mode
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            ap.trigger_game_sync()
+            mock_run.assert_not_called()
+
+        reset_sync_status()
 
 
 if __name__ == "__main__":

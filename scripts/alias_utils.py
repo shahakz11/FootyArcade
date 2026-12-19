@@ -714,24 +714,44 @@ def get_hidden_players(config):
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
     r"(?:^|\s)(?:"
-    r"U-?\d{2}|Under-?\s*\d{2}|Sub-?\s*\d{2}|"
+    r"U-?\d{2}|Under-?\s*\d{2}|Sub-?\s*\d{2}|S(?:1[5-9]|2[0-3])|"
     r"Youth|Yth|Academy|Junioren|Juvenil|Primavera|Next\s+Gen|Futuro|"
-    r"Reserves|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|"
+    r"Reserves|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
     r"II|III|B"
     r")(?:\s|$|\.)"
-    r"|^(?:Jong|U\d{2})\s+",
+    r"|(?<!S\.\sA\.)(?<!S\.A\.)\s+(?:C|D)$"
+    r"|\s+(?:Atl[eè]tic|Atlco|Atl\.?|You|Yo|Y\.?|2)$"
+    r"|^(?:Jong|U\d{2})\s+"
+    r"|^(?:Betis\s+Deportivo|Bilbao\s+Athletic)$",
     re.I,
 )
 
+# Legitimate senior club names that must never be flagged as youth/reserve squads
+SENIOR_CLUB_ALLOWLIST = {
+    "athletic club",
+    "athletic bilbao",
+    "athletic",
+    "atletico madrid",
+    "atlético madrid",
+    "atlético de madrid",
+    "atlético",
+    "atléti",
+    "real betis",
+    "willem ii",
+    "shakhtar d",
+    "shakhtar d.",
+}
+
 
 def is_youth_or_reserve_club_name(name):
-    """Returns True if a raw club name represents a youth, reserve, U19/U21/U23, or B/II squad."""
+    """Returns True if a raw club name represents a youth, reserve, amateur, U19/U21/U23, or B/C/D/II squad."""
     if not name or not isinstance(name, str):
         return False
     s = name.strip()
     if not s:
         return False
-    # Exclude known senior club names that contain 'B' or 'II' as part of a normal name
+    if s.lower() in SENIOR_CLUB_ALLOWLIST:
+        return False
     return bool(YOUTH_OR_RESERVE_CLUB_RE.search(s))
 
 
@@ -961,6 +981,11 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         for obj in result:
             if isinstance(obj, dict):
                 obj.pop("_authoritative_senior_id", None)
+                cname = (obj.get("name") or "").strip()
+                if cname and not is_youth_or_reserve_club_name(cname) and obj.get("aliases"):
+                    obj["aliases"] = [
+                        a for a in obj["aliases"] if not is_youth_or_reserve_club_name(a)
+                    ]
 
     return result
 
