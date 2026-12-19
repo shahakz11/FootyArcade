@@ -15,16 +15,28 @@ and 5 teammate clues revealed progressively by number of competitive appearances
 Outputs: daily_played_with_games.csv
 """
 
+import argparse
 import os
 import json
 import csv
 import re
 import random
 from collections import defaultdict, Counter
-import pandas as pd
-import kagglehub
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+try:
+    import kagglehub
+except ImportError:
+    kagglehub = None
+
 from scripts.alias_utils import normalize_text
 from scripts.nationality_utils import normalize_nationality
+
+PINNED_PLAYER_SCORES_VERSION = "679"
+PINNED_PLAYER_SCORES_DATASET = f"davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
 
 # Club name cleaning patterns
 PREFIX_PATTERN = re.compile(
@@ -105,14 +117,66 @@ def normalize_string(s: str) -> str:
     )
 
 
-def load_dataset():
-    print("Loading dataset from Davidcariboo player-scores...")
-    try:
-        dc_path = kagglehub.dataset_download("davidcariboo/player-scores")
-    except Exception:
-        dc_path = os.path.expanduser(
-            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679"
+def resolve_dataset_path(dataset_path: str | None = None) -> str:
+    """Resolve explicit dataset path or download pinned davidcariboo/player-scores snapshot."""
+    if dataset_path:
+        return dataset_path
+    if kagglehub is not None:
+        try:
+            return kagglehub.dataset_download(PINNED_PLAYER_SCORES_DATASET)
+        except Exception:
+            pass
+    return os.path.expanduser(
+        f"~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
+    )
+
+
+def _load_all_players_nationality_maps(all_players_path: str | None = None):
+    """Load nationality fallback maps keyed by player_id (str) and exact Name from all_players.json."""
+    if all_players_path is None:
+        all_players_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "all_players.json"
         )
+    nat_by_id = {}
+    nat_by_name = {}
+    if os.path.exists(all_players_path):
+        try:
+            with open(all_players_path, "r", encoding="utf-8") as ap_file:
+                for ap_row in json.load(ap_file):
+                    if not isinstance(ap_row, dict):
+                        continue
+                    ap_nat = str(ap_row.get("Nationality", "") or "").strip()
+                    if not ap_nat:
+                        continue
+                    ap_pid = ap_row.get("player_id")
+                    if ap_pid is not None:
+                        nat_by_id[str(ap_pid).strip()] = ap_nat
+                    ap_name = str(ap_row.get("Name", "") or "").strip()
+                    if ap_name and ap_name not in nat_by_name:
+                        nat_by_name[ap_name] = ap_nat
+        except (OSError, json.JSONDecodeError):
+            pass
+    return nat_by_id, nat_by_name
+
+
+def resolve_player_nationality(
+    raw_country, player_id, player_name: str, nat_by_id: dict, nat_by_name: dict
+) -> str:
+    """Resolve and canonicalize a player's nationality with all_players.json fallback."""
+    raw_str = ""
+    if raw_country is not None:
+        is_na = pd.isna(raw_country) if pd is not None else False
+        if not is_na:
+            raw_str = str(raw_country).strip()
+    if not raw_str:
+        pid_key = str(player_id).strip() if player_id is not None else ""
+        raw_str = nat_by_id.get(pid_key, "") or nat_by_name.get(player_name.strip(), "")
+    return normalize_nationality(raw_str) if raw_str else ""
+
+
+def load_dataset(dc_path: str | None = None, all_players_path: str | None = None):
+    print("Loading dataset from Davidcariboo player-scores...")
+    dc_path = resolve_dataset_path(dc_path)
     print(f"Dataset path: {dc_path}")
 
     # 1. Players
@@ -127,18 +191,29 @@ def load_dataset():
     for _, r in df_clubs.iterrows():
         club_map[r["club_id"]] = clean_club_name(r.get("name", ""))
 
+    all_players_nat_by_id, all_players_nat_by_name = _load_all_players_nationality_maps(
+        all_players_path
+    )
+
     # Player profile lookup
     p_info = {}
     for _, r in df_players.iterrows():
         pid = int(r["player_id"])
+        name = (
+            str(r["name"]).strip()
+            if pd.notna(r["name"]) and str(r["name"]).strip()
+            else f"{r.get('first_name', '')} {r.get('last_name', '')}".strip()
+        )
         p_info[pid] = {
             "player_id": pid,
-            "name": r["name"]
-            if pd.notna(r["name"])
-            else f"{r.get('first_name', '')} {r.get('last_name', '')}".strip(),
-            "country": normalize_nationality(r.get("country_of_citizenship", ""))
-            if pd.notna(r.get("country_of_citizenship", ""))
-            else "",
+            "name": name,
+            "country": resolve_player_nationality(
+                r.get("country_of_citizenship", ""),
+                pid,
+                name,
+                all_players_nat_by_id,
+                all_players_nat_by_name,
+            ),
             "position": r.get("position", "") if pd.notna(r.get("position", "")) else "",
             "sub_position": r.get("sub_position", "")
             if pd.notna(r.get("sub_position", ""))
@@ -160,11 +235,11 @@ def load_dataset():
     df_app["minutes_played"] = pd.to_numeric(df_app["minutes_played"], errors="coerce").fillna(0)
     df_app = df_app[df_app["minutes_played"] > 0]
 
-    # Group games by (game_id, player_club_id) -> list of player_ids
-    game_teams = defaultdict(list)
+    # Group games by (game_id, player_club_id) -> deduplicated set of player_ids
+    game_teams = defaultdict(set)
     for gid, cid, pid in zip(df_app["game_id"], df_app["player_club_id"], df_app["player_id"]):
         if pd.notna(gid) and pd.notna(cid) and pd.notna(pid):
-            game_teams[(int(gid), int(cid))].append(int(pid))
+            game_teams[(int(gid), int(cid))].add(int(pid))
 
     print(f"Total club-match line appearances groups: {len(game_teams)}")
 
@@ -177,13 +252,12 @@ def load_dataset():
     teammate_matrix = defaultdict(Counter)
     teammate_shared_clubs = defaultdict(lambda: defaultdict(set))
 
-    for (gid, cid), pids in game_teams.items():
-        pids_set = set(pids)
+    for (gid, cid), pids_set in game_teams.items():
         targets_in_game = pids_set.intersection(target_pids)
         cname = club_map.get(cid, "")
         if targets_in_game:
             for t in targets_in_game:
-                for other in pids:
+                for other in pids_set:
                     if other != t:
                         teammate_matrix[t][other] += 1
                         if cname:
@@ -365,8 +439,70 @@ def generate_puzzles(p_info, target_pids, teammate_matrix, teammate_shared_clubs
     return puzzle_rows
 
 
+def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path: str | None = None):
+    """Backfill missing or non-canonical nationalities in daily_played_with_games.csv offline."""
+    if csv_path is None:
+        csv_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "daily_played_with_games.csv"
+        )
+    nat_by_id, nat_by_name = _load_all_players_nationality_maps(all_players_path)
+
+    with open(csv_path, "rb") as raw_f:
+        raw_bytes = raw_f.read()
+    lineterminator = "\r\n" if b"\r\n" in raw_bytes else "\n"
+
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    updated = 0
+    for row in rows:
+        for id_col, name_col, nat_col in (
+            ("mystery_id", "mystery_player", "mystery_nationality"),
+            ("teammate_id", "teammate_name", "teammate_nationality"),
+        ):
+            old_nat = (row.get(nat_col) or "").strip()
+            new_nat = resolve_player_nationality(
+                old_nat,
+                row.get(id_col),
+                row.get(name_col, ""),
+                nat_by_id,
+                nat_by_name,
+            )
+            if new_nat != old_nat:
+                row[nat_col] = new_nat
+                updated += 1
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator=lineterminator)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"Canonicalized {updated} nationality fields in {csv_path}")
+    return rows
+
+
 def main():
-    p_info, target_pids, teammate_matrix, teammate_shared_clubs = load_dataset()
+    parser = argparse.ArgumentParser(description="Played With Dataset Builder")
+    parser.add_argument(
+        "--dataset-path",
+        default=None,
+        help="Optional local path to a pinned davidcariboo/player-scores snapshot directory",
+    )
+    parser.add_argument(
+        "--canonicalize-existing",
+        action="store_true",
+        help="Backfill missing/non-canonical nationalities in daily_played_with_games.csv offline",
+    )
+    args = parser.parse_args()
+    if args.canonicalize_existing:
+        canonicalize_existing_puzzles()
+        return
+
+    p_info, target_pids, teammate_matrix, teammate_shared_clubs = load_dataset(
+        dc_path=args.dataset_path
+    )
     puzzle_rows = generate_puzzles(
         p_info, target_pids, teammate_matrix, teammate_shared_clubs, num_days=365
     )

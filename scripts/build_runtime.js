@@ -30,6 +30,7 @@ const FOOTY_UI_JS_MODULES = [
   'onboarding.js',
   'daily-progress.js',
   'stats.js',
+  'settings.js',
   'share.js',
   'var.js',
   'modal.js',
@@ -37,7 +38,13 @@ const FOOTY_UI_JS_MODULES = [
 ];
 
 const STANDALONE_TARGETS = [
-  { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true, compactI18n: true },
+  {
+    src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n.min.js',
+    js: true,
+    compactI18n: true,
+    charset: 'utf8',
+  },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
 ];
@@ -173,6 +180,7 @@ function buildStandaloneTarget(target) {
       minify: true,
       target: 'es2022',
       legalComments: 'none',
+      ...(target.charset ? { charset: target.charset } : {}),
     });
     let content = compactHtmlTemplateWhitespace(result.code);
     return [{ relOut: target.out, absOut: outfile, content }];
@@ -181,6 +189,7 @@ function buildStandaloneTarget(target) {
     entryPoints: [entry],
     minify: true,
     legalComments: 'none',
+    ...(target.charset ? { charset: target.charset } : {}),
     write: false,
     outfile,
   });
