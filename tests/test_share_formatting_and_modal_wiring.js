@@ -676,11 +676,15 @@ async function runAsyncModalTests() {
   const parsedShareUrl = new URL(waUrlMatch[0]);
   assert.deepStrictEqual(
     Array.from(parsedShareUrl.searchParams.keys()).sort(),
-    ['c', 'utm_campaign', 'utm_medium', 'utm_source'],
-    'Share URL must only contain stateless challenge payload (c) and UTM parameters (no visitorId or sessionId)'
+    ['utm_campaign', 'utm_medium', 'utm_source'],
+    'Share URL query string must only contain UTM parameters (no c, visitorId, or sessionId)'
   );
-  const decodedChallenge = FootyUI.decodeChallengePayload(parsedShareUrl.searchParams.get('c'));
-  assert.ok(decodedChallenge, 'WhatsApp share URL must contain a valid encoded challenge payload');
+  const waHashParams = new URLSearchParams(parsedShareUrl.hash.replace(/^#/, ''));
+  const decodedChallenge = FootyUI.decodeChallengePayload(waHashParams.get('c'));
+  assert.ok(
+    decodedChallenge,
+    'WhatsApp share URL must contain a valid encoded #c= challenge payload'
+  );
   assert.strictEqual(decodedChallenge.score, 6);
   assert.strictEqual(decodedChallenge.maxScore, 6);
   assert.strictEqual(decodedChallenge.lives, 4);
@@ -1011,9 +1015,15 @@ async function runAsyncModalTests() {
     assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_source'), 'web_share');
     assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_medium'), 'social_share');
     assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_campaign'), 'top_transfers');
+    assert.strictEqual(
+      parsedWebShareUrl.searchParams.get('c'),
+      null,
+      'Web Share payload url must not place c in query string'
+    );
+    const webShareHashParams = new URLSearchParams(parsedWebShareUrl.hash.replace(/^#/, ''));
     assert.ok(
-      FootyUIMob.decodeChallengePayload(parsedWebShareUrl.searchParams.get('c')),
-      'Web Share payload url must include a valid ?c= challenge payload'
+      FootyUIMob.decodeChallengePayload(webShareHashParams.get('c')),
+      'Web Share payload url must include a valid #c= challenge payload'
     );
     assert.ok(
       webShareCalls[0].title.includes('Top Transfers #97'),
@@ -1193,9 +1203,15 @@ async function runAsyncModalTests() {
     assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_source'), 'web_share');
     assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_medium'), 'social_share');
     assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_campaign'), 'linem_up');
+    assert.strictEqual(
+      parsedEsWebShareUrl.searchParams.get('c'),
+      null,
+      'Spanish linem_up Web Share payload url must not place c in query string'
+    );
+    const esWebShareHashParams = new URLSearchParams(parsedEsWebShareUrl.hash.replace(/^#/, ''));
     assert.ok(
-      FootyUIMobEs.decodeChallengePayload(parsedEsWebShareUrl.searchParams.get('c')),
-      'Spanish linem_up Web Share payload url must include a valid ?c= challenge payload'
+      FootyUIMobEs.decodeChallengePayload(esWebShareHashParams.get('c')),
+      'Spanish linem_up Web Share payload url must include a valid #c= challenge payload'
     );
     assert.ok(
       esWebShareCalls[0].title.includes('Once Inicial #42'),

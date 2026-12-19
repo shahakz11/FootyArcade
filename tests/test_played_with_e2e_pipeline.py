@@ -231,6 +231,7 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
         )
         self.assertIn("--day", res.stdout)
         self.assertIn("--date", res.stdout)
+        self.assertNotIn("--exclude-bg", res.stdout)
 
 
 if __name__ == "__main__":

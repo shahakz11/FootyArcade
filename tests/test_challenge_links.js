@@ -629,7 +629,7 @@ function createEnv({
     'challenge_completed must never log display name'
   );
 
-  // Enter player display name and click Challenge Back -> encodes player's score & name into ?c=
+  // Enter player display name and click Challenge Back -> encodes player's score & name into #c=
   const nameInput = envEs.doc.getElementById('fa-challenge-name-input');
   assert.ok(nameInput, 'Optional display-name input must render in FootyModal');
   nameInput.value = 'Diego';
@@ -649,7 +649,13 @@ function createEnv({
   const sharedParsed = new URL(urlMatch[0]);
   assert.strictEqual(sharedParsed.pathname, '/es/games/top_transfers_p97.html');
   assert.strictEqual(sharedParsed.searchParams.get('utm_source'), 'share');
-  const backDecoded = envEs.FootyUI.decodeChallengePayload(sharedParsed.searchParams.get('c'));
+  assert.strictEqual(
+    sharedParsed.searchParams.get('c'),
+    null,
+    'Challenge Back URL must not place c in query string'
+  );
+  const backHashParams = new URLSearchParams(sharedParsed.hash.replace(/^#/, ''));
+  const backDecoded = envEs.FootyUI.decodeChallengePayload(backHashParams.get('c'));
   assert.deepStrictEqual(Object.assign({}, backDecoded), {
     version: 1,
     score: 9,
@@ -702,6 +708,140 @@ function createEnv({
 
   console.log(
     '✓ 6. FootyModal H2H card, Challenge Back, localStorage name, consent gate, and <main> fallback verified'
+  );
+}
+
+// 7. Hash fragment #c= generation in buildShareUrl, #c= decoding in initChallenge, and ?c= backward compatibility (EN & ES)
+{
+  const seed = createEnv();
+  const payload = {
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    outcome: 'win',
+    name: 'Elena',
+  };
+
+  // buildShareUrl emits #c= and never ?c= (EN & ES)
+  const enShare = seed.FootyUI.buildShareUrl(
+    'https://playmaker.best/games/top_transfers.html?c=stale',
+    'whatsapp',
+    'top_transfers',
+    97,
+    payload
+  );
+  const enParsed = new URL(enShare);
+  assert.strictEqual(enParsed.pathname, '/games/top_transfers_p97.html');
+  assert.strictEqual(
+    enParsed.searchParams.get('c'),
+    null,
+    'EN share URL must omit ?c= query param'
+  );
+  assert.ok(enParsed.hash.startsWith('#c='), 'EN share URL must encode payload in #c= hash');
+  const enDecoded = seed.FootyUI.decodeChallengePayload(enParsed.hash.slice(3));
+  assert.strictEqual(enDecoded.name, 'Elena');
+  assert.strictEqual(enDecoded.score, 9);
+
+  const esShare = seed.FootyUI.buildShareUrl(
+    'https://playmaker.best/es/games/top_transfers.html#c=old',
+    'copy',
+    'top_transfers',
+    97,
+    payload
+  );
+  const esParsed = new URL(esShare);
+  assert.strictEqual(esParsed.pathname, '/es/games/top_transfers_p97.html');
+  assert.strictEqual(
+    esParsed.searchParams.get('c'),
+    null,
+    'ES share URL must omit ?c= query param'
+  );
+  assert.ok(esParsed.hash.startsWith('#c='), 'ES share URL must encode payload in #c= hash');
+
+  // Calling buildShareUrl without a challenge payload clears any stale #c= hash
+  const cleanShare = seed.FootyUI.buildShareUrl(
+    'https://playmaker.best/games/top_transfers_p97.html#c=stale',
+    'copy',
+    'top_transfers',
+    97
+  );
+  assert.strictEqual(
+    new URL(cleanShare).hash,
+    '',
+    'Stale #c= hash must be cleared when no payload'
+  );
+
+  // initChallenge decodes #c= in English
+  const envHashEn = createEnv({
+    url: enShare,
+    lang: 'en',
+    consent: 'granted',
+  });
+  const hashBannerEn = envHashEn.doc.getElementById('fa-challenge-banner');
+  assert.ok(hashBannerEn, 'EN arrival banner must render for #c= hash link');
+  assert.ok(hashBannerEn.innerHTML.includes('Elena'), 'EN #c= banner must show challenger name');
+  assert.ok(hashBannerEn.innerHTML.includes('9/10'), 'EN #c= banner must show challenger score');
+
+  // initChallenge decodes #c= in Spanish
+  const envHashEs = createEnv({
+    url: esShare,
+    lang: 'es',
+    consent: 'granted',
+  });
+  const hashBannerEs = envHashEs.doc.getElementById('fa-challenge-banner');
+  assert.ok(hashBannerEs, 'ES arrival banner must render for #c= hash link');
+  assert.ok(
+    hashBannerEs.innerHTML.includes('Elena te retó'),
+    'ES #c= banner must render Spanish challenge copy'
+  );
+
+  // Hash #c= takes precedence over legacy ?c= when both exist
+  const queryPayload = seed.FootyUI.encodeChallengePayload({
+    score: 3,
+    maxScore: 10,
+    lives: 1,
+    outcome: 'loss',
+    name: 'LegacyUser',
+  });
+  const hashPayload = seed.FootyUI.encodeChallengePayload({
+    score: 10,
+    maxScore: 10,
+    lives: 5,
+    outcome: 'win',
+    name: 'HashUser',
+  });
+  const envPrecedence = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html?c=${queryPayload}#c=${hashPayload}`,
+    lang: 'en',
+  });
+  assert.strictEqual(
+    envPrecedence.FootyUI.getActiveChallenge().name,
+    'HashUser',
+    'Hash #c= must take precedence over query ?c='
+  );
+
+  // Legacy ?c= still works in both EN and ES
+  const envLegacyEn = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html?c=${queryPayload}`,
+    lang: 'en',
+  });
+  assert.strictEqual(
+    envLegacyEn.FootyUI.getActiveChallenge().name,
+    'LegacyUser',
+    'Legacy ?c= must still decode in English'
+  );
+  const envLegacyEs = createEnv({
+    url: `https://playmaker.best/es/games/top_transfers_p97.html?c=${queryPayload}`,
+    lang: 'es',
+  });
+  assert.strictEqual(
+    envLegacyEs.FootyUI.getActiveChallenge().name,
+    'LegacyUser',
+    'Legacy ?c= must still decode in Spanish'
+  );
+
+  console.log(
+    '✓ 7. Hash #c= generation, #c= decoding (EN & ES), hash precedence, and legacy ?c= fallback verified'
   );
 }
 

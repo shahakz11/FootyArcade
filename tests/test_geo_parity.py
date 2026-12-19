@@ -24,8 +24,11 @@ import html as html_lib
 import json
 import os
 import re
+import tempfile
 import unittest
+from unittest import mock
 
+import fetch_daily
 from scripts import build_geo_surfaces
 from scripts.build_geo_surfaces import format_lives_label
 
@@ -384,16 +387,23 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} VideoGame.publisher must link to {SITE_URL}/#organization",
                 )
 
-                # Verify build_geo_surfaces.build_game_jsonld also emits VideoGame.publisher
-                helper_vg = next(
-                    n
-                    for n in build_geo_surfaces.build_game_jsonld(g, lang=lang)["@graph"]
-                    if n.get("@type") == "VideoGame"
+                # Verify full @graph equality between build_game_jsonld, build_game_jsonld_from_registry, and compiled HTML
+                compiled_dm = vg.get("dateModified")
+                geo_jsonld = build_geo_surfaces.build_game_jsonld(
+                    g, lang=lang, date_modified=compiled_dm
+                )
+                registry_jsonld = fetch_daily.build_game_jsonld_from_registry(
+                    gid, lang, date_modified=compiled_dm
                 )
                 self.assertEqual(
-                    helper_vg.get("publisher"),
-                    {"@id": f"{SITE_URL}/#organization"},
-                    f"build_game_jsonld({gid}, {lang}) must include VideoGame.publisher",
+                    geo_jsonld,
+                    registry_jsonld,
+                    f"build_game_jsonld({gid}, {lang}) drifted from build_game_jsonld_from_registry",
+                )
+                self.assertEqual(
+                    geo_jsonld,
+                    data,
+                    f"build_game_jsonld({gid}, {lang}) drifted from compiled HTML JSON-LD in {rel}",
                 )
 
                 howto = next(n for n in graph if n.get("@type") == "HowTo")
@@ -1358,6 +1368,112 @@ class TestGeoParity(unittest.TestCase):
             36,
             f"Expected 36 footer-bar pages across sitemap, found {footer_bar_count}",
         )
+
+    def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):
+        self.assertFalse(
+            hasattr(fetch_daily, "_CACHED_SEO_METADATA"),
+            "fetch_daily must not define a duplicate _CACHED_SEO_METADATA cache",
+        )
+
+        # Shared default cache between build_geo_surfaces and fetch_daily
+        with mock.patch.object(build_geo_surfaces, "_CACHED_SEO_METADATA", None):
+            geo_meta = build_geo_surfaces.load_seo_metadata()
+            daily_meta = fetch_daily.load_seo_metadata()
+            self.assertIs(
+                geo_meta,
+                daily_meta,
+                "build_geo_surfaces and fetch_daily must share one cached SEO metadata object",
+            )
+            self.assertIs(build_geo_surfaces._CACHED_SEO_METADATA, geo_meta)
+
+        # Missing default file: strict=False returns {} without populating cache,
+        # so a subsequent strict=True call still raises FileNotFoundError
+        with tempfile.TemporaryDirectory() as empty_dir:
+            with (
+                mock.patch.object(build_geo_surfaces, "_CACHED_SEO_METADATA", None),
+                mock.patch.object(build_geo_surfaces, "_ROOT_DIR", empty_dir),
+            ):
+                self.assertEqual(build_geo_surfaces.load_seo_metadata(), {})
+                self.assertIsNone(
+                    build_geo_surfaces._CACHED_SEO_METADATA,
+                    "strict=False missing-file fallback must not populate _CACHED_SEO_METADATA",
+                )
+                with self.assertRaises(FileNotFoundError):
+                    build_geo_surfaces.load_seo_metadata(strict=True)
+                with self.assertRaises(FileNotFoundError):
+                    fetch_daily.load_seo_metadata()
+
+            # Explicit root_dir / path missing behavior
+            missing_path = os.path.join(empty_dir, "missing_seo.json")
+            self.assertEqual(build_geo_surfaces.load_seo_metadata(root_dir=empty_dir), {})
+            self.assertEqual(build_geo_surfaces.load_seo_metadata(path=missing_path), {})
+            with self.assertRaises(FileNotFoundError):
+                build_geo_surfaces.load_seo_metadata(root_dir=empty_dir, strict=True)
+            with self.assertRaises(FileNotFoundError):
+                fetch_daily.load_seo_metadata(path=missing_path)
+
+    def test_build_game_jsonld_fallback_for_unregistered_game_cfg(self):
+        synthetic_cfg = {
+            "id": "synthetic_unregistered_mode",
+            "name": "Synthetic Mode",
+            "name_es": "Modo Sintético",
+            "title_es": "Modo Sintético — Trivia Diaria | Playmaker",
+            "geoSummary": "Guess synthetic football trivia puzzles daily.",
+            "geoSummary_es": "Adivina retos sintéticos de trivia de fútbol cada día.",
+            "launchDate": "2026-07-01",
+            "howToSteps": [
+                {"name": "Step 1", "text": "Read the clue."},
+                {"name": "Step 2", "text": "Type a player name."},
+                {"name": "Step 3", "text": "Submit your guess."},
+            ],
+            "howToSteps_es": [
+                {"name": "Paso 1", "text": "Lee la pista."},
+                {"name": "Paso 2", "text": "Escribe un futbolista."},
+                {"name": "Paso 3", "text": "Envía tu respuesta."},
+            ],
+            "faqs": [
+                {"question": "What is Synthetic Mode?", "answer": "A synthetic test mode."},
+            ],
+            "faqs_es": [
+                {"question": "¿Qué es Modo Sintético?", "answer": "Un modo de prueba sintético."},
+            ],
+        }
+
+        with self.assertRaises(ValueError):
+            build_geo_surfaces.build_game_jsonld_from_registry("synthetic_unregistered_mode", "en")
+
+        expected_types = {
+            "Organization",
+            "WebSite",
+            "VideoGame",
+            "BreadcrumbList",
+            "HowTo",
+            "FAQPage",
+        }
+        for lang, expected_url, expected_vg_name in [
+            (
+                "en",
+                f"{SITE_URL}/games/synthetic_unregistered_mode.html",
+                "Synthetic Mode — Daily Football Trivia Game",
+            ),
+            (
+                "es",
+                f"{SITE_URL}/es/games/synthetic_unregistered_mode.html",
+                "Modo Sintético — Trivia Diaria",
+            ),
+        ]:
+            payload = build_geo_surfaces.build_game_jsonld(
+                synthetic_cfg, lang=lang, date_modified="2026-07-15"
+            )
+            graph = payload.get("@graph", [])
+            self.assertEqual({n.get("@type") for n in graph}, expected_types)
+            vg = next(n for n in graph if n.get("@type") == "VideoGame")
+            self.assertEqual(vg["name"], expected_vg_name)
+            self.assertEqual(vg["url"], expected_url)
+            self.assertEqual(vg["inLanguage"], lang)
+            self.assertEqual(vg["datePublished"], "2026-07-01")
+            self.assertEqual(vg["dateModified"], "2026-07-15")
+            self.assertEqual(vg["publisher"], {"@id": f"{SITE_URL}/#organization"})
 
 
 if __name__ == "__main__":
