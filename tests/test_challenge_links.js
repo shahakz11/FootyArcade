@@ -20,6 +20,14 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+const FOOTY_PERMALINK_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-permalink.js'),
+  'utf8'
+);
+const FOOTY_LEAGUE_MODE_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-league-mode.js'),
+  'utf8'
+);
 
 function createMockElement(id = '', tagName = 'div') {
   const classes = new Set();
@@ -493,6 +501,32 @@ function createEnv({
     !JSON.stringify(openEvents[0]).includes('Sam'),
     'Analytics payload must never contain display name'
   );
+  assert.strictEqual(
+    openEvents[0].score,
+    undefined,
+    'challenge_link_opened must leave generic score column empty'
+  );
+  assert.strictEqual(
+    openEvents[0].maxScore,
+    undefined,
+    'challenge_link_opened must leave generic maxScore column empty'
+  );
+  assert.strictEqual(
+    openEvents[0].lives,
+    undefined,
+    'challenge_link_opened must leave generic lives column empty'
+  );
+  assert.strictEqual(
+    openEvents[0].outcome,
+    undefined,
+    'challenge_link_opened must leave generic outcome column empty'
+  );
+  assert.ok(
+    openEvents[0].extraDetails.includes('challenger_score: 7/10') &&
+      openEvents[0].extraDetails.includes('challenger_lives: 2') &&
+      openEvents[0].extraDetails.includes('challenger_outcome: partial'),
+    'challenge_link_opened must store challenger benchmark stats in extraDetails'
+  );
 
   // Reload without ?c= on same puzzle preserves active challenge from sessionStorage
   const reloadSame = createEnv({
@@ -526,7 +560,7 @@ function createEnv({
     'Challenge must not leak to a different puzzle number'
   );
 
-  // Dismissing banner hides/removes it and persists dismissal
+  // Dismissing banner hides/removes it, persists dismissal, and emits challenge_banner_dismissed once
   const dismissBtn = env.doc.getElementById('fa-challenge-dismiss-btn');
   assert.ok(dismissBtn, 'Dismiss button must exist');
   dismissBtn.onclick();
@@ -534,6 +568,21 @@ function createEnv({
     env.doc.getElementById('fa-challenge-banner'),
     null,
     'Banner must be removed on dismiss'
+  );
+  env.FootyUI.dismissChallengeBanner();
+  const dismissEvents = env.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_banner_dismissed');
+  assert.strictEqual(
+    dismissEvents.length,
+    1,
+    'dismissChallengeBanner must emit challenge_banner_dismissed once'
+  );
+  assert.strictEqual(dismissEvents[0].gameId, 'top_transfers');
+  assert.strictEqual(dismissEvents[0].puzzleNum, 97);
+  assert.ok(
+    !JSON.stringify(dismissEvents[0]).includes('Sam'),
+    'challenge_banner_dismissed must not contain display name'
   );
 
   const reloadDismissed = createEnv({
@@ -572,7 +621,21 @@ function createEnv({
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
   assert.strictEqual(openEvents.length, 0, 'Tampered ?c= must not track challenge_link_opened');
-  console.log('✓ 5. Malformed/XSS ?c= falls back silently to solo mode');
+  const invalidEvents = envBad.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_invalid');
+  assert.strictEqual(
+    invalidEvents.length,
+    1,
+    'Malformed ?c= / #c= must emit challenge_link_invalid once'
+  );
+  assert.strictEqual(invalidEvents[0].gameId, 'top_transfers');
+  assert.strictEqual(invalidEvents[0].puzzleNum, 97);
+  assert.ok(
+    !JSON.stringify(invalidEvents[0]).includes('alert(1)'),
+    'challenge_link_invalid must not leak raw payload text in extraDetails/params'
+  );
+  console.log('✓ 5. Malformed/XSS ?c= falls back to solo mode and logs challenge_link_invalid');
 }
 
 // 6. FootyModal H2H verdict card, Challenge Back, display name persistence, and consent gating (EN & ES)
@@ -985,4 +1048,253 @@ function createEnv({
   );
 }
 
-console.log('ALL CHALLENGE LINK TESTS PASSED!');
+// 9. Pre-consent queueing: undecided visitors queue challenge_link_opened & challenge_completed, flush once on granted, discard on denied
+{
+  const seed = createEnv();
+  const cParam = seed.FootyUI.encodeChallengePayload({
+    score: 7,
+    maxScore: 10,
+    lives: 2,
+    outcome: 'partial',
+    name: 'Marco',
+  });
+
+  // 8a. Undecided (consent: null) -> land on #c= -> finish game -> grant consent -> both events flush once
+  const envGrant = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html#c=${cParam}`,
+    lang: 'en',
+    consent: null,
+  });
+  assert.strictEqual(
+    envGrant.fetchCalls.length,
+    0,
+    'Zero network requests may fire while consent is undecided'
+  );
+  assert.strictEqual(
+    envGrant.localStorageStore.footy_visitor_id,
+    undefined,
+    'No visitor ID may be persisted before consent'
+  );
+
+  const modalGrant = new envGrant.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalGrant.show({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: true,
+    outcome: 'win',
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    streak: 1,
+  });
+  const getAnalyticsPosts = (calls) => calls.filter((c) => c.init && c.init.method === 'POST');
+  assert.strictEqual(
+    getAnalyticsPosts(envGrant.fetchCalls).length,
+    0,
+    'challenge_completed must remain queued in RAM until consent is granted'
+  );
+
+  envGrant.FootyUI.FootyConsent.setConsent('granted');
+  const flushedEvents = envGrant.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter(Boolean);
+  const flushedOpened = flushedEvents.filter((b) => b.eventName === 'challenge_link_opened');
+  const flushedCompleted = flushedEvents.filter((b) => b.eventName === 'challenge_completed');
+  assert.strictEqual(
+    flushedOpened.length,
+    1,
+    'challenge_link_opened must flush once when consent becomes granted'
+  );
+  assert.strictEqual(flushedOpened[0].score, undefined);
+  assert.strictEqual(flushedOpened[0].maxScore, undefined);
+  assert.strictEqual(flushedOpened[0].lives, undefined);
+  assert.strictEqual(flushedOpened[0].outcome, undefined);
+  assert.ok(flushedOpened[0].extraDetails.includes('challenger_score: 7/10'));
+  assert.strictEqual(
+    flushedCompleted.length,
+    1,
+    'challenge_completed must flush once when consent becomes granted'
+  );
+  assert.strictEqual(flushedCompleted[0].challenge_result, 'win');
+  assert.strictEqual(flushedCompleted[0].score, 9);
+  assert.ok(!JSON.stringify(flushedEvents).includes('Marco'));
+
+  // Calling setConsent('granted') again must not double-flush queued challenge events
+  envGrant.FootyUI.FootyConsent.setConsent('granted');
+  const afterSecondGrant = envGrant.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter(Boolean);
+  assert.strictEqual(
+    afterSecondGrant.filter((b) => b.eventName === 'challenge_link_opened').length,
+    1,
+    'challenge_link_opened must not double-flush'
+  );
+  assert.strictEqual(
+    afterSecondGrant.filter((b) => b.eventName === 'challenge_completed').length,
+    1,
+    'challenge_completed must not double-flush'
+  );
+
+  // 8b. Undecided (consent: null) -> land on #c= -> finish game -> deny consent -> queued events discarded
+  const envDeny = createEnv({
+    url: `https://playmaker.best/games/top_transfers_p97.html#c=${cParam}`,
+    lang: 'en',
+    consent: null,
+  });
+  const modalDeny = new envDeny.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalDeny.show({
+    gameId: 'top_transfers',
+    puzzleNum: 97,
+    won: false,
+    outcome: 'loss',
+    score: 5,
+    maxScore: 10,
+    lives: 0,
+    streak: 0,
+  });
+  envDeny.FootyUI.FootyConsent.setConsent('denied');
+  assert.strictEqual(
+    envDeny.fetchCalls.filter((c) => c.init && c.init.method === 'POST').length,
+    0,
+    'Denying consent must discard queued challenge events with zero network calls'
+  );
+  // Even if user later changes mind and grants consent, previously cleared pre-consent events stay cleared
+  envDeny.FootyUI.FootyConsent.setConsent('granted');
+  const postDenyGrantEvents = envDeny.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter(Boolean);
+  assert.strictEqual(
+    postDenyGrantEvents.filter((b) => b.eventName === 'challenge_link_opened').length,
+    0,
+    'Cleared challenge_link_opened must not replay after later grant'
+  );
+  assert.strictEqual(
+    postDenyGrantEvents.filter((b) => b.eventName === 'challenge_completed').length,
+    0,
+    'Cleared challenge_completed must not replay after later grant'
+  );
+
+  console.log(
+    '✓ 8. Pre-consent queueing flushes challenge events once on granted and discards cleanly on denied'
+  );
+}
+
+// 9. League Mode async window.PUZZLE_NUMBER re-keying, H2H rendering, and non-duplicated analytics
+(async () => {
+  const seed = createEnv();
+  const cParam = seed.FootyUI.encodeChallengePayload({
+    score: 6,
+    maxScore: 10,
+    lives: 1,
+    outcome: 'partial',
+    name: 'Sofia',
+  });
+
+  const envLeague = createEnv({
+    url: `https://playmaker.best/games/top_scorers.html?league=premier-league&p=2#c=${cParam}`,
+    lang: 'en',
+    consent: 'granted',
+  });
+  // Simulate daily puzzleNum=42 having been present at boot before League Mode loads
+  envLeague.sandbox.PUZZLE_NUMBER = 42;
+  envLeague.FootyUI.initChallenge();
+  const opensAfterBoot = envLeague.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_opened');
+  const initialOpenCount = opensAfterBoot.length;
+  assert.ok(initialOpenCount >= 1, 'challenge_link_opened should fire on initial load');
+
+  // Load permalink + league mode runtime wrappers
+  vm.runInContext(FOOTY_PERMALINK_CODE, envLeague.sandbox, {
+    filename: 'games/footy-permalink.js',
+  });
+  vm.runInContext(FOOTY_LEAGUE_MODE_CODE, envLeague.sandbox, {
+    filename: 'games/footy-league-mode.js',
+  });
+
+  const mockPack = {
+    league: 'premier-league',
+    name_en: 'Premier League',
+    name_es: 'Premier League',
+    hub_en: '/leagues/premier-league/',
+    hub_es: '/es/ligas/premier-league/',
+    game_id: 'top_scorers',
+    count: 2,
+    puzzles: [
+      { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 24/25', scorers: [] } },
+      { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 23/24', scorers: [] } },
+    ],
+  };
+
+  let startedCtx = null;
+  await envLeague.FootyUI.bootGamePermalink(
+    {
+      gameId: 'top_scorers',
+      search: '?league=premier-league&p=2',
+      pathname: '/games/top_scorers.html',
+      embeddedData: { name: 'Daily', scorers: [] },
+      embeddedPuzzleNum: 42,
+      fetchFn: async () => ({ ok: true, json: async () => mockPack }),
+    },
+    (ctx) => {
+      startedCtx = ctx;
+    }
+  );
+
+  assert.strictEqual(startedCtx.puzzleNum, 2, 'League Mode must resolve puzzleNum=2');
+  assert.strictEqual(envLeague.sandbox.PUZZLE_NUMBER, 2);
+  assert.ok(
+    envLeague.sessionStorageStore.fa_challenge_top_scorers_2,
+    'Challenge sessionStorage must be re-keyed to league puzzleNum=2'
+  );
+  assert.strictEqual(
+    envLeague.sessionStorageStore.fa_challenge_top_scorers_42,
+    undefined,
+    'Stale daily puzzleNum=42 challenge key must be removed'
+  );
+  assert.strictEqual(
+    envLeague.FootyUI.getActiveChallenge('top_scorers', 2)?.score,
+    6,
+    'getActiveChallenge must match resolved league puzzleNum=2'
+  );
+
+  const opensAfterLeagueSync = envLeague.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_link_opened');
+  assert.strictEqual(
+    opensAfterLeagueSync.length,
+    initialOpenCount,
+    'League Mode sync must not emit a duplicate challenge_link_opened event'
+  );
+
+  const modalLeague = new envLeague.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalLeague.show({
+    gameId: 'top_scorers',
+    puzzleNum: 2,
+    won: true,
+    outcome: 'win',
+    score: 8,
+    maxScore: 10,
+    lives: 3,
+    streak: 1,
+  });
+
+  const h2hLeague = envLeague.doc.getElementById('fa-modal-h2h');
+  assert.ok(h2hLeague, 'League Mode end-game modal must render #fa-modal-h2h');
+  assert.strictEqual(h2hLeague.getAttribute('data-verdict'), 'win');
+
+  const leagueCompleted = envLeague.fetchCalls
+    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+    .filter((b) => b && b.eventName === 'challenge_completed');
+  assert.strictEqual(leagueCompleted.length, 1, 'League Mode must emit challenge_completed once');
+  assert.strictEqual(leagueCompleted[0].puzzleNum, 2);
+  assert.strictEqual(leagueCompleted[0].challenge_result, 'win');
+
+  console.log(
+    '✓ 9. League Mode challenge links re-key to async PUZZLE_NUMBER, render #fa-modal-h2h, and emit challenge_completed without duplicate opens'
+  );
+  console.log('ALL CHALLENGE LINK TESTS PASSED!');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -13,38 +13,99 @@ FootyUI.bootGamePermalink(
   },
   ({ gameData: activeGameData, puzzleNum, puzzleId: _bootPuzzleId, isBackInTime, dayOffset }) => {
     const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
-    if (activeGameData) {
-      const existingNames = new Set(allPlayersList.map((p) => FootyUI.normalizeStr(p.Name)));
-      if (
-        activeGameData.target_player &&
-        !existingNames.has(FootyUI.normalizeStr(activeGameData.target_player))
-      ) {
-        existingNames.add(FootyUI.normalizeStr(activeGameData.target_player));
-        allPlayersList.push({
+    const allPlayersMap = new Map();
+
+    function indexPlayerInMap(player) {
+      if (!player || typeof player !== 'object') return;
+      const rawName = player.Name || player.name || player.player_name || '';
+      const normName = FootyUI.normalizeStr(rawName);
+      if (normName && !allPlayersMap.has(normName)) {
+        allPlayersMap.set(normName, player);
+      }
+      const aliases = Array.isArray(player.Aliases)
+        ? player.Aliases
+        : Array.isArray(player.aliases)
+          ? player.aliases
+          : null;
+      if (aliases) {
+        for (let i = 0; i < aliases.length; i++) {
+          const normAlias = FootyUI.normalizeStr(aliases[i]);
+          if (normAlias && !allPlayersMap.has(normAlias)) {
+            allPlayersMap.set(normAlias, player);
+          }
+        }
+      }
+    }
+
+    allPlayersList.forEach(indexPlayerInMap);
+
+    if (activeGameData && activeGameData.target_player) {
+      const normTarget = FootyUI.normalizeStr(activeGameData.target_player);
+      if (normTarget && !allPlayersMap.has(normTarget)) {
+        const targetObj = {
           Name: activeGameData.target_player,
           Nationality: activeGameData.target_nationality || '',
           Position: activeGameData.target_position || 'Player',
           MarketValue: 50000000,
-        });
+        };
+        allPlayersList.push(targetObj);
+        indexPlayerInMap(targetObj);
       }
-      if (Array.isArray(activeGameData.steps)) {
-        activeGameData.steps.forEach((st) => {
-          if (Array.isArray(st.valid_players)) {
-            st.valid_players.forEach((vp) => {
-              const normVp = FootyUI.normalizeStr(vp);
-              if (vp && !existingNames.has(normVp)) {
-                existingNames.add(normVp);
-                allPlayersList.push({
-                  Name: vp,
-                  Nationality: '',
-                  Position: 'Player',
-                  MarketValue: 50000000,
-                });
-              }
-            });
+    }
+
+    const stepValidIndexCache = new WeakMap();
+
+    function getStepValidIndex(step) {
+      if (!step || typeof step !== 'object') {
+        return { byNorm: new Map(), objects: [] };
+      }
+      let cached = stepValidIndexCache.get(step);
+      if (cached) return cached;
+
+      const byNorm = new Map();
+      const objects = [];
+      const list = Array.isArray(step.valid_players) ? step.valid_players : [];
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (typeof entry === 'string') {
+          const norm = FootyUI.normalizeStr(entry);
+          if (norm && !byNorm.has(norm)) {
+            byNorm.set(norm, entry);
           }
-        });
+        } else if (entry && typeof entry === 'object') {
+          objects.push(entry);
+        }
       }
+      cached = { byNorm, objects };
+      stepValidIndexCache.set(step, cached);
+      return cached;
+    }
+
+    function isPlayerInStep(candidate, step) {
+      if (!candidate || !step) return false;
+      const stepIndex = getStepValidIndex(step);
+      const isObj = typeof candidate === 'object';
+      const rawName = isObj
+        ? candidate.Name || candidate.name || candidate.player_name || ''
+        : String(candidate);
+      if (rawName) {
+        const normName = FootyUI.normalizeStr(rawName);
+        if (normName && stepIndex.byNorm.has(normName)) return true;
+        const aliases =
+          isObj && Array.isArray(candidate.Aliases || candidate.aliases)
+            ? candidate.Aliases || candidate.aliases
+            : null;
+        if (aliases) {
+          for (let i = 0; i < aliases.length; i++) {
+            const normAlias = FootyUI.normalizeStr(aliases[i]);
+            if (normAlias && stepIndex.byNorm.has(normAlias)) return true;
+          }
+        }
+      }
+      if (stepIndex.objects.length > 0) {
+        return stepIndex.objects.some((entry) => FootyUI.isPlayerMatch(candidate, entry));
+      }
+      return false;
     }
     const puzzleId =
       _bootPuzzleId !== undefined
@@ -282,12 +343,28 @@ FootyUI.bootGamePermalink(
             const matchedStep = FootyUI.resolveOverrideSteps(activeGameData.steps, ov)[0];
             if (!matchedStep || !Array.isArray(matchedStep.valid_players)) return;
 
-            const exists = matchedStep.valid_players.some((p) =>
-              FootyUI.isPlayerMatch(p, playerName)
-            );
-            if (!exists) matchedStep.valid_players.push(playerName);
+            const normPlayerName = FootyUI.normalizeStr(playerName);
+            const cachedIndex = stepValidIndexCache.get(matchedStep);
+            const exists = cachedIndex
+              ? (Boolean(normPlayerName) && cachedIndex.byNorm.has(normPlayerName)) ||
+                cachedIndex.objects.some((p) => FootyUI.isPlayerMatch(p, playerName))
+              : matchedStep.valid_players.some((p) => FootyUI.isPlayerMatch(p, playerName));
+            if (!exists) {
+              matchedStep.valid_players.push(playerName);
+              if (cachedIndex && normPlayerName && !cachedIndex.byNorm.has(normPlayerName)) {
+                cachedIndex.byNorm.set(normPlayerName, playerName);
+              }
+            }
 
-            FootyUI.upsertOverridePlayer(allPlayersList, ov);
+            const addedToPool = FootyUI.upsertOverridePlayer(allPlayersList, ov);
+            if (addedToPool) {
+              indexPlayerInMap(allPlayersList[allPlayersList.length - 1]);
+            } else if (normPlayerName && !allPlayersMap.has(normPlayerName)) {
+              const existing = allPlayersList.find(
+                (p) => FootyUI.normalizeStr(p && p.Name) === normPlayerName
+              );
+              if (existing) indexPlayerInMap(existing);
+            }
           });
         });
       }
@@ -743,18 +820,29 @@ FootyUI.bootGamePermalink(
 
       const normGuess = FootyUI.normalizeStr(rawGuess);
       const selected = dropdown.getSelected();
-      const resolvedObj =
+      const currStep = activeGameData.steps[activeStepIndex];
+      let resolvedObj =
         selected ||
-        allPlayersList.find(
-          (p) => FootyUI.isPlayerMatch(p, rawGuess) || FootyUI.normalizeStr(p.Name) === normGuess
-        ) ||
+        (normGuess ? allPlayersMap.get(normGuess) : null) ||
         (dropdown && typeof dropdown.resolveMatch === 'function'
           ? await dropdown.resolveMatch(rawGuess)
           : null) ||
         (dropdown && typeof dropdown.getTopMatch === 'function'
           ? dropdown.getTopMatch(rawGuess)
           : null);
-      const matched = resolvedObj ? resolvedObj.Name : null;
+      if (!resolvedObj && currStep && normGuess) {
+        const stepIndex = getStepValidIndex(currStep);
+        const stepRawName = stepIndex.byNorm.get(normGuess);
+        if (stepRawName) {
+          resolvedObj = { Name: stepRawName };
+        } else if (stepIndex.objects.length > 0) {
+          const stepObjMatch = stepIndex.objects.find((entry) =>
+            FootyUI.isPlayerMatch(entry, rawGuess)
+          );
+          if (stepObjMatch) resolvedObj = stepObjMatch;
+        }
+      }
+      const matched = resolvedObj ? resolvedObj.Name || resolvedObj.name || null : null;
 
       if (!matched) {
         FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
@@ -792,8 +880,6 @@ FootyUI.bootGamePermalink(
         return;
       }
 
-      const currStep = activeGameData.steps[activeStepIndex];
-
       // 2. Check Instant Win Rule (Guessing Mystery Player of the Day)
       if (FootyUI.isPlayerMatch(resolvedObj || matched, activeGameData.target_player)) {
         // INSTANT WIN!
@@ -830,9 +916,7 @@ FootyUI.bootGamePermalink(
       }
 
       // 3. Check Valid Player for this Step
-      const isStepValid = currStep.valid_players.some((p) =>
-        FootyUI.isPlayerMatch(resolvedObj || matched, p)
-      );
+      const isStepValid = isPlayerInStep(resolvedObj || matched, currStep);
 
       if (isStepValid) {
         guessedPlayers.push(matchedEntry);

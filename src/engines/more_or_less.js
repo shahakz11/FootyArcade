@@ -409,15 +409,6 @@ FootyUI.bootGamePermalink(
       const isMore = challenger.stat_value > anchor.stat_value;
       const isCorrect = (choice === 'more' && isMore) || (choice === 'less' && !isMore);
 
-      if (typeof FootyUI.trackGuess === 'function') {
-        FootyUI.trackGuess({
-          guess: choice,
-          isCorrect,
-          step: currentRoundIdx + 1,
-          target: challenger.name,
-        });
-      }
-
       const valEl = document.getElementById('challenger-stat-value');
       valEl.textContent = formatNumber(challenger.stat_value);
       const challengerCard = document.getElementById('challenger-card');
@@ -468,6 +459,19 @@ FootyUI.bootGamePermalink(
         isCorrect,
       });
 
+      if (typeof FootyUI.trackGuess === 'function') {
+        FootyUI.trackGuess({
+          guess: choice,
+          isCorrect,
+          step: currentRoundIdx + 1,
+          target: challenger.name,
+          lives: livesCtrl.get(),
+          score: getScore(),
+          maxScore: totalRounds,
+          puzzleNum,
+        });
+      }
+
       const outOfLives = livesCtrl.get() <= 0;
       const completedAll = currentRoundIdx + 1 >= totalRounds;
       renderProgressBar();
@@ -494,32 +498,24 @@ FootyUI.bootGamePermalink(
       const score = getScore();
       const livesLeft = livesCtrl.get();
       const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
+      const won = outcome === 'win';
+      const isPartial = outcome === 'partial';
 
       const payload = {
         score,
         maxScore: totalRounds,
         livesLeft,
-        won: survived,
+        won,
+        isPartial,
         outcome,
         rounds: roundResults,
       };
 
-      storage.recordResult(puzzleNum, survived, score, totalRounds, isBackInTime, outcome, {
+      storage.recordResult(puzzleNum, won, score, totalRounds, isBackInTime, outcome, {
         livesLeft,
         rounds: roundResults,
       });
       savedResult = payload;
-
-      if (typeof FootyUI.trackEvent === 'function') {
-        FootyUI.trackEvent('game_complete', {
-          game_id: GAME_ID,
-          puzzle_num: puzzleNum,
-          score,
-          max_score: totalRounds,
-          lives_left: livesLeft,
-          outcome,
-        });
-      }
 
       renderState();
       showEndModal(false);
@@ -546,11 +542,47 @@ FootyUI.bootGamePermalink(
       });
     }
 
+    function generateEmojiGrid() {
+      const cells = roundResults.map((r) => (r && r.isCorrect ? '🟩' : '🟥'));
+      while (cells.length < totalRounds) cells.push('⬛');
+      const rowLen = Math.ceil(totalRounds / 2) || 5;
+      if (cells.length <= rowLen) return cells.join('');
+      return `${cells.slice(0, rowLen).join('')}\n${cells.slice(rowLen, totalRounds).join('')}`;
+    }
+
+    function buildShareOpts() {
+      const hasRoundResults = roundResults.length > 0;
+      const score = hasRoundResults
+        ? getScore()
+        : savedResult && typeof savedResult.score === 'number'
+          ? savedResult.score
+          : 0;
+      const lives = livesCtrl.get();
+      const outcome =
+        (savedResult && savedResult.outcome) ||
+        (lives <= 0 ? 'loss' : score === totalRounds ? 'win' : 'partial');
+      const won = outcome === 'win';
+      const isPartial = outcome === 'partial';
+      const opts = {
+        gameId: GAME_ID,
+        puzzleNum,
+        won,
+        isPartial,
+        outcome,
+        score,
+        maxScore: totalRounds,
+        lives,
+        initialLives: INITIAL_LIVES,
+      };
+      if (hasRoundResults) {
+        opts.customEmojiGrid = generateEmojiGrid();
+      }
+      return opts;
+    }
+
     function showEndModal(reopen) {
-      const score = getScore();
-      const livesLeft = livesCtrl.get();
-      const survived = savedResult ? Boolean(savedResult.won) : livesLeft > 0;
-      const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
+      const shareOpts = buildShareOpts();
+      const { score, lives: livesLeft, outcome } = shareOpts;
       const stats = storage.getStats();
 
       const bestEl = document.getElementById('modal-best');
@@ -576,16 +608,12 @@ FootyUI.bootGamePermalink(
                 `Out of lives on Round ${roundResults.length}! Final score: ${score}/${totalRounds}.`
               );
 
-      const bitLinks =
-        !isBackInTime && typeof FootyUI.buildBackInTimeLinks === 'function'
-          ? FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)
-          : [];
-      const customEmojiGrid = buildEmojiGrid();
+      const backInTimeLinks = isBackInTime
+        ? []
+        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       modal.show({
-        won: survived,
-        outcome,
-        isPartial: outcome === 'partial',
+        ...shareOpts,
         title:
           outcome === 'win'
             ? tr('outcome_perfect_title', null, 'MASTERMIND!')
@@ -593,65 +621,18 @@ FootyUI.bootGamePermalink(
               ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
               : tr('outcome_loss_title', null, 'GAME OVER'),
         message: msg,
-        score,
-        maxScore: totalRounds,
-        lives: livesLeft,
-        initialLives: INITIAL_LIVES,
         streak: stats.streak || 0,
-        customEmojiGrid,
-        backInTimeLinks: bitLinks,
-        shareText: buildShareText(survived, outcome, score, livesLeft),
         isBackInTime,
         dayOffset,
         maxBackDays,
-        gameId: GAME_ID,
-        puzzleNum,
+        backInTimeLinks,
         skipConfetti: reopen,
         isRestore: Boolean(reopen),
       });
     }
 
-    function buildEmojiGrid() {
-      return roundResults.map((r) => (r && r.isCorrect ? '🟩' : '🟥')).join('');
-    }
-
-    function buildShareOpts(survived, outcome, score, livesLeft) {
-      return {
-        gameId: GAME_ID,
-        puzzleNum,
-        won: survived,
-        outcome,
-        isPartial: outcome === 'partial',
-        score,
-        maxScore: totalRounds,
-        lives: livesLeft,
-        customEmojiGrid: buildEmojiGrid(),
-        isBackInTime,
-      };
-    }
-
-    function buildShareText(survived, outcome, score, livesLeft) {
-      const shareOpts = buildShareOpts(survived, outcome, score, livesLeft);
-      if (typeof FootyUI.buildShareText === 'function') {
-        return FootyUI.buildShareText(shareOpts);
-      }
-      const grid = shareOpts.customEmojiGrid;
-      return `Playmaker — More or Less #${puzzleNum}\n${score}/${totalRounds}\n${grid}\nhttps://playmaker.best/games/more_or_less.html`;
-    }
-
     function triggerShare() {
-      const score = getScore();
-      const livesLeft = livesCtrl.get();
-      const survived = savedResult ? Boolean(savedResult.won) : livesLeft > 0;
-      const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
-      const shareOpts = buildShareOpts(survived, outcome, score, livesLeft);
-      if (typeof FootyUI.share === 'function') {
-        FootyUI.share(Object.assign({ shareSurface: 'inline_summary' }, shareOpts));
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        const text = buildShareText(survived, outcome, score, livesLeft);
-        navigator.clipboard.writeText(text);
-        FootyUI.toast(tr('copied_to_clipboard', null, 'Copied to clipboard!'), 'success');
-      }
+      FootyUI.share({ ...buildShareOpts(), shareSurface: 'inline_summary' });
     }
 
     function saveInProgressState() {

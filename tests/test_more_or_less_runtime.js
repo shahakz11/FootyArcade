@@ -389,7 +389,7 @@ function runMoreOrLessEnv({
   assert.strictEqual(modalOpts.lives, 4, 'showEndModal must pass remaining non-zero lives');
   assert.strictEqual(
     modalOpts.customEmojiGrid,
-    '🟩🟥',
+    '🟩\n🟥',
     'showEndModal must pass customEmojiGrid built from roundResults'
   );
   assert.ok(
@@ -401,16 +401,17 @@ function runMoreOrLessEnv({
     'more_or_less_p4.html',
     'First back-in-time link must point to puzzle #4'
   );
+  const canonicalShareText = env.sandbox.FootyUI.buildShareText(modalOpts);
   assert.ok(
-    modalOpts.shareText.includes('more_or_less_p5.html'),
+    canonicalShareText.includes('more_or_less_p5.html'),
     'Canonical shareText must include _p5 archive permalink'
   );
   assert.ok(
-    modalOpts.shareText.includes('#c='),
+    canonicalShareText.includes('#c='),
     'Canonical shareText must include encoded challenge link (#c=)'
   );
   assert.ok(
-    modalOpts.shareText.includes('❤️ 4'),
+    canonicalShareText.includes('❤️ 4'),
     'Canonical shareText must include remaining lives'
   );
 
@@ -418,7 +419,7 @@ function runMoreOrLessEnv({
   env.byId['inline-share-btn'].click();
   assert.strictEqual(env.shareCalls.length, 1, 'inline-share-btn must call FootyUI.share');
   assert.strictEqual(env.shareCalls[0].lives, 4);
-  assert.strictEqual(env.shareCalls[0].customEmojiGrid, '🟩🟥');
+  assert.strictEqual(env.shareCalls[0].customEmojiGrid, '🟩\n🟥');
   assert.strictEqual(env.clipboardWrites.length, 1);
   assert.ok(
     env.clipboardWrites[0].includes('more_or_less_p5.html') &&
@@ -464,14 +465,12 @@ function runMoreOrLessEnv({
     0,
     'backInTimeLinks must stay empty when isBackInTime is true'
   );
+  const esShareText = envEs.sandbox.FootyUI.buildShareText(modalOpts);
   assert.ok(
-    modalOpts.shareText.includes('/es/games/more_or_less_p5.html'),
+    esShareText.includes('/es/games/more_or_less_p5.html'),
     'Spanish shareText must use /es/games/more_or_less_p5.html permalink'
   );
-  assert.ok(
-    modalOpts.shareText.includes('#c='),
-    'Spanish shareText must include encoded challenge link'
-  );
+  assert.ok(esShareText.includes('#c='), 'Spanish shareText must include encoded challenge link');
 
   console.log(
     '✓ 2. More or Less give-up flow, back-in-time empty links, and Spanish /es/ share URL'

@@ -103,9 +103,10 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         with open(engine_src, "r", encoding="utf-8") as f:
             engine_js = f.read()
         self.assertNotIn("FootyShare", engine_js)
-        self.assertIn("FootyUI.buildShareText", engine_js)
+        self.assertIn("buildShareOpts", engine_js)
         self.assertIn("FootyUI.share", engine_js)
         self.assertIn("buildBackInTimeLinks", engine_js)
+        self.assertIn("bindGiveUpButton", engine_js)
 
         with open(os.path.join(ROOT_DIR, "sitemap.xml"), "r", encoding="utf-8") as f:
             sitemap = f.read()
