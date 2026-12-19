@@ -587,64 +587,6 @@ function buildEventsRow(headers, payload, timestamp) {
  * Ensures Events sheet headers include all standard and extended event columns without shifting data.
  */
 function ensureEventsHeaders(sheet) {
-  var lastCol = sheet.getLastColumn();
-  var defaultEventsHeaders = [
-    'Timestamp',
-    'Event Name',
-    'Game ID',
-    'Puzzle Number',
-    'Puzzle ID',
-    'Score',
-    'Max Score',
-    'Lives Left',
-    'Won',
-    'Outcome',
-    'Locale',
-    'Is Back In Time',
-    'Is Correct',
-    'Guess',
-    'Step',
-    'Target',
-    'Extra Details',
-    'URL',
-    'Visitor ID',
-    'Session ID',
-    'URL Source',
-    'Consent Status',
-    'From Game',
-    'To Game',
-    'Daily Completed',
-    'Target Status',
-    'Sort Rank',
-    'Card Status',
-    'Days Ago',
-    'Streak',
-    'Is Returning Player',
-    'UTM Medium',
-    'UTM Campaign',
-    'Share Method',
-    'Share Channel',
-    'Share Surface',
-    'Share URL',
-    'Source Locale',
-    'Target Locale',
-  ];
-
-  if (lastCol === 0) {
-    sheet.appendRow(defaultEventsHeaders);
-    sheet
-      .getRange(1, 1, 1, defaultEventsHeaders.length)
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    safeCachePutJson_(
-      SHEET_HEADERS_CACHE_KEY_EVENTS,
-      defaultEventsHeaders,
-      SHEET_HEADERS_CACHE_TTL_SECONDS
-    );
-    return defaultEventsHeaders;
-  }
-
   var expectedCols = [
     {
       name: 'Puzzle ID',
@@ -902,7 +844,7 @@ function ensureEventsHeaders(sheet) {
   ];
 
   var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
     var cachedNorm = cachedHeaders.map(function (h) {
       return (h || '').toString().trim().toLowerCase();
     });
@@ -912,6 +854,63 @@ function ensureEventsHeaders(sheet) {
     if (cacheSatisfiesExpected) {
       return cachedHeaders.slice();
     }
+  }
+
+  var lastCol = sheet.getLastColumn();
+  if (lastCol === 0) {
+    var defaultEventsHeaders = [
+      'Timestamp',
+      'Event Name',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Score',
+      'Max Score',
+      'Lives Left',
+      'Won',
+      'Outcome',
+      'Locale',
+      'Is Back In Time',
+      'Is Correct',
+      'Guess',
+      'Step',
+      'Target',
+      'Extra Details',
+      'URL',
+      'Visitor ID',
+      'Session ID',
+      'URL Source',
+      'Consent Status',
+      'From Game',
+      'To Game',
+      'Daily Completed',
+      'Target Status',
+      'Sort Rank',
+      'Card Status',
+      'Days Ago',
+      'Streak',
+      'Is Returning Player',
+      'UTM Medium',
+      'UTM Campaign',
+      'Share Method',
+      'Share Channel',
+      'Share Surface',
+      'Share URL',
+      'Source Locale',
+      'Target Locale',
+    ];
+    sheet.appendRow(defaultEventsHeaders);
+    sheet
+      .getRange(1, 1, 1, defaultEventsHeaders.length)
+      .setFontWeight('bold')
+      .setBackground('#1c1b1b')
+      .setFontColor('#ffffff');
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_EVENTS,
+      defaultEventsHeaders,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
+    return defaultEventsHeaders;
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -941,46 +940,6 @@ function ensureEventsHeaders(sheet) {
  * Ensures Feedback sheet headers include Visitor ID, Session ID, and puzzle metadata columns without shifting data.
  */
 function ensureFeedbackHeaders(sheet) {
-  var lastCol = sheet.getLastColumn();
-  if (lastCol === 0) {
-    var defaultHeaders = [
-      'Timestamp',
-      'Category',
-      'Message',
-      'Email',
-      'Visitor ID',
-      'Session ID',
-      'URL',
-      'Game ID',
-      'Puzzle Number',
-      'Puzzle ID',
-      'Back in Time',
-      'Disputed Guess',
-    ];
-    sheet.appendRow(defaultHeaders);
-    sheet
-      .getRange(1, 1, 1, defaultHeaders.length)
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    safeCachePutJson_(
-      SHEET_HEADERS_CACHE_KEY_FEEDBACK,
-      defaultHeaders,
-      SHEET_HEADERS_CACHE_TTL_SECONDS
-    );
-    return defaultHeaders;
-  }
-
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
-    return cachedHeaders.slice();
-  }
-
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function (h) {
-    return (h || '').toString().trim().toLowerCase();
-  });
-
   var expectedCols = [
     {
       name: 'Visitor ID',
@@ -1039,6 +998,54 @@ function ensureFeedbackHeaders(sheet) {
       },
     },
   ];
+
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
+    var cachedNorm = cachedHeaders.map(function (h) {
+      return (h || '').toString().trim().toLowerCase();
+    });
+    var cacheSatisfiesExpected = expectedCols.every(function (col) {
+      return col.check(cachedNorm);
+    });
+    if (cacheSatisfiesExpected) {
+      return cachedHeaders.slice();
+    }
+  }
+
+  var lastCol = sheet.getLastColumn();
+  if (lastCol === 0) {
+    var defaultHeaders = [
+      'Timestamp',
+      'Category',
+      'Message',
+      'Email',
+      'Visitor ID',
+      'Session ID',
+      'URL',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Back in Time',
+      'Disputed Guess',
+    ];
+    sheet.appendRow(defaultHeaders);
+    sheet
+      .getRange(1, 1, 1, defaultHeaders.length)
+      .setFontWeight('bold')
+      .setBackground('#1c1b1b')
+      .setFontColor('#ffffff');
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_FEEDBACK,
+      defaultHeaders,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
+    return defaultHeaders;
+  }
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var norm = headers.map(function (h) {
+    return (h || '').toString().trim().toLowerCase();
+  });
 
   for (var i = 0; i < expectedCols.length; i++) {
     if (!expectedCols[i].check(norm)) {
@@ -2868,11 +2875,11 @@ function handlePuzzleAudit(payload) {
         reviewSheet.setFrozenRows(1);
       }
 
-      // Add each flagged item with a Pending dropdown
+      // Build all flagged rows in memory and write/style in a single batch
+      var rows = [];
       for (var f = 0; f < flaggedReviews.length; f++) {
         var item = flaggedReviews[f];
-        var newRow = reviewSheet.getLastRow() + 1;
-        reviewSheet.appendRow(
+        rows.push(
           sanitizeRow([
             timestamp,
             targetDate,
@@ -2886,18 +2893,21 @@ function handlePuzzleAudit(payload) {
             '',
           ])
         );
-
-        // Build interactive dropdown in Column I: Pending, Approved, Rejected
-        var rule = SpreadsheetApp.newDataValidation()
-          .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-          .setAllowInvalid(false)
-          .build();
-        reviewSheet
-          .getRange(newRow, 9)
-          .setDataValidation(rule)
-          .setFontWeight('bold')
-          .setFontColor('#ffaa00');
       }
+
+      var startRow = reviewSheet.getLastRow() + 1;
+      reviewSheet.getRange(startRow, 1, rows.length, 10).setValues(rows);
+
+      // Build interactive dropdown in Column I: Pending, Approved, Rejected
+      var rule = SpreadsheetApp.newDataValidation()
+        .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+        .setAllowInvalid(false)
+        .build();
+      reviewSheet
+        .getRange(startRow, 9, rows.length, 1)
+        .setDataValidation(rule)
+        .setFontWeight('bold')
+        .setFontColor('#ffaa00');
       invalidateApprovedReviewsCache_();
     } catch (revErr) {
       console.error('Failed to log to Puzzle Review sheet:', revErr);
