@@ -1202,12 +1202,46 @@ class PuzzleVerifier:
         self._shard_player_ids = ids
         return self._shard_player_ids
 
+    def _get_legend_crosswalk(self):
+        """Lazily load historical_careers.json legend crosswalk and career clubs."""
+        if hasattr(self, "_legend_crosswalk_cache"):
+            return self._legend_crosswalk_cache
+        hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
+        data = {}
+        if os.path.exists(hist_path):
+            try:
+                with open(hist_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                data = {}
+        self._legend_crosswalk_cache = data
+        return data
+
+    def _get_career_db_entities(self):
+        """Lazily load (club_to_entities, entity_name, entity_clubs) from .player_career_db.pkl."""
+        if hasattr(self, "_career_db_entities_cache"):
+            return self._career_db_entities_cache
+        pkl_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
+        result = ({}, {}, {})
+        if os.path.exists(pkl_path):
+            try:
+                import pickle
+
+                with open(pkl_path, "rb") as f:
+                    _pc, _pm, c2e, ename, eclubs = pickle.load(f)
+                result = (c2e, ename, eclubs)
+            except Exception:
+                result = ({}, {}, {})
+        self._career_db_entities_cache = result
+        return result
+
     def verify_player_id_in_catalog(self, player_id, player_name, game_id, puzzle_num):
         """
         Tier-1 check: verify that a CSV player_id is non-empty, positive (if numeric),
-        and exists in both all_players.json and exported games/catalog/players/*.json shards.
+        exists in both all_players.json and exported games/catalog/players/*.json shards,
+        and does not bind a verified retired legend to a hijacked/zero-overlap numeric ID.
         """
-        from scripts.alias_utils import normalize_entity_id
+        from scripts.alias_utils import is_numeric_entity_id, normalize_entity_id
 
         norm_pid = normalize_entity_id(player_id)
         if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
@@ -1245,6 +1279,58 @@ class PuzzleVerifier:
                 player_name,
             )
             ok = False
+
+        # Tier-1 hijacked legend ID / zero-overlap check (Anyone But resolves
+        # excluded_player_id from legend/career data, whereas transfer_destination,
+        # top_scorers, played_with, and teammates use raw Transfermarkt match/transfer
+        # player_ids where same-name modern players like Luis Suárez 424784, Aílton
+        # 32860, or Ronaldo 866670 are legitimate distinct entities).
+        if game_id == "anyone_but" and player_name and is_numeric_entity_id(norm_pid):
+            hc = self._get_legend_crosswalk()
+            norm_pname = normalize_search_text(player_name)
+            # Collect all verified crosswalk IDs so another legend (e.g. Rafael Alcântara 129473) is never flagged
+            all_crosswalk_pids = {
+                str(normalize_entity_id(v.get("player_id")))
+                for v in hc.values()
+                if v.get("player_id") is not None
+            }
+            if pid_key not in all_crosswalk_pids:
+                legend_entry = hc.get(player_name)
+                if legend_entry is None:
+                    for hname, hdata in hc.items():
+                        if normalize_search_text(hname) == norm_pname:
+                            legend_entry = hdata
+                            break
+                if legend_entry:
+                    expected_pid = normalize_entity_id(legend_entry.get("player_id"))
+                    legend_clubs = {
+                        normalize_search_text(c)
+                        for c in (legend_entry.get("clubs") or [])
+                        if normalize_search_text(c)
+                    }
+                    if expected_pid is not None and str(expected_pid) != pid_key:
+                        _c2e, _ename, eclubs = self._get_career_db_entities()
+                        ent_clubs = {
+                            normalize_search_text(c)
+                            for c in (eclubs.get(int(norm_pid), set()) or set())
+                            if normalize_search_text(c)
+                        }
+                        # Exclude country tokens when checking senior club overlap
+                        ent_senior = ent_clubs - {
+                            normalize_search_text(n) for n in self.canonical_nationalities
+                        }
+                        overlap = len(legend_clubs & ent_senior)
+                        if legend_clubs and (not ent_senior or overlap == 0):
+                            self.log_issue(
+                                game_id,
+                                puzzle_num,
+                                "ERROR",
+                                f"Hijacked legend player_id={pid_key} for '{player_name}': "
+                                f"zero senior club overlap with historical career (expected player_id={expected_pid})",
+                                "player",
+                                player_name,
+                            )
+                            ok = False
 
         catalog_rec = self.players_by_id.get(pid_key)
         norm_csv_name = normalize_search_text(player_name) if player_name else ""
@@ -1638,6 +1724,114 @@ class PuzzleVerifier:
                                         "player",
                                         pname,
                                     )
+
+        # 1d. Tier-1 Legend crosswalk & senior club overlap audit
+        hc_data = self._get_legend_crosswalk()
+        if hc_data:
+            from scripts.alias_utils import normalize_entity_id as _norm_eid
+
+            _c2e, _ename, eclubs = self._get_career_db_entities()
+            country_norms = {normalize_search_text(n) for n in self.canonical_nationalities}
+            ap_by_id = {
+                str(p.get("player_id")): p
+                for p in self.all_players
+                if isinstance(p, dict) and p.get("player_id") is not None
+            }
+            for lname, linfo in hc_data.items():
+                l_norm = normalize_search_text(lname)
+                l_nat = canonicalize_country(str(linfo.get("nationality") or "")).lower()
+                l_pos = str(linfo.get("position") or "").strip().lower()
+                l_clubs = {
+                    normalize_search_text(c)
+                    for c in (linfo.get("clubs") or [])
+                    if normalize_search_text(c)
+                }
+                expected_pid = _norm_eid(linfo.get("player_id"))
+                if len(self.all_players) >= 1000 and expected_pid is not None:
+                    if str(expected_pid) not in ap_by_id:
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"historical_careers.json ('{lname}'): crosswalk player_id={expected_pid} missing from all_players.json",
+                            "player",
+                            lname,
+                        )
+                # Check any high-value numeric record in all_players.json matching this legend
+                for rec in players_by_norm_name.get(l_norm, []):
+                    rpid = rec.get("player_id")
+                    if not is_numeric_entity_id(rpid):
+                        continue
+                    rmv = int(float(rec.get("MarketValue") or 0))
+                    if rmv < 50_000_000:
+                        continue
+                    rnat = canonicalize_country(str(rec.get("Nationality") or "")).lower()
+                    rpos = str(rec.get("Position") or "").strip().lower()
+                    if l_nat and rnat and l_nat != rnat:
+                        continue
+                    if l_pos and rpos and rpos != "player" and l_pos != rpos:
+                        continue
+                    if l_clubs and eclubs:
+                        ent_clubs = {
+                            normalize_search_text(c)
+                            for c in (eclubs.get(int(rpid), set()) or set())
+                            if normalize_search_text(c)
+                        } - country_norms
+                        if ent_clubs and len(l_clubs & ent_clubs) == 0:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json ('{lname}', player_id={rpid}): zero-overlap legend mapping "
+                                f"(high-value numeric ID shares 0 senior clubs with historical_careers.json)",
+                                "player",
+                                lname,
+                            )
+
+        # 1e. Tier-1 Honours registry Wikidata P2446 consistency audit
+        honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
+        if os.path.exists(honours_path):
+            try:
+                with open(honours_path, "r", encoding="utf-8") as f_hr:
+                    hr_payload = json.load(f_hr)
+                for h_obj in hr_payload.get("honours", []):
+                    hid = h_obj.get("id", "unknown")
+                    for entry in h_obj.get("entries", []):
+                        epid = entry.get("player_id")
+                        method = entry.get("match_method", "")
+                        cname = entry.get("canonical_name", "")
+                        if is_numeric_entity_id(epid) and method != "p2446_transfermarkt_id":
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/honours_registry.json ({hid}): numeric player_id={epid} ('{cname}') "
+                                f"matched via '{method}' instead of Wikidata P2446",
+                                "player",
+                                cname,
+                            )
+                        if (
+                            len(self.all_players) >= 1000
+                            and epid is not None
+                            and str(epid) not in seen_player_ids
+                        ):
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/honours_registry.json ({hid}): player_id={epid} ('{cname}') missing from all_players.json",
+                                "player",
+                                cname,
+                            )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit data/honours_registry.json: {exc}",
+                    "player",
+                    "honours_registry.json",
+                )
 
         # 2. Audit all_clubs.json
         seen_club_ids = {}
@@ -2352,6 +2546,30 @@ class PuzzleVerifier:
                 prev_valid_set = valid_set
             prev_valid_len = len(valid) if isinstance(valid, list) else 0
 
+            # Tier-1 single-entity Frankencareer check on Player Chain target_player
+            if target and active_clubs:
+                c2e, ename, _eclubs = self._get_career_db_entities()
+                if c2e and all(c in c2e for c in active_clubs):
+                    inter_eids = c2e[active_clubs[0]].copy()
+                    for c in active_clubs[1:]:
+                        inter_eids &= c2e[c]
+                        if not inter_eids:
+                            break
+                    t_norm = normalize_search_text(target)
+                    has_single_entity = any(
+                        normalize_search_text(ename.get(eid, "")) == t_norm for eid in inter_eids
+                    )
+                    if not has_single_entity:
+                        self.log_issue(
+                            "player_chain",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} multi-entity Frankencareer target_player '{target}': "
+                            f"no single entity_id satisfies all active_clubs {active_clubs}",
+                            "player",
+                            target,
+                        )
+
             summary_lines.append(
                 f"- Step {s_num}: Clubs combination {active_clubs} ({len(valid)} qualifying players: e.g. {valid[:3]})"
             )
@@ -2876,6 +3094,62 @@ class PuzzleVerifier:
                             f"Duplicate answer '{ans}' in This & That",
                         )
                     seen_norms.add(anorm)
+
+            # Tier-1 single-entity check on This & That trophy ∩ club rows
+            if st_a and st_b:
+                m_a_club = re.match(r"^Played for (.+)$", st_a)
+                m_b_club = re.match(r"^Played for (.+)$", st_b)
+                honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
+                if (m_a_club or m_b_club) and os.path.exists(honours_path):
+                    if not hasattr(self, "_honour_stmt_to_pids"):
+                        h_map = {}
+                        try:
+                            with open(honours_path, "r", encoding="utf-8") as f_h:
+                                for h_obj in json.load(f_h).get("honours", []):
+                                    h_map[h_obj.get("en", "")] = {
+                                        str(e.get("player_id"))
+                                        for e in h_obj.get("entries", [])
+                                        if e.get("player_id") is not None
+                                    }
+                        except Exception:
+                            h_map = {}
+                        self._honour_stmt_to_pids = h_map
+                    h_pids = None
+                    h_club = None
+                    if st_a in self._honour_stmt_to_pids and m_b_club:
+                        h_pids = self._honour_stmt_to_pids[st_a]
+                        h_club = m_b_club.group(1).strip()
+                    elif st_b in self._honour_stmt_to_pids and m_a_club:
+                        h_pids = self._honour_stmt_to_pids[st_b]
+                        h_club = m_a_club.group(1).strip()
+                    if h_pids and h_club:
+                        c2e, ename, _eclubs = self._get_career_db_entities()
+                        club_eids = c2e.get(h_club, set())
+                        if club_eids:
+                            ap_by_id = {
+                                str(p.get("player_id")): p
+                                for p in self.all_players
+                                if isinstance(p, dict) and p.get("player_id") is not None
+                            }
+                            valid_single_norms = set()
+                            for eid in club_eids:
+                                if str(eid) in h_pids:
+                                    rec = ap_by_id.get(str(eid))
+                                    if rec and rec.get("Name"):
+                                        valid_single_norms.add(normalize_str(rec["Name"]))
+                                    if eid in ename:
+                                        valid_single_norms.add(normalize_str(ename[eid]))
+                            for ans in answers:
+                                if normalize_str(ans) not in valid_single_norms:
+                                    self.log_issue(
+                                        "this_and_that",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Multi-entity Frankencareer answer '{ans}': no single entity_id "
+                                        f"satisfies both '{st_a}' and '{st_b}'",
+                                        "player",
+                                        ans,
+                                    )
 
             # Tier 1 deterministic pool-parity audit against .player_career_db.pkl,
             # all_players.json, and data/honours_registry.json

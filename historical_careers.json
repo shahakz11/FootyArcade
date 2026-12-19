@@ -9,7 +9,9 @@
       "Paris Saint-Germain",
       "Real Sociedad",
       "Al-Arabi"
-    ]
+    ],
+    "player_id": 129473,
+    "wikidata_qid": "Q455611"
   },
   "Rafinha": {
     "nationality": "Brazil",
@@ -23,7 +25,9 @@
       "Olympiacos",
       "Grêmio",
       "São Paulo"
-    ]
+    ],
+    "player_id": 33947,
+    "wikidata_qid": "Q174926"
   },
   "Diego Lugano": {
     "nationality": "Uruguay",
@@ -38,7 +42,9 @@
       "West Bromwich Albion",
       "BK Häcken",
       "Cerro Porteño"
-    ]
+    ],
+    "player_id": 13829,
+    "wikidata_qid": "Q373547"
   },
   "Cristian Rodríguez": {
     "nationality": "Uruguay",
@@ -53,7 +59,9 @@
       "Grêmio",
       "Independiente",
       "Plaza Colonia"
-    ]
+    ],
+    "player_id": 33448,
+    "wikidata_qid": "Q314376"
   },
   "Carlos Bueno": {
     "nationality": "Uruguay",
@@ -75,7 +83,9 @@
       "Liverpool Montevideo",
       "Santa Tecla",
       "Cerro Largo"
-    ]
+    ],
+    "player_id": 33439,
+    "wikidata_qid": "Q463120"
   },
   "Wesley Sneijder": {
     "nationality": "Netherlands",
@@ -87,7 +97,9 @@
       "Galatasaray",
       "Nice",
       "Al-Gharafa"
-    ]
+    ],
+    "player_id": 4673,
+    "wikidata_qid": "Q124086"
   },
   "Cristian Chivu": {
     "nationality": "Romania",
@@ -98,7 +110,9 @@
       "Ajax",
       "Roma",
       "Inter"
-    ]
+    ],
+    "player_id": 4314,
+    "wikidata_qid": "Q210491"
   },
   "Dennis Bergkamp": {
     "nationality": "Netherlands",
@@ -107,7 +121,9 @@
       "Ajax",
       "Inter",
       "Arsenal"
-    ]
+    ],
+    "player_id": "custom:player:dennis-bergkamp-netherlands-attack",
+    "wikidata_qid": "Q185389"
   },
   "Patrick Kluivert": {
     "nationality": "Netherlands",
@@ -120,7 +136,9 @@
       "Valencia",
       "PSV Eindhoven",
       "Lille"
-    ]
+    ],
+    "player_id": "custom:player:patrick-kluivert-netherlands-attack",
+    "wikidata_qid": "Q189686"
   },
   "Frank de Boer": {
     "nationality": "Netherlands",
@@ -132,7 +150,9 @@
       "Rangers",
       "Al-Rayyan",
       "Al-Shamal"
-    ]
+    ],
+    "player_id": "custom:player:frank-de-boer-netherlands-defender",
+    "wikidata_qid": "Q219657"
   },
   "Ronald de Boer": {
     "nationality": "Netherlands",
@@ -144,7 +164,9 @@
       "Rangers",
       "Al-Rayyan",
       "Al-Shamal"
-    ]
+    ],
+    "player_id": 3519,
+    "wikidata_qid": "Q270075"
   },
   "Marc Overmars": {
     "nationality": "Netherlands",
@@ -155,7 +177,9 @@
       "Ajax",
       "Arsenal",
       "Barcelona"
-    ]
+    ],
+    "player_id": "custom:player:marc-overmars-netherlands-attack",
+    "wikidata_qid": "Q219248"
   },
   "Mark van Bommel": {
     "nationality": "Netherlands",
@@ -166,7 +190,9 @@
       "Barcelona",
       "Bayern Munich",
       "AC Milan"
-    ]
+    ],
+    "player_id": 3515,
+    "wikidata_qid": "Q151853"
   },
   "Jari Litmanen": {
     "nationality": "Finland",
@@ -182,7 +208,9 @@
       "Malmö FF",
       "Fulham",
       "Lahti"
-    ]
+    ],
+    "player_id": "custom:player:jari-litmanen-finland-attack",
+    "wikidata_qid": "Q209650"
   },
   "Klaas-Jan Huntelaar": {
     "nationality": "Netherlands",
@@ -196,7 +224,9 @@
       "Real Madrid",
       "AC Milan",
       "Schalke"
-    ]
+    ],
+    "player_id": 4357,
+    "wikidata_qid": "Q26069"
   },
   "Edgar Davids": {
     "nationality": "Netherlands",
@@ -210,7 +240,9 @@
       "Tottenham Hotspur",
       "Crystal Palace",
       "Barnet"
-    ]
+    ],
+    "player_id": 5758,
+    "wikidata_qid": "Q185115"
   },
   "Jaap Stam": {
     "nationality": "Netherlands",
@@ -224,7 +256,9 @@
       "Lazio",
       "AC Milan",
       "Ajax"
-    ]
+    ],
+    "player_id": 3557,
+    "wikidata_qid": "Q216917"
   },
   "Edwin van der Sar": {
     "nationality": "Netherlands",
@@ -235,7 +269,9 @@
       "Fulham",
       "Manchester United",
       "VV Noordwijk"
-    ]
+    ],
+    "player_id": 3516,
+    "wikidata_qid": "Q482955"
   },
   "Ruud van Nistelrooy": {
     "nationality": "Netherlands",
@@ -248,7 +284,9 @@
       "Real Madrid",
       "Hamburg",
       "Málaga"
-    ]
+    ],
+    "player_id": 3407,
+    "wikidata_qid": "Q45626"
   },
   "Arjen Robben": {
     "nationality": "Netherlands",
@@ -259,7 +297,9 @@
       "Chelsea",
       "Real Madrid",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 4360,
+    "wikidata_qid": "Q43913"
   },
   "Robin van Persie": {
     "nationality": "Netherlands",
@@ -269,7 +309,9 @@
       "Arsenal",
       "Manchester United",
       "Fenerbahce"
-    ]
+    ],
+    "player_id": 4380,
+    "wikidata_qid": "Q2339"
   },
   "Rafael van der Vaart": {
     "nationality": "Netherlands",
@@ -282,7 +324,9 @@
       "Real Betis",
       "Midtjylland",
       "Esbjerg"
-    ]
+    ],
+    "player_id": 4192,
+    "wikidata_qid": "Q163974"
   },
   "Giovanni van Bronckhorst": {
     "nationality": "Netherlands",
@@ -293,7 +337,9 @@
       "Rangers",
       "Arsenal",
       "Barcelona"
-    ]
+    ],
+    "player_id": 3191,
+    "wikidata_qid": "Q173360"
   },
   "Dirk Kuyt": {
     "nationality": "Netherlands",
@@ -304,7 +350,9 @@
       "Liverpool",
       "Fenerbahce",
       "Quick Boys"
-    ]
+    ],
+    "player_id": 4010,
+    "wikidata_qid": "Q294214"
   },
   "Clarence Seedorf": {
     "nationality": "Netherlands",
@@ -316,7 +364,9 @@
       "Inter",
       "AC Milan",
       "Botafogo"
-    ]
+    ],
+    "player_id": 4168,
+    "wikidata_qid": "Q484909"
   },
   "Zlatan Ibrahimović": {
     "nationality": "Sweden",
@@ -331,7 +381,9 @@
       "Paris Saint-Germain",
       "Manchester United",
       "LA Galaxy"
-    ]
+    ],
+    "player_id": 3455,
+    "wikidata_qid": "Q46896"
   },
   "Maxwell": {
     "nationality": "Brazil",
@@ -343,7 +395,9 @@
       "Inter",
       "Barcelona",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 4317,
+    "wikidata_qid": "Q215040"
   },
   "Christian Eriksen": {
     "nationality": "Denmark",
@@ -354,7 +408,9 @@
       "Inter",
       "Brentford",
       "Manchester United"
-    ]
+    ],
+    "player_id": 69633,
+    "wikidata_qid": "Q294951"
   },
   "Jan Vertonghen": {
     "nationality": "Belgium",
@@ -365,7 +421,9 @@
       "Tottenham Hotspur",
       "Benfica",
       "Anderlecht"
-    ]
+    ],
+    "player_id": 43250,
+    "wikidata_qid": "Q313170"
   },
   "Toby Alderweireld": {
     "nationality": "Belgium",
@@ -377,7 +435,9 @@
       "Tottenham Hotspur",
       "Al-Duhail",
       "Royal Antwerp"
-    ]
+    ],
+    "player_id": 42710,
+    "wikidata_qid": "Q128840"
   },
   "Thomas Vermaelen": {
     "nationality": "Belgium",
@@ -389,7 +449,9 @@
       "Barcelona",
       "Roma",
       "Vissel Kobe"
-    ]
+    ],
+    "player_id": 15904,
+    "wikidata_qid": "Q184177"
   },
   "Ryan Babel": {
     "nationality": "Netherlands",
@@ -404,7 +466,9 @@
       "Fulham",
       "Galatasaray",
       "Eyüpspor"
-    ]
+    ],
+    "player_id": 16135,
+    "wikidata_qid": "Q184218"
   },
   "Steven Pienaar": {
     "nationality": "South Africa",
@@ -417,7 +481,9 @@
       "Tottenham Hotspur",
       "Sunderland",
       "Bidvest Wits"
-    ]
+    ],
+    "player_id": 4321,
+    "wikidata_qid": "Q193488"
   },
   "Mido": {
     "nationality": "Egypt",
@@ -434,7 +500,9 @@
       "Wigan Athletic",
       "West Ham United",
       "Barnsley"
-    ]
+    ],
+    "player_id": 4329,
+    "wikidata_qid": "Q294387"
   },
   "Nwankwo Kanu": {
     "nationality": "Nigeria",
@@ -446,7 +514,9 @@
       "Arsenal",
       "West Bromwich Albion",
       "Portsmouth"
-    ]
+    ],
+    "player_id": 3133,
+    "wikidata_qid": "Q599675"
   },
   "Finidi George": {
     "nationality": "Nigeria",
@@ -459,7 +529,9 @@
       "Real Betis",
       "Mallorca",
       "Ipswich Town"
-    ]
+    ],
+    "player_id": "custom:player:finidi-george-nigeria-attack",
+    "wikidata_qid": "Q379349"
   },
   "Sunday Oliseh": {
     "nationality": "Nigeria",
@@ -474,7 +546,9 @@
       "Borussia Dortmund",
       "Bochum",
       "Genk"
-    ]
+    ],
+    "player_id": "custom:player:sunday-oliseh-nigeria-midfield",
+    "wikidata_qid": "Q434750"
   },
   "Brian Laudrup": {
     "nationality": "Denmark",
@@ -489,7 +563,9 @@
       "Chelsea",
       "Copenhagen",
       "Ajax"
-    ]
+    ],
+    "player_id": "custom:player:brian-laudrup-denmark-attack",
+    "wikidata_qid": "Q212854"
   },
   "Michael Laudrup": {
     "nationality": "Denmark",
@@ -503,7 +579,9 @@
       "Real Madrid",
       "Vissel Kobe",
       "Ajax"
-    ]
+    ],
+    "player_id": "custom:player:michael-laudrup-denmark-attack",
+    "wikidata_qid": "Q188720"
   },
   "Ronald Koeman": {
     "nationality": "Netherlands",
@@ -514,7 +592,9 @@
       "PSV Eindhoven",
       "Barcelona",
       "Feyenoord"
-    ]
+    ],
+    "player_id": "custom:player:ronald-koeman-netherlands-defender",
+    "wikidata_qid": "Q192635"
   },
   "Frank Rijkaard": {
     "nationality": "Netherlands",
@@ -524,7 +604,9 @@
       "Sporting CP",
       "Real Zaragoza",
       "AC Milan"
-    ]
+    ],
+    "player_id": "custom:player:frank-rijkaard-netherlands-midfield",
+    "wikidata_qid": "Q169098"
   },
   "Marco van Basten": {
     "nationality": "Netherlands",
@@ -532,7 +614,9 @@
     "clubs": [
       "Ajax",
       "AC Milan"
-    ]
+    ],
+    "player_id": "custom:player:marco-van-basten-netherlands-attack",
+    "wikidata_qid": "Q483629"
   },
   "Ruud Gullit": {
     "nationality": "Netherlands",
@@ -544,7 +628,9 @@
       "AC Milan",
       "Sampdoria",
       "Chelsea"
-    ]
+    ],
+    "player_id": "custom:player:ruud-gullit-netherlands-midfield",
+    "wikidata_qid": "Q173972"
   },
   "Johan Cruyff": {
     "nationality": "Netherlands",
@@ -556,7 +642,9 @@
       "Washington Diplomats",
       "Levante",
       "Feyenoord"
-    ]
+    ],
+    "player_id": "custom:player:johan-cruyff-netherlands-attack",
+    "wikidata_qid": "Q17163"
   },
   "Andy van der Meyde": {
     "nationality": "Netherlands",
@@ -567,7 +655,9 @@
       "Inter",
       "Everton",
       "PSV Eindhoven"
-    ]
+    ],
+    "player_id": 3772,
+    "wikidata_qid": "Q311983"
   },
   "Johnny Heitinga": {
     "nationality": "Netherlands",
@@ -578,7 +668,8 @@
       "Everton",
       "Fulham",
       "Hertha Berlin"
-    ]
+    ],
+    "player_id": "custom:player:johnny-heitinga-netherlands-defender"
   },
   "Nigel de Jong": {
     "nationality": "Netherlands",
@@ -593,7 +684,9 @@
       "Mainz 05",
       "Al-Ahli",
       "Al-Shahaniya"
-    ]
+    ],
+    "player_id": 4672,
+    "wikidata_qid": "Q185650"
   },
   "Gregory van der Wiel": {
     "nationality": "Netherlands",
@@ -604,7 +697,9 @@
       "Fenerbahce",
       "Cagliari",
       "Toronto FC"
-    ]
+    ],
+    "player_id": 45548,
+    "wikidata_qid": "Q201367"
   },
   "Maarten Stekelenburg": {
     "nationality": "Netherlands",
@@ -616,7 +711,9 @@
       "Monaco",
       "Southampton",
       "Everton"
-    ]
+    ],
+    "player_id": 4311,
+    "wikidata_qid": "Q182685"
   },
   "Kenneth Vermeer": {
     "nationality": "Netherlands",
@@ -628,7 +725,9 @@
       "Club Brugge",
       "Los Angeles FC",
       "PEC Zwolle"
-    ]
+    ],
+    "player_id": 30290,
+    "wikidata_qid": "Q128905"
   },
   "Shota Arveladze": {
     "nationality": "Georgia",
@@ -640,7 +739,9 @@
       "Rangers",
       "AZ Alkmaar",
       "Levante"
-    ]
+    ],
+    "player_id": 9487,
+    "wikidata_qid": "Q314365"
   },
   "Luis Suárez": {
     "nationality": "Uruguay",
@@ -654,7 +755,9 @@
       "Atletico Madrid",
       "Grêmio",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 44352,
+    "wikidata_qid": "Q26517"
   },
   "Dušan Tadić": {
     "nationality": "Serbia",
@@ -666,7 +769,9 @@
       "Southampton",
       "Ajax",
       "Fenerbahce"
-    ]
+    ],
+    "player_id": 36139,
+    "wikidata_qid": "Q713895"
   },
   "Daley Blind": {
     "nationality": "Netherlands",
@@ -677,7 +782,9 @@
       "Manchester United",
       "Bayern Munich",
       "Girona"
-    ]
+    ],
+    "player_id": 12282,
+    "wikidata_qid": "Q128912"
   },
   "Davy Klaassen": {
     "nationality": "Netherlands",
@@ -687,7 +794,9 @@
       "Everton",
       "Werder Bremen",
       "Inter"
-    ]
+    ],
+    "player_id": 182932,
+    "wikidata_qid": "Q129101"
   },
   "Donny van de Beek": {
     "nationality": "Netherlands",
@@ -698,7 +807,9 @@
       "Everton",
       "Eintracht Frankfurt",
       "Girona"
-    ]
+    ],
+    "player_id": 288255,
+    "wikidata_qid": "Q19059840"
   },
   "Hakim Ziyech": {
     "nationality": "Morocco",
@@ -709,7 +820,9 @@
       "Ajax",
       "Chelsea",
       "Galatasaray"
-    ]
+    ],
+    "player_id": 217111,
+    "wikidata_qid": "Q327456"
   },
   "Matthijs de Ligt": {
     "nationality": "Netherlands",
@@ -719,7 +832,9 @@
       "Juventus",
       "Bayern Munich",
       "Manchester United"
-    ]
+    ],
+    "player_id": 326031,
+    "wikidata_qid": "Q26259982"
   },
   "Frenkie de Jong": {
     "nationality": "Netherlands",
@@ -728,7 +843,9 @@
       "Willem II",
       "Ajax",
       "Barcelona"
-    ]
+    ],
+    "player_id": 326330,
+    "wikidata_qid": "Q19898898"
   },
   "Antony": {
     "nationality": "Brazil",
@@ -737,7 +854,9 @@
       "São Paulo",
       "Ajax",
       "Manchester United"
-    ]
+    ],
+    "player_id": 602105,
+    "wikidata_qid": "Q59205608"
   },
   "Lisandro Martínez": {
     "nationality": "Argentina",
@@ -747,7 +866,9 @@
       "Defensa y Justicia",
       "Ajax",
       "Manchester United"
-    ]
+    ],
+    "player_id": 480762,
+    "wikidata_qid": "Q30881092"
   },
   "Edson Álvarez": {
     "nationality": "Mexico",
@@ -756,7 +877,9 @@
       "América",
       "Ajax",
       "West Ham United"
-    ]
+    ],
+    "player_id": 401356,
+    "wikidata_qid": "Q27859514"
   },
   "Mohammed Kudus": {
     "nationality": "Ghana",
@@ -765,7 +888,9 @@
       "Nordsjælland",
       "Ajax",
       "West Ham United"
-    ]
+    ],
+    "player_id": 543499,
+    "wikidata_qid": "Q56877051"
   },
   "Jurriën Timber": {
     "nationality": "Netherlands",
@@ -773,7 +898,9 @@
     "clubs": [
       "Ajax",
       "Arsenal"
-    ]
+    ],
+    "player_id": 420243,
+    "wikidata_qid": "Q53952196"
   },
   "André Onana": {
     "nationality": "Cameroon",
@@ -783,7 +910,9 @@
       "Ajax",
       "Inter",
       "Manchester United"
-    ]
+    ],
+    "player_id": 234509,
+    "wikidata_qid": "Q19116103"
   },
   "Phillip Cocu": {
     "nationality": "Netherlands",
@@ -794,7 +923,9 @@
       "PSV Eindhoven",
       "Barcelona",
       "Al-Jazira"
-    ]
+    ],
+    "player_id": "custom:player:phillip-cocu-netherlands-midfield",
+    "wikidata_qid": "Q11958"
   },
   "Boudewijn Zenden": {
     "nationality": "Netherlands",
@@ -807,7 +938,9 @@
       "Liverpool",
       "Marseille",
       "Sunderland"
-    ]
+    ],
+    "player_id": "custom:player:boudewijn-zenden-netherlands-midfield",
+    "wikidata_qid": "Q271615"
   },
   "Jimmy Floyd Hasselbaink": {
     "nationality": "Netherlands",
@@ -823,7 +956,9 @@
       "Middlesbrough",
       "Charlton",
       "Cardiff City"
-    ]
+    ],
+    "player_id": 3175,
+    "wikidata_qid": "Q223176"
   },
   "Pierre van Hooijdonk": {
     "nationality": "Netherlands",
@@ -837,7 +972,9 @@
       "Benfica",
       "Feyenoord",
       "Fenerbahce"
-    ]
+    ],
+    "player_id": 3520,
+    "wikidata_qid": "Q312659"
   },
   "Roy Makaay": {
     "nationality": "Netherlands",
@@ -848,7 +985,9 @@
       "Deportivo La Coruña",
       "Bayern Munich",
       "Feyenoord"
-    ]
+    ],
+    "player_id": 3994,
+    "wikidata_qid": "Q152725"
   },
   "Cristiano Ronaldo": {
     "nationality": "Portugal",
@@ -859,7 +998,9 @@
       "Real Madrid",
       "Juventus",
       "Al-Nassr"
-    ]
+    ],
+    "player_id": 8198,
+    "wikidata_qid": "Q11571"
   },
   "Karim Benzema": {
     "nationality": "France",
@@ -868,7 +1009,9 @@
       "Lyon",
       "Real Madrid",
       "Al-Ittihad"
-    ]
+    ],
+    "player_id": 18922,
+    "wikidata_qid": "Q1912"
   },
   "Gareth Bale": {
     "nationality": "Wales",
@@ -878,7 +1021,9 @@
       "Tottenham Hotspur",
       "Real Madrid",
       "Los Angeles FC"
-    ]
+    ],
+    "player_id": 39381,
+    "wikidata_qid": "Q184586"
   },
   "Luka Modrić": {
     "nationality": "Croatia",
@@ -889,7 +1034,9 @@
       "Inter Zapresic",
       "Tottenham Hotspur",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 27992,
+    "wikidata_qid": "Q483837"
   },
   "Toni Kroos": {
     "nationality": "Germany",
@@ -898,7 +1045,9 @@
       "Bayern Munich",
       "Bayer Leverkusen",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 31909,
+    "wikidata_qid": "Q131234"
   },
   "Casemiro": {
     "nationality": "Brazil",
@@ -908,7 +1057,9 @@
       "Real Madrid",
       "Porto",
       "Manchester United"
-    ]
+    ],
+    "player_id": 16306,
+    "wikidata_qid": "Q616664"
   },
   "Sergio Ramos": {
     "nationality": "Spain",
@@ -917,7 +1068,9 @@
       "Sevilla",
       "Real Madrid",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 25557,
+    "wikidata_qid": "Q483309"
   },
   "Marcelo": {
     "nationality": "Brazil",
@@ -926,7 +1079,9 @@
       "Fluminense",
       "Real Madrid",
       "Olympiacos"
-    ]
+    ],
+    "player_id": 44501,
+    "wikidata_qid": "Q38136"
   },
   "Dani Carvajal": {
     "nationality": "Spain",
@@ -934,7 +1089,9 @@
     "clubs": [
       "Real Madrid",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": 138927,
+    "wikidata_qid": "Q127452"
   },
   "Keylor Navas": {
     "nationality": "Costa Rica",
@@ -946,7 +1103,9 @@
       "Real Madrid",
       "Paris Saint-Germain",
       "Nottingham Forest"
-    ]
+    ],
+    "player_id": 79422,
+    "wikidata_qid": "Q969423"
   },
   "Iker Casillas": {
     "nationality": "Spain",
@@ -954,7 +1113,9 @@
     "clubs": [
       "Real Madrid",
       "Porto"
-    ]
+    ],
+    "player_id": 3979,
+    "wikidata_qid": "Q11584"
   },
   "Raúl": {
     "nationality": "Spain",
@@ -964,7 +1125,9 @@
       "Schalke",
       "Al-Sadd",
       "New York Cosmos"
-    ]
+    ],
+    "player_id": 7349,
+    "wikidata_qid": "Q11576"
   },
   "Guti": {
     "nationality": "Spain",
@@ -972,7 +1135,9 @@
     "clubs": [
       "Real Madrid",
       "Besiktas"
-    ]
+    ],
+    "player_id": 7530,
+    "wikidata_qid": "Q194461"
   },
   "Fernando Hierro": {
     "nationality": "Spain",
@@ -982,7 +1147,9 @@
       "Real Madrid",
       "Al-Rayyan",
       "Bolton Wanderers"
-    ]
+    ],
+    "player_id": "custom:player:fernando-hierro-spain-defender",
+    "wikidata_qid": "Q205499"
   },
   "Fernando Morientes": {
     "nationality": "Spain",
@@ -995,7 +1162,9 @@
       "Liverpool",
       "Valencia",
       "Marseille"
-    ]
+    ],
+    "player_id": 7531,
+    "wikidata_qid": "Q45567"
   },
   "Roberto Carlos": {
     "nationality": "Brazil",
@@ -1009,7 +1178,9 @@
       "Corinthians",
       "Anzhi Makhachkala",
       "Delhi Dynamos"
-    ]
+    ],
+    "player_id": 7518,
+    "wikidata_qid": "Q429039"
   },
   "Zinedine Zidane": {
     "nationality": "France",
@@ -1019,7 +1190,9 @@
       "Bordeaux",
       "Juventus",
       "Real Madrid"
-    ]
+    ],
+    "player_id": "custom:player:zinedine-zidane-france-midfield",
+    "wikidata_qid": "Q1835"
   },
   "Luis Figo": {
     "nationality": "Portugal",
@@ -1029,7 +1202,9 @@
       "Barcelona",
       "Real Madrid",
       "Inter"
-    ]
+    ],
+    "player_id": 3446,
+    "wikidata_qid": "Q483145"
   },
   "Ronaldo": {
     "nationality": "Brazil",
@@ -1042,7 +1217,9 @@
       "Real Madrid",
       "AC Milan",
       "Corinthians"
-    ]
+    ],
+    "player_id": 3140,
+    "wikidata_qid": "Q529207"
   },
   "David Beckham": {
     "nationality": "England",
@@ -1054,7 +1231,9 @@
       "LA Galaxy",
       "AC Milan",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 3139,
+    "wikidata_qid": "Q10520"
   },
   "Michael Owen": {
     "nationality": "England",
@@ -1065,7 +1244,9 @@
       "Newcastle United",
       "Manchester United",
       "Stoke City"
-    ]
+    ],
+    "player_id": 1397,
+    "wikidata_qid": "Q128829"
   },
   "Robinho": {
     "nationality": "Brazil",
@@ -1080,7 +1261,9 @@
       "Atlético Mineiro",
       "Sivasspor",
       "Basaksehir"
-    ]
+    ],
+    "player_id": 15511,
+    "wikidata_qid": "Q58441"
   },
   "Mesut Özil": {
     "nationality": "Germany",
@@ -1092,7 +1275,9 @@
       "Arsenal",
       "Fenerbahce",
       "Basaksehir"
-    ]
+    ],
+    "player_id": 35664,
+    "wikidata_qid": "Q83488"
   },
   "Angel Di Maria": {
     "nationality": "Argentina",
@@ -1104,7 +1289,9 @@
       "Manchester United",
       "Paris Saint-Germain",
       "Juventus"
-    ]
+    ],
+    "player_id": 45320,
+    "wikidata_qid": "Q251683"
   },
   "Gonzalo Higuaín": {
     "nationality": "Argentina",
@@ -1117,7 +1304,9 @@
       "AC Milan",
       "Chelsea",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 39153,
+    "wikidata_qid": "Q483846"
   },
   "Xabi Alonso": {
     "nationality": "Spain",
@@ -1128,7 +1317,9 @@
       "Liverpool",
       "Real Madrid",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 7476,
+    "wikidata_qid": "Q208104"
   },
   "Sami Khedira": {
     "nationality": "Germany",
@@ -1138,7 +1329,9 @@
       "Real Madrid",
       "Juventus",
       "Hertha Berlin"
-    ]
+    ],
+    "player_id": 29401,
+    "wikidata_qid": "Q54094"
   },
   "Pepe": {
     "nationality": "Portugal",
@@ -1148,7 +1341,9 @@
       "Porto",
       "Real Madrid",
       "Besiktas"
-    ]
+    ],
+    "player_id": 14132,
+    "wikidata_qid": "Q485697"
   },
   "Raphaël Varane": {
     "nationality": "France",
@@ -1158,7 +1353,9 @@
       "Real Madrid",
       "Manchester United",
       "Como"
-    ]
+    ],
+    "player_id": 164770,
+    "wikidata_qid": "Q489039"
   },
   "Fabio Cannavaro": {
     "nationality": "Italy",
@@ -1170,7 +1367,9 @@
       "Juventus",
       "Real Madrid",
       "Al-Ahli"
-    ]
+    ],
+    "player_id": 5775,
+    "wikidata_qid": "Q102027"
   },
   "Steve McManaman": {
     "nationality": "England",
@@ -1179,7 +1378,9 @@
       "Liverpool",
       "Real Madrid",
       "Manchester City"
-    ]
+    ],
+    "player_id": "custom:player:steve-mcmanaman-england-midfield",
+    "wikidata_qid": "Q294501"
   },
   "Fernando Redondo": {
     "nationality": "Argentina",
@@ -1189,7 +1390,9 @@
       "Tenerife",
       "Real Madrid",
       "AC Milan"
-    ]
+    ],
+    "player_id": 5811,
+    "wikidata_qid": "Q295456"
   },
   "Claude Makélélé": {
     "nationality": "France",
@@ -1202,7 +1405,9 @@
       "Real Madrid",
       "Chelsea",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 4182,
+    "wikidata_qid": "Q184362"
   },
   "Michael Essien": {
     "nationality": "Ghana",
@@ -1216,7 +1421,9 @@
       "Panathinaikos",
       "Persib Bandung",
       "Sabail"
-    ]
+    ],
+    "player_id": 5588,
+    "wikidata_qid": "Q969520"
   },
   "Emmanuel Adebayor": {
     "nationality": "Togo",
@@ -1232,7 +1439,9 @@
       "Basaksehir",
       "Kayserispor",
       "Olimpia"
-    ]
+    ],
+    "player_id": 8883,
+    "wikidata_qid": "Q386876"
   },
   "Nicolas Anelka": {
     "nationality": "France",
@@ -1250,7 +1459,9 @@
       "Juventus",
       "West Bromwich Albion",
       "Mumbai City"
-    ]
+    ],
+    "player_id": 3226,
+    "wikidata_qid": "Q1939"
   },
   "Álvaro Morata": {
     "nationality": "Spain",
@@ -1261,11 +1472,13 @@
       "Chelsea",
       "Atletico Madrid",
       "AC Milan"
-    ]
+    ],
+    "player_id": 128223,
+    "wikidata_qid": "Q48770"
   },
   "James Rodríguez": {
     "nationality": "Colombia",
-    "position": "Midfield",
+    "position": "Attack",
     "clubs": [
       "Envigado",
       "Banfield",
@@ -1278,7 +1491,9 @@
       "Olympiacos",
       "São Paulo",
       "Rayo Vallecano"
-    ]
+    ],
+    "player_id": 88103,
+    "wikidata_qid": "Q368441"
   },
   "Isco": {
     "nationality": "Spain",
@@ -1289,7 +1504,9 @@
       "Real Madrid",
       "Sevilla",
       "Real Betis"
-    ]
+    ],
+    "player_id": 85288,
+    "wikidata_qid": "Q80892"
   },
   "Asier Illarramendi": {
     "nationality": "Spain",
@@ -1298,7 +1515,9 @@
       "Real Sociedad",
       "Real Madrid",
       "FC Dallas"
-    ]
+    ],
+    "player_id": 59344,
+    "wikidata_qid": "Q127499"
   },
   "Lionel Messi": {
     "nationality": "Argentina",
@@ -1307,7 +1526,9 @@
       "Barcelona",
       "Paris Saint-Germain",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 28003,
+    "wikidata_qid": "Q615"
   },
   "Xavi": {
     "nationality": "Spain",
@@ -1315,7 +1536,9 @@
     "clubs": [
       "Barcelona",
       "Al-Sadd"
-    ]
+    ],
+    "player_id": 7607,
+    "wikidata_qid": "Q17500"
   },
   "Andrés Iniesta": {
     "nationality": "Spain",
@@ -1324,7 +1547,9 @@
       "Barcelona",
       "Vissel Kobe",
       "Emirates Club"
-    ]
+    ],
+    "player_id": 7600,
+    "wikidata_qid": "Q43729"
   },
   "Sergio Busquets": {
     "nationality": "Spain",
@@ -1332,7 +1557,9 @@
     "clubs": [
       "Barcelona",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 65230,
+    "wikidata_qid": "Q49704"
   },
   "Gerard Piqué": {
     "nationality": "Spain",
@@ -1341,14 +1568,18 @@
       "Manchester United",
       "Real Zaragoza",
       "Barcelona"
-    ]
+    ],
+    "player_id": 18944,
+    "wikidata_qid": "Q17507"
   },
   "Carles Puyol": {
     "nationality": "Spain",
     "position": "Defender",
     "clubs": [
       "Barcelona"
-    ]
+    ],
+    "player_id": 7594,
+    "wikidata_qid": "Q17158"
   },
   "Dani Alves": {
     "nationality": "Brazil",
@@ -1361,7 +1592,9 @@
       "Paris Saint-Germain",
       "São Paulo",
       "Pumas UNAM"
-    ]
+    ],
+    "player_id": 15951,
+    "wikidata_qid": "Q172720"
   },
   "Jordi Alba": {
     "nationality": "Spain",
@@ -1371,7 +1604,9 @@
       "Gimnàstic",
       "Barcelona",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 69751,
+    "wikidata_qid": "Q187159"
   },
   "Víctor Valdés": {
     "nationality": "Spain",
@@ -1381,7 +1616,9 @@
       "Manchester United",
       "Standard Liège",
       "Middlesbrough"
-    ]
+    ],
+    "player_id": 7589,
+    "wikidata_qid": "Q47548"
   },
   "Javier Mascherano": {
     "nationality": "Argentina",
@@ -1394,7 +1631,9 @@
       "Barcelona",
       "Hebei China Fortune",
       "Estudiantes"
-    ]
+    ],
+    "player_id": 19981,
+    "wikidata_qid": "Q161571"
   },
   "Ronaldinho": {
     "nationality": "Brazil",
@@ -1408,7 +1647,9 @@
       "Atlético Mineiro",
       "Querétaro",
       "Fluminense"
-    ]
+    ],
+    "player_id": 3373,
+    "wikidata_qid": "Q39444"
   },
   "Samuel Eto'o": {
     "nationality": "Cameroon",
@@ -1427,7 +1668,9 @@
       "Antalyaspor",
       "Konyaspor",
       "Qatar SC"
-    ]
+    ],
+    "player_id": 4257,
+    "wikidata_qid": "Q1255625"
   },
   "Thierry Henry": {
     "nationality": "France",
@@ -1438,7 +1681,9 @@
       "Arsenal",
       "Barcelona",
       "New York Red Bulls"
-    ]
+    ],
+    "player_id": 3207,
+    "wikidata_qid": "Q45901"
   },
   "David Villa": {
     "nationality": "Spain",
@@ -1452,7 +1697,9 @@
       "Melbourne City",
       "New York City",
       "Vissel Kobe"
-    ]
+    ],
+    "player_id": 7980,
+    "wikidata_qid": "Q83006"
   },
   "Pedro": {
     "nationality": "Spain",
@@ -1462,7 +1709,9 @@
       "Chelsea",
       "Roma",
       "Lazio"
-    ]
+    ],
+    "player_id": 65278,
+    "wikidata_qid": "Q179773"
   },
   "Cesc Fàbregas": {
     "nationality": "Spain",
@@ -1473,7 +1722,9 @@
       "Chelsea",
       "Monaco",
       "Como"
-    ]
+    ],
+    "player_id": 8806,
+    "wikidata_qid": "Q17499"
   },
   "Alexis Sánchez": {
     "nationality": "Chile",
@@ -1488,7 +1739,9 @@
       "Manchester United",
       "Inter",
       "Marseille"
-    ]
+    ],
+    "player_id": 40433,
+    "wikidata_qid": "Q180553"
   },
   "Neymar": {
     "nationality": "Brazil",
@@ -1498,7 +1751,9 @@
       "Barcelona",
       "Paris Saint-Germain",
       "Al-Hilal"
-    ]
+    ],
+    "player_id": 68290,
+    "wikidata_qid": "Q142794"
   },
   "Ivan Rakitić": {
     "nationality": "Croatia",
@@ -1510,7 +1765,9 @@
       "Barcelona",
       "Al-Shabab",
       "Hajduk Split"
-    ]
+    ],
+    "player_id": 32467,
+    "wikidata_qid": "Q115453"
   },
   "Seydou Keita": {
     "nationality": "Mali",
@@ -1525,7 +1782,9 @@
       "Valencia",
       "Roma",
       "El Jaish"
-    ]
+    ],
+    "player_id": 5486,
+    "wikidata_qid": "Q191080"
   },
   "Yaya Touré": {
     "nationality": "Ivory Coast",
@@ -1539,7 +1798,9 @@
       "Barcelona",
       "Manchester City",
       "Qingdao Huanghai"
-    ]
+    ],
+    "player_id": 13091,
+    "wikidata_qid": "Q184277"
   },
   "Éric Abidal": {
     "nationality": "France",
@@ -1550,7 +1811,9 @@
       "Lyon",
       "Barcelona",
       "Olympiacos"
-    ]
+    ],
+    "player_id": 5283,
+    "wikidata_qid": "Q1935"
   },
   "Ludovic Giuly": {
     "nationality": "France",
@@ -1563,7 +1826,9 @@
       "Paris Saint-Germain",
       "Lorient",
       "Monts d'Or Azergues"
-    ]
+    ],
+    "player_id": 5299,
+    "wikidata_qid": "Q219771"
   },
   "Deco": {
     "nationality": "Portugal",
@@ -1576,7 +1841,9 @@
       "Barcelona",
       "Chelsea",
       "Fluminense"
-    ]
+    ],
+    "player_id": 8564,
+    "wikidata_qid": "Q659634"
   },
   "Juliano Belletti": {
     "nationality": "Brazil",
@@ -1590,7 +1857,9 @@
       "Chelsea",
       "Fluminense",
       "Ceará"
-    ]
+    ],
+    "player_id": "custom:player:juliano-belletti-brazil-defender",
+    "wikidata_qid": "Q237561"
   },
   "Edmílson": {
     "nationality": "Brazil",
@@ -1603,7 +1872,9 @@
       "Palmeiras",
       "Real Zaragoza",
       "Ceará"
-    ]
+    ],
+    "player_id": 52391,
+    "wikidata_qid": "Q536096"
   },
   "Sylvinho": {
     "nationality": "Brazil",
@@ -1614,7 +1885,9 @@
       "Celta Vigo",
       "Barcelona",
       "Manchester City"
-    ]
+    ],
+    "player_id": 3359,
+    "wikidata_qid": "Q312002"
   },
   "Rivaldo": {
     "nationality": "Brazil",
@@ -1634,7 +1907,9 @@
       "São Paulo",
       "Kabuscorp",
       "São Caetano"
-    ]
+    ],
+    "player_id": 3372,
+    "wikidata_qid": "Q483577"
   },
   "Romário": {
     "nationality": "Brazil",
@@ -1650,7 +1925,9 @@
       "Miami FC",
       "Adelaide United",
       "América-RJ"
-    ]
+    ],
+    "player_id": 7942,
+    "wikidata_qid": "Q178649"
   },
   "Hristo Stoichkov": {
     "nationality": "Bulgaria",
@@ -1664,7 +1941,9 @@
       "Kashiwa Reysol",
       "Chicago Fire",
       "D.C. United"
-    ]
+    ],
+    "player_id": 7938,
+    "wikidata_qid": "Q187125"
   },
   "Gheorghe Hagi": {
     "nationality": "Romania",
@@ -1677,7 +1956,9 @@
       "Brescia",
       "Barcelona",
       "Galatasaray"
-    ]
+    ],
+    "player_id": "custom:player:gheorghe-hagi-romania-midfield",
+    "wikidata_qid": "Q189892"
   },
   "Luis Enrique": {
     "nationality": "Spain",
@@ -1686,7 +1967,9 @@
       "Sporting Gijón",
       "Real Madrid",
       "Barcelona"
-    ]
+    ],
+    "player_id": "custom:player:luis-enrique-spain-midfield",
+    "wikidata_qid": "Q222789"
   },
   "Pep Guardiola": {
     "nationality": "Spain",
@@ -1697,7 +1980,9 @@
       "Roma",
       "Al-Ahli",
       "Dorados de Sinaloa"
-    ]
+    ],
+    "player_id": "custom:player:pep-guardiola-spain-midfield",
+    "wikidata_qid": "Q164038"
   },
   "Sergi Barjuán": {
     "nationality": "Spain",
@@ -1705,7 +1990,8 @@
     "clubs": [
       "Barcelona",
       "Atletico Madrid"
-    ]
+    ],
+    "player_id": "custom:player:sergi-barjuan-spain-defender"
   },
   "Albert Ferrer": {
     "nationality": "Spain",
@@ -1714,7 +2000,9 @@
       "Barcelona",
       "Tenerife",
       "Chelsea"
-    ]
+    ],
+    "player_id": 3152,
+    "wikidata_qid": "Q316809"
   },
   "Guillermo Amor": {
     "nationality": "Spain",
@@ -1724,7 +2012,9 @@
       "Fiorentina",
       "Villarreal",
       "Livingston"
-    ]
+    ],
+    "player_id": "custom:player:guillermo-amor-spain-midfield",
+    "wikidata_qid": "Q342808"
   },
   "José Mari Bakero": {
     "nationality": "Spain",
@@ -1733,7 +2023,9 @@
       "Real Sociedad",
       "Barcelona",
       "Veracruz"
-    ]
+    ],
+    "player_id": "custom:player:jose-mari-bakero-spain-attack",
+    "wikidata_qid": "Q325950"
   },
   "Txiki Begiristain": {
     "nationality": "Spain",
@@ -1743,7 +2035,9 @@
       "Barcelona",
       "Deportivo La Coruña",
       "Urawa Red Diamonds"
-    ]
+    ],
+    "player_id": "custom:player:txiki-begiristain-spain-attack",
+    "wikidata_qid": "Q317201"
   },
   "Andoni Zubizarreta": {
     "nationality": "Spain",
@@ -1752,7 +2046,9 @@
       "Athletic Bilbao",
       "Barcelona",
       "Valencia"
-    ]
+    ],
+    "player_id": "custom:player:andoni-zubizarreta-spain-goalkeeper",
+    "wikidata_qid": "Q215963"
   },
   "Javier Saviola": {
     "nationality": "Argentina",
@@ -1767,7 +2063,9 @@
       "Málaga",
       "Olympiacos",
       "Hellas Verona"
-    ]
+    ],
+    "player_id": 7611,
+    "wikidata_qid": "Q186071"
   },
   "Juan Román Riquelme": {
     "nationality": "Argentina",
@@ -1777,21 +2075,27 @@
       "Barcelona",
       "Villarreal",
       "Argentinos Juniors"
-    ]
+    ],
+    "player_id": 3854,
+    "wikidata_qid": "Q192965"
   },
   "Paolo Maldini": {
     "nationality": "Italy",
     "position": "Defender",
     "clubs": [
       "AC Milan"
-    ]
+    ],
+    "player_id": 5803,
+    "wikidata_qid": "Q483027"
   },
   "Franco Baresi": {
     "nationality": "Italy",
     "position": "Defender",
     "clubs": [
       "AC Milan"
-    ]
+    ],
+    "player_id": "custom:player:franco-baresi-italy-defender",
+    "wikidata_qid": "Q189984"
   },
   "Alessandro Costacurta": {
     "nationality": "Italy",
@@ -1799,7 +2103,9 @@
     "clubs": [
       "AC Milan",
       "Monza"
-    ]
+    ],
+    "player_id": 10055,
+    "wikidata_qid": "Q213828"
   },
   "Mauro Tassotti": {
     "nationality": "Italy",
@@ -1807,7 +2113,9 @@
     "clubs": [
       "Lazio",
       "AC Milan"
-    ]
+    ],
+    "player_id": "custom:player:mauro-tassotti-italy-defender",
+    "wikidata_qid": "Q312999"
   },
   "Alessandro Nesta": {
     "nationality": "Italy",
@@ -1817,7 +2125,9 @@
       "AC Milan",
       "Montreal Impact",
       "Chennaiyin"
-    ]
+    ],
+    "player_id": 4171,
+    "wikidata_qid": "Q227892"
   },
   "Thiago Silva": {
     "nationality": "Brazil",
@@ -1827,7 +2137,9 @@
       "AC Milan",
       "Paris Saint-Germain",
       "Chelsea"
-    ]
+    ],
+    "player_id": 29241,
+    "wikidata_qid": "Q210453"
   },
   "Cafu": {
     "nationality": "Brazil",
@@ -1839,7 +2151,9 @@
       "Palmeiras",
       "Roma",
       "AC Milan"
-    ]
+    ],
+    "player_id": 5937,
+    "wikidata_qid": "Q178683"
   },
   "Serginho": {
     "nationality": "Brazil",
@@ -1851,7 +2165,9 @@
       "Cruzeiro",
       "São Paulo",
       "AC Milan"
-    ]
+    ],
+    "player_id": 5819,
+    "wikidata_qid": "Q312140"
   },
   "Dida": {
     "nationality": "Brazil",
@@ -1865,7 +2181,9 @@
       "Portuguesa",
       "Grêmio",
       "Internacional"
-    ]
+    ],
+    "player_id": 5800,
+    "wikidata_qid": "Q188544"
   },
   "Andrea Pirlo": {
     "nationality": "Italy",
@@ -1877,7 +2195,9 @@
       "AC Milan",
       "Juventus",
       "New York City"
-    ]
+    ],
+    "player_id": 5817,
+    "wikidata_qid": "Q43926"
   },
   "Gennaro Gattuso": {
     "nationality": "Italy",
@@ -1888,7 +2208,9 @@
       "Salernitana",
       "AC Milan",
       "Sion"
-    ]
+    ],
+    "player_id": 5813,
+    "wikidata_qid": "Q116980"
   },
   "Massimo Ambrosini": {
     "nationality": "Italy",
@@ -1898,7 +2220,9 @@
       "AC Milan",
       "Vicenza",
       "Fiorentina"
-    ]
+    ],
+    "player_id": 5818,
+    "wikidata_qid": "Q188564"
   },
   "Kaká": {
     "nationality": "Brazil",
@@ -1908,7 +2232,9 @@
       "AC Milan",
       "Real Madrid",
       "Orlando City"
-    ]
+    ],
+    "player_id": 3366,
+    "wikidata_qid": "Q531814"
   },
   "Rui Costa": {
     "nationality": "Portugal",
@@ -1918,7 +2244,9 @@
       "Fafe",
       "Fiorentina",
       "AC Milan"
-    ]
+    ],
+    "player_id": 451858,
+    "wikidata_qid": "Q26405019"
   },
   "Zvonimir Boban": {
     "nationality": "Croatia",
@@ -1928,7 +2256,9 @@
       "Bari",
       "AC Milan",
       "Celta Vigo"
-    ]
+    ],
+    "player_id": "custom:player:zvonimir-boban-croatia-midfield",
+    "wikidata_qid": "Q231468"
   },
   "Dejan Savićević": {
     "nationality": "Montenegro",
@@ -1938,7 +2268,9 @@
       "Red Star Belgrade",
       "AC Milan",
       "Rapid Wien"
-    ]
+    ],
+    "player_id": "custom:player:dejan-savicevic-montenegro-midfield",
+    "wikidata_qid": "Q135625"
   },
   "Andriy Shevchenko": {
     "nationality": "Ukraine",
@@ -1947,7 +2279,9 @@
       "Dynamo Kyiv",
       "AC Milan",
       "Chelsea"
-    ]
+    ],
+    "player_id": 3522,
+    "wikidata_qid": "Q41244"
   },
   "Filippo Inzaghi": {
     "nationality": "Italy",
@@ -1960,7 +2294,9 @@
       "Atalanta",
       "Juventus",
       "AC Milan"
-    ]
+    ],
+    "player_id": 5821,
+    "wikidata_qid": "Q126503"
   },
   "George Weah": {
     "nationality": "Liberia",
@@ -1974,7 +2310,9 @@
       "Manchester City",
       "Marseille",
       "Al-Jazira"
-    ]
+    ],
+    "player_id": "custom:player:george-weah-liberia-attack",
+    "wikidata_qid": "Q173139"
   },
   "Oliver Bierhoff": {
     "nationality": "Germany",
@@ -1989,7 +2327,9 @@
       "AC Milan",
       "Monaco",
       "Chievo"
-    ]
+    ],
+    "player_id": "custom:player:oliver-bierhoff-germany-attack",
+    "wikidata_qid": "Q152844"
   },
   "Jon Dahl Tomasson": {
     "nationality": "Denmark",
@@ -2002,7 +2342,9 @@
       "AC Milan",
       "Stuttgart",
       "Villarreal"
-    ]
+    ],
+    "player_id": 4169,
+    "wikidata_qid": "Q203657"
   },
   "Alexandre Pato": {
     "nationality": "Brazil",
@@ -2016,7 +2358,9 @@
       "Villarreal",
       "Tianjin Quanjian",
       "Orlando City"
-    ]
+    ],
+    "player_id": 37579,
+    "wikidata_qid": "Q138075"
   },
   "Javier Zanetti": {
     "nationality": "Argentina",
@@ -2025,14 +2369,18 @@
       "Talleres",
       "Banfield",
       "Inter"
-    ]
+    ],
+    "player_id": 1161,
+    "wikidata_qid": "Q52876"
   },
   "Giuseppe Bergomi": {
     "nationality": "Italy",
     "position": "Defender",
     "clubs": [
       "Inter"
-    ]
+    ],
+    "player_id": "custom:player:giuseppe-bergomi-italy-defender",
+    "wikidata_qid": "Q235159"
   },
   "Iván Córdoba": {
     "nationality": "Colombia",
@@ -2042,7 +2390,9 @@
       "Atlético Nacional",
       "San Lorenzo",
       "Inter"
-    ]
+    ],
+    "player_id": 5772,
+    "wikidata_qid": "Q231348"
   },
   "Walter Samuel": {
     "nationality": "Argentina",
@@ -2054,7 +2404,9 @@
       "Real Madrid",
       "Inter",
       "Basel"
-    ]
+    ],
+    "player_id": 5938,
+    "wikidata_qid": "Q193702"
   },
   "Marco Materazzi": {
     "nationality": "Italy",
@@ -2068,7 +2420,9 @@
       "Everton",
       "Inter",
       "Chennaiyin"
-    ]
+    ],
+    "player_id": 5778,
+    "wikidata_qid": "Q185081"
   },
   "Lúcio": {
     "nationality": "Brazil",
@@ -2084,7 +2438,9 @@
       "FC Goa",
       "Gama",
       "Brasiliense"
-    ]
+    ],
+    "player_id": 77,
+    "wikidata_qid": "Q156822"
   },
   "Maicon": {
     "nationality": "Brazil",
@@ -2099,7 +2455,9 @@
       "Criciúma",
       "Villa Nova",
       "Tre Penne"
-    ]
+    ],
+    "player_id": 18301,
+    "wikidata_qid": "Q177686"
   },
   "Júlio César": {
     "nationality": "Brazil",
@@ -2111,7 +2469,9 @@
       "Queens Park Rangers",
       "Toronto FC",
       "Benfica"
-    ]
+    ],
+    "player_id": 22412,
+    "wikidata_qid": "Q182459"
   },
   "Francesco Toldo": {
     "nationality": "Italy",
@@ -2122,7 +2482,9 @@
       "Ravenna",
       "Fiorentina",
       "Inter"
-    ]
+    ],
+    "player_id": 5769,
+    "wikidata_qid": "Q234532"
   },
   "Esteban Cambiasso": {
     "nationality": "Argentina",
@@ -2134,7 +2496,9 @@
       "Inter",
       "Leicester City",
       "Olympiacos"
-    ]
+    ],
+    "player_id": 7520,
+    "wikidata_qid": "Q192122"
   },
   "Dejan Stanković": {
     "nationality": "Serbia",
@@ -2143,7 +2507,9 @@
       "Red Star Belgrade",
       "Lazio",
       "Inter"
-    ]
+    ],
+    "player_id": 3428,
+    "wikidata_qid": "Q192640"
   },
   "Thiago Motta": {
     "nationality": "Italy",
@@ -2154,7 +2520,9 @@
       "Genoa",
       "Inter",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 7602,
+    "wikidata_qid": "Q191885"
   },
   "Juan Sebastián Verón": {
     "nationality": "Argentina",
@@ -2169,7 +2537,9 @@
       "Chelsea",
       "Inter",
       "Brandsen"
-    ]
+    ],
+    "player_id": 3143,
+    "wikidata_qid": "Q46502"
   },
   "Diego Simeone": {
     "nationality": "Argentina",
@@ -2182,7 +2552,9 @@
       "Inter",
       "Lazio",
       "Racing Club"
-    ]
+    ],
+    "player_id": "custom:player:diego-simeone-argentina-midfield",
+    "wikidata_qid": "Q258115"
   },
   "Youri Djorkaeff": {
     "nationality": "France",
@@ -2197,7 +2569,9 @@
       "Bolton Wanderers",
       "Blackburn Rovers",
       "New York Red Bulls"
-    ]
+    ],
+    "player_id": 4,
+    "wikidata_qid": "Q217482"
   },
   "Álvaro Recoba": {
     "nationality": "Uruguay",
@@ -2209,7 +2583,9 @@
       "Venezia",
       "Torino",
       "Panionios"
-    ]
+    ],
+    "player_id": 5796,
+    "wikidata_qid": "Q204108"
   },
   "Adriano": {
     "nationality": "Brazil",
@@ -2224,7 +2600,9 @@
       "Corinthians",
       "Atlético Paranaense",
       "Miami United"
-    ]
+    ],
+    "player_id": 5876,
+    "wikidata_qid": "Q170452"
   },
   "Diego Milito": {
     "nationality": "Argentina",
@@ -2234,7 +2612,9 @@
       "Genoa",
       "Zaragoza",
       "Inter"
-    ]
+    ],
+    "player_id": 22202,
+    "wikidata_qid": "Q76089"
   },
   "Mauro Icardi": {
     "nationality": "Argentina",
@@ -2244,11 +2624,13 @@
       "Inter",
       "Paris Saint-Germain",
       "Galatasaray"
-    ]
+    ],
+    "player_id": 68863,
+    "wikidata_qid": "Q136986"
   },
   "Roberto Baggio": {
     "nationality": "Italy",
-    "position": "Attack",
+    "position": "Attack - Second Striker",
     "clubs": [
       "Vicenza",
       "Fiorentina",
@@ -2257,7 +2639,9 @@
       "Bologna",
       "Inter",
       "Brescia"
-    ]
+    ],
+    "player_id": 4153,
+    "wikidata_qid": "Q67964"
   },
   "Jürgen Klinsmann": {
     "nationality": "Germany",
@@ -2270,7 +2654,9 @@
       "Tottenham Hotspur",
       "Bayern Munich",
       "Sampdoria"
-    ]
+    ],
+    "player_id": "custom:player:jurgen-klinsmann-germany-attack",
+    "wikidata_qid": "Q57079"
   },
   "Lothar Matthäus": {
     "nationality": "Germany",
@@ -2280,7 +2666,9 @@
       "Bayern Munich",
       "Inter",
       "MetroStars"
-    ]
+    ],
+    "player_id": "custom:player:lothar-matthaus-germany-midfield",
+    "wikidata_qid": "Q36386"
   },
   "Andreas Brehme": {
     "nationality": "Germany",
@@ -2291,7 +2679,9 @@
       "Bayern Munich",
       "Inter",
       "Real Zaragoza"
-    ]
+    ],
+    "player_id": "custom:player:andreas-brehme-germany-defender",
+    "wikidata_qid": "Q159045"
   },
   "Christian Vieri": {
     "nationality": "Italy",
@@ -2310,7 +2700,9 @@
       "Monaco",
       "Sampdoria",
       "Fiorentina"
-    ]
+    ],
+    "player_id": 5797,
+    "wikidata_qid": "Q188696"
   },
   "Hernán Crespo": {
     "nationality": "Argentina",
@@ -2323,7 +2715,9 @@
       "Chelsea",
       "AC Milan",
       "Genoa"
-    ]
+    ],
+    "player_id": 3410,
+    "wikidata_qid": "Q160206"
   },
   "Gianluigi Buffon": {
     "nationality": "Italy",
@@ -2332,7 +2726,9 @@
       "Parma",
       "Juventus",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 5023,
+    "wikidata_qid": "Q68060"
   },
   "Dino Zoff": {
     "nationality": "Italy",
@@ -2342,7 +2738,9 @@
       "Mantova",
       "Napoli",
       "Juventus"
-    ]
+    ],
+    "player_id": "custom:player:dino-zoff-italy-goalkeeper",
+    "wikidata_qid": "Q180661"
   },
   "Giorgio Chiellini": {
     "nationality": "Italy",
@@ -2353,7 +2751,9 @@
       "Fiorentina",
       "Juventus",
       "Los Angeles FC"
-    ]
+    ],
+    "player_id": 29260,
+    "wikidata_qid": "Q80306"
   },
   "Leonardo Bonucci": {
     "nationality": "Italy",
@@ -2367,7 +2767,9 @@
       "AC Milan",
       "Union Berlin",
       "Fenerbahce"
-    ]
+    ],
+    "player_id": 39983,
+    "wikidata_qid": "Q208050"
   },
   "Andrea Barzagli": {
     "nationality": "Italy",
@@ -2380,7 +2782,9 @@
       "Palermo",
       "Wolfsburg",
       "Juventus"
-    ]
+    ],
+    "player_id": 7109,
+    "wikidata_qid": "Q107051"
   },
   "Lilian Thuram": {
     "nationality": "France",
@@ -2390,7 +2794,9 @@
       "Parma",
       "Juventus",
       "Barcelona"
-    ]
+    ],
+    "player_id": 3521,
+    "wikidata_qid": "Q180326"
   },
   "Paolo Montero": {
     "nationality": "Uruguay",
@@ -2400,7 +2806,9 @@
       "Atalanta",
       "Juventus",
       "San Lorenzo"
-    ]
+    ],
+    "player_id": 5747,
+    "wikidata_qid": "Q342484"
   },
   "Ciro Ferrara": {
     "nationality": "Italy",
@@ -2408,7 +2816,9 @@
     "clubs": [
       "Napoli",
       "Juventus"
-    ]
+    ],
+    "player_id": 5749,
+    "wikidata_qid": "Q314078"
   },
   "Gaetano Scirea": {
     "nationality": "Italy",
@@ -2416,7 +2826,9 @@
     "clubs": [
       "Atalanta",
       "Juventus"
-    ]
+    ],
+    "player_id": "custom:player:gaetano-scirea-italy-defender",
+    "wikidata_qid": "Q299608"
   },
   "Antonio Cabrini": {
     "nationality": "Italy",
@@ -2426,7 +2838,9 @@
       "Atalanta",
       "Juventus",
       "Bologna"
-    ]
+    ],
+    "player_id": "custom:player:antonio-cabrini-italy-defender",
+    "wikidata_qid": "Q68064"
   },
   "Alessandro Del Piero": {
     "nationality": "Italy",
@@ -2436,7 +2850,9 @@
       "Juventus",
       "Sydney FC",
       "Delhi Dynamos"
-    ]
+    ],
+    "player_id": 4289,
+    "wikidata_qid": "Q624"
   },
   "David Trezeguet": {
     "nationality": "France",
@@ -2450,7 +2866,9 @@
       "River Plate",
       "Newell's Old Boys",
       "FC Pune City"
-    ]
+    ],
+    "player_id": 4146,
+    "wikidata_qid": "Q183967"
   },
   "Michel Platini": {
     "nationality": "France",
@@ -2459,7 +2877,9 @@
       "Nancy",
       "Saint-Étienne",
       "Juventus"
-    ]
+    ],
+    "player_id": "custom:player:michel-platini-france-midfield",
+    "wikidata_qid": "Q4261"
   },
   "Pavel Nedvěd": {
     "nationality": "Czech Republic",
@@ -2469,7 +2889,9 @@
       "Sparta Prague",
       "Lazio",
       "Juventus"
-    ]
+    ],
+    "player_id": 3603,
+    "wikidata_qid": "Q171295"
   },
   "Mauro Camoranesi": {
     "nationality": "Italy",
@@ -2485,7 +2907,9 @@
       "Stuttgart",
       "Lanús",
       "Racing Club"
-    ]
+    ],
+    "player_id": 5762,
+    "wikidata_qid": "Q189716"
   },
   "Didier Deschamps": {
     "nationality": "France",
@@ -2497,7 +2921,9 @@
       "Juventus",
       "Chelsea",
       "Valencia"
-    ]
+    ],
+    "player_id": "custom:player:didier-deschamps-france-midfield",
+    "wikidata_qid": "Q508711"
   },
   "Antonio Conte": {
     "nationality": "Italy",
@@ -2505,7 +2931,9 @@
     "clubs": [
       "Lecce",
       "Juventus"
-    ]
+    ],
+    "player_id": 5759,
+    "wikidata_qid": "Q26580"
   },
   "Claudio Marchisio": {
     "nationality": "Italy",
@@ -2514,7 +2942,9 @@
       "Juventus",
       "Empoli",
       "Zenit Saint Petersburg"
-    ]
+    ],
+    "player_id": 44716,
+    "wikidata_qid": "Q179995"
   },
   "Paul Pogba": {
     "nationality": "France",
@@ -2522,7 +2952,9 @@
     "clubs": [
       "Manchester United",
       "Juventus"
-    ]
+    ],
+    "player_id": 122153,
+    "wikidata_qid": "Q129027"
   },
   "Arturo Vidal": {
     "nationality": "Chile",
@@ -2536,7 +2968,9 @@
       "Inter",
       "Flamengo",
       "Athletico Paranaense"
-    ]
+    ],
+    "player_id": 37666,
+    "wikidata_qid": "Q192671"
   },
   "Carlos Tevez": {
     "nationality": "Argentina",
@@ -2549,7 +2983,9 @@
       "Manchester City",
       "Juventus",
       "Shanghai Shenhua"
-    ]
+    ],
+    "player_id": 4276,
+    "wikidata_qid": "Q50600"
   },
   "Paulo Dybala": {
     "nationality": "Argentina",
@@ -2559,7 +2995,9 @@
       "Palermo",
       "Juventus",
       "Roma"
-    ]
+    ],
+    "player_id": 206050,
+    "wikidata_qid": "Q166317"
   },
   "Mario Mandžukić": {
     "nationality": "Croatia",
@@ -2574,7 +3012,9 @@
       "Juventus",
       "Al-Duhail",
       "AC Milan"
-    ]
+    ],
+    "player_id": 34572,
+    "wikidata_qid": "Q187171"
   },
   "Stephan Lichtsteiner": {
     "nationality": "Switzerland",
@@ -2586,14 +3026,18 @@
       "Juventus",
       "Arsenal",
       "Augsburg"
-    ]
+    ],
+    "player_id": 2865,
+    "wikidata_qid": "Q208586"
   },
   "Francesco Totti": {
     "nationality": "Italy",
     "position": "Attack",
     "clubs": [
       "Roma"
-    ]
+    ],
+    "player_id": 5958,
+    "wikidata_qid": "Q20110"
   },
   "Daniele De Rossi": {
     "nationality": "Italy",
@@ -2601,7 +3045,9 @@
     "clubs": [
       "Roma",
       "Boca Juniors"
-    ]
+    ],
+    "player_id": 5947,
+    "wikidata_qid": "Q168497"
   },
   "Aldair": {
     "nationality": "Brazil",
@@ -2613,7 +3059,9 @@
       "Genoa",
       "Rio Branco",
       "Murata"
-    ]
+    ],
+    "player_id": 4151,
+    "wikidata_qid": "Q297721"
   },
   "Christian Panucci": {
     "nationality": "Italy",
@@ -2627,7 +3075,9 @@
       "Monaco",
       "Roma",
       "Parma"
-    ]
+    ],
+    "player_id": 5940,
+    "wikidata_qid": "Q168287"
   },
   "Emerson": {
     "nationality": "Brazil",
@@ -2640,7 +3090,9 @@
       "Real Madrid",
       "AC Milan",
       "Santos"
-    ]
+    ],
+    "player_id": 70,
+    "wikidata_qid": "Q215952"
   },
   "Damiano Tommasi": {
     "nationality": "Italy",
@@ -2653,7 +3105,9 @@
       "Tianjin TEDA",
       "Sant'Anna d'Alfaedo",
       "La Fiorita"
-    ]
+    ],
+    "player_id": 5951,
+    "wikidata_qid": "Q350271"
   },
   "Simone Perrotta": {
     "nationality": "Italy",
@@ -2664,7 +3118,9 @@
       "Bari",
       "Chievo",
       "Roma"
-    ]
+    ],
+    "player_id": 5922,
+    "wikidata_qid": "Q232789"
   },
   "David Pizarro": {
     "nationality": "Chile",
@@ -2677,7 +3133,9 @@
       "Roma",
       "Manchester City",
       "Fiorentina"
-    ]
+    ],
+    "player_id": 5896,
+    "wikidata_qid": "Q70567"
   },
   "Vincenzo Montella": {
     "nationality": "Italy",
@@ -2688,7 +3146,9 @@
       "Sampdoria",
       "Roma",
       "Fulham"
-    ]
+    ],
+    "player_id": 5960,
+    "wikidata_qid": "Q297768"
   },
   "Gabriel Batistuta": {
     "nationality": "Argentina",
@@ -2701,7 +3161,9 @@
       "Roma",
       "Inter",
       "Al-Arabi"
-    ]
+    ],
+    "player_id": "custom:player:gabriel-batistuta-argentina-attack",
+    "wikidata_qid": "Q170376"
   },
   "Marco Delvecchio": {
     "nationality": "Italy",
@@ -2714,7 +3176,9 @@
       "Brescia",
       "Parma",
       "Ascoli"
-    ]
+    ],
+    "player_id": 5961,
+    "wikidata_qid": "Q250093"
   },
   "Edin Džeko": {
     "nationality": "Bosnia and Herzegovina",
@@ -2728,7 +3192,9 @@
       "Roma",
       "Inter",
       "Fenerbahce"
-    ]
+    ],
+    "player_id": 28396,
+    "wikidata_qid": "Q153786"
   },
   "Mohamed Salah": {
     "nationality": "Egypt",
@@ -2740,7 +3206,9 @@
       "Fiorentina",
       "Roma",
       "Liverpool"
-    ]
+    ],
+    "player_id": 148455,
+    "wikidata_qid": "Q1354960"
   },
   "Alisson": {
     "nationality": "Brazil",
@@ -2749,7 +3217,9 @@
       "Internacional",
       "Roma",
       "Liverpool"
-    ]
+    ],
+    "player_id": 105470,
+    "wikidata_qid": "Q18237361"
   },
   "Siniša Mihajlović": {
     "nationality": "Serbia",
@@ -2762,7 +3232,9 @@
       "Sampdoria",
       "Lazio",
       "Inter"
-    ]
+    ],
+    "player_id": "custom:player:sinisa-mihajlovic-serbia-defender",
+    "wikidata_qid": "Q294351"
   },
   "Giuseppe Favalli": {
     "nationality": "Italy",
@@ -2772,7 +3244,9 @@
       "Lazio",
       "Inter",
       "AC Milan"
-    ]
+    ],
+    "player_id": "custom:player:giuseppe-favalli-italy-defender",
+    "wikidata_qid": "Q270359"
   },
   "Fernando Couto": {
     "nationality": "Portugal",
@@ -2784,7 +3258,9 @@
       "Parma",
       "Barcelona",
       "Lazio"
-    ]
+    ],
+    "player_id": "custom:player:fernando-couto-portugal-defender",
+    "wikidata_qid": "Q313468"
   },
   "Matías Almeyda": {
     "nationality": "Argentina",
@@ -2799,7 +3275,9 @@
       "Quilmes",
       "Lyn",
       "Fénix"
-    ]
+    ],
+    "player_id": "custom:player:matias-almeyda-argentina-midfield",
+    "wikidata_qid": "Q359494"
   },
   "Roberto Mancini": {
     "nationality": "Italy",
@@ -2809,7 +3287,9 @@
       "Sampdoria",
       "Lazio",
       "Leicester City"
-    ]
+    ],
+    "player_id": "custom:player:roberto-mancini-italy-attack",
+    "wikidata_qid": "Q48330"
   },
   "Marcelo Salas": {
     "nationality": "Chile",
@@ -2819,7 +3299,9 @@
       "River Plate",
       "Lazio",
       "Juventus"
-    ]
+    ],
+    "player_id": 3415,
+    "wikidata_qid": "Q295438"
   },
   "Giuseppe Signori": {
     "nationality": "Italy",
@@ -2834,7 +3316,9 @@
       "Bologna",
       "Iraklis",
       "Sopron"
-    ]
+    ],
+    "player_id": "custom:player:giuseppe-signori-italy-attack",
+    "wikidata_qid": "Q334684"
   },
   "Ciro Immobile": {
     "nationality": "Italy",
@@ -2851,7 +3335,9 @@
       "Sevilla",
       "Lazio",
       "Besiktas"
-    ]
+    ],
+    "player_id": 105521,
+    "wikidata_qid": "Q458101"
   },
   "Miroslav Klose": {
     "nationality": "Germany",
@@ -2862,7 +3348,9 @@
       "Werder Bremen",
       "Bayern Munich",
       "Lazio"
-    ]
+    ],
+    "player_id": 10,
+    "wikidata_qid": "Q80471"
   },
   "Angelo Peruzzi": {
     "nationality": "Italy",
@@ -2873,7 +3361,9 @@
       "Juventus",
       "Inter",
       "Lazio"
-    ]
+    ],
+    "player_id": "custom:player:angelo-peruzzi-italy-goalkeeper",
+    "wikidata_qid": "Q294565"
   },
   "Diego Maradona": {
     "nationality": "Argentina",
@@ -2885,7 +3375,9 @@
       "Napoli",
       "Sevilla",
       "Newell's Old Boys"
-    ]
+    ],
+    "player_id": "custom:player:diego-maradona-argentina-attack",
+    "wikidata_qid": "Q17515"
   },
   "Careca": {
     "nationality": "Brazil",
@@ -2898,7 +3390,9 @@
       "Santos",
       "Campinas",
       "São José"
-    ]
+    ],
+    "player_id": 117626,
+    "wikidata_qid": "Q342489"
   },
   "Gianfranco Zola": {
     "nationality": "Italy",
@@ -2910,7 +3404,9 @@
       "Parma",
       "Chelsea",
       "Cagliari"
-    ]
+    ],
+    "player_id": 3177,
+    "wikidata_qid": "Q9354"
   },
   "Marek Hamšík": {
     "nationality": "Slovakia",
@@ -2922,7 +3418,9 @@
       "Dalian Professional",
       "IFK Göteborg",
       "Trabzonspor"
-    ]
+    ],
+    "player_id": 38593,
+    "wikidata_qid": "Q201825"
   },
   "Ezequiel Lavezzi": {
     "nationality": "Argentina",
@@ -2933,7 +3431,9 @@
       "Napoli",
       "Paris Saint-Germain",
       "Hebei China Fortune"
-    ]
+    ],
+    "player_id": 50570,
+    "wikidata_qid": "Q275415"
   },
   "Edinson Cavani": {
     "nationality": "Uruguay",
@@ -2946,7 +3446,9 @@
       "Manchester United",
       "Valencia",
       "Boca Juniors"
-    ]
+    ],
+    "player_id": 48280,
+    "wikidata_qid": "Q167790"
   },
   "Dries Mertens": {
     "nationality": "Belgium",
@@ -2959,7 +3461,9 @@
       "PSV Eindhoven",
       "Napoli",
       "Galatasaray"
-    ]
+    ],
+    "player_id": 56416,
+    "wikidata_qid": "Q11954"
   },
   "Lorenzo Insigne": {
     "nationality": "Italy",
@@ -2970,7 +3474,9 @@
       "Foggia",
       "Pescara",
       "Toronto FC"
-    ]
+    ],
+    "player_id": 133964,
+    "wikidata_qid": "Q1756086"
   },
   "José Callejón": {
     "nationality": "Spain",
@@ -2982,7 +3488,9 @@
       "Fiorentina",
       "Granada",
       "Marbella"
-    ]
+    ],
+    "player_id": 61253,
+    "wikidata_qid": "Q54084"
   },
   "Jorginho": {
     "nationality": "Italy",
@@ -2993,7 +3501,9 @@
       "Napoli",
       "Chelsea",
       "Arsenal"
-    ]
+    ],
+    "player_id": 102017,
+    "wikidata_qid": "Q3810078"
   },
   "Kalidou Koulibaly": {
     "nationality": "Senegal",
@@ -3004,7 +3514,9 @@
       "Napoli",
       "Chelsea",
       "Al-Hilal"
-    ]
+    ],
+    "player_id": 93128,
+    "wikidata_qid": "Q3192187"
   },
   "Pepe Reina": {
     "nationality": "Spain",
@@ -3019,7 +3531,9 @@
       "Aston Villa",
       "Lazio",
       "Como"
-    ]
+    ],
+    "player_id": 7825,
+    "wikidata_qid": "Q163666"
   },
   "Enrico Chiesa": {
     "nationality": "Italy",
@@ -3035,7 +3549,9 @@
       "Lazio",
       "Siena",
       "Figline"
-    ]
+    ],
+    "player_id": "custom:player:enrico-chiesa-italy-attack",
+    "wikidata_qid": "Q345026"
   },
   "Federico Chiesa": {
     "nationality": "Italy",
@@ -3044,7 +3560,9 @@
       "Fiorentina",
       "Juventus",
       "Liverpool"
-    ]
+    ],
+    "player_id": 341092,
+    "wikidata_qid": "Q26704703"
   },
   "Luca Toni": {
     "nationality": "Italy",
@@ -3065,7 +3583,9 @@
       "Juventus",
       "Al-Nasr",
       "Verona"
-    ]
+    ],
+    "player_id": 5980,
+    "wikidata_qid": "Q186478"
   },
   "Alberto Gilardino": {
     "nationality": "Italy",
@@ -3083,7 +3603,9 @@
       "Empoli",
       "Pescara",
       "Spezia"
-    ]
+    ],
+    "player_id": 5878,
+    "wikidata_qid": "Q182451"
   },
   "Adrian Mutu": {
     "nationality": "Romania",
@@ -3102,7 +3624,9 @@
       "Petrolul Ploiești",
       "Pune City",
       "ASA Târgu Mureș"
-    ]
+    ],
+    "player_id": 5879,
+    "wikidata_qid": "Q202645"
   },
   "Sébastien Frey": {
     "nationality": "France",
@@ -3115,7 +3639,9 @@
       "Fiorentina",
       "Genoa",
       "Bursaspor"
-    ]
+    ],
+    "player_id": "custom:player:sebastien-frey-france-goalkeeper",
+    "wikidata_qid": "Q311108"
   },
   "Giancarlo Antognoni": {
     "nationality": "Italy",
@@ -3124,7 +3650,9 @@
       "Asti",
       "Fiorentina",
       "Lausanne-Sport"
-    ]
+    ],
+    "player_id": "custom:player:giancarlo-antognoni-italy-midfield",
+    "wikidata_qid": "Q379326"
   },
   "Daniel Passarella": {
     "nationality": "Argentina",
@@ -3134,7 +3662,9 @@
       "River Plate",
       "Fiorentina",
       "Inter"
-    ]
+    ],
+    "player_id": "custom:player:daniel-passarella-argentina-defender",
+    "wikidata_qid": "Q15802"
   },
   "Dunga": {
     "nationality": "Brazil",
@@ -3149,7 +3679,9 @@
       "Pescara",
       "VfB Stuttgart",
       "Júbilo Iwata"
-    ]
+    ],
+    "player_id": "custom:player:dunga-brazil-midfield",
+    "wikidata_qid": "Q215890"
   },
   "Roberto Sensini": {
     "nationality": "Argentina",
@@ -3159,7 +3691,9 @@
       "Udinese",
       "Parma",
       "Lazio"
-    ]
+    ],
+    "player_id": 5882,
+    "wikidata_qid": "Q369133"
   },
   "Antonio Benarrivo": {
     "nationality": "Italy",
@@ -3168,7 +3702,9 @@
       "Brindisi",
       "Padova",
       "Parma"
-    ]
+    ],
+    "player_id": "custom:player:antonio-benarrivo-italy-defender",
+    "wikidata_qid": "Q530759"
   },
   "Dino Baggio": {
     "nationality": "Italy",
@@ -3183,7 +3719,9 @@
       "Ancona",
       "Triestina",
       "Tombolo"
-    ]
+    ],
+    "player_id": "custom:player:dino-baggio-italy-midfield",
+    "wikidata_qid": "Q328770"
   },
   "Faustino Asprilla": {
     "nationality": "Colombia",
@@ -3197,7 +3735,9 @@
       "Fluminense",
       "Atlante",
       "Cortuluá"
-    ]
+    ],
+    "player_id": "custom:player:faustino-asprilla-colombia-attack",
+    "wikidata_qid": "Q361409"
   },
   "Eric Cantona": {
     "nationality": "France",
@@ -3211,7 +3751,9 @@
       "Nîmes",
       "Leeds United",
       "Manchester United"
-    ]
+    ],
+    "player_id": "custom:player:eric-cantona-france-attack",
+    "wikidata_qid": "Q170328"
   },
   "Alan Shearer": {
     "nationality": "England",
@@ -3220,7 +3762,9 @@
       "Southampton",
       "Blackburn Rovers",
       "Newcastle United"
-    ]
+    ],
+    "player_id": "custom:player:alan-shearer-england-attack",
+    "wikidata_qid": "Q483583"
   },
   "Wayne Rooney": {
     "nationality": "England",
@@ -3230,21 +3774,27 @@
       "Manchester United",
       "D.C. United",
       "Derby County"
-    ]
+    ],
+    "player_id": 3332,
+    "wikidata_qid": "Q266613"
   },
   "Paul Scholes": {
     "nationality": "England",
     "position": "Midfield",
     "clubs": [
       "Manchester United"
-    ]
+    ],
+    "player_id": 3397,
+    "wikidata_qid": "Q45613"
   },
   "Ryan Giggs": {
     "nationality": "Wales",
     "position": "Midfield",
     "clubs": [
       "Manchester United"
-    ]
+    ],
+    "player_id": 3406,
+    "wikidata_qid": "Q10524"
   },
   "Roy Keane": {
     "nationality": "Ireland",
@@ -3254,14 +3804,18 @@
       "Nottingham Forest",
       "Manchester United",
       "Celtic"
-    ]
+    ],
+    "player_id": 3396,
+    "wikidata_qid": "Q188632"
   },
   "Gary Neville": {
     "nationality": "England",
     "position": "Defender",
     "clubs": [
       "Manchester United"
-    ]
+    ],
+    "player_id": 3403,
+    "wikidata_qid": "Q348857"
   },
   "Rio Ferdinand": {
     "nationality": "England",
@@ -3272,7 +3826,9 @@
       "Leeds United",
       "Manchester United",
       "Queens Park Rangers"
-    ]
+    ],
+    "player_id": 3235,
+    "wikidata_qid": "Q483417"
   },
   "Nemanja Vidić": {
     "nationality": "Serbia",
@@ -3283,7 +3839,9 @@
       "Spartak Moscow",
       "Manchester United",
       "Inter"
-    ]
+    ],
+    "player_id": 19726,
+    "wikidata_qid": "Q163564"
   },
   "Patrice Evra": {
     "nationality": "France",
@@ -3297,7 +3855,9 @@
       "Juventus",
       "Marseille",
       "West Ham United"
-    ]
+    ],
+    "player_id": 5285,
+    "wikidata_qid": "Q1916"
   },
   "Peter Schmeichel": {
     "nationality": "Denmark",
@@ -3310,7 +3870,9 @@
       "Sporting CP",
       "Aston Villa",
       "Manchester City"
-    ]
+    ],
+    "player_id": 3465,
+    "wikidata_qid": "Q182314"
   },
   "Ole Gunnar Solskjær": {
     "nationality": "Norway",
@@ -3319,7 +3881,9 @@
       "Clausenengen",
       "Molde",
       "Manchester United"
-    ]
+    ],
+    "player_id": 3394,
+    "wikidata_qid": "Q18976"
   },
   "Teddy Sheringham": {
     "nationality": "England",
@@ -3334,7 +3898,9 @@
       "Portsmouth",
       "West Ham United",
       "Colchester United"
-    ]
+    ],
+    "player_id": 3392,
+    "wikidata_qid": "Q234576"
   },
   "Dwight Yorke": {
     "nationality": "Trinidad and Tobago",
@@ -3346,7 +3912,9 @@
       "Birmingham City",
       "Sydney FC",
       "Sunderland"
-    ]
+    ],
+    "player_id": 3223,
+    "wikidata_qid": "Q192175"
   },
   "Andy Cole": {
     "nationality": "England",
@@ -3364,7 +3932,9 @@
       "Sunderland",
       "Burnley",
       "Nottingham Forest"
-    ]
+    ],
+    "player_id": 3238,
+    "wikidata_qid": "Q216928"
   },
   "Michael Carrick": {
     "nationality": "England",
@@ -3375,7 +3945,9 @@
       "Birmingham City",
       "Tottenham Hotspur",
       "Manchester United"
-    ]
+    ],
+    "player_id": 3878,
+    "wikidata_qid": "Q29566"
   },
   "Steven Gerrard": {
     "nationality": "England",
@@ -3383,14 +3955,18 @@
     "clubs": [
       "Liverpool",
       "LA Galaxy"
-    ]
+    ],
+    "player_id": 3109,
+    "wikidata_qid": "Q459830"
   },
   "Jamie Carragher": {
     "nationality": "England",
     "position": "Defender",
     "clubs": [
       "Liverpool"
-    ]
+    ],
+    "player_id": 3597,
+    "wikidata_qid": "Q172211"
   },
   "Robbie Fowler": {
     "nationality": "England",
@@ -3404,7 +3980,9 @@
       "North Queensland Fury",
       "Perth Glory",
       "Muangthong United"
-    ]
+    ],
+    "player_id": "custom:player:robbie-fowler-england-attack",
+    "wikidata_qid": "Q206548"
   },
   "Fernando Torres": {
     "nationality": "Spain",
@@ -3415,7 +3993,9 @@
       "Chelsea",
       "AC Milan",
       "Sagan Tosu"
-    ]
+    ],
+    "player_id": 7767,
+    "wikidata_qid": "Q42731"
   },
   "Sami Hyypiä": {
     "nationality": "Finland",
@@ -3426,7 +4006,9 @@
       "Willem II",
       "Liverpool",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": 3470,
+    "wikidata_qid": "Q192840"
   },
   "Jerzy Dudek": {
     "nationality": "Poland",
@@ -3437,7 +4019,9 @@
       "Feyenoord",
       "Liverpool",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 3209,
+    "wikidata_qid": "Q190651"
   },
   "John Arne Riise": {
     "nationality": "Norway",
@@ -3453,7 +4037,9 @@
       "Chennaiyin",
       "Rollon",
       "Avaldsnes"
-    ]
+    ],
+    "player_id": 3220,
+    "wikidata_qid": "Q189827"
   },
   "Ian Rush": {
     "nationality": "Wales",
@@ -3467,7 +4053,9 @@
       "Sheffield United",
       "Wrexham",
       "Sydney Olympic"
-    ]
+    ],
+    "player_id": "custom:player:ian-rush-wales-attack",
+    "wikidata_qid": "Q219354"
   },
   "Kenny Dalglish": {
     "nationality": "Scotland",
@@ -3475,7 +4063,9 @@
     "clubs": [
       "Celtic",
       "Liverpool"
-    ]
+    ],
+    "player_id": "custom:player:kenny-dalglish-scotland-attack",
+    "wikidata_qid": "Q187198"
   },
   "John Barnes": {
     "nationality": "England",
@@ -3485,7 +4075,8 @@
       "Liverpool",
       "Newcastle United",
       "Charlton"
-    ]
+    ],
+    "player_id": "custom:player:john-barnes-england-midfield"
   },
   "Frank Lampard": {
     "nationality": "England",
@@ -3496,7 +4087,9 @@
       "Chelsea",
       "Manchester City",
       "New York City"
-    ]
+    ],
+    "player_id": 3163,
+    "wikidata_qid": "Q41533"
   },
   "John Terry": {
     "nationality": "England",
@@ -3505,7 +4098,9 @@
       "Chelsea",
       "Nottingham Forest",
       "Aston Villa"
-    ]
+    ],
+    "player_id": 3160,
+    "wikidata_qid": "Q83456"
   },
   "Didier Drogba": {
     "nationality": "Ivory Coast",
@@ -3519,7 +4114,9 @@
       "Galatasaray",
       "Montreal Impact",
       "Phoenix Rising"
-    ]
+    ],
+    "player_id": 3924,
+    "wikidata_qid": "Q48892"
   },
   "Petr Čech": {
     "nationality": "Czech Republic",
@@ -3530,7 +4127,9 @@
       "Rennes",
       "Chelsea",
       "Arsenal"
-    ]
+    ],
+    "player_id": 5658,
+    "wikidata_qid": "Q483137"
   },
   "Ashley Cole": {
     "nationality": "England",
@@ -3542,7 +4141,9 @@
       "Roma",
       "LA Galaxy",
       "Derby County"
-    ]
+    ],
+    "player_id": 3182,
+    "wikidata_qid": "Q133556"
   },
   "Ricardo Carvalho": {
     "nationality": "Portugal",
@@ -3556,7 +4157,9 @@
       "Real Madrid",
       "Monaco",
       "Shanghai SIPG"
-    ]
+    ],
+    "player_id": 9828,
+    "wikidata_qid": "Q570811"
   },
   "Branislav Ivanović": {
     "nationality": "Serbia",
@@ -3569,7 +4172,9 @@
       "Chelsea",
       "Zenit Saint Petersburg",
       "West Bromwich Albion"
-    ]
+    ],
+    "player_id": 36827,
+    "wikidata_qid": "Q181921"
   },
   "Eden Hazard": {
     "nationality": "Belgium",
@@ -3578,7 +4183,9 @@
       "Lille",
       "Chelsea",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 50202,
+    "wikidata_qid": "Q214204"
   },
   "Eiður Guðjohnsen": {
     "nationality": "Iceland",
@@ -3600,7 +4207,9 @@
       "Shijiazhuang Ever Bright",
       "Molde",
       "Pune City"
-    ]
+    ],
+    "player_id": 3176,
+    "wikidata_qid": "Q187396"
   },
   "Marcel Desailly": {
     "nationality": "France",
@@ -3612,7 +4221,9 @@
       "Chelsea",
       "Al-Gharafa",
       "Qatar SC"
-    ]
+    ],
+    "player_id": 3154,
+    "wikidata_qid": "Q193625"
   },
   "Dennis Wise": {
     "nationality": "England",
@@ -3625,7 +4236,9 @@
       "Millwall",
       "Southampton",
       "Coventry City"
-    ]
+    ],
+    "player_id": 4006,
+    "wikidata_qid": "Q326438"
   },
   "Sergio Agüero": {
     "nationality": "Argentina",
@@ -3635,7 +4248,9 @@
       "Atletico Madrid",
       "Manchester City",
       "Barcelona"
-    ]
+    ],
+    "player_id": 26399,
+    "wikidata_qid": "Q119562"
   },
   "David Silva": {
     "nationality": "Spain",
@@ -3646,7 +4261,9 @@
       "Celta Vigo",
       "Manchester City",
       "Real Sociedad"
-    ]
+    ],
+    "player_id": 35518,
+    "wikidata_qid": "Q161069"
   },
   "Vincent Kompany": {
     "nationality": "Belgium",
@@ -3655,7 +4272,9 @@
       "Anderlecht",
       "Hamburg",
       "Manchester City"
-    ]
+    ],
+    "player_id": 9594,
+    "wikidata_qid": "Q201381"
   },
   "Fernandinho": {
     "nationality": "Brazil",
@@ -3664,7 +4283,9 @@
       "Atlético Paranaense",
       "Shakhtar Donetsk",
       "Manchester City"
-    ]
+    ],
+    "player_id": 26267,
+    "wikidata_qid": "Q459356"
   },
   "Kevin De Bruyne": {
     "nationality": "Belgium",
@@ -3675,7 +4296,9 @@
       "Werder Bremen",
       "Wolfsburg",
       "Manchester City"
-    ]
+    ],
+    "player_id": 88755,
+    "wikidata_qid": "Q357984"
   },
   "Raheem Sterling": {
     "nationality": "England",
@@ -3685,7 +4308,9 @@
       "Manchester City",
       "Chelsea",
       "Arsenal"
-    ]
+    ],
+    "player_id": 134425,
+    "wikidata_qid": "Q312157"
   },
   "Joe Hart": {
     "nationality": "England",
@@ -3701,7 +4326,9 @@
       "Burnley",
       "Tottenham Hotspur",
       "Celtic"
-    ]
+    ],
+    "player_id": 40204,
+    "wikidata_qid": "Q187184"
   },
   "Pablo Zabaleta": {
     "nationality": "Argentina",
@@ -3711,7 +4338,9 @@
       "Espanyol",
       "Manchester City",
       "West Ham United"
-    ]
+    ],
+    "player_id": 20007,
+    "wikidata_qid": "Q244790"
   },
   "Harry Kane": {
     "nationality": "England",
@@ -3723,7 +4352,9 @@
       "Norwich City",
       "Leicester City",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 132098,
+    "wikidata_qid": "Q969725"
   },
   "Son Heung-min": {
     "nationality": "South Korea",
@@ -3732,14 +4363,18 @@
       "Hamburg",
       "Bayer Leverkusen",
       "Tottenham Hotspur"
-    ]
+    ],
+    "player_id": "custom:player:son-heung-min-south-korea-attack",
+    "wikidata_qid": "Q439722"
   },
   "Ledley King": {
     "nationality": "England",
     "position": "Defender",
     "clubs": [
       "Tottenham Hotspur"
-    ]
+    ],
+    "player_id": 3360,
+    "wikidata_qid": "Q207401"
   },
   "Jermain Defoe": {
     "nationality": "England",
@@ -3752,7 +4387,9 @@
       "Toronto FC",
       "Sunderland",
       "Rangers"
-    ]
+    ],
+    "player_id": 3875,
+    "wikidata_qid": "Q188746"
   },
   "Robbie Keane": {
     "nationality": "Ireland",
@@ -3769,7 +4406,9 @@
       "LA Galaxy",
       "Aston Villa",
       "ATK"
-    ]
+    ],
+    "player_id": 3144,
+    "wikidata_qid": "Q184612"
   },
   "David Ginola": {
     "nationality": "France",
@@ -3783,7 +4422,9 @@
       "Tottenham Hotspur",
       "Aston Villa",
       "Everton"
-    ]
+    ],
+    "player_id": 104897,
+    "wikidata_qid": "Q42601"
   },
   "Paul Gascoigne": {
     "nationality": "England",
@@ -3798,7 +4439,9 @@
       "Burnley",
       "Gansu Tianma",
       "Boston United"
-    ]
+    ],
+    "player_id": "custom:player:paul-gascoigne-england-midfield",
+    "wikidata_qid": "Q13002"
   },
   "Gary Lineker": {
     "nationality": "England",
@@ -3809,7 +4452,9 @@
       "Barcelona",
       "Tottenham Hotspur",
       "Nagoya Grampus Eight"
-    ]
+    ],
+    "player_id": "custom:player:gary-lineker-england-attack",
+    "wikidata_qid": "Q47778"
   },
   "Jamie Vardy": {
     "nationality": "England",
@@ -3819,7 +4464,9 @@
       "Halifax Town",
       "Fleetwood Town",
       "Leicester City"
-    ]
+    ],
+    "player_id": 197838,
+    "wikidata_qid": "Q6147586"
   },
   "Riyad Mahrez": {
     "nationality": "Algeria",
@@ -3830,7 +4477,9 @@
       "Leicester City",
       "Manchester City",
       "Al-Ahli"
-    ]
+    ],
+    "player_id": 171424,
+    "wikidata_qid": "Q8338725"
   },
   "N'Golo Kanté": {
     "nationality": "France",
@@ -3841,7 +4490,9 @@
       "Leicester City",
       "Chelsea",
       "Al-Ittihad"
-    ]
+    ],
+    "player_id": 225083,
+    "wikidata_qid": "Q16665941"
   },
   "Kasper Schmeichel": {
     "nationality": "Denmark",
@@ -3859,7 +4510,9 @@
       "Nice",
       "Anderlecht",
       "Celtic"
-    ]
+    ],
+    "player_id": 16911,
+    "wikidata_qid": "Q295797"
   },
   "Wes Morgan": {
     "nationality": "Jamaica",
@@ -3868,7 +4521,9 @@
       "Nottingham Forest",
       "Kidderminster Harriers",
       "Leicester City"
-    ]
+    ],
+    "player_id": 10003,
+    "wikidata_qid": "Q1392500"
   },
   "Sol Campbell": {
     "nationality": "England",
@@ -3879,7 +4534,9 @@
       "Portsmouth",
       "Notts County",
       "Newcastle United"
-    ]
+    ],
+    "player_id": 3198,
+    "wikidata_qid": "Q214734"
   },
   "Freddie Ljungberg": {
     "nationality": "Sweden",
@@ -3893,7 +4550,9 @@
       "Celtic",
       "Shimizu S-Pulse",
       "Mumbai City"
-    ]
+    ],
+    "player_id": 3134,
+    "wikidata_qid": "Q10560"
   },
   "Robert Pires": {
     "nationality": "France",
@@ -3905,7 +4564,9 @@
       "Villarreal",
       "Aston Villa",
       "FC Goa"
-    ]
+    ],
+    "player_id": "custom:player:robert-pires-france-midfield",
+    "wikidata_qid": "Q113156"
   },
   "Gilberto Silva": {
     "nationality": "Brazil",
@@ -3916,14 +4577,18 @@
       "Arsenal",
       "Panathinaikos",
       "Grêmio"
-    ]
+    ],
+    "player_id": 3194,
+    "wikidata_qid": "Q190142"
   },
   "Tony Adams": {
     "nationality": "England",
     "position": "Defender",
     "clubs": [
       "Arsenal"
-    ]
+    ],
+    "player_id": "custom:player:tony-adams-england-defender",
+    "wikidata_qid": "Q299391"
   },
   "David Seaman": {
     "nationality": "England",
@@ -3935,7 +4600,9 @@
       "Queens Park Rangers",
       "Arsenal",
       "Manchester City"
-    ]
+    ],
+    "player_id": "custom:player:david-seaman-england-goalkeeper",
+    "wikidata_qid": "Q214498"
   },
   "Ray Parlour": {
     "nationality": "England",
@@ -3944,7 +4611,9 @@
       "Arsenal",
       "Middlesbrough",
       "Hull City"
-    ]
+    ],
+    "player_id": "custom:player:ray-parlour-england-midfield",
+    "wikidata_qid": "Q377746"
   },
   "Martin Keown": {
     "nationality": "England",
@@ -3956,7 +4625,9 @@
       "Everton",
       "Leicester City",
       "Reading"
-    ]
+    ],
+    "player_id": "custom:player:martin-keown-england-defender",
+    "wikidata_qid": "Q314405"
   },
   "Sylvain Wiltord": {
     "nationality": "France",
@@ -3969,7 +4640,9 @@
       "Marseille",
       "Metz",
       "Nantes"
-    ]
+    ],
+    "player_id": "custom:player:sylvain-wiltord-france-attack",
+    "wikidata_qid": "Q217760"
   },
   "Lauren": {
     "nationality": "Cameroon",
@@ -3982,7 +4655,9 @@
       "Arsenal",
       "Portsmouth",
       "Córdoba"
-    ]
+    ],
+    "player_id": "custom:player:lauren-cameroon-defender",
+    "wikidata_qid": "Q314755"
   },
   "Jens Lehmann": {
     "nationality": "Germany",
@@ -3993,7 +4668,9 @@
       "Borussia Dortmund",
       "Arsenal",
       "Stuttgart"
-    ]
+    ],
+    "player_id": 122,
+    "wikidata_qid": "Q57114"
   },
   "Franz Beckenbauer": {
     "nationality": "Germany",
@@ -4002,7 +4679,9 @@
       "Bayern Munich",
       "New York Cosmos",
       "Hamburg"
-    ]
+    ],
+    "player_id": "custom:player:franz-beckenbauer-germany-defender",
+    "wikidata_qid": "Q4457"
   },
   "Gerd Müller": {
     "nationality": "Germany",
@@ -4011,14 +4690,18 @@
       "1861 Nördlingen",
       "Bayern Munich",
       "Fort Lauderdale Strikers"
-    ]
+    ],
+    "player_id": "custom:player:gerd-muller-germany-attack",
+    "wikidata_qid": "Q43744"
   },
   "Sepp Maier": {
     "nationality": "Germany",
     "position": "Goalkeeper",
     "clubs": [
       "Bayern Munich"
-    ]
+    ],
+    "player_id": "custom:player:sepp-maier-germany-goalkeeper",
+    "wikidata_qid": "Q44194"
   },
   "Paul Breitner": {
     "nationality": "Germany",
@@ -4027,7 +4710,9 @@
       "Bayern Munich",
       "Real Madrid",
       "Eintracht Braunschweig"
-    ]
+    ],
+    "player_id": "custom:player:paul-breitner-germany-midfield",
+    "wikidata_qid": "Q44458"
   },
   "Uli Hoeneß": {
     "nationality": "Germany",
@@ -4035,7 +4720,9 @@
     "clubs": [
       "Bayern Munich",
       "1. FC Nürnberg"
-    ]
+    ],
+    "player_id": "custom:player:uli-hoeness-germany-attack",
+    "wikidata_qid": "Q44340"
   },
   "Karl-Heinz Rummenigge": {
     "nationality": "Germany",
@@ -4044,14 +4731,18 @@
       "Bayern Munich",
       "Inter",
       "Servette"
-    ]
+    ],
+    "player_id": "custom:player:karl-heinz-rummenigge-germany-attack",
+    "wikidata_qid": "Q152871"
   },
   "Klaus Augenthaler": {
     "nationality": "Germany",
     "position": "Defender",
     "clubs": [
       "Bayern Munich"
-    ]
+    ],
+    "player_id": "custom:player:klaus-augenthaler-germany-defender",
+    "wikidata_qid": "Q159948"
   },
   "Stefan Effenberg": {
     "nationality": "Germany",
@@ -4062,7 +4753,9 @@
       "Fiorentina",
       "Wolfsburg",
       "Al-Arabi"
-    ]
+    ],
+    "player_id": "custom:player:stefan-effenberg-germany-midfield",
+    "wikidata_qid": "Q44522"
   },
   "Oliver Kahn": {
     "nationality": "Germany",
@@ -4070,7 +4763,9 @@
     "clubs": [
       "Karlsruher SC",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 206,
+    "wikidata_qid": "Q131261"
   },
   "Bixente Lizarazu": {
     "nationality": "France",
@@ -4080,7 +4775,9 @@
       "Athletic Bilbao",
       "Bayern Munich",
       "Marseille"
-    ]
+    ],
+    "player_id": 210,
+    "wikidata_qid": "Q44073"
   },
   "Willy Sagnol": {
     "nationality": "France",
@@ -4089,7 +4786,9 @@
       "Saint-Étienne",
       "Monaco",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 213,
+    "wikidata_qid": "Q44513"
   },
   "Samuel Kuffour": {
     "nationality": "Ghana",
@@ -4102,7 +4801,9 @@
       "Livorno",
       "Ajax",
       "Asante Kotoko"
-    ]
+    ],
+    "player_id": 208,
+    "wikidata_qid": "Q951342"
   },
   "Jens Jeremies": {
     "nationality": "Germany",
@@ -4111,7 +4812,9 @@
       "Dynamo Dresden",
       "1860 Munich",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 204,
+    "wikidata_qid": "Q167962"
   },
   "Mehmet Scholl": {
     "nationality": "Germany",
@@ -4119,7 +4822,9 @@
     "clubs": [
       "Karlsruher SC",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 217,
+    "wikidata_qid": "Q154156"
   },
   "Giovane Élber": {
     "nationality": "Brazil",
@@ -4133,7 +4838,9 @@
       "Lyon",
       "Borussia Mönchengladbach",
       "Cruzeiro"
-    ]
+    ],
+    "player_id": "custom:player:giovane-elber-brazil-attack",
+    "wikidata_qid": "Q44815"
   },
   "Claudio Pizarro": {
     "nationality": "Peru",
@@ -4145,7 +4852,9 @@
       "Chelsea",
       "Bayern Munich",
       "Köln"
-    ]
+    ],
+    "player_id": 532,
+    "wikidata_qid": "Q109397"
   },
   "Michael Ballack": {
     "nationality": "Germany",
@@ -4156,7 +4865,9 @@
       "Bayer Leverkusen",
       "Bayern Munich",
       "Chelsea"
-    ]
+    ],
+    "player_id": 63,
+    "wikidata_qid": "Q11948"
   },
   "Bastian Schweinsteiger": {
     "nationality": "Germany",
@@ -4165,7 +4876,9 @@
       "Bayern Munich",
       "Manchester United",
       "Chicago Fire"
-    ]
+    ],
+    "player_id": 2514,
+    "wikidata_qid": "Q44298"
   },
   "Philipp Lahm": {
     "nationality": "Germany",
@@ -4173,7 +4886,9 @@
     "clubs": [
       "Bayern Munich",
       "Stuttgart"
-    ]
+    ],
+    "player_id": 2219,
+    "wikidata_qid": "Q43682"
   },
   "Manuel Neuer": {
     "nationality": "Germany",
@@ -4181,7 +4896,9 @@
     "clubs": [
       "Schalke",
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 17259,
+    "wikidata_qid": "Q107365"
   },
   "Jérôme Boateng": {
     "nationality": "Germany",
@@ -4194,7 +4911,9 @@
       "Lyon",
       "Salernitana",
       "LASK"
-    ]
+    ],
+    "player_id": 26485,
+    "wikidata_qid": "Q151260"
   },
   "David Alaba": {
     "nationality": "Austria",
@@ -4204,7 +4923,9 @@
       "Bayern Munich",
       "Hoffenheim",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 59016,
+    "wikidata_qid": "Q31981"
   },
   "Franck Ribéry": {
     "nationality": "France",
@@ -4219,14 +4940,18 @@
       "Bayern Munich",
       "Fiorentina",
       "Salernitana"
-    ]
+    ],
+    "player_id": 22068,
+    "wikidata_qid": "Q1918"
   },
   "Thomas Müller": {
     "nationality": "Germany",
     "position": "Attack",
     "clubs": [
       "Bayern Munich"
-    ]
+    ],
+    "player_id": 58358,
+    "wikidata_qid": "Q43666"
   },
   "Robert Lewandowski": {
     "nationality": "Poland",
@@ -4237,7 +4962,9 @@
       "Borussia Dortmund",
       "Bayern Munich",
       "Barcelona"
-    ]
+    ],
+    "player_id": 38253,
+    "wikidata_qid": "Q151269"
   },
   "Mario Gomez": {
     "nationality": "Germany",
@@ -4248,7 +4975,9 @@
       "Fiorentina",
       "Besiktas",
       "Wolfsburg"
-    ]
+    ],
+    "player_id": 6288,
+    "wikidata_qid": "Q45766"
   },
   "Matthias Sammer": {
     "nationality": "Germany",
@@ -4258,7 +4987,9 @@
       "Stuttgart",
       "Inter",
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": "custom:player:matthias-sammer-germany-defender",
+    "wikidata_qid": "Q57183"
   },
   "Jürgen Kohler": {
     "nationality": "Germany",
@@ -4269,7 +5000,9 @@
       "Bayern Munich",
       "Juventus",
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": "custom:player:jurgen-kohler-germany-defender",
+    "wikidata_qid": "Q308925"
   },
   "Stefan Reuter": {
     "nationality": "Germany",
@@ -4279,7 +5012,9 @@
       "Bayern Munich",
       "Juventus",
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": "custom:player:stefan-reuter-germany-defender",
+    "wikidata_qid": "Q327285"
   },
   "Andreas Möller": {
     "nationality": "Germany",
@@ -4289,14 +5024,18 @@
       "Borussia Dortmund",
       "Juventus",
       "Schalke"
-    ]
+    ],
+    "player_id": "custom:player:andreas-moller-germany-midfield",
+    "wikidata_qid": "Q155919"
   },
   "Lars Ricken": {
     "nationality": "Germany",
     "position": "Midfield",
     "clubs": [
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": "custom:player:lars-ricken-germany-midfield",
+    "wikidata_qid": "Q506919"
   },
   "Stéphane Chapuisat": {
     "nationality": "Switzerland",
@@ -4308,7 +5047,9 @@
       "Borussia Dortmund",
       "Grasshopper",
       "Young Boys"
-    ]
+    ],
+    "player_id": "custom:player:stephane-chapuisat-switzerland-attack",
+    "wikidata_qid": "Q313438"
   },
   "Karl-Heinz Riedle": {
     "nationality": "Germany",
@@ -4320,7 +5061,9 @@
       "Borussia Dortmund",
       "Liverpool",
       "Fulham"
-    ]
+    ],
+    "player_id": "custom:player:karl-heinz-riedle-germany-attack",
+    "wikidata_qid": "Q159951"
   },
   "Tomáš Rosický": {
     "nationality": "Czech Republic",
@@ -4329,7 +5072,9 @@
       "Sparta Prague",
       "Borussia Dortmund",
       "Arsenal"
-    ]
+    ],
+    "player_id": 132,
+    "wikidata_qid": "Q29162"
   },
   "Márcio Amoroso": {
     "nationality": "Brazil",
@@ -4347,7 +5092,9 @@
       "Corinthians",
       "Grêmio",
       "Aris"
-    ]
+    ],
+    "player_id": "custom:player:marcio-amoroso-brazil-attack",
+    "wikidata_qid": "Q309731"
   },
   "Jan Koller": {
     "nationality": "Czech Republic",
@@ -4361,7 +5108,9 @@
       "1. FC Nürnberg",
       "Krylia Sovetov",
       "Cannes"
-    ]
+    ],
+    "player_id": 1157,
+    "wikidata_qid": "Q152340"
   },
   "Sebastian Kehl": {
     "nationality": "Germany",
@@ -4370,7 +5119,9 @@
       "Hannover 96",
       "Freiburg",
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": "custom:player:sebastian-kehl-germany-midfield",
+    "wikidata_qid": "Q141354"
   },
   "Roman Weidenfeller": {
     "nationality": "Germany",
@@ -4378,7 +5129,9 @@
     "clubs": [
       "Kaiserslautern",
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": 26,
+    "wikidata_qid": "Q154397"
   },
   "Mats Hummels": {
     "nationality": "Germany",
@@ -4387,7 +5140,9 @@
       "Bayern Munich",
       "Borussia Dortmund",
       "Roma"
-    ]
+    ],
+    "player_id": 39728,
+    "wikidata_qid": "Q110053"
   },
   "Neven Subotić": {
     "nationality": "Serbia",
@@ -4400,14 +5155,18 @@
       "Union Berlin",
       "Denizlispor",
       "SCR Altach"
-    ]
+    ],
+    "player_id": 40995,
+    "wikidata_qid": "Q161038"
   },
   "Marcel Schmelzer": {
     "nationality": "Germany",
     "position": "Defender",
     "clubs": [
       "Borussia Dortmund"
-    ]
+    ],
+    "player_id": 35208,
+    "wikidata_qid": "Q153416"
   },
   "Łukasz Piszczek": {
     "nationality": "Poland",
@@ -4417,7 +5176,9 @@
       "Hertha Berlin",
       "Borussia Dortmund",
       "Goczałkowice-Zdrój"
-    ]
+    ],
+    "player_id": 25727,
+    "wikidata_qid": "Q153266"
   },
   "Sven Bender": {
     "nationality": "Germany",
@@ -4426,7 +5187,9 @@
       "1860 Munich",
       "Borussia Dortmund",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": 29993,
+    "wikidata_qid": "Q165697"
   },
   "İlkay Gündoğan": {
     "nationality": "Germany",
@@ -4437,7 +5200,9 @@
       "Borussia Dortmund",
       "Manchester City",
       "Barcelona"
-    ]
+    ],
+    "player_id": 53622,
+    "wikidata_qid": "Q161089"
   },
   "Nuri Şahin": {
     "nationality": "Turkey",
@@ -4449,7 +5214,9 @@
       "Liverpool",
       "Werder Bremen",
       "Antalyaspor"
-    ]
+    ],
+    "player_id": 31095,
+    "wikidata_qid": "Q75857"
   },
   "Mario Götze": {
     "nationality": "Germany",
@@ -4459,7 +5226,9 @@
       "Bayern Munich",
       "PSV Eindhoven",
       "Eintracht Frankfurt"
-    ]
+    ],
+    "player_id": 74842,
+    "wikidata_qid": "Q104454"
   },
   "Marco Reus": {
     "nationality": "Germany",
@@ -4469,7 +5238,9 @@
       "Borussia Mönchengladbach",
       "Borussia Dortmund",
       "LA Galaxy"
-    ]
+    ],
+    "player_id": 35207,
+    "wikidata_qid": "Q152377"
   },
   "Pierre-Emerick Aubameyang": {
     "nationality": "Gabon",
@@ -4486,7 +5257,9 @@
       "Chelsea",
       "Marseille",
       "Al-Qadsiah"
-    ]
+    ],
+    "player_id": 58864,
+    "wikidata_qid": "Q44977"
   },
   "Erling Haaland": {
     "nationality": "Norway",
@@ -4497,7 +5270,9 @@
       "Red Bull Salzburg",
       "Borussia Dortmund",
       "Manchester City"
-    ]
+    ],
+    "player_id": 418560,
+    "wikidata_qid": "Q28967995"
   },
   "Zé Roberto": {
     "nationality": "Brazil",
@@ -4513,7 +5288,9 @@
       "Al-Gharafa",
       "Grêmio",
       "Palmeiras"
-    ]
+    ],
+    "player_id": 89,
+    "wikidata_qid": "Q57167"
   },
   "Ulf Kirsten": {
     "nationality": "Germany",
@@ -4521,7 +5298,9 @@
     "clubs": [
       "Dynamo Dresden",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": "custom:player:ulf-kirsten-germany-attack",
+    "wikidata_qid": "Q310519"
   },
   "Bernd Schneider": {
     "nationality": "Germany",
@@ -4530,7 +5309,9 @@
       "Carl Zeiss Jena",
       "Eintracht Frankfurt",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": "custom:player:bernd-schneider-germany-midfield",
+    "wikidata_qid": "Q152458"
   },
   "Dimitar Berbatov": {
     "nationality": "Bulgaria",
@@ -4544,7 +5325,9 @@
       "Monaco",
       "PAOK",
       "Kerala Blasters"
-    ]
+    ],
+    "player_id": 65,
+    "wikidata_qid": "Q170235"
   },
   "Oliver Neuville": {
     "nationality": "Germany",
@@ -4557,7 +5340,9 @@
       "Bayer Leverkusen",
       "Borussia Mönchengladbach",
       "Arminia Bielefeld"
-    ]
+    ],
+    "player_id": "custom:player:oliver-neuville-germany-attack",
+    "wikidata_qid": "Q152972"
   },
   "Diego": {
     "nationality": "Brazil",
@@ -4571,7 +5356,9 @@
       "Atletico Madrid",
       "Fenerbahce",
       "Flamengo"
-    ]
+    ],
+    "player_id": 4248,
+    "wikidata_qid": "Q109428"
   },
   "Johan Micoud": {
     "nationality": "France",
@@ -4581,7 +5368,9 @@
       "Bordeaux",
       "Parma",
       "Werder Bremen"
-    ]
+    ],
+    "player_id": "custom:player:johan-micoud-france-midfield",
+    "wikidata_qid": "Q169995"
   },
   "Aílton": {
     "nationality": "Brazil",
@@ -4605,7 +5394,9 @@
       "Campinense",
       "Chongqing Lifan",
       "Uerdingen"
-    ]
+    ],
+    "player_id": 516,
+    "wikidata_qid": "Q160363"
   },
   "Ivan Klasnić": {
     "nationality": "Croatia",
@@ -4616,7 +5407,9 @@
       "Nantes",
       "Bolton Wanderers",
       "Mainz 05"
-    ]
+    ],
+    "player_id": 690,
+    "wikidata_qid": "Q153003"
   },
   "Naldo": {
     "nationality": "Brazil",
@@ -4628,7 +5421,9 @@
       "Wolfsburg",
       "Schalke",
       "Monaco"
-    ]
+    ],
+    "player_id": 32213,
+    "wikidata_qid": "Q313520"
   },
   "Per Mertesacker": {
     "nationality": "Germany",
@@ -4637,7 +5432,9 @@
       "Hannover 96",
       "Werder Bremen",
       "Arsenal"
-    ]
+    ],
+    "player_id": 6710,
+    "wikidata_qid": "Q70550"
   },
   "Ivica Olić": {
     "nationality": "Croatia",
@@ -4652,7 +5449,9 @@
       "Bayern Munich",
       "Wolfsburg",
       "1860 Munich"
-    ]
+    ],
+    "player_id": 7427,
+    "wikidata_qid": "Q150484"
   },
   "Mladen Petrić": {
     "nationality": "Croatia",
@@ -4666,7 +5465,9 @@
       "Fulham",
       "West Ham United",
       "Panathinaikos"
-    ]
+    ],
+    "player_id": 2874,
+    "wikidata_qid": "Q294467"
   },
   "Sergej Barbarez": {
     "nationality": "Bosnia and Herzegovina",
@@ -4679,7 +5480,9 @@
       "Borussia Dortmund",
       "Hamburg",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": "custom:player:sergej-barbarez-bosnia-and-herzegovina-attack",
+    "wikidata_qid": "Q431455"
   },
   "Pauleta": {
     "nationality": "Portugal",
@@ -4691,7 +5494,9 @@
       "Deportivo La Coruña",
       "Bordeaux",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": "custom:player:pauleta-portugal-attack",
+    "wikidata_qid": "Q218165"
   },
   "Raí": {
     "nationality": "Brazil",
@@ -4701,7 +5506,9 @@
       "Ponte Preta",
       "São Paulo",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 102583,
+    "wikidata_qid": "Q312895"
   },
   "Bernard Lama": {
     "nationality": "France",
@@ -4714,7 +5521,9 @@
       "Paris Saint-Germain",
       "West Ham United",
       "Rennes"
-    ]
+    ],
+    "player_id": "custom:player:bernard-lama-france-goalkeeper",
+    "wikidata_qid": "Q314328"
   },
   "Marquinhos": {
     "nationality": "Brazil",
@@ -4723,7 +5532,9 @@
       "Corinthians",
       "Roma",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": 181767,
+    "wikidata_qid": "Q39230"
   },
   "Marco Verratti": {
     "nationality": "Italy",
@@ -4732,7 +5543,9 @@
       "Pescara",
       "Paris Saint-Germain",
       "Al-Arabi"
-    ]
+    ],
+    "player_id": 102558,
+    "wikidata_qid": "Q337623"
   },
   "Blaise Matuidi": {
     "nationality": "France",
@@ -4743,7 +5556,9 @@
       "Paris Saint-Germain",
       "Juventus",
       "Inter Miami"
-    ]
+    ],
+    "player_id": 33923,
+    "wikidata_qid": "Q1921"
   },
   "Jean-Pierre Papin": {
     "nationality": "France",
@@ -4758,7 +5573,9 @@
       "Guingamp",
       "Saint-Pierroise",
       "Cap-Ferret"
-    ]
+    ],
+    "player_id": "custom:player:jean-pierre-papin-france-attack",
+    "wikidata_qid": "Q13494"
   },
   "Chris Waddle": {
     "nationality": "England",
@@ -4774,7 +5591,9 @@
       "Sunderland",
       "Burnley",
       "Torquay United"
-    ]
+    ],
+    "player_id": "custom:player:chris-waddle-england-midfield",
+    "wikidata_qid": "Q352878"
   },
   "Abedi Pele": {
     "nationality": "Ghana",
@@ -4792,7 +5611,9 @@
       "Torino",
       "1860 Munich",
       "Al-Ain"
-    ]
+    ],
+    "player_id": "custom:player:abedi-pele-ghana-midfield",
+    "wikidata_qid": "Q336916"
   },
   "Basile Boli": {
     "nationality": "France",
@@ -4803,7 +5624,9 @@
       "Rangers",
       "Monaco",
       "Urawa Red Diamonds"
-    ]
+    ],
+    "player_id": "custom:player:basile-boli-france-defender",
+    "wikidata_qid": "Q524390"
   },
   "Fabien Barthez": {
     "nationality": "France",
@@ -4814,7 +5637,9 @@
       "Monaco",
       "Manchester United",
       "Nantes"
-    ]
+    ],
+    "player_id": 3289,
+    "wikidata_qid": "Q191139"
   },
   "Samir Nasri": {
     "nationality": "France",
@@ -4827,7 +5652,9 @@
       "Antalyaspor",
       "West Ham United",
       "Anderlecht"
-    ]
+    ],
+    "player_id": 18935,
+    "wikidata_qid": "Q1920"
   },
   "Mamadou Niang": {
     "nationality": "Senegal",
@@ -4841,7 +5668,9 @@
       "Al-Sadd",
       "Besiktas",
       "Arles-Avignon"
-    ]
+    ],
+    "player_id": 6118,
+    "wikidata_qid": "Q342707"
   },
   "Lucho González": {
     "nationality": "Argentina",
@@ -4853,7 +5682,9 @@
       "Marseille",
       "Al-Rayyan",
       "Athletico Paranaense"
-    ]
+    ],
+    "player_id": 26244,
+    "wikidata_qid": "Q244894"
   },
   "Steve Mandanda": {
     "nationality": "France",
@@ -4863,7 +5694,9 @@
       "Marseille",
       "Crystal Palace",
       "Rennes"
-    ]
+    ],
+    "player_id": 23951,
+    "wikidata_qid": "Q1924"
   },
   "Juninho Pernambucano": {
     "nationality": "Brazil",
@@ -4874,7 +5707,9 @@
       "Lyon",
       "Al-Gharafa",
       "New York Red Bulls"
-    ]
+    ],
+    "player_id": "custom:player:juninho-pernambucano-brazil-midfield",
+    "wikidata_qid": "Q203451"
   },
   "Grégory Coupet": {
     "nationality": "France",
@@ -4884,7 +5719,9 @@
       "Lyon",
       "Atletico Madrid",
       "Paris Saint-Germain"
-    ]
+    ],
+    "player_id": "custom:player:gregory-coupet-france-goalkeeper",
+    "wikidata_qid": "Q13488"
   },
   "Cris": {
     "nationality": "Brazil",
@@ -4897,7 +5734,9 @@
       "Galatasaray",
       "Grêmio",
       "Vasco da Gama"
-    ]
+    ],
+    "player_id": 3165,
+    "wikidata_qid": "Q299367"
   },
   "Sidney Govou": {
     "nationality": "France",
@@ -4909,7 +5748,9 @@
       "Monts d'Or Azergues",
       "Miami City",
       "FC Limonest"
-    ]
+    ],
+    "player_id": 5357,
+    "wikidata_qid": "Q1934"
   },
   "Fred": {
     "nationality": "Brazil",
@@ -4920,7 +5761,9 @@
       "Lyon",
       "Fluminense",
       "Atlético Mineiro"
-    ]
+    ],
+    "player_id": 31005,
+    "wikidata_qid": "Q312772"
   },
   "Alexandre Lacazette": {
     "nationality": "France",
@@ -4928,7 +5771,9 @@
     "clubs": [
       "Lyon",
       "Arsenal"
-    ]
+    ],
+    "player_id": 93720,
+    "wikidata_qid": "Q13306"
   },
   "Nabil Fekir": {
     "nationality": "France",
@@ -4937,7 +5782,9 @@
       "Lyon",
       "Real Betis",
       "Al-Jazira"
-    ]
+    ],
+    "player_id": 203496,
+    "wikidata_qid": "Q14778629"
   },
   "Lisandro López": {
     "nationality": "Argentina",
@@ -4950,7 +5797,9 @@
       "Internacional",
       "Atlanta United",
       "Sarmiento"
-    ]
+    ],
+    "player_id": 27661,
+    "wikidata_qid": "Q296133"
   },
   "Bernardo Silva": {
     "nationality": "Portugal",
@@ -4959,7 +5808,9 @@
       "Benfica",
       "Monaco",
       "Manchester City"
-    ]
+    ],
+    "player_id": 241641,
+    "wikidata_qid": "Q15521306"
   },
   "Fabinho": {
     "nationality": "Brazil",
@@ -4971,7 +5822,9 @@
       "Monaco",
       "Liverpool",
       "Al-Ittihad"
-    ]
+    ],
+    "player_id": 225693,
+    "wikidata_qid": "Q641425"
   },
   "João Moutinho": {
     "nationality": "Portugal",
@@ -4982,7 +5835,9 @@
       "Monaco",
       "Wolverhampton Wanderers",
       "Braga"
-    ]
+    ],
+    "player_id": 29364,
+    "wikidata_qid": "Q222151"
   },
   "Radamel Falcao": {
     "nationality": "Colombia",
@@ -4998,7 +5853,9 @@
       "Galatasaray",
       "Rayo Vallecano",
       "Millonarios"
-    ]
+    ],
+    "player_id": 39152,
+    "wikidata_qid": "Q138172"
   },
   "Kylian Mbappé": {
     "nationality": "France",
@@ -5007,7 +5864,9 @@
       "Monaco",
       "Paris Saint-Germain",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 342229,
+    "wikidata_qid": "Q21621995"
   },
   "Eusébio": {
     "nationality": "Portugal",
@@ -5022,7 +5881,9 @@
       "Las Vegas Quicksilvers",
       "União de Tomar",
       "New Jersey Americans"
-    ]
+    ],
+    "player_id": 89230,
+    "wikidata_qid": "Q162043"
   },
   "Simão Sabrosa": {
     "nationality": "Portugal",
@@ -5035,7 +5896,9 @@
       "Besiktas",
       "Espanyol",
       "NorthEast United"
-    ]
+    ],
+    "player_id": "custom:player:simao-sabrosa-portugal-attack",
+    "wikidata_qid": "Q203665"
   },
   "Óscar Cardozo": {
     "nationality": "Paraguay",
@@ -5048,7 +5911,9 @@
       "Trabzonspor",
       "Olympiacos",
       "Libertad"
-    ]
+    ],
+    "player_id": 45865,
+    "wikidata_qid": "Q213437"
   },
   "David Luiz": {
     "nationality": "Brazil",
@@ -5060,7 +5925,9 @@
       "Paris Saint-Germain",
       "Arsenal",
       "Flamengo"
-    ]
+    ],
+    "player_id": 46741,
+    "wikidata_qid": "Q193706"
   },
   "Luisão": {
     "nationality": "Brazil",
@@ -5069,7 +5936,9 @@
       "Juventus-SP",
       "Cruzeiro",
       "Benfica"
-    ]
+    ],
+    "player_id": 13230,
+    "wikidata_qid": "Q210950"
   },
   "Jan Oblak": {
     "nationality": "Slovenia",
@@ -5082,7 +5951,9 @@
       "União de Leiria",
       "Rio Ave",
       "Atletico Madrid"
-    ]
+    ],
+    "player_id": 121483,
+    "wikidata_qid": "Q2058682"
   },
   "Jonas": {
     "nationality": "Brazil",
@@ -5094,7 +5965,9 @@
       "Portuguesa",
       "Valencia",
       "Benfica"
-    ]
+    ],
+    "player_id": 50143,
+    "wikidata_qid": "Q326476"
   },
   "Rúben Dias": {
     "nationality": "Portugal",
@@ -5102,7 +5975,9 @@
     "clubs": [
       "Benfica",
       "Manchester City"
-    ]
+    ],
+    "player_id": 258004,
+    "wikidata_qid": "Q21621168"
   },
   "João Félix": {
     "nationality": "Portugal",
@@ -5112,7 +5987,9 @@
       "Atletico Madrid",
       "Chelsea",
       "Barcelona"
-    ]
+    ],
+    "player_id": 462250,
+    "wikidata_qid": "Q27049064"
   },
   "Vítor Baía": {
     "nationality": "Portugal",
@@ -5120,7 +5997,9 @@
     "clubs": [
       "Porto",
       "Barcelona"
-    ]
+    ],
+    "player_id": "custom:player:vitor-baia-portugal-goalkeeper",
+    "wikidata_qid": "Q295887"
   },
   "Paulo Ferreira": {
     "nationality": "Portugal",
@@ -5130,7 +6009,9 @@
       "Vitória de Setúbal",
       "Porto",
       "Chelsea"
-    ]
+    ],
+    "player_id": 9832,
+    "wikidata_qid": "Q184614"
   },
   "Costinha": {
     "nationality": "Portugal",
@@ -5144,7 +6025,9 @@
       "Dynamo Moscow",
       "Atletico Madrid",
       "Atalanta"
-    ]
+    ],
+    "player_id": 9826,
+    "wikidata_qid": "Q311087"
   },
   "Maniche": {
     "nationality": "Portugal",
@@ -5159,7 +6042,9 @@
       "Inter",
       "Köln",
       "Sporting CP"
-    ]
+    ],
+    "player_id": "custom:player:maniche-portugal-midfield",
+    "wikidata_qid": "Q29339"
   },
   "Derlei": {
     "nationality": "Brazil",
@@ -5174,7 +6059,9 @@
       "Benfica",
       "Sporting CP",
       "Vitória"
-    ]
+    ],
+    "player_id": 9809,
+    "wikidata_qid": "Q703983"
   },
   "Ricardo Quaresma": {
     "nationality": "Portugal",
@@ -5189,7 +6076,9 @@
       "Al-Ahli",
       "Kasimpasa",
       "Vitória de Guimarães"
-    ]
+    ],
+    "player_id": 4188,
+    "wikidata_qid": "Q188241"
   },
   "Hulk": {
     "nationality": "Brazil",
@@ -5203,7 +6092,9 @@
       "Zenit Saint Petersburg",
       "Shanghai SIPG",
       "Atlético Mineiro"
-    ]
+    ],
+    "player_id": 80562,
+    "wikidata_qid": "Q62786"
   },
   "Alex Sandro": {
     "nationality": "Brazil",
@@ -5214,7 +6105,9 @@
       "Porto",
       "Juventus",
       "Flamengo"
-    ]
+    ],
+    "player_id": 79960,
+    "wikidata_qid": "Q551192"
   },
   "Danilo": {
     "nationality": "Brazil",
@@ -5226,7 +6119,9 @@
       "Real Madrid",
       "Manchester City",
       "Juventus"
-    ]
+    ],
+    "player_id": 145707,
+    "wikidata_qid": "Q437329"
   },
   "Éder Militão": {
     "nationality": "Brazil",
@@ -5235,7 +6130,9 @@
       "São Paulo",
       "Porto",
       "Real Madrid"
-    ]
+    ],
+    "player_id": 401530,
+    "wikidata_qid": "Q29950055"
   },
   "Nani": {
     "nationality": "Portugal",
@@ -5251,7 +6148,9 @@
       "Melbourne Victory",
       "Adana Demirspor",
       "Estrela da Amadora"
-    ]
+    ],
+    "player_id": 33706,
+    "wikidata_qid": "Q482947"
   },
   "Bruno Fernandes": {
     "nationality": "Portugal",
@@ -5262,7 +6161,9 @@
       "Sampdoria",
       "Sporting CP",
       "Manchester United"
-    ]
+    ],
+    "player_id": 240306,
+    "wikidata_qid": "Q4979316"
   },
   "Rui Patrício": {
     "nationality": "Portugal",
@@ -5272,7 +6173,9 @@
       "Wolverhampton Wanderers",
       "Roma",
       "Atalanta"
-    ]
+    ],
+    "player_id": 45026,
+    "wikidata_qid": "Q294980"
   },
   "Sebastián Coates": {
     "nationality": "Uruguay",
@@ -5282,7 +6185,9 @@
       "Liverpool",
       "Sunderland",
       "Sporting CP"
-    ]
+    ],
+    "player_id": 102427,
+    "wikidata_qid": "Q311941"
   },
   "Darijo Srna": {
     "nationality": "Croatia",
@@ -5291,7 +6196,9 @@
       "Hajduk Split",
       "Shakhtar Donetsk",
       "Cagliari"
-    ]
+    ],
+    "player_id": 14942,
+    "wikidata_qid": "Q184269"
   },
   "Anatoliy Tymoshchuk": {
     "nationality": "Ukraine",
@@ -5302,7 +6209,9 @@
       "Zenit Saint Petersburg",
       "Bayern Munich",
       "Kairat"
-    ]
+    ],
+    "player_id": 14944,
+    "wikidata_qid": "Q44181"
   },
   "Dmytro Chygrynskyi": {
     "nationality": "Ukraine",
@@ -5314,7 +6223,9 @@
       "Dnipro",
       "AEK Athens",
       "Ionikos"
-    ]
+    ],
+    "player_id": 25732,
+    "wikidata_qid": "Q298140"
   },
   "Henrikh Mkhitaryan": {
     "nationality": "Armenia",
@@ -5328,7 +6239,9 @@
       "Arsenal",
       "Roma",
       "Inter"
-    ]
+    ],
+    "player_id": 55735,
+    "wikidata_qid": "Q196219"
   },
   "Andriy Yarmolenko": {
     "nationality": "Ukraine",
@@ -5339,7 +6252,9 @@
       "Borussia Dortmund",
       "West Ham United",
       "Al-Ain"
-    ]
+    ],
+    "player_id": 69015,
+    "wikidata_qid": "Q310328"
   },
   "Yevhen Konoplyanka": {
     "nationality": "Ukraine",
@@ -5351,7 +6266,9 @@
       "Shakhtar Donetsk",
       "Cracovia",
       "CFR Cluj"
-    ]
+    ],
+    "player_id": "custom:player:yevhen-konoplyanka-ukraine-attack",
+    "wikidata_qid": "Q284078"
   },
   "Nemanja Matić": {
     "nationality": "Serbia",
@@ -5366,7 +6283,9 @@
       "Roma",
       "Rennes",
       "Lyon"
-    ]
+    ],
+    "player_id": 74683,
+    "wikidata_qid": "Q297603"
   },
   "Aleksandar Kolarov": {
     "nationality": "Serbia",
@@ -5378,7 +6297,9 @@
       "Manchester City",
       "Roma",
       "Inter"
-    ]
+    ],
+    "player_id": 46156,
+    "wikidata_qid": "Q211451"
   },
   "Miralem Pjanić": {
     "nationality": "Bosnia and Herzegovina",
@@ -5392,7 +6313,9 @@
       "Besiktas",
       "Sharjah",
       "CSKA Moscow"
-    ]
+    ],
+    "player_id": 44162,
+    "wikidata_qid": "Q146907"
   },
   "Goran Pandev": {
     "nationality": "North Macedonia",
@@ -5407,7 +6330,9 @@
       "Galatasaray",
       "Genoa",
       "Parma"
-    ]
+    ],
+    "player_id": 12563,
+    "wikidata_qid": "Q238163"
   },
   "Martin Škrtel": {
     "nationality": "Slovakia",
@@ -5420,7 +6345,9 @@
       "Atalanta",
       "Basaksehir",
       "Spartak Trnava"
-    ]
+    ],
+    "player_id": 24180,
+    "wikidata_qid": "Q192913"
   },
   "Karel Poborský": {
     "nationality": "Czech Republic",
@@ -5433,7 +6360,9 @@
       "Benfica",
       "Lazio",
       "Sparta Prague"
-    ]
+    ],
+    "player_id": "custom:player:karel-poborsky-czech-republic-midfield",
+    "wikidata_qid": "Q224033"
   },
   "Milan Baroš": {
     "nationality": "Czech Republic",
@@ -5448,7 +6377,9 @@
       "Antalyaspor",
       "Mladá Boleslav",
       "Slovan Liberec"
-    ]
+    ],
+    "player_id": 3216,
+    "wikidata_qid": "Q180581"
   },
   "Vladimír Šmicer": {
     "nationality": "Czech Republic",
@@ -5458,7 +6389,9 @@
       "Lens",
       "Liverpool",
       "Bordeaux"
-    ]
+    ],
+    "player_id": 3217,
+    "wikidata_qid": "Q311342"
   },
   "Carlos Valderrama": {
     "nationality": "Colombia",
@@ -5474,7 +6407,9 @@
       "Tampa Bay Mutiny",
       "Miami Fusion",
       "Colorado Rapids"
-    ]
+    ],
+    "player_id": "custom:player:carlos-valderrama-colombia-midfield",
+    "wikidata_qid": "Q204089"
   },
   "Juan Cuadrado": {
     "nationality": "Colombia",
@@ -5488,7 +6423,9 @@
       "Juventus",
       "Inter",
       "Atalanta"
-    ]
+    ],
+    "player_id": 91970,
+    "wikidata_qid": "Q509374"
   },
   "Duván Zapata": {
     "nationality": "Colombia",
@@ -5501,7 +6438,9 @@
       "Sampdoria",
       "Atalanta",
       "Torino"
-    ]
+    ],
+    "player_id": 73794,
+    "wikidata_qid": "Q577481"
   },
   "Luis Muriel": {
     "nationality": "Colombia",
@@ -5516,7 +6455,9 @@
       "Fiorentina",
       "Atalanta",
       "Orlando City"
-    ]
+    ],
+    "player_id": 119228,
+    "wikidata_qid": "Q1032597"
   },
   "Iván Zamorano": {
     "nationality": "Chile",
@@ -5530,7 +6471,9 @@
       "Inter",
       "América",
       "Colo-Colo"
-    ]
+    ],
+    "player_id": "custom:player:ivan-zamorano-chile-attack",
+    "wikidata_qid": "Q192035"
   },
   "Claudio Bravo": {
     "nationality": "Chile",
@@ -5541,7 +6484,9 @@
       "Barcelona",
       "Manchester City",
       "Real Betis"
-    ]
+    ],
+    "player_id": 40423,
+    "wikidata_qid": "Q313161"
   },
   "Diego Forlán": {
     "nationality": "Uruguay",
@@ -5557,7 +6502,9 @@
       "Peñarol",
       "Mumbai City",
       "Kitchee"
-    ]
+    ],
+    "player_id": 3408,
+    "wikidata_qid": "Q261534"
   },
   "Diego Godín": {
     "nationality": "Uruguay",
@@ -5573,7 +6520,9 @@
       "Atlético Mineiro",
       "Vélez Sarsfield",
       "Porongos"
-    ]
+    ],
+    "player_id": 54928,
+    "wikidata_qid": "Q214903"
   },
   "Enzo Francescoli": {
     "nationality": "Uruguay",
@@ -5585,7 +6534,9 @@
       "Marseille",
       "Cagliari",
       "Torino"
-    ]
+    ],
+    "player_id": "custom:player:enzo-francescoli-uruguay-attack",
+    "wikidata_qid": "Q210083"
   },
   "Javier Hernández": {
     "nationality": "Mexico",
@@ -5598,7 +6549,9 @@
       "West Ham United",
       "Sevilla",
       "LA Galaxy"
-    ]
+    ],
+    "player_id": 50935,
+    "wikidata_qid": "Q165125"
   },
   "Rafael Márquez": {
     "nationality": "Mexico",
@@ -5610,7 +6563,9 @@
       "New York Red Bulls",
       "León",
       "Hellas Verona"
-    ]
+    ],
+    "player_id": "custom:player:rafael-marquez-mexico-defender",
+    "wikidata_qid": "Q186330"
   },
   "Cuauhtémoc Blanco": {
     "nationality": "Mexico",
@@ -5627,7 +6582,9 @@
       "Dorados de Sinaloa",
       "Lobos BUAP",
       "Puebla"
-    ]
+    ],
+    "player_id": 28066,
+    "wikidata_qid": "Q207644"
   },
   "Hugo Sánchez": {
     "nationality": "Mexico",
@@ -5643,7 +6600,9 @@
       "Linz",
       "Dallas Burn",
       "Celaya"
-    ]
+    ],
+    "player_id": 84528,
+    "wikidata_qid": "Q487155"
   },
   "Andrés Guardado": {
     "nationality": "Mexico",
@@ -5656,7 +6615,9 @@
       "PSV Eindhoven",
       "Real Betis",
       "León"
-    ]
+    ],
+    "player_id": 20506,
+    "wikidata_qid": "Q19364"
   },
   "Carlos Vela": {
     "nationality": "Mexico",
@@ -5668,7 +6629,9 @@
       "West Bromwich Albion",
       "Real Sociedad",
       "Los Angeles FC"
-    ]
+    ],
+    "player_id": 35773,
+    "wikidata_qid": "Q47950"
   },
   "Jay-Jay Okocha": {
     "nationality": "Nigeria",
@@ -5681,7 +6644,9 @@
       "Bolton Wanderers",
       "Qatar SC",
       "Hull City"
-    ]
+    ],
+    "player_id": 3708,
+    "wikidata_qid": "Q605817"
   },
   "Daniel Amokachi": {
     "nationality": "Nigeria",
@@ -5693,7 +6658,9 @@
       "Besiktas",
       "Colorado Rapids",
       "Nasarawa United"
-    ]
+    ],
+    "player_id": "custom:player:daniel-amokachi-nigeria-attack",
+    "wikidata_qid": "Q375462"
   },
   "Rashidi Yekini": {
     "nationality": "Nigeria",
@@ -5710,7 +6677,9 @@
       "Al-Shabab",
       "Julius Berger",
       "Gateway"
-    ]
+    ],
+    "player_id": "custom:player:rashidi-yekini-nigeria-attack",
+    "wikidata_qid": "Q320194"
   },
   "Tijani Babangida": {
     "nationality": "Nigeria",
@@ -5723,7 +6692,9 @@
       "Vitesse",
       "Al-Ittihad",
       "Changchun Yatai"
-    ]
+    ],
+    "player_id": 4831,
+    "wikidata_qid": "Q354700"
   },
   "Taribo West": {
     "nationality": "Nigeria",
@@ -5741,7 +6712,9 @@
       "Al-Arabi",
       "Plymouth Argyle",
       "Paykan"
-    ]
+    ],
+    "player_id": 1403,
+    "wikidata_qid": "Q449434"
   },
   "John Obi Mikel": {
     "nationality": "Nigeria",
@@ -5754,7 +6727,8 @@
       "Trabzonspor",
       "Stoke City",
       "Kuwait SC"
-    ]
+    ],
+    "player_id": 30739
   },
   "Victor Moses": {
     "nationality": "Nigeria",
@@ -5770,7 +6744,9 @@
       "Inter",
       "Spartak Moscow",
       "Luton Town"
-    ]
+    ],
+    "player_id": 59866,
+    "wikidata_qid": "Q295637"
   },
   "Victor Osimhen": {
     "nationality": "Nigeria",
@@ -5781,7 +6757,9 @@
       "Lille",
       "Napoli",
       "Galatasaray"
-    ]
+    ],
+    "player_id": 401923,
+    "wikidata_qid": "Q25253293"
   },
   "Sulley Muntari": {
     "nationality": "Ghana",
@@ -5796,7 +6774,9 @@
       "Pescara",
       "Deportivo La Coruña",
       "Hearts of Oak"
-    ]
+    ],
+    "player_id": 17129,
+    "wikidata_qid": "Q193768"
   },
   "Stephen Appiah": {
     "nationality": "Ghana",
@@ -5811,7 +6791,9 @@
       "Bologna",
       "Cesena",
       "Vojvodina"
-    ]
+    ],
+    "player_id": 5975,
+    "wikidata_qid": "Q211151"
   },
   "Asamoah Gyan": {
     "nationality": "Ghana",
@@ -5828,7 +6810,9 @@
       "Kayserispor",
       "NorthEast United",
       "Legon Cities"
-    ]
+    ],
+    "player_id": 26802,
+    "wikidata_qid": "Q222746"
   },
   "Frédéric Kanouté": {
     "nationality": "Mali",
@@ -5839,7 +6823,9 @@
       "Tottenham Hotspur",
       "Sevilla",
       "Beijing Guoan"
-    ]
+    ],
+    "player_id": 3700,
+    "wikidata_qid": "Q218394"
   },
   "Sadio Mané": {
     "nationality": "Senegal",
@@ -5851,7 +6837,9 @@
       "Liverpool",
       "Bayern Munich",
       "Al-Nassr"
-    ]
+    ],
+    "player_id": 200512,
+    "wikidata_qid": "Q209942"
   },
   "Rabah Madjer": {
     "nationality": "Algeria",
@@ -5863,7 +6851,9 @@
       "Porto",
       "Valencia",
       "Qatar SC"
-    ]
+    ],
+    "player_id": "custom:player:rabah-madjer-algeria-attack",
+    "wikidata_qid": "Q431343"
   },
   "Roger Milla": {
     "nationality": "Cameroon",
@@ -5880,7 +6870,9 @@
       "Saint-Pierroise",
       "Pelita Jaya",
       "Putra Samarinda"
-    ]
+    ],
+    "player_id": "custom:player:roger-milla-cameroon-attack",
+    "wikidata_qid": "Q168540"
   },
   "Rigobert Song": {
     "nationality": "Cameroon",
@@ -5895,7 +6887,9 @@
       "Lens",
       "Galatasaray",
       "Trabzonspor"
-    ]
+    ],
+    "player_id": 1419,
+    "wikidata_qid": "Q215533"
   },
   "Thomas N'Kono": {
     "nationality": "Cameroon",
@@ -5907,7 +6901,9 @@
       "Sabadell",
       "Hospitalet",
       "Bolívar"
-    ]
+    ],
+    "player_id": "custom:player:thomas-n-kono-cameroon-goalkeeper",
+    "wikidata_qid": "Q166844"
   },
   "Hidetoshi Nakata": {
     "nationality": "Japan",
@@ -5920,7 +6916,9 @@
       "Bologna",
       "Fiorentina",
       "Bolton Wanderers"
-    ]
+    ],
+    "player_id": "custom:player:hidetoshi-nakata-japan-midfield",
+    "wikidata_qid": "Q128725"
   },
   "Shunsuke Nakamura": {
     "nationality": "Japan",
@@ -5932,7 +6930,9 @@
       "Espanyol",
       "Júbilo Iwata",
       "Yokohama FC"
-    ]
+    ],
+    "player_id": 6069,
+    "wikidata_qid": "Q191138"
   },
   "Keisuke Honda": {
     "nationality": "Japan",
@@ -5949,7 +6949,9 @@
       "Portimonense",
       "Neftçi",
       "Sūduva"
-    ]
+    ],
+    "player_id": 66521,
+    "wikidata_qid": "Q202054"
   },
   "Shinji Kagawa": {
     "nationality": "Japan",
@@ -5962,7 +6964,9 @@
       "Real Zaragoza",
       "PAOK",
       "Sint-Truiden"
-    ]
+    ],
+    "player_id": 81785,
+    "wikidata_qid": "Q154708"
   },
   "Park Ji-sung": {
     "nationality": "South Korea",
@@ -5972,7 +6976,8 @@
       "PSV Eindhoven",
       "Manchester United",
       "Queens Park Rangers"
-    ]
+    ],
+    "player_id": "custom:player:park-ji-sung-south-korea-midfield"
   },
   "Cha Bum-kun": {
     "nationality": "South Korea",
@@ -5981,7 +6986,9 @@
       "Darmstadt 98",
       "Eintracht Frankfurt",
       "Bayer Leverkusen"
-    ]
+    ],
+    "player_id": "custom:player:cha-bum-kun-south-korea-attack",
+    "wikidata_qid": "Q346751"
   },
   "Ali Daei": {
     "nationality": "Iran",
@@ -5998,7 +7005,9 @@
       "Al-Shabab",
       "Saba Battery",
       "Saipa"
-    ]
+    ],
+    "player_id": "custom:player:ali-daei-iran-attack",
+    "wikidata_qid": "Q159622"
   },
   "Mehdi Mahdavikia": {
     "nationality": "Iran",
@@ -6011,7 +7020,9 @@
       "Eintracht Frankfurt",
       "Steel Azin",
       "Damash Gilan"
-    ]
+    ],
+    "player_id": 317,
+    "wikidata_qid": "Q313780"
   },
   "Tim Cahill": {
     "nationality": "Australia",
@@ -6024,7 +7035,9 @@
       "Hangzhou Greentown",
       "Melbourne City",
       "Jamshedpur"
-    ]
+    ],
+    "player_id": 13556,
+    "wikidata_qid": "Q187238"
   },
   "Harry Kewell": {
     "nationality": "Australia",
@@ -6036,7 +7049,9 @@
       "Melbourne Victory",
       "Al-Gharafa",
       "Melbourne Heart"
-    ]
+    ],
+    "player_id": 3241,
+    "wikidata_qid": "Q204429"
   },
   "Mark Viduka": {
     "nationality": "Australia",
@@ -6048,7 +7063,9 @@
       "Leeds United",
       "Middlesbrough",
       "Newcastle United"
-    ]
+    ],
+    "player_id": "custom:player:mark-viduka-australia-attack",
+    "wikidata_qid": "Q239513"
   },
   "Mark Schwarzer": {
     "nationality": "Australia",
@@ -6062,6 +7079,18 @@
       "Fulham",
       "Chelsea",
       "Leicester City"
-    ]
+    ],
+    "player_id": 3357,
+    "wikidata_qid": "Q159057"
+  },
+  "Pelé": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "Santos",
+      "New York Cosmos"
+    ],
+    "player_id": "custom:player:pele-brazil-attack",
+    "wikidata_qid": "Q12897"
   }
 }

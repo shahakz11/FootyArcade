@@ -184,26 +184,47 @@ def load_data():
             norm = normalize_name(h_name).lower()
             player_prominence[norm] = max(player_prominence[norm], 100_000_000.0)
 
-    def _resolve_entity(pid, raw_name, raw_nat):
-        """Resolve a player record to (entity_key, canonical_name, canonical_nat) from all_players.json."""
-        pid_int = None
-        if pid is not None:
+    # Index all_players by stringified player_id as well (for custom:player:* crosswalk IDs)
+    ap_by_str_pid = {}
+    for _p in _all_players_data:
+        if isinstance(_p, dict) and _p.get("player_id") is not None:
+            _n = _p.get("Name", "")
+            _nat = clean_nation_name(_p.get("Nationality", ""))
+            if _n and _nat:
+                ap_by_str_pid[str(_p["player_id"])] = {
+                    "player_id": _p["player_id"],
+                    "name": _n,
+                    "nationality": _nat,
+                }
+
+    def _resolve_entity(pid, raw_name, raw_nat, legend_clubs=None):
+        """Resolve a player record to (entity_key, canonical_name, canonical_nat) from all_players.json.
+        Prefers explicit verified player_id (numeric or custom:player:*); refuses numeric fallback
+        when legend_clubs are provided without verified club overlap."""
+        if pid is not None and str(pid).strip():
+            pid_str = str(pid).strip()
             try:
-                pid_int = int(pid)
+                pid_int = int(pid_str)
             except (ValueError, TypeError):
                 pid_int = None
 
-        if pid_int is not None and pid_int in ap_by_pid:
-            rec = ap_by_pid[pid_int]
-            if rec["name"] and rec["nationality"]:
-                return pid_int, rec["name"], rec["nationality"]
-            return None
+            if pid_int is not None and pid_int in ap_by_pid:
+                rec = ap_by_pid[pid_int]
+                if rec["name"] and rec["nationality"]:
+                    return pid_int, rec["name"], rec["nationality"]
+                return None
+            if pid_str in ap_by_str_pid:
+                rec = ap_by_str_pid[pid_str]
+                return rec["player_id"], rec["name"], rec["nationality"]
 
         nat = clean_nation_name(raw_nat)
         norm = normalize_name(raw_name).lower() if raw_name else ""
         if norm and nat and (norm, nat) in name_nat_canonical:
             rec = name_nat_canonical[(norm, nat)]
             ekey = rec["player_id"] if rec.get("player_id") is not None else ("fallback", norm, nat)
+            # Never bind a legend with known clubs to an unverified numeric namesake via (name, nat) alone
+            if legend_clubs and isinstance(ekey, int):
+                return ("legend", norm, nat), raw_name, nat
             return ekey, rec["name"], rec["nationality"]
         return None
 
@@ -384,9 +405,14 @@ def load_data():
                 if tid and tid in club_id_to_name:
                     club_nat_entities[club_id_to_name[tid]][p_nat][ekey] = p_canon
 
-    # 5. Historical careers (resolved against all_players.json by (norm_name, nat))
+    # 5. Historical careers (resolved against all_players.json by explicit crosswalk player_id)
     for h_name, d in hist_careers.items():
-        resolved = _resolve_entity(d.get("player_id"), h_name, d.get("nationality", ""))
+        resolved = _resolve_entity(
+            d.get("player_id"),
+            h_name,
+            d.get("nationality", ""),
+            legend_clubs=d.get("clubs"),
+        )
         if not resolved:
             continue
         ekey, canon_name, canon_nat = resolved
