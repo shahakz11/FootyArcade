@@ -210,9 +210,33 @@ def compute_frame_visual_state(frame_idx, prepared_players, fps=FPS):
     return tuple(state)
 
 
+def select_puzzle_row(df, game_day):
+    """Selects a puzzle row by 1-indexed game_day, wrapping past the end of the CSV."""
+    if df is None or len(df) == 0:
+        raise ValueError("daily_this_and_that_games.csv is empty; cannot select a puzzle.")
+    if isinstance(game_day, bool) or not isinstance(game_day, int) or game_day <= 0:
+        raise ValueError(f"game_day must be a positive integer, got {game_day!r}")
+    wrapped_day = ((game_day - 1) % len(df)) + 1
+    matches = df[df["game_day"] == wrapped_day]
+    if len(matches) > 0:
+        return matches.iloc[0]
+    return df.iloc[(game_day - 1) % len(df)]
+
+
+DEFAULT_SOUND_EVENTS = [
+    ("whoosh", 1.2),
+    ("whoosh", 2.6),
+    ("whoosh", 4.0),
+    ("tick_3", 5.0),
+    ("tick_2", 6.0),
+    ("tick_1", 7.0),
+    ("tick_go", 8.0),
+]
+
+
 async def render_video(game_day=2, output_mp4=None):
     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-    puzzle = df[df["game_day"] == game_day].iloc[0]
+    puzzle = select_puzzle_row(df, game_day)
 
     stmt_a = puzzle["statement_a"]
     stmt_b = puzzle["statement_b"]
@@ -397,15 +421,7 @@ async def render_video(game_day=2, output_mp4=None):
     subprocess.run(ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # Audio design
-    sound_events = [
-        ("whoosh", 1.2),
-        ("whoosh", 2.6),
-        ("whoosh", 4.0),
-        ("tick", 5.0),
-        ("tick", 6.0),
-        ("tick", 7.0),
-        ("tick", 8.0),
-    ]
+    sound_events = list(DEFAULT_SOUND_EVENTS)
     print("🔊 Synthesizing audio track...")
     build_audio_track(sound_events, DURATION_SEC, raw_audio)
 
