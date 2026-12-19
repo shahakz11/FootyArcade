@@ -480,7 +480,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   addDetail('hintText', hintText);
   if (isDuplicate === true) addDetail('duplicate', 'true');
 
-  const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
+  const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
   const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
   let cleanEventUrl = window.location.href;
@@ -527,7 +527,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -993,7 +993,7 @@ export function initDelegatedAnalyticsTracking() {
         if (routeType === 'd') {
           payload.days_ago = routeNum;
         } else {
-          payload.puzzle_num = routeNum;
+          payload.puzzleNum = routeNum;
         }
         trackEvent('archive_replay_click', payload);
         return;

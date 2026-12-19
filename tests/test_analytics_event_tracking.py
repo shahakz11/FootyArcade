@@ -309,6 +309,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Target Locale",
             "Challenge Result",
             "League ID",
+            "Is Auto Open",
+            "Duration Ms",
+            "Setting",
+            "Value",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -322,7 +326,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v5_events", gas_content)
+        self.assertIn("sheet_headers_v6_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -349,6 +353,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.target_locale",
             "payload.challenge_result",
             "payload.league_id",
+            "payload.is_auto_open",
+            "payload.duration_ms",
+            "payload.setting",
+            "payload.value",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -1363,6 +1371,287 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "FootyUI.share({ ...buildShareOpts(), shareSurface: 'inline_summary' })",
             content,
         )
+
+    def test_cross_layer_analytics_schema_parity(self):
+        """Assert every trackEvent key emitted in src/footy-ui/js/*.js is forwarded by analytics.js and handled by google-apps-script.js."""
+        ui_js_dir = os.path.join(REPO_ROOT, "src", "footy-ui", "js")
+        emitter_sources = {}
+        for fname in sorted(os.listdir(ui_js_dir)):
+            if not fname.endswith(".js"):
+                continue
+            with open(os.path.join(ui_js_dir, fname), "r", encoding="utf-8") as f:
+                emitter_sources[f"src/footy-ui/js/{fname}"] = f.read()
+
+        analytics_source = emitter_sources["src/footy-ui/js/analytics.js"]
+        with open(os.path.join(REPO_ROOT, "google-apps-script.js"), "r", encoding="utf-8") as f:
+            gas_source = f.read()
+
+        emitted_keys, missing_in_analytics, missing_in_gas = _check_analytics_schema_parity(
+            emitter_sources, analytics_source, gas_source
+        )
+
+        # Sanity-check that key recently fixed fields were discovered by the scanner
+        for expected_emitted in (
+            "setting",
+            "value",
+            "puzzleNum",
+            "is_auto_open",
+            "duration_ms",
+            "league_id",
+            "challenge_result",
+        ):
+            self.assertIn(
+                expected_emitted,
+                emitted_keys,
+                f"Parity scanner failed to detect emitted key {expected_emitted!r}",
+            )
+
+        self.assertEqual(
+            missing_in_analytics,
+            {},
+            f"Emitted event keys missing from src/footy-ui/js/analytics.js: {missing_in_analytics}",
+        )
+        self.assertEqual(
+            missing_in_gas,
+            {},
+            f"Emitted event keys missing from google-apps-script.js buildEventsRow: {missing_in_gas}",
+        )
+
+        # Negative / mutation verification: a simulated emitter key missing from analytics.js or GAS must fail parity
+        simulated_sources = {
+            "src/footy-ui/js/simulated_emitter.js": (
+                "export function fire() {\n"
+                "  trackEvent('simulated_event', { unmapped_metric: 42, useBeacon: true, keepalive: true });\n"
+                "}\n"
+            )
+        }
+        _, sim_missing_analytics, sim_missing_gas = _check_analytics_schema_parity(
+            simulated_sources, analytics_source, gas_source
+        )
+        self.assertIn(
+            "unmapped_metric",
+            sim_missing_analytics,
+            "Parity check must flag simulated emitter key missing from analytics.js",
+        )
+        self.assertIn(
+            "unmapped_metric",
+            sim_missing_gas,
+            "Parity check must flag simulated emitter key missing from google-apps-script.js",
+        )
+        self.assertNotIn("useBeacon", sim_missing_analytics)
+        self.assertNotIn("keepalive", sim_missing_analytics)
+        self.assertNotIn("useBeacon", sim_missing_gas)
+        self.assertNotIn("keepalive", sim_missing_gas)
+
+
+INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})
+
+ANALYTICS_TO_GAS_KEY_ALIASES = {
+    "game_id": "gameId",
+    "puzzle_num": "puzzleNum",
+    "contentPuzzleId": "puzzleId",
+    "livesLeft": "lives",
+    "correct": "isCorrect",
+    "slot": "step",
+    "share_channel": "shareChannel",
+    "share_url": "shareUrl",
+    "shareSurface": "share_surface",
+    "leagueId": "league_id",
+}
+
+
+def _extract_balanced_brace_block(content, open_brace_index):
+    """Extract a balanced {...} substring starting at open_brace_index."""
+    depth = 0
+    in_single = False
+    in_double = False
+    in_template = False
+    in_line_comment = False
+    in_block_comment = False
+    i = open_brace_index
+    n = len(content)
+    while i < n:
+        ch = content[i]
+        nxt = content[i + 1] if i + 1 < n else ""
+        if in_line_comment:
+            if ch == "\n":
+                in_line_comment = False
+        elif in_block_comment:
+            if ch == "*" and nxt == "/":
+                in_block_comment = False
+                i += 1
+        elif in_single:
+            if ch == "\\":
+                i += 1
+            elif ch == "'":
+                in_single = False
+        elif in_double:
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                in_double = False
+        elif in_template:
+            if ch == "\\":
+                i += 1
+            elif ch == "`":
+                in_template = False
+        else:
+            if ch == "/" and nxt == "/":
+                in_line_comment = True
+                i += 1
+            elif ch == "/" and nxt == "*":
+                in_block_comment = True
+                i += 1
+            elif ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch == "`":
+                in_template = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return content[open_brace_index : i + 1]
+        i += 1
+    return None
+
+
+def _extract_object_literal_keys(obj_literal):
+    """Return (explicit_keys, spread_identifiers) from a JS object literal '{ ... }'."""
+    s = obj_literal.strip()
+    if s.startswith("{") and s.endswith("}"):
+        s = s[1:-1]
+    keys = set()
+    spreads = set()
+    for part in _split_top_level_args(s):
+        cleaned = re.sub(r"//[^\n]*", "", part)
+        cleaned = re.sub(r"/\*.*?\*/", "", cleaned, flags=re.S).strip()
+        if not cleaned:
+            continue
+        if cleaned.startswith("..."):
+            spread_match = re.match(r"^\.\.\.\s*([A-Za-z_$][A-Za-z0-9_$]*)", cleaned)
+            if spread_match:
+                spreads.add(spread_match.group(1))
+            continue
+        key_match = re.match(
+            r"^(?:['\"]([A-Za-z0-9_$]+)['\"]|([A-Za-z_$][A-Za-z0-9_$]*))\s*(?::|$)", cleaned
+        )
+        if key_match:
+            keys.add(key_match.group(1) or key_match.group(2))
+    return keys, spreads
+
+
+def _extract_local_object_keys_before(content, var_name, call_start_idx):
+    """Resolve keys defined on a local payload object variable prior to a trackEvent() call."""
+    prefix = content[:call_start_idx]
+    decl_matches = list(
+        re.finditer(rf"\b(?:const|let|var)\s+{re.escape(var_name)}\s*=\s*\{{", prefix)
+    )
+    if not decl_matches:
+        return set()
+    last_decl = decl_matches[-1]
+    obj_block = _extract_balanced_brace_block(prefix, last_decl.end() - 1)
+    keys = set()
+    if obj_block:
+        lit_keys, spreads = _extract_object_literal_keys(obj_block)
+        keys |= lit_keys
+        for sp in spreads:
+            keys |= _extract_local_object_keys_before(prefix, sp, last_decl.start())
+    tail = prefix[last_decl.end() :]
+    for assign_match in re.finditer(
+        rf"\b{re.escape(var_name)}\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=", tail
+    ):
+        keys.add(assign_match.group(1))
+    return keys
+
+
+def _extract_emitted_track_event_keys(emitter_sources):
+    """Scan JS emitter files for all keys passed to trackEvent(eventName, params)."""
+    emitted = {}
+    for rel_path, content in emitter_sources.items():
+        # Skip the trackEvent function declaration itself in analytics.js when scanning callers
+        skip_range = None
+        decl_match = re.search(r"\bexport\s+function\s+trackEvent\s*\([^)]*\)\s*\{", content)
+        if decl_match:
+            fn_block = _extract_balanced_brace_block(content, decl_match.end() - 1)
+            if fn_block:
+                skip_range = (decl_match.start(), decl_match.end() - 1 + len(fn_block))
+
+        for match in re.finditer(r"(?<!function\s)\btrackEvent\s*\(", content):
+            if skip_range and skip_range[0] <= match.start() < skip_range[1]:
+                continue
+            raw_args = _extract_balanced_call_args(content, match.end() - 1)
+            if not raw_args:
+                continue
+            args = _split_top_level_args(raw_args)
+            if len(args) < 2:
+                continue
+            param_expr = args[1].strip()
+            found_keys = set()
+            if param_expr.startswith("{") and param_expr.endswith("}"):
+                lit_keys, spreads = _extract_object_literal_keys(param_expr)
+                found_keys |= lit_keys
+                for sp in spreads:
+                    found_keys |= _extract_local_object_keys_before(content, sp, match.start())
+            elif re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", param_expr):
+                found_keys |= _extract_local_object_keys_before(content, param_expr, match.start())
+            else:
+                for brace_match in re.finditer(r"\{", param_expr):
+                    sub_obj = _extract_balanced_brace_block(param_expr, brace_match.start())
+                    if sub_obj:
+                        lit_keys, _ = _extract_object_literal_keys(sub_obj)
+                        found_keys |= lit_keys
+            for key in found_keys:
+                emitted.setdefault(key, set()).add(rel_path)
+    return emitted
+
+
+def _extract_analytics_forwarded_keys(analytics_source):
+    """Extract all event parameter keys forwarded by trackEvent() in src/footy-ui/js/analytics.js."""
+    decl_match = re.search(r"\bexport\s+function\s+trackEvent\s*\([^)]*\)\s*\{", analytics_source)
+    if not decl_match:
+        return set()
+    fn_body = _extract_balanced_brace_block(analytics_source, decl_match.end() - 1) or ""
+    forwarded = set(re.findall(r"\bparams\.([A-Za-z_$][A-Za-z0-9_$]*)", fn_body))
+    extra_match = re.search(
+        r"const\s+EXTRA_EVENT_KEYS\s*=\s*['\"]([^'\"]+)['\"]\.split\(\s*['\"],['\"]\s*\)",
+        fn_body,
+    )
+    if extra_match:
+        forwarded.update(k.strip() for k in extra_match.group(1).split(",") if k.strip())
+    if "getActiveLocale(params)" in fn_body:
+        forwarded.add("locale")
+    return forwarded
+
+
+def _extract_gas_handled_keys(gas_source):
+    """Extract all payload keys handled by buildEventsRow() in google-apps-script.js."""
+    decl_match = re.search(r"\bfunction\s+buildEventsRow\s*\([^)]*\)\s*\{", gas_source)
+    if not decl_match:
+        return set()
+    fn_body = _extract_balanced_brace_block(gas_source, decl_match.end() - 1) or ""
+    return set(re.findall(r"\bpayload\.([A-Za-z_$][A-Za-z0-9_$]*)", fn_body))
+
+
+def _check_analytics_schema_parity(emitter_sources, analytics_source, gas_source):
+    """Return (emitted_keys, missing_in_analytics, missing_in_gas) across emitter, analytics.js, and GAS."""
+    emitted = _extract_emitted_track_event_keys(emitter_sources)
+    forwarded = _extract_analytics_forwarded_keys(analytics_source)
+    gas_handled = _extract_gas_handled_keys(gas_source)
+
+    missing_in_analytics = {}
+    missing_in_gas = {}
+    for key, files in sorted(emitted.items()):
+        if key in INTERNAL_ANALYTICS_CONTROL_FLAGS:
+            continue
+        if key not in forwarded:
+            missing_in_analytics[key] = sorted(files)
+        canonical_gas_key = ANALYTICS_TO_GAS_KEY_ALIASES.get(key, key)
+        if canonical_gas_key not in gas_handled:
+            missing_in_gas[key] = sorted(files)
+    return emitted, missing_in_analytics, missing_in_gas
 
 
 if __name__ == "__main__":
