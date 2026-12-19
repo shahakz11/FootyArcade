@@ -21,7 +21,15 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from scripts.sync_fixtures_calendar import validate_fixtures, load_fixtures
-from scripts.contextual_puzzle_scheduler import audit_schedule_freeze, LEDGER_FILE
+from scripts.contextual_puzzle_scheduler import (
+    LEDGER_FILE,
+    audit_schedule_freeze,
+    build_schedule_ledger,
+    canonicalize_club_name,
+    canonicalize_competition_name,
+    load_active_games,
+    load_puzzle_metadata,
+)
 from fetch_daily import load_schedule_ledger
 from scripts.youtube_uploader import build_default_metadata, is_puzzle_context_matched
 from scripts.instagram_uploader import build_instagram_caption
@@ -32,6 +40,7 @@ class TestContextualScheduler(unittest.TestCase):
         self.fixtures = load_fixtures()
         with open(LEDGER_FILE, "r", encoding="utf-8") as f:
             self.ledger = json.load(f)
+        self.active_games = load_active_games()
 
     def test_fixtures_calendar_validity(self):
         """Validates that fixtures_calendar.json has valid dates, competitions, and teams."""
@@ -42,22 +51,20 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(is_valid, "Fixtures calendar must pass all schema validation rules")
 
     def test_schedule_ledger_completeness(self):
-        """Validates that ledger covers 365 days with all 6 games assigned valid puzzle numbers."""
+        """Validates that ledger covers 365 days with all active games.json modes assigned valid puzzle numbers."""
         self.assertEqual(len(self.ledger), 365, "Schedule ledger must contain exactly 365 days")
-        games = [
-            "top_transfers",
-            "transfer_destination",
-            "top_scorers",
-            "club_connect",
-            "player_chain",
-            "passport_fc",
-        ]
         with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
-            cycle_map = {g["id"]: int(g.get("cycleDays", 180)) for g in json.load(f)}
+            raw_games = json.load(f)
+        expected_games = [g for g in raw_games if g.get("id") and g.get("status") != "coming_soon"]
+        self.assertGreaterEqual(
+            len(expected_games), 11, "games.json must define at least 11 active daily modes"
+        )
+        expected_ids = [g["id"] for g in expected_games]
+        cycle_map = {g["id"]: int(g.get("cycleDays", 180)) for g in expected_games}
 
         for date_str, day_data in self.ledger.items():
             puzzles = day_data.get("puzzles", {})
-            for g in games:
+            for g in expected_ids:
                 self.assertIn(g, puzzles, f"{date_str} must have puzzle for {g}")
                 pnum = puzzles[g]
                 max_p = cycle_map.get(g, 180)
@@ -68,10 +75,143 @@ class TestContextualScheduler(unittest.TestCase):
                 )
 
     def test_100_day_freeze_constraint(self):
-        """Audits all 365 days and asserts zero 100-day repeat freeze violations across all games."""
+        """Audits all 365 days and asserts zero puzzle-ID and entity freeze violations across all active games."""
         valid, issues = audit_schedule_freeze(self.ledger)
         self.assertTrue(valid, f"Schedule ledger violated freeze constraints: {issues}")
         self.assertEqual(len(issues), 0, "There must be 0 freeze issues across 365 days")
+
+    def test_entity_freeze_invariants_and_detection(self):
+        """Verifies full 365-day entity freeze on a fresh build and confirms audit catches club/nationality repeats."""
+        fresh_ledger = build_schedule_ledger(
+            total_days=365, freeze_before="2026-07-26", existing_ledger={}
+        )
+        valid, issues = audit_schedule_freeze(fresh_ledger, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"Fresh 365-day ledger violated entity/puzzle freeze: {issues}")
+
+        # Inject a club repeat in club_connect within 5 days using two distinct puzzle IDs for the same club
+        meta = load_puzzle_metadata()
+        dup_pair = next(
+            (pnums[:2] for pnums in meta["transfer_club_puzzles"].values() if len(pnums) >= 2),
+            None,
+        )
+        self.assertIsNotNone(
+            dup_pair, "Expected at least one club with >=2 puzzles in transfer CSV"
+        )
+        mutated = json.loads(json.dumps(fresh_ledger))
+        dates = sorted(mutated.keys())
+        mutated[dates[10]]["puzzles"]["club_connect"] = dup_pair[0]
+        mutated[dates[15]]["puzzles"]["club_connect"] = dup_pair[1]
+        is_valid, viols = audit_schedule_freeze(mutated, entity_freeze_after="2026-07-26")
+        self.assertFalse(is_valid, "Audit must fail when the same club repeats within 100 days")
+        self.assertTrue(
+            any("Entity Freeze Violation in club_connect" in v for v in viols),
+            f"Expected club_connect entity freeze violation, got: {viols}",
+        )
+
+    def test_freeze_before_historical_preservation_and_determinism(self):
+        """Verifies --freeze-before preserves historical assignments, backfills missing modes, and is deterministic."""
+        freeze_date = "2026-12-19"
+        # Simulate a legacy 6-mode ledger on dates <= freeze_date
+        legacy_modes = [
+            "top_transfers",
+            "transfer_destination",
+            "top_scorers",
+            "club_connect",
+            "player_chain",
+            "passport_fc",
+        ]
+        legacy_subset = {}
+        for d_str, entry in self.ledger.items():
+            if d_str <= freeze_date:
+                legacy_subset[d_str] = {
+                    "puzzles": {g: entry["puzzles"][g] for g in legacy_modes},
+                    "matchday_context": entry.get("matchday_context"),
+                }
+
+        run1 = build_schedule_ledger(
+            total_days=365, freeze_before=freeze_date, existing_ledger=legacy_subset
+        )
+        run2 = build_schedule_ledger(
+            total_days=365, freeze_before=freeze_date, existing_ledger=legacy_subset
+        )
+
+        # Determinism: two runs with the same anchor must be byte-identical
+        self.assertEqual(
+            json.dumps(run1, sort_keys=True),
+            json.dumps(run2, sort_keys=True),
+            "build_schedule_ledger must be strictly deterministic for a fixed freeze_before",
+        )
+
+        active_ids = [g["id"] for g in self.active_games]
+        for d_str, old_entry in legacy_subset.items():
+            for g in legacy_modes:
+                self.assertEqual(
+                    run1[d_str]["puzzles"][g],
+                    old_entry["puzzles"][g],
+                    f"Historical puzzle drifted on {d_str} for {g}",
+                )
+            for g in active_ids:
+                self.assertIn(g, run1[d_str]["puzzles"], f"Missing backfilled mode {g} on {d_str}")
+
+    def test_extended_matchday_alignment(self):
+        """Verifies future matchdays align eligible puzzles across extended Arcade modes."""
+        meta = load_puzzle_metadata()
+        aligned_counts = {
+            "club_connect": 0,
+            "top_transfers": 0,
+            "top_scorers": 0,
+            "linem_up": 0,
+            "transfer_destination": 0,
+            "played_with": 0,
+            "teammates": 0,
+            "passport_fc": 0,
+        }
+        for d_str, entry in sorted(self.ledger.items()):
+            if d_str <= "2026-12-19":
+                continue
+            ctx = entry.get("matchday_context")
+            if not ctx:
+                continue
+            puzzles = entry["puzzles"]
+            clubs = {
+                canonicalize_club_name(ctx.get("home_club", "")),
+                canonicalize_club_name(ctx.get("away_club", "")),
+            }
+            comp = canonicalize_competition_name(ctx.get("competition", ""))
+
+            if meta["puzzle_to_transfer_club"].get(puzzles["club_connect"]) in clubs:
+                aligned_counts["club_connect"] += 1
+            tt = puzzles["top_transfers"]
+            if tt % 2 == 1 and meta["puzzle_to_transfer_club"].get(tt) in clubs:
+                aligned_counts["top_transfers"] += 1
+            if puzzles["top_scorers"] in meta["scorers_comp_puzzles"].get(comp, []):
+                aligned_counts["top_scorers"] += 1
+            if any(
+                puzzles["linem_up"] in meta["linem_up_club_puzzles"].get(c, []) for c in clubs
+            ) or puzzles["linem_up"] in meta["linem_up_comp_puzzles"].get(comp, []):
+                aligned_counts["linem_up"] += 1
+            if any(
+                puzzles["transfer_destination"] in meta["destination_club_puzzles"].get(c, [])
+                for c in clubs
+            ):
+                aligned_counts["transfer_destination"] += 1
+            if any(
+                puzzles["played_with"] in meta["played_with_club_puzzles"].get(c, []) for c in clubs
+            ):
+                aligned_counts["played_with"] += 1
+            if any(
+                puzzles["teammates"] in meta["teammates_club_puzzles"].get(c, []) for c in clubs
+            ):
+                aligned_counts["teammates"] += 1
+            if meta["puzzle_to_passport_club"].get(puzzles["passport_fc"]) in clubs:
+                aligned_counts["passport_fc"] += 1
+
+        for mode, count in aligned_counts.items():
+            self.assertGreater(
+                count,
+                0,
+                f"Expected at least one future matchday alignment for mode '{mode}'",
+            )
 
     def test_derby_alternation(self):
         """Validates that repeat clashes alternate featured clubs between meetings."""
