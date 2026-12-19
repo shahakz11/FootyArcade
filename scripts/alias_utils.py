@@ -409,6 +409,21 @@ CLUB_CANONICAL_ALIASES = {
     "fc copenhagen": "fc copenhagen",
 }
 
+# Legal/corporate and external-API club name mappings used during Python catalog canonicalization
+# (kept separate from CLUB_CANONICAL_ALIASES so JS/Python FootyUI.CLUB_ALIASES stay in 1:1 parity).
+_LEGAL_CLUB_ALIASES = {
+    "mufc": "manchester united",
+    "club atletico de madrid": "atletico madrid",
+    "bvb 09 borussia dortmund": "borussia dortmund",
+    "atalanta bergamasca": "atalanta",
+    "deportivo alaves": "alaves",
+    "football internazionale milano": "inter milan",
+    "augsburg 1907": "augsburg",
+    "rayo vallecano de madrid": "rayo vallecano",
+    "real deportivo mallorca": "mallorca",
+    "stuttgart 1893": "vfb stuttgart",
+}
+
 
 def canonicalize_club_key(name):
     """
@@ -425,13 +440,45 @@ def canonicalize_club_key(name):
         return ""
     if norm in CLUB_CANONICAL_ALIASES:
         return CLUB_CANONICAL_ALIASES[norm]
+    if norm in _LEGAL_CLUB_ALIASES:
+        return _LEGAL_CLUB_ALIASES[norm]
     # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
     if re.search(r"-[A-Z]{2}$", raw):
         return norm
+    stripped = norm
+    # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., Fußball-Spielbetriebs)
+    stripped = re.sub(
+        r"\s+(?:s\s+a\s+d|s\s+p\s+a|s\s+a\s+de\s+c\s+v|fussball\s+spielbetriebs)$",
+        "",
+        stripped,
+    ).strip()
+    # Strip leading full-word legal club prefixes
+    stripped = re.sub(
+        r"^(?:fussball\s+club|fussballclub|associazione\s+calcio|societa\s+sportiva\s+calcio|"
+        r"societa\s+sportiva|unione\s+sportiva|verein\s+fur\s+leibesubungen|"
+        r"verein\s+fur\s+bewegungsspiele|sport\s+club|sportclub|sportverein|"
+        r"turn\s+und\s+sportgemeinschaft)\s+",
+        "",
+        stripped,
+    ).strip()
+    # Strip internal German legal phrase (e.g. Borussia Verein für Leibesübungen 1900 Mönchengladbach)
+    stripped = re.sub(r"\bverein\s+fur\s+leibesubungen(?:\s+\d{4})?\b", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    # Strip German founding-year phrase (e.g. 'von 1899', 'von 1910')
+    stripped = re.sub(r"\s+von\s+(?:18|19)\d{2}$", "", stripped).strip()
+    # Strip trailing legal club phrases (Unión Deportiva, Futebol Clube, Calcio [YYYY])
+    calcio_candidate = re.sub(
+        r"\s+(?:union\s+deportiva|futebol\s+clube|calcio(?:\s+(?:18|19)\d{2})?)$",
+        "",
+        stripped,
+    ).strip()
+    # Avoid collapsing generic amateur clubs ('Atletico Calcio') or distinct CSV primary names ('Spezia')
+    if calcio_candidate and calcio_candidate not in ("atletico", "spezia"):
+        stripped = calcio_candidate
     stripped = re.sub(
         r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+",
         "",
-        norm,
+        stripped,
     )
     stripped = re.sub(
         r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$",
@@ -440,6 +487,8 @@ def canonicalize_club_key(name):
     ).strip()
     if stripped in CLUB_CANONICAL_ALIASES:
         return CLUB_CANONICAL_ALIASES[stripped]
+    if stripped in _LEGAL_CLUB_ALIASES:
+        return _LEGAL_CLUB_ALIASES[stripped]
     return stripped or norm
 
 
@@ -753,12 +802,18 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         if incoming_val > old_val:
             existing["market_value"] = incoming_val
 
-        # Choose best display name: configured display_name > higher market_value > accented > cleaner shorter name
+        # Choose best display name: configured display_name > numeric Transfermarkt club > higher market_value > accented > cleaner shorter name
         best_name = old_name
+        old_is_numeric = is_numeric_entity_id(old_cid)
+        incoming_is_numeric = is_numeric_entity_id(incoming_cid)
         if canonical in configured_display_names and old_name not in configured_display_names:
             best_name = canonical
         elif old_name not in configured_display_names:
-            if incoming_val > old_val:
+            if incoming_is_numeric and not old_is_numeric:
+                best_name = canonical
+            elif old_is_numeric and not incoming_is_numeric:
+                best_name = old_name
+            elif incoming_val > old_val:
                 best_name = canonical
             elif (
                 incoming_val == old_val

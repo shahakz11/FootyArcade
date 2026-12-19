@@ -39,8 +39,6 @@
         "display_name": "Inter Miami",
         "aliases": [
           "Inter Miami CF",
-          "Miami",
-          "Miami FC",
           "Miami 2"
         ],
         "hidden": false
@@ -96,7 +94,6 @@
           "PSV",
           "PSV '35",
           "PSV Amateurs",
-          "Eindhoven",
           "Eindhovense Voetbalvereniging Philips Sport Vereniging"
         ],
         "hidden": false
@@ -157,7 +154,6 @@
         "aliases": [
           "Leicester",
           "Leicester U23",
-          "Leicester Road",
           "Leicester SA"
         ],
         "hidden": false
@@ -274,7 +270,6 @@
       {
         "display_name": "Al-Hilal",
         "aliases": [
-          "Al-Hilal Obeid",
           "Al-Hilal Saudi"
         ],
         "hidden": false
@@ -301,7 +296,6 @@
         "aliases": [
           "Paris SG U19",
           "Paris SG B",
-          "Paris",
           "PSG"
         ],
         "hidden": false
@@ -311,9 +305,7 @@
         "aliases": [
           "Olympique Lyon",
           "Olymp. Lyon B",
-          "Lyon Décines",
-          "Lyon La Duchère",
-          "Lyon-Duchère"
+          "Lyon Décines"
         ],
         "hidden": false
       },

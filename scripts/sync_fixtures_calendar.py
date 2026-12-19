@@ -22,65 +22,103 @@ import urllib.request
 import urllib.error
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
 
-# Standard club name aliases to align external API feeds with Playmaker puzzle databases
-CLUB_ALIASES = {
-    "inter milan": "Inter",
-    "internazionale": "Inter",
-    "fc internazionale milano": "Inter",
-    "psg": "Paris Saint-Germain",
-    "paris sg": "Paris Saint-Germain",
-    "paris saint-germain fc": "Paris Saint-Germain",
-    "tottenham": "Tottenham Hotspur",
-    "tottenham hotspur fc": "Tottenham Hotspur",
-    "spurs": "Tottenham Hotspur",
-    "atlético madrid": "Atletico Madrid",
-    "club atlético de madrid": "Atletico Madrid",
-    "atletico de madrid": "Atletico Madrid",
-    "man city": "Manchester City",
-    "manchester city fc": "Manchester City",
-    "man utd": "Manchester United",
-    "manchester united fc": "Manchester United",
-    "mufc": "Manchester United",
-    "real madrid cf": "Real Madrid",
-    "fc barcelona": "Barcelona",
-    "fc bayern münchen": "Bayern Munich",
-    "fc bayern munich": "Bayern Munich",
-    "bayern münchen": "Bayern Munich",
-    "borussia dortmund": "Borussia Dortmund",
-    "bvb 09 borussia dortmund": "Borussia Dortmund",
-    "ac milan": "AC Milan",
-    "milan": "AC Milan",
-    "juventus fc": "Juventus",
-    "chelsea fc": "Chelsea",
-    "arsenal fc": "Arsenal",
-    "liverpool fc": "Liverpool",
-    "as roma": "Roma",
-    "roma": "Roma",
-    "ss lazio": "Lazio",
-    "lazio": "Lazio",
-    "olympique de marseille": "Olympique Marseille",
-    "olympique marseille": "Olympique Marseille",
-    "om": "Olympique Marseille",
-    "as monaco fc": "AS Monaco",
-    "as monaco": "AS Monaco",
-    "monaco": "AS Monaco",
-    "olympique lyonnais": "Olympique Lyon",
-    "olympique lyon": "Olympique Lyon",
-    "ol": "Olympique Lyon",
-    "lille osc": "LOSC Lille",
-    "losc lille": "LOSC Lille",
-    "lille": "LOSC Lille",
-}
+from scripts.alias_utils import (  # noqa: E402
+    canonicalize_club_key,
+    get_club_alias_map,
+    is_numeric_entity_id,
+    load_aliases_config,
+    normalize_search_text,
+)
+
+FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
+ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
+
+_CLUB_CANONICAL_LOOKUP_CACHE = None
+
+
+def _get_club_canonical_lookup():
+    """
+    Build cached lookup maps from scripts/alias_utils.py + all_clubs.json
+    so external API feeds resolve to canonical Playmaker club display names.
+    """
+    global _CLUB_CANONICAL_LOOKUP_CACHE
+    if _CLUB_CANONICAL_LOOKUP_CACHE is not None:
+        return _CLUB_CANONICAL_LOOKUP_CACHE
+
+    by_norm = {}
+    by_canon = {}
+
+    # 1. Load canonical display names from all_clubs.json (prefer numeric Transfermarkt clubs)
+    if os.path.exists(ALL_CLUBS_FILE):
+        try:
+            with open(ALL_CLUBS_FILE, "r", encoding="utf-8") as f:
+                clubs_data = json.load(f)
+            # Process numeric clubs first so they always take precedence over custom entries
+            ordered = sorted(
+                (c for c in clubs_data if isinstance(c, dict) and c.get("name")),
+                key=lambda c: (
+                    0 if is_numeric_entity_id(c.get("club_id")) else 1,
+                    -int(c.get("market_value") or 0),
+                ),
+            )
+            for club in ordered:
+                display = str(club["name"]).strip()
+                if not display:
+                    continue
+                d_norm = normalize_search_text(display)
+                d_canon = canonicalize_club_key(display)
+                if d_norm and d_norm not in by_norm:
+                    by_norm[d_norm] = display
+                if d_canon and d_canon not in by_canon:
+                    by_canon[d_canon] = display
+                for alias in club.get("aliases") or []:
+                    if not isinstance(alias, str) or not alias.strip():
+                        continue
+                    a_norm = normalize_search_text(alias)
+                    a_canon = canonicalize_club_key(alias)
+                    if a_norm and a_norm not in by_norm:
+                        by_norm[a_norm] = display
+                    if a_canon and a_canon not in by_canon:
+                        by_canon[a_canon] = display
+        except Exception as e:
+            print(f"⚠️ Warning: Could not load {ALL_CLUBS_FILE}: {e}")
+
+    # 2. Overlay aliases_config.json groups (resolving each group's display_name to all_clubs.json)
+    alias_cfg = load_aliases_config(BASE_DIR)
+    alias_map = get_club_alias_map(alias_cfg)
+    for variant, target in alias_map.items():
+        t_canon = canonicalize_club_key(target)
+        t_norm = normalize_search_text(target)
+        resolved_target = by_norm.get(t_norm) or by_canon.get(t_canon) or target
+        v_norm = normalize_search_text(variant)
+        v_canon = canonicalize_club_key(variant)
+        if v_norm and v_norm not in by_norm:
+            by_norm[v_norm] = resolved_target
+        if v_canon and v_canon not in by_canon:
+            by_canon[v_canon] = resolved_target
+
+    _CLUB_CANONICAL_LOOKUP_CACHE = (by_norm, by_canon)
+    return _CLUB_CANONICAL_LOOKUP_CACHE
 
 
 def normalize_club_name(name):
-    """Normalize club names against known aliases."""
+    """Normalize club names to canonical all_clubs.json display names using shared alias_utils."""
     if not name:
         return ""
-    clean = name.strip()
-    return CLUB_ALIASES.get(clean.lower(), clean)
+    clean = str(name).strip()
+    if not clean:
+        return ""
+    by_norm, by_canon = _get_club_canonical_lookup()
+    norm = normalize_search_text(clean)
+    if norm in by_norm:
+        return by_norm[norm]
+    canon = canonicalize_club_key(clean)
+    if canon in by_canon:
+        return by_canon[canon]
+    return clean
 
 
 def load_fixtures():
@@ -272,7 +310,7 @@ def get_derby_metadata(home, away, comp):
             "⚔️ MANCHESTER DERBY SPECIAL!",
             ["#ManchesterDerby", "#ManCity", "#MUFC", "#PremierLeague"],
         )
-    if pair == {"Arsenal", "Tottenham Hotspur"}:
+    if pair == {"Arsenal", "Tottenham"}:
         return (
             "North London Derby",
             "⚔️ NORTH LONDON DERBY SPECIAL!",
@@ -290,9 +328,9 @@ def get_derby_metadata(home, away, comp):
             "⚔️ LONDON DERBY SHOWDOWN!",
             ["#LondonDerby", "#Arsenal", "#Chelsea", "#PremierLeague"],
         )
-    if pair == {"Chelsea", "Tottenham Hotspur"}:
+    if pair == {"Chelsea", "Tottenham"}:
         return (
-            "Chelsea vs Tottenham Hotspur",
+            "Chelsea vs Tottenham",
             "⚔️ LONDON DERBY CLASH!",
             ["#LondonDerby", "#Chelsea", "#COYS", "#PremierLeague"],
         )
@@ -338,25 +376,25 @@ def get_derby_metadata(home, away, comp):
             "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
             ["#MUNCHE", "#MUFC", "#Chelsea", "#PremierLeague"],
         )
-    if pair == {"Tottenham Hotspur", "Manchester City"}:
+    if pair == {"Tottenham", "Manchester City"}:
         return (
-            "Tottenham Hotspur vs Manchester City",
+            "Tottenham vs Manchester City",
             "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
             ["#TOTMCI", "#COYS", "#ManCity", "#PremierLeague"],
         )
-    if pair == {"Tottenham Hotspur", "Liverpool"}:
+    if pair == {"Tottenham", "Liverpool"}:
         return (
-            "Tottenham Hotspur vs Liverpool",
+            "Tottenham vs Liverpool",
             "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
             ["#TOTLIV", "#COYS", "#Liverpool", "#PremierLeague"],
         )
-    if pair == {"Tottenham Hotspur", "Manchester United"}:
+    if pair == {"Tottenham", "Manchester United"}:
         return (
-            "Tottenham Hotspur vs Manchester United",
+            "Tottenham vs Manchester United",
             "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
             ["#TOTMUN", "#COYS", "#MUFC", "#PremierLeague"],
         )
-    if pair == {"Inter", "AC Milan"}:
+    if pair == {"Inter", "Milan"}:
         return (
             "Derby della Madonnina",
             "⚔️ DERBY DELLA MADONNINA SPECIAL!",
@@ -368,9 +406,9 @@ def get_derby_metadata(home, away, comp):
             "⚔️ DERBY D'ITALIA SPECIAL!",
             ["#InterJuve", "#DerbyDItalia", "#SerieA", "#Inter", "#Juventus"],
         )
-    if pair == {"AC Milan", "Juventus"}:
+    if pair == {"Milan", "Juventus"}:
         return (
-            "AC Milan vs Juventus",
+            "Milan vs Juventus",
             "⚔️ SERIE A CLASSIC SHOWDOWN!",
             ["#MilanJuve", "#SerieA", "#ACMilan", "#Juventus"],
         )
@@ -386,7 +424,7 @@ def get_derby_metadata(home, away, comp):
             "⚔️ DER KLASSIKER SPECIAL!",
             ["#DerKlassiker", "#BVBFCB", "#Bundesliga", "#BayernMunich", "#BVB"],
         )
-    if pair == {"Paris Saint-Germain", "Olympique Marseille"}:
+    if pair == {"Paris Saint-Germain", "Marseille"}:
         return "Le Classique", "⚔️ LE CLASSIQUE SPECIAL!", ["#LeClassique", "#PSG", "#OM", "#Ligue1"]
 
     th = "#" + home.replace(" ", "")
@@ -430,7 +468,7 @@ CURATED_TOURNAMENT_FIXTURES = [
         "date": "2026-11-01",
         "clash_name": "Derby della Madonnina",
         "competition": "Serie A",
-        "home_club": "AC Milan",
+        "home_club": "Milan",
         "away_club": "Inter",
         "hashtags": ["#InterMilan", "#DerbyMilano", "#SerieA", "#Inter", "#ACMilan"],
         "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
@@ -456,9 +494,9 @@ CURATED_TOURNAMENT_FIXTURES = [
     # Europa League & Conference League Thursdays
     {
         "date": "2026-09-24",
-        "clash_name": "Tottenham Hotspur vs Roma",
+        "clash_name": "Tottenham vs Roma",
         "competition": "UEFA Europa League",
-        "home_club": "Tottenham Hotspur",
+        "home_club": "Tottenham",
         "away_club": "Roma",
         "hashtags": ["#UEL", "#EuropaLeague", "#COYS", "#Roma"],
         "hook": "⭐ EUROPA LEAGUE BLOCKBUSTER!",
@@ -474,37 +512,37 @@ CURATED_TOURNAMENT_FIXTURES = [
     },
     {
         "date": "2026-10-22",
-        "clash_name": "Fenerbahce vs Manchester United",
+        "clash_name": "Fenerbahçe vs Manchester United",
         "competition": "UEFA Europa League",
-        "home_club": "Fenerbahce",
+        "home_club": "Fenerbahçe",
         "away_club": "Manchester United",
         "hashtags": ["#UEL", "#EuropaLeague", "#Fenerbahce", "#MUFC"],
         "hook": "⭐ EUROPA LEAGUE NIGHT!",
     },
     {
         "date": "2026-11-05",
-        "clash_name": "Galatasaray vs Tottenham Hotspur",
+        "clash_name": "Galatasaray vs Tottenham",
         "competition": "UEFA Europa League",
         "home_club": "Galatasaray",
-        "away_club": "Tottenham Hotspur",
+        "away_club": "Tottenham",
         "hashtags": ["#UEL", "#EuropaLeague", "#Galatasaray", "#COYS"],
         "hook": "⭐ EUROPA LEAGUE SHOWDOWN!",
     },
     {
         "date": "2026-11-26",
-        "clash_name": "Tottenham Hotspur vs Roma",
+        "clash_name": "Tottenham vs Roma",
         "competition": "UEFA Europa League",
-        "home_club": "Tottenham Hotspur",
+        "home_club": "Tottenham",
         "away_club": "Roma",
         "hashtags": ["#UEL", "#EuropaLeague", "#COYS", "#Roma"],
         "hook": "⭐ EUROPA LEAGUE GIANTS CLASH!",
     },
     {
         "date": "2026-12-10",
-        "clash_name": "Rangers vs Tottenham Hotspur",
+        "clash_name": "Rangers vs Tottenham",
         "competition": "UEFA Europa League",
         "home_club": "Rangers",
-        "away_club": "Tottenham Hotspur",
+        "away_club": "Tottenham",
         "hashtags": ["#UEL", "#EuropaLeague", "#Rangers", "#COYS"],
         "hook": "⭐ BRITISH SHOWDOWN IN EUROPE!",
     },
@@ -656,20 +694,20 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
         "Manchester City",
         "Manchester United",
         "Liverpool",
-        "Tottenham Hotspur",
+        "Tottenham",
         "Bayern Munich",
         "Borussia Dortmund",
         "Inter",
-        "AC Milan",
+        "Milan",
         "Juventus",
         "Paris Saint-Germain",
         "Atletico Madrid",
         "Roma",
         "Lazio",
-        "Olympique Marseille",
+        "Marseille",
         "AS Monaco",
-        "Olympique Lyon",
-        "LOSC Lille",
+        "Lyon",
+        "Lille",
     }
 
     COMP_NAMES = {

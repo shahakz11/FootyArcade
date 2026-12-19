@@ -280,4 +280,58 @@ assert(
 );
 
 console.log('✓ Compiled HTML files verified successfully.');
+
+// 6. Regression tests: pruned broad aliases must not cross-match distinct clubs
+console.log('\n--- Testing Distinct-Club Rejection & Legitimate Alias Preservation ---');
+const allClubsCatalog = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../all_clubs.json'), 'utf8')
+);
+const clubsById = new Map(allClubsCatalog.map((c) => [c.club_id, c]));
+
+const psg = clubsById.get(583);
+const interMiami = clubsById.get(69261);
+const psv = clubsById.get(383);
+const lyon = clubsById.get(1041);
+const alHilal = clubsById.get(1114);
+const leicester = clubsById.get(1003);
+
+assert(psg && interMiami && psv && lyon && alHilal && leicester, 'All 6 canonical clubs must exist');
+
+const distinctPairs = [
+  ['Paris FC', psg],
+  ['Miami FC', interMiami],
+  ['FC Eindhoven', psv],
+  ['AS Lyon-La Duchère', lyon],
+  ['Al-Hilal Obeid', alHilal],
+  ['Leicester Road', leicester],
+];
+for (const [distinctClub, targetClub] of distinctPairs) {
+  assert.strictEqual(
+    FootyUI.isClubMatch(distinctClub, targetClub),
+    false,
+    `isClubMatch must reject distinct club "${distinctClub}" against "${targetClub.name}"`
+  );
+  assert.strictEqual(
+    FootyUI.isClubMatch(targetClub, distinctClub),
+    false,
+    `isClubMatch must reject "${targetClub.name}" against distinct club "${distinctClub}"`
+  );
+}
+
+const legitimatePairs = [
+  ['PSG', psg],
+  ['PSV', psv],
+  ['Inter Miami CF', interMiami],
+  ['Leicester', leicester],
+  ['Al-Hilal Saudi', alHilal],
+  ['Olympique Lyon', lyon],
+];
+for (const [validAlias, targetClub] of legitimatePairs) {
+  assert.strictEqual(
+    FootyUI.isClubMatch(validAlias, targetClub),
+    true,
+    `isClubMatch must still accept legitimate alias "${validAlias}" for "${targetClub.name}"`
+  );
+}
+console.log('✓ All 6 distinct-club pairs rejected and all 6 legitimate aliases preserved.');
 console.log('\n🎉 ALL CLUB AUTOCOMPLETE TESTS PASSED (100% SUCCESS)!');

@@ -87,6 +87,7 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         is_numeric_entity_id,
+        load_aliases_config,
         normalize_search_text,
         normalize_text,
     )
@@ -97,6 +98,7 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         is_numeric_entity_id,
+        load_aliases_config,
         normalize_search_text,
         normalize_text,
     )
@@ -1733,6 +1735,89 @@ class PuzzleVerifier:
                     f"numeric Transfermarkt club_id(s) {num_ids}",
                     "club",
                     cname,
+                )
+
+        # 3. Audit data/aliases_config.json for aliases colliding with distinct numeric clubs
+        alias_cfg = load_aliases_config(PROJECT_ROOT)
+        for group in alias_cfg.get("clubs", {}).get("groups", []):
+            display = (group.get("display_name") or "").strip()
+            if not display:
+                continue
+            d_norm = normalize_search_text(display)
+            d_canon = canonicalize_club_key(display)
+            group_numeric_ids = {
+                m[0]
+                for m in (
+                    numeric_clubs_by_norm.get(d_norm, []) + numeric_clubs_by_canon.get(d_canon, [])
+                )
+            }
+            for alias in group.get("aliases", []):
+                a_clean = (alias or "").strip()
+                if not a_clean:
+                    continue
+                a_norm = normalize_search_text(a_clean)
+                a_canon = canonicalize_club_key(a_clean)
+                colliding = []
+                for m in numeric_clubs_by_norm.get(a_norm, []) + numeric_clubs_by_canon.get(
+                    a_canon, []
+                ):
+                    if m[0] not in group_numeric_ids and m not in colliding:
+                        colliding.append(m)
+                if colliding:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"data/aliases_config.json group '{display}': alias '{a_clean}' collides "
+                        f"with distinct numeric club(s) {colliding}",
+                        "club",
+                        display,
+                    )
+
+        # 4. Audit data/fixtures_calendar.json for non-canonical club names
+        fixtures_path = os.path.join(PROJECT_ROOT, "data", "fixtures_calendar.json")
+        if os.path.exists(fixtures_path):
+            canonical_club_names = {
+                c.get("name", "").strip()
+                for c in self.all_clubs
+                if isinstance(c, dict) and c.get("name")
+            }
+            international_comps = {
+                "UEFA Nations League",
+                "Nations League",
+                "World Cup",
+                "FIFA World Cup",
+                "UEFA Euro",
+                "Copa America",
+                "International",
+            }
+            try:
+                with open(fixtures_path, "r", encoding="utf-8") as f:
+                    fixtures_data = json.load(f)
+                for idx, ev in enumerate(fixtures_data):
+                    comp = (ev.get("competition") or "").strip()
+                    if comp in international_comps:
+                        continue
+                    for side in ("home_club", "away_club"):
+                        team = (ev.get(side) or "").strip()
+                        if team and team not in canonical_club_names:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/fixtures_calendar.json[{idx}] ({ev.get('date')}): "
+                                f"non-canonical {side} '{team}' not found in all_clubs.json",
+                                "club",
+                                team,
+                            )
+            except Exception as e:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"data/fixtures_calendar.json: failed to parse ({e})",
+                    "club",
+                    "fixtures_calendar.json",
                 )
 
         return len(self.issues) - issues_before

@@ -29,9 +29,12 @@ from scripts import sync_fixtures_calendar
 
 class TestPipelineExpansionAndCopy(unittest.TestCase):
     def test_sync_fixtures_fl1_and_le_classique_and_no_fabricated_2027_finals(self):
-        # 1. Verify Le Classique branding
+        # 1. Verify Le Classique branding with canonical Marseille display name
+        self.assertEqual(
+            sync_fixtures_calendar.normalize_club_name("Olympique de Marseille"), "Marseille"
+        )
         clash, hook, tags = sync_fixtures_calendar.get_derby_metadata(
-            "Paris Saint-Germain", "Olympique Marseille", "Ligue 1"
+            "Paris Saint-Germain", "Marseille", "Ligue 1"
         )
         self.assertEqual(clash, "Le Classique")
         self.assertIn("LE CLASSIQUE", hook)

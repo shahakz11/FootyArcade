@@ -24,7 +24,6 @@
     "aliases": [
       "Paris SG U19",
       "Paris SG B",
-      "Paris",
       "PSG"
     ],
     "market_value": 1407050000
@@ -102,7 +101,8 @@
     "aliases": [
       "FC Internazionale Milano",
       "Inter Milan",
-      "Internazionale"
+      "Internazionale",
+      "Football Internazionale Milano S.p.A"
     ],
     "market_value": 800000000
   },
@@ -114,7 +114,8 @@
       "Atlético",
       "Atléti",
       "Atlético CP",
-      "Atlético Madrid"
+      "Atlético Madrid",
+      "Atlético de Madrid S.A.D"
     ],
     "market_value": 750000000
   },
@@ -149,7 +150,8 @@
     "club_id": 5,
     "name": "Milan",
     "aliases": [
-      "AC Milan"
+      "AC Milan",
+      "Associazione Calcio Milan"
     ],
     "market_value": 700000000
   },
@@ -246,7 +248,8 @@
     "club_id": 6195,
     "name": "Napoli",
     "aliases": [
-      "SSC Napoli"
+      "SSC Napoli",
+      "Società Sportiva Calcio Napoli"
     ],
     "market_value": 500000000
   },
@@ -270,7 +273,8 @@
     "club_id": 800,
     "name": "Atalanta BC",
     "aliases": [
-      "Atalanta"
+      "Atalanta",
+      "Atalanta Bergamasca Calcio S.p.a"
     ],
     "market_value": 452800500
   },
@@ -306,7 +310,8 @@
     "club_id": 79,
     "name": "VfB Stuttgart",
     "aliases": [
-      "Stuttgart"
+      "Stuttgart",
+      "Verein für Bewegungsspiele Stuttgart 1893"
     ],
     "market_value": 433325000
   },
@@ -359,9 +364,7 @@
     "aliases": [
       "Olympique Lyon",
       "Olymp. Lyon B",
-      "Lyon Décines",
-      "Lyon La Duchère",
-      "Lyon-Duchère"
+      "Lyon Décines"
     ],
     "market_value": 400000000
   },
@@ -414,7 +417,8 @@
     "name": "Villarreal",
     "aliases": [
       "Villarreal CF",
-      "Villarreal CF B"
+      "Villarreal CF B",
+      "Villarreal S.A.D"
     ],
     "market_value": 400000000
   },
@@ -443,7 +447,8 @@
     "club_id": 430,
     "name": "Fiorentina",
     "aliases": [
-      "ACF Fiorentina"
+      "ACF Fiorentina",
+      "Associazione Calcio Fiorentina"
     ],
     "market_value": 350000000
   },
@@ -470,7 +475,6 @@
       "PSV",
       "PSV '35",
       "PSV Amateurs",
-      "Eindhoven",
       "Eindhovense Voetbalvereniging Philips Sport Vereniging"
     ],
     "market_value": 334808000
@@ -479,7 +483,6 @@
     "club_id": 1114,
     "name": "Al-Hilal",
     "aliases": [
-      "Al-Hilal Obeid",
       "Al-Hilal Saudi"
     ],
     "market_value": 300000000
@@ -548,8 +551,6 @@
     "name": "Inter Miami",
     "aliases": [
       "Inter Miami CF",
-      "Miami",
-      "Miami FC",
       "Miami 2"
     ],
     "market_value": 250000000
@@ -575,8 +576,11 @@
     "market_value": 240475000
   },
   {
-    "club_id": "custom:club:udinese-calcio",
-    "name": "Udinese Calcio",
+    "club_id": 410,
+    "name": "Udinese",
+    "aliases": [
+      "Udinese Calcio"
+    ],
     "market_value": 222020000
   },
   {
@@ -588,13 +592,19 @@
     "club_id": 3,
     "name": "1.FC Köln",
     "aliases": [
-      "Köln"
+      "Köln",
+      "Fußball-Club Köln"
     ],
     "market_value": 204015500
   },
   {
-    "club_id": "custom:club:fussballclub-red-bull-salzburg",
-    "name": "Fußballclub Red Bull Salzburg",
+    "club_id": 409,
+    "name": "Salzburg",
+    "aliases": [
+      "Fußballclub Red Bull Salzburg",
+      "RB Salzburg",
+      "Red Bull Salzburg"
+    ],
     "market_value": 203800000
   },
   {
@@ -636,11 +646,17 @@
   {
     "club_id": 221,
     "name": "Santos",
+    "aliases": [
+      "Santos Futebol Clube"
+    ],
     "market_value": 200000000
   },
   {
     "club_id": 585,
     "name": "São Paulo",
+    "aliases": [
+      "São Paulo Futebol Clube"
+    ],
     "market_value": 200000000
   },
   {
@@ -662,7 +678,8 @@
     "club_id": 18,
     "name": "Borussia Mönchengladbach",
     "aliases": [
-      "Mönchengladbach"
+      "Mönchengladbach",
+      "Borussia Verein für Leibesübungen 1900 Mönchengladbach"
     ],
     "market_value": 175675000
   },
@@ -672,8 +689,11 @@
     "market_value": 174550000
   },
   {
-    "club_id": "custom:club:cagliari-calcio",
-    "name": "Cagliari Calcio",
+    "club_id": 1390,
+    "name": "Cagliari",
+    "aliases": [
+      "Cagliari Calcio"
+    ],
     "market_value": 173050000
   },
   {
@@ -691,8 +711,11 @@
     "market_value": 168740000
   },
   {
-    "club_id": "custom:club:parma-calcio-1913",
-    "name": "Parma Calcio 1913",
+    "club_id": 130,
+    "name": "Parma",
+    "aliases": [
+      "Parma Calcio 1913"
+    ],
     "market_value": 167285000
   },
   {
@@ -751,7 +774,6 @@
     "aliases": [
       "Leicester",
       "Leicester U23",
-      "Leicester Road",
       "Leicester SA"
     ],
     "market_value": 139875000
@@ -808,6 +830,9 @@
   {
     "club_id": 367,
     "name": "Rayo Vallecano",
+    "aliases": [
+      "Rayo Vallecano de Madrid S. A. D"
+    ],
     "market_value": 121195000
   },
   {
@@ -837,11 +862,6 @@
     "market_value": 117734000
   },
   {
-    "club_id": "custom:club:santos-futebol-clube",
-    "name": "Santos Futebol Clube",
-    "market_value": 117700000
-  },
-  {
     "club_id": 3911,
     "name": "Stade Brestois 29",
     "market_value": 113700000
@@ -855,7 +875,8 @@
     "club_id": 237,
     "name": "RCD Mallorca",
     "aliases": [
-      "Mallorca"
+      "Mallorca",
+      "Real Deportivo Mallorca S.A.D"
     ],
     "market_value": 108932000
   },
@@ -897,6 +918,9 @@
   {
     "club_id": "custom:club:deportivo-guadalajara",
     "name": "Deportivo Guadalajara",
+    "aliases": [
+      "Deportivo Guadalajara S. A. de C. V"
+    ],
     "market_value": 98125000
   },
   {
@@ -905,8 +929,12 @@
     "market_value": 97112100
   },
   {
-    "club_id": "custom:club:deportivo-alaves",
-    "name": "Deportivo Alavés",
+    "club_id": 1108,
+    "name": "Alavés",
+    "aliases": [
+      "Deportivo Alavés",
+      "Deportivo Alavés S. A. D"
+    ],
     "market_value": 95050000
   },
   {
@@ -943,11 +971,6 @@
     "market_value": 89800000
   },
   {
-    "club_id": "custom:club:sao-paulo-futebol-clube",
-    "name": "São Paulo Futebol Clube",
-    "market_value": 89200000
-  },
-  {
     "club_id": 964,
     "name": "Zenit S-Pb",
     "market_value": 87856000
@@ -956,7 +979,8 @@
     "club_id": 82,
     "name": "Wolfsburg",
     "aliases": [
-      "VfL Wolfsburg"
+      "VfL Wolfsburg",
+      "Verein für Leibesübungen Wolfsburg"
     ],
     "market_value": 87358000
   },
@@ -992,21 +1016,15 @@
   {
     "club_id": 6574,
     "name": "Sassuolo",
+    "aliases": [
+      "Unione Sportiva Sassuolo Calcio"
+    ],
     "market_value": 83242100
   },
   {
     "club_id": "custom:club:luton-town",
     "name": "Luton Town",
     "market_value": 82800000
-  },
-  {
-    "club_id": 409,
-    "name": "Salzburg",
-    "aliases": [
-      "RB Salzburg",
-      "Red Bull Salzburg"
-    ],
-    "market_value": 82784000
   },
   {
     "club_id": 512,
@@ -1030,11 +1048,6 @@
       "Empoli"
     ],
     "market_value": 80130000
-  },
-  {
-    "club_id": 410,
-    "name": "Udinese",
-    "market_value": 78679650
   },
   {
     "club_id": 1025,
@@ -1094,6 +1107,9 @@
   {
     "club_id": 416,
     "name": "Torino",
+    "aliases": [
+      "Torino Calcio"
+    ],
     "market_value": 70559000
   },
   {
@@ -1111,7 +1127,8 @@
     "name": "Hoffenheim",
     "aliases": [
       "TSG Hoffenheim",
-      "TSG 1899 Hoffenheim"
+      "TSG 1899 Hoffenheim",
+      "Turn- und Sportgemeinschaft 1899 Hoffenheim Fußball-Spielbetriebs"
     ],
     "market_value": 66968800
   },
@@ -1203,6 +1220,9 @@
   {
     "club_id": "custom:club:real-oviedo",
     "name": "Real Oviedo",
+    "aliases": [
+      "Real Oviedo S.A.D"
+    ],
     "market_value": 59345000
   },
   {
@@ -1274,6 +1294,9 @@
   {
     "club_id": "custom:club:santos-laguna",
     "name": "Santos Laguna",
+    "aliases": [
+      "Santos Laguna S. A. de C. V"
+    ],
     "market_value": 53865000
   },
   {
@@ -1425,6 +1448,9 @@
   {
     "club_id": 60,
     "name": "Freiburg",
+    "aliases": [
+      "Sport-Club Freiburg"
+    ],
     "market_value": 45308000
   },
   {
@@ -1547,11 +1573,6 @@
     "market_value": 37200000
   },
   {
-    "club_id": 1390,
-    "name": "Cagliari",
-    "market_value": 37188100
-  },
-  {
     "club_id": "custom:club:mirasol-futebol-clube",
     "name": "Mirasol Futebol Clube",
     "market_value": 37075000
@@ -1580,11 +1601,6 @@
     "club_id": "custom:club:genclerbirligi-spor-kulubu",
     "name": "Gençlerbirliği Spor Kulübü",
     "market_value": 36655000
-  },
-  {
-    "club_id": 130,
-    "name": "Parma",
-    "market_value": 36649300
   },
   {
     "club_id": "custom:club:karpaty-lviv",
@@ -1706,6 +1722,9 @@
   {
     "club_id": 167,
     "name": "Augsburg",
+    "aliases": [
+      "Fußball-Club Augsburg 1907"
+    ],
     "market_value": 30916000
   },
   {
@@ -1721,6 +1740,9 @@
   {
     "club_id": 12321,
     "name": "Girona",
+    "aliases": [
+      "Girona S. A. D"
+    ],
     "market_value": 30725000
   },
   {
@@ -1731,6 +1753,9 @@
   {
     "club_id": "custom:club:frosinone-calcio",
     "name": "Frosinone Calcio",
+    "aliases": [
+      "Frosinone"
+    ],
     "market_value": 30535000
   },
   {
@@ -1766,6 +1791,9 @@
   {
     "club_id": 86,
     "name": "Werder Bremen",
+    "aliases": [
+      "Sportverein Werder Bremen von 1899"
+    ],
     "market_value": 29415500
   },
   {
@@ -2038,6 +2066,9 @@
   {
     "club_id": 89,
     "name": "Union Berlin",
+    "aliases": [
+      "Fußballclub Union Berlin"
+    ],
     "market_value": 22466800
   },
   {
@@ -2207,6 +2238,9 @@
   {
     "club_id": "custom:club:lecce",
     "name": "Lecce",
+    "aliases": [
+      "Unione Sportiva Lecce"
+    ],
     "market_value": 19229500
   },
   {
@@ -2372,6 +2406,9 @@
   {
     "club_id": 306,
     "name": "Heerenveen",
+    "aliases": [
+      "Sportclub Heerenveen"
+    ],
     "market_value": 16171500
   },
   {
@@ -2501,6 +2538,9 @@
   {
     "club_id": 3368,
     "name": "Levante",
+    "aliases": [
+      "Levante Unión Deportiva S.A.D"
+    ],
     "market_value": 15425000
   },
   {
@@ -2612,8 +2652,11 @@
     "market_value": 13960400
   },
   {
-    "club_id": "custom:club:brescia-calcio",
-    "name": "Brescia Calcio",
+    "club_id": 19,
+    "name": "Brescia",
+    "aliases": [
+      "Brescia Calcio"
+    ],
     "market_value": 13950000
   },
   {
@@ -2706,11 +2749,6 @@
     "club_id": "custom:club:necaxa",
     "name": "Necaxa",
     "market_value": 12581000
-  },
-  {
-    "club_id": 1108,
-    "name": "Alavés",
-    "market_value": 12569000
   },
   {
     "club_id": "custom:club:stade-brestois",
@@ -2808,6 +2846,9 @@
   {
     "club_id": "custom:club:benevento-calcio",
     "name": "Benevento Calcio",
+    "aliases": [
+      "Benevento"
+    ],
     "market_value": 11670000
   },
   {
@@ -3162,6 +3203,9 @@
   {
     "club_id": 2425,
     "name": "Rio Ave",
+    "aliases": [
+      "Rio Ave Futebol Clube"
+    ],
     "market_value": 8139600
   },
   {
@@ -3210,6 +3254,9 @@
   {
     "club_id": "custom:club:gil-vicente",
     "name": "Gil Vicente",
+    "aliases": [
+      "Gil Vicente Futebol Clube"
+    ],
     "market_value": 7890300
   },
   {
@@ -3484,18 +3531,19 @@
     "market_value": 5850000
   },
   {
-    "club_id": "custom:club:frosinone",
-    "name": "Frosinone",
-    "market_value": 5842500
-  },
-  {
     "club_id": 2239,
     "name": "Cremonese",
+    "aliases": [
+      "Unione Sportiva Cremonese S.p.A"
+    ],
     "market_value": 5798000
   },
   {
     "club_id": 35,
     "name": "St. Pauli",
+    "aliases": [
+      "Fußball-Club St. Pauli von 1910"
+    ],
     "market_value": 5742000
   },
   {
@@ -3672,11 +3720,6 @@
     "club_id": "custom:club:pfk-stal-kamyanske-2018",
     "name": "PFK Stal Kamyanske (-2018)",
     "market_value": 4880000
-  },
-  {
-    "club_id": 19,
-    "name": "Brescia",
-    "market_value": 4829000
   },
   {
     "club_id": "custom:club:univ-craiova",
@@ -3922,6 +3965,9 @@
   {
     "club_id": 979,
     "name": "Moreirense",
+    "aliases": [
+      "Moreirense Futebol Clube"
+    ],
     "market_value": 3484000
   },
   {
@@ -3943,11 +3989,6 @@
     "club_id": "custom:club:metalurg-donetsk-2015",
     "name": "Metalurg Donetsk (- 2015)",
     "market_value": 3375000
-  },
-  {
-    "club_id": "custom:club:benevento",
-    "name": "Benevento",
-    "market_value": 3345000
   },
   {
     "club_id": "custom:club:nashville",
@@ -6926,7 +6967,8 @@
     "club_id": "custom:club:blau-weiss-linz",
     "name": "Blau Weiss Linz",
     "aliases": [
-      "Blau-Weiss Linz"
+      "Blau-Weiss Linz",
+      "Fußballclub Blau-Weiß Linz"
     ],
     "market_value": 142000
   },
@@ -7143,6 +7185,9 @@
   {
     "club_id": "custom:club:telstar",
     "name": "Telstar",
+    "aliases": [
+      "Sportclub Telstar"
+    ],
     "market_value": 111000
   },
   {
@@ -24258,16 +24303,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:associazione-calcio-fiorentina",
-    "name": "Associazione Calcio Fiorentina",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:associazione-calcio-milan",
-    "name": "Associazione Calcio Milan",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:assp",
     "name": "ASSP",
     "market_value": 0
@@ -24960,11 +24995,6 @@
   {
     "club_id": "custom:club:atalaia-campo",
     "name": "Atalaia Campo",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:atalanta-bergamasca-calcio-s-p-a",
-    "name": "Atalanta Bergamasca Calcio S.p.a",
     "market_value": 0
   },
   {
@@ -25955,11 +25985,6 @@
   {
     "club_id": "custom:club:atletico-colombia",
     "name": "Atlético Colombia",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:atletico-de-madrid-s-a-d",
-    "name": "Atlético de Madrid S.A.D",
     "market_value": 0
   },
   {
@@ -29971,11 +29996,9 @@
   {
     "club_id": "custom:club:barbara",
     "name": "Barbara",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:barbara-calcio",
-    "name": "Barbara Calcio",
+    "aliases": [
+      "Barbara Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -36189,11 +36212,6 @@
   {
     "club_id": "custom:club:borussia-neunkirchen",
     "name": "Borussia Neunkirchen",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:borussia-verein-fur-leibesubungen-1900-monchengladbach",
-    "name": "Borussia Verein für Leibesübungen 1900 Mönchengladbach",
     "market_value": 0
   },
   {
@@ -52207,11 +52225,9 @@
   {
     "club_id": "custom:club:cupello",
     "name": "Cupello",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:cupello-calcio",
-    "name": "Cupello Calcio",
+    "aliases": [
+      "Cupello Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -54821,11 +54837,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:deportivo-alaves-s-a-d",
-    "name": "Deportivo Alavés S. A. D",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:deportivo-azogues",
     "name": "Deportivo Azogues",
     "market_value": 0
@@ -54833,11 +54844,6 @@
   {
     "club_id": "custom:club:deportivo-colon",
     "name": "Deportivo Colón",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:deportivo-guadalajara-s-a-de-c-v",
-    "name": "Deportivo Guadalajara S. A. de C. V",
     "market_value": 0
   },
   {
@@ -61871,16 +61877,14 @@
   {
     "club_id": 1531,
     "name": "Elche",
+    "aliases": [
+      "Elche S.A.D"
+    ],
     "market_value": 0
   },
   {
     "club_id": "custom:club:elche-ilicitano",
     "name": "Elche Ilicitano",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:elche-s-a-d",
-    "name": "Elche S.A.D",
     "market_value": 0
   },
   {
@@ -68415,11 +68419,9 @@
   {
     "club_id": "custom:club:foligno",
     "name": "Foligno",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:foligno-calcio",
-    "name": "Foligno Calcio",
+    "aliases": [
+      "Foligno Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -68460,11 +68462,9 @@
   {
     "club_id": "custom:club:fondi",
     "name": "Fondi",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fondi-calcio",
-    "name": "Fondi Calcio",
+    "aliases": [
+      "Fondi Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -68605,11 +68605,6 @@
   {
     "club_id": "custom:club:football-groningen",
     "name": "Football Groningen",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:football-internazionale-milano-s-p-a",
-    "name": "Football Internazionale Milano S.p.A",
     "market_value": 0
   },
   {
@@ -70648,11 +70643,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:fussballclub-winterthur",
-    "name": "Fussballclub Winterthur",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:fut-montesacro",
     "name": "Fut. Montesacro",
     "market_value": 0
@@ -70738,33 +70728,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:fussball-club-augsburg-1907",
-    "name": "Fußball-Club Augsburg 1907",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fussball-club-koln",
-    "name": "Fußball-Club Köln",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fussball-club-st-pauli-von-1910",
-    "name": "Fußball-Club St. Pauli von 1910",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fussballclub-blau-weiss-linz",
-    "name": "Fußballclub Blau-Weiß Linz",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:fussballclub-heidenheim-1846",
     "name": "Fußballclub Heidenheim 1846",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:fussballclub-union-berlin",
-    "name": "Fußballclub Union Berlin",
     "market_value": 0
   },
   {
@@ -73991,11 +73956,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:gil-vicente-futebol-clube",
-    "name": "Gil Vicente Futebol Clube",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:gil-vicente-y19",
     "name": "Gil Vicente Y19",
     "market_value": 0
@@ -74283,11 +74243,6 @@
   {
     "club_id": "custom:club:girnyk-sport",
     "name": "Girnyk-Sport",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:girona-s-a-d",
-    "name": "Girona S. A. D",
     "market_value": 0
   },
   {
@@ -80930,11 +80885,9 @@
   {
     "club_id": "custom:club:hatria",
     "name": "Hatria",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:hatria-calcio",
-    "name": "Hatria Calcio",
+    "aliases": [
+      "Hatria Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -102897,11 +102850,9 @@
   {
     "club_id": "custom:club:latina",
     "name": "Latina",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:latina-calcio",
-    "name": "Latina Calcio",
+    "aliases": [
+      "Latina Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -104377,11 +104328,6 @@
   {
     "club_id": "custom:club:levante-azzurro",
     "name": "Levante Azzurro",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:levante-union-deportiva-s-a-d",
-    "name": "Levante Unión Deportiva S.A.D",
     "market_value": 0
   },
   {
@@ -114722,6 +114668,11 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:miami-fc",
+    "name": "Miami FC",
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:miami-fusion",
     "name": "Miami Fusion",
     "market_value": 0
@@ -117759,11 +117710,6 @@
   {
     "club_id": "custom:club:moreira-do-lima",
     "name": "Moreira do Lima",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:moreirense-futebol-clube",
-    "name": "Moreirense Futebol Clube",
     "market_value": 0
   },
   {
@@ -120929,11 +120875,9 @@
   {
     "club_id": "custom:club:narnese",
     "name": "Narnese",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:narnese-calcio",
-    "name": "Narnese Calcio",
+    "aliases": [
+      "Narnese Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -126204,16 +126148,14 @@
   {
     "club_id": "custom:club:novi",
     "name": "Novi",
+    "aliases": [
+      "Novi Calcio"
+    ],
     "market_value": 0
   },
   {
     "club_id": "custom:club:novi-banovci",
     "name": "Novi Banovci",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:novi-calcio",
-    "name": "Novi Calcio",
     "market_value": 0
   },
   {
@@ -144359,11 +144301,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:rayo-vallecano-de-madrid-s-a-d",
-    "name": "Rayo Vallecano de Madrid S. A. D",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:rayon-sports",
     "name": "Rayon Sports",
     "market_value": 0
@@ -144784,11 +144721,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:real-deportivo-mallorca-s-a-d",
-    "name": "Real Deportivo Mallorca S.A.D",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:real-dor",
     "name": "Real Dor",
     "market_value": 0
@@ -144991,11 +144923,6 @@
   {
     "club_id": "custom:club:real-oruro",
     "name": "Real Oruro",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:real-oviedo-s-a-d",
-    "name": "Real Oviedo S.A.D",
     "market_value": 0
   },
   {
@@ -147051,11 +146978,9 @@
   {
     "club_id": "custom:club:rimini",
     "name": "Rimini",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:rimini-calcio",
-    "name": "Rimini Calcio",
+    "aliases": [
+      "Rimini Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -147116,11 +147041,6 @@
   {
     "club_id": "custom:club:rino-s",
     "name": "Rino's",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:rio-ave-futebol-clube",
-    "name": "Rio Ave Futebol Clube",
     "market_value": 0
   },
   {
@@ -154927,11 +154847,6 @@
   {
     "club_id": "custom:club:santos-laguna-a",
     "name": "Santos Laguna A",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:santos-laguna-s-a-de-c-v",
-    "name": "Santos Laguna S. A. de C. V",
     "market_value": 0
   },
   {
@@ -163686,11 +163601,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:societa-sportiva-calcio-napoli",
-    "name": "Società Sportiva Calcio Napoli",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:socio-aguila",
     "name": "Socio Águila",
     "market_value": 0
@@ -166538,11 +166448,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:sport-club-freiburg",
-    "name": "Sport-Club Freiburg",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:sport-mg",
     "name": "Sport-MG",
     "market_value": 0
@@ -166570,16 +166475,6 @@
   {
     "club_id": "custom:club:sportacademclub",
     "name": "Sportacademclub",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sportclub-heerenveen",
-    "name": "Sportclub Heerenveen",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sportclub-telstar",
-    "name": "Sportclub Telstar",
     "market_value": 0
   },
   {
@@ -166865,11 +166760,6 @@
   {
     "club_id": "custom:club:sportul-studentesc",
     "name": "Sportul Studențesc",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:sportverein-werder-bremen-von-1899",
-    "name": "Sportverein Werder Bremen von 1899",
     "market_value": 0
   },
   {
@@ -178071,11 +177961,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:torino-calcio",
-    "name": "Torino Calcio",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:toritto",
     "name": "Toritto",
     "market_value": 0
@@ -181774,11 +181659,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:turn-und-sportgemeinschaft-1899-hoffenheim-fussball-spielbetriebs",
-    "name": "Turn- und Sportgemeinschaft 1899 Hoffenheim Fußball-Spielbetriebs",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:turn-und-sportverein-egger-glas-hartberg",
     "name": "Turn- und Sportverein Egger Glas Hartberg",
     "market_value": 0
@@ -185115,21 +184995,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:unione-sportiva-cremonese-s-p-a",
-    "name": "Unione Sportiva Cremonese S.p.A",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unione-sportiva-lecce",
-    "name": "Unione Sportiva Lecce",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unione-sportiva-sassuolo-calcio",
-    "name": "Unione Sportiva Sassuolo Calcio",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:unionistas",
     "name": "Unionistas",
     "market_value": 0
@@ -186447,11 +186312,9 @@
   {
     "club_id": "custom:club:uso",
     "name": "Uso",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:uso-calcio",
-    "name": "Uso Calcio",
+    "aliases": [
+      "Uso Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -189260,16 +189123,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:verein-fur-bewegungsspiele-stuttgart-1893",
-    "name": "Verein für Bewegungsspiele Stuttgart 1893",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:verein-fur-leibesubungen-wolfsburg",
-    "name": "Verein für Leibesübungen Wolfsburg",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:veres",
     "name": "Veres",
     "market_value": 0
@@ -191281,11 +191134,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:villarreal-s-a-d",
-    "name": "Villarreal S.A.D",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:villarrobl",
     "name": "Villarrobl",
     "market_value": 0
@@ -192233,11 +192081,9 @@
   {
     "club_id": "custom:club:vittoria",
     "name": "Vittoria",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vittoria-calcio",
-    "name": "Vittoria Calcio",
+    "aliases": [
+      "Vittoria Calcio"
+    ],
     "market_value": 0
   },
   {
@@ -197030,8 +196876,11 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:winterthur",
+    "club_id": "custom:club:fussballclub-winterthur",
     "name": "Winterthur",
+    "aliases": [
+      "Fussballclub Winterthur"
+    ],
     "market_value": 0
   },
   {
