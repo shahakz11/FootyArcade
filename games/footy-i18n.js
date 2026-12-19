@@ -10,20 +10,15 @@
 
   const TRANSLATIONS = {
     en: {
-      locale_name: 'English',
-      locale_short: 'EN',
       switch_to: 'Español',
 
       // Brand & Navigation
-      brand_tagline: "The Football Fan's Daily Arcade",
-      daily_arcade: 'DAILY ARCADE',
       all_games: 'All Games',
       home: 'Home',
       prev: 'Prev',
       next: 'Next',
       puzzle: 'PUZZLE',
       back_in_time: 'Play Past Puzzles',
-      arcade_standings: 'ARCADE STANDINGS',
       played: 'Played',
       wins: 'Wins',
       win_pct: 'Win %',
@@ -50,18 +45,13 @@
       settings_high_contrast_on_announce: 'High contrast mode enabled.',
       settings_high_contrast_off_announce: 'High contrast mode disabled.',
       feedback: 'Feedback',
-      sound_on: 'Sound On',
-      sound_off: 'Sound Off',
       share: 'Share',
-      share_whatsapp: 'Share via WhatsApp',
       copy_btn: 'COPY',
-      copy_result: 'Copy Result',
       copied_toast: 'Result copied to clipboard! 📋',
       copy_failed_toast: 'Could not copy automatically. Copy your result below.',
       manual_copy_prompt: 'Copy your result manually:',
       share_card_permalink: 'YOUR SHARE CARD · #{num} PERMALINK',
       puzzle_pill: 'Puzzle #{num}',
-      link_copied: 'Link copied to clipboard! 📋',
 
       // Game Names
       game_top_transfers: 'Top Transfers',
@@ -93,7 +83,6 @@
       badge_solved: 'SOLVED ✅',
       badge_partial: 'PARTIAL ⚡',
       badge_failed: 'MISSED ❌',
-      badge_played: 'MISSED ❌',
       badge_in_progress: 'IN PROGRESS ⏳',
       back_to_playmaker: '← Back to Playmaker',
 
@@ -105,25 +94,14 @@
       give_up: 'Give Up',
       give_up_confirm:
         'Are you sure you want to give up this match? Your current score will be recorded.',
-      confirm_yes: 'Yes, End Match',
-      confirm_no: 'Keep Playing',
       skip: 'Skip',
       hint: 'Hint',
       hints: 'Hints',
-      free_hint: 'Free Hint',
       var_review: 'VAR Check',
-      appeal_var: 'Appeal to VAR',
-      var_checking: 'VAR Review in Progress...',
-      var_success: 'VAR OVERRULED: Answer is Correct! +1 Life Restored 📺⚽',
-      var_failed: 'VAR CONFIRMED: Ruling on Pitch Stands ❌',
-      placeholder_player: 'Type and select player name...',
-      placeholder_club: 'Type and select club name...',
-      placeholder_general: 'Search name...',
       label_guess_player: 'Guess player',
       label_guess_club: 'Guess club',
       listbox_matching_players: 'Matching players',
       listbox_matching_clubs: 'Matching clubs',
-      listbox_matching_options: 'Matching options',
       results_available_one: '1 result available',
       results_available_many: '{count} results available',
       no_matches: 'No matching players found',
@@ -140,14 +118,9 @@
 
       // Toasts & Messages
       toast_already_guessed: '"{name}" was already guessed!',
-      toast_already_tried: '"{name}" was already attempted!',
       toast_invalid_selection: 'Please select an option from the dropdown list.',
-      toast_wrong_guess: 'Wrong guess! -1 Life',
-      toast_correct_guess: 'Correct! {name}',
-      toast_life_lost: '-1 Life',
       toast_life_added: '+1 Life! ❤️',
       toast_hint_revealed: 'Hint revealed! 💡',
-      toast_out_of_lives: 'Out of lives! Final score recorded.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',
@@ -193,11 +166,9 @@
       score: 'Score',
       post_game_completed: 'Game Completed',
       view_results_share: 'View Results & Share',
-      daily_progress_title: "TODAY'S PROGRESS",
       daily_progress_played: '{completed} / {total} PLAYED TODAY',
       daily_progress_completed: '{completed} / {total} COMPLETED',
       daily_reset_in: 'NEXT RESET IN',
-      play_next_label: 'PLAY NEXT',
       play_next_game: 'PLAY NEXT: {game}',
       daily_left_count: '{count} LEFT',
       daily_left_one: '1 LEFT',
@@ -205,36 +176,11 @@
       daily_all_done_badge: 'ALL {total} COMPLETED',
 
       // Share Card Titles & Descriptions
-      share_header: 'Playmaker',
       share_challenge: 'Can you beat my score?',
-      share_all_found: '🏆 ALL {maxScore} FOUND! · ❤️ {lives} left',
-      share_board_cleared: '🎖️ BOARD CLEARED! · {score}/{maxScore} found · ❤️ {lives} left',
-      share_transfers_found: '🎯 {score}/{maxScore} found · ❤️ {lives} left',
-      share_career_completed: '🌟 CAREER PATH COMPLETED! · ❤️ {lives} left',
-      share_career_survived:
-        '🎖️ CAREER SURVIVED! · {score}/{maxScore} clubs guessed backwards · ❤️ {lives} left',
-      share_career_score: '🎯 {score}/{maxScore} clubs guessed backwards · ❤️ {lives} left',
-      share_connected_in: '✨ CONNECTED IN {score} REVEAL{plural}! · ❤️ {lives} left',
-      share_connected_missed: '❌ Connection Missed · 💔 Out of lives',
-      share_chain_instant: '⭐️ INSTANT WIN! · 🎯 1-step direct connection!',
-      share_chain_solved:
-        '🔗 CHAIN SOLVED! · 🏆 Reached {target}! ({score}/{maxScore} steps) · ❤️ {lives} left',
-      share_chain_partial: '🎖️ REACHED {target}! · {score}/{maxScore} steps · ❤️ {lives} left',
-      share_chain_broke: '💔 CHAIN BROKE · {score}/{maxScore} steps before falling',
-      share_passport_completed:
-        '🛂 PASSPORT STAMPED! · 🏆 4/4 Nationalities Solved! · ❤️ {lives} left',
-      share_passport_partial:
-        '🎖️ IMMIGRATION PASSED! · {score}/4 Stamps Unlocked · ❤️ {lives} left',
-      share_passport_loss: '⛔ VISA DENIED · {score}/4 Stamps Unlocked',
-      share_played_with_solved: '✨ SOLVED IN {score}/5 CLUES! · ❤️ {lives} left',
-      share_played_with_lost: '❌ Mystery Player Missed · 💔 Out of lives',
-      share_teammates_score: '📸 TEAMMATES · {score}/10 named for {player}',
 
       // Teammates Game
       teammates_title: 'TEAMMATES',
       teammates_subtitle: "Name 10 Teammates of Today's Star",
-      teammates_desc:
-        "Identify 10 teammates of today's featured player from their portrait, ordered from highest to lowest peak market value.",
       teammates_who_is: 'Who is this teammate?',
       teammates_round_of: 'Round {round}/10',
       teammates_peak_value: 'Peak: €{val}M',
@@ -280,7 +226,6 @@
       cookie_consent_decline: 'DECLINE',
       cookie_privacy_link: 'Privacy Policy',
       cookie_terms_link: 'Terms',
-      cookie_settings: 'Cookie Preferences',
       toast_consent_saved: 'Cookie preferences saved! 🍪',
 
       // Accessible Attributes & Tooltips
@@ -299,7 +244,6 @@
       feedback_email_label: 'Email (Optional)',
       feedback_submit_btn: 'SUBMIT REPORT',
       feedback_submitting_btn: 'SUBMITTING...',
-      feedback_header_report_aria: 'Report puzzle issue',
       feedback_report_issue_link: 'Report Issue',
       feedback_report_bug_link: 'Report a Bug',
       feedback_contact_link: 'Contact Us',
@@ -401,20 +345,15 @@
         'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".',
     },
     es: {
-      locale_name: 'Español',
-      locale_short: 'ES',
       switch_to: 'English',
 
       // Brand & Navigation
-      brand_tagline: 'El Arcade Diario Para Fanáticos del Fútbol',
-      daily_arcade: 'ARCADE DIARIO',
       all_games: 'Todos los Juegos',
       home: 'Inicio',
       prev: 'Anterior',
       next: 'Siguiente',
       puzzle: 'PUZZLE',
       back_in_time: 'Puzzles Anteriores',
-      arcade_standings: 'TABLA DE POSICIONES',
       played: 'Jugadas',
       wins: 'Victorias',
       win_pct: '% Victoria',
@@ -441,18 +380,13 @@
       settings_high_contrast_on_announce: 'Modo de alto contraste activado.',
       settings_high_contrast_off_announce: 'Modo de alto contraste desactivado.',
       feedback: 'Comentarios',
-      sound_on: 'Sonido Activado',
-      sound_off: 'Sonido Desactivado',
       share: 'Compartir',
-      share_whatsapp: 'Compartir por WhatsApp',
       copy_btn: 'COPIAR',
-      copy_result: 'Copiar Resultado',
       copied_toast: '¡Resultado copiado al portapapeles! 📋',
       copy_failed_toast: 'No se pudo copiar automáticamente. Copia tu resultado abajo.',
       manual_copy_prompt: 'Copia tu resultado manualmente:',
       share_card_permalink: 'TU TARJETA · #{num} ENLACE',
       puzzle_pill: 'Puzzle #{num}',
-      link_copied: '¡Enlace copiado al portapapeles! 📋',
 
       // Game Names
       game_top_transfers: 'Top Fichajes',
@@ -484,7 +418,6 @@
       badge_solved: 'RESUELTO ✅',
       badge_partial: 'PARCIAL ⚡',
       badge_failed: 'NO SUPERADO ❌',
-      badge_played: 'NO SUPERADO ❌',
       badge_in_progress: 'EN CURSO ⏳',
       back_to_playmaker: '← Volver a Playmaker',
 
@@ -495,25 +428,14 @@
       submit: 'ENVIAR',
       give_up: 'Rendirse',
       give_up_confirm: '¿Estás seguro de que quieres rendirte? Se guardará tu puntuación actual.',
-      confirm_yes: 'Sí, Terminar Partido',
-      confirm_no: 'Seguir Jugando',
       skip: 'Saltar',
       hint: 'Pista',
       hints: 'Pistas',
-      free_hint: 'Pista Gratis',
       var_review: 'Revisión VAR',
-      appeal_var: 'Apelar al VAR',
-      var_checking: 'Revisión del VAR en Progreso...',
-      var_success: 'VAR CORRIGE: ¡Gol Válido! +1 Vida Restaurada 📺⚽',
-      var_failed: 'VAR CONFIRMA: Se Mantiene la Decisión de Campo ❌',
-      placeholder_player: 'Escribe y selecciona el nombre del jugador...',
-      placeholder_club: 'Escribe y selecciona el nombre del club...',
-      placeholder_general: 'Buscar nombre...',
       label_guess_player: 'Adivinar jugador',
       label_guess_club: 'Adivinar club',
       listbox_matching_players: 'Jugadores coincidentes',
       listbox_matching_clubs: 'Clubes coincidentes',
-      listbox_matching_options: 'Opciones coincidentes',
       results_available_one: '1 resultado disponible',
       results_available_many: '{count} resultados disponibles',
       no_matches: 'No se encontraron jugadores coincidentes',
@@ -530,14 +452,9 @@
 
       // Toasts & Messages
       toast_already_guessed: '¡"{name}" ya fue adivinado!',
-      toast_already_tried: '¡"{name}" ya fue intentado!',
       toast_invalid_selection: 'Por favor selecciona una opción de la lista desplegable.',
-      toast_wrong_guess: '¡Incorrecto! -1 Vida',
-      toast_correct_guess: '¡Correcto! {name}',
-      toast_life_lost: '-1 Vida',
       toast_life_added: '¡+1 Vida! ❤️',
       toast_hint_revealed: '¡Pista revelada! 💡',
-      toast_out_of_lives: '¡Te quedaste sin vidas! Puntuación final guardada.',
 
       // Top-10 Shared Engine & Mode Labels
       puzzle_badge_current: 'PUZZLE #{num}',
@@ -583,11 +500,9 @@
       score: 'Puntuación',
       post_game_completed: 'Juego Completado',
       view_results_share: 'Ver Resultados y Compartir',
-      daily_progress_title: 'PROGRESO DE HOY',
       daily_progress_played: '{completed} / {total} JUGADOS HOY',
       daily_progress_completed: '{completed} / {total} COMPLETADOS',
       daily_reset_in: 'REINICIO EN',
-      play_next_label: 'SIGUIENTE',
       play_next_game: 'SIGUIENTE: {game}',
       daily_left_count: '{count} RESTANTES',
       daily_left_one: '1 RESTANTE',
@@ -595,37 +510,11 @@
       daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
 
       // Share Card Titles & Descriptions
-      share_header: 'Playmaker',
       share_challenge: '¿Puedes superar mi puntuación?',
-      share_all_found: '🏆 ¡TODOS LOS {maxScore} FICHADOS! · ❤️ {lives} vidas restantes',
-      share_board_cleared:
-        '🎖️ ¡TABLERO COMPLETADO! · {score}/{maxScore} encontrados · ❤️ {lives} vidas',
-      share_transfers_found: '🎯 {score}/{maxScore} encontrados · ❤️ {lives} vidas',
-      share_career_completed: '🌟 ¡TRAYECTORIA COMPLETADA! · ❤️ {lives} vidas restantes',
-      share_career_survived:
-        '🎖️ ¡TRAYECTORIA SUPERADA! · {score}/{maxScore} clubes adivinados · ❤️ {lives} vidas',
-      share_career_score: '🎯 {score}/{maxScore} clubes adivinados · ❤️ {lives} vidas',
-      share_connected_in: '✨ ¡CONECTADO EN {score} PISTA{plural}! · ❤️ {lives} vidas',
-      share_connected_missed: '❌ Conexión Fallida · 💔 Sin vidas',
-      share_chain_instant: '⭐️ ¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!',
-      share_chain_solved:
-        '🔗 ¡CADENA RESUELTA! · 🏆 Llegaste a {target}! ({score}/{maxScore} pasos) · ❤️ {lives} vidas',
-      share_chain_partial: '🎖️ ¡LLEGASTE A {target}! · {score}/{maxScore} pasos · ❤️ {lives} vidas',
-      share_chain_broke: '💔 CADENA ROTA · {score}/{maxScore} pasos completados',
-      share_passport_completed:
-        '🛂 ¡PASAPORTE SELLADO! · 🏆 4/4 Nacionalidades Resueltas · ❤️ {lives} vidas',
-      share_passport_partial:
-        '🎖️ ¡CONTROL SUPERADO! · {score}/4 Sellos Desbloqueados · ❤️ {lives} vidas',
-      share_passport_loss: '⛔ VISA DENEGADA · {score}/4 Sellos Desbloqueados',
-      share_played_with_solved: '✨ ¡RESUELTO EN {score}/5 PISTAS! · ❤️ {lives} vidas',
-      share_played_with_lost: '❌ Jugador Misterioso no adivinado · 💔 Sin vidas',
-      share_teammates_score: '📸 COMPAÑEROS · {score}/10 acertados de {player}',
 
       // Teammates Game
       teammates_title: 'COMPAÑEROS',
       teammates_subtitle: 'Nombra a 10 Compañeros de la Estrella',
-      teammates_desc:
-        'Identifica a 10 compañeros del jugador destacado de hoy por su retrato, ordenados de mayor a menor valor de mercado.',
       teammates_who_is: '¿Quién es este compañero?',
       teammates_round_of: 'Ronda {round}/10',
       teammates_peak_value: 'Máx: €{val}M',
@@ -671,7 +560,6 @@
       cookie_consent_decline: 'RECHAZAR',
       cookie_privacy_link: 'Privacidad',
       cookie_terms_link: 'Términos',
-      cookie_settings: 'Preferencias de Cookies',
       toast_consent_saved: '¡Preferencias de cookies guardadas! 🍪',
 
       // Accessible Attributes & Tooltips
@@ -690,7 +578,6 @@
       feedback_email_label: 'Correo Electrónico (Opcional)',
       feedback_submit_btn: 'ENVIAR REPORTE',
       feedback_submitting_btn: 'ENVIANDO...',
-      feedback_header_report_aria: 'Reportar problema del puzzle',
       feedback_report_issue_link: 'Reportar problema',
       feedback_report_bug_link: 'Reportar un error',
       feedback_contact_link: 'Contacto',

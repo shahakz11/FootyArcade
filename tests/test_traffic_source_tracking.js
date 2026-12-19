@@ -611,6 +611,10 @@ function createAnalyticsTestEnv(opts = {}) {
   assert.ok(archiveWebhook, 'Clicking Back-in-Time link must emit archive_replay_click');
   assert.strictEqual(archiveWebhook.body.gameId, 'linem_up');
   assert.strictEqual(archiveWebhook.body.days_ago, 2);
+  assert.ok(
+    String(archiveWebhook.body.extraDetails).includes('surface: end_modal'),
+    'End-game modal Back-in-Time click must include surface: end_modal'
+  );
 
   const archiveGtag = firstEnv.gtagCalls.find(
     (c) => c[0] === 'event' && c[1] === 'archive_replay_click'
@@ -618,6 +622,10 @@ function createAnalyticsTestEnv(opts = {}) {
   assert.ok(archiveGtag, 'archive_replay_click must bridge to gtag');
   assert.strictEqual(archiveGtag[2].game_id, 'linem_up');
   assert.strictEqual(archiveGtag[2].days_ago, 2);
+  assert.ok(
+    String(archiveGtag[2].extra_details).includes('surface: end_modal'),
+    'End-game modal Back-in-Time gtag call must include surface: end_modal'
+  );
 
   // 13b. Returning player (played === 4) -> is_returning_player: true
   const returningEnv = createAnalyticsTestEnv({

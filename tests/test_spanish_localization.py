@@ -72,6 +72,87 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["sampleEs"], "Top Fichajes")
         self.assertEqual(data["sampleEn"], "Top Transfers")
 
+    def test_i18n_no_unused_translation_keys(self):
+        """Verify every translation key in games/footy-i18n.js is referenced in repo files or matches the dynamic-prefix allowlist."""
+        # Dynamic keys constructed at runtime in src/footy-ui/js/registry.js:
+        #   g.nameKey = `game_${g.id}`;
+        #   g.taglineKey = `tagline_${g.id}`;
+        dynamic_key_prefixes = ("game_", "tagline_")
+
+        node_script = """
+        const fs = require('fs');
+        const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
+        eval(code);
+        const allKeys = Array.from(new Set([
+            ...Object.keys(FootyI18n.TRANSLATIONS.en),
+            ...Object.keys(FootyI18n.TRANSLATIONS.es),
+        ])).sort();
+        console.log(JSON.stringify(allKeys));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Node i18n dead-key loader failed: {res.stderr}")
+        all_keys = json.loads(res.stdout.strip())
+
+        unreferenced = {k for k in all_keys if not k.startswith(dynamic_key_prefixes)}
+
+        excluded_dirs = {
+            ".git",
+            "node_modules",
+            "dist",
+            "__pycache__",
+            "assets",
+            "data",
+            "reports",
+        }
+        excluded_files = {
+            "games/footy-i18n.js",
+            "games/footy-i18n.min.js",
+        }
+        scanned_extensions = {
+            ".js",
+            ".mjs",
+            ".cjs",
+            ".ts",
+            ".tsx",
+            ".jsx",
+            ".html",
+            ".htm",
+            ".py",
+        }
+
+        for dirpath, dirnames, filenames in os.walk(self.root_dir):
+            dirnames[:] = [d for d in dirnames if d not in excluded_dirs]
+            if not unreferenced:
+                break
+            for fname in filenames:
+                if not unreferenced:
+                    break
+                _, ext = os.path.splitext(fname)
+                if ext.lower() not in scanned_extensions:
+                    continue
+                abs_path = os.path.join(dirpath, fname)
+                rel_path = os.path.relpath(abs_path, self.root_dir).replace(os.sep, "/")
+                if rel_path in excluded_files:
+                    continue
+                with open(abs_path, "r", encoding="utf-8", errors="ignore") as fh:
+                    content = fh.read()
+                found = {k for k in unreferenced if k in content}
+                if found:
+                    unreferenced -= found
+
+        if unreferenced:
+            unused_list = "\n".join(f"  - {key}" for key in sorted(unreferenced))
+            self.fail(
+                "Found unreferenced i18n translation key(s) in games/footy-i18n.js:\n"
+                f"{unused_list}\n"
+                "Remove unused entries from both 'en' and 'es' in games/footy-i18n.js "
+                "(then run `npm run build:runtime`), or add the new dynamic prefix to "
+                "`dynamic_key_prefixes` in test_i18n_no_unused_translation_keys if these keys "
+                "are constructed dynamically."
+            )
+
     def test_spanish_hub_index_html(self):
         """Verify es/index.html is valid Spanish landing page with SEO tags."""
         es_index = os.path.join(self.root_dir, "es", "index.html")
