@@ -356,38 +356,27 @@ function bootPlayerChain({
 async function runTests() {
   // ── Test 1: World Cup puzzle 42 — 0 upfront badges & < 1 ms upfront JS time ──
   console.log('Test 1: World Cup puzzle 42 — zero upfront badges and sub-millisecond summary');
-  const wcManifest = JSON.parse(
-    fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', 'index.json'),
-      'utf8'
-    )
-  );
-  const puzzle42Idx = 41;
-  const chunkSize = wcManifest.chunk_size || 10;
-  const chunkIdx = Math.floor(puzzle42Idx / chunkSize);
-  const wcChunk = JSON.parse(
-    fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', `c${chunkIdx}.json`),
-      'utf8'
-    )
-  );
-  const puzzle42Entry = wcChunk.puzzles.find((p) => p.puzzle_num === 42);
-  assert(puzzle42Entry && puzzle42Entry.data, 'World Cup puzzle 42 must exist');
+  const wcPackDir = path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain');
+  const wcIndex = JSON.parse(fs.readFileSync(path.join(wcPackDir, 'index.json'), 'utf8'));
+  let puzzle42Entry = null;
+  for (let i = 0; i < wcIndex.chunks.length; i += 1) {
+    const chunk = JSON.parse(fs.readFileSync(path.join(wcPackDir, `c${i}.json`), 'utf8'));
+    const puzzles = Array.isArray(chunk) ? chunk : chunk.puzzles || [];
+    puzzle42Entry = puzzles.find((p) => p.puzzle_num === 42);
+    if (puzzle42Entry) break;
+  }
+  assert(puzzle42Entry, 'Expected World Cup player_chain puzzle 42 in chunked league pack');
   const puzzle42 = JSON.parse(JSON.stringify(puzzle42Entry.data));
   for (const step of puzzle42.steps) {
-    if (step.valid_players_pool) {
-      const poolId = step.valid_players_pool.id;
-      const poolPayload = JSON.parse(
+    if (!step.valid_players && step.valid_players_pool && step.valid_players_pool.id) {
+      const pool = JSON.parse(
         fs.readFileSync(
-          path.join(ROOT, 'games', 'league-packs', '_pools', `${poolId}.json`),
+          path.join(ROOT, 'games', 'league-packs', '_pools', `${step.valid_players_pool.id}.json`),
           'utf8'
         )
       );
-      step.valid_players = Array.isArray(poolPayload) ? poolPayload : poolPayload.valid_players;
-      if (!Array.isArray(poolPayload) && Array.isArray(poolPayload.valid_player_ids)) {
-        step.valid_player_ids = poolPayload.valid_player_ids;
-      }
-      delete step.valid_players_pool;
+      step.valid_players = pool.valid_players || [];
+      if (pool.valid_player_ids) step.valid_player_ids = pool.valid_player_ids;
     }
   }
   const totalValidPlayers = puzzle42.steps.reduce(

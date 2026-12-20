@@ -906,6 +906,10 @@ async function runShareAttributionTests() {
     'Target Locale',
     'Challenge Result',
     'League ID',
+    'Is Auto Open',
+    'Duration Ms',
+    'Setting',
+    'Value',
     'UTM Content',
     'UTM Term',
   ]);

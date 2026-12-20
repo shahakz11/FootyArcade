@@ -944,21 +944,22 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   ];
   const expectedLegacy33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
   const expectedLegacy39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
-  const expectedAll43Headers = [
-    ...expectedLegacy39Headers,
-    'Challenge Result',
-    'League ID',
-    'UTM Content',
-    'UTM Term',
+  const expectedLegacy41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
+  const expectedNew4TelemetryHeaders = ['Is Auto Open', 'Duration Ms', 'Setting', 'Value'];
+  const expectedNew2UtmHeaders = ['UTM Content', 'UTM Term'];
+  const expectedAll47Headers = [
+    ...expectedLegacy41Headers,
+    ...expectedNew4TelemetryHeaders,
+    ...expectedNew2UtmHeaders,
   ];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v6_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v6_events'
+    'sheet_headers_v7_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v7_events'
   );
 
-  // 4a. Empty sheet -> creates all 43 headers in order and caches under sheet_headers_v6_events
+  // 4a. Empty sheet -> creates all 47 headers in order and caches under sheet_headers_v7_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -984,13 +985,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll43Headers,
-    'ensureEventsHeaders on empty sheet must create all 43 headers in exact order'
+    expectedAll47Headers,
+    'ensureEventsHeaders on empty sheet must create all 47 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v6_events')),
-    expectedAll43Headers,
-    'ensureEventsHeaders must cache all 43 headers under sheet_headers_v6_events'
+    JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+    expectedAll47Headers,
+    'ensureEventsHeaders must cache all 47 headers under sheet_headers_v7_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1280,16 +1281,64 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew6ShareLocaleHeaders,
         'Challenge Result',
         'League ID',
-        'UTM Content',
-        'UTM Term',
+        ...expectedNew4TelemetryHeaders,
+        ...expectedNew2UtmHeaders,
       ],
-      'Legacy 33-column sheet must append share/locale, Challenge Result, League ID, UTM Content, and UTM Term in positions 34..43'
+      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, 4 telemetry columns, and 2 UTM columns in positions 34..47'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll43Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v6_events')),
-      expectedAll43Headers,
-      'Migrated 43 headers must be cached under sheet_headers_v6_events'
+      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+      expectedAll47Headers,
+      'Migrated 47 headers must be cached under sheet_headers_v7_events'
+    );
+  }
+
+  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, UTM Term without shifting
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy39Headers));
+  {
+    const sheetHeaders = expectedLegacy39Headers.slice();
+    const addedCols = [];
+    const mock39ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock39ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 39)),
+      expectedLegacy39Headers,
+      'Legacy columns 1..39 must remain untouched'
+    );
+    assert.deepStrictEqual(
+      addedCols,
+      ['Challenge Result', 'League ID', ...expectedNew4TelemetryHeaders, ...expectedNew2UtmHeaders],
+      'Legacy 39-column sheet must append Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, and UTM Term'
+    );
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+      expectedAll47Headers,
+      'Migrated 47 headers from 39-col sheet must be cached under sheet_headers_v7_events'
     );
   }
 
@@ -1317,13 +1366,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v6_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v7_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v6_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v7_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV6Sheet = {
+    const mockStaleV7Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1346,7 +1395,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV6Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV7Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1354,12 +1403,70 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         ...expectedNew6ShareLocaleHeaders,
         'Challenge Result',
         'League ID',
-        'UTM Content',
-        'UTM Term',
+        ...expectedNew4TelemetryHeaders,
+        ...expectedNew2UtmHeaders,
       ],
-      'Stale v6 cache missing expected columns must not short-circuit migration'
+      'Stale v7 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll43Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
+  }
+
+  // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
+  {
+    const htpRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'how_to_play_close',
+          gameId: 'linem_up',
+          method: 'close_button',
+          is_auto_open: false,
+          duration_ms: 0,
+        },
+        ts
+      )
+    );
+    assert.strictEqual(
+      htpRow[headers.indexOf('Is Auto Open')],
+      false,
+      'buildEventsRow must preserve boolean false for is_auto_open'
+    );
+    assert.strictEqual(
+      htpRow[headers.indexOf('Duration Ms')],
+      0,
+      'buildEventsRow must preserve numeric 0 for duration_ms'
+    );
+
+    const htpAutoRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'how_to_play_close',
+          gameId: 'linem_up',
+          method: 'escape',
+          is_auto_open: true,
+          duration_ms: 4120,
+        },
+        ts
+      )
+    );
+    assert.strictEqual(htpAutoRow[headers.indexOf('Is Auto Open')], true);
+    assert.strictEqual(htpAutoRow[headers.indexOf('Duration Ms')], 4120);
+
+    const settingRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'display_setting_toggle',
+          gameId: 'linem_up',
+          setting: 'theme',
+          value: 'dark',
+        },
+        ts
+      )
+    );
+    assert.strictEqual(settingRow[headers.indexOf('Setting')], 'theme');
+    assert.strictEqual(settingRow[headers.indexOf('Value')], 'dark');
   }
 
   // 4e2. buildEventsRow maps league_id / leagueId and utmContent / utmTerm to Events columns
@@ -3968,6 +4075,125 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 18 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+    );
+  }
+
+  // ── Test 17: display_setting_toggle, /answers/ _p{N}.html archive_replay_click, and how_to_play_close forwarding ──
+  {
+    // 17a. display_setting_toggle forwards setting and value to both webhook and GA4 gtag
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackEvent('display_setting_toggle', { setting: 'theme', value: 'dark' });
+
+      const webhookEv = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'display_setting_toggle'
+      );
+      const gtagEv = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'display_setting_toggle'
+      );
+      assert.ok(webhookEv, 'Webhook must receive display_setting_toggle');
+      assert.ok(gtagEv, 'GA4 gtag must receive display_setting_toggle');
+      assert.strictEqual(webhookEv.body.setting, 'theme');
+      assert.strictEqual(webhookEv.body.value, 'dark');
+      assert.strictEqual(gtagEv[2].setting, 'theme');
+      assert.strictEqual(gtagEv[2].value, 'dark');
+    }
+
+    // 17b. Clicking a _p42.html link on /answers/ sends puzzleNum: 42 in webhook and puzzle_num: 42 in gtag
+    {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/answers/',
+        consent: 'granted',
+        puzzleNum: 0,
+        puzzleId: 0,
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const anchor = {
+        tagName: 'A',
+        getAttribute: (k) => (k === 'href' ? '/games/top_transfers_p42.html' : null),
+        closest(sel) {
+          if (sel === 'a[href]') return this;
+          return null;
+        },
+      };
+      env.doc.body.dispatchEvent('click', { target: anchor });
+
+      const replayWebhook =
+        beaconCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click') ||
+        env.fetchCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click');
+      const replayGtag = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'archive_replay_click'
+      );
+      assert.ok(replayWebhook, 'Webhook must receive archive_replay_click from /answers/');
+      assert.ok(replayGtag, 'GA4 gtag must receive archive_replay_click from /answers/');
+      assert.strictEqual(
+        replayWebhook.body.puzzleNum,
+        42,
+        '/answers/ _p42.html click must send puzzleNum: 42 in webhook payload'
+      );
+      assert.strictEqual(
+        replayGtag[2].puzzle_num,
+        42,
+        '/answers/ _p42.html click must send puzzle_num: 42 to window.gtag'
+      );
+
+      // Direct trackEvent with snake_case puzzle_num must also resolve puzzleNum and puzzle_num
+      beaconCalls.length = 0;
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.FootyUI.trackEvent('archive_replay_click', { game_id: 'linem_up', puzzle_num: 99 });
+      const snakeWebhook =
+        beaconCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click') ||
+        env.fetchCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click');
+      const snakeGtag = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'archive_replay_click'
+      );
+      assert.strictEqual(snakeWebhook.body.puzzleNum, 99);
+      assert.strictEqual(snakeGtag[2].puzzle_num, 99);
+    }
+
+    // 17c. how_to_play_close forwards falsy is_auto_open: false and duration_ms: 0 to webhook and gtag
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackEvent('how_to_play_close', {
+        method: 'close_button',
+        is_auto_open: false,
+        duration_ms: 0,
+      });
+
+      const htpWebhook = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'how_to_play_close'
+      );
+      const htpGtag = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'how_to_play_close');
+      assert.ok(htpWebhook, 'Webhook must receive how_to_play_close');
+      assert.ok(htpGtag, 'GA4 gtag must receive how_to_play_close');
+      assert.strictEqual(htpWebhook.body.is_auto_open, false);
+      assert.strictEqual(htpWebhook.body.duration_ms, 0);
+      assert.strictEqual(htpGtag[2].is_auto_open, false);
+      assert.strictEqual(htpGtag[2].duration_ms, 0);
+    }
+
+    console.log(
+      '  ✓ Test 17 Passed: display_setting_toggle, /answers/ _p{N}.html archive_replay_click, and how_to_play_close forward all parameters cleanly'
     );
   }
 

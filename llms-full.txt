@@ -252,8 +252,8 @@
 - **Spanish Counterpart:** https://playmaker.best/es/games/more_or_less.html (Más o Menos)
 - **Lives:** 5 Lives
 - **Format:** 10-round sliding stat comparison chain across distinct players and count metrics with 5 lives
-- **Data Source & Freshness:** Transfermarkt verified career club, international, and overall count statistics (updated to June 2026)
-- **Database Coverage:** Verified senior club appearances, goals, assists, international caps and goals, and career totals sourced from Transfermarkt, updated to June 2026.
+- **Data Source & Freshness:** Transfermarkt verified career club, international, and overall count statistics (updated to September 2025)
+- **Database Coverage:** Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to September 2025.
 - **Verification:** Fixed-answer mode (use Report Issue / /report-bug.html)
 - **Dedicated Strategy Guide:** https://playmaker.best/guides/more-or-less-strategy/
 - **Overview:** More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 reveals the Anchor player's active stat alongside a Challenger player with a different comparable count metric hidden. Predict More or Less using clicks or arrow keys before losing 5 lives. Every consecutive matchup pairs distinct players, distinct stat categories, and unequal values for one clear answer. After each reveal, the Challenger slides into the Anchor slot against a new player and stat. Fresh chains reset daily at 00:00 UTC with a 7-day archive.
@@ -264,7 +264,7 @@
 - **FAQs:**
   - **Q:** What is More or Less? **A:** More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain.
   - **Q:** How many lives do I get in More or Less? **A:** You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied.
-  - **Q:** Which career stats appear in More or Less? **A:** More or Less compares verified integer count metrics from Transfermarkt updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career totals.
+  - **Q:** Which career stats appear in More or Less? **A:** More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals.
 
 ## Catálogo Completo en Español (12 Modos Activos)
 
@@ -474,8 +474,8 @@
 - **Versión en Inglés:** https://playmaker.best/games/more_or_less.html (More or Less)
 - **Vidas:** 5 Vidas
 - **Formato:** Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas
-- **Fuente y Actualización:** Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera (actualizado a junio de 2026)
-- **Cobertura de Datos:** Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt, actualizados a junio de 2026.
+- **Fuente y Actualización:** Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera (actualizado a septiembre de 2025)
+- **Cobertura de Datos:** Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a septiembre de 2025.
 - **Verificación:** Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)
 - **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-mas-o-menos/
 - **Resumen:** Más o Menos es un puzzle diario de estadísticas de fútbol de Playmaker. Cada reto ofrece una cadena deslizante determinista de 10 rondas con perfiles verificados de Transfermarkt. La Ronda 1 revela la estadística del jugador base frente a un retador con otra métrica oculta. Predice Más o Menos con clic o flechas antes de perder tus 5 vidas. Cada duelo enfrenta a jugadores distintos, estadísticas diferentes y valores desiguales. Tras cada revelación, el retador pasa al puesto base frente a un nuevo futbolista. Los retos se reinician cada día a las 00:00 UTC con 7 días de archivo.
@@ -486,4 +486,4 @@
 - **Preguntas Frecuentes:**
   - **P:** ¿Qué es Más o Menos? **R:** Más o Menos es un puzzle diario de 10 rondas de estadísticas de fútbol de Playmaker donde cada ronda enfrenta a un nuevo jugador con una nueva estadística en una cadena deslizante.
   - **P:** ¿Cuántas vidas tengo en Más o Menos? **R:** Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate.
-  - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas verificadas en Transfermarkt hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y totales de carrera.
+  - **P:** ¿Qué estadísticas aparecen en Más o Menos? **R:** Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta septiembre de 2025: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera.
