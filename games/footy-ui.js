@@ -542,7 +542,12 @@
         c === 45 ||
         c === 46 ||
         c === 95 ||
-        c === 39
+        c === 39 ||
+        c === 47 ||
+        c === 40 ||
+        c === 41 ||
+        c === 0x2019 ||
+        c === 0x00b4
       ) {
         if (!prevSpace) {
           out += ' ';
@@ -4652,9 +4657,9 @@
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-      const isEs = isSpanishLocale();
-      const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
-      const termsPath = isEs ? '/es/terms.html' : '/terms.html';
+      const prefix = isSpanishLocale() ? '/es' : '';
+      const privacyPath = `${prefix}/privacy.html`;
+      const termsPath = `${prefix}/terms.html`;
       const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
       const msg = uiT('cookie_consent_msg', '');
       const privacyText = uiT('cookie_privacy_link', 'Privacy');
@@ -4671,38 +4676,29 @@
         `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
         `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
 
-      if (document.body && typeof document.body.appendChild === 'function') {
-        document.body.appendChild(banner);
-      }
+      document.body?.appendChild?.(banner);
 
       this._syncBannerMetrics(banner);
-      if (typeof banner.addEventListener === 'function') {
-        banner.addEventListener(
-          'animationend',
-          () => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (!this._hideTimer && liveBanner === banner) this._syncBannerMetrics(liveBanner);
-          },
-          { once: true }
-        );
-      }
-      if (typeof window !== 'undefined') {
-        if (typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(() => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (liveBanner) this._syncBannerMetrics(liveBanner);
-          });
-        }
-        if (typeof window.addEventListener === 'function') {
-          if (this._resizeHandler && typeof window.removeEventListener === 'function') {
-            window.removeEventListener('resize', this._resizeHandler);
+      const syncLive = () => {
+        const liveBanner = $id('fa-cookie-consent-banner');
+        if (liveBanner) this._syncBannerMetrics(liveBanner);
+      };
+      banner.addEventListener?.(
+        'animationend',
+        () => {
+          if (!this._hideTimer && $id('fa-cookie-consent-banner') === banner) {
+            this._syncBannerMetrics(banner);
           }
-          this._resizeHandler = () => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (liveBanner) this._syncBannerMetrics(liveBanner);
-          };
-          window.addEventListener('resize', this._resizeHandler);
+        },
+        { once: true }
+      );
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame?.(syncLive);
+        if (this._resizeHandler) {
+          window.removeEventListener?.('resize', this._resizeHandler);
         }
+        this._resizeHandler = syncLive;
+        window.addEventListener?.('resize', syncLive);
       }
 
       $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
