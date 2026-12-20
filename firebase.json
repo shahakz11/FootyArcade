@@ -64,7 +64,25 @@
         ]
       },
       {
-        "source": "/games/league-packs/**",
+        "source": "/games/league-packs/**/index.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300, stale-while-revalidate=86400"
+          }
+        ]
+      },
+      {
+        "source": "/games/league-packs/**/c*.json",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/games/league-packs/_pools/*.json",
         "headers": [
           {
             "key": "Cache-Control",
