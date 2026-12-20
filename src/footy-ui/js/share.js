@@ -218,7 +218,31 @@ export function buildShareText(opts, source) {
         ? 'Trivia de Fútbol'
         : 'Daily Football Quiz');
 
-  const titleFor = (en, es) => `⚽ Playmaker: ${isEs ? es || en : en} #${puzzleNum}`;
+  let resolvedSharePath = '';
+  if (opts.url) {
+    try {
+      resolvedSharePath = new URL(opts.url, 'https://playmaker.best').pathname;
+    } catch (_) {
+      resolvedSharePath = String(opts.url).split('?')[0].split('#')[0];
+    }
+  } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+    resolvedSharePath = window.location.pathname;
+  }
+  const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedSharePath);
+  const rawActiveLeague =
+    typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
+      ? window.FootyLeagueMode.active
+      : null;
+  const activeLeagueName =
+    rawActiveLeague?.slug &&
+    rawActiveLeague?.leagueName &&
+    !isArchiveRoute &&
+    (!rawActiveLeague.gameId || !gameId || rawActiveLeague.gameId === gameId)
+      ? String(rawActiveLeague.leagueName).trim()
+      : '';
+  const leaguePrefix = activeLeagueName ? `${activeLeagueName} · ` : '';
+
+  const titleFor = (en, es) => `⚽ Playmaker: ${leaguePrefix}${isEs ? es || en : en} #${puzzleNum}`;
   const livesTag = ` · ❤️ ${lives} ${isEs ? 'vidas' : 'left'}`;
   const ratio = `${score}/${maxScore}`;
   const statusFor = (winText, partialText, lossText) =>
