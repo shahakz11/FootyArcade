@@ -7,6 +7,12 @@ import {
   uiT,
   _tKey,
   fetchGiphyGif,
+  faIconSvg,
+  ICON_CHECK_CIRCLE,
+  ICON_CANCEL,
+  ICON_LIVE_TV,
+  ICON_FLAG,
+  ICON_ROTATE_RIGHT,
 } from './core.js';
 import { normalizeStr } from './normalization.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -134,13 +140,13 @@ export function showFeedback(opts) {
   );
 
   card.innerHTML =
-    `<span class="material-symbols-outlined text-4xl shrink-0" style="color:${color}" aria-hidden="true">${opts.isCorrect ? 'check_circle' : 'cancel'}</span>` +
+    `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0', `color:${color}`)}` +
     `<div style="flex:1;"><h4 class="font-headline text-lg uppercase italic tracking-wide" style="color:${color};margin:0;line-height:1.2;"></h4>` +
     `<p class="text-on-surface-variant text-xs font-semibold" style="margin:4px 0 0;color:#a3a3a3;line-height:1.3;"></p>` +
     (canShowVar
-      ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button"><span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">live_tv</span><span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
+      ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
       : canShowReportIssue
-        ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button"><span class="material-symbols-outlined" style="font-size:14px;" aria-hidden="true">flag</span><span>${reportIssueLabel}</span></button></div>`
+        ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">${faIconSvg(ICON_FLAG, 14)}<span>${reportIssueLabel}</span></button></div>`
         : '') +
     `</div>`;
   const feedbackTitleEl = card.querySelector('h4');
@@ -240,14 +246,14 @@ export function startVarReview(opts) {
 
   modalCard.innerHTML =
     `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
-    `<div style="display:flex;align-items:center;gap:8px;"><span class="material-symbols-outlined" style="color:#39ff14;font-size:20px;" aria-hidden="true">live_tv</span>` +
+    `<div style="display:flex;align-items:center;gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
     `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', '')}</span></div>` +
     `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
     `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
     `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
     `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
     `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
-    `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;"><span class="material-symbols-outlined text-3xl animate-spin" style="color:#39ff14;" aria-hidden="true">rotate_right</span>` +
+    `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
     `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
     `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
     `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
@@ -522,7 +528,7 @@ export function startVarReview(opts) {
       renderVarBox(
         'background:rgba(57,255,20,0.12);border:1px solid rgba(57,255,20,0.35);',
         '#39ff14',
-        'check_circle',
+        ICON_CHECK_CIRCLE,
         varT('var_appeal_upheld', ''),
         acceptedReason,
         tokenStatusNote
@@ -646,7 +652,7 @@ export function startVarReview(opts) {
       renderVarBox(
         'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
         '#ff4d4d',
-        'cancel',
+        ICON_CANCEL,
         varT('var_challenge_failed', ''),
         rejectedReason,
         ''

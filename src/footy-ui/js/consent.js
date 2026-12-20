@@ -1,5 +1,5 @@
 // GDPR Cookie Consent & Google Consent Mode v2
-import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
+import { $id, $el, isSpanishLocale, uiT, _tKey, faIconSvg, ICON_COOKIE } from './core.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
 import {
@@ -150,7 +150,7 @@ export const FootyConsent = {
 
     banner.innerHTML =
       `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
-      `<div class="fa-consent-copy"><span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>` +
+      `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
       `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
       `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
       `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
