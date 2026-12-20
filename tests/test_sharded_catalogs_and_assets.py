@@ -379,7 +379,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
-            header_map.get("/games/league-packs/**", {}).get("Cache-Control"),
+            header_map.get("/games/league-packs/**/index.json", {}).get("Cache-Control"),
+            "public, max-age=300, stale-while-revalidate=86400",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/**/c*.json", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/_pools/*.json", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
