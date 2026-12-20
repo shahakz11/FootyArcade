@@ -652,7 +652,7 @@ FootyUI.bootGamePermalink(
                 <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block fa-wrap-text">
                     ${displayPosition}
                 </span>
-                <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block fa-wrap-text">
+                <span class="text-[8px] sm:text-[10px] font-mono text-on-background block fa-wrap-text">
                     ${p.flag || ''} ${displayNationality}
                 </span>
             </div>
@@ -691,10 +691,10 @@ FootyUI.bootGamePermalink(
 
         card.innerHTML = `
             <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
-                <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${displayZone}</span>
+                <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-on-surface-variant'}">${displayZone}</span>
                 <div class="flex items-center gap-1">
-                    ${p.team_captain ? '<span class="text-amber-400 font-bold text-[8px] sm:text-[9px] bg-amber-400/20 px-0.5 rounded">(C)</span>' : ''}
-                    ${p.number ? `<span class="text-white/60">#${p.number}</span>` : ''}
+                    ${p.team_captain ? '<span class="text-amber-800 dark:text-amber-400 font-bold text-[8px] sm:text-[9px] bg-amber-500/15 dark:bg-amber-400/20 px-0.5 rounded">(C)</span>' : ''}
+                    ${p.number ? `<span class="text-on-surface-variant">#${p.number}</span>` : ''}
                 </div>
             </div>
             <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">

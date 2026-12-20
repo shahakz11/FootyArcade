@@ -436,11 +436,8 @@ FootyUI.bootGamePermalink(
 
         if (outcome === 'won') {
           revealedEl.classList.add('answer-revealed');
-          revealedEl.style.borderColor = 'rgba(57,255,20,0.4)';
         } else {
-          revealedEl.style.borderColor = 'rgba(255,77,77,0.3)';
-          revealedEl.style.background =
-            'linear-gradient(135deg,#200a0a 0%,#2a1010 50%,#200a0a 100%)';
+          revealedEl.classList.add('answer-missed');
         }
       }
     }

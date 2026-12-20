@@ -167,6 +167,49 @@
             border-color: rgba(57,255,20,0.4) !important;
             box-shadow: 0 0 20px rgba(57,255,20,0.12) !important;
         }
+        .answer-missed {
+            background: linear-gradient(135deg, #200a0a 0%, #2a1010 50%, #200a0a 100%) !important;
+            border-color: rgba(255,77,77,0.35) !important;
+        }
+
+        :root[data-theme="light"] .card-locked {
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
+            border: 1px solid rgba(15, 23, 42, 0.14);
+        }
+        :root[data-theme="light"] .card-locked .lock-icon {
+            color: rgba(126, 34, 206, 0.55);
+        }
+        :root[data-theme="light"] .card-revealed {
+            background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 50%, #faf5ff 100%);
+            border: 1px solid rgba(126, 34, 206, 0.3);
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+        }
+        :root[data-theme="light"] .card-revealed .player-fee {
+            color: #6b21a8;
+        }
+        :root[data-theme="light"] .card-hint-btn {
+            background: rgba(126, 34, 206, 0.08);
+            border: 1px solid rgba(126, 34, 206, 0.3);
+            color: #6b21a8;
+        }
+        :root[data-theme="light"] .card-hint-btn:hover {
+            background: rgba(126, 34, 206, 0.16);
+            border-color: rgba(126, 34, 206, 0.55);
+            color: #581c87;
+        }
+        :root[data-theme="light"] .card-current .card-locked {
+            border-color: rgba(126, 34, 206, 0.55);
+            box-shadow: 0 0 0 2px rgba(126, 34, 206, 0.18);
+        }
+        :root[data-theme="light"] .answer-revealed {
+            background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 50%, #ecfdf5 100%) !important;
+            border-color: rgba(13, 122, 58, 0.45) !important;
+            box-shadow: 0 4px 14px rgba(13, 122, 58, 0.12) !important;
+        }
+        :root[data-theme="light"] .answer-missed {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 50%, #fef2f2 100%) !important;
+            border-color: rgba(185, 28, 28, 0.4) !important;
+        }
     </style>
     <!-- GEO:JSONLD_START -->
     <script type="application/ld+json">

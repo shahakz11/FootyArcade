@@ -99,6 +99,72 @@
     --fa-turf-dot: rgba(57, 255, 20, 0.018);
     --fa-shimmer-a: #1c1b1b;
     --fa-shimmer-b: #2a2a2a;
+    /* Semantic surfaces, borders & text */
+    --fa-surface-bg: #131313;
+    --fa-surface-hover-bg: #1a1a1a;
+    --fa-surface-elevated-bg: rgba(19, 19, 19, 0.95);
+    --fa-surface-subtle-bg: rgba(255, 255, 255, 0.04);
+    --fa-surface-subtle-hover-bg: rgba(255, 255, 255, 0.1);
+    --fa-surface-input-bg: #0e0e0e;
+    --fa-card-bg: linear-gradient(165deg, rgba(22, 29, 27, 0.96) 0%, rgba(12, 16, 15, 0.98) 100%);
+    --fa-card-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    --fa-strip-bg: linear-gradient(180deg, rgba(20, 28, 30, 0.92) 0%, rgba(12, 16, 18, 0.96) 100%);
+    --fa-strip-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
+    --fa-locked-bg: #131313;
+    --fa-border-subtle: rgba(255, 255, 255, 0.08);
+    --fa-border-default: rgba(255, 255, 255, 0.14);
+    --fa-border-strong: rgba(255, 255, 255, 0.25);
+    --fa-text-primary: #e5e2e1;
+    --fa-text-strong: #ffffff;
+    --fa-text-secondary: #d1d5db;
+    --fa-accent-btn-text: #06120c;
+    --fa-focus-ring-inner: #0b0d0e;
+    --fa-scrollbar-thumb: rgba(255, 255, 255, 0.2);
+    --fa-lang-inactive-text: #a3a3a3;
+
+    /* Dropdown & autocomplete tokens */
+    --fa-dropdown-bg: #131313;
+    --fa-dropdown-text: #e5e2e1;
+    --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+    --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.18);
+    --fa-dropdown-border: rgba(255, 255, 255, 0.05);
+    --fa-dropdown-badge-bg: rgba(255, 255, 255, 0.05);
+    --fa-dropdown-badge-text: #a3a3a3;
+    --fa-dropdown-badge-active-bg: rgba(255, 255, 255, 0.12);
+    --fa-dropdown-retry-color: #00e5ff;
+    --fa-dropdown-retry-hover-bg: rgba(0, 229, 255, 0.12);
+
+    /* Outcome & status badges */
+    --fa-badge-solved-bg: rgba(34, 197, 94, 0.16);
+    --fa-badge-solved-border: rgba(52, 211, 153, 0.45);
+    --fa-badge-solved-text: #6ee7b7;
+    --fa-badge-missed-bg: rgba(239, 68, 68, 0.16);
+    --fa-badge-missed-border: rgba(248, 113, 113, 0.48);
+    --fa-badge-missed-text: #fca5a5;
+    --fa-badge-new-bg: rgba(0, 240, 255, 0.14);
+    --fa-badge-new-border: rgba(0, 240, 255, 0.4);
+    --fa-badge-new-text: #00f0ff;
+
+    /* Error, info & onboarding surfaces */
+    --fa-error-banner-bg: rgba(255, 77, 77, 0.12);
+    --fa-error-banner-border: rgba(255, 77, 77, 0.4);
+    --fa-error-banner-text: #ffd6d6;
+    --fa-info-banner-bg: rgba(56, 189, 248, 0.12);
+    --fa-info-banner-border: rgba(56, 189, 248, 0.4);
+    --fa-info-banner-text: #e0f2fe;
+    --fa-htp-surface: #0c0d10;
+    --fa-htp-card-bg: #14161b;
+
+    /* Switch, stats bars, CTA & interactive controls */
+    --fa-switch-bg: #374151;
+    --fa-switch-thumb-bg: #ffffff;
+    --fa-stats-bar-bg: #232b28;
+    --fa-cta-pill-bg: rgba(0, 0, 0, 0.18);
+    --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
+    --fa-toast-info-color: #ffd700;
+    --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
+
+    /* Semantic accent palette */
     --fa-accent-badge-bg-alpha: 0.12;
     --fa-accent-badge-border-alpha: 0.38;
     --fa-accent-hover-border-alpha: 0.4;
@@ -171,6 +237,72 @@
     --fa-turf-dot: rgba(15, 23, 42, 0.045);
     --fa-shimmer-a: #e2e8f0;
     --fa-shimmer-b: #f1f5f9;
+    /* Semantic surfaces, borders & text */
+    --fa-surface-bg: #ffffff;
+    --fa-surface-hover-bg: #f8fafc;
+    --fa-surface-elevated-bg: rgba(255, 255, 255, 0.98);
+    --fa-surface-subtle-bg: rgba(15, 23, 42, 0.04);
+    --fa-surface-subtle-hover-bg: rgba(15, 23, 42, 0.09);
+    --fa-surface-input-bg: #ffffff;
+    --fa-card-bg: #ffffff;
+    --fa-card-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.22);
+    --fa-strip-bg: rgba(255, 255, 255, 0.96);
+    --fa-strip-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.12);
+    --fa-locked-bg: #f1f5f9;
+    --fa-border-subtle: rgba(15, 23, 42, 0.1);
+    --fa-border-default: rgba(15, 23, 42, 0.16);
+    --fa-border-strong: rgba(15, 23, 42, 0.3);
+    --fa-text-primary: #111827;
+    --fa-text-strong: #0f172a;
+    --fa-text-secondary: #334155;
+    --fa-accent-btn-text: #ffffff;
+    --fa-focus-ring-inner: #ffffff;
+    --fa-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+    --fa-lang-inactive-text: #334155;
+
+    /* Dropdown & autocomplete tokens */
+    --fa-dropdown-bg: #ffffff;
+    --fa-dropdown-text: #111827;
+    --fa-dropdown-hover-bg: #f8fafc;
+    --fa-dropdown-active-bg: #ecfdf5;
+    --fa-dropdown-border: #e2e8f0;
+    --fa-dropdown-badge-bg: #f1f5f9;
+    --fa-dropdown-badge-text: #334155;
+    --fa-dropdown-badge-active-bg: #e2e8f0;
+    --fa-dropdown-retry-color: #0369a1;
+    --fa-dropdown-retry-hover-bg: rgba(3, 105, 161, 0.1);
+
+    /* Outcome & status badges */
+    --fa-badge-solved-bg: #ecfdf5;
+    --fa-badge-solved-border: rgba(13, 122, 58, 0.4);
+    --fa-badge-solved-text: #065f46;
+    --fa-badge-missed-bg: #fef2f2;
+    --fa-badge-missed-border: rgba(185, 28, 28, 0.38);
+    --fa-badge-missed-text: #991b1b;
+    --fa-badge-new-bg: #e0f2fe;
+    --fa-badge-new-border: rgba(3, 105, 161, 0.38);
+    --fa-badge-new-text: #0369a1;
+
+    /* Error, info & onboarding surfaces */
+    --fa-error-banner-bg: #fef2f2;
+    --fa-error-banner-border: rgba(185, 28, 28, 0.35);
+    --fa-error-banner-text: #991b1b;
+    --fa-info-banner-bg: #f0f9ff;
+    --fa-info-banner-border: rgba(3, 105, 161, 0.35);
+    --fa-info-banner-text: #075985;
+    --fa-htp-surface: #f1f5f9;
+    --fa-htp-card-bg: #ffffff;
+
+    /* Switch, stats bars, CTA & interactive controls */
+    --fa-switch-bg: #cbd5e1;
+    --fa-switch-thumb-bg: #334155;
+    --fa-stats-bar-bg: #e2e8f0;
+    --fa-cta-pill-bg: rgba(0, 0, 0, 0.22);
+    --fa-cta-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    --fa-toast-info-color: #92400e;
+    --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
+
+    /* Semantic accent palette */
     --fa-accent-badge-bg-alpha: 0.08;
     --fa-accent-badge-border-alpha: 0.28;
     --fa-accent-hover-border-alpha: 0.45;
@@ -226,6 +358,10 @@
     --fa-whatsapp-bg: #85c0f9;
     --fa-whatsapp-rgb: 133, 192, 249;
     --fa-whatsapp-text: #0b0d0e;
+    --fa-badge-solved-bg: rgba(245, 121, 58, 0.18);
+    --fa-badge-solved-border: rgba(245, 121, 58, 0.5);
+    --fa-badge-solved-text: #fdba74;
+    --fa-accent-btn-text: #0b0d0e;
 }
 
 :root[data-theme="light"][data-contrast="high"] {
@@ -254,6 +390,11 @@
     --fa-whatsapp-bg: #075985;
     --fa-whatsapp-rgb: 7, 89, 133;
     --fa-whatsapp-text: #ffffff;
+    --fa-dropdown-active-bg: #fff7ed;
+    --fa-badge-solved-bg: #fff7ed;
+    --fa-badge-solved-border: rgba(194, 65, 12, 0.45);
+    --fa-badge-solved-text: #9a3412;
+    --fa-accent-btn-text: #ffffff;
     --fa-accent-badge-bg-alpha: 0.1;
     --fa-accent-badge-border-alpha: 0.45;
     --fa-accent-hover-border-alpha: 0.65;
@@ -298,16 +439,15 @@ body.fa-consent-open {
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #0b0d0e;
 }
-
 :root[data-theme="light"] :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
     outline: 2px solid rgb(var(--fa-accent-rgb, 10, 92, 43));
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px #ffffff;
+    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 
 /* ── Background turf dot-grid ─────────────────────────────── */
 .turf-pattern {
-    background-image: radial-gradient(circle, var(--fa-turf-dot, rgba(57, 255, 20, 0.018)) 1px, transparent 1px);
+    background-image: radial-gradient(circle, var(--fa-turf-dot) 1px, transparent 1px);
     background-size: 24px 24px;
 }
 
@@ -322,8 +462,8 @@ body.fa-consent-open {
     text-shadow: none;
 }
 .correct-glow {
-    box-shadow: 0 0 15px rgba(var(--fa-correct-rgb, 57, 255, 20), 0.25) !important;
-    border-color: var(--fa-correct-hex, #39ff14) !important;
+    box-shadow: 0 0 15px rgba(var(--fa-correct-rgb), 0.25) !important;
+    border-color: var(--fa-correct-hex) !important;
 }
 
 /* ── Shared entrance & ambient pulse animations (finite, <= 4s) ── */

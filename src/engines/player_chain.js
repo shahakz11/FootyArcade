@@ -776,14 +776,18 @@ FootyUI.bootGamePermalink(
           let badgeText = FootyI18n.t('pc_badge_solved', 'SOLVED');
 
           if (isInstant) {
-            borderClass = 'border-amber-400/50 bg-amber-500/[0.04]';
-            iconHtml = `<span class="material-symbols-outlined text-amber-400 text-sm" aria-hidden="true">stars</span>`;
-            badgeClass = 'bg-amber-400/10 text-amber-400 border-amber-400/30';
+            borderClass =
+              'border-amber-600/45 dark:border-amber-400/50 bg-amber-500/[0.06] dark:bg-amber-500/[0.04]';
+            iconHtml = `<span class="material-symbols-outlined text-amber-700 dark:text-amber-400 text-sm" aria-hidden="true">stars</span>`;
+            badgeClass =
+              'bg-amber-500/15 dark:bg-amber-400/10 text-amber-800 dark:text-amber-400 border-amber-600/35 dark:border-amber-400/30';
             badgeText = FootyI18n.t('pc_badge_instant_win', 'INSTANT WIN ⭐️');
           } else if (isSkipped) {
-            borderClass = 'border-amber-500/30 bg-amber-500/[0.02]';
-            iconHtml = `<span class="material-symbols-outlined text-amber-400 text-sm" aria-hidden="true">fast_forward</span>`;
-            badgeClass = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+            borderClass =
+              'border-amber-600/35 dark:border-amber-500/30 bg-amber-500/[0.04] dark:bg-amber-500/[0.02]';
+            iconHtml = `<span class="material-symbols-outlined text-amber-700 dark:text-amber-400 text-sm" aria-hidden="true">fast_forward</span>`;
+            badgeClass =
+              'bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-600/30 dark:border-amber-500/30';
             badgeText = FootyI18n.t('pc_badge_skipped', 'SKIPPED');
           }
 
@@ -797,7 +801,7 @@ FootyUI.bootGamePermalink(
                     </span>
                 `;
             })
-            .join('<span class="text-white/20 text-[10px] px-0.5">&amp;</span>');
+            .join('<span class="text-on-surface-variant text-[10px] px-0.5">&amp;</span>');
 
           nodeEl.innerHTML = `
                 <div class="space-y-2">
@@ -816,7 +820,7 @@ FootyUI.bootGamePermalink(
                             </div>
                         </div>
                         <div class="text-right shrink-0">
-                            <span class="font-headline text-sm sm:text-base tracking-wide ${isSolved ? 'text-correct' : isInstant ? 'text-amber-400' : 'text-amber-500/70'}">
+                            <span class="font-headline text-sm sm:text-base tracking-wide ${isSolved ? 'text-correct' : isInstant ? 'text-amber-700 dark:text-amber-400' : 'text-amber-800 dark:text-amber-500/70'}">
                                 ${rec ? rec.guessed || FootyI18n.t('passport_skipped', 'Skipped') : FootyI18n.t('passport_skipped', 'Skipped')}
                             </span>
                         </div>
@@ -1402,7 +1406,7 @@ FootyUI.bootGamePermalink(
         if (rec && rec.guessed) {
           const isWinPick = rec.status === 'instant_win';
           const pickSpan = document.createElement('span');
-          pickSpan.className = `text-xs font-mono px-2.5 py-1 rounded-lg ${isWinPick ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30' : 'bg-correct/15 text-correct border border-correct/30'}`;
+          pickSpan.className = `text-xs font-mono px-2.5 py-1 rounded-lg ${isWinPick ? 'bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-600/35 dark:border-amber-400/30' : 'bg-correct/15 text-correct border border-correct/30'}`;
           pickSpan.appendChild(document.createTextNode(isEs ? 'Tu elección: ' : 'Your pick: '));
           const guessStrong = document.createElement('strong');
           guessStrong.className = 'font-bold';
@@ -1412,7 +1416,7 @@ FootyUI.bootGamePermalink(
         } else if (rec && rec.status === 'skipped') {
           const skipSpan = document.createElement('span');
           skipSpan.className =
-            'text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/25';
+            'text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-400 border border-amber-600/30 dark:border-amber-500/25';
           skipSpan.textContent = isEs ? 'Saltado' : 'Skipped';
           rightCol.appendChild(skipSpan);
         }
@@ -1468,7 +1472,8 @@ FootyUI.bootGamePermalink(
 
             let cls = 'px-2.5 py-1 rounded-lg text-xs font-mono border transition-all ';
             if (isTarget) {
-              cls += 'bg-amber-400/20 text-amber-300 border-amber-400/40 font-bold shadow-sm';
+              cls +=
+                'bg-amber-500/15 dark:bg-amber-400/20 text-amber-800 dark:text-amber-300 border-amber-600/40 dark:border-amber-400/40 font-bold shadow-sm';
             } else if (isUserGuessed) {
               cls += 'bg-accent/15 text-accent border-accent/30 font-bold';
             } else {

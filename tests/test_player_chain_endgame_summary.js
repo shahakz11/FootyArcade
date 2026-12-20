@@ -554,7 +554,11 @@ async function runTests() {
 
   const targetBadge = byText.get('Dani Alves ⭐');
   assert(targetBadge, 'Target player badge must include ⭐ suffix');
-  assert(targetBadge.classList.contains('text-amber-300'), 'Target badge must have amber styling');
+  assert(
+    targetBadge.classList.contains('text-amber-800') &&
+      targetBadge.classList.contains('dark:text-amber-300'),
+    'Target badge must have theme-aware amber styling'
+  );
 
   for (const guessedName of ['Ronaldinho', 'Alisson', 'Ricardo Kaka']) {
     const b = byText.get(guessedName);

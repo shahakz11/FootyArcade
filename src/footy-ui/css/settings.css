@@ -30,13 +30,13 @@
     width: 100%;
     max-width: 24rem;
     border-radius: 1.125rem;
-    border: 1px solid rgba(var(--fa-on-bg-rgb), 0.14);
-    background: rgb(var(--fa-surface-rgb));
+    border: 1px solid var(--fa-border-default);
+    background: var(--fa-card-bg);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--fa-card-shadow);
     padding: 1.25rem;
-    color: rgb(var(--fa-on-bg-rgb));
+    color: var(--fa-text-primary);
 }
 
 .fa-settings-header {
@@ -45,7 +45,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid rgba(var(--fa-on-bg-rgb), 0.12);
+    border-bottom: 1px solid var(--fa-border-subtle);
 }
 
 .fa-settings-title {
@@ -56,7 +56,7 @@
     text-transform: uppercase;
     font-style: italic;
     font-weight: 800;
-    color: rgb(var(--fa-on-bg-rgb));
+    color: var(--fa-text-strong);
 }
 
 .fa-settings-subtitle {
@@ -87,8 +87,8 @@
 }
 
 .fa-settings-close-btn:hover {
-    color: rgb(var(--fa-on-bg-rgb));
-    background: rgba(var(--fa-on-bg-rgb), 0.1);
+    color: var(--fa-text-strong);
+    background: var(--fa-surface-subtle-hover-bg);
 }
 
 .fa-settings-list {
@@ -103,7 +103,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.95rem 0;
-    border-bottom: 1px solid rgba(var(--fa-on-bg-rgb), 0.1);
+    border-bottom: 1px solid var(--fa-border-subtle);
 }
 
 .fa-settings-row:last-child {
@@ -122,7 +122,7 @@
     font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.25;
-    color: rgb(var(--fa-on-bg-rgb));
+    color: var(--fa-text-strong);
 }
 
 .fa-settings-row-desc {
@@ -140,8 +140,8 @@
     height: 28px;
     padding: 3px;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    background: #374151;
+    border: 1px solid var(--fa-border-strong);
+    background: var(--fa-switch-bg);
     cursor: pointer;
     flex-shrink: 0;
     transition: background-color 0.18s ease, border-color 0.18s ease;
@@ -152,20 +152,20 @@
     width: 20px;
     height: 20px;
     border-radius: 9999px;
-    background: #ffffff;
+    background: var(--fa-switch-thumb-bg);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
     transform: translateX(0);
     transition: transform 0.18s ease;
 }
 
 .fa-switch[aria-checked="true"] {
-    background: rgb(var(--fa-correct-rgb, 57, 255, 20));
+    background: rgb(var(--fa-correct-rgb));
     border-color: transparent;
 }
 
 .fa-switch[aria-checked="true"] .fa-switch-thumb {
     transform: translateX(20px);
-    background: #0b0d0e;
+    background: var(--fa-focus-ring-inner);
 }
 
 /* ── Semantic Lobby Status Badges (Theme & High-Contrast Aware) ── */
@@ -195,67 +195,63 @@
 
 /* ── High Contrast Mode Overrides (Dark + High Contrast) ─── */
 :root[data-contrast="high"] .glass-card:hover {
-    border-color: var(--fa-correct-hex, #f5793a);
-    box-shadow: 0 0 20px rgba(var(--fa-correct-rgb, 245, 121, 58), 0.22);
+    border-color: var(--fa-correct-hex);
+    box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
 }
 
 :root[data-contrast="high"] .fa-daily-strip-seg--won {
-    background: var(--fa-correct-hex, #f5793a);
-    box-shadow: 0 0 6px rgba(var(--fa-correct-rgb, 245, 121, 58), 0.45);
+    background: var(--fa-correct-hex);
+    box-shadow: 0 0 6px rgba(var(--fa-correct-rgb), 0.45);
 }
 
 :root[data-contrast="high"] .fa-daily-strip-streak {
-    background: rgba(var(--fa-correct-rgb, 245, 121, 58), 0.18);
-    border-color: var(--fa-correct-hex, #f5793a);
-    color: var(--fa-correct-hex, #f5793a);
+    background: rgba(var(--fa-correct-rgb), 0.18);
+    border-color: var(--fa-correct-hex);
+    color: var(--fa-correct-hex);
 }
 
 :root[data-contrast="high"] .fa-daily-strip-share-btn {
-    border-color: rgba(255, 255, 255, 0.45);
-    color: #ffffff;
+    border-color: var(--fa-border-strong);
+    color: var(--fa-text-strong);
 }
 
 :root[data-contrast="high"] .fa-daily-strip-share-btn--primary {
-    background: var(--fa-correct-hex, #f5793a);
+    background: var(--fa-correct-hex);
     border-color: transparent;
-    color: #0b0d0e;
+    color: var(--fa-accent-btn-text);
     box-shadow: none;
 }
 
 :root[data-contrast="high"] .fa-daily-strip-seg--partial,
 :root[data-contrast="high"] .fa-daily-strip-seg--in_progress {
-    background: var(--fa-partial-text, #85c0f9);
-    border-color: var(--fa-partial-text, #85c0f9);
-}
-
-:root[data-contrast="high"] .fa-switch[aria-checked="true"] .fa-switch-thumb {
-    background: #0b0d0e;
+    background: var(--fa-partial-text);
+    border-color: var(--fa-partial-text);
 }
 
 :root[data-contrast="high"] #btn-more {
-    border-color: rgb(var(--fa-positive-border-rgb, 245, 121, 58));
+    border-color: rgb(var(--fa-positive-border-rgb));
 }
 
 :root[data-contrast="high"] #btn-less {
-    border-color: rgb(var(--fa-negative-border-rgb, 56, 189, 248));
+    border-color: rgb(var(--fa-negative-border-rgb));
 }
 
 :root[data-contrast="high"] .fa-outcome-badge--solved {
-    border-color: rgba(var(--fa-positive-border-rgb, 245, 121, 58), 0.85);
+    border-color: rgba(var(--fa-positive-border-rgb), 0.85);
 }
 
 :root[data-contrast="high"] .fa-outcome-badge--revealed {
-    border-color: rgba(var(--fa-negative-border-rgb, 56, 189, 248), 0.85);
+    border-color: rgba(var(--fa-negative-border-rgb), 0.85);
 }
 
 :root[data-contrast="high"] .fa-outcome-badge--missed {
-    border-color: rgba(var(--fa-error-rgb, 56, 189, 248), 0.85);
+    border-color: rgba(var(--fa-error-rgb), 0.85);
 }
 
-/* ── Light Mode Surface & Component Overrides ────────────── */
+/* ── Light Mode Tailwind Utility & Header Bridges ────────── */
 :root[data-theme="light"] header {
     background-color: rgba(255, 255, 255, 0.92) !important;
-    border-bottom-color: rgba(15, 23, 42, 0.12) !important;
+    border-bottom-color: var(--fa-border-subtle) !important;
     box-shadow: 0 2px 14px rgba(15, 23, 42, 0.08) !important;
 }
 
@@ -265,150 +261,50 @@
 
 :root[data-theme="light"] #lang-switcher {
     background-color: rgba(15, 23, 42, 0.05) !important;
-    border-color: rgba(15, 23, 42, 0.16) !important;
+    border-color: var(--fa-border-default) !important;
 }
 
-:root[data-theme="light"] #lang-switcher > span {
-    color: rgba(15, 23, 42, 0.35) !important;
+:root[data-theme="light"] #lang-switcher span {
+    color: var(--fa-lang-inactive-text, #334155);
 }
 
 :root[data-theme="light"] .glass-card {
     background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(15, 23, 42, 0.12);
+    border: 1px solid var(--fa-border-subtle);
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme="light"] .glass-card:hover {
-    border-color: var(--fa-correct-hex, #0a5c2b);
-    box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb, 10, 92, 43), 0.16);
+    border-color: var(--fa-correct-hex);
+    box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
 }
 
 :root[data-theme="light"] .glass-card h4:not([class*="fa-accent-"]) {
-    color: #0f172a;
+    color: var(--fa-text-strong);
 }
 
-:root[data-theme="light"] :is(.fa-stats-card, .fa-modal-card) {
-    background: #ffffff !important;
-    border-color: rgba(15, 23, 42, 0.16) !important;
-    color: #111827 !important;
-    box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.22) !important;
-}
-
-:root[data-theme="light"] :is(.fa-stats-header, .fa-stats-strip, .fa-stats-footer) {
-    border-color: rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] :is(.fa-stats-title, .fa-stats-metric-val, .fa-stats-countdown-time, .fa-post-game-status, .fa-daily-strip-count, .fa-daily-strip-timer, .fa-modal-daily-progress-count, .fa-modal-reset-timer) {
-    color: #111827;
-}
-
-:root[data-theme="light"] :is(.fa-stats-metric-label, .fa-stats-dist-title, .fa-stats-bar-label, .fa-stats-countdown-label, .fa-stats-close-btn, .fa-daily-strip-reset, .fa-modal-daily-progress-reset, .text-white\/60, .text-white\/70, .text-white\/80, .text-on-surface-variant\/80) {
-    color: var(--fa-text-muted);
-}
-
-:root[data-theme="light"] .fa-stats-close-btn:hover {
-    color: #111827;
-    background: rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .fa-switch {
-    background: #cbd5e1;
-    border-color: #64748b;
-}
-
-:root[data-theme="light"] .fa-switch-thumb {
-    background: #334155;
-}
-
-:root[data-theme="light"] .fa-switch[aria-checked="true"] {
-    background: rgb(var(--fa-correct-rgb));
-    border-color: transparent;
-}
-
-:root[data-theme="light"] :is(.fa-stats-bar-fill.is-today, .fa-stats-share-btn, #fa-reopen-modal-btn, .bg-accent.text-black) {
-    color: #ffffff;
-}
-
-:root[data-theme="light"] .fa-switch[aria-checked="true"] .fa-switch-thumb {
-    background: #ffffff;
-}
-
-:root[data-theme="light"] .fa-stats-bar-fill {
-    background: #e2e8f0;
-    border-color: rgba(15, 23, 42, 0.12);
-    color: #111827;
-}
-
-:root[data-theme="light"] .fa-stats-bar-fill.is-zero {
-    background: #f1f5f9;
-    color: #475569;
-}
-
-:root[data-theme="light"] .fa-stats-empty {
-    background: #f8fafc;
-    border-color: rgba(15, 23, 42, 0.18);
-    color: #334155;
-}
-
-:root[data-theme="light"] #fa-post-game-bar {
-    background: rgba(255, 255, 255, 0.96);
-    border-color: rgba(var(--fa-accent-rgb), 0.35);
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] :is(.fa-bit-link, .fa-already-played) {
-    background: rgba(15, 23, 42, 0.04);
-    border-color: rgba(15, 23, 42, 0.14);
-    color: #334155;
-}
-
-:root[data-theme="light"] .fa-daily-strip {
-    background: rgba(255, 255, 255, 0.96);
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.12);
-}
-
-:root[data-theme="light"] .fa-daily-strip-clock {
-    color: rgb(var(--fa-accent-rgb));
-}
-
-:root[data-theme="light"] .fa-daily-strip-seg:not(.fa-daily-strip-seg--won):not(.fa-daily-strip-seg--partial):not(.fa-daily-strip-seg--loss):not(.fa-daily-strip-seg--in_progress) {
-    background: rgba(15, 23, 42, 0.14);
+:root[data-theme="light"] .fa-modal-card {
+    background: var(--fa-card-bg);
+    border-color: var(--fa-border-default);
+    color: var(--fa-text-primary);
+    box-shadow: var(--fa-card-shadow);
 }
 
 :root[data-theme="light"] .fa-daily-strip-seg--won {
-    background: var(--fa-correct-hex);
     box-shadow: none;
 }
 
-:root[data-theme="light"] :is(.fa-daily-strip-cta, .fa-daily-strip-share-btn--primary, .fa-daily-strip-share-btn--primary:hover) {
-    background: rgb(var(--fa-accent-rgb));
-    border-color: transparent;
-    color: #ffffff;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+:root[data-theme="light"] .fa-modal-card.is-partial #modal-title {
+    text-shadow: none;
 }
 
-:root[data-theme="light"] .fa-daily-strip-cta :is(.fa-modal-next-cta-pill, .fa-daily-strip-cta-pill) {
-    background: rgba(0, 0, 0, 0.22);
-    color: #ffffff;
+:root[data-theme="light"] .htp-c-h .htp-l,
+:root[data-theme="light"] .htp-c-h .htp-m {
+    color: var(--fa-positive-text, #065f46);
 }
 
-:root[data-theme="light"] :is(.fa-daily-strip-streak, .fa-daily-strip-done-badge) {
-    background: rgba(var(--fa-correct-rgb), 0.12);
-    border-color: rgba(var(--fa-correct-rgb), 0.4);
-    color: var(--fa-correct-hex);
-}
-
-:root[data-theme="light"] .fa-daily-strip-share-btn {
-    background: rgba(15, 23, 42, 0.05);
-    border-color: rgba(15, 23, 42, 0.22);
-    color: #0f172a;
-}
-
-:root[data-theme="light"] .fa-daily-strip-share-btn:hover {
-    background: rgba(15, 23, 42, 0.1);
-    border-color: rgba(15, 23, 42, 0.36);
-    color: #0f172a;
+:root[data-theme="light"] :is(.text-white\/60, .text-white\/70, .text-white\/80, .text-on-surface-variant\/80) {
+    color: var(--fa-text-muted);
 }
 
 :root[data-theme="light"] .bg-white\/5 {
@@ -428,7 +324,11 @@
 }
 
 :root[data-theme="light"] .text-white:not(.bg-accent):not([class*="bg-emerald"]):not([class*="bg-green"]):not([class*="bg-red"]) {
-    color: #111827;
+    color: var(--fa-text-primary);
+}
+
+:root[data-theme="light"] .bg-accent.text-black {
+    color: var(--fa-accent-btn-text);
 }
 
 :root[data-theme="light"] :is(.text-emerald-300, .text-emerald-400) {
@@ -445,21 +345,4 @@
 
 :root[data-theme="light"] :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*="color:#"]) {
     color: rgb(var(--fa-accent-rgb)) !important;
-}
-
-:root[data-theme="light"] .fa-wrong-badge,
-:root[data-theme="light"] .fa-wrong-var-btn {
-    background: rgba(var(--fa-error-rgb), 0.12);
-    border-color: rgba(var(--fa-error-rgb), 0.35);
-    color: var(--fa-error-text);
-}
-
-:root[data-theme="light"] .fa-modal-card #modal-gif-container {
-    background: #f1f5f9;
-    border-color: rgba(15, 23, 42, 0.14);
-    box-shadow: inset 0 0 12px rgba(15, 23, 42, 0.08);
-}
-
-:root[data-theme="light"] .fa-modal-card.is-partial #modal-title {
-    text-shadow: none;
 }

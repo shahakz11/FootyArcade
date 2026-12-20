@@ -4,14 +4,14 @@ footer {
 }
 
 .fa-geo-meta {
-    background-color: rgb(var(--fa-surface-rgb));
-    color: var(--fa-text-geo-meta);
+    background-color: var(--fa-surface-bg, #131313);
+    color: var(--fa-text-geo-meta, #a3a3a3);
 }
 
 .fa-locked-surface {
-    background-color: rgb(var(--fa-surface-rgb)) !important;
-    border-color: rgba(var(--fa-on-bg-rgb), 0.1) !important;
-    color: var(--fa-text-locked);
+    background-color: var(--fa-locked-bg, #131313) !important;
+    border-color: var(--fa-border-subtle) !important;
+    color: var(--fa-text-locked, #a3a3a3);
 }
 
 .fa-locked-text {
@@ -249,21 +249,21 @@ footer {
 }
 
 .fa-outcome-badge--solved {
-    background: rgba(var(--fa-positive-rgb, 16, 185, 129), 0.16);
-    border-color: rgba(var(--fa-positive-border-rgb, 52, 211, 153), 0.55);
-    color: var(--fa-positive-text, #6ee7b7);
+    background: rgba(var(--fa-positive-rgb), 0.16);
+    border-color: rgba(var(--fa-positive-border-rgb), 0.55);
+    color: var(--fa-positive-text);
 }
 
 .fa-outcome-badge--revealed {
-    background: rgba(var(--fa-negative-rgb, 244, 63, 94), 0.15);
-    border-color: rgba(var(--fa-negative-border-rgb, 251, 113, 133), 0.55);
-    color: var(--fa-negative-text, #fda4af);
+    background: rgba(var(--fa-negative-rgb), 0.15);
+    border-color: rgba(var(--fa-negative-border-rgb), 0.55);
+    color: var(--fa-negative-text);
 }
 
 .fa-outcome-badge--missed {
-    background: rgba(var(--fa-error-rgb, 255, 77, 77), 0.16);
-    border-color: rgba(var(--fa-error-rgb, 255, 77, 77), 0.55);
-    color: var(--fa-error-text, #fca5a5);
+    background: rgba(var(--fa-error-rgb), 0.16);
+    border-color: rgba(var(--fa-error-rgb), 0.55);
+    color: var(--fa-error-text);
 }
 
 .fa-outcome-badge--compact {
@@ -548,7 +548,7 @@ footer {
     outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
     outline-offset: 2px;
     border-radius: 6px;
-    box-shadow: 0 0 0 2px #0b0d0e;
+    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 
 @media (forced-colors: active) {
