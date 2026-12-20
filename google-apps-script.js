@@ -37,7 +37,7 @@ var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 var APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v4_events';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v5_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
@@ -525,6 +525,9 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'target locale' || h === 'target_locale') {
       return payload.target_locale || payload.targetLocale || '';
     }
+    if (h === 'league id' || h === 'league_id') {
+      return payload.league_id || payload.leagueId || '';
+    }
     if (h === 'share method' || h === 'share_method') {
       return payload.method || payload.shareMethod || payload.share_method || '';
     }
@@ -778,6 +781,7 @@ function ensureEventsHeaders(sheet) {
       'Source Locale',
       'Target Locale',
       'Challenge Result',
+      'League ID',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -823,6 +827,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Source Locale', exact: ['source locale', 'source_locale'] },
       { name: 'Target Locale', exact: ['target locale', 'target_locale'] },
       { name: 'Challenge Result', exact: ['challenge result', 'challenge_result'] },
+      { name: 'League ID', exact: ['league id', 'league_id'] },
     ],
   });
 }

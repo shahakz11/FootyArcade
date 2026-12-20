@@ -393,6 +393,58 @@
         `<a id="fa-lm-daily" class="fa-lm-btn fa-lm-daily" href="${escapeHtml(state.dailyUrl)}">${dailyLabel}</a>` +
         `</div>`;
 
+      if (typeof bar.addEventListener === 'function') {
+        const BAR_ACTIONS = {
+          'fa-lm-prev': 'prev',
+          'fa-lm-next': 'next',
+          'fa-lm-hub': 'hub',
+          'fa-lm-daily': 'daily',
+        };
+        bar.addEventListener('click', (event) => {
+          const rawTarget = event && event.target;
+          if (!rawTarget) return;
+          let control =
+            typeof rawTarget.closest === 'function'
+              ? rawTarget.closest('#fa-lm-prev, #fa-lm-next, #fa-lm-hub, #fa-lm-daily')
+              : null;
+          if (!control) {
+            let node = rawTarget;
+            let depth = 0;
+            while (node && depth < 6) {
+              if (node.id && Object.prototype.hasOwnProperty.call(BAR_ACTIONS, node.id)) {
+                control = node;
+                break;
+              }
+              node = node.parentNode || node.parentElement;
+              depth += 1;
+            }
+          }
+          if (!control) return;
+          const tag = String(control.tagName || '').toUpperCase();
+          if (
+            tag !== 'A' ||
+            control.getAttribute?.('aria-disabled') === 'true' ||
+            control.classList?.contains?.('fa-lm-disabled')
+          ) {
+            return;
+          }
+          const action = BAR_ACTIONS[control.id];
+          if (!action) return;
+          const track =
+            typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
+          if (typeof track !== 'function') return;
+          const payload = {
+            league_id: state.slug,
+            method: action,
+            useBeacon: true,
+            extraDetails: `surface: league_bar | action: ${action}`,
+          };
+          if (action === 'hub') payload.to_game = 'leagues';
+          else if (action === 'daily') payload.to_game = state.gameId;
+          track('league_nav_click', payload);
+        });
+      }
+
       const main = (document.querySelector && document.querySelector('main')) || document.body;
       if (main) {
         if (main.firstChild && typeof main.insertBefore === 'function') {
@@ -486,6 +538,9 @@
           }
           if (typeof origBoot === 'function') {
             origBoot(opts, startFn);
+          }
+          if (typeof window !== 'undefined' && typeof window.FootyUI?.trackEvent === 'function') {
+            window.FootyUI.trackEvent('page_view', { league_id: '' });
           }
         });
       }
@@ -686,7 +741,16 @@
     const origInitDayNav = window.FootyUI.initDayNavigation;
     const origBuildBit = window.FootyUI.buildBackInTimeLinks;
 
-    if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
+    if (typeof origStorage === 'function' && typeof origStorage.setScopeResolver === 'function') {
+      origStorage.setScopeResolver((gameId) => {
+        if (!activeState || !gameId || String(gameId).indexOf('_league_') !== -1) return gameId;
+        const supported = LEAGUE_MODES[activeState.slug];
+        if (Array.isArray(supported) && supported.indexOf(gameId) !== -1) {
+          return `${gameId}_league_${activeState.slug}`;
+        }
+        return gameId;
+      });
+    } else if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
       function ScopedFootyStorage(gameId, opts) {
         if (opts && opts.dailyOnly) {
           return new origStorage(gameId, opts);
@@ -748,7 +812,11 @@
               : null;
         if (!fetchFn) {
           activeState = null;
-          return origBoot(opts, startFn);
+          const fallbackRes = origBoot(opts, startFn);
+          if (typeof window !== 'undefined' && typeof window.FootyUI?.trackEvent === 'function') {
+            window.FootyUI.trackEvent('page_view', { league_id: '' });
+          }
+          return fallbackRes;
         }
 
         const packUrl = resolveLeaguePackUrl(parsed.league, gameId);
@@ -794,12 +862,25 @@
               window.IS_BACK_IN_TIME = false;
               window.DAY_OFFSET = 0;
               window.FootyLeagueMode.active = activeState;
+              if (typeof window.FootyUI?.trackEvent === 'function') {
+                window.FootyUI.trackEvent('page_view', {
+                  puzzleNum,
+                  puzzleId: activeState.puzzleId,
+                  league_id: activeState.slug,
+                });
+              }
               if (window.FootyUI && typeof window.FootyUI.syncChallengePuzzleNum === 'function') {
                 window.FootyUI.syncChallengePuzzleNum(puzzleNum, gameId);
               }
             }
 
             renderContextBar(activeState, puzzles);
+            if (
+              typeof window !== 'undefined' &&
+              typeof window.FootyUI?.initGameSuggestions === 'function'
+            ) {
+              window.FootyUI.initGameSuggestions();
+            }
 
             return startFn({
               gameData: entry.data,

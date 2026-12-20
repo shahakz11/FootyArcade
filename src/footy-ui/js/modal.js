@@ -917,7 +917,7 @@ export function FootyModal(cfg) {
             allDoneCtaEl?.addEventListener?.('click', () => {
               trackEvent('all_done_hub_cta_click', {
                 from_game: activeGameId || 'unknown',
-                to_game: 'lobby',
+                to_game: snapshot.league ? 'leagues' : 'lobby',
                 daily_completed: snapshot.completed,
                 locale: snapshot.locale,
               });

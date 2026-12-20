@@ -4,24 +4,38 @@ import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
+let storageScopeResolver = null;
+
+export function setStorageScopeResolver(fn) {
+  storageScopeResolver = typeof fn === 'function' ? fn : null;
+}
+
 /**
  * @param {string} gameId — e.g. "top_transfers"
  * @param {{ dailyOnly?: boolean }} [opts]
  */
 export function FootyStorage(gameId, opts) {
+  const isDailyOnly = Boolean(opts && opts.dailyOnly);
   const activeLeague =
-    !(opts && opts.dailyOnly) &&
+    !isDailyOnly &&
     typeof window !== 'undefined' &&
     window.FootyLeagueMode &&
     window.FootyLeagueMode.active;
-  const isLeagueScoped = Boolean(
+  const resolverScopedId =
+    !isDailyOnly && typeof storageScopeResolver === 'function' && storageScopeResolver(gameId);
+  const isNativeLeagueScoped = Boolean(
     activeLeague && activeLeague.gameId === gameId && activeLeague.slug
   );
-  const scopedId = isLeagueScoped
-    ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
-    : gameId;
-  const KEY = `footy_v2_${scopedId}`;
-  const INPROGRESS_KEY = `footy_v2_${scopedId}_inprogress`;
+  const scopedGameId =
+    resolverScopedId ||
+    (isNativeLeagueScoped
+      ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
+      : gameId);
+  const isLeagueScoped =
+    isNativeLeagueScoped ||
+    (Boolean(scopedGameId) && String(scopedGameId).indexOf('_league_') !== -1);
+  const KEY = `footy_v2_${scopedGameId}`;
+  const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
   let cachedMainRaw = undefined;
   let cachedMainData = null;
   let cachedInProgressRaw = undefined;
@@ -268,7 +282,7 @@ export function FootyStorage(gameId, opts) {
   let lastArchiveWriteTs = 0;
 
   function getArchiveInProgressKey() {
-    return `footy_v2_${scopedId}_inprogress_bit`;
+    return `footy_v2_${scopedGameId}_inprogress_bit`;
   }
 
   function loadArchiveInProgressMap() {
@@ -493,3 +507,5 @@ export function FootyStorage(gameId, opts) {
   /** Get best streak */
   this.getBestStreak = () => load().bestStreak;
 }
+
+FootyStorage.setScopeResolver = setStorageScopeResolver;
