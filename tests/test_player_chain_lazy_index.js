@@ -307,15 +307,31 @@ function bootPlayerChain({
 async function runTests() {
   // ── Test 1: Boot does NOT eagerly ingest valid_players into FootyDropdown ──
   console.log('Test 1: Boot keeps allPlayersList minimal on World Cup puzzle 42 (12,601 players)');
-  const wcPack = JSON.parse(
+  const wcManifest = JSON.parse(
     fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain.json'),
+      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', 'index.json'),
       'utf8'
     )
   );
-  const puzzle42Entry = wcPack.puzzles.find((p) => p.puzzle_num === 42);
+  const puzzle42Idx = 41;
+  const chunkSize = wcManifest.chunk_size || 10;
+  const chunkIdx = Math.floor(puzzle42Idx / chunkSize);
+  const wcChunk = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', `c${chunkIdx}.json`),
+      'utf8'
+    )
+  );
+  const puzzle42Entry = wcChunk.puzzles.find((p) => p.puzzle_num === 42);
   assert(puzzle42Entry && puzzle42Entry.data, 'World Cup puzzle 42 must exist');
   const puzzle42 = JSON.parse(JSON.stringify(puzzle42Entry.data));
+  if (puzzle42.steps[0].valid_players_pool) {
+    const poolId = puzzle42.steps[0].valid_players_pool.id;
+    puzzle42.steps[0].valid_players = JSON.parse(
+      fs.readFileSync(path.join(ROOT, 'games', 'league-packs', '_pools', `${poolId}.json`), 'utf8')
+    );
+    delete puzzle42.steps[0].valid_players_pool;
+  }
   assert(
     puzzle42.steps[0].valid_players.length >= 12000,
     'Puzzle 42 Step 1 must have >= 12,000 valid players'

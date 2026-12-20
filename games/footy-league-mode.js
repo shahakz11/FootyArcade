@@ -1,10 +1,11 @@
 /*
  * Playmaker / FootyArcade — Standalone Query-Parameter League Mode Runtime
  * Loaded after footy-permalink.min.js on hub-linked game pages.
- * When ?league={slug} is valid for the current game, fetches the static JSON
- * pack from games/league-packs/{slug}/{gameId}.json, renders a localized EN/ES
- * league context bar, and scopes FootyStorage/localStorage keys per league so
- * daily streaks and Back-in-Time archives remain untouched.
+ * When ?league={slug} is valid for the current game, fetches the compact
+ * manifest from games/league-packs/{slug}/{gameId}/index.json, loads only the
+ * required 10-puzzle chunk (and shared step-0 pool for player_chain), renders
+ * a localized EN/ES league context bar, and scopes FootyStorage/localStorage
+ * keys per league so daily streaks and Back-in-Time archives remain untouched.
  */
 (function () {
   'use strict';
@@ -97,7 +98,7 @@
     return { league: slug, match, page };
   }
 
-  function resolveLeaguePackUrl(league, gameId) {
+  function resolveLeaguePacksBase() {
     let base = '../games/league-packs';
     try {
       const pathname =
@@ -114,34 +115,87 @@
         }
       }
     } catch (_) {}
-    return `${base}/${encodeURIComponent(league)}/${encodeURIComponent(gameId)}.json`;
+    return base;
   }
 
-  function selectPuzzleIndex(puzzles, parsed) {
-    if (!Array.isArray(puzzles) || puzzles.length === 0) return -1;
-    if (parsed && parsed.match) {
+  function getAssetVersion() {
+    try {
+      const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
+      const version = cat && typeof cat.getConfig === 'function' ? cat.getConfig().version : '';
+      return typeof version === 'string' && version ? version : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function resolveLeaguePackUrl(league, gameId) {
+    const base = resolveLeaguePacksBase();
+    const version = getAssetVersion();
+    const q = version ? `?v=${encodeURIComponent(version)}` : '';
+    return `${base}/${encodeURIComponent(league)}/${encodeURIComponent(gameId)}/index.json${q}`;
+  }
+
+  function resolveLeagueChunkUrl(league, gameId, chunkIdx, chunkHash) {
+    const base = resolveLeaguePacksBase();
+    const q = chunkHash ? `?v=${encodeURIComponent(chunkHash)}` : '';
+    return `${base}/${encodeURIComponent(league)}/${encodeURIComponent(gameId)}/c${chunkIdx}.json${q}`;
+  }
+
+  function resolveLeaguePoolUrl(poolId, poolHash) {
+    const base = resolveLeaguePacksBase();
+    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
+    return `${base}/_pools/${encodeURIComponent(poolId)}.json${q}`;
+  }
+
+  function selectPuzzleIndex(manifestOrPuzzles, parsed) {
+    if (Array.isArray(manifestOrPuzzles)) {
+      const puzzles = manifestOrPuzzles;
+      if (puzzles.length === 0) return -1;
+      if (parsed && parsed.match) {
+        const target = String(parsed.match).trim();
+        const matchIdx = puzzles.findIndex((entry) => {
+          if (!entry) return false;
+          const mid =
+            entry.match_id !== undefined && entry.match_id !== null ? String(entry.match_id) : '';
+          const dgid =
+            entry.data && entry.data.game_id !== undefined && entry.data.game_id !== null
+              ? String(entry.data.game_id)
+              : '';
+          return (mid && mid === target) || (dgid && dgid === target);
+        });
+        if (matchIdx !== -1) return matchIdx;
+      }
+      const page = parsed && Number.isFinite(parsed.page) ? parsed.page : 1;
+      return Math.max(0, Math.min(puzzles.length - 1, page - 1));
+    }
+
+    const manifest = manifestOrPuzzles;
+    const total = manifest && Number.isFinite(Number(manifest.count)) ? Number(manifest.count) : 0;
+    if (total <= 0) return -1;
+    if (parsed && parsed.match && Array.isArray(manifest.match_ids)) {
       const target = String(parsed.match).trim();
-      const matchIdx = puzzles.findIndex((entry) => {
-        if (!entry) return false;
-        const mid =
-          entry.match_id !== undefined && entry.match_id !== null ? String(entry.match_id) : '';
-        const dgid =
-          entry.data && entry.data.game_id !== undefined && entry.data.game_id !== null
-            ? String(entry.data.game_id)
-            : '';
-        return (mid && mid === target) || (dgid && dgid === target);
-      });
+      const matchIdx = manifest.match_ids.findIndex(
+        (mid) => mid !== undefined && mid !== null && String(mid) === target
+      );
       if (matchIdx !== -1) return matchIdx;
     }
     const page = parsed && Number.isFinite(parsed.page) ? parsed.page : 1;
-    return Math.max(0, Math.min(puzzles.length - 1, page - 1));
+    return Math.max(0, Math.min(total - 1, page - 1));
   }
 
-  function buildPuzzleHref(gameId, slug, index, puzzles) {
-    const entry = Array.isArray(puzzles) ? puzzles[index] : null;
-    if (gameId === 'linem_up' && entry) {
-      const mid =
-        entry.match_id || (entry.data && entry.data.game_id ? String(entry.data.game_id) : '');
+  function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles) {
+    if (gameId === 'linem_up' && manifestOrPuzzles) {
+      let mid = '';
+      if (Array.isArray(manifestOrPuzzles)) {
+        const entry = manifestOrPuzzles[index];
+        if (entry) {
+          mid =
+            entry.match_id || (entry.data && entry.data.game_id ? String(entry.data.game_id) : '');
+        }
+      } else if (Array.isArray(manifestOrPuzzles.match_ids)) {
+        const rawMid = manifestOrPuzzles.match_ids[index];
+        mid = rawMid !== undefined && rawMid !== null ? String(rawMid) : '';
+      }
       if (mid) {
         return `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}`;
       }
@@ -420,22 +474,94 @@
           return fallbackRes;
         }
 
-        const packUrl = resolveLeaguePackUrl(parsed.league, gameId);
-        return fetchFn(packUrl)
-          .then((resp) => {
+        const fetchJson = (url) =>
+          fetchFn(url).then((resp) => {
             if (!resp || !resp.ok) throw new Error('League pack HTTP error');
             return resp.json();
-          })
-          .then((pack) => {
-            const puzzles = pack && Array.isArray(pack.puzzles) ? pack.puzzles : [];
-            const idx = selectPuzzleIndex(puzzles, parsed);
-            if (idx < 0 || !puzzles[idx] || !puzzles[idx].data) {
+          });
+
+        const manifestUrl = resolveLeaguePackUrl(parsed.league, gameId);
+        return fetchJson(manifestUrl)
+          .then((manifest) => {
+            const total =
+              manifest && Number.isFinite(Number(manifest.count)) ? Number(manifest.count) : 0;
+            const chunkSize =
+              manifest &&
+              Number.isFinite(Number(manifest.chunk_size)) &&
+              Number(manifest.chunk_size) > 0
+                ? Number(manifest.chunk_size)
+                : 10;
+            const idx = selectPuzzleIndex(manifest, parsed);
+            if (total <= 0 || idx < 0) {
               throw new Error('Empty league pack');
             }
-            const entry = puzzles[idx];
+            const chunkIdx = Math.floor(idx / chunkSize);
+            const offsetInChunk = idx % chunkSize;
+            const chunkHash =
+              (Array.isArray(manifest.chunks) && manifest.chunks[chunkIdx]) ||
+              manifest.version ||
+              '';
+            const chunkUrl = resolveLeagueChunkUrl(parsed.league, gameId, chunkIdx, chunkHash);
+
+            const prefetchedPoolId =
+              Array.isArray(manifest.puzzle_pools) && manifest.puzzle_pools[idx]
+                ? String(manifest.puzzle_pools[idx])
+                : '';
+            const prefetchedPoolHash =
+              prefetchedPoolId && manifest.pools && manifest.pools[prefetchedPoolId]
+                ? String(manifest.pools[prefetchedPoolId])
+                : '';
+
+            const chunkPromise = fetchJson(chunkUrl);
+            const poolPromise = prefetchedPoolId
+              ? fetchJson(resolveLeaguePoolUrl(prefetchedPoolId, prefetchedPoolHash))
+              : Promise.resolve(null);
+
+            return Promise.all([chunkPromise, poolPromise]).then(([chunk, prefetchedPool]) => {
+              const chunkPuzzles = chunk && Array.isArray(chunk.puzzles) ? chunk.puzzles : [];
+              const entry = chunkPuzzles[offsetInChunk];
+              if (!entry || !entry.data) {
+                throw new Error('Missing puzzle entry in league chunk');
+              }
+
+              const step0 =
+                entry.data && Array.isArray(entry.data.steps) ? entry.data.steps[0] : null;
+              const poolRef = step0 && step0.valid_players_pool ? step0.valid_players_pool : null;
+              if (!poolRef) {
+                return { manifest, idx, total, entry };
+              }
+
+              const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
+              const poolHash =
+                typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
+              if (!poolId) {
+                throw new Error('Invalid valid_players_pool reference');
+              }
+
+              const loadPool =
+                prefetchedPool !== null && prefetchedPoolId === String(poolId)
+                  ? Promise.resolve(prefetchedPool)
+                  : fetchJson(resolveLeaguePoolUrl(poolId, poolHash));
+
+              return loadPool.then((poolData) => {
+                const validPlayers = Array.isArray(poolData)
+                  ? poolData
+                  : poolData && Array.isArray(poolData.valid_players)
+                    ? poolData.valid_players
+                    : null;
+                if (!Array.isArray(validPlayers)) {
+                  throw new Error('Invalid player_chain pool payload');
+                }
+                step0.valid_players = validPlayers;
+                delete step0.valid_players_pool;
+                return { manifest, idx, total, entry };
+              });
+            });
+          })
+          .then(({ manifest, idx, total, entry }) => {
             const es = isSpanish();
-            const leagueName = (es ? pack.name_es : pack.name_en) || parsed.league;
-            const hubUrl = (es ? pack.hub_es : pack.hub_en) || (es ? '/es/' : '/');
+            const leagueName = (es ? manifest.name_es : manifest.name_en) || parsed.league;
+            const hubUrl = (es ? manifest.hub_es : manifest.hub_en) || (es ? '/es/' : '/');
             const dailyUrl = `${gameId}.html`;
             const puzzleNum =
               typeof entry.puzzle_num === 'number' && entry.puzzle_num > 0
@@ -449,7 +575,7 @@
               hubUrl,
               dailyUrl,
               index: idx,
-              total: puzzles.length,
+              total,
               puzzleNum,
               puzzleId: entry.id || puzzleNum,
               matchId: entry.match_id || '',
@@ -474,7 +600,7 @@
               }
             }
 
-            renderContextBar(activeState, puzzles);
+            renderContextBar(activeState, manifest);
             if (
               typeof window !== 'undefined' &&
               typeof window.FootyUI?.initGameSuggestions === 'function'
@@ -512,6 +638,8 @@
     LEAGUE_MODES,
     parseLeagueParams,
     resolveLeaguePackUrl,
+    resolveLeagueChunkUrl,
+    resolveLeaguePoolUrl,
     selectPuzzleIndex,
     buildPuzzleHref,
     get active() {
