@@ -51,6 +51,13 @@ module.exports = {
         'primary-container': 'rgba(var(--fa-accent-rgb, 57, 255, 20), <alpha-value>)',
         correct: 'rgba(var(--fa-correct-rgb, 34, 197, 94), <alpha-value>)',
         error: 'rgba(var(--fa-error-rgb, 255, 77, 77), <alpha-value>)',
+        positive: 'rgba(var(--fa-positive-rgb, 16, 185, 129), <alpha-value>)',
+        'positive-border': 'rgba(var(--fa-positive-border-rgb, 52, 211, 153), <alpha-value>)',
+        'positive-text': 'var(--fa-positive-text, #6ee7b7)',
+        negative: 'rgba(var(--fa-negative-rgb, 244, 63, 94), <alpha-value>)',
+        'negative-border': 'rgba(var(--fa-negative-border-rgb, 251, 113, 133), <alpha-value>)',
+        'negative-text': 'var(--fa-negative-text, #fda4af)',
+        partial: 'rgba(var(--fa-partial-rgb, 245, 158, 11), <alpha-value>)',
       },
       fontFamily: {
         headline: ['Anton', 'Anton Fallback', 'sans-serif'],
