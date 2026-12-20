@@ -10,6 +10,7 @@ FootyUI matching/autocomplete, and game templates.
 from collections import defaultdict
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -1320,6 +1321,85 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
         v.audit_master_entities()
         errors = [i for i in v.issues if i["severity"] == "ERROR"]
         self.assertEqual(errors, [], f"audit_master_entities reported errors: {errors}")
+
+    def test_club_catalog_deduped_and_historical_careers_clean(self):
+        from scripts.alias_utils import (
+            canonicalize_club_key,
+            clean_cyrillic_homoglyphs,
+            has_mixed_cyrillic_latin,
+            is_placeholder_or_punctuation_club_name,
+            make_entity_slug,
+            transliterate_cyrillic_to_latin,
+        )
+
+        # 1. Unit checks for transliteration, homoglyphs, punctuation folding, and legal aliases
+        self.assertEqual(make_entity_slug("Заволжье Энгельс"), "zavolzhye-engels")
+        self.assertEqual(make_entity_slug("СКД"), "skd")
+        self.assertTrue(has_mixed_cyrillic_latin("A\u0441ademia Ural"))
+        self.assertEqual(clean_cyrillic_homoglyphs("A\u0441ademia Ural"), "Academia Ural")
+        self.assertEqual(transliterate_cyrillic_to_latin("Спартак-Пересвет"), "Spartak-Peresvet")
+        self.assertTrue(is_placeholder_or_punctuation_club_name("---"))
+        self.assertTrue(is_placeholder_or_punctuation_club_name("Unknown"))
+        self.assertFalse(is_placeholder_or_punctuation_club_name("Lokomotiv Moscow"))
+        self.assertEqual(
+            canonicalize_club_key('Футбольный клуб "Локомотив" Москва'),
+            "lokomotiv moscow",
+        )
+        self.assertEqual(normalize_search_text("América (MG)"), normalize_search_text("América-MG"))
+        self.assertEqual(
+            normalize_search_text("Admira/Wacker"), normalize_search_text("Admira Wacker")
+        )
+        self.assertEqual(normalize_search_text("Connah’s"), normalize_search_text("Connah's"))
+        self.assertEqual(normalize_search_text("CSV ´28"), normalize_search_text("CSV '28"))
+        # Distinct Latin-extended names must not collide
+        self.assertNotEqual(normalize_search_text("Dro"), normalize_search_text("Droß"))
+        self.assertNotEqual(normalize_search_text("KS"), normalize_search_text("ŁKS"))
+
+        # 2. Live all_clubs.json assertions: Lokomotiv Moscow, Häcken, zero unknown*/homoglyphs/dups
+        by_id = {str(c["club_id"]): c for c in self.all_clubs}
+        loko = by_id.get("custom:club:lokomotiv-moscow")
+        self.assertIsNotNone(loko, "custom:club:lokomotiv-moscow missing from all_clubs.json")
+        self.assertEqual(loko["name"], "Lokomotiv Moscow")
+        self.assertGreaterEqual(int(loko.get("market_value") or 0), 130_950_000)
+        self.assertIn('Футбольный клуб "Локомотив" Москва', loko.get("aliases") or [])
+
+        hacken = by_id.get("custom:club:hacken")
+        self.assertIsNotNone(hacken, "custom:club:hacken missing from all_clubs.json")
+        self.assertIn("BK Häcken", hacken.get("aliases") or [])
+
+        seen_norms = set()
+        for c in self.all_clubs:
+            cid = str(c["club_id"])
+            cname = c["name"]
+            self.assertFalse(
+                re.fullmatch(r"custom:club:unknown(?:-\d+)?", cid),
+                f"Unexpected unknown club_id: {cid} ({cname})",
+            )
+            self.assertFalse(
+                is_placeholder_or_punctuation_club_name(cname),
+                f"Unexpected placeholder/punctuation club name: {cname!r}",
+            )
+            self.assertFalse(
+                has_mixed_cyrillic_latin(cname),
+                f"Unexpected mixed Cyrillic/Latin homoglyph: {cname!r}",
+            )
+            norm = normalize_search_text(cname)
+            self.assertNotIn(
+                norm, seen_norms, f"Duplicate normalized club name: {norm!r} ({cname!r})"
+            )
+            seen_norms.add(norm)
+
+        # 3. historical_careers.json: unique clubs per player and BK Häcken resolves
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), encoding="utf-8") as f:
+            hc = json.load(f)
+        for player_name, info in hc.items():
+            clubs = info.get("clubs") or []
+            self.assertEqual(
+                len(clubs),
+                len(set(clubs)),
+                f"Duplicate club entry in historical_careers.json for {player_name}: {clubs}",
+            )
+        self.assertEqual(hc["Robinho"]["clubs"].count("Santos"), 1)
 
 
 if __name__ == "__main__":

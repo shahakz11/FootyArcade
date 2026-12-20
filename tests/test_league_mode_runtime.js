@@ -463,6 +463,113 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
   }
 
+  // 4b. WCAG 2.2 SC 2.5.3 Label in Name: active #fa-lm-prev and #fa-lm-next aria-label starts with visible label (EN & ES p=2)
+  {
+    const extractActiveLinkMeta = (html, id) => {
+      const re = new RegExp(`<a\\s+id="${id}"[^>]*aria-label="([^"]+)"[^>]*>([\\s\\S]*?)</a>`, 'i');
+      const match = html.match(re);
+      assert.ok(match, `Active <a> link #${id} with aria-label must be rendered`);
+      const ariaLabel = match[1];
+      const inner = match[2].replace(/<span[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/span>/gi, '');
+      const spanMatch = inner.match(/<span>([^<]+)<\/span>/i);
+      assert.ok(spanMatch, `Active <a> link #${id} must contain visible <span> label`);
+      return { ariaLabel, visibleText: spanMatch[1].trim() };
+    };
+
+    const cases = [
+      {
+        lang: 'en',
+        pathname: '/games/top_scorers.html',
+        search: '?league=premier-league&p=2',
+        mockPack: {
+          league: 'premier-league',
+          name_en: 'Premier League',
+          name_es: 'Premier League',
+          hub_en: '/leagues/premier-league/',
+          hub_es: '/es/ligas/premier-league/',
+          game_id: 'top_scorers',
+          count: 3,
+          puzzles: [
+            { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 1', scorers: [] } },
+            { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 2', scorers: [] } },
+            { id: 'pl-3', puzzle_num: 3, data: { name: 'PL 3', scorers: [] } },
+          ],
+        },
+        expectedPrev: { visibleText: 'Previous', ariaLabel: 'Previous league puzzle' },
+        expectedNext: { visibleText: 'Next', ariaLabel: 'Next league puzzle' },
+      },
+      {
+        lang: 'es',
+        pathname: '/es/games/this_and_that.html',
+        search: '?league=world-cup&p=2',
+        mockPack: {
+          league: 'world-cup',
+          name_en: 'World Cup',
+          name_es: 'Mundial',
+          hub_en: '/leagues/world-cup/',
+          hub_es: '/es/ligas/mundial/',
+          game_id: 'this_and_that',
+          count: 3,
+          puzzles: [
+            {
+              id: 'wc-1',
+              puzzle_num: 1,
+              data: { category: 'club_nation', statement_a: 'A1', statement_b: 'B1' },
+            },
+            {
+              id: 'wc-2',
+              puzzle_num: 2,
+              data: { category: 'club_nation', statement_a: 'A2', statement_b: 'B2' },
+            },
+            {
+              id: 'wc-3',
+              puzzle_num: 3,
+              data: { category: 'club_nation', statement_a: 'A3', statement_b: 'B3' },
+            },
+          ],
+        },
+        expectedPrev: { visibleText: 'Anterior', ariaLabel: 'Anterior puzzle de la liga' },
+        expectedNext: { visibleText: 'Siguiente', ariaLabel: 'Siguiente puzzle de la liga' },
+      },
+    ];
+
+    for (const tc of cases) {
+      const responder = makeChunkedPackResponder(tc.mockPack);
+      const { sandbox, main } = createSandbox({
+        pathname: tc.pathname,
+        search: tc.search,
+        lang: tc.lang,
+        fetchImpl: async (url) => responder(url),
+      });
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId: tc.mockPack.game_id,
+          embeddedData: {},
+          embeddedPuzzleNum: 1,
+        },
+        () => {}
+      );
+      const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+      assert.ok(bar, `Context bar must render for ${tc.lang} p=2`);
+
+      const prevMeta = extractActiveLinkMeta(bar.innerHTML, 'fa-lm-prev');
+      assert.strictEqual(prevMeta.visibleText, tc.expectedPrev.visibleText);
+      assert.strictEqual(prevMeta.ariaLabel, tc.expectedPrev.ariaLabel);
+      assert.ok(
+        prevMeta.ariaLabel.startsWith(prevMeta.visibleText),
+        `${tc.lang} #fa-lm-prev aria-label "${prevMeta.ariaLabel}" must start with visible label "${prevMeta.visibleText}"`
+      );
+
+      const nextMeta = extractActiveLinkMeta(bar.innerHTML, 'fa-lm-next');
+      assert.strictEqual(nextMeta.visibleText, tc.expectedNext.visibleText);
+      assert.strictEqual(nextMeta.ariaLabel, tc.expectedNext.ariaLabel);
+      assert.ok(
+        nextMeta.ariaLabel.startsWith(nextMeta.visibleText),
+        `${tc.lang} #fa-lm-next aria-label "${nextMeta.ariaLabel}" must start with visible label "${nextMeta.visibleText}"`
+      );
+    }
+  }
+
   // 5. Iconic match deep link ?league=premier-league&match=3838015 selects exact match in linem_up
   {
     const mockPack = {

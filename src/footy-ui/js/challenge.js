@@ -127,12 +127,17 @@ export function decodeChallengePayload(encoded) {
   } catch (_) {
     return null;
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  if (parsed.v !== CHALLENGE_SCHEMA_VERSION) return null;
-  if (!isValidStats(parsed.s, parsed.m, parsed.l)) return null;
-  const outcome = typeof parsed.o === 'string' ? CODE_TO_OUTCOME[parsed.o] : null;
+  const outcome =
+    parsed &&
+    typeof parsed === 'object' &&
+    !Array.isArray(parsed) &&
+    parsed.v === CHALLENGE_SCHEMA_VERSION &&
+    isValidStats(parsed.s, parsed.m, parsed.l) &&
+    (parsed.n === undefined || typeof parsed.n === 'string') &&
+    typeof parsed.o === 'string'
+      ? CODE_TO_OUTCOME[parsed.o]
+      : null;
   if (!outcome) return null;
-  if (parsed.n !== undefined && typeof parsed.n !== 'string') return null;
 
   return {
     version: CHALLENGE_SCHEMA_VERSION,
@@ -278,16 +283,13 @@ export function dismissChallengeBanner() {
 export function renderChallengeBanner(challenge) {
   if (!challenge || challenge.dismissed || typeof document === 'undefined') return null;
   const livesBar = $id('fa-lives-bar');
-  const mainEl = !livesBar?.parentNode?.insertBefore ? document.querySelector?.('main') : null;
-  const anchorParent = livesBar?.parentNode?.insertBefore
-    ? livesBar.parentNode
-    : mainEl?.insertBefore
-      ? mainEl
-      : null;
+  const lp = livesBar?.parentNode;
+  const mainEl = lp?.insertBefore ? null : document.querySelector?.('main');
+  const anchorParent = lp?.insertBefore ? lp : mainEl?.insertBefore ? mainEl : null;
   if (!anchorParent) return null;
   const firstSec = mainEl?.querySelector?.('section');
   const anchorBefore =
-    anchorParent === livesBar?.parentNode
+    anchorParent === lp
       ? livesBar
       : firstSec?.parentNode === mainEl
         ? firstSec.nextSibling
@@ -341,7 +343,7 @@ export function renderChallengeBanner(challenge) {
 
   const dismissBtn =
     $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
-  if (dismissBtn) dismissBtn.onclick = () => dismissChallengeBanner();
+  if (dismissBtn) dismissBtn.onclick = dismissChallengeBanner;
   return banner;
 }
 
@@ -392,7 +394,7 @@ export function initChallenge() {
     const isSameAsStored =
       existing &&
       normSlug(existing.leagueSlug) === leagueSlug &&
-      ['score', 'maxScore', 'lives', 'outcome', 'name'].every((f) => existing[f] === decoded[f]);
+      'score,maxScore,lives,outcome,name'.split(',').every((f) => existing[f] === decoded[f]);
     const record = Object.assign(decoded, {
       gameId: meta.gameId,
       puzzleNum: meta.puzzleNum,
@@ -413,7 +415,5 @@ export function initChallenge() {
   }
 
   runtimeState.activeChallenge = null;
-  const stored = getActiveChallenge(meta.gameId, meta.puzzleNum, leagueSlug);
-  if (stored) renderChallengeBanner(stored);
-  return stored;
+  return syncChallengePuzzleNum(meta.puzzleNum, meta.gameId, leagueSlug);
 }
