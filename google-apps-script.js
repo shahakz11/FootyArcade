@@ -37,7 +37,7 @@ var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 var APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v6_events';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v7_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
@@ -625,6 +625,12 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign') {
       return payload.utmCampaign || payload.utm_campaign || '';
     }
+    if (h.indexOf('utm content') !== -1 || h === 'utm_content' || h === 'content') {
+      return payload.utmContent || payload.utm_content || '';
+    }
+    if (h.indexOf('utm term') !== -1 || h === 'utm_term' || h === 'term') {
+      return payload.utmTerm || payload.utm_term || '';
+    }
     if (h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1) {
       var explicitSource = payload.urlSource || payload.source || payload.trafficSource || '';
       if (explicitSource) return explicitSource;
@@ -802,6 +808,8 @@ function ensureEventsHeaders(sheet) {
       'Duration Ms',
       'Setting',
       'Value',
+      'UTM Content',
+      'UTM Term',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -852,6 +860,8 @@ function ensureEventsHeaders(sheet) {
       { name: 'Duration Ms', exact: ['duration ms', 'duration_ms'] },
       { name: 'Setting', exact: ['setting'] },
       { name: 'Value', exact: ['value'] },
+      { name: 'UTM Content', exact: ['utm_content', 'content'], includes: ['utm content'] },
+      { name: 'UTM Term', exact: ['utm_term', 'term'], includes: ['utm term'] },
     ],
   });
 }

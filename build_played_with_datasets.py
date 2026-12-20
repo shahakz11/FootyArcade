@@ -28,7 +28,7 @@ try:
 except ImportError:
     pd = None
 
-from scripts.alias_utils import normalize_text
+from scripts.alias_utils import get_canonical_player_resolver, normalize_text
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
@@ -438,6 +438,12 @@ def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path:
             os.path.dirname(os.path.abspath(__file__)), "daily_played_with_games.csv"
         )
     nat_by_id, nat_by_name = _load_all_players_nationality_maps(all_players_path)
+    root_dir = (
+        os.path.dirname(os.path.abspath(all_players_path))
+        if all_players_path
+        else os.path.dirname(os.path.abspath(csv_path))
+    )
+    resolver = get_canonical_player_resolver(root_dir=root_dir)
 
     with open(csv_path, "rb") as raw_f:
         raw_bytes = raw_f.read()
@@ -449,11 +455,18 @@ def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path:
         rows = list(reader)
 
     updated = 0
+    updated_names = 0
     for row in rows:
         for id_col, name_col, nat_col in (
             ("mystery_id", "mystery_player", "mystery_nationality"),
             ("teammate_id", "teammate_name", "teammate_nationality"),
         ):
+            old_name = (row.get(name_col) or "").strip()
+            new_name = resolver.resolve_name(player_id=row.get(id_col), name=old_name)
+            if new_name and new_name != old_name:
+                row[name_col] = new_name
+                updated_names += 1
+
             old_nat = (row.get(nat_col) or "").strip()
             new_nat = resolve_player_nationality(
                 old_nat,
@@ -471,7 +484,9 @@ def canonicalize_existing_puzzles(csv_path: str | None = None, all_players_path:
         writer.writeheader()
         writer.writerows(rows)
 
-    print(f"Canonicalized {updated} nationality fields in {csv_path}")
+    print(
+        f"Canonicalized {updated_names} player names and {updated} nationality fields in {csv_path}"
+    )
     return rows
 
 

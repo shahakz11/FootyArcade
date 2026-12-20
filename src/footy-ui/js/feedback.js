@@ -7,6 +7,13 @@ import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';
 
 let openFeedbackModalHandler = null;
+const getFeedbackPreviewNotice = (isEs) =>
+  _tKey(
+    'feedback_preview_notice',
+    isEs
+      ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+      : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+  );
 
 export async function submitFeedbackPayload(rawPayload) {
   const isEs = isSpanishLocale();
@@ -347,14 +354,8 @@ export function initFeedbackSystem() {
         isBackInTime,
         guess,
       });
-      if (result && result.skipped) {
-        const previewNotice = t(
-          'feedback_preview_notice',
-          isEs
-            ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-            : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
-        );
-        showFeedbackNotice(previewNotice);
+      if (result?.skipped) {
+        showFeedbackNotice(getFeedbackPreviewNotice(isEs));
         return;
       }
 
@@ -552,12 +553,7 @@ export function initReportBugForm() {
   const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
   const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
   const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
-  const previewNotice = t(
-    'feedback_preview_notice',
-    isEs
-      ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-      : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
-  );
+  const previewNotice = getFeedbackPreviewNotice(isEs);
   const successMsg = isEs
     ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
     : 'Report submitted! Thank you for helping keep Playmaker accurate.';
@@ -588,15 +584,9 @@ export function initReportBugForm() {
   };
 
   refreshContextPill();
-  if (typeof gameEl?.addEventListener === 'function') {
-    gameEl.addEventListener('change', refreshContextPill);
-  }
-  if (typeof puzzleEl?.addEventListener === 'function') {
-    puzzleEl.addEventListener('input', refreshContextPill);
-  }
-  if (typeof guessEl?.addEventListener === 'function') {
-    guessEl.addEventListener('input', refreshContextPill);
-  }
+  gameEl?.addEventListener?.('change', refreshContextPill);
+  puzzleEl?.addEventListener?.('input', refreshContextPill);
+  guessEl?.addEventListener?.('input', refreshContextPill);
 
   const showStatus = (text, ok) => {
     if (!statusEl) return;

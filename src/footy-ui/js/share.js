@@ -220,8 +220,11 @@ export function buildShareText(opts, source) {
 
   const titleFor = (en, es) => `⚽ Playmaker: ${isEs ? es || en : en} #${puzzleNum}`;
   const livesTag = ` · ❤️ ${lives} ${isEs ? 'vidas' : 'left'}`;
+  const ratio = `${score}/${maxScore}`;
   const statusFor = (winText, partialText, lossText) =>
     `${won ? winText : isPartial ? partialText : lossText}${livesTag}`;
+  const statusByUnit = (winText, partialTitle, unit) =>
+    statusFor(winText, `🎖️ ${partialTitle} · ${ratio} ${unit}`, `🎯 ${ratio} ${unit}`);
 
   let titleLine;
   let subLine = '';
@@ -243,18 +246,14 @@ export function buildShareText(opts, source) {
           : isEs
             ? 'Fichajes Récord'
             : 'Record Transfers');
-      subLine = isEs ? `🏛️ ${target}: Fichajes Récord` : `🏛️ ${target}: Record Transfers`;
+      subLine = `🏛️ ${target}: ${isEs ? 'Fichajes Récord' : 'Record Transfers'}`;
       statusLine = isEs
-        ? statusFor(
+        ? statusByUnit(
             `🏆 ¡TODOS LOS ${maxScore} FICHAJES ENCONTRADOS!`,
-            `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} fichajes encontrados`,
-            `🎯 ${score}/${maxScore} fichajes encontrados`
+            '¡TABLERO COMPLETADO!',
+            'fichajes encontrados'
           )
-        : statusFor(
-            `🏆 ALL ${maxScore} TRANSFERS FOUND!`,
-            `🎖️ BOARD CLEARED! · ${score}/${maxScore} transfers found`,
-            `🎯 ${score}/${maxScore} transfers found`
-          );
+        : statusByUnit(`🏆 ALL ${maxScore} TRANSFERS FOUND!`, 'BOARD CLEARED!', 'transfers found');
       break;
     }
     case 'transfer_destination': {
@@ -263,16 +262,8 @@ export function buildShareText(opts, source) {
         ? `🧭 Trayectoria del Jugador (${maxScore} Fichajes)`
         : `🧭 Mystery Player Career Path (${maxScore} Transfers)`;
       statusLine = isEs
-        ? statusFor(
-            '🌟 ¡TRAYECTORIA COMPLETADA!',
-            `🎖️ ¡TRAYECTORIA SUPERADA! · ${score}/${maxScore} clubes adivinados`,
-            `🎯 ${score}/${maxScore} clubes adivinados`
-          )
-        : statusFor(
-            '🌟 CAREER PATH COMPLETED!',
-            `🎖️ CAREER SURVIVED! · ${score}/${maxScore} clubs guessed backwards`,
-            `🎯 ${score}/${maxScore} clubs guessed backwards`
-          );
+        ? statusByUnit('🌟 ¡TRAYECTORIA COMPLETADA!', '¡TRAYECTORIA SUPERADA!', 'clubes adivinados')
+        : statusByUnit('🌟 CAREER PATH COMPLETED!', 'CAREER SURVIVED!', 'clubs guessed backwards');
       break;
     }
     case 'club_connect': {
@@ -297,16 +288,8 @@ export function buildShareText(opts, source) {
           ? '⭐️ ¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!'
           : '⭐️ INSTANT WIN! · 🎯 1-step direct teammate connection!'
         : isEs
-          ? statusFor(
-              '✅ ¡CADENA PERFECTA!',
-              `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} pasos resueltos`,
-              `🎯 ${score}/${maxScore} pasos resueltos`
-            )
-          : statusFor(
-              '✅ PERFECT CHAIN!',
-              `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} steps solved`,
-              `🎯 ${score}/${maxScore} steps solved`
-            );
+          ? statusByUnit('✅ ¡CADENA PERFECTA!', '¡CADENA SUPERADA!', 'pasos resueltos')
+          : statusByUnit('✅ PERFECT CHAIN!', 'CHAIN SURVIVED!', 'steps solved');
       break;
     }
     case 'top_scorers': {
@@ -318,17 +301,17 @@ export function buildShareText(opts, source) {
           : isEs
             ? 'Bota de Oro'
             : 'Golden Boot');
-      subLine = isEs ? `🏆 ${target} Bota de Oro` : `🏆 ${target} Golden Boot`;
+      subLine = `🏆 ${target} ${isEs ? 'Bota de Oro' : 'Golden Boot'}`;
       statusLine = isEs
-        ? statusFor(
+        ? statusByUnit(
             `👑 ¡TODOS LOS ${maxScore} GOLEADORES ENCONTRADOS!`,
-            `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} goleadores adivinados`,
-            `🎯 ${score}/${maxScore} goleadores adivinados`
+            '¡TABLERO COMPLETADO!',
+            'goleadores adivinados'
           )
-        : statusFor(
+        : statusByUnit(
             `👑 ALL ${maxScore} TOP SCORERS FOUND!`,
-            `🎖️ BOARD CLEARED! · ${score}/${maxScore} top scorers guessed`,
-            `🎯 ${score}/${maxScore} top scorers guessed`
+            'BOARD CLEARED!',
+            'top scorers guessed'
           );
       break;
     }
@@ -341,18 +324,10 @@ export function buildShareText(opts, source) {
           : isEs
             ? 'Pasaporte de Club'
             : 'Club Passport');
-      subLine = isEs ? `✈️ Pasaporte de Club: ${club}` : `✈️ Club Passport: ${club}`;
+      subLine = `✈️ ${isEs ? 'Pasaporte de Club' : 'Club Passport'}: ${club}`;
       statusLine = isEs
-        ? statusFor(
-            '🌟 ¡PASAPORTE COMPLETADO!',
-            `🎖️ ¡PASAPORTE SUPERADO! · ${score}/${maxScore} sellos obtenidos`,
-            `🎯 ${score}/${maxScore} sellos obtenidos`
-          )
-        : statusFor(
-            '🌟 PASSPORT COMPLETED!',
-            `🎖️ LADDER SURVIVED! · ${score}/${maxScore} stamps collected`,
-            `🎯 ${score}/${maxScore} stamps collected`
-          );
+        ? statusByUnit('🌟 ¡PASAPORTE COMPLETADO!', '¡PASAPORTE SUPERADO!', 'sellos obtenidos')
+        : statusByUnit('🌟 PASSPORT COMPLETED!', 'LADDER SURVIVED!', 'stamps collected');
       break;
     }
     case 'played_with': {
@@ -360,13 +335,13 @@ export function buildShareText(opts, source) {
       subLine = isEs ? '🤝 Compañeros del Jugador Misterioso' : '🤝 Mystery Player Teammates';
       statusLine = isEs
         ? statusFor(
-            `🏆 ¡JUGADOR MISTERIOSO ADIVINADO! (${score}/${maxScore})`,
-            `🎖️ ${score}/${maxScore}`,
+            `🏆 ¡JUGADOR MISTERIOSO ADIVINADO! (${ratio})`,
+            `🎖️ ${ratio}`,
             '❌ Jugador Misterioso Fallado'
           )
         : statusFor(
-            `🏆 MYSTERY PLAYER SOLVED! (${score}/${maxScore})`,
-            `🎖️ ${score}/${maxScore}`,
+            `🏆 MYSTERY PLAYER SOLVED! (${ratio})`,
+            `🎖️ ${ratio}`,
             '❌ Mystery Player Missed'
           );
       break;
@@ -381,15 +356,15 @@ export function buildShareText(opts, source) {
             : '🔀 Footballer Intersection'
           : `🔀 ${rawTarget}`;
       statusLine = isEs
-        ? statusFor(
+        ? statusByUnit(
             `🏆 ¡TODOS LOS ${maxScore} JUGADORES ENCONTRADOS!`,
-            `🎖️ ¡INTERSECCIÓN SUPERADA! · ${score}/${maxScore} jugadores encontrados`,
-            `🎯 ${score}/${maxScore} jugadores encontrados`
+            '¡INTERSECCIÓN SUPERADA!',
+            'jugadores encontrados'
           )
-        : statusFor(
+        : statusByUnit(
             `🏆 ALL ${maxScore} PLAYERS FOUND!`,
-            `🎖️ INTERSECTION SURVIVED! · ${score}/${maxScore} players found`,
-            `🎯 ${score}/${maxScore} players found`
+            'INTERSECTION SURVIVED!',
+            'players found'
           );
       break;
     }
@@ -404,16 +379,12 @@ export function buildShareText(opts, source) {
           ? '🚫 Trivia Inversa'
           : '🚫 Inverse Football Trivia';
       statusLine = isEs
-        ? statusFor(
+        ? statusByUnit(
             `🏆 ¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`,
-            `🎖️ ¡TABLAS SUPERADAS! · ${score}/${maxScore} resueltas`,
-            `🎯 ${score}/${maxScore} resueltas`
+            '¡TABLAS SUPERADAS!',
+            'resueltas'
           )
-        : statusFor(
-            `🏆 ALL ${maxScore} SLOTS CONQUERED!`,
-            `🎖️ TABLES SURVIVED! · ${score}/${maxScore} solved`,
-            `🎯 ${score}/${maxScore} solved`
-          );
+        : statusByUnit(`🏆 ALL ${maxScore} SLOTS CONQUERED!`, 'TABLES SURVIVED!', 'solved');
       break;
     }
     case 'linem_up': {
@@ -427,26 +398,19 @@ export function buildShareText(opts, source) {
             : 'Historic Lineup');
       subLine = `🏆 ${clash}`;
       statusLine = isEs
-        ? statusFor(
+        ? statusByUnit(
             `🏆 ¡TODOS LOS ${maxScore} TITULARES ENCONTRADOS!`,
-            `🎖️ ¡ALINEACIÓN SUPERADA! · ${score}/${maxScore} titulares acertados`,
-            `🎯 ${score}/${maxScore} titulares acertados`
+            '¡ALINEACIÓN SUPERADA!',
+            'titulares acertados'
           )
-        : statusFor(
-            `🏆 ALL ${maxScore} STARTERS FOUND!`,
-            `🎖️ LINEUP SURVIVED! · ${score}/${maxScore} starters solved`,
-            `🎯 ${score}/${maxScore} starters solved`
-          );
+        : statusByUnit(`🏆 ALL ${maxScore} STARTERS FOUND!`, 'LINEUP SURVIVED!', 'starters solved');
       break;
     }
     case 'teammates': {
       titleLine = titleFor('Teammates', 'Compañeros');
       const starName =
         (opts.targetName || '').trim() ||
-        (typeof TEAMMATES_DATA !== 'undefined' &&
-        TEAMMATES_DATA &&
-        TEAMMATES_DATA.main_player &&
-        TEAMMATES_DATA.main_player.name
+        (typeof TEAMMATES_DATA !== 'undefined' && TEAMMATES_DATA?.main_player?.name
           ? String(TEAMMATES_DATA.main_player.name).trim()
           : isEs
             ? 'Estrella del Día'
@@ -456,40 +420,51 @@ export function buildShareText(opts, source) {
       statusLine = isEs
         ? isFullWin
           ? `🏆 ¡TODOS LOS ${maxScore} COMPAÑEROS ADIVINADOS!`
-          : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} compañeros adivinados`
+          : `${isPartial ? '🎖️' : '🎯'} ${ratio} compañeros adivinados`
         : isFullWin
           ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
-          : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
+          : `${isPartial ? '🎖️' : '🎯'} ${ratio} teammates named`;
       break;
     }
     case 'more_or_less': {
       titleLine = titleFor('More or Less', 'Más o Menos');
       statusLine = isEs
         ? statusFor(
-            `🏆 ¡CADENA COMPLETADA! ${score}/${maxScore}`,
-            `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} comparaciones correctas`,
-            `📊 ${score}/${maxScore} comparaciones correctas`
+            `🏆 ¡CADENA COMPLETADA! ${ratio}`,
+            `🎖️ ¡CADENA SUPERADA! · ${ratio} comparaciones correctas`,
+            `📊 ${ratio} comparaciones correctas`
           )
         : statusFor(
-            `🏆 CHAIN CONQUERED! ${score}/${maxScore}`,
-            `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} comparisons right`,
-            `📊 ${score}/${maxScore} comparisons right`
+            `🏆 CHAIN CONQUERED! ${ratio}`,
+            `🎖️ CHAIN SURVIVED! · ${ratio} comparisons right`,
+            `📊 ${ratio} comparisons right`
           );
       break;
     }
     default: {
       titleLine = titleFor(fallbackGameName);
       const unit = isEs ? 'correctos' : 'correct';
-      statusLine = statusFor(
-        `✅ ${score}/${maxScore} ${unit}`,
-        `🎖️ ${score}/${maxScore} ${unit}`,
-        `❌ ${score}/${maxScore} ${unit}`
-      );
+      statusLine = statusFor(`✅ ${ratio} ${unit}`, `🎖️ ${ratio} ${unit}`, `❌ ${ratio} ${unit}`);
       break;
     }
   }
 
-  return [titleLine, subLine, emojiGrid, statusLine, challengeLine, `🔗 ${url}`]
+  let rarityLine = '';
+  if (
+    ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(gameId) &&
+    Number.isFinite(opts.rarityScore)
+  ) {
+    const roundedRarity = Math.round(opts.rarityScore);
+    const tierLabel = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+    rarityLine = tierLabel
+      ? _tKey('rarity_share_line', `💎 Rarity Score: ${roundedRarity} (${tierLabel})`, {
+          score: roundedRarity,
+          tier: tierLabel,
+        })
+      : `💎 ${isEs ? 'Rareza' : 'Rarity Score'}: ${roundedRarity}`;
+  }
+
+  return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
     .filter(Boolean)
     .join('\n');
 }
@@ -509,16 +484,19 @@ function isMobileOrTouchDevice() {
   return false;
 }
 
-function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
-  const text = buildShareText(opts, shareSource);
-  const challengePayload = _buildChallengePayloadFromOpts(opts);
-  const shareUrl = buildShareUrl(
+function _buildShareUrlForOpts(opts, shareSource, gameId, puzzleNum) {
+  return buildShareUrl(
     opts.url,
     shareSource,
-    resolvedGameId,
-    resolvedPuzzleNum,
-    challengePayload
+    gameId,
+    puzzleNum,
+    _buildChallengePayloadFromOpts(opts)
   );
+}
+
+function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
+  const text = buildShareText(opts, shareSource);
+  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
   const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
   const runFallback = () => {
     const copied = _fallbackShare(text);
@@ -530,7 +508,7 @@ function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzl
       opts
     );
   };
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
       Promise.resolve(navigator.clipboard.writeText(text))
         .then(() => {
@@ -570,23 +548,15 @@ export function share(opts) {
   ) {
     const webShareSource = opts.source || opts.shareSource || 'web_share';
     const fullText = buildShareText(opts, webShareSource);
-    const challengePayload = _buildChallengePayloadFromOpts(opts);
-    const shareUrl = buildShareUrl(
-      opts.url,
-      webShareSource,
-      resolvedGameId,
-      resolvedPuzzleNum,
-      challengePayload
-    );
+    const shareUrl = _buildShareUrlForOpts(opts, webShareSource, resolvedGameId, resolvedPuzzleNum);
     const lines = fullText.split('\n');
     const title = lines[0] || 'Playmaker';
-    const lastLine = lines[lines.length - 1].trim();
-    const normalizedLastLine = lastLine.replace(/^🔗\s*/, '');
-    const strippedBody =
-      lines.length > 1 && normalizedLastLine === shareUrl
-        ? lines.slice(0, -1).join('\n').trim()
-        : '';
-    const shareBody = strippedBody || fullText;
+    const lastLine = lines[lines.length - 1].trim().replace(/^🔗\s*/, '');
+    const shareBody =
+      (lines.length > 1 && lastLine === shareUrl ? lines.slice(0, -1).join('\n').trim() : '') ||
+      fullText;
+    const onCancel = () =>
+      _trackShareEvent('native_share_cancelled', webShareSource, shareUrl, resolvedGameId, opts);
 
     try {
       Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
@@ -594,24 +564,12 @@ export function share(opts) {
           _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
         })
         .catch((err) => {
-          if (err && err.name === 'AbortError') {
-            _trackShareEvent(
-              'native_share_cancelled',
-              webShareSource,
-              shareUrl,
-              resolvedGameId,
-              opts
-            );
-            return;
-          }
+          if (err?.name === 'AbortError') return onCancel();
           _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
         });
       return;
     } catch (err) {
-      if (err && err.name === 'AbortError') {
-        _trackShareEvent('native_share_cancelled', webShareSource, shareUrl, resolvedGameId, opts);
-        return;
-      }
+      if (err?.name === 'AbortError') return onCancel();
     }
   }
 
@@ -633,14 +591,7 @@ export function shareWhatsApp(opts) {
   const resolvedGameId = opts.gameId || meta.gameId;
   const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
   const text = buildShareText(opts, shareSource);
-  const challengePayload = _buildChallengePayloadFromOpts(opts);
-  const shareUrl = buildShareUrl(
-    opts.url,
-    shareSource,
-    resolvedGameId,
-    resolvedPuzzleNum,
-    challengePayload
-  );
+  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
   _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
   window.open(
     'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
@@ -685,12 +636,7 @@ function _showManualCopyBox(text) {
   );
 
   const modal = $id('result-modal');
-  const modalCard =
-    (modal && typeof modal.querySelector === 'function'
-      ? modal.querySelector('.fa-modal-card')
-      : null) ||
-    modal ||
-    document.body;
+  const modalCard = modal?.querySelector?.('.fa-modal-card') || modal || document.body;
 
   let box = $id('fa-manual-copy-box');
   let textarea = $id('fa-manual-copy-textarea');
@@ -704,49 +650,36 @@ function _showManualCopyBox(text) {
     labelEl = $el('label');
     labelEl.id = 'fa-manual-copy-label';
     labelEl.className = 'fa-manual-copy-label';
-    if (typeof labelEl.setAttribute === 'function') {
-      labelEl.setAttribute('for', 'fa-manual-copy-textarea');
-    }
+    labelEl.setAttribute?.('for', 'fa-manual-copy-textarea');
 
     textarea = $el('textarea');
     textarea.id = 'fa-manual-copy-textarea';
     textarea.className = 'fa-manual-copy-textarea';
     textarea.readOnly = true;
-    if (typeof textarea.setAttribute === 'function') {
-      textarea.setAttribute('readonly', 'readonly');
-      textarea.setAttribute('rows', '4');
-      textarea.setAttribute('aria-label', promptText);
-    }
+    textarea.setAttribute?.('readonly', 'readonly');
+    textarea.setAttribute?.('rows', '4');
+    textarea.setAttribute?.('aria-label', promptText);
 
     box.appendChild(labelEl);
     box.appendChild(textarea);
 
     const bitWrapper = $id('bit-wrapper');
-    if (
-      modalCard &&
-      typeof modalCard.insertBefore === 'function' &&
-      bitWrapper &&
-      bitWrapper.parentElement === modalCard
-    ) {
+    if (modalCard?.insertBefore && bitWrapper?.parentElement === modalCard) {
       modalCard.insertBefore(box, bitWrapper);
-    } else if (modalCard && typeof modalCard.appendChild === 'function') {
-      modalCard.appendChild(box);
+    } else {
+      modalCard?.appendChild?.(box);
     }
   }
 
   if (labelEl) labelEl.textContent = promptText;
-  if (box.classList && typeof box.classList.remove === 'function') {
-    box.classList.remove('hidden');
-  }
+  box.classList?.remove?.('hidden');
   if (textarea) {
     textarea.value = text;
-    if (typeof textarea.focus === 'function') textarea.focus();
-    if (typeof textarea.select === 'function') textarea.select();
-    if (typeof textarea.setSelectionRange === 'function') {
-      try {
-        textarea.setSelectionRange(0, text.length);
-      } catch (_) {}
-    }
+    textarea.focus?.();
+    textarea.select?.();
+    try {
+      textarea.setSelectionRange?.(0, text.length);
+    } catch (_) {}
   }
 }
 

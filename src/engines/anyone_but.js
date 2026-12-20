@@ -219,6 +219,7 @@ FootyUI.bootGamePermalink(
           customEmojiGrid: buildAnyoneButEmojiGrid(),
           streak: stats.streak || 0,
           backInTimeLinks: bitLinks,
+          ...computeAnyoneButRarity(),
         });
       },
     });
@@ -703,6 +704,39 @@ FootyUI.bootGamePermalink(
       return normalizePlayerName(candidateName) === normalizePlayerName(cleanTarget);
     }
 
+    function getPlayerId(player) {
+      if (!player || typeof player !== 'object') return null;
+      const raw = player.player_id ?? player.id ?? null;
+      if (raw === null || raw === undefined || raw === '' || raw === 0 || raw === '0') return null;
+      return String(raw).trim() || null;
+    }
+
+    function isExcludedPlayer(candidate) {
+      if (!activeGameData) return false;
+      const exclIdRaw = activeGameData.excluded_player_id;
+      const exclId =
+        exclIdRaw !== null &&
+        exclIdRaw !== undefined &&
+        exclIdRaw !== '' &&
+        exclIdRaw !== 0 &&
+        exclIdRaw !== '0'
+          ? String(exclIdRaw).trim()
+          : null;
+      if (exclId) {
+        const candObj =
+          candidate && typeof candidate === 'object'
+            ? candidate
+            : findCatalogPlayer(stripAllSuffix(candidate));
+        const candId = getPlayerId(candObj);
+        if (candId) return candId === exclId;
+      }
+      return isSamePlayer(
+        candidate,
+        activeGameData.excluded_player,
+        activeGameData.excluded_player_id
+      );
+    }
+
     async function submitGuess() {
       if (gameOver) return;
       const input = document.getElementById('guess-input');
@@ -751,13 +785,7 @@ FootyUI.bootGamePermalink(
           : canonicalName;
 
       // CHECK 1: Excluded Player Trap (friendly reminder, no life lost)
-      if (
-        isSamePlayer(
-          matchCandidate,
-          activeGameData.excluded_player,
-          activeGameData.excluded_player_id
-        )
-      ) {
+      if (isExcludedPlayer(matchCandidate)) {
         FootyUI.toast(
           isEs
             ? `🚫 ¡Ese es el jugador del día! (Cualquiera menos...)`
@@ -900,9 +928,9 @@ FootyUI.bootGamePermalink(
       )
         return [];
       if (
-        activeGameData.excluded_player &&
-        normalizePlayerName(matched).toLowerCase() ===
-          normalizePlayerName(activeGameData.excluded_player).toLowerCase()
+        typeof isExcludedPlayer === 'function'
+          ? isExcludedPlayer(matched)
+          : isSamePlayer(matched, activeGameData.excluded_player)
       ) {
         return [];
       }
@@ -1121,6 +1149,35 @@ FootyUI.bootGamePermalink(
       return true;
     }
 
+    function computeAnyoneButRarity() {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
+      const picks = [];
+      let totalSlots = 0;
+      const buckets = activeGameData && activeGameData.rarity_buckets;
+      (activeGameData && activeGameData.tables ? activeGameData.tables : []).forEach((tbl, idx) => {
+        const answers = tbl.answers || [];
+        totalSlots += answers.length;
+        const solvedSet = solvedAnswers[idx];
+        if (solvedSet && solvedSet.size > 0) {
+          solvedSet.forEach((name) => {
+            const w = FootyEngineKit.lookupPlayerRarityWeight(
+              name,
+              answers,
+              tbl.rarity_weights,
+              buckets
+            );
+            picks.push({ name, weight: w });
+          });
+        }
+      });
+      return FootyEngineKit.computeRaritySummary(picks, totalSlots);
+    }
+
     function checkWinCondition() {
       if (!activeGameData) return;
       let allFilled = true;
@@ -1247,6 +1304,7 @@ FootyUI.bootGamePermalink(
         customEmojiGrid: buildAnyoneButEmojiGrid(),
         streak: stats.streak || 0,
         backInTimeLinks: bitLinks,
+        ...computeAnyoneButRarity(),
       });
     }
 

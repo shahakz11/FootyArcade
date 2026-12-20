@@ -7,12 +7,17 @@ for 500+ football legends and veteran stars.
 
 import os
 import json
+import sys
 
-OUTPUT_FILE = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "historical_careers.json"
-)
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from scripts.alias_utils import get_canonical_player_resolver
+
+OUTPUT_FILE = os.path.join(_REPO_ROOT, "historical_careers.json")
 BASE_CAREERS = {
-    "Rafael Alcântara": {
+    "Rafinha": {
         "nationality": "Brazil",
         "position": "Midfield",
         "clubs": [
@@ -22,20 +27,6 @@ BASE_CAREERS = {
             "Paris Saint-Germain",
             "Real Sociedad",
             "Al-Arabi",
-        ],
-    },
-    "Rafinha": {
-        "nationality": "Brazil",
-        "position": "Defender",
-        "clubs": [
-            "Coritiba",
-            "Schalke",
-            "Genoa",
-            "Bayern Munich",
-            "Flamengo",
-            "Olympiacos",
-            "Grêmio",
-            "São Paulo",
         ],
     },
     "Diego Lugano": {
@@ -668,7 +659,7 @@ BASE_CAREERS = {
         "position": "Defender",
         "clubs": ["Fluminense", "Real Madrid", "Olympiacos"],
     },
-    "Dani Carvajal": {
+    "Daniel Carvajal": {
         "nationality": "Spain",
         "position": "Defender",
         "clubs": ["Real Madrid", "Bayer Leverkusen"],
@@ -3193,7 +3184,7 @@ BASE_CAREERS = {
         "position": "Defender",
         "clubs": ["Bayern Munich", "Borussia Dortmund", "Roma"],
     },
-    "Neven Subotić": {
+    "Neven Subotic": {
         "nationality": "Serbia",
         "position": "Defender",
         "clubs": [
@@ -4165,7 +4156,7 @@ BASE_CAREERS = {
             "Torino",
         ],
     },
-    "Javier Hernández": {
+    "Chicharito": {
         "nationality": "Mexico",
         "position": "Attack",
         "clubs": [
@@ -4754,7 +4745,7 @@ LEGEND_CROSSWALK = {
     "Daley Blind": {"player_id": 12282, "wikidata_qid": "Q128912"},
     "Damiano Tommasi": {"player_id": 5951, "wikidata_qid": "Q350271"},
     "Dani Alves": {"player_id": 15951, "wikidata_qid": "Q172720"},
-    "Dani Carvajal": {"player_id": 138927, "wikidata_qid": "Q127452"},
+    "Daniel Carvajal": {"player_id": 138927, "wikidata_qid": "Q127452"},
     "Daniel Amokachi": {
         "player_id": "custom:player:daniel-amokachi-nigeria-attack",
         "wikidata_qid": "Q375462",
@@ -5001,7 +4992,7 @@ LEGEND_CROSSWALK = {
         "player_id": "custom:player:jari-litmanen-finland-attack",
         "wikidata_qid": "Q209650",
     },
-    "Javier Hernández": {"player_id": 50935, "wikidata_qid": "Q165125"},
+    "Chicharito": {"player_id": 50935, "wikidata_qid": "Q165125"},
     "Javier Mascherano": {"player_id": 19981, "wikidata_qid": "Q161571"},
     "Javier Saviola": {"player_id": 7611, "wikidata_qid": "Q186071"},
     "Javier Zanetti": {"player_id": 1161, "wikidata_qid": "Q52876"},
@@ -5214,7 +5205,7 @@ LEGEND_CROSSWALK = {
     "Nani": {"player_id": 33706, "wikidata_qid": "Q482947"},
     "Nemanja Matić": {"player_id": 74683, "wikidata_qid": "Q297603"},
     "Nemanja Vidić": {"player_id": 19726, "wikidata_qid": "Q163564"},
-    "Neven Subotić": {
+    "Neven Subotic": {
         "player_id": 40995,
         "wikidata_qid": "Q161038",
     },
@@ -5282,13 +5273,12 @@ LEGEND_CROSSWALK = {
         "wikidata_qid": "Q431343",
     },
     "Radamel Falcao": {"player_id": 39152, "wikidata_qid": "Q138172"},
-    "Rafael Alcântara": {"player_id": 129473, "wikidata_qid": "Q455611"},
+    "Rafinha": {"player_id": 129473, "wikidata_qid": "Q455611"},
     "Rafael Márquez": {
         "player_id": "custom:player:rafael-marquez-mexico-defender",
         "wikidata_qid": "Q186330",
     },
     "Rafael van der Vaart": {"player_id": 4192, "wikidata_qid": "Q163974"},
-    "Rafinha": {"player_id": 33947, "wikidata_qid": "Q174926"},
     "Raheem Sterling": {"player_id": 134425, "wikidata_qid": "Q312157"},
     "Raphaël Varane": {"player_id": 164770, "wikidata_qid": "Q489039"},
     "Rashidi Yekini": {
@@ -5508,7 +5498,8 @@ LEGEND_CROSSWALK = {
 }
 
 
-def build_careers_with_crosswalk():
+def build_careers_with_crosswalk(root_dir=None):
+    resolver = get_canonical_player_resolver(root_dir=root_dir or _REPO_ROOT)
     careers = {}
     for name, data in BASE_CAREERS.items():
         entry = dict(data)
@@ -5517,7 +5508,17 @@ def build_careers_with_crosswalk():
             entry["player_id"] = cw_entry["player_id"]
             if cw_entry.get("wikidata_qid"):
                 entry["wikidata_qid"] = cw_entry["wikidata_qid"]
-        careers[name] = entry
+        pid = entry.get("player_id")
+        canonical_key = resolver.canonical_name_for_id(pid) if pid is not None else None
+        final_key = canonical_key or name
+        if final_key in careers and careers[final_key].get("player_id") != pid:
+            existing_rec = resolver.get_record_by_id(careers[final_key].get("player_id")) or {}
+            incoming_rec = resolver.get_record_by_id(pid) or {}
+            if float(incoming_rec.get("MarketValue") or 0) <= float(
+                existing_rec.get("MarketValue") or 0
+            ):
+                continue
+        careers[final_key] = entry
     return careers
 
 

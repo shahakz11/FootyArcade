@@ -46,45 +46,33 @@ export function FootyModal(cfg) {
   }
 
   function isElementVisible(el) {
-    if (!el) return false;
-    let cur = el;
-    while (cur && cur.nodeType !== 9) {
-      if (cur.classList && cur.classList.contains('hidden')) return false;
-      if (cur.style && cur.style.display === 'none') return false;
-      if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) return false;
+    for (let cur = el; cur && cur.nodeType !== 9; cur = cur.parentElement || cur.parentNode) {
       if (
-        typeof window !== 'undefined' &&
-        typeof window.getComputedStyle === 'function' &&
-        cur.nodeType === 1
-      ) {
+        cur.classList?.contains('hidden') ||
+        cur.style?.display === 'none' ||
+        cur.hasAttribute?.('hidden')
+      )
+        return false;
+      if (typeof window !== 'undefined' && cur.nodeType === 1 && window.getComputedStyle) {
         try {
           const cs = window.getComputedStyle(cur);
           if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
         } catch (_) {}
       }
-      cur = cur.parentElement || cur.parentNode;
     }
-    return true;
+    return Boolean(el);
   }
 
   function hidePostGameControls() {
     ['give-up-btn', 'add-life-btn'].forEach((id) => {
       const btn = $id(id);
       if (!btn) return;
-      if (btn.classList && typeof btn.classList.add === 'function') {
-        btn.classList.add('hidden');
-      }
-      if (btn.style) {
-        btn.style.display = 'none';
-      }
+      btn.classList?.add?.('hidden');
+      if (btn.style) btn.style.display = 'none';
     });
   }
 
-  function hasVisibleTemplateReopenButton() {
-    const templateBtn = $id('reopen-modal-btn');
-    if (!templateBtn) return false;
-    return isElementVisible(templateBtn);
-  }
+  const hasVisibleTemplateReopenButton = () => isElementVisible($id('reopen-modal-btn'));
 
   const self = this;
 
@@ -197,28 +185,21 @@ export function FootyModal(cfg) {
 
   function buildGiphyQuery(opts) {
     const isPartial = opts.outcome === 'partial' || opts.isPartial;
-    if (isPartial) {
-      if (opts.partialQuery) return opts.partialQuery;
-      if (opts.query) return opts.query;
-      const targetName = (opts.targetName || '').trim();
-      const playerName = (opts.playerName || opts.extraText || '').trim();
-      const name = playerName || targetName;
-      if (name) {
-        return `${name} football respect`;
-      }
-      return 'football applause';
-    }
-
-    if (!opts.won) {
-      return 'soccer fail';
-    }
-
-    if (opts.query) return opts.query;
-
     const targetName = (opts.targetName || '').trim();
     const playerName = (opts.playerName || opts.extraText || '').trim();
-    const type = opts.targetType || opts.mode || '';
+    if (isPartial) {
+      return (
+        opts.partialQuery ||
+        opts.query ||
+        (playerName || targetName
+          ? `${playerName || targetName} football respect`
+          : 'football applause')
+      );
+    }
+    if (!opts.won) return 'soccer fail';
+    if (opts.query) return opts.query;
 
+    const type = opts.targetType || opts.mode || '';
     const natMap = typeof FootyI18n !== 'undefined' && FootyI18n.NATIONALITIES_ES;
     const isNationalTeam =
       type === 'nationality' ||
@@ -227,24 +208,14 @@ export function FootyModal(cfg) {
         natMap &&
         Object.keys(natMap).some((team) => team.toLowerCase() === targetName.toLowerCase()));
 
-    if (isNationalTeam) {
-      return `${targetName} football team`;
-    }
-
-    // If a player name (like the #1 player in a league or grid) is provided, use it
-    if (playerName) {
-      return playerName;
-    }
-
-    if (targetName) {
-      return targetName;
-    }
-
-    return 'soccer celebration';
+    if (isNationalTeam) return `${targetName} football team`;
+    return playerName || targetName || 'soccer celebration';
   }
 
   this.show = (opts) => {
     opts = opts || {};
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isWin = outcome === 'win';
     const isPartial = outcome === 'partial';
@@ -256,12 +227,12 @@ export function FootyModal(cfg) {
       runtimeState.hasRestoredCompletedPuzzle = true;
       detachGameStartListeners();
     }
+    const meta = getActiveGameMetadata();
+    const activeGameId = opts.gameId || meta.gameId || '';
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
-      let activeGameId = '';
       let storageStats = null;
       try {
-        activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
         if (activeGameId && activeGameId !== 'lobby') {
           storageStats = new FootyStorage(activeGameId).getStats();
         }
@@ -285,7 +256,7 @@ export function FootyModal(cfg) {
         const snap = FootyDailyProgress.getSnapshot({
           excludeGameId: activeGameId,
           context: 'game',
-          lang: isSpanishLocale() ? 'es' : 'en',
+          lang,
         });
         if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
       } catch (_) {}
@@ -324,13 +295,8 @@ export function FootyModal(cfg) {
       ? modal.querySelector('.fa-modal-card') || modal.firstElementChild
       : null;
 
-    if (modalCard) {
-      if (isPartial) {
-        modalCard.classList.add('is-partial');
-      } else {
-        modalCard.classList.remove('is-partial');
-      }
-    }
+    modalCard?.classList[isPartial ? 'add' : 'remove']('is-partial');
+    const toneCls = isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error';
 
     if (iconEl) {
       iconEl.setAttribute('aria-hidden', 'true');
@@ -341,7 +307,7 @@ export function FootyModal(cfg) {
       } else {
         iconEl.textContent = 'dangerous';
       }
-      iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
+      iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
     }
     const defaultTitle = isWin
       ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -361,7 +327,7 @@ export function FootyModal(cfg) {
 
     if (titleEl) {
       titleEl.textContent = resolvedTitle;
-      titleEl.className = `font-headline text-3xl sm:text-4xl uppercase italic tracking-wide ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
+      titleEl.className = `font-headline text-3xl sm:text-4xl uppercase italic tracking-wide ${toneCls}`;
     }
     if (msgEl) {
       msgEl.textContent = resolvedMsg;
@@ -376,6 +342,93 @@ export function FootyModal(cfg) {
       const el = $id(cfg.extraInfoId);
       if (el) el.textContent = opts.extraText;
     }
+
+    // Rarity Score Row (open-answer modes only)
+    let rarityRow = $id('modal-rarity-row');
+    if (Number.isFinite(opts.rarityScore) && modalCard) {
+      const mk = (tag, cls, txt, id, parent) => {
+        const n = $el(tag);
+        if (id) n.id = id;
+        if (cls) n.className = cls;
+        if (txt != null) n.textContent = txt;
+        parent?.appendChild(n);
+        return n;
+      };
+      if (!rarityRow) {
+        rarityRow = mk(
+          'div',
+          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
+          null,
+          'modal-rarity-row'
+        );
+        const statsBox = scoreEl?.parentElement?.parentElement;
+        modalCard.insertBefore(
+          rarityRow,
+          statsBox?.parentElement === modalCard ? statsBox.nextSibling : null
+        );
+      }
+      rarityRow.classList.remove('hidden');
+      const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+      const tierIcon =
+        { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
+          (opts.rarityTierKey || '').slice(12, 14)
+        ] || '💎';
+      rarityRow.title = _tKey(
+        'rarity_tooltip',
+        'Lower is rarer (1–99 per pick, +100 per missed slot)'
+      );
+      rarityRow.textContent = '';
+
+      const topLine = mk(
+        'div',
+        'flex items-center justify-between gap-2 flex-wrap',
+        null,
+        null,
+        rarityRow
+      );
+      const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+      mk(
+        'span',
+        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
+        _tKey('rarity_score', 'Rarity Score'),
+        null,
+        labelWrap
+      );
+      mk(
+        'span',
+        'font-headline text-xl sm:text-2xl text-accent leading-none',
+        `${Math.round(opts.rarityScore)}`,
+        'modal-rarity-score',
+        labelWrap
+      );
+      if (tierText) {
+        mk(
+          'span',
+          'fa-rarity-badge font-mono',
+          `${tierIcon} ${tierText}`,
+          'modal-rarity-tier',
+          topLine
+        );
+      }
+
+      if (opts.rarestPick?.name) {
+        const pickLine = mk(
+          'div',
+          'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
+          null,
+          'modal-rarest-pick',
+          rarityRow
+        );
+        mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+        mk(
+          'span',
+          'text-white font-semibold',
+          `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+          null,
+          pickLine
+        );
+      }
+    } else rarityRow?.classList?.add('hidden');
 
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
@@ -472,12 +525,9 @@ export function FootyModal(cfg) {
       }
     }
 
+    const resolvedPuzzleNum =
+      typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
     if (emojiPreviewEl) {
-      const isEs = isSpanishLocale();
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
-          ? opts.puzzleNum
-          : getActiveGameMetadata().puzzleNum;
       const cardLabel =
         resolvedPuzzleNum > 0
           ? _tKey(
@@ -490,28 +540,24 @@ export function FootyModal(cfg) {
           : isEs
             ? 'Tu Tarjeta para Compartir'
             : 'Your Share Card';
-      const cardTitle = isEs ? 'Clic para compartir resultado' : 'Click to share result';
       const linkGlyph =
         resolvedPuzzleNum > 0
           ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
           : '';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
-      emojiPreviewEl.title = cardTitle;
-      emojiPreviewEl.onclick = () =>
-        share(Object.assign({}, opts, { shareSurface: 'result_modal_emoji_preview' }));
+      emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
+      emojiPreviewEl.onclick = () => share({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
 
     // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
     const shareBtn = $id('modal-share-btn');
     let copyBtn = $id('modal-copy-btn');
     let waBtn = $id('modal-whatsapp-btn');
-    const shareActionRow = shareBtn && shareBtn.parentElement;
+    const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
-      const isEs = isSpanishLocale();
-      const langCode = isEs ? 'es' : 'en';
-      const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, langCode).toUpperCase();
-      const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, langCode);
+      const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, lang).toUpperCase();
+      const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, lang);
       const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
 
       if (shareBtn) {
@@ -552,10 +598,8 @@ export function FootyModal(cfg) {
         closeRow.appendChild?.(closeBtn2);
       }
 
-      if (shareActionRow.classList?.add) {
-        shareActionRow.classList.remove('fa-modal-secondary-actions');
-        shareActionRow.classList.add('fa-modal-share-actions');
-      }
+      shareActionRow.classList?.remove('fa-modal-secondary-actions');
+      shareActionRow.classList?.add('fa-modal-share-actions');
 
       // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
       if (modalCard?.insertBefore && shareActionRow.parentElement === modalCard) {
@@ -574,17 +618,12 @@ export function FootyModal(cfg) {
           nameWrap.id = 'fa-challenge-name-wrap';
           nameWrap.className = 'fa-challenge-name-wrap';
         }
-        const nameLabel = _tKey(
-          'challenge_name_label',
-          isEs ? 'Tu nombre' : 'Your name',
-          {},
-          langCode
-        );
+        const nameLabel = _tKey('challenge_name_label', isEs ? 'Tu nombre' : 'Your name', {}, lang);
         const namePlaceholder = _tKey(
           'challenge_name_placeholder',
           isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)',
           {},
-          langCode
+          lang
         );
         nameWrap.innerHTML =
           `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
@@ -598,9 +637,7 @@ export function FootyModal(cfg) {
           $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
         if (nameInput) {
           nameInput.value = getChallengeName();
-          const syncName = () => {
-            setChallengeName(nameInput.value);
-          };
+          const syncName = () => setChallengeName(nameInput.value);
           nameInput.oninput = syncName;
           nameInput.onchange = syncName;
           nameInput.addEventListener?.('input', syncName);
@@ -610,10 +647,6 @@ export function FootyModal(cfg) {
 
     // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
     try {
-      const meta = getActiveGameMetadata();
-      const activeGameId = opts.gameId || meta.gameId || '';
-      const resolvedPuzzleNum =
-        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
       const comparison =
         activeChallenge && opts.score !== undefined
@@ -632,8 +665,6 @@ export function FootyModal(cfg) {
 
       let h2hEl = $id('fa-modal-h2h');
       if (comparison && modal && modalCard && typeof document.createElement === 'function') {
-        const isEs = isSpanishLocale();
-        const lang = isEs ? 'es' : 'en';
         const safeFriendName = comparison.challengerName
           ? escapeStatsHtml(comparison.challengerName)
           : '';
@@ -730,42 +761,32 @@ export function FootyModal(cfg) {
     if (waBtn) {
       waBtn.onclick = (e) => {
         e.preventDefault();
-        shareWhatsApp(Object.assign({}, opts, { shareSurface: 'result_modal_whatsapp_btn' }));
+        shareWhatsApp({ ...opts, shareSurface: 'result_modal_whatsapp_btn' });
       };
     }
     if (copyBtn) {
       copyBtn.onclick = (e) => {
         e.preventDefault();
-        share(
-          Object.assign({}, opts, { forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
-        );
+        share({ ...opts, forceClipboard: true, shareSurface: 'result_modal_copy_btn' });
       };
     }
     if (shareBtn) {
       shareBtn.onclick = (e) => {
         e.preventDefault();
-        share(Object.assign({}, opts, { shareSurface: 'result_modal_share_btn' }));
+        share({ ...opts, shareSurface: 'result_modal_share_btn' });
       };
     }
 
-    // Daily Progress Bar + Primary Next-Game CTA (injected cleanly without template edits)
+    // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
     try {
       clearDailyCountdown();
       if (modal && modalCard && typeof document.createElement === 'function') {
-        const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
-        const lang = isSpanishLocale() ? 'es' : 'en';
         const t = (k, p, fb) =>
           _tKey(k, typeof p === 'string' ? p : fb || k, p && typeof p === 'object' ? p : {}, lang);
 
-        const snapshot = FootyDailyProgress.getSnapshot({
-          excludeGameId: activeGameId,
-          context: 'game',
-          lang,
-        });
-
         const closeRowEl = $id('fa-modal-close-row');
 
-        // 1) Compact Daily Progress Bar
+        // 1) Progress Bar container
         let progressEl = $id('fa-modal-daily-progress');
         if (!progressEl) {
           progressEl = $el('div');
@@ -782,34 +803,7 @@ export function FootyModal(cfg) {
           }
         }
 
-        const playedLabel = snapshot.allCompleted
-          ? t(
-              'daily_progress_completed',
-              { completed: snapshot.completed, total: snapshot.total },
-              `${snapshot.completed} / ${snapshot.total} COMPLETED`
-            )
-          : t(
-              'daily_progress_played',
-              { completed: snapshot.completed, total: snapshot.total },
-              `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
-            );
-        const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
-        const initialCountdown = FootyDailyProgress.formatUtcCountdown();
-
-        progressEl.innerHTML =
-          `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
-          `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
-          `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
-
-        const timerEl =
-          progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
-        if (timerEl) {
-          stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
-            timerEl.textContent = formatted;
-          });
-        }
-
-        // 2) Primary Next-Game CTA (or All-Completed hub link) placed after #bit-wrapper and before close row
+        // 2) Primary CTA container placed after #bit-wrapper and before close row
         let ctaWrap = $id('fa-modal-next-game-wrap');
         if (!ctaWrap) {
           ctaWrap = $el('div');
@@ -822,45 +816,164 @@ export function FootyModal(cfg) {
           }
         }
 
-        if (!snapshot.allCompleted && snapshot.nextGame) {
-          const nextGame = snapshot.nextGame;
-          const playNextText = t(
-            'play_next_game',
-            { game: nextGame.title },
-            `PLAY NEXT: ${nextGame.title}`
+        const renderBar = (label, rightHtml, ariaLabel, max, val, pct) =>
+          `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${label}</span>` +
+          `<span class="fa-modal-daily-progress-reset">${rightHtml}</span></div>` +
+          `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${ariaLabel}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}" style="width: ${pct}%;"></div></div>`;
+        const renderCta = (id, href, attr, title, pill) =>
+          `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+
+        const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
+        const activeLeague =
+          leagueApi?.active &&
+          (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
+            ? leagueApi.active
+            : null;
+
+        if (activeLeague) {
+          const slug = activeLeague.slug || '';
+          const leagueName = escapeStatsHtml(activeLeague.leagueName || slug);
+          const p = leagueApi.getPackProgress?.(activeGameId) || {};
+          const total = Math.max(1, +(p.total || activeLeague.total) || 1);
+          const solved = Math.min(
+            total,
+            Math.max(
+              0,
+              typeof p.solved === 'number'
+                ? p.solved
+                : Object.keys(new FootyStorage(activeGameId).getStats().history || {}).filter(
+                    (k) => !k.startsWith('bit_')
+                  ).length
+            )
           );
-          const leftText =
-            snapshot.remaining === 1
-              ? t('daily_left_one', '1 LEFT')
-              : t('daily_left_count', { count: snapshot.remaining }, `${snapshot.remaining} LEFT`);
+          const remaining = total - solved;
+          const progressText = `${solved} / ${total} ${isEs ? 'RESUELTOS' : 'SOLVED'}`;
 
-          ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+          progressEl.setAttribute?.('data-league', slug);
+          progressEl.innerHTML = renderBar(
+            progressText,
+            leagueName,
+            `${leagueName} ${progressText}`,
+            total,
+            solved,
+            Math.round((solved / total) * 100)
+          );
 
-          const nextCtaEl =
-            ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
-          nextCtaEl?.addEventListener?.('click', () => {
-            trackEvent('next_game_cta_click', {
-              from_game: activeGameId || 'unknown',
-              to_game: nextGame.id,
-              daily_completed: snapshot.completed,
-              locale: snapshot.locale,
-            });
-          });
+          const hubUrl = escapeStatsHtml(activeLeague.hubUrl || (isEs ? '/es/' : '/'));
+          const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
+          const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
+          const nextHref =
+            p.nextHref ||
+            activeLeague.nextHref ||
+            (remaining && activeGameId && slug
+              ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 1 < total ? activeLeague.index + 2 : 1}`
+              : null);
+
+          ctaWrap.innerHTML =
+            remaining && nextHref
+              ? renderCta(
+                  'fa-modal-next-league-cta',
+                  escapeStatsHtml(nextHref),
+                  leagueAttr,
+                  isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE',
+                  `${remaining} ${isEs ? (remaining === 1 ? 'RESTANTE' : 'RESTANTES') : 'LEFT'}`
+                ) +
+                `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link"><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`
+              : renderCta(
+                  'fa-modal-league-hub-cta',
+                  hubUrl,
+                  leagueAttr,
+                  hubLabel,
+                  `${solved}/${total}`
+                );
         } else {
-          const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-          const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-          ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
-
-          const allDoneCtaEl =
-            ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
-          allDoneCtaEl?.addEventListener?.('click', () => {
-            trackEvent('all_done_hub_cta_click', {
-              from_game: activeGameId || 'unknown',
-              to_game: snapshot.league ? 'leagues' : 'lobby',
-              daily_completed: snapshot.completed,
-              locale: snapshot.locale,
-            });
+          const snapshot = FootyDailyProgress.getSnapshot({
+            excludeGameId: activeGameId,
+            context: 'game',
+            lang,
           });
+
+          const playedLabel = snapshot.allCompleted
+            ? t(
+                'daily_progress_completed',
+                { completed: snapshot.completed, total: snapshot.total },
+                `${snapshot.completed} / ${snapshot.total} COMPLETED`
+              )
+            : t(
+                'daily_progress_played',
+                { completed: snapshot.completed, total: snapshot.total },
+                `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+              );
+          const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
+          const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+
+          progressEl.innerHTML = renderBar(
+            playedLabel,
+            `${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>`,
+            playedLabel,
+            snapshot.total,
+            snapshot.completed,
+            snapshot.percent
+          );
+
+          const timerEl =
+            progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
+          if (timerEl) {
+            stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
+              timerEl.textContent = formatted;
+            });
+          }
+
+          if (!snapshot.allCompleted && snapshot.nextGame) {
+            const nextGame = snapshot.nextGame;
+            const playNextText = t(
+              'play_next_game',
+              { game: nextGame.title },
+              `PLAY NEXT: ${nextGame.title}`
+            );
+            const leftText =
+              snapshot.remaining === 1
+                ? t('daily_left_one', '1 LEFT')
+                : t(
+                    'daily_left_count',
+                    { count: snapshot.remaining },
+                    `${snapshot.remaining} LEFT`
+                  );
+
+            ctaWrap.innerHTML = renderCta(
+              'fa-modal-next-game-cta',
+              nextGame.url,
+              `data-game-id="${nextGame.id}"`,
+              playNextText,
+              leftText
+            );
+
+            const nextCtaEl =
+              ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
+            nextCtaEl?.addEventListener?.('click', () => {
+              trackEvent('next_game_cta_click', {
+                from_game: activeGameId || 'unknown',
+                to_game: nextGame.id,
+                daily_completed: snapshot.completed,
+                locale: snapshot.locale,
+              });
+            });
+          } else {
+            const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
+            const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
+
+            const allDoneCtaEl =
+              ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
+            allDoneCtaEl?.addEventListener?.('click', () => {
+              trackEvent('all_done_hub_cta_click', {
+                from_game: activeGameId || 'unknown',
+                to_game: snapshot.league ? 'leagues' : 'lobby',
+                daily_completed: snapshot.completed,
+                locale: snapshot.locale,
+              });
+            });
+          }
         }
       }
     } catch (_) {}
@@ -911,7 +1024,6 @@ export function FootyModal(cfg) {
     }
 
     if (!isRestore) {
-      const isEs = isSpanishLocale();
       const parts = [resolvedTitle];
       if (opts.score !== undefined && opts.maxScore !== undefined) {
         parts.push(

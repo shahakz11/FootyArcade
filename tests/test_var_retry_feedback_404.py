@@ -77,7 +77,7 @@ class TestVarRetryFeedback404(unittest.TestCase):
             'href="/privacy.html"',
             'href="/terms.html"',
             'src="/games/footy-i18n.min.js',
-            'src="/games/footy-ui.min.js',
+            'src="/games/footy-shell.min.js',
         ]:
             self.assertIn(
                 expected, content, f"Missing root-relative reference {expected} in 404.html"
