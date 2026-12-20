@@ -205,9 +205,6 @@
   --fa-badge-solved-bg: rgba(34, 197, 94, 0.16);
   --fa-badge-solved-border: rgba(52, 211, 153, 0.45);
   --fa-badge-solved-text: #6ee7b7;
-  --fa-badge-revealed-bg: rgba(244, 63, 94, 0.15);
-  --fa-badge-revealed-border: rgba(251, 113, 133, 0.45);
-  --fa-badge-revealed-text: #fda4af;
   --fa-badge-missed-bg: rgba(239, 68, 68, 0.16);
   --fa-badge-missed-border: rgba(248, 113, 113, 0.48);
   --fa-badge-missed-text: #fca5a5;
@@ -224,11 +221,6 @@
   --fa-htp-card-bg: #14161b;
   --fa-switch-bg: #374151;
   --fa-stats-bar-bg: #232b28;
-  --fa-cta-bg:
-    linear-gradient(
-      90deg,
-      #00ff87 0%,
-      #00e676 100%);
   --fa-cta-pill-bg: rgba(0, 0, 0, 0.18);
   --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
   --fa-toast-info-color: #ffd700;
@@ -371,9 +363,6 @@
   --fa-badge-solved-bg: #ecfdf5;
   --fa-badge-solved-border: rgba(13, 122, 58, 0.4);
   --fa-badge-solved-text: #065f46;
-  --fa-badge-revealed-bg: #fff1f2;
-  --fa-badge-revealed-border: rgba(190, 18, 60, 0.35);
-  --fa-badge-revealed-text: #9f1239;
   --fa-badge-missed-bg: #fef2f2;
   --fa-badge-missed-border: rgba(185, 28, 28, 0.38);
   --fa-badge-missed-text: #991b1b;
@@ -390,7 +379,6 @@
   --fa-htp-card-bg: #ffffff;
   --fa-switch-bg: #cbd5e1;
   --fa-stats-bar-bg: #e2e8f0;
-  --fa-cta-bg: rgb(var(--fa-accent-rgb, 13, 122, 58));
   --fa-cta-pill-bg: rgba(255, 255, 255, 0.22);
   --fa-cta-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
   --fa-toast-info-color: #92400e;
