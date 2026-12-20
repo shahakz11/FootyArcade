@@ -1376,26 +1376,26 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         rows.extend(
             [
                 "                <tr>",
-                f'                    <td class="py-3 pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
-                f'                    <td class="py-3 px-4">{_escape_text(obj)}</td>',
-                f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{_escape_text(lives_str)}</td>',
-                f'                    <td class="py-3 pl-4">{_escape_text(fmt)}</td>',
+                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
+                f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4">{_escape_text(obj)}</td>',
+                f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">{_escape_text(lives_str)}</td>',
+                f'                    <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">{_escape_text(fmt)}</td>',
                 "                </tr>",
             ]
         )
 
     raw = "\n".join(
         [
-            '<section class="space-y-4">',
+            '<section class="space-y-4 min-w-0 max-w-full">',
             f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
-            '    <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto">',
-            '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+            '    <div class="glass-card rounded-2xl p-3 sm:p-6 overflow-x-auto max-w-full min-w-0">',
+            '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-[11px] sm:text-sm font-mono text-on-surface-variant">',
             "            <thead>",
-            '                <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">',
-            f'                    <th scope="col" class="py-2.5 pr-4">{_escape_text(col_mode)}</th>',
-            f'                    <th scope="col" class="py-2.5 px-4">{_escape_text(col_obj)}</th>',
-            f'                    <th scope="col" class="py-2.5 px-4 text-center">{_escape_text(col_lives)}</th>',
-            f'                    <th scope="col" class="py-2.5 pl-4">{_escape_text(col_fmt)}</th>',
+            '                <tr class="border-b border-white/10 text-on-background uppercase text-[10px] sm:text-[11px] tracking-wider">',
+            f'                    <th scope="col" class="py-2 pr-2 sm:py-2.5 sm:pr-4">{_escape_text(col_mode)}</th>',
+            f'                    <th scope="col" class="py-2 px-2 sm:py-2.5 sm:px-4">{_escape_text(col_obj)}</th>',
+            f'                    <th scope="col" class="py-2 px-2 sm:py-2.5 sm:px-4 text-center">{_escape_text(col_lives)}</th>',
+            f'                    <th scope="col" class="py-2 pl-2 sm:py-2.5 sm:pl-4">{_escape_text(col_fmt)}</th>',
             "                </tr>",
             "            </thead>",
             '            <tbody class="divide-y divide-white/5">',

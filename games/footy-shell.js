@@ -191,6 +191,40 @@
     el.scrollIntoView(options);
   }
 
+  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+  const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
+  const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
+  const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
+  const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
+  const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+  const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
+  const ICON_COOKIE =
+    'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
+  const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
+  const ICON_EMOJI_EVENTS =
+    'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
+  const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
+  const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
+  const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
+  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
+  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
+  const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
+  const ICON_LINK =
+    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+  const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
+  const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
+  const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
+  const ICON_SHARE =
+    'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
+  const ICON_SPORTS_SOCCER =
+    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
+
+  function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
+    const c = className ? ` class="${className}"` : '';
+    const s = style ? ` style="${style}"` : '';
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  }
+
   /**
    * Renders an accessible, localized outcome status badge pairing an
    * aria-hidden Material Symbols icon with visible text (WCAG 2.2 SC 1.4.1 / G14 / G205).
@@ -1396,7 +1430,7 @@
 
   /**
    * @param {string} gameId — e.g. "top_transfers"
-   * @param {{ dailyOnly?: boolean }} [opts]
+   * @param {{ dailyOnly?: boolean, persistentPack?: boolean }} [opts]
    */
   function FootyStorage(gameId, opts) {
     const isDailyOnly = Boolean(opts?.dailyOnly);
@@ -1411,6 +1445,8 @@
         : gameId);
     const isLeagueScoped =
       isNativeLeagueScoped || Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
+    const isPersistentPack =
+      opts && 'persistentPack' in opts ? Boolean(opts.persistentPack) : isLeagueScoped;
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
     let cachedMainRaw = undefined;
@@ -1429,14 +1465,18 @@
     }
 
     function cloneMainData(d) {
+      return { ...d, history: { ...d.history } };
+    }
+
+    function normalizeMain(p = {}) {
       return {
-        played: d.played,
-        won: d.won,
-        streak: d.streak,
-        bestStreak: d.bestStreak,
-        lastPlayedDate: d.lastPlayedDate,
-        lastPuzzleNum: d.lastPuzzleNum,
-        history: Object.assign({}, d.history),
+        played: p.played || 0,
+        won: p.won || 0,
+        streak: p.streak || 0,
+        bestStreak: p.bestStreak || 0,
+        lastPlayedDate: p.lastPlayedDate || null,
+        lastPuzzleNum: p.lastPuzzleNum ?? null,
+        history: { ...p.history },
       };
     }
 
@@ -1447,16 +1487,7 @@
           return cloneMainData(cachedMainData);
         }
         if (raw) {
-          const parsed = JSON.parse(raw);
-          const normalized = {
-            played: parsed.played || 0,
-            won: parsed.won || 0,
-            streak: parsed.streak || 0,
-            bestStreak: parsed.bestStreak || 0,
-            lastPlayedDate: parsed.lastPlayedDate || null,
-            lastPuzzleNum: parsed.lastPuzzleNum !== undefined ? parsed.lastPuzzleNum : null,
-            history: parsed.history ? Object.assign({}, parsed.history) : {},
-          };
+          const normalized = normalizeMain(JSON.parse(raw));
           cachedMainRaw = raw;
           cachedMainData = normalized;
           return cloneMainData(normalized);
@@ -1466,15 +1497,7 @@
       } catch (_) {
         invalidateMainCache();
       }
-      return {
-        played: 0,
-        won: 0,
-        streak: 0,
-        bestStreak: 0,
-        lastPlayedDate: null,
-        lastPuzzleNum: null,
-        history: {},
-      };
+      return normalizeMain();
     }
 
     function save(data) {
@@ -1546,13 +1569,13 @@
      * Returns null if either input is missing or malformed.
      */
     function utcDayDiff(fromDateStr, toDateStr) {
-      if (typeof fromDateStr !== 'string' || typeof toDateStr !== 'string') return null;
-      const fromMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromDateStr);
-      const toMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toDateStr);
-      if (!fromMatch || !toMatch) return null;
-      const fromMs = Date.UTC(Number(fromMatch[1]), Number(fromMatch[2]) - 1, Number(fromMatch[3]));
-      const toMs = Date.UTC(Number(toMatch[1]), Number(toMatch[2]) - 1, Number(toMatch[3]));
-      return Math.round((toMs - fromMs) / 86400000);
+      const parse = (s) => {
+        const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+      };
+      const fromMs = parse(fromDateStr);
+      const toMs = parse(toDateStr);
+      return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
     }
 
     /** Returns active streak or 0 if lastPlayedDate is older than yesterday in UTC */
@@ -1568,15 +1591,7 @@
     /** Returns true if the user has already completed today's puzzle */
     this.hasPlayedToday = () => {
       const d = load();
-      const today = todayStr();
-      if (d.lastPlayedDate === today) return true;
-      for (const k in d.history || {}) {
-        if (isArchiveKey(k)) continue;
-        if (d.history[k] && d.history[k].date === today) {
-          return true;
-        }
-      }
-      return false;
+      return d.lastPlayedDate === todayStr() || Boolean(resolveTodayResult(d));
     };
 
     function resolveTodayResult(d) {
@@ -1597,6 +1612,26 @@
       return null;
     }
 
+    function writeRawInProgress(payload) {
+      invalidateInProgressCache();
+      try {
+        const serialized = payload ? JSON.stringify(payload) : null;
+        if (serialized) localStorage.setItem(INPROGRESS_KEY, serialized);
+        else localStorage.removeItem(INPROGRESS_KEY);
+        cachedInProgressRaw = serialized;
+        cachedInProgressData = payload || null;
+      } catch (_) {
+        invalidateInProgressCache();
+      }
+    }
+
+    function getActiveInProgress() {
+      const data = isPersistentPack
+        ? Object.values(loadInProgressMap(false)).find((e) => e?.state)
+        : loadInProgressData();
+      return data?.state && (isPersistentPack || data.date === todayStr()) ? data : null;
+    }
+
     function resolveTodayStatus(d) {
       const res = resolveTodayResult(d);
       if (res) {
@@ -1609,11 +1644,10 @@
           outcome,
         };
       }
-      const data = loadInProgressData();
-      if (data && data.date === todayStr() && data.state) {
-        return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
-      }
-      return { status: 'unplayed' };
+      const data = getActiveInProgress();
+      return data
+        ? { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum }
+        : { status: 'unplayed' };
     }
 
     /** Returns today's completed result if present */
@@ -1630,7 +1664,7 @@
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !archiveMode && !isLeagueScoped && res.date !== todayStr()) {
+      if (res && !archiveMode && !isPersistentPack && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -1656,44 +1690,55 @@
 
     const ARCHIVE_INPROGRESS_MAX_AGE_DAYS = 14;
     const ARCHIVE_INPROGRESS_MAX_ENTRIES = 10;
-    let lastArchiveWriteTs = 0;
+    const PACK_INPROGRESS_MAX_ENTRIES = 50;
+    let lastMapWriteTs = 0;
 
-    function getArchiveInProgressKey() {
-      return `footy_v2_${scopedGameId}_inprogress_bit`;
-    }
-
-    function loadArchiveInProgressMap() {
+    function loadInProgressMap(archiveMode) {
       try {
-        const raw = localStorage.getItem(getArchiveInProgressKey());
-        if (!raw) return {};
-        const parsed = JSON.parse(raw);
+        const parsed = archiveMode
+          ? JSON.parse(localStorage.getItem(`${INPROGRESS_KEY}_bit`) || 'null')
+          : loadInProgressData();
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-        return parsed;
+        if (!archiveMode && parsed.puzzleNum != null && parsed.state) {
+          return {
+            [String(parsed.puzzleNum)]: {
+              puzzleNum: Number(parsed.puzzleNum),
+              date: parsed.date || todayStr(),
+              updatedAt: Date.parse(parsed.date) || 0,
+              state: parsed.state,
+            },
+          };
+        }
+        return { ...parsed };
       } catch (_) {
         return {};
       }
     }
 
-    function saveArchiveInProgressMap(map) {
+    function saveInProgressMap(map, archiveMode) {
+      const nonEmpty = map && Object.keys(map).length ? map : null;
+      if (!archiveMode) {
+        writeRawInProgress(nonEmpty);
+        return;
+      }
       try {
-        const key = getArchiveInProgressKey();
-        const keys = map && typeof map === 'object' ? Object.keys(map) : [];
-        if (keys.length === 0) {
-          localStorage.removeItem(key);
-        } else {
-          localStorage.setItem(key, JSON.stringify(map));
-        }
+        const key = `${INPROGRESS_KEY}_bit`;
+        if (nonEmpty) localStorage.setItem(key, JSON.stringify(nonEmpty));
+        else localStorage.removeItem(key);
       } catch (_) {}
     }
 
-    function pruneArchiveInProgressMap(map) {
+    function pruneInProgressMap(map, archiveMode) {
       const today = todayStr();
+      const maxEntries = archiveMode ? ARCHIVE_INPROGRESS_MAX_ENTRIES : PACK_INPROGRESS_MAX_ENTRIES;
       const validEntries = [];
       for (const k of Object.keys(map || {})) {
         const entry = map[k];
         if (!entry || typeof entry !== 'object' || !entry.state) continue;
-        const daysOld = utcDayDiff(entry.date, today);
-        if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
+        if (archiveMode) {
+          const daysOld = utcDayDiff(entry.date, today);
+          if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
+        }
         const sortTs =
           typeof entry.updatedAt === 'number' && !Number.isNaN(entry.updatedAt)
             ? entry.updatedAt
@@ -1702,9 +1747,8 @@
       }
       validEntries.sort((a, b) => b.sortTs - a.sortTs);
       const pruned = {};
-      const limit = Math.min(validEntries.length, ARCHIVE_INPROGRESS_MAX_ENTRIES);
-      for (let i = 0; i < limit; i++) {
-        pruned[validEntries[i].key] = validEntries[i].entry;
+      for (const item of validEntries.slice(0, maxEntries)) {
+        pruned[item.key] = item.entry;
       }
       return pruned;
     }
@@ -1712,114 +1756,84 @@
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return;
-        const map = loadArchiveInProgressMap();
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return;
+        const map = loadInProgressMap(archiveMode);
         const key = String(puzzleNum);
         if (Object.prototype.hasOwnProperty.call(map, key)) {
           delete map[key];
-          saveArchiveInProgressMap(map);
+          saveInProgressMap(map, archiveMode);
         }
         return;
       }
-      invalidateInProgressCache();
-      try {
-        localStorage.removeItem(INPROGRESS_KEY);
-        cachedInProgressRaw = null;
-        cachedInProgressData = null;
-      } catch (_) {
-        invalidateInProgressCache();
-      }
+      writeRawInProgress(null);
     };
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return;
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return;
         try {
-          const map = loadArchiveInProgressMap();
-          const nowTs = Math.max(Date.now(), lastArchiveWriteTs + 1);
-          lastArchiveWriteTs = nowTs;
+          const map = loadInProgressMap(archiveMode);
+          const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
+          lastMapWriteTs = nowTs;
           map[String(puzzleNum)] = {
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
-            state: state,
+            state,
           };
-          saveArchiveInProgressMap(pruneArchiveInProgressMap(map));
+          saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
         } catch (_) {}
         return;
       }
-      invalidateInProgressCache();
-      try {
-        const payload = {
-          puzzleNum: Number(puzzleNum),
-          date: todayStr(),
-          state: state,
-        };
-        const serialized = JSON.stringify(payload);
-        localStorage.setItem(INPROGRESS_KEY, serialized);
-        cachedInProgressRaw = serialized;
-        cachedInProgressData = payload;
-      } catch (_) {
-        invalidateInProgressCache();
-      }
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return null;
-        try {
-          const map = loadArchiveInProgressMap();
-          const key = String(puzzleNum);
-          const entry = map[key];
-          if (!entry || typeof entry !== 'object') return null;
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return null;
+        const map = loadInProgressMap(archiveMode);
+        const key = String(puzzleNum);
+        const entry = map[key];
+        if (!entry || typeof entry !== 'object') return null;
+        if (archiveMode) {
           const daysOld = utcDayDiff(entry.date, todayStr());
           if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) {
             delete map[key];
-            saveArchiveInProgressMap(map);
+            saveInProgressMap(map, true);
             return null;
           }
-          return entry.state || null;
-        } catch (_) {
-          return null;
         }
+        return entry.state || null;
       }
-      try {
-        const data = loadInProgressData();
-        if (!data) return null;
-        if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
-          // Stale or different day / different puzzle -> clean up to prevent spoilers
-          this.clearInProgress();
-          return null;
-        }
-        return data.state || null;
-      } catch (_) {
+      const data = loadInProgressData();
+      if (!data) return null;
+      if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
+        // Stale or different day / different puzzle -> clean up to prevent spoilers
+        this.clearInProgress();
         return null;
       }
+      return data.state || null;
     };
 
     /** Returns true if there is an active mid-game in-progress session for today */
-    this.hasInProgressToday = () => {
-      if (this.hasPlayedToday()) return false;
-      const data = loadInProgressData();
-      return Boolean(data && data.date === todayStr() && data.state);
-    };
+    this.hasInProgressToday = () => !this.hasPlayedToday() && Boolean(getActiveInProgress());
 
     /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
     this.getTodayStatus = () => resolveTodayStatus(load());
 
+    const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
+
     /** Returns today's status and full stats in a single storage read pass */
     this.getLobbyState = () => {
       const d = load();
-      const todayStatus = resolveTodayStatus(d);
-      const stats = Object.assign({}, d, { streak: getActiveStreak(d) });
-      return { todayStatus, stats };
+      return { todayStatus: resolveTodayStatus(d), stats: withActiveStreak(d) };
     };
 
     /** Record a completed game result */
@@ -1838,15 +1852,15 @@
       const today = todayStr();
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (archiveMode || isLeagueScoped || existing.date === today)) {
-        return Object.assign({}, d, { streak: getActiveStreak(d) });
+      if (existing && (archiveMode || isPersistentPack || existing.date === today)) {
+        return withActiveStreak(d);
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
       if (!archiveMode) {
         const dayDiff = utcDayDiff(d.lastPlayedDate, today);
-        const isConsecutiveDay = dayDiff === 1 || (isLeagueScoped && dayDiff === 0);
+        const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
         d.played++;
         if (won) {
           d.won++;
@@ -1864,19 +1878,13 @@
       // Always record in history (even back-in-time, separately keyed)
       const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
       d.history[histKey] =
-        extra && typeof extra === 'object' && !Array.isArray(extra)
-          ? Object.assign({}, extra, base)
-          : base;
+        extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);
-      return Object.assign({}, d, { streak: getActiveStreak(d) });
+      return withActiveStreak(d);
     };
 
     /** Get full stats object */
-    this.getStats = () => {
-      const d = load();
-      d.streak = getActiveStreak(d);
-      return d;
-    };
+    this.getStats = () => withActiveStreak(load());
 
     /** Get streak from stored data */
     this.getStreak = () => getActiveStreak(load());
@@ -2030,7 +2038,7 @@
 
       banner.innerHTML =
         `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
-        `<div class="fa-consent-copy"><span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>` +
+        `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
         `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
         `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
         `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
@@ -3386,7 +3394,7 @@
     trigger.className = 'fa-feedback-trigger';
     trigger.id = 'fa-feedback-btn';
     trigger.innerHTML = `
-          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
+          ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
     const dock = $el('div');
@@ -3430,7 +3438,7 @@
     ];
     modal.innerHTML =
       `<div class="fa-feedback-modal-card">` +
-      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button"><span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span></button>` +
+      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
       `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
       `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
       `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +
@@ -3986,19 +3994,23 @@
 
   function showIOSInstallSheet() {
     if ($id('fa-pwa-ios-modal')) return;
-    const shareIconHtml =
-      '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
+    const shareIconHtml = faIconSvg(
+      ICON_IOS_SHARE,
+      16,
+      '',
+      'display:inline-block;vertical-align:middle;color:#39ff14;'
+    );
     const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
     overlay.innerHTML =
       `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
-      `<div style="display:flex; align-items:center; gap:10px;"><span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>` +
+      `<div style="display:flex; align-items:center; gap:10px;">${faIconSvg(ICON_INSTALL_MOBILE, 24, '', 'color:#39ff14;flex-shrink:0;')}` +
       `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
-      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
       `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, '', 'display:inline-block;vertical-align:middle;color:#39ff14;')}</span></div>` +
       `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
@@ -4035,8 +4047,8 @@
       `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
       `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
       `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}"><span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${uiT('pwa_install_btn', 'Install')}</button>` +
-      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}"><span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span></button></div></div>`;
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown');
 
@@ -4507,14 +4519,6 @@
     return { theme, contrast };
   }
 
-  function _settingsSvg(size, strokeWidth, innerPaths) {
-    return (
-      `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
-      `stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" ` +
-      `stroke-linejoin="round" aria-hidden="true" focusable="false">${innerPaths}</svg>`
-    );
-  }
-
   function getDisplayPrefs() {
     try {
       if (typeof localStorage !== 'undefined' && localStorage) {
@@ -4635,7 +4639,7 @@
       `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
       `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
       `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
-      _settingsSvg(20, 2.25, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') +
+      faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
@@ -4717,11 +4721,9 @@
       _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
     );
     btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
-    btn.innerHTML = _settingsSvg(
-      20,
-      2,
-      '<circle cx="12" cy="12" r="3"/>' +
-        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+    btn.innerHTML = faIconSvg(
+      'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      20
     );
 
     btn.addEventListener('click', () => {
@@ -4754,6 +4756,27 @@
     if (langSwitcher && langSwitcher.parentNode) {
       const btn = _createSettingsButton();
       langSwitcher.parentNode.insertBefore(btn, langSwitcher.nextSibling || null);
+      return;
+    }
+
+    const backLobbyLink = $id('nav-back-lobby');
+    if (backLobbyLink && backLobbyLink.parentNode) {
+      const btn = _createSettingsButton();
+      backLobbyLink.parentNode.insertBefore(btn, backLobbyLink);
+      return;
+    }
+
+    const lastContainer =
+      typeof header.querySelector === 'function'
+        ? header.querySelector(':scope > div:last-child, :scope > nav:last-child')
+        : null;
+    if (lastContainer && typeof lastContainer.appendChild === 'function') {
+      lastContainer.appendChild(_createSettingsButton());
+      return;
+    }
+
+    if (typeof header.appendChild === 'function') {
+      header.appendChild(_createSettingsButton());
     }
   }
 
