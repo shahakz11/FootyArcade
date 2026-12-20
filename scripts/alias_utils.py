@@ -32,10 +32,171 @@ def has_invisible_format_chars(text):
     return any(unicodedata.category(ch) == "Cf" for ch in str(text))
 
 
-_PUNCT_SEARCH_RE = re.compile(r"[-._']")
+_PUNCT_SEARCH_RE = re.compile(r"[-._'/()’´]")
 _PUNCT_NON_WORD_RE = re.compile(r"[^\w\s]")
 _PUNCT_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
 _MULTI_SPACE_RE = re.compile(r"\s+")
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
+_LATIN_ASCII_RE = re.compile(r"[A-Za-z]")
+_CLUB_PLACEHOLDER_NORMS = frozenset({"unknown", "n a", "none", "tbd"})
+
+_CYRILLIC_HOMOGLYPH_MAP = {
+    "А": "A",
+    "а": "a",
+    "В": "B",
+    "Е": "E",
+    "е": "e",
+    "Ё": "E",
+    "ё": "e",
+    "І": "I",
+    "і": "i",
+    "Ј": "J",
+    "ј": "j",
+    "К": "K",
+    "к": "k",
+    "М": "M",
+    "Н": "H",
+    "О": "O",
+    "о": "o",
+    "Р": "P",
+    "р": "p",
+    "С": "C",
+    "с": "c",
+    "Ѕ": "S",
+    "ѕ": "s",
+    "Т": "T",
+    "У": "Y",
+    "у": "y",
+    "Х": "X",
+    "х": "x",
+}
+_CYRILLIC_HOMOGLYPH_TRANS = str.maketrans(_CYRILLIC_HOMOGLYPH_MAP)
+
+_CYRILLIC_TRANSLIT_MAP = {
+    "А": "A",
+    "а": "a",
+    "Б": "B",
+    "б": "b",
+    "В": "V",
+    "в": "v",
+    "Г": "G",
+    "г": "g",
+    "Ґ": "G",
+    "ґ": "g",
+    "Д": "D",
+    "д": "d",
+    "Е": "E",
+    "е": "e",
+    "Ё": "E",
+    "ё": "e",
+    "Є": "Ye",
+    "є": "ye",
+    "Ж": "Zh",
+    "ж": "zh",
+    "З": "Z",
+    "з": "z",
+    "И": "I",
+    "и": "i",
+    "І": "I",
+    "і": "i",
+    "Ї": "Yi",
+    "ї": "yi",
+    "Й": "Y",
+    "й": "y",
+    "К": "K",
+    "к": "k",
+    "Л": "L",
+    "л": "l",
+    "М": "M",
+    "м": "m",
+    "Н": "N",
+    "н": "n",
+    "О": "O",
+    "о": "o",
+    "П": "P",
+    "п": "p",
+    "Р": "R",
+    "р": "r",
+    "С": "S",
+    "с": "s",
+    "Т": "T",
+    "т": "t",
+    "У": "U",
+    "у": "u",
+    "Ў": "U",
+    "ў": "u",
+    "Ф": "F",
+    "ф": "f",
+    "Х": "Kh",
+    "х": "kh",
+    "Ц": "Ts",
+    "ц": "ts",
+    "Ч": "Ch",
+    "ч": "ch",
+    "Ш": "Sh",
+    "ш": "sh",
+    "Щ": "Shch",
+    "щ": "shch",
+    "Ъ": "",
+    "ъ": "",
+    "Ы": "Y",
+    "ы": "y",
+    "Ь": "",
+    "ь": "",
+    "Э": "E",
+    "э": "e",
+    "Ю": "Yu",
+    "ю": "yu",
+    "Я": "Ya",
+    "я": "ya",
+}
+_CYRILLIC_TRANSLIT_TRANS = str.maketrans(_CYRILLIC_TRANSLIT_MAP)
+
+
+def has_mixed_cyrillic_latin(text):
+    """Return True if *text* mixes Cyrillic and Latin characters (likely homoglyph corruption)."""
+    if not text:
+        return False
+    s = str(text)
+    return bool(_CYRILLIC_RE.search(s) and _LATIN_ASCII_RE.search(s))
+
+
+def clean_cyrillic_homoglyphs(text):
+    """Replaces Cyrillic homoglyph characters with Latin lookalikes when mixed with Latin text."""
+    if not text:
+        return ""
+    s = str(text)
+    if not has_mixed_cyrillic_latin(s):
+        return s
+    return s.translate(_CYRILLIC_HOMOGLYPH_TRANS)
+
+
+def transliterate_cyrillic_to_latin(text):
+    """Deterministically transliterates Cyrillic characters (and mixed homoglyphs) to Latin."""
+    if not text:
+        return ""
+    s = str(text)
+    if not _CYRILLIC_RE.search(s):
+        return s
+    if has_mixed_cyrillic_latin(s):
+        s = s.translate(_CYRILLIC_HOMOGLYPH_TRANS)
+    # Soft sign before 'е'/'Е' renders as 'ye'/'Ye' (e.g. 'Заволжье' -> 'Zavolzhye')
+    s = s.replace("ье", "ye").replace("ЬЕ", "YE").replace("Ье", "Ye")
+    return s.translate(_CYRILLIC_TRANSLIT_TRANS)
+
+
+def is_placeholder_or_punctuation_club_name(name):
+    """Return True if *name* is empty, punctuation-only, or an unknown placeholder."""
+    if not name or not isinstance(name, str):
+        return True
+    s = name.strip()
+    if not s:
+        return True
+    norm = normalize_search_text(transliterate_cyrillic_to_latin(s))
+    if not norm or not re.search(r"[a-z0-9]", norm):
+        return True
+    return norm in _CLUB_PLACEHOLDER_NORMS
+
 
 LATIN_MAPS = {
     "canonical": {
@@ -205,7 +366,7 @@ def normalize_search_text(text):
 
 def make_entity_slug(text):
     """Creates a deterministic URL/ID-safe ASCII slug from an entity name."""
-    norm = normalize_search_text(text)
+    norm = normalize_search_text(transliterate_cyrillic_to_latin(text))
     slug = re.sub(r"[^a-z0-9]+", "-", norm).strip("-")
     return slug or "unknown"
 
@@ -441,6 +602,12 @@ _LEGAL_CLUB_ALIASES = {
     "rayo vallecano de madrid": "rayo vallecano",
     "real deportivo mallorca": "mallorca",
     "stuttgart 1893": "vfb stuttgart",
+    'футбольный клуб "локомотив" москва': "lokomotiv moscow",
+    "футбольный клуб локомотив москва": "lokomotiv moscow",
+    'футбольныи клуб "локомотив" москва': "lokomotiv moscow",
+    "футбольныи клуб локомотив москва": "lokomotiv moscow",
+    'futbolnyy klub "lokomotiv" moskva': "lokomotiv moscow",
+    "futbolnyy klub lokomotiv moskva": "lokomotiv moscow",
 }
 
 
@@ -462,7 +629,7 @@ def canonicalize_club_key(name):
     if norm in _LEGAL_CLUB_ALIASES:
         return _LEGAL_CLUB_ALIASES[norm]
     # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
-    if re.search(r"-[A-Z]{2}$", raw):
+    if re.search(r"(?:-[A-Z]{2}|\([A-Z]{2}\))$", raw):
         return norm
     stripped = norm
     # Strip trailing legal/corporate entity suffixes (S.A.D., S.p.A., S.A. de C.V., Fußball-Spielbetriebs)

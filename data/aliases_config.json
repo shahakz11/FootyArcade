@@ -485,6 +485,13 @@
           "Viking FK"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Häcken",
+        "aliases": [
+          "BK Häcken"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

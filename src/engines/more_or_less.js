@@ -121,8 +121,9 @@ FootyUI.bootGamePermalink(
           roundResults = rec.rounds;
           currentRoundIdx = roundResults.length;
         }
-        if (typeof rec.livesLeft === 'number') {
-          livesCtrl.set(rec.livesLeft, { silent: true });
+        const restoredLives = rec.lives ?? rec.livesLeft;
+        if (typeof restoredLives === 'number') {
+          livesCtrl.set(restoredLives, { silent: true });
         }
       },
     });
@@ -504,6 +505,7 @@ FootyUI.bootGamePermalink(
       const payload = {
         score,
         maxScore: totalRounds,
+        lives: livesLeft,
         livesLeft,
         won,
         isPartial,
@@ -512,6 +514,7 @@ FootyUI.bootGamePermalink(
       };
 
       storage.recordResult(puzzleNum, won, score, totalRounds, isBackInTime, outcome, {
+        lives: livesLeft,
         livesLeft,
         rounds: roundResults,
       });
