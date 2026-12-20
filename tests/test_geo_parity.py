@@ -952,7 +952,7 @@ class TestGeoParity(unittest.TestCase):
             )
 
     def test_supports_var_copy_accuracy_and_support_routes(self):
-        """Verify supportsVar metadata matches VAR vs issue-reporting copy across EN/ES game pages and clean rewrites."""
+        """Verify supportsVar metadata matches VAR vs issue-reporting copy across templates, EN/ES game pages, and clean rewrites."""
         var_ids = {
             "top_scorers",
             "top_transfers",
@@ -967,7 +967,13 @@ class TestGeoParity(unittest.TestCase):
             "played_with",
             "linem_up",
             "teammates",
+            "more_or_less",
         }
+        self.assertEqual(
+            var_ids | non_var_ids,
+            {g["id"] for g in self.live_games},
+            "All live games in games.json must be explicitly classified in var_ids or non_var_ids",
+        )
 
         for g in self.live_games:
             gid = g["id"]
@@ -976,12 +982,16 @@ class TestGeoParity(unittest.TestCase):
                 g["supportsVar"], bool, f"games.json '{gid}' supportsVar must be boolean"
             )
             expected_var = gid in var_ids
-            if gid in var_ids or gid in non_var_ids:
-                self.assertEqual(
-                    g["supportsVar"], expected_var, f"Unexpected supportsVar value for {gid}"
-                )
+            self.assertEqual(
+                g["supportsVar"], expected_var, f"Unexpected supportsVar value for {gid}"
+            )
 
-            for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
+            targets = [
+                ("en", f"templates/{gid}_template.html"),
+                ("en", f"games/{gid}.html"),
+                ("es", f"es/games/{gid}.html"),
+            ]
+            for lang, rel in targets:
                 with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                     html = f.read()
                 art_m = re.search(
@@ -994,9 +1004,19 @@ class TestGeoParity(unittest.TestCase):
                         self.assertIn(
                             "VAR Verification", art_text, f"{rel} should describe VAR Verification"
                         )
+                        self.assertNotIn(
+                            "Fixed-answer puzzles do not use automated VAR appeals",
+                            art_text,
+                            f"{rel} must not claim fixed-answer / no VAR",
+                        )
                     else:
                         self.assertIn(
                             "Verificación VAR", art_text, f"{rel} should describe Verificación VAR"
+                        )
+                        self.assertNotIn(
+                            "Los retos de respuesta fija no usan VAR automático",
+                            art_text,
+                            f"{rel} must not claim fixed-answer / no VAR",
                         )
                 else:
                     if lang == "en":
@@ -1027,6 +1047,80 @@ class TestGeoParity(unittest.TestCase):
                 self.assertIn(
                     "../report-bug.html", html, f"{rel} missing ../report-bug.html footer link"
                 )
+
+    def test_anyone_but_excluded_star_faq_and_no_leaked_tokens_in_game_html(self):
+        """Verify Anyone But excluded-star FAQ parity, VAR list helper accuracy, and zero leaked internal tokens in game templates/pages."""
+        from scripts.build_geo_surfaces import get_var_mode_lists
+
+        var_en, fixed_en = get_var_mode_lists(self.live_games, lang="en")
+        var_es, fixed_es = get_var_mode_lists(self.live_games, lang="es")
+        self.assertEqual(len(var_en), 8)
+        self.assertEqual(len(fixed_en), 4)
+        self.assertEqual(len(var_es), 8)
+        self.assertEqual(len(fixed_es), 4)
+        self.assertIn("Transfer Destination", var_en)
+        self.assertIn("Club Connect", var_en)
+        self.assertIn("Played With", fixed_en)
+        self.assertIn("More or Less", fixed_en)
+
+        # Anyone But excluded-star FAQ parity across template, EN/ES compiled pages, and llms-full.txt
+        for rel, required_phrase, forbidden_phrase in (
+            (
+                "templates/anyone_but_template.html",
+                "without costing a life",
+                "or the excluded star costs a life",
+            ),
+            (
+                "games/anyone_but.html",
+                "without costing a life",
+                "or the excluded star costs a life",
+            ),
+            (
+                "es/games/anyone_but.html",
+                "sin restar vidas",
+                "o la estrella excluida resta una vida",
+            ),
+            (
+                "llms-full.txt",
+                "without costing a life",
+                "or the excluded star costs a life",
+            ),
+            (
+                "llms-full.txt",
+                "sin restar vidas",
+                "o la estrella excluida resta una vida",
+            ),
+        ):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIn(required_phrase, content, f"{rel} missing '{required_phrase}'")
+            self.assertNotIn(
+                forbidden_phrase,
+                content,
+                f"{rel} still contains contradictory '{forbidden_phrase}'",
+            )
+
+        # Ban leaked engineering tokens and raw backticks in visible HTML of templates and EN/ES game pages
+        banned_tokens = ("supportsVar", "day_offset=", "_d1.html", "`")
+        for g in self.live_games:
+            gid = g["id"]
+            for rel in (
+                f"templates/{gid}_template.html",
+                f"games/{gid}.html",
+                f"es/games/{gid}.html",
+            ):
+                with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                    raw = f.read()
+                vis = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", " ", raw, flags=re.IGNORECASE)
+                vis = re.sub(r"<style\b[^>]*>[\s\S]*?</style>", " ", vis, flags=re.IGNORECASE)
+                vis = re.sub(r"<!--[\s\S]*?-->", " ", vis)
+                vis = _strip_tags(vis)
+                for tok in banned_tokens:
+                    self.assertNotIn(
+                        tok,
+                        vis,
+                        f"Visible HTML in {rel} leaked internal token {tok!r}",
+                    )
 
         # Verify firebase.json clean support route 301 redirects (not HTTP 200 rewrites)
         with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
