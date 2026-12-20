@@ -454,4 +454,149 @@ assert.deepStrictEqual(
 );
 console.log('  ✓ Authoritative core fields preserved while retaining non-core extra fields');
 
+// 11. persistentPack mode: UTC midnight persistence, duplicate-play guard, multi-puzzle in-progress isolation, legacy upgrade, and bounded eviction
+console.log(
+  '\n[Test 11] persistentPack mode preserves completions and per-puzzle in-progress state across UTC midnight'
+);
+const packStorage = new FootyUI.FootyStorage('top_scorers_pack_test', { persistentPack: true });
+const packKey = 'footy_v2_top_scorers_pack_test';
+const packInProgKey = 'footy_v2_top_scorers_pack_test_inprogress';
+
+// Seed Day 1 completion (yesterday) and a legacy completion missing .date under numeric keys
+localStorage.setItem(
+  packKey,
+  JSON.stringify({
+    played: 2,
+    won: 2,
+    streak: 2,
+    bestStreak: 2,
+    lastPlayedDate: yesterdayStr,
+    lastPuzzleNum: 2,
+    history: {
+      1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterdayStr },
+      2: { won: true, outcome: 'win', score: 9, maxScore: 10 },
+    },
+  })
+);
+
+const day2Read1 = packStorage.getPuzzleResult(1, false);
+assert.ok(day2Read1 && day2Read1.score === 10 && day2Read1.date === yesterdayStr);
+assert.strictEqual(packStorage.hasPlayedPuzzle(1, false), true);
+const day2Read2 = packStorage.getPuzzleResult(2, false);
+assert.ok(day2Read2 && day2Read2.score === 9);
+assert.strictEqual(packStorage.hasPlayedPuzzle(2, false), true);
+
+// Replaying completed puzzle #1 on Day 2 must NOT increment played or won
+const replayStats = packStorage.recordResult(1, true, 10, 10, false, 'win');
+assert.strictEqual(replayStats.played, 2, 'Replay after UTC midnight must not increment played');
+assert.strictEqual(replayStats.won, 2, 'Replay after UTC midnight must not increment won');
+assert.strictEqual(
+  packStorage.getPuzzleResult(1, false).date,
+  yesterdayStr,
+  'Replay must not overwrite original completion date'
+);
+
+// Completing a new puzzle (#3) on Day 2 increments played & won once
+const newCompletion = packStorage.recordResult(3, true, 8, 10, false, 'win');
+assert.strictEqual(newCompletion.played, 3, 'First completion of puzzle #3 must increment played');
+assert.strictEqual(newCompletion.won, 3, 'First completion of puzzle #3 must increment won');
+assert.strictEqual(
+  newCompletion.streak,
+  3,
+  'Consecutive UTC day win in pack must increment streak'
+);
+
+// Legacy single-slot in-progress payload from yesterday survives UTC midnight and upgrades cleanly
+localStorage.setItem(
+  packInProgKey,
+  JSON.stringify({
+    puzzleNum: 4,
+    date: yesterdayStr,
+    state: { guesses: ['Henry'], lives: 4 },
+  })
+);
+assert.deepStrictEqual(
+  packStorage.getInProgress(4, false),
+  { guesses: ['Henry'], lives: 4 },
+  'Legacy single-slot in-progress payload must survive UTC midnight in persistentPack mode'
+);
+
+// Opening puzzle #5 and saving mid-game progress preserves puzzle #4 independently
+assert.strictEqual(
+  packStorage.getInProgress(5, false),
+  null,
+  'Unstarted puzzle #5 must return null without clearing puzzle #4'
+);
+assert.deepStrictEqual(
+  packStorage.getInProgress(4, false),
+  { guesses: ['Henry'], lives: 4 },
+  'Checking puzzle #5 must NOT clear puzzle #4 in-progress state'
+);
+packStorage.saveInProgress(5, { guesses: ['Shearer'], lives: 3, hintsUsed: 1 }, false);
+assert.deepStrictEqual(packStorage.getInProgress(4, false), { guesses: ['Henry'], lives: 4 });
+assert.deepStrictEqual(packStorage.getInProgress(5, false), {
+  guesses: ['Shearer'],
+  lives: 3,
+  hintsUsed: 1,
+});
+assert.strictEqual(packStorage.hasInProgressToday(), false, 'Already played today (puzzle #3)');
+
+// Completing puzzle #4 clears ONLY puzzle #4 while keeping puzzle #5 intact
+packStorage.recordResult(4, true, 10, 10, false, 'win');
+assert.strictEqual(packStorage.getInProgress(4, false), null);
+assert.deepStrictEqual(
+  packStorage.getInProgress(5, false),
+  { guesses: ['Shearer'], lives: 3, hintsUsed: 1 },
+  'Completing puzzle #4 must keep puzzle #5 mid-game progress intact'
+);
+
+// Calling clearInProgress() without puzzleNum must not wipe sibling pack entries
+packStorage.clearInProgress();
+assert.deepStrictEqual(packStorage.getInProgress(5, false), {
+  guesses: ['Shearer'],
+  lives: 3,
+  hintsUsed: 1,
+});
+
+// Bounded eviction: saving 55 puzzles keeps the 50 most recent entries
+const boundedStorage = new FootyUI.FootyStorage('bounded_pack_test', { persistentPack: true });
+for (let i = 1; i <= 55; i++) {
+  boundedStorage.saveInProgress(i, { step: i }, false);
+}
+const rawBounded = JSON.parse(localStorage.getItem('footy_v2_bounded_pack_test_inprogress'));
+assert.strictEqual(
+  Object.keys(rawBounded).length,
+  50,
+  'persistentPack in-progress map must cap stored entries at 50'
+);
+assert.strictEqual(boundedStorage.getInProgress(1, false), null, 'Oldest entry #1 must be evicted');
+assert.strictEqual(boundedStorage.getInProgress(5, false), null, 'Oldest entry #5 must be evicted');
+assert.deepStrictEqual(
+  boundedStorage.getInProgress(6, false),
+  { step: 6 },
+  'Entry #6 must be retained'
+);
+assert.deepStrictEqual(
+  boundedStorage.getInProgress(55, false),
+  { step: 55 },
+  'Most recent entry #55 must be retained'
+);
+
+// Daily storage (default persistentPack: false) remains date-strict and single-slot
+const dailyIsolationStorage = new FootyUI.FootyStorage('daily_isolation_test');
+dailyIsolationStorage.saveInProgress(1, { guesses: ['Rooney'] }, false);
+assert.strictEqual(
+  dailyIsolationStorage.getInProgress(2, false),
+  null,
+  'Daily mode must clear mismatched puzzle slot'
+);
+assert.strictEqual(
+  dailyIsolationStorage.getInProgress(1, false),
+  null,
+  'Daily mode single-slot must be cleared after puzzle mismatch'
+);
+console.log(
+  '  ✓ persistentPack UTC midnight persistence, duplicate guard, multi-puzzle isolation, and 50-entry cap verified'
+);
+
 console.log('\n✅ ALL FOOTYSTORAGE TESTS PASSED SUCCESSFULLY!');

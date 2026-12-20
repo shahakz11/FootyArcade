@@ -699,6 +699,20 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       lang: 'es',
       data: { excluded_player: 'Lionel Messi', total_tables: 3, tables: [] },
     },
+    {
+      gameId: 'more_or_less',
+      slug: 'premier-league',
+      pathname: '/games/more_or_less.html',
+      lang: 'en',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
+    },
+    {
+      gameId: 'more_or_less',
+      slug: 'world-cup',
+      pathname: '/es/games/more_or_less.html',
+      lang: 'es',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
+    },
   ]) {
     const mockPack = {
       league: modeSpec.slug,
@@ -1247,13 +1261,13 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
     assert.strictEqual(gameEndEvt.league_id, 'world-cup');
 
-    // FootyDailyProgress filters to World Cup's 8 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
+    // FootyDailyProgress filters to World Cup's 9 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
     const snap = sandbox.FootyUI.FootyDailyProgress.getSnapshot({
       excludeGameId: 'top_transfers',
       context: 'game',
       lang: 'es',
     });
-    assert.strictEqual(snap.total, 8, 'World Cup snapshot must include only its 8 supported games');
+    assert.strictEqual(snap.total, 9, 'World Cup snapshot must include only its 9 supported games');
     assert.strictEqual(
       snap.completed,
       1,
@@ -1756,6 +1770,195 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       failRes.tracked.filter((e) => e.eventName === 'challenge_link_opened').length,
       0
     );
+  }
+
+  // 15. League Mode evergreen pack persistence: UTC midnight rollover, duplicate-play guard, multi-puzzle in-progress isolation, and daily isolation
+  {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_scorers',
+      count: 3,
+      puzzles: [
+        { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 2024/25', scorers: [] } },
+        { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 2023/24', scorers: [] } },
+        { id: 'pl-3', puzzle_num: 3, data: { name: 'PL 2022/23', scorers: [] } },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store } = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=1',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+
+    // Seed yesterday's completed puzzle #1 in league storage AND yesterday's completed puzzle #1 in daily storage
+    store['footy_v2_top_scorers_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: yesterdayStr,
+      lastPuzzleNum: 1,
+      history: {
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterdayStr },
+      },
+    });
+    store.footy_v2_top_scorers = JSON.stringify({
+      played: 4,
+      won: 4,
+      streak: 4,
+      bestStreak: 4,
+      lastPlayedDate: yesterdayStr,
+      lastPuzzleNum: 1,
+      history: {
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterdayStr },
+      },
+    });
+    // Seed yesterday's mid-game progress for league puzzle #2
+    store['footy_v2_top_scorers_league_premier-league_inprogress'] = JSON.stringify({
+      2: {
+        puzzleNum: 2,
+        date: yesterdayStr,
+        updatedAt: Date.now() - 86400000,
+        state: { guesses: ['Haaland'], lives: 4, hintsUsed: 1 },
+      },
+    });
+
+    let bootedCtx = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: { name: 'Daily' }, embeddedPuzzleNum: 50 },
+      (ctx) => {
+        bootedCtx = ctx;
+      }
+    );
+
+    // League Mode must keep isBackInTime === false for analytics and feedback badges
+    assert.strictEqual(bootedCtx.isBackInTime, false);
+    assert.strictEqual(sandbox.IS_BACK_IN_TIME, false);
+
+    const leagueStorage = new sandbox.FootyUI.FootyStorage('top_scorers');
+    const dailyStorage = new sandbox.FootyUI.FootyStorage('top_scorers', { dailyOnly: true });
+
+    // Puzzle #1 completed yesterday stays completed in League Mode, while daily storage expires yesterday's result
+    const persistedRes = leagueStorage.getPuzzleResult(1, false);
+    assert.ok(
+      persistedRes,
+      'League Mode puzzle completed on Day 1 must persist after UTC midnight'
+    );
+    assert.strictEqual(persistedRes.score, 10);
+    assert.strictEqual(persistedRes.date, yesterdayStr);
+    assert.strictEqual(
+      dailyStorage.getPuzzleResult(1, false),
+      null,
+      'Daily storage must still expire yesterday results after UTC midnight'
+    );
+
+    // Replaying puzzle #1 on Day 2 must not double-count played or won
+    const afterReplay = leagueStorage.recordResult(1, true, 10, 10, false, 'win');
+    assert.strictEqual(
+      afterReplay.played,
+      1,
+      'Replaying completed league puzzle must not double-count played'
+    );
+    assert.strictEqual(
+      afterReplay.won,
+      1,
+      'Replaying completed league puzzle must not double-count won'
+    );
+
+    // Mid-game state for puzzle #2 survives UTC midnight AND switching to puzzle #3 preserves both independently
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    assert.deepStrictEqual(
+      clone(leagueStorage.getInProgress(2, false)),
+      { guesses: ['Haaland'], lives: 4, hintsUsed: 1 },
+      'League mid-game state must survive UTC midnight rollover'
+    );
+    assert.strictEqual(
+      leagueStorage.getInProgress(3, false),
+      null,
+      'Opening unstarted puzzle #3 must return null without clearing puzzle #2'
+    );
+    leagueStorage.saveInProgress(3, { guesses: ['Salah'], lives: 5 }, false);
+    assert.deepStrictEqual(
+      clone(leagueStorage.getInProgress(2, false)),
+      { guesses: ['Haaland'], lives: 4, hintsUsed: 1 },
+      'Returning to puzzle #2 must restore exact mid-game progress'
+    );
+    assert.deepStrictEqual(
+      clone(leagueStorage.getInProgress(3, false)),
+      { guesses: ['Salah'], lives: 5 },
+      'Puzzle #3 must retain its own separate mid-game state'
+    );
+
+    // Completing puzzle #2 clears only puzzle #2 in-progress and records numeric key '2'
+    const afterP2 = leagueStorage.recordResult(2, true, 9, 10, false, 'win');
+    assert.strictEqual(afterP2.played, 2);
+    assert.strictEqual(afterP2.won, 2);
+    assert.strictEqual(leagueStorage.getInProgress(2, false), null);
+    assert.deepStrictEqual(clone(leagueStorage.getInProgress(3, false)), {
+      guesses: ['Salah'],
+      lives: 5,
+    });
+    const leagueRaw = JSON.parse(store['footy_v2_top_scorers_league_premier-league']);
+    assert.strictEqual(leagueRaw.history['1'].date, yesterdayStr);
+    assert.strictEqual(leagueRaw.history['2'].date, todayStr);
+    assert.strictEqual(JSON.parse(store.footy_v2_top_scorers).played, 4);
+  }
+
+  // 16. ScopedFootyStorage fallback wrapper passes persistentPack: true when setScopeResolver is absent
+  {
+    const receivedCalls = [];
+    const fallbackSandbox = {
+      console,
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      document: {
+        readyState: 'complete',
+        documentElement: { lang: 'en' },
+        querySelectorAll: () => [],
+      },
+      location: {
+        pathname: '/games/top_scorers.html',
+        search: '?league=premier-league',
+      },
+      FootyUI: {
+        FootyStorage: function MockStorage(id, opts) {
+          receivedCalls.push({ id, opts });
+          this.id = id;
+          this.opts = opts;
+        },
+        bootGamePermalink: () => {},
+      },
+    };
+    fallbackSandbox.window = fallbackSandbox;
+    fallbackSandbox.self = fallbackSandbox;
+    fallbackSandbox.globalThis = fallbackSandbox;
+    vm.createContext(fallbackSandbox);
+    vm.runInContext(LEAGUE_MODE_CODE, fallbackSandbox);
+
+    fallbackSandbox.FootyLeagueMode.active = {
+      slug: 'premier-league',
+      gameId: 'top_scorers',
+      storageGameId: 'top_scorers_league_premier-league',
+    };
+
+    const leagueInst = new fallbackSandbox.FootyUI.FootyStorage('top_scorers');
+    const dailyInst = new fallbackSandbox.FootyUI.FootyStorage('top_scorers', { dailyOnly: true });
+    assert.strictEqual(leagueInst.id, 'top_scorers_league_premier-league');
+    assert.strictEqual(leagueInst.opts.persistentPack, true);
+    assert.strictEqual(dailyInst.id, 'top_scorers');
+    assert.strictEqual(dailyInst.opts.dailyOnly, true);
+    assert.strictEqual(dailyInst.opts.persistentPack, undefined);
+    assert.strictEqual(receivedCalls.length, 2);
   }
 
   console.log('✓ All league mode runtime tests passed');

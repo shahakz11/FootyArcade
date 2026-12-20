@@ -14,6 +14,17 @@ import {
 // ────────────────────────────────────────────────────────
 // 10. GDPR Cookie Consent & Google Consent Mode v2
 // ────────────────────────────────────────────────────────
+function updateGtagConsent(status) {
+  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+    window.gtag('consent', 'update', {
+      ad_storage: status,
+      ad_user_data: status,
+      ad_personalization: status,
+      analytics_storage: status,
+    });
+  }
+}
+
 export const FootyConsent = {
   STORAGE_KEY: 'playmaker_cookie_consent',
   LEGACY_KEY: 'footy_consent',
@@ -25,13 +36,10 @@ export const FootyConsent = {
         return stored;
       }
       const legacy = localStorage.getItem(this.LEGACY_KEY);
-      if (legacy === 'accepted') {
-        localStorage.setItem(this.STORAGE_KEY, 'granted');
-        return 'granted';
-      }
-      if (legacy === 'declined') {
-        localStorage.setItem(this.STORAGE_KEY, 'denied');
-        return 'denied';
+      if (legacy === 'accepted' || legacy === 'declined') {
+        const mapped = legacy === 'accepted' ? 'granted' : 'denied';
+        localStorage.setItem(this.STORAGE_KEY, mapped);
+        return mapped;
       }
     } catch (e) {}
     return null;
@@ -57,21 +65,14 @@ export const FootyConsent = {
       clearPreConsentEvents();
     }
 
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {
-        ad_storage: normalized,
-        ad_user_data: normalized,
-        ad_personalization: normalized,
-        analytics_storage: normalized,
-      });
-    }
+    updateGtagConsent(normalized);
 
     if (normalized === 'granted' && typeof trackEvent === 'function') {
       if (!runtimeState.hasTrackedPageView) {
         trackEvent('page_view');
       }
-      trackEvent('cookie_consent_decision', { consent_status: normalized });
       flushPreConsentEvents();
+      trackEvent('cookie_consent_decision', { consent_status: normalized });
     }
 
     this.hideBanner();
@@ -137,9 +138,9 @@ export const FootyConsent = {
     banner.setAttribute('role', 'region');
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-    const isEs = isSpanishLocale();
-    const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
-    const termsPath = isEs ? '/es/terms.html' : '/terms.html';
+    const prefix = isSpanishLocale() ? '/es' : '';
+    const privacyPath = `${prefix}/privacy.html`;
+    const termsPath = `${prefix}/terms.html`;
     const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
     const msg = uiT('cookie_consent_msg', '');
     const privacyText = uiT('cookie_privacy_link', 'Privacy');
@@ -156,53 +157,33 @@ export const FootyConsent = {
       `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
       `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
 
-    if (document.body && typeof document.body.appendChild === 'function') {
-      document.body.appendChild(banner);
-    }
+    document.body?.appendChild?.(banner);
 
     this._syncBannerMetrics(banner);
-    if (typeof banner.addEventListener === 'function') {
-      banner.addEventListener(
-        'animationend',
-        () => {
-          const liveBanner = $id('fa-cookie-consent-banner');
-          if (!this._hideTimer && liveBanner === banner) this._syncBannerMetrics(liveBanner);
-        },
-        { once: true }
-      );
-    }
-    if (typeof window !== 'undefined') {
-      if (typeof window.requestAnimationFrame === 'function') {
-        window.requestAnimationFrame(() => {
-          const liveBanner = $id('fa-cookie-consent-banner');
-          if (liveBanner) this._syncBannerMetrics(liveBanner);
-        });
-      }
-      if (typeof window.addEventListener === 'function') {
-        if (this._resizeHandler && typeof window.removeEventListener === 'function') {
-          window.removeEventListener('resize', this._resizeHandler);
+    const syncLive = () => {
+      const liveBanner = $id('fa-cookie-consent-banner');
+      if (liveBanner) this._syncBannerMetrics(liveBanner);
+    };
+    banner.addEventListener?.(
+      'animationend',
+      () => {
+        if (!this._hideTimer && $id('fa-cookie-consent-banner') === banner) {
+          this._syncBannerMetrics(banner);
         }
-        this._resizeHandler = () => {
-          const liveBanner = $id('fa-cookie-consent-banner');
-          if (liveBanner) this._syncBannerMetrics(liveBanner);
-        };
-        window.addEventListener('resize', this._resizeHandler);
+      },
+      { once: true }
+    );
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame?.(syncLive);
+      if (this._resizeHandler) {
+        window.removeEventListener?.('resize', this._resizeHandler);
       }
+      this._resizeHandler = syncLive;
+      window.addEventListener?.('resize', syncLive);
     }
 
-    const acceptBtn = $id('fa-consent-accept');
-    if (acceptBtn) {
-      acceptBtn.addEventListener('click', () => {
-        this.setConsent('granted');
-      });
-    }
-
-    const declineBtn = $id('fa-consent-decline');
-    if (declineBtn) {
-      declineBtn.addEventListener('click', () => {
-        this.setConsent('denied');
-      });
-    }
+    $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
+    $id('fa-consent-decline')?.addEventListener('click', () => this.setConsent('denied'));
 
     this._focusAndScrollBanner(banner, opts);
   },
@@ -302,37 +283,22 @@ export function initAnalyticsAndConsent() {
   if (!consent) {
     FootyConsent.showBanner();
   } else {
-    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      window.gtag('consent', 'update', {
-        ad_storage: consent,
-        ad_user_data: consent,
-        ad_personalization: consent,
-        analytics_storage: consent,
-      });
-    }
+    updateGtagConsent(consent);
   }
   FootyConsent.bindSettingsTriggers();
 
   // Error tracking catcher (anonymous exception logging)
   if (typeof window !== 'undefined') {
-    window.addEventListener('error', function (event) {
+    const logErr = (description, fatal) => {
       if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-        window.gtag('event', 'exception', {
-          description: event.message + ' at ' + event.filename + ':' + event.lineno,
-          fatal: true,
-        });
+        window.gtag('event', 'exception', { description, fatal });
       }
-    });
-
-    window.addEventListener('unhandledrejection', function (event) {
-      if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-        window.gtag('event', 'exception', {
-          description:
-            'Unhandled Promise: ' +
-            (event.reason ? event.reason.message || event.reason : 'unknown'),
-          fatal: false,
-        });
-      }
-    });
+    };
+    window.addEventListener('error', (e) =>
+      logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
+    );
+    window.addEventListener('unhandledrejection', (e) =>
+      logErr(`Unhandled Promise: ${e.reason ? e.reason.message || e.reason : 'unknown'}`, false)
+    );
   }
 }

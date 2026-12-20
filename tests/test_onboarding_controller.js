@@ -545,11 +545,11 @@ function createDomHarness({
     const webhookNames = h.fetchCalls.map((c) => c.payload && c.payload.eventName);
     assert.deepStrictEqual(
       webhookNames,
-      ['page_view', 'cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
+      ['page_view', 'how_to_play_auto_open', 'how_to_play_close', 'cookie_consent_decision'],
       `Grant after pre-consent (${expectedMethod}) must replay events in chronological order`
     );
 
-    const closeWebhook = h.fetchCalls[3].payload;
+    const closeWebhook = h.fetchCalls[2].payload;
     assert.strictEqual(closeWebhook.method, expectedMethod);
     assert.strictEqual(closeWebhook.is_auto_open, true);
     assert.strictEqual(typeof closeWebhook.duration_ms, 'number');
@@ -559,10 +559,10 @@ function createDomHarness({
     const gtagEvents = h.gtagCalls.filter((c) => c[0] === 'event');
     assert.deepStrictEqual(
       gtagEvents.map((c) => c[1]),
-      ['cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
+      ['how_to_play_auto_open', 'how_to_play_close', 'cookie_consent_decision'],
       `GA4 gtag after grant (${expectedMethod}) must receive replayed events without duplicate page_view`
     );
-    const closeGtagParams = gtagEvents[2][2];
+    const closeGtagParams = gtagEvents[1][2];
     assert.strictEqual(closeGtagParams.method, expectedMethod);
     assert.strictEqual(closeGtagParams.is_auto_open, true);
     assert.strictEqual(typeof closeGtagParams.duration_ms, 'number');
