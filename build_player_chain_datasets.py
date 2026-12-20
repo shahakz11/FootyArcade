@@ -2220,6 +2220,9 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(out_rows)
+    from scripts.player_id_backfill import backfill_player_chain_csv_player_ids
+
+    backfill_player_chain_csv_player_ids(out_file)
     print(
         f"Canonicalized {updated_steps} step rows in {out_file} (preserved Days 1..{preserve_max_day})."
     )
@@ -2255,6 +2258,9 @@ def main():
 
     if args.refresh_metadata:
         refresh_existing_player_chain_metadata("daily_player_chain_games.csv")
+        from scripts.player_id_backfill import backfill_player_chain_csv_player_ids
+
+        backfill_player_chain_csv_player_ids("daily_player_chain_games.csv")
         return
 
     p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = (
@@ -2291,8 +2297,13 @@ def main():
         )
         with open(out_file, "w", encoding="utf-8", newline="") as f:
             f.write(raw_prefix)
-            writer = csv.DictWriter(f, fieldnames=existing_cols or fieldnames)
+            writer = csv.DictWriter(
+                f, fieldnames=existing_cols or fieldnames, extrasaction="ignore"
+            )
             writer.writerows(new_rows)
+        from scripts.player_id_backfill import backfill_player_chain_csv_player_ids
+
+        backfill_player_chain_csv_player_ids(out_file)
         print(
             f"Saved append-expanded dataset ({args.target_days} days, preserved 1..{existing_max_day}) to {out_file}."
         )
@@ -2310,6 +2321,9 @@ def main():
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(puzzle_rows)
+    from scripts.player_id_backfill import backfill_player_chain_csv_player_ids
+
+    backfill_player_chain_csv_player_ids(out_file)
 
     print(f"Saved dataset to {out_file}.")
 
