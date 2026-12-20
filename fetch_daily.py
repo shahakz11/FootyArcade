@@ -2824,18 +2824,30 @@ def load_transfer_destination(puzzle_num):
             raw_to_cid = normalize_entity_id(tr.get("to_club_id"))
             if is_numeric_entity_id(raw_to_cid):
                 to_cid = raw_to_cid
-        game_data["transfers"].append(
-            {
-                "transfer_date": tr.get("transfer_date_str", tr.get("transfer_date", "")),
-                "from_club_name": from_name,
-                "from_club_id": from_cid,
-                "to_club_name": to_name,
-                "to_club_id": to_cid,
-                "transfer_fee": float(tr.get("transfer_fee", 0.0) or 0.0),
-                "market_value_in_eur": float(tr.get("market_value_in_eur", 0.0) or 0.0),
-                "transfer_type": tr.get("transfer_type", ""),
-            }
-        )
+        raw_accepted = tr.get("accepted_clubs")
+        accepted_clubs = []
+        if isinstance(raw_accepted, list):
+            accepted_clubs = [str(c).strip() for c in raw_accepted if str(c).strip()]
+        elif isinstance(raw_accepted, str) and raw_accepted.strip():
+            try:
+                parsed_acc = json.loads(raw_accepted)
+                if isinstance(parsed_acc, list):
+                    accepted_clubs = [str(c).strip() for c in parsed_acc if str(c).strip()]
+            except Exception:
+                pass
+        entry = {
+            "transfer_date": tr.get("transfer_date_str", tr.get("transfer_date", "")),
+            "from_club_name": from_name,
+            "from_club_id": from_cid,
+            "to_club_name": to_name,
+            "to_club_id": to_cid,
+            "transfer_fee": float(tr.get("transfer_fee", 0.0) or 0.0),
+            "market_value_in_eur": float(tr.get("market_value_in_eur", 0.0) or 0.0),
+            "transfer_type": tr.get("transfer_type", ""),
+        }
+        if accepted_clubs:
+            entry["accepted_clubs"] = accepted_clubs
+        game_data["transfers"].append(entry)
 
     # Reverse transfers so the game runs from most recent club/transfer back to the first
     game_data["transfers"].reverse()
@@ -2912,7 +2924,25 @@ def load_club_connect(puzzle_num):
         for r in all_rows[:5]
     ]
 
+    accepted_clubs = []
+    seen_acc = set()
+    for r in day_rows:
+        raw_acc = r.get("accepted_clubs")
+        if isinstance(raw_acc, str) and raw_acc.strip():
+            try:
+                parsed_acc = json.loads(raw_acc)
+                if isinstance(parsed_acc, list):
+                    for c in parsed_acc:
+                        c_str = str(c).strip()
+                        if c_str and c_str.lower() not in seen_acc:
+                            seen_acc.add(c_str.lower())
+                            accepted_clubs.append(c_str)
+            except Exception:
+                pass
+
     game_data = {"club": canon_club, "club_id": club_id, "players": players}
+    if accepted_clubs:
+        game_data["accepted_clubs"] = accepted_clubs
     extra = {
         "ANSWER_CLUBS": _get_club_connect_answer_clubs_json(index),
     }

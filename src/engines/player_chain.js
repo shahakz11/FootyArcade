@@ -1068,6 +1068,7 @@ FootyUI.bootGamePermalink(
           puzzleId: puzzleId,
           step_number: currStep.step_number,
           player_id: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
+          clubs: Array.isArray(currStep.active_clubs) ? currStep.active_clubs.slice() : [],
           theme: `Target Player: ${activeGameData.target_player}`,
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
           onVarAccepted: (res) => handleVarApproved(matchedEntry, res),
