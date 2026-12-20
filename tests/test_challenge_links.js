@@ -125,6 +125,12 @@ function createMockElement(id = '', tagName = 'div') {
         el.parentNode = null;
       }
     },
+    removeChild(child) {
+      const idx = children.indexOf(child);
+      if (idx >= 0) children.splice(idx, 1);
+      if (child) child.parentNode = null;
+      return child;
+    },
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
     setAttribute: (k, v) => {
       attrs.set(k, String(v));
@@ -1179,7 +1185,7 @@ function createEnv({
   );
 }
 
-// 9. League Mode async window.PUZZLE_NUMBER re-keying, H2H rendering, and non-duplicated analytics
+// 9. League Mode deferred challenge hydration, league-scoped sessionStorage, H2H rendering, and isolation
 (async () => {
   const seed = createEnv();
   const cParam = seed.FootyUI.encodeChallengePayload({
@@ -1190,41 +1196,225 @@ function createEnv({
     name: 'Sofia',
   });
 
-  const envLeague = createEnv({
-    url: `https://playmaker.best/games/top_scorers.html?league=premier-league&p=2#c=${cParam}`,
-    lang: 'en',
-    consent: 'granted',
-  });
-  // Simulate daily puzzleNum=42 having been present at boot before League Mode loads
-  envLeague.sandbox.PUZZLE_NUMBER = 42;
-  envLeague.FootyUI.initChallenge();
-  const opensAfterBoot = envLeague.fetchCalls
-    .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
-    .filter((b) => b && b.eventName === 'challenge_link_opened');
-  const initialOpenCount = opensAfterBoot.length;
-  assert.ok(initialOpenCount >= 1, 'challenge_link_opened should fire on initial load');
+  function createLeagueBrowserEnv({
+    url,
+    lang = 'en',
+    consent = 'granted',
+    sessionStore = {},
+    dailyPuzzleNum = 42,
+  }) {
+    const parsedUrl = new URL(url);
+    const fetchCalls = [];
+    const docListeners = {};
+    const localStorageStore = { footy_lang: lang };
+    if (consent) localStorageStore.playmaker_cookie_consent = consent;
+    const sessionStorageStore = Object.assign({}, sessionStore);
 
-  // Load permalink + league mode runtime wrappers
-  vm.runInContext(FOOTY_PERMALINK_CODE, envLeague.sandbox, {
-    filename: 'games/footy-permalink.js',
-  });
-  vm.runInContext(FOOTY_LEAGUE_MODE_CODE, envLeague.sandbox, {
-    filename: 'games/footy-league-mode.js',
-  });
+    const body = createMockElement('body', 'body');
+    const main = createMockElement('main-root', 'main');
+    const introSection = createMockElement('intro-sec', 'section');
+    main.appendChild(introSection);
+    const livesSection = createMockElement('lives-sec', 'section');
+    const livesBar = createMockElement('fa-lives-bar', 'div');
+    livesSection.appendChild(livesBar);
+    main.appendChild(livesSection);
+    body.appendChild(main);
 
-  const mockPack = {
+    const modal = createMockElement('result-modal', 'div');
+    modal.classList.add('hidden');
+    const modalCard = createMockElement('modal-card', 'div');
+    modalCard.classList.add('fa-modal-card');
+    const modalTitle = createMockElement('modal-title', 'h3');
+    const modalMsg = createMockElement('modal-message', 'p');
+    const modalIcon = createMockElement('modal-icon', 'span');
+    const modalScore = createMockElement('modal-score', 'span');
+    const modalStreak = createMockElement('modal-streak', 'span');
+    const shareRow = createMockElement('share-row', 'div');
+    const shareBtn = createMockElement('modal-share-btn', 'button');
+    const closeBtn2 = createMockElement('modal-close-btn2', 'button');
+    shareRow.appendChild(shareBtn);
+    shareRow.appendChild(closeBtn2);
+    modalCard.appendChild(modalIcon);
+    modalCard.appendChild(modalTitle);
+    modalCard.appendChild(modalMsg);
+    modalCard.appendChild(modalScore);
+    modalCard.appendChild(modalStreak);
+    modalCard.appendChild(shareRow);
+    modal.appendChild(modalCard);
+    body.appendChild(modal);
+
+    const findById = (root, targetId) => {
+      if (root.id === targetId) return root;
+      for (const c of root.children) {
+        const hit = findById(c, targetId);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const mockDoc = {
+      nodeType: 9,
+      readyState: 'loading',
+      referrer: '',
+      documentElement: { lang, style: { setProperty() {} } },
+      head: createMockElement('head', 'head'),
+      body,
+      createElement: (tag) => createMockElement('', tag),
+      getElementById: (id) => findById(body, id),
+      querySelector: (sel) => {
+        if (sel === 'main') return main;
+        if (sel && sel.startsWith('#')) return findById(body, sel.slice(1));
+        return body.querySelector(sel);
+      },
+      querySelectorAll: () => [],
+      addEventListener(ev, fn) {
+        if (!docListeners[ev]) docListeners[ev] = [];
+        docListeners[ev].push(fn);
+      },
+      removeEventListener() {},
+      execCommand: () => true,
+    };
+
+    const sandbox = {
+      console,
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      Date,
+      Math,
+      JSON,
+      Promise,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      document: mockDoc,
+      PUZZLE_NUMBER: dailyPuzzleNum,
+      PUZZLE_ID: dailyPuzzleNum,
+      location: {
+        href: url,
+        origin: parsedUrl.origin,
+        hostname: parsedUrl.hostname,
+        pathname: parsedUrl.pathname,
+        search: parsedUrl.search,
+        hash: parsedUrl.hash,
+      },
+      localStorage: {
+        getItem: (k) => (k in localStorageStore ? localStorageStore[k] : null),
+        setItem: (k, v) => {
+          localStorageStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete localStorageStore[k];
+        },
+      },
+      sessionStorage: {
+        getItem: (k) => (k in sessionStorageStore ? sessionStorageStore[k] : null),
+        setItem: (k, v) => {
+          sessionStorageStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete sessionStorageStore[k];
+        },
+      },
+      navigator: {
+        language: lang === 'es' ? 'es-ES' : 'en-US',
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+      },
+      fetch: (u, init) => {
+        fetchCalls.push({ url: u, init });
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+      crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'games/footy-i18n.js' });
+    vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'games/footy-ui.js' });
+    vm.runInContext(FOOTY_PERMALINK_CODE, sandbox, { filename: 'games/footy-permalink.js' });
+    vm.runInContext(FOOTY_LEAGUE_MODE_CODE, sandbox, { filename: 'games/footy-league-mode.js' });
+
+    const fireDomReady = () => {
+      mockDoc.readyState = 'complete';
+      (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+    };
+
+    return {
+      sandbox,
+      FootyUI: sandbox.window.FootyUI,
+      doc: mockDoc,
+      fetchCalls,
+      sessionStorageStore,
+      fireDomReady,
+    };
+  }
+
+  function makeLeagueFetchFn(pack) {
+    const manifest = {
+      league: pack.league,
+      name_en: pack.name_en,
+      name_es: pack.name_es || pack.name_en,
+      hub_en: pack.hub_en || `/leagues/${pack.league}/`,
+      hub_es: pack.hub_es || `/es/ligas/${pack.league}/`,
+      game_id: pack.game_id,
+      count: pack.puzzles.length,
+      chunk_size: 10,
+      chunks: ['h0'],
+      version: 'v1',
+    };
+    if (pack.game_id === 'linem_up') {
+      manifest.match_ids = pack.puzzles.map((p) => String(p.match_id || p.data?.game_id || ''));
+    }
+    return async (url) => {
+      const clean = String(url).split('?')[0];
+      if (clean.endsWith('/index.json')) return { ok: true, json: async () => manifest };
+      if (clean.endsWith('/c0.json'))
+        return { ok: true, json: async () => ({ puzzles: pack.puzzles }) };
+      return { ok: false, status: 404 };
+    };
+  }
+
+  const plPack = {
     league: 'premier-league',
     name_en: 'Premier League',
-    name_es: 'Premier League',
-    hub_en: '/leagues/premier-league/',
-    hub_es: '/es/ligas/premier-league/',
     game_id: 'top_scorers',
-    count: 2,
     puzzles: [
       { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 24/25', scorers: [] } },
       { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 23/24', scorers: [] } },
     ],
   };
+
+  // 9a. Async hydration order: DOMContentLoaded defers challenge hydration until League Mode resolves
+  const envLeague = createLeagueBrowserEnv({
+    url: `https://playmaker.best/games/top_scorers.html?league=premier-league&p=2#c=${cParam}`,
+    dailyPuzzleNum: 42,
+  });
+
+  // Fire DOMContentLoaded before League Mode pack resolves
+  envLeague.fireDomReady();
+  assert.strictEqual(
+    envLeague.doc.getElementById('fa-challenge-banner'),
+    null,
+    'DOMContentLoaded must defer challenge banner until League Mode pack resolves'
+  );
+  assert.strictEqual(
+    envLeague.sessionStorageStore.fa_challenge_top_scorers_42,
+    undefined,
+    'Pending League Mode must never write challenge under daily puzzleNum=42'
+  );
+  assert.strictEqual(
+    envLeague.fetchCalls
+      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .filter((b) => b && b.eventName === 'challenge_link_opened').length,
+    0,
+    'Pending League Mode must defer challenge_link_opened until league puzzleNum resolves'
+  );
 
   let startedCtx = null;
   await envLeague.FootyUI.bootGamePermalink(
@@ -1234,7 +1424,7 @@ function createEnv({
       pathname: '/games/top_scorers.html',
       embeddedData: { name: 'Daily', scorers: [] },
       embeddedPuzzleNum: 42,
-      fetchFn: async () => ({ ok: true, json: async () => mockPack }),
+      fetchFn: makeLeagueFetchFn(plPack),
     },
     (ctx) => {
       startedCtx = ctx;
@@ -1243,29 +1433,60 @@ function createEnv({
 
   assert.strictEqual(startedCtx.puzzleNum, 2, 'League Mode must resolve puzzleNum=2');
   assert.strictEqual(envLeague.sandbox.PUZZLE_NUMBER, 2);
+  assert.strictEqual(
+    envLeague.FootyUI.getActiveGameMetadata().leagueSlug,
+    'premier-league',
+    'getActiveGameMetadata() must expose active leagueSlug'
+  );
   assert.ok(
+    envLeague.doc.getElementById('fa-challenge-banner'),
+    'League Mode must render #fa-challenge-banner once pack resolves'
+  );
+  assert.ok(
+    envLeague.sessionStorageStore['fa_challenge_top_scorers_league_premier-league_2'],
+    'Challenge sessionStorage must be scoped under league slug key'
+  );
+  assert.strictEqual(
     envLeague.sessionStorageStore.fa_challenge_top_scorers_2,
-    'Challenge sessionStorage must be re-keyed to league puzzleNum=2'
+    undefined,
+    'Unscoped daily key must not be written for League Mode challenge'
   );
   assert.strictEqual(
     envLeague.sessionStorageStore.fa_challenge_top_scorers_42,
     undefined,
-    'Stale daily puzzleNum=42 challenge key must be removed'
+    'Daily puzzleNum=42 key must remain untouched'
+  );
+  const storedRecord = JSON.parse(
+    envLeague.sessionStorageStore['fa_challenge_top_scorers_league_premier-league_2']
+  );
+  assert.strictEqual(storedRecord.leagueSlug, 'premier-league');
+  assert.strictEqual(storedRecord.puzzleNum, 2);
+  assert.strictEqual(
+    envLeague.FootyUI.getActiveChallenge('top_scorers', 2, 'premier-league')?.score,
+    6,
+    'getActiveChallenge must match resolved leagueSlug and puzzleNum'
   );
   assert.strictEqual(
-    envLeague.FootyUI.getActiveChallenge('top_scorers', 2)?.score,
-    6,
-    'getActiveChallenge must match resolved league puzzleNum=2'
+    envLeague.FootyUI.getActiveChallenge('top_scorers', 2, ''),
+    null,
+    'getActiveChallenge with empty leagueSlug must not return Premier League challenge'
+  );
+  assert.strictEqual(
+    envLeague.FootyUI.getActiveChallenge('top_scorers', 2, 'la-liga'),
+    null,
+    'getActiveChallenge with different leagueSlug must not return Premier League challenge'
   );
 
-  const opensAfterLeagueSync = envLeague.fetchCalls
+  const opensAfterLeague = envLeague.fetchCalls
     .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
     .filter((b) => b && b.eventName === 'challenge_link_opened');
+  assert.strictEqual(opensAfterLeague.length, 1, 'challenge_link_opened must fire once after load');
   assert.strictEqual(
-    opensAfterLeagueSync.length,
-    initialOpenCount,
-    'League Mode sync must not emit a duplicate challenge_link_opened event'
+    opensAfterLeague[0].puzzleNum,
+    2,
+    'challenge_link_opened must record resolved league puzzleNum=2'
   );
+  assert.strictEqual(opensAfterLeague[0].league_id, 'premier-league');
 
   const modalLeague = new envLeague.FootyUI.FootyModal({ modalId: 'result-modal' });
   modalLeague.show({
@@ -1288,10 +1509,239 @@ function createEnv({
     .filter((b) => b && b.eventName === 'challenge_completed');
   assert.strictEqual(leagueCompleted.length, 1, 'League Mode must emit challenge_completed once');
   assert.strictEqual(leagueCompleted[0].puzzleNum, 2);
+  assert.strictEqual(leagueCompleted[0].league_id, 'premier-league');
   assert.strictEqual(leagueCompleted[0].challenge_result, 'win');
 
+  // 9b. Cross-league isolation (La Liga p=2 in same tab shows no banner and no #fa-modal-h2h)
+  const laLigaPack = {
+    league: 'la-liga',
+    name_en: 'La Liga',
+    game_id: 'top_scorers',
+    puzzles: [
+      { id: 'll-1', puzzle_num: 1, data: { name: 'LL 24/25', scorers: [] } },
+      { id: 'll-2', puzzle_num: 2, data: { name: 'LL 23/24', scorers: [] } },
+    ],
+  };
+  const envLaLiga = createLeagueBrowserEnv({
+    url: 'https://playmaker.best/games/top_scorers.html?league=la-liga&p=2',
+    sessionStore: envLeague.sessionStorageStore,
+    dailyPuzzleNum: 42,
+  });
+  envLaLiga.fireDomReady();
+  await envLaLiga.FootyUI.bootGamePermalink(
+    {
+      gameId: 'top_scorers',
+      search: '?league=la-liga&p=2',
+      pathname: '/games/top_scorers.html',
+      embeddedData: { name: 'Daily', scorers: [] },
+      embeddedPuzzleNum: 42,
+      fetchFn: makeLeagueFetchFn(laLigaPack),
+    },
+    () => {}
+  );
+  assert.strictEqual(
+    envLaLiga.doc.getElementById('fa-challenge-banner'),
+    null,
+    'La Liga puzzle #2 must not show Premier League challenge banner'
+  );
+  const modalLaLiga = new envLaLiga.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalLaLiga.show({
+    gameId: 'top_scorers',
+    puzzleNum: 2,
+    won: true,
+    outcome: 'win',
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    streak: 1,
+  });
+  assert.strictEqual(
+    envLaLiga.doc.getElementById('fa-modal-h2h'),
+    null,
+    'La Liga puzzle #2 must not render #fa-modal-h2h from Premier League challenge'
+  );
+
+  // 9c. Daily isolation (daily top_scorers.html in same tab shows no banner and no #fa-modal-h2h)
+  const envDaily = createLeagueBrowserEnv({
+    url: 'https://playmaker.best/games/top_scorers.html',
+    sessionStore: envLeague.sessionStorageStore,
+    dailyPuzzleNum: 2, // Even if daily puzzleNum collides with league puzzleNum=2
+  });
+  envDaily.fireDomReady();
+  assert.strictEqual(
+    envDaily.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Daily puzzle must never display a Premier League challenge banner'
+  );
+  const modalDaily = new envDaily.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalDaily.show({
+    gameId: 'top_scorers',
+    puzzleNum: 2,
+    won: true,
+    outcome: 'win',
+    score: 9,
+    maxScore: 10,
+    lives: 4,
+    streak: 1,
+  });
+  assert.strictEqual(
+    envDaily.doc.getElementById('fa-modal-h2h'),
+    null,
+    'Daily puzzle must never render #fa-modal-h2h from a League Mode challenge'
+  );
+
+  // 9d. Returning to original Premier League puzzle restores challenge & dismissal stays league-scoped
+  const envReturnPl = createLeagueBrowserEnv({
+    url: 'https://playmaker.best/games/top_scorers.html?league=premier-league&p=2',
+    sessionStore: envLeague.sessionStorageStore,
+    dailyPuzzleNum: 42,
+  });
+  envReturnPl.fireDomReady();
+  await envReturnPl.FootyUI.bootGamePermalink(
+    {
+      gameId: 'top_scorers',
+      search: '?league=premier-league&p=2',
+      pathname: '/games/top_scorers.html',
+      embeddedData: { name: 'Daily', scorers: [] },
+      embeddedPuzzleNum: 42,
+      fetchFn: makeLeagueFetchFn(plPack),
+    },
+    () => {}
+  );
+  assert.ok(
+    envReturnPl.doc.getElementById('fa-challenge-banner'),
+    'Returning to Premier League #2 must restore its challenge banner'
+  );
+  envReturnPl.FootyUI.dismissChallengeBanner();
+  assert.strictEqual(
+    JSON.parse(envReturnPl.sessionStorageStore['fa_challenge_top_scorers_league_premier-league_2'])
+      .dismissed,
+    true,
+    'Dismissal must persist dismissed: true under league-scoped key'
+  );
+  assert.strictEqual(
+    envReturnPl.sessionStorageStore.fa_challenge_top_scorers_2,
+    undefined,
+    'League dismissal must not write to daily key'
+  );
+
+  // 9e. linem_up ?league=premier-league&match=<matchId>#c=<valid> resolves match puzzleNum before storing
+  const linemUpPack = {
+    league: 'premier-league',
+    name_en: 'Premier League',
+    game_id: 'linem_up',
+    puzzles: [
+      { id: '111', match_id: '111', puzzle_num: 1, data: { game_id: 111, clash_name: 'Match 1' } },
+      {
+        id: '3838015',
+        match_id: '3838015',
+        puzzle_num: 2,
+        data: { game_id: 3838015, clash_name: 'Arsenal vs Man City' },
+      },
+    ],
+  };
+  const linemUpParam = seed.FootyUI.encodeChallengePayload({
+    score: 9,
+    maxScore: 11,
+    lives: 2,
+    outcome: 'partial',
+    name: 'Carlos',
+  });
+  const envLinemUp = createLeagueBrowserEnv({
+    url: `https://playmaker.best/games/linem_up.html?league=premier-league&match=3838015#c=${linemUpParam}`,
+    dailyPuzzleNum: 88,
+  });
+  envLinemUp.fireDomReady();
+  assert.strictEqual(
+    envLinemUp.sessionStorageStore.fa_challenge_linem_up_88,
+    undefined,
+    'linem_up ?match= must defer hydration until match puzzleNum resolves'
+  );
+  await envLinemUp.FootyUI.bootGamePermalink(
+    {
+      gameId: 'linem_up',
+      search: '?league=premier-league&match=3838015',
+      pathname: '/games/linem_up.html',
+      embeddedData: { game_id: 999 },
+      embeddedPuzzleNum: 88,
+      fetchFn: makeLeagueFetchFn(linemUpPack),
+    },
+    () => {}
+  );
+  assert.ok(
+    envLinemUp.sessionStorageStore['fa_challenge_linem_up_league_premier-league_2'],
+    'linem_up ?match= challenge must be stored under resolved match puzzleNum=2 and league slug'
+  );
+  const modalLinemUp = new envLinemUp.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalLinemUp.show({
+    gameId: 'linem_up',
+    puzzleNum: 2,
+    won: true,
+    outcome: 'win',
+    score: 11,
+    maxScore: 11,
+    lives: 3,
+    streak: 1,
+  });
+  assert.strictEqual(
+    envLinemUp.doc.getElementById('fa-modal-h2h')?.getAttribute('data-verdict'),
+    'win',
+    'linem_up ?match= completion must render #fa-modal-h2h'
+  );
+
+  // 9f. Fetch-failure fallback must never leak league challenge onto daily puzzle
+  const envFail = createLeagueBrowserEnv({
+    url: `https://playmaker.best/games/top_scorers.html?league=premier-league&p=1#c=${cParam}`,
+    dailyPuzzleNum: 42,
+  });
+  envFail.fireDomReady();
+  let dailyFallbackStarted = false;
+  await envFail.FootyUI.bootGamePermalink(
+    {
+      gameId: 'top_scorers',
+      search: '?league=premier-league&p=1',
+      pathname: '/games/top_scorers.html',
+      embeddedData: { name: 'Daily Fallback', scorers: [] },
+      embeddedPuzzleNum: 42,
+      fetchFn: async () => ({ ok: false, status: 503 }),
+    },
+    () => {
+      dailyFallbackStarted = true;
+    }
+  );
+  assert.strictEqual(
+    envFail.doc.getElementById('fa-challenge-banner'),
+    null,
+    'Failed league pack fetch must not render challenge banner'
+  );
+  const dailyBtn = envFail.doc.getElementById('fa-lm-error-daily');
+  assert.ok(dailyBtn, 'Error banner must provide Play Daily Puzzle Instead button');
+  dailyBtn.dispatchEvent('click');
+  assert.strictEqual(dailyFallbackStarted, true, 'Explicit daily fallback must start daily puzzle');
+  assert.strictEqual(
+    envFail.FootyUI.getActiveChallenge('top_scorers', 42),
+    null,
+    'Daily fallback after league fetch failure must not have active league challenge'
+  );
+  const modalFail = new envFail.FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalFail.show({
+    gameId: 'top_scorers',
+    puzzleNum: 42,
+    won: true,
+    outcome: 'win',
+    score: 8,
+    maxScore: 10,
+    lives: 3,
+    streak: 1,
+  });
+  assert.strictEqual(
+    envFail.doc.getElementById('fa-modal-h2h'),
+    null,
+    'Daily fallback modal must not render #fa-modal-h2h from failed league challenge'
+  );
+
   console.log(
-    '✓ 9. League Mode challenge links re-key to async PUZZLE_NUMBER, render #fa-modal-h2h, and emit challenge_completed without duplicate opens'
+    '✓ 9. League Mode deferred hydration, league-scoped storage, cross-league/daily isolation, ?match= resolution, and fetch-failure fallback verified'
   );
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
 })().catch((err) => {

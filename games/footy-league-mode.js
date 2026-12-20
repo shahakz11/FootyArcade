@@ -867,6 +867,9 @@
               : null;
         if (!fetchFn) {
           activeState = null;
+          if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+            window.FootyLeagueMode.active = null;
+          }
           const fallbackRes = origBoot(opts, startFn);
           if (typeof window !== 'undefined' && typeof window.FootyUI?.trackEvent === 'function') {
             window.FootyUI.trackEvent('page_view', { league_id: '' });
@@ -992,15 +995,15 @@
               window.IS_BACK_IN_TIME = false;
               window.DAY_OFFSET = 0;
               window.FootyLeagueMode.active = activeState;
+              if (typeof window.FootyUI?.initChallenge === 'function') {
+                window.FootyUI.initChallenge();
+              }
               if (typeof window.FootyUI?.trackEvent === 'function') {
                 window.FootyUI.trackEvent('page_view', {
                   puzzleNum,
                   puzzleId: activeState.puzzleId,
                   league_id: activeState.slug,
                 });
-              }
-              if (window.FootyUI && typeof window.FootyUI.syncChallengePuzzleNum === 'function') {
-                window.FootyUI.syncChallengePuzzleNum(puzzleNum, gameId);
               }
             }
 
