@@ -910,6 +910,8 @@ async function runShareAttributionTests() {
     'Duration Ms',
     'Setting',
     'Value',
+    'UTM Content',
+    'UTM Term',
   ]);
 
   // Internal playmaker.best / www.playmaker.best referrers must return '' for URL Source

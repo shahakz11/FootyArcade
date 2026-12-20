@@ -1512,7 +1512,17 @@ CLUB_SUFFIX_RE = re.compile(
 )
 
 
-def canonical_club_name(c, alias_map=None):
+def build_normalized_club_alias_map(alias_map):
+    """Builds a lookup map from normalize_search_text(k) -> v, preserving first-key-wins precedence."""
+    normalized = {}
+    if not alias_map:
+        return normalized
+    for k, v in alias_map.items():
+        normalized.setdefault(normalize_search_text(k), v)
+    return normalized
+
+
+def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
     """Returns canonical display name for a club, stripping diacritics / aliases / youth prefixes & suffixes."""
     if not c or not isinstance(c, str):
         return ""
@@ -1521,11 +1531,11 @@ def canonical_club_name(c, alias_map=None):
         return ""
     if alias_map and c_clean in alias_map:
         return alias_map[c_clean]
+    if normalized_alias_map is None and alias_map:
+        normalized_alias_map = build_normalized_club_alias_map(alias_map)
     norm = normalize_search_text(c_clean)
-    if alias_map:
-        for k, v in alias_map.items():
-            if normalize_search_text(k) == norm:
-                return v
+    if normalized_alias_map and norm in normalized_alias_map:
+        return normalized_alias_map[norm]
     if norm in KNOWN_CANONICAL_CLUBS:
         return KNOWN_CANONICAL_CLUBS[norm]
 
@@ -1538,10 +1548,8 @@ def canonical_club_name(c, alias_map=None):
         if alias_map and stripped in alias_map:
             return alias_map[stripped]
         stripped_norm = normalize_search_text(stripped)
-        if alias_map:
-            for k, v in alias_map.items():
-                if normalize_search_text(k) == stripped_norm:
-                    return v
+        if normalized_alias_map and stripped_norm in normalized_alias_map:
+            return normalized_alias_map[stripped_norm]
         if stripped_norm in KNOWN_CANONICAL_CLUBS:
             return KNOWN_CANONICAL_CLUBS[stripped_norm]
         if stripped.startswith("Al ") and not stripped.startswith("Al-"):
@@ -1551,7 +1559,7 @@ def canonical_club_name(c, alias_map=None):
     return c_clean
 
 
-def clean_career_transfers(records, alias_map=None):
+def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):
     """
     Cleans, deduplicates, and normalizes a player's career transfers for Transfer Destination quiz:
       - Canonicalizes club names using alias map, prefix/suffix stripping & accent normalization
@@ -1559,10 +1567,20 @@ def clean_career_transfers(records, alias_map=None):
       - Sorts chronologically by transfer date
       - Deduplicates identical (from_club, to_club) records and exact same-date duplicate entries (merging fees & transfer_type)
     """
+    if records and normalized_alias_map is None and alias_map:
+        normalized_alias_map = build_normalized_club_alias_map(alias_map)
     parsed = []
     for r in records:
-        from_c = canonical_club_name(r.get("from_club_name", ""), alias_map)
-        to_c = canonical_club_name(r.get("to_club_name", ""), alias_map)
+        from_c = canonical_club_name(
+            r.get("from_club_name", ""),
+            alias_map,
+            normalized_alias_map=normalized_alias_map,
+        )
+        to_c = canonical_club_name(
+            r.get("to_club_name", ""),
+            alias_map,
+            normalized_alias_map=normalized_alias_map,
+        )
         if (
             not from_c
             or not to_c

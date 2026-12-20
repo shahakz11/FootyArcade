@@ -862,7 +862,7 @@ console.log(
 
   // 13a. First-time visitor declines cookies -> 0 events, 0 attribution or ID keys in sessionStorage/localStorage
   const declineEnv = createConsentAttributionEnv({
-    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers&utm_content=reel_1&utm_term=trivia_kw',
   });
   assert.strictEqual(
     declineEnv.fetchCalls.length,
@@ -887,6 +887,8 @@ console.log(
   assert.strictEqual(declineEnv.ssStore.fa_url_source, 'tiktok');
   assert.strictEqual(declineEnv.ssStore.fa_utm_medium, 'social_share');
   assert.strictEqual(declineEnv.ssStore.fa_utm_campaign, 'top_transfers');
+  assert.strictEqual(declineEnv.ssStore.fa_utm_content, 'reel_1');
+  assert.strictEqual(declineEnv.ssStore.fa_utm_term, 'trivia_kw');
 
   declineEnv.FootyUI.FootyConsent.setConsent('denied');
   assert.strictEqual(
@@ -914,7 +916,7 @@ console.log(
   const sharedSS = {};
   const sharedLS = {};
   const landingEnv = createConsentAttributionEnv({
-    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers&utm_content=reel_2&utm_term=football_quiz',
     sharedSessionStorage: sharedSS,
     sharedLocalStorage: sharedLS,
   });
@@ -923,7 +925,7 @@ console.log(
   const gameEnv = createConsentAttributionEnv({
     url: 'https://playmaker.best/games/top_transfers.html',
     referrer:
-      'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+      'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers&utm_content=reel_2&utm_term=football_quiz',
     sharedSessionStorage: sharedSS,
     sharedLocalStorage: sharedLS,
   });
@@ -949,6 +951,8 @@ console.log(
   assert.strictEqual(webhookPageViews[0].body.urlSource, 'tiktok');
   assert.strictEqual(webhookPageViews[0].body.utmMedium, 'social_share');
   assert.strictEqual(webhookPageViews[0].body.utmCampaign, 'top_transfers');
+  assert.strictEqual(webhookPageViews[0].body.utmContent, 'reel_2');
+  assert.strictEqual(webhookPageViews[0].body.utmTerm, 'football_quiz');
 
   // Calling setConsent('granted') a second time on the same page must not double-fire page_view
   gameEnv.FootyUI.FootyConsent.setConsent('granted');
