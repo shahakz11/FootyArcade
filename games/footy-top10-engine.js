@@ -50,7 +50,17 @@
     const getItemKey =
       typeof config.getItemKey === 'function'
         ? config.getItemKey
-        : (item) => (item ? item.player_name : '');
+        : (item) => {
+            if (
+              item &&
+              item.player_id !== undefined &&
+              item.player_id !== null &&
+              String(item.player_id).trim() !== ''
+            ) {
+              return String(item.player_id).trim();
+            }
+            return item ? item.player_name : '';
+          };
 
     // ── Game State ────────────────────────────────────────────
     let score = 0;
@@ -534,11 +544,27 @@
         alreadyWrong = Boolean(matchRes.alreadyWrong);
         matchedIndices = Array.isArray(matchRes.matchedIndices) ? matchRes.matchedIndices : [];
       } else {
-        alreadyCorrect = Array.from(guessedPlayers).some((p) => FootyUI.isPlayerMatch(p, matched));
+        const matchedId =
+          matched &&
+          matched.player_id !== undefined &&
+          matched.player_id !== null &&
+          String(matched.player_id).trim() !== ''
+            ? String(matched.player_id).trim()
+            : null;
+        alreadyCorrect =
+          (matchedId !== null && guessedPlayers.has(matchedId)) ||
+          items.some((item, idx) => {
+            const itemKey = getItemKey(item, idx);
+            return guessedPlayers.has(itemKey) && FootyUI.isPlayerMatch(matched, item);
+          }) ||
+          Array.from(guessedPlayers).some(
+            (p) => !/^\d+$/.test(String(p)) && FootyUI.isPlayerMatch(p, matched)
+          );
         alreadyWrong = wrongGuesses.has(matched);
         if (!alreadyCorrect && !alreadyWrong) {
           items.forEach((item, idx) => {
-            if (FootyUI.isPlayerMatch(matched, item) && !guessedPlayers.has(item.player_name)) {
+            const itemKey = getItemKey(item, idx);
+            if (FootyUI.isPlayerMatch(matched, item) && !guessedPlayers.has(itemKey)) {
               matchedIndices.push(idx);
             }
           });
@@ -918,8 +944,24 @@
             const res = config.matchGuess(p, getItems(), guessedPlayers, wrongGuesses);
             return Boolean(res && (res.alreadyCorrect || res.alreadyWrong));
           }
+          const pId =
+            p &&
+            p.player_id !== undefined &&
+            p.player_id !== null &&
+            String(p.player_id).trim() !== ''
+              ? String(p.player_id).trim()
+              : null;
+          const usedCorrect =
+            (pId !== null && guessedPlayers.has(pId)) ||
+            getItems().some((item, idx) => {
+              const itemKey = getItemKey(item, idx);
+              return guessedPlayers.has(itemKey) && FootyUI.isPlayerMatch(p, item);
+            }) ||
+            Array.from(guessedPlayers).some(
+              (g) => !/^\d+$/.test(String(g)) && FootyUI.isPlayerMatch(g, p)
+            );
           return Boolean(
-            Array.from(guessedPlayers).some((g) => FootyUI.isPlayerMatch(g, p)) ||
+            usedCorrect ||
             (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p))
           );
         },
