@@ -5331,7 +5331,7 @@
     addDetail('hintText', hintText);
     if (isDuplicate === true) addDetail('duplicate', 'true');
 
-    const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
+    const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
     const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
     let cleanEventUrl = window.location.href;
@@ -5378,7 +5378,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5473,14 +5473,15 @@
 
   // ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
   function sanitizeOverrideText(value, maxLen = 300) {
-    if (value === null || value === undefined) return '';
-    let str = String(value);
-    str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
-    str = str.replace(/<[^>]*>/g, '');
-    str = str.replace(/[<>]/g, '');
-    // eslint-disable-next-line no-control-regex
-    str = str.replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F\u007F]/g, '');
-    str = str.replace(/\s{2,}/g, ' ').trim();
+    if (value == null) return '';
+    let str = String(value)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>|[<>]/g, '')
+      .replace(/[\r\n\t]+/g, ' ')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001F\u007F]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
     if (maxLen > 0 && str.length > maxLen) {
       str = str.slice(0, maxLen).trim();
     }
@@ -5491,7 +5492,7 @@
     if (!ov || typeof ov !== 'object') return null;
     const t = sanitizeOverrideText;
     const toInt = (v) => parseInt(v, 10) || 0;
-    const nonEmpty = (v) => v !== undefined && v !== null && String(v).trim() !== '';
+    const nonEmpty = (v) => v != null && String(v).trim() !== '';
     const rawPuzzleId = nonEmpty(ov.puzzleId)
       ? String(ov.puzzleId)
       : nonEmpty(ov.puzzleNum)
@@ -5518,16 +5519,17 @@
     if (ov.table_number !== undefined) {
       sanitized.table_number = toInt(ov.table_number);
     }
-    if (Array.isArray(ov.table_numbers)) {
-      sanitized.table_numbers = ov.table_numbers.map(toInt).filter((n) => n > 0);
-    } else if (typeof ov.table_numbers === 'string' && ov.table_numbers.trim()) {
+    let rawTables = ov.table_numbers;
+    if (typeof rawTables === 'string' && rawTables.trim()) {
       try {
-        const s = ov.table_numbers.trim();
-        const parsedTables = s.startsWith('[') ? JSON.parse(s) : s.split(',');
-        if (Array.isArray(parsedTables)) {
-          sanitized.table_numbers = parsedTables.map(toInt).filter((n) => n > 0);
-        }
-      } catch (e) {}
+        const s = rawTables.trim();
+        rawTables = s.startsWith('[') ? JSON.parse(s) : s.split(',');
+      } catch (_) {
+        rawTables = null;
+      }
+    }
+    if (Array.isArray(rawTables)) {
+      sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
     }
     return sanitized;
   }
@@ -5841,18 +5843,16 @@
           if (!anchor) return;
           const href = String(anchor.getAttribute?.('href') || anchor.href || '');
           if (meta.gameId === 'answers') {
-            const m = href.match(
-              /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
-            );
+            const m = href.match(/(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i);
             if (!m) return;
             trackEvent('archive_replay_click', {
               game_id: m[1],
               extraDetails: 'surface: answers_hub',
-              [m[2].toLowerCase() === 'd' ? 'days_ago' : 'puzzle_num']: parseInt(m[3], 10),
+              [m[2].toLowerCase() === 'd' ? 'days_ago' : 'puzzleNum']: parseInt(m[3], 10),
             });
           } else {
             const m = href.match(
-              /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
+              /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
             if (!m) return;
             const targetLeague = normalizeLeagueId(m[2]) || meta.league_id;
@@ -5867,7 +5867,7 @@
           return;
         }
 
-        if (!/\/games\/[a-zA-Z0-9_-]+(?:_(?:d|p)\d+)?\.html/i.test(getPathname())) return;
+        if (!/\/games\/[\w-]+(?:_(?:d|p)\d+)?\.html/i.test(getPathname())) return;
 
         const navControl = findClosestControl(target, HEADER_ARCHIVE_NAV_SELECTOR);
         if (!navControl || isHeaderArchiveControlInactive(navControl)) return;
