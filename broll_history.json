@@ -31,5 +31,16 @@
     ],
     "last_used": "2026-12-20T16:03:26.349031",
     "last_game": "played_with"
+  },
+  "clip_puyol.mp4": {
+    "use_count": 1,
+    "history": [
+      {
+        "date": "2026-12-20T19:03:07.378722",
+        "game": "player_chain"
+      }
+    ],
+    "last_used": "2026-12-20T19:03:07.378722",
+    "last_game": "player_chain"
   }
 }

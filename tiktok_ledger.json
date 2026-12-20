@@ -78,5 +78,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-20_player_chain": {
+    "game_id": "player_chain",
+    "date": "2026-12-20",
+    "publish_id": "v_inbox_file~v2.7721432957344516104",
+    "target_name": "Brazil & GO Audax",
+    "posted_at": "2026-12-20T17:04:28.115209+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
