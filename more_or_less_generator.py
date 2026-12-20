@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import os
 import random
+import unicodedata
+from collections import Counter
 from typing import Any
 
 from scripts.player_catalog_cache import load_json_cached
@@ -48,7 +50,6 @@ COMPARABLE_STATS: tuple[tuple[str, str, str, str, str], ...] = (
         "Partidos Totales",
     ),
     ("overall.total_goals", "overall", "total_goals", "Career Goals", "Goles Totales"),
-    ("overall.total_assists", "overall", "total_assists", "Career Assists", "Asistencias Totales"),
 )
 
 COMPARABLE_STAT_KEYS: tuple[str, ...] = tuple(item[0] for item in COMPARABLE_STATS)
@@ -78,6 +79,14 @@ def _extract_stat_int(profile: dict[str, Any], stat_key: str) -> int | None:
     if val < 0:
         return None
     return val
+
+
+def _normalize_name_key(name: str) -> str:
+    """Normalizes a player name for homonym detection (accent-insensitive, case-folded)."""
+    cleaned = "".join(ch for ch in str(name or "") if unicodedata.category(ch) != "Cf")
+    decomposed = unicodedata.normalize("NFKD", cleaned)
+    ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return " ".join(ascii_only.lower().split())
 
 
 def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[str, Any]]:
@@ -118,6 +127,13 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
         if len(positive_keys) < 2:
             continue
 
+        club_sec = profile.get("club") if isinstance(profile.get("club"), dict) else {}
+        clubs_list = club_sec.get("clubs") if isinstance(club_sec.get("clubs"), list) else []
+        primary_club = str(
+            club_sec.get("primary_club") or (clubs_list[0] if clubs_list else "")
+        ).strip()
+        birth_year = profile.get("birth_year")
+
         entry = {
             "player_id": pid,
             "name": name,
@@ -125,6 +141,8 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
             "position": str(profile.get("position") or "").strip(),
             "peak_market_value": float(profile.get("peak_market_value") or 0.0),
             "image_url": str(profile.get("image_url") or "").strip(),
+            "primary_club": primary_club,
+            "birth_year": birth_year,
             "stats": stats,
         }
         fallback.append(entry)
@@ -133,6 +151,17 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
 
     pool = stars if len(stars) >= 50 else fallback
     pool.sort(key=lambda item: (str(item["player_id"]), item["name"]))
+    # Compute disambiguating hints for any normalized name appearing more than once in the pool
+    name_counts = Counter(_normalize_name_key(item["name"]) for item in pool)
+    for item in pool:
+        if name_counts[_normalize_name_key(item["name"])] > 1:
+            hint = item.get("primary_club") or (
+                f"b. {item['birth_year']}" if item.get("birth_year") else ""
+            )
+            item["disambiguation"] = hint or item.get("nationality") or str(item["player_id"])
+        else:
+            item["disambiguation"] = ""
+
     stale_keys = [k for k in _CACHED_PROFILES if isinstance(k, tuple) and k[0] == resolved]
     for k in stale_keys:
         del _CACHED_PROFILES[k]
@@ -210,7 +239,7 @@ def _pick_next_node(
         if chosen_p is None or chosen_sk is None or chosen_val is None:
             raise RuntimeError("Unable to construct valid non-tied More or Less chain node")
 
-    return {
+    node: dict[str, Any] = {
         "player_id": chosen_p["player_id"],
         "name": chosen_p["name"],
         "nationality": chosen_p["nationality"],
@@ -219,6 +248,9 @@ def _pick_next_node(
         "stat_key": chosen_sk,
         "stat_value": int(chosen_val),
     }
+    if chosen_p.get("disambiguation"):
+        node["disambiguation"] = chosen_p["disambiguation"]
+    return node
 
 
 def generate_more_or_less_puzzle(

@@ -301,9 +301,11 @@ FootyUI.bootGamePermalink(
         onConfirm: () => {
           if (typeof FootyUI.trackGiveUp === 'function') {
             FootyUI.trackGiveUp({
+              step: 1,
               score: foundPlayerIds.size,
               maxScore: puzzleData.total_missing || 6,
               lives: livesCtrl.get(),
+              target: puzzleData.clash_name || '',
             });
           }
           endGame(false, true);
@@ -696,9 +698,17 @@ FootyUI.bootGamePermalink(
       if (gameOver) return;
       revealedHints.add(playerId);
       const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
+      const hiddenStarters = allStarters.filter((x) => x.is_hidden);
       const p = allStarters.find((x) => x.player_id === playerId);
+      const slotIdx = hiddenStarters.findIndex((x) => x.player_id === playerId);
+      const rawHintText = p
+        ? [p.nationality || '', p.position || p.zone || ''].filter(Boolean).join(' · ')
+        : '';
       if (typeof FootyUI.trackHint === 'function') {
         FootyUI.trackHint({
+          hintType: 'slot_hint',
+          hintText: rawHintText,
+          step: slotIdx >= 0 ? slotIdx + 1 : 1,
           score: foundPlayerIds.size,
           maxScore: puzzleData.total_missing || 6,
           lives: livesCtrl ? livesCtrl.get() : 0,
@@ -830,6 +840,8 @@ FootyUI.bootGamePermalink(
         return Boolean(pNorm && pNorm === normGuess);
       };
 
+      const hiddenStarters = allStarters.filter((p) => p.is_hidden);
+
       // 1. Check if matches any missing player on Home OR Away
       const matchedMissing = allStarters.find((p) => {
         if (!p.is_hidden || foundPlayerIds.has(p.player_id)) return false;
@@ -840,11 +852,15 @@ FootyUI.bootGamePermalink(
         // Correct guess! Flip ONLY this tile
         foundPlayerIds.add(matchedMissing.player_id);
         newlySolvedPlayerId = matchedMissing.player_id;
+        const matchedSlotIdx = hiddenStarters.findIndex(
+          (p) => p.player_id === matchedMissing.player_id
+        );
 
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: guessName,
             isCorrect: true,
+            step: matchedSlotIdx >= 0 ? matchedSlotIdx + 1 : foundPlayerIds.size,
             score: foundPlayerIds.size,
             maxScore: puzzleData.total_missing || 6,
             lives: livesCtrl ? livesCtrl.get() : 0,
@@ -881,15 +897,20 @@ FootyUI.bootGamePermalink(
         return isStarterMatch(p);
       });
       if (alreadyFound) {
+        const solvedSlotIdx = hiddenStarters.findIndex(
+          (p) => p.player_id === alreadyFound.player_id
+        );
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: guessName,
             isCorrect: false,
             isDuplicate: true,
+            step: solvedSlotIdx >= 0 ? solvedSlotIdx + 1 : 1,
             score: foundPlayerIds.size,
             maxScore: puzzleData.total_missing || 6,
             lives: livesCtrl ? livesCtrl.get() : 0,
             target: alreadyFound.player_name || puzzleData.clash_name || '',
+            extraDetails: 'already_solved',
           });
         }
         FootyUI.toast(
@@ -915,10 +936,12 @@ FootyUI.bootGamePermalink(
             guess: guessName,
             isCorrect: false,
             isDuplicate: true,
+            step: 1,
             score: foundPlayerIds.size,
             maxScore: puzzleData.total_missing || 6,
             lives: livesCtrl ? livesCtrl.get() : 0,
             target: alreadyRevealed.player_name || puzzleData.clash_name || '',
+            extraDetails: 'already_visible',
           });
         }
         FootyUI.toast(
@@ -945,10 +968,12 @@ FootyUI.bootGamePermalink(
             guess: guessName,
             isCorrect: false,
             isDuplicate: true,
+            step: 1,
             score: foundPlayerIds.size,
             maxScore: puzzleData.total_missing || 6,
             lives: livesCtrl ? livesCtrl.get() : 0,
             target: puzzleData.clash_name || '',
+            extraDetails: 'already_wrong',
           });
         }
         FootyUI.toast(
@@ -973,6 +998,7 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: guessName,
           isCorrect: false,
+          step: 1,
           score: foundPlayerIds.size,
           maxScore: puzzleData.total_missing || 6,
           lives: remainingLives,

@@ -1,0 +1,398 @@
+{
+  "version": 1,
+  "source": "Wikidata CC0 (strict P2446 Transfermarkt ID + DOB + nationality verification)",
+  "as_of_date": "2025-09-30",
+  "count": 39,
+  "players": {
+    "4673": {
+      "player_id": 4673,
+      "name": "Wesley Sneijder",
+      "wikidata_qid": "Q124086",
+      "international_caps": 134,
+      "international_goals": 31,
+      "senior_teams": [
+        "Netherlands national association football team"
+      ]
+    },
+    "5878": {
+      "player_id": 5878,
+      "name": "Alberto Gilardino",
+      "wikidata_qid": "Q182451",
+      "international_caps": 57,
+      "international_goals": 19,
+      "senior_teams": [
+        "Italy men's national association football team"
+      ]
+    },
+    "5962": {
+      "player_id": 5962,
+      "name": "Antonio Cassano",
+      "wikidata_qid": "Q180993",
+      "international_caps": 39,
+      "international_goals": 10,
+      "senior_teams": [
+        "Italy men's national association football team"
+      ]
+    },
+    "5980": {
+      "player_id": 5980,
+      "name": "Luca Toni",
+      "wikidata_qid": "Q186478",
+      "international_caps": 47,
+      "international_goals": 16,
+      "senior_teams": [
+        "Italy men's national association football team"
+      ]
+    },
+    "7427": {
+      "player_id": 7427,
+      "name": "Ivica Olic",
+      "wikidata_qid": "Q150484",
+      "international_caps": 104,
+      "international_goals": 20,
+      "senior_teams": [
+        "Croatia men's national football team"
+      ]
+    },
+    "9967": {
+      "player_id": 9967,
+      "name": "Blerim Dzemaili",
+      "wikidata_qid": "Q253348",
+      "international_caps": 69,
+      "international_goals": 10,
+      "senior_teams": [
+        "Switzerland men's national football team"
+      ]
+    },
+    "14944": {
+      "player_id": 14944,
+      "name": "Anatoliy Tymoshchuk",
+      "wikidata_qid": "Q44181",
+      "international_caps": 144,
+      "international_goals": 4,
+      "senior_teams": [
+        "Ukraine men's national football team"
+      ]
+    },
+    "15074": {
+      "player_id": 15074,
+      "name": "Pavel Pogrebnyak",
+      "wikidata_qid": "Q205778",
+      "international_caps": 33,
+      "international_goals": 8,
+      "senior_teams": [
+        "Russia men's national football team"
+      ]
+    },
+    "16649": {
+      "player_id": 16649,
+      "name": "Jefferson Farfán",
+      "wikidata_qid": "Q295311",
+      "international_caps": 102,
+      "international_goals": 27,
+      "senior_teams": [
+        "Peru men's national football team"
+      ]
+    },
+    "18958": {
+      "player_id": 18958,
+      "name": "Alejandro Domínguez",
+      "wikidata_qid": "Q361196",
+      "international_caps": 1,
+      "international_goals": 0,
+      "senior_teams": [
+        "Argentina national football team"
+      ]
+    },
+    "20587": {
+      "player_id": 20587,
+      "name": "Nicolas Lombaerts",
+      "wikidata_qid": "Q437457",
+      "international_caps": 39,
+      "international_goals": 3,
+      "senior_teams": [
+        "Belgium men's national football team"
+      ]
+    },
+    "26485": {
+      "player_id": 26485,
+      "name": "Jérôme Boateng",
+      "wikidata_qid": "Q151260",
+      "international_caps": 76,
+      "international_goals": 1,
+      "senior_teams": [
+        "Germany men's national association football team"
+      ]
+    },
+    "29993": {
+      "player_id": 29993,
+      "name": "Sven Bender",
+      "wikidata_qid": "Q165697",
+      "international_caps": 7,
+      "international_goals": 0,
+      "senior_teams": [
+        "Germany men's national association football team"
+      ]
+    },
+    "31095": {
+      "player_id": 31095,
+      "name": "Nuri Sahin",
+      "wikidata_qid": "Q75857",
+      "international_caps": 52,
+      "international_goals": 2,
+      "senior_teams": [
+        "Turkey men's national football team"
+      ]
+    },
+    "35208": {
+      "player_id": 35208,
+      "name": "Marcel Schmelzer",
+      "wikidata_qid": "Q153416",
+      "international_caps": 16,
+      "international_goals": 0,
+      "senior_teams": [
+        "Germany men's national association football team"
+      ]
+    },
+    "35631": {
+      "player_id": 35631,
+      "name": "Royston Drenthe",
+      "wikidata_qid": "Q287815",
+      "international_caps": 1,
+      "international_goals": 0,
+      "senior_teams": [
+        "Netherlands national association football team"
+      ]
+    },
+    "37941": {
+      "player_id": 37941,
+      "name": "Camilo Zúñiga",
+      "wikidata_qid": "Q456797",
+      "international_caps": 61,
+      "international_goals": 1,
+      "senior_teams": [
+        "Colombia men's national football team"
+      ]
+    },
+    "43848": {
+      "player_id": 43848,
+      "name": "Miguel Veloso",
+      "wikidata_qid": "Q244363",
+      "international_caps": 57,
+      "international_goals": 3,
+      "senior_teams": [
+        "Portugal men's national football team"
+      ]
+    },
+    "44624": {
+      "player_id": 44624,
+      "name": "Dieumerci Mbokani",
+      "wikidata_qid": "Q552597",
+      "international_caps": 35,
+      "international_goals": 16,
+      "senior_teams": [
+        "DR Congo men's national football team"
+      ]
+    },
+    "45184": {
+      "player_id": 45184,
+      "name": "Grzegorz Krychowiak",
+      "wikidata_qid": "Q1354322",
+      "international_caps": 100,
+      "international_goals": 5,
+      "senior_teams": [
+        "Poland men's national football team"
+      ]
+    },
+    "48859": {
+      "player_id": 48859,
+      "name": "Simon Kjær",
+      "wikidata_qid": "Q208638",
+      "international_caps": 132,
+      "international_goals": 5,
+      "senior_teams": [
+        "Denmark men's national football team"
+      ]
+    },
+    "59187": {
+      "player_id": 59187,
+      "name": "Oleg Shatov",
+      "wikidata_qid": "Q2037238",
+      "international_caps": 28,
+      "international_goals": 2,
+      "senior_teams": [
+        "Russia men's national football team"
+      ]
+    },
+    "62915": {
+      "player_id": 62915,
+      "name": "Álvaro Domínguez",
+      "wikidata_qid": "Q182482",
+      "international_caps": 2,
+      "international_goals": 0,
+      "senior_teams": [
+        "Spain men's national football team"
+      ]
+    },
+    "81808": {
+      "player_id": 81808,
+      "name": "Wilfried Bony",
+      "wikidata_qid": "Q370339",
+      "international_caps": 56,
+      "international_goals": 16,
+      "senior_teams": [
+        "Ivory Coast men's national football team"
+      ]
+    },
+    "85148": {
+      "player_id": 85148,
+      "name": "Julian Draxler",
+      "wikidata_qid": "Q315697",
+      "international_caps": 58,
+      "international_goals": 7,
+      "senior_teams": [
+        "Germany men's national association football team"
+      ]
+    },
+    "87884": {
+      "player_id": 87884,
+      "name": "Mário Rui",
+      "wikidata_qid": "Q3869208",
+      "international_caps": 12,
+      "international_goals": 0,
+      "senior_teams": [
+        "Portugal men's national football team"
+      ]
+    },
+    "89592": {
+      "player_id": 89592,
+      "name": "Marvin Plattenhardt",
+      "wikidata_qid": "Q72214",
+      "international_caps": 7,
+      "international_goals": 0,
+      "senior_teams": [
+        "Germany men's national association football team"
+      ]
+    },
+    "102558": {
+      "player_id": 102558,
+      "name": "Marco Verratti",
+      "wikidata_qid": "Q337623",
+      "international_caps": 55,
+      "international_goals": 3,
+      "senior_teams": [
+        "Italy men's national association football team"
+      ]
+    },
+    "104752": {
+      "player_id": 104752,
+      "name": "Konstantinos Manolas",
+      "wikidata_qid": "Q650452",
+      "international_caps": 42,
+      "international_goals": 1,
+      "senior_teams": [
+        "Greece men's national football team"
+      ]
+    },
+    "109256": {
+      "player_id": 109256,
+      "name": "Haris Seferovic",
+      "wikidata_qid": "Q283762",
+      "international_caps": 93,
+      "international_goals": 25,
+      "senior_teams": [
+        "Switzerland men's national football team"
+      ]
+    },
+    "128897": {
+      "player_id": 128897,
+      "name": "Saido Berahino",
+      "wikidata_qid": "Q7399978",
+      "international_caps": 18,
+      "international_goals": 2,
+      "senior_teams": [
+        "Burundi men's national football team"
+      ]
+    },
+    "133964": {
+      "player_id": 133964,
+      "name": "Lorenzo Insigne",
+      "wikidata_qid": "Q1756086",
+      "international_caps": 54,
+      "international_goals": 10,
+      "senior_teams": [
+        "Italy men's national association football team"
+      ]
+    },
+    "218118": {
+      "player_id": 218118,
+      "name": "Lucas Silva",
+      "wikidata_qid": "Q6696318",
+      "international_caps": 4,
+      "international_goals": 1,
+      "senior_teams": [
+        "Brazil men's national football team"
+      ]
+    },
+    "283130": {
+      "player_id": 283130,
+      "name": "Moussa Marega",
+      "wikidata_qid": "Q19754212",
+      "international_caps": 1,
+      "international_goals": 0,
+      "senior_teams": [
+        "Mali men's national football team"
+      ]
+    },
+    "477758": {
+      "player_id": 477758,
+      "name": "Aaron Wan-Bissaka",
+      "wikidata_qid": "Q50137347",
+      "international_caps": 16,
+      "international_goals": 0,
+      "senior_teams": [
+        "DR Congo men's national football team"
+      ]
+    },
+    "503883": {
+      "player_id": 503883,
+      "name": "Senne Lammens",
+      "wikidata_qid": "Q98100512",
+      "international_caps": 3,
+      "international_goals": 0,
+      "senior_teams": [
+        "Belgium men's national football team"
+      ]
+    },
+    "743413": {
+      "player_id": 743413,
+      "name": "Nico O'Reilly",
+      "wikidata_qid": "Q118645253",
+      "international_caps": 13,
+      "international_goals": 0,
+      "senior_teams": [
+        "England men's national association football team"
+      ]
+    },
+    "844797": {
+      "player_id": 844797,
+      "name": "Flaco López",
+      "wikidata_qid": "Q104903216",
+      "international_caps": 8,
+      "international_goals": 1,
+      "senior_teams": [
+        "Argentina national football team"
+      ]
+    },
+    "910905": {
+      "player_id": 910905,
+      "name": "Mamadou Sarr",
+      "wikidata_qid": "Q108187024",
+      "international_caps": 8,
+      "international_goals": 0,
+      "senior_teams": [
+        "Senegal men's national association football team"
+      ]
+    }
+  }
+}
