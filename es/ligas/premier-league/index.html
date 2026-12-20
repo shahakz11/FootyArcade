@@ -131,7 +131,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/ligas/premier-league/#itemlist",
           "name": "Retos de Trivia de Premier League",
-          "numberOfItems": 5,
+          "numberOfItems": 12,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -162,6 +162,48 @@
               "position": 5,
               "name": "COMPAÑEROS",
               "url": "https://playmaker.best/es/games/teammates.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "MÁS O MENOS",
+              "url": "https://playmaker.best/es/games/more_or_less.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 7,
+              "name": "PASAPORTE FC",
+              "url": "https://playmaker.best/es/games/passport_fc.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 8,
+              "name": "ESTO Y AQUELLO",
+              "url": "https://playmaker.best/es/games/this_and_that.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 9,
+              "name": "CONEXIÓN DE CLUBES",
+              "url": "https://playmaker.best/es/games/club_connect.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 10,
+              "name": "CADENA DE JUGADORES",
+              "url": "https://playmaker.best/es/games/player_chain.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 11,
+              "name": "JUGÓ CON",
+              "url": "https://playmaker.best/es/games/played_with.html?league=premier-league"
+            },
+            {
+              "@type": "ListItem",
+              "position": 12,
+              "name": "CUALQUIERA MENOS",
+              "url": "https://playmaker.best/es/games/anyone_but.html?league=premier-league"
             }
           ]
         },
@@ -276,90 +318,202 @@
 
         <section id="fa-league-hub-progress" data-league-slug="premier-league" data-league-name="Premier League" class="hidden" aria-label="Progreso de Liga"></section>
 
-        <section class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DE PREMIER LEAGUE HOY</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 MODOS INSTANTÁNEOS</span>
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">12 MODOS INSTANTÁNEOS</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <a href="/es/games/top_scorers.html?league=premier-league" data-league-slug="premier-league" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <a href="/es/games/top_scorers.html?league=premier-league" data-league-slug="premier-league" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">emoji_events</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#f59e0b18;border-color:#f59e0b55;color:#f59e0b">BOTA DE ORO</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#f59e0b18;border-color:#f59e0b55;color:#f59e0b">14 TEMPORADAS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#f59e0b">MÁXIMOS GOLEADORES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Adivina el top 10 de goleadores de Premier League en 14 temporadas verificadas.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#f59e0b">MÁXIMOS GOLEADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina el top 10 de goleadores de Premier League en 14 temporadas verificadas.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#f59e0b">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#f59e0b">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/top_transfers.html?league=premier-league" data-league-slug="premier-league" data-game-id="top_transfers" data-pack-total="23" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/top_transfers.html?league=premier-league" data-league-slug="premier-league" data-game-id="top_transfers" data-pack-total="23" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">payments</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">RÉCORDS DE CLUB</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">23 CLUBES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#00f0ff">TOP FICHAJES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Nombra los fichajes permanentes más caros de los clubes históricos de Premier League.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#00f0ff">TOP FICHAJES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Nombra los fichajes récord de los clubes de Premier League con datos de Transfermarkt.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#00f0ff">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#00f0ff">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/linem_up.html?league=premier-league" data-league-slug="premier-league" data-game-id="linem_up" data-pack-total="96" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/linem_up.html?league=premier-league" data-league-slug="premier-league" data-game-id="linem_up" data-pack-total="96" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#a3e63518;border-color:#a3e63540;color:#a3e635">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">scoreboard</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#a3e63518;border-color:#a3e63540;color:#a3e635">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">scoreboard</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#a3e63518;border-color:#a3e63555;color:#a3e635">96 PARTIDOS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#a3e63518;border-color:#a3e63555;color:#a3e635">96 PARTIDOS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#a3e635">ONCE INICIAL</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Reconstruye 6 titulares ocultos en 96 alineaciones históricas de Premier League y Europa.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#a3e635">ONCE INICIAL</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Reconstruye el once inicial en 96 partidos históricos de Premier League.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#a3e635">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#a3e635">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/transfer_destination.html?league=premier-league" data-league-slug="premier-league" data-game-id="transfer_destination" data-pack-total="217" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/transfer_destination.html?league=premier-league" data-league-slug="premier-league" data-game-id="transfer_destination" data-pack-total="217" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">alt_route</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">alt_route</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">TRAYECTORIA</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">217 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#39ff14">DESTINO DE FICHAJE</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Recorre paso a paso y en orden inverso la trayectoria de estrellas de Premier League.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#39ff14">DESTINO DE FICHAJE</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Recorre paso a paso la trayectoria de estrellas de Premier League club por club.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#39ff14">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#39ff14">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/teammates.html?league=premier-league" data-league-slug="premier-league" data-game-id="teammates" data-pack-total="221" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/teammates.html?league=premier-league" data-league-slug="premier-league" data-game-id="teammates" data-pack-total="221" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_3</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">10 RONDAS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">221 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#06b6d4">COMPAÑEROS</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identifica a 10 compañeros de carrera de estrellas de Premier League por sus fotos y clubes compartidos.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#06b6d4">COMPAÑEROS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identifica a 10 compañeros de carrera de estrellas de Premier League por sus fotos.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#06b6d4">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#06b6d4">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/more_or_less.html?league=premier-league" data-league-slug="premier-league" data-game-id="more_or_less" data-pack-total="30" data-accent-color="#fb7185" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#fb718518;border-color:#fb718540;color:#fb7185">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#fb718518;border-color:#fb718555;color:#fb7185">30 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#fb7185">MÁS O MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Predice estadísticas de carrera mayores o menores con estrellas de Premier League.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#fb7185">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/passport_fc.html?league=premier-league" data-league-slug="premier-league" data-game-id="passport_fc" data-pack-total="80" data-accent-color="#10b981" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#10b98118;border-color:#10b98140;color:#10b981">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">public</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#10b98118;border-color:#10b98155;color:#10b981">80 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#10b981">PASAPORTE FC</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina futbolistas de Premier League completando 4 sellos de nacionalidad.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#10b981">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/this_and_that.html?league=premier-league" data-league-slug="premier-league" data-game-id="this_and_that" data-pack-total="166" data-accent-color="#c084fc" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#c084fc18;border-color:#c084fc40;color:#c084fc">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">join_inner</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#c084fc18;border-color:#c084fc55;color:#c084fc">166 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#c084fc">ESTO Y AQUELLO</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Nombra jugadores que cumplen dos criterios combinados de clubes de Premier League.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#c084fc">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/club_connect.html?league=premier-league" data-league-slug="premier-league" data-game-id="club_connect" data-pack-total="23" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#e879f918;border-color:#e879f940;color:#e879f9">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#e879f918;border-color:#e879f955;color:#e879f9">23 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#e879f9">CONEXIÓN DE CLUBES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Descubre qué club de Premier League fichó a los 5 jugadores revelados.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#e879f9">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/player_chain.html?league=premier-league" data-league-slug="premier-league" data-game-id="player_chain" data-pack-total="45" data-accent-color="#38bdf8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#38bdf818;border-color:#38bdf840;color:#38bdf8">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#38bdf818;border-color:#38bdf855;color:#38bdf8">45 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#38bdf8">CADENA DE JUGADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Deduce al jugador misterioso de Premier League conectando su cadena de clubes.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#38bdf8">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/played_with.html?league=premier-league" data-league-slug="premier-league" data-game-id="played_with" data-pack-total="156" data-accent-color="#f97316" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#f9731618;border-color:#f9731640;color:#f97316">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#f9731618;border-color:#f9731655;color:#f97316">156 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#f97316">JUGÓ CON</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina a la estrella de Premier League por sus 5 compañeros con más partidos juntos.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#f97316">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/anyone_but.html?league=premier-league" data-league-slug="premier-league" data-game-id="anyone_but" data-pack-total="200" data-accent-color="#ff6699" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#ff669918;border-color:#ff669940;color:#ff6699">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#ff669918;border-color:#ff669955;color:#ff6699">200 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#ff6699">CUALQUIERA MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Completa 3 tablas de trivia de Premier League evitando a la estrella excluida.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#ff6699">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
             </div>

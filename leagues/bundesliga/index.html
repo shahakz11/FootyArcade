@@ -131,7 +131,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/leagues/bundesliga/#itemlist",
           "name": "Bundesliga Trivia Challenges",
-          "numberOfItems": 5,
+          "numberOfItems": 12,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -162,6 +162,48 @@
               "position": 5,
               "name": "TEAMMATES",
               "url": "https://playmaker.best/games/teammates.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "MORE OR LESS",
+              "url": "https://playmaker.best/games/more_or_less.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 7,
+              "name": "PASSPORT FC",
+              "url": "https://playmaker.best/games/passport_fc.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 8,
+              "name": "THIS & THAT",
+              "url": "https://playmaker.best/games/this_and_that.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 9,
+              "name": "CLUB CONNECT",
+              "url": "https://playmaker.best/games/club_connect.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 10,
+              "name": "PLAYER CHAIN",
+              "url": "https://playmaker.best/games/player_chain.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 11,
+              "name": "PLAYED WITH",
+              "url": "https://playmaker.best/games/played_with.html?league=bundesliga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 12,
+              "name": "ANYONE BUT",
+              "url": "https://playmaker.best/games/anyone_but.html?league=bundesliga"
             }
           ]
         },
@@ -276,90 +318,202 @@
 
         <section id="fa-league-hub-progress" data-league-slug="bundesliga" data-league-name="Bundesliga" class="hidden" aria-label="League Progress"></section>
 
-        <section class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">PLAY TODAY'S BUNDESLIGA CHALLENGES</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 INSTANT-PLAY MODES</span>
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">12 INSTANT-PLAY MODES</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <a href="/games/top_scorers.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <a href="/games/top_scorers.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">emoji_events</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#f59e0b18;border-color:#f59e0b55;color:#f59e0b">TORJÄGERKANONE</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#f59e0b18;border-color:#f59e0b55;color:#f59e0b">14 SEASONS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#f59e0b">TOP SCORERS</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Guess the top 10 Bundesliga Torjägerkanone leaders across 14 verified seasons.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#f59e0b">TOP SCORERS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Guess the top 10 Bundesliga Torjägerkanone leaders across 14 verified seasons.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#f59e0b">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#f59e0b">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/top_transfers.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="top_transfers" data-pack-total="14" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/games/top_transfers.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="top_transfers" data-pack-total="14" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">payments</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">CLUB RECORDS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">14 CLUBS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#00f0ff">TOP TRANSFERS</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Name all-time record signings for Bundesliga clubs using verified Transfermarkt fees.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#00f0ff">TOP TRANSFERS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Name all-time record signings for Bundesliga clubs using verified Transfermarkt fees.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#00f0ff">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#00f0ff">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/linem_up.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="linem_up" data-pack-total="30" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/games/linem_up.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="linem_up" data-pack-total="30" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#a3e63518;border-color:#a3e63540;color:#a3e635">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">scoreboard</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#a3e63518;border-color:#a3e63540;color:#a3e635">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">scoreboard</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#a3e63518;border-color:#a3e63555;color:#a3e635">30 MATCHES</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#a3e63518;border-color:#a3e63555;color:#a3e635">30 MATCHES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#a3e635">LIN'EM UP</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Reconstruct missing starters from 30 iconic Bundesliga starting XI matches.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#a3e635">LIN'EM UP</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identify the starting XI from 30 iconic Bundesliga matches.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#a3e635">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#a3e635">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/transfer_destination.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="transfer_destination" data-pack-total="83" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/games/transfer_destination.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="transfer_destination" data-pack-total="83" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">alt_route</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">alt_route</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">CAREER PATH</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">83 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#39ff14">TRANSFER DESTINATION</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Trace Bundesliga star career paths club-by-club in reverse chronological order.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#39ff14">TRANSFER DESTINATION</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Trace a Bundesliga star's career path from club to club in reverse order.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#39ff14">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#39ff14">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/games/teammates.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="teammates" data-pack-total="88" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/games/teammates.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="teammates" data-pack-total="88" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_3</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">10 ROUNDS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">88 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#06b6d4">TEAMMATES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identify 10 career teammates of Bundesliga stars from their portraits and shared clubs, easiest to hardest.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#06b6d4">TEAMMATES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Find the Bundesliga stars who shared the pitch together across 10 rounds.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#06b6d4">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#06b6d4">
                         <span data-lm-cta-label>PLAY CHALLENGE</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/more_or_less.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="more_or_less" data-pack-total="30" data-accent-color="#fb7185" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#fb718518;border-color:#fb718540;color:#fb7185">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#fb718518;border-color:#fb718555;color:#fb7185">30 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#fb7185">MORE OR LESS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Predict higher or lower career stats across a 10-round chain of Bundesliga stars.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#fb7185">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/passport_fc.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="passport_fc" data-pack-total="48" data-accent-color="#10b981" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#10b98118;border-color:#10b98140;color:#10b981">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">public</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#10b98118;border-color:#10b98155;color:#10b981">48 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#10b981">PASSPORT FC</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Complete a Bundesliga club passport by unlocking 4 progressive nationality stamps.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#10b981">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/this_and_that.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="this_and_that" data-pack-total="59" data-accent-color="#c084fc" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#c084fc18;border-color:#c084fc40;color:#c084fc">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">join_inner</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#c084fc18;border-color:#c084fc55;color:#c084fc">59 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#c084fc">THIS &amp; THAT</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Name players matching both Bundesliga club and career criteria in head-to-head trivia.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#c084fc">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/club_connect.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="club_connect" data-pack-total="14" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#e879f918;border-color:#e879f940;color:#e879f9">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#e879f918;border-color:#e879f955;color:#e879f9">14 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#e879f9">CLUB CONNECT</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identify the single Bundesliga club that signed all 5 revealed players.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#e879f9">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/player_chain.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="player_chain" data-pack-total="45" data-accent-color="#38bdf8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#38bdf818;border-color:#38bdf840;color:#38bdf8">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#38bdf818;border-color:#38bdf855;color:#38bdf8">45 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#38bdf8">PLAYER CHAIN</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Deduce the mystery Bundesliga star across an expanding chain of career clubs.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#38bdf8">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/played_with.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="played_with" data-pack-total="59" data-accent-color="#f97316" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#f9731618;border-color:#f9731640;color:#f97316">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#f9731618;border-color:#f9731655;color:#f97316">59 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#f97316">PLAYED WITH</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Guess the mystery Bundesliga player from 5 teammates ordered by shared appearances.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#f97316">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/anyone_but.html?league=bundesliga" data-league-slug="bundesliga" data-game-id="anyone_but" data-pack-total="53" data-accent-color="#ff6699" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#ff669918;border-color:#ff669940;color:#ff6699">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#ff669918;border-color:#ff669955;color:#ff6699">53 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#ff6699">ANYONE BUT</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Fill 3 Bundesliga trivia tables while avoiding the excluded superstar.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#ff6699">
+                        <span data-lm-cta-label>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
             </div>

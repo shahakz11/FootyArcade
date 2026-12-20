@@ -131,7 +131,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/ligas/mundial/#itemlist",
           "name": "Retos de Trivia del Mundial",
-          "numberOfItems": 5,
+          "numberOfItems": 9,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -162,6 +162,30 @@
               "position": 5,
               "name": "COMPAÑEROS",
               "url": "https://playmaker.best/es/games/teammates.html?league=world-cup"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "MÁS O MENOS",
+              "url": "https://playmaker.best/es/games/more_or_less.html?league=world-cup"
+            },
+            {
+              "@type": "ListItem",
+              "position": 7,
+              "name": "CADENA DE JUGADORES",
+              "url": "https://playmaker.best/es/games/player_chain.html?league=world-cup"
+            },
+            {
+              "@type": "ListItem",
+              "position": 8,
+              "name": "JUGÓ CON",
+              "url": "https://playmaker.best/es/games/played_with.html?league=world-cup"
+            },
+            {
+              "@type": "ListItem",
+              "position": 9,
+              "name": "CUALQUIERA MENOS",
+              "url": "https://playmaker.best/es/games/anyone_but.html?league=world-cup"
             }
           ]
         },
@@ -284,90 +308,154 @@
 
         <section id="fa-league-hub-progress" data-league-slug="world-cup" data-league-name="Mundial" class="hidden" aria-label="Progreso de Liga"></section>
 
-        <section class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DEL MUNDIAL HOY</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 MODOS INSTANTÁNEOS</span>
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">9 MODOS INSTANTÁNEOS</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <a href="/es/games/top_transfers.html?league=world-cup" data-league-slug="world-cup" data-game-id="top_transfers" data-pack-total="50" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <a href="/es/games/top_transfers.html?league=world-cup" data-league-slug="world-cup" data-game-id="top_transfers" data-pack-total="50" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">payments</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#00f0ff18;border-color:#00f0ff40;color:#00f0ff">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">50 NACIONALIDADES</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#00f0ff18;border-color:#00f0ff55;color:#00f0ff">50 NACIONALIDADES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#00f0ff">TOP FICHAJES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Adivina los 10 fichajes más caros por selección en 50 nacionalidades FIFA verificadas.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#00f0ff">TOP FICHAJES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina los 10 fichajes récord por selección en 50 nacionalidades FIFA verificadas.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#00f0ff">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#00f0ff">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/passport_fc.html?league=world-cup" data-league-slug="world-cup" data-game-id="passport_fc" data-pack-total="284" data-accent-color="#a855f7" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/passport_fc.html?league=world-cup" data-league-slug="world-cup" data-game-id="passport_fc" data-pack-total="284" data-accent-color="#10b981" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#a855f718;border-color:#a855f740;color:#a855f7">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">public</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#10b98118;border-color:#10b98140;color:#10b981">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">public</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#a855f718;border-color:#a855f755;color:#a855f7">1440 SELLOS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#10b98118;border-color:#10b98155;color:#10b981">284 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#a855f7">PASAPORTE FC</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Desbloquea 4 sellos progresivos de nacionalidad (de Fácil a El Unicornio) en 45 clubes.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#10b981">PASAPORTE FC</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Desbloquea 4 sellos progresivos de nacionalidad con estrellas y leyendas mundialistas.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#a855f7">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#10b981">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/transfer_destination.html?league=world-cup" data-league-slug="world-cup" data-game-id="transfer_destination" data-pack-total="179" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/transfer_destination.html?league=world-cup" data-league-slug="world-cup" data-game-id="transfer_destination" data-pack-total="179" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">alt_route</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#39ff1418;border-color:#39ff1440;color:#39ff14">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">alt_route</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">TRAYECTORIA</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#39ff1418;border-color:#39ff1455;color:#39ff14">179 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#39ff14">DESTINO DE FICHAJE</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Recorre paso a paso y en orden inverso la carrera sénior de estrellas internacionales y campeones del mundo.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#39ff14">DESTINO DE FICHAJE</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Recorre paso a paso y en orden inverso la carrera de estrellas internacionales.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#39ff14">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#39ff14">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/this_and_that.html?league=world-cup" data-league-slug="world-cup" data-game-id="this_and_that" data-pack-total="142" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/this_and_that.html?league=world-cup" data-league-slug="world-cup" data-game-id="this_and_that" data-pack-total="142" data-accent-color="#c084fc" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#f59e0b18;border-color:#f59e0b40;color:#f59e0b">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">join_inner</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#c084fc18;border-color:#c084fc40;color:#c084fc">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">join_inner</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#f59e0b18;border-color:#f59e0b55;color:#f59e0b">CRUCE INTERNACIONAL</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#c084fc18;border-color:#c084fc55;color:#c084fc">142 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#f59e0b">ESTO Y AQUELLO</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Encuentra futbolistas que cumplan dos criterios combinados de club, liga o nacionalidad internacional.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#c084fc">ESTO Y AQUELLO</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Encuentra futbolistas que cumplan dos criterios combinados de club y selección.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#f59e0b">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#c084fc">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/teammates.html?league=world-cup" data-league-slug="world-cup" data-game-id="teammates" data-pack-total="238" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/teammates.html?league=world-cup" data-league-slug="world-cup" data-game-id="teammates" data-pack-total="238" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_3</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">10 RONDAS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">238 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#06b6d4">COMPAÑEROS</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identifica a 10 compañeros de carrera de estrellas internacionales a partir de sus fotos y clubes compartidos.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#06b6d4">COMPAÑEROS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identifica a 10 compañeros de carrera de campeones del mundo por sus retratos.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#06b6d4">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#06b6d4">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/more_or_less.html?league=world-cup" data-league-slug="world-cup" data-game-id="more_or_less" data-pack-total="30" data-accent-color="#fb7185" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#fb718518;border-color:#fb718540;color:#fb7185">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#fb718518;border-color:#fb718555;color:#fb7185">30 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#fb7185">MÁS O MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Predice si las estadísticas de carrera de estrellas mundialistas son mayores o menores.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#fb7185">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/player_chain.html?league=world-cup" data-league-slug="world-cup" data-game-id="player_chain" data-pack-total="45" data-accent-color="#38bdf8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#38bdf818;border-color:#38bdf840;color:#38bdf8">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#38bdf818;border-color:#38bdf855;color:#38bdf8">45 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#38bdf8">CADENA DE JUGADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Deduce al futbolista internacional misterioso conectando su cadena de clubes.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#38bdf8">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/played_with.html?league=world-cup" data-league-slug="world-cup" data-game-id="played_with" data-pack-total="195" data-accent-color="#f97316" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#f9731618;border-color:#f9731640;color:#f97316">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#f9731618;border-color:#f9731655;color:#f97316">195 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#f97316">JUGÓ CON</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina a la estrella internacional a partir de sus 5 compañeros más frecuentes.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#f97316">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/anyone_but.html?league=world-cup" data-league-slug="world-cup" data-game-id="anyone_but" data-pack-total="161" data-accent-color="#ff6699" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:#ff669918;border-color:#ff669940;color:#ff6699">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:#ff669918;border-color:#ff669955;color:#ff6699">161 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:#ff6699">CUALQUIERA MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Completa 3 tablas de criterios internacionales evitando a la estrella excluida.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:#ff6699">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
             </div>

@@ -8,7 +8,7 @@ Generates windowed, versioned JSON puzzle packs under:
     games/league-packs/_pools/{pool_id}.json
 
 Supports all 7 hubs defined in LEAGUE_CONFIGS (6 domestic/continental leagues
-plus the international World Cup hub) across all 11 active modes (74 packs total).
+plus the international World Cup hub) across all 12 active modes (81 packs total).
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 import fetch_daily
+import more_or_less_generator
 from scripts.alias_utils import get_canonical_player_resolver
 
 WORLD_CUP_CHAMPION_NATIONS: tuple[str, ...] = (
@@ -62,30 +63,14 @@ _WORLD_CUP_DEMONYM_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(d) for d in _WORLD_CUP_CHAMPION_DEMONYMS) + r")\b"
 )
 
-# Featured modes linked directly on the 14 league hub pages
-HUB_DOMESTIC_MODES: tuple[str, ...] = (
-    "top_scorers",
-    "top_transfers",
-    "linem_up",
-    "transfer_destination",
-    "teammates",
-)
-
-HUB_INTERNATIONAL_MODES: tuple[str, ...] = (
-    "top_transfers",
-    "passport_fc",
-    "transfer_destination",
-    "this_and_that",
-    "teammates",
-)
-
-# Full League Mode pack coverage across all 11 active modes
+# Full League Mode pack coverage across all 12 active modes (also rendered on league hubs)
 DOMESTIC_MODES: tuple[str, ...] = (
     "top_scorers",
     "top_transfers",
     "linem_up",
     "transfer_destination",
     "teammates",
+    "more_or_less",
     "passport_fc",
     "this_and_that",
     "club_connect",
@@ -100,13 +85,19 @@ INTERNATIONAL_MODES: tuple[str, ...] = (
     "transfer_destination",
     "this_and_that",
     "teammates",
+    "more_or_less",
     "player_chain",
     "played_with",
     "anyone_but",
 )
 
-# Cap player_chain puzzles per league pack to keep duplicated step-1 valid_players compact
+# Featured modes linked directly on the 14 league hub pages (full parity with built packs)
+HUB_DOMESTIC_MODES: tuple[str, ...] = DOMESTIC_MODES
+HUB_INTERNATIONAL_MODES: tuple[str, ...] = INTERNATIONAL_MODES
+
+# Cap player_chain and more_or_less puzzles per league pack to keep fetches compact
 MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE: int = 45
+MAX_MORE_OR_LESS_PUZZLES_PER_LEAGUE: int = 30
 # Number of puzzles per windowed chunk file (c0.json, c1.json, ...)
 LEAGUE_PACK_CHUNK_SIZE: int = 10
 
@@ -1295,6 +1286,61 @@ def _load_anyone_but_packs(
     return results
 
 
+def _load_more_or_less_packs(
+    root_dir: str,
+    league_configs: list[dict],
+    alias_map: dict[str, str],
+    league_matchers: dict[str, set[str]],
+) -> dict[str, list[dict]]:
+    stats_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
+    if not os.path.isfile(stats_path):
+        return {cfg["slug"]: [] for cfg in league_configs}
+
+    eligible = more_or_less_generator.load_eligible_profiles(stats_path)
+    champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
+    results: dict[str, list[dict]] = {}
+
+    for cfg in league_configs:
+        slug = cfg["slug"]
+        if cfg.get("hub_type") == "international":
+            pool = [p for p in eligible if p.get("nationality") in champ_set]
+        else:
+            matcher = league_matchers.get(slug) or _build_club_matcher(
+                cfg.get("transfer_clubs", []), alias_map
+            )
+            pool = [
+                p
+                for p in eligible
+                if any(_club_matches(c, matcher, alias_map) for c in (p.get("clubs") or ()))
+            ]
+
+        if len(pool) < more_or_less_generator.DEFAULT_CHAIN_ROUNDS + 1:
+            results[slug] = []
+            continue
+
+        entries: list[dict] = []
+        seed_prefix = f"playmaker:more_or_less:league:{slug}:v1"
+        for idx in range(1, MAX_MORE_OR_LESS_PUZZLES_PER_LEAGUE + 1):
+            game_data = more_or_less_generator.generate_more_or_less_puzzle_from_pool(
+                pool=pool,
+                puzzle_num=idx,
+                seed_prefix=seed_prefix,
+                rounds=more_or_less_generator.DEFAULT_CHAIN_ROUNDS,
+            )
+            for node in game_data.get("chain", []):
+                nat = str(node.get("nationality", "") or "").strip()
+                node["flag"] = fetch_daily.get_flag_emoji(nat) if nat else ""
+            entries.append(
+                {
+                    "id": f"{slug}-more-or-less-{idx}",
+                    "puzzle_num": idx,
+                    "data": game_data,
+                }
+            )
+        results[slug] = entries
+    return results
+
+
 def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
     """Canonicalize all player display names in a league pack puzzle dict by player_id."""
     if not isinstance(data, dict):
@@ -1349,6 +1395,12 @@ def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
                 canon = resolver.canonical_name_for_id(tm.get("player_id"))
                 if canon:
                     tm["name"] = canon
+    elif game_id == "more_or_less":
+        for node in data.get("chain", []):
+            if isinstance(node, dict) and node.get("player_id") is not None:
+                canon = resolver.canonical_name_for_id(node.get("player_id"))
+                if canon:
+                    node["name"] = canon
     elif game_id == "played_with":
         if data.get("mystery_id") is not None:
             canon = resolver.canonical_name_for_id(data.get("mystery_id"))
@@ -1546,7 +1598,7 @@ def _externalize_player_chain_puzzles(
 
 
 def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
-    """Build all 74 deterministic windowed league pack files and shared pools in memory.
+    """Build all 81 deterministic windowed league pack files and shared pools in memory.
 
     Returns a mapping of POSIX relative paths under ``games/league-packs/`` (e.g.
     ``premier-league/anyone_but/index.json``, ``premier-league/anyone_but/c0.json``,
@@ -1568,6 +1620,9 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
         root_dir, league_configs, alias_map, league_matchers
     )
     teammates_packs = _load_teammates_packs(root_dir, league_configs, alias_map, league_matchers)
+    more_or_less_packs = _load_more_or_less_packs(
+        root_dir, league_configs, alias_map, league_matchers
+    )
     passport_packs = _load_passport_fc_packs(root_dir, league_configs, alias_map, league_matchers)
     this_and_that_packs = _load_this_and_that_packs(
         root_dir, league_configs, alias_map, league_matchers
@@ -1596,6 +1651,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
                 "transfer_destination": dest_packs.get(slug, []),
                 "this_and_that": this_and_that_packs.get(slug, []),
                 "teammates": teammates_packs.get(slug, []),
+                "more_or_less": more_or_less_packs.get(slug, []),
                 "player_chain": player_chain_packs.get(slug, []),
                 "played_with": played_with_packs.get(slug, []),
                 "anyone_but": anyone_but_packs.get(slug, []),
@@ -1607,6 +1663,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
                 "linem_up": linem_packs.get(slug, []),
                 "transfer_destination": dest_packs.get(slug, []),
                 "teammates": teammates_packs.get(slug, []),
+                "more_or_less": more_or_less_packs.get(slug, []),
                 "passport_fc": passport_packs.get(slug, []),
                 "this_and_that": this_and_that_packs.get(slug, []),
                 "club_connect": club_connect_packs.get(slug, []),
@@ -1669,7 +1726,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
 
 
 def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
-    """Generate all 74 deterministic windowed league packs and shared pools under games/league-packs/."""
+    """Generate all 81 deterministic windowed league packs and shared pools under games/league-packs/."""
     files = build_all_league_pack_files(root_dir=root_dir)
     out_root = os.path.join(root_dir, "games", "league-packs")
     os.makedirs(out_root, exist_ok=True)
