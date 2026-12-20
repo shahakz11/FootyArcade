@@ -77,7 +77,7 @@ class TestSpanishLocalization(unittest.TestCase):
         # Dynamic keys constructed at runtime in src/footy-ui/js/registry.js:
         #   g.nameKey = `game_${g.id}`;
         #   g.taglineKey = `tagline_${g.id}`;
-        dynamic_key_prefixes = ("game_", "tagline_")
+        dynamic_key_prefixes = ("game_", "tagline_", "lobby_cat_")
 
         node_script = """
         const fs = require('fs');
