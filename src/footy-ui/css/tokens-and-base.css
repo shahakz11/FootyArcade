@@ -69,12 +69,26 @@
     --fa-primary-rgb: 239, 255, 227;
     --fa-correct-rgb: 57, 255, 20;
     --fa-correct-hex: #39ff14;
+    --fa-positive-rgb: 16, 185, 129;
+    --fa-positive-border-rgb: 52, 211, 153;
+    --fa-positive-text: #6ee7b7;
+    --fa-negative-rgb: 244, 63, 94;
+    --fa-negative-border-rgb: 251, 113, 133;
+    --fa-negative-text: #fda4af;
     --fa-partial-rgb: 245, 158, 11;
     --fa-partial-text: #fbbf24;
     --fa-in-progress-rgb: 249, 115, 22;
     --fa-in-progress-text: #fb923c;
     --fa-error-rgb: 255, 77, 77;
     --fa-error-hex: #ff4d4d;
+    --fa-error-text: #fca5a5;
+    --fa-cta-start: #00ff87;
+    --fa-cta-end: #00e676;
+    --fa-cta-rgb: 0, 255, 135;
+    --fa-cta-text: #06120c;
+    --fa-whatsapp-bg: #1ce876;
+    --fa-whatsapp-rgb: 28, 232, 118;
+    --fa-whatsapp-text: #000000;
     --fa-input-border-resting: #8a8a8a;
     --fa-text-muted: #a3a3a3;
     --fa-text-placeholder: #a3a3a3;
@@ -102,12 +116,26 @@
     --fa-accent-glow: rgba(13, 122, 58, 0.18) !important;
     --fa-correct-rgb: 13, 122, 58;
     --fa-correct-hex: #0d7a3a;
+    --fa-positive-rgb: 13, 122, 58;
+    --fa-positive-border-rgb: 13, 122, 58;
+    --fa-positive-text: #065f46;
+    --fa-negative-rgb: 190, 18, 60;
+    --fa-negative-border-rgb: 190, 18, 60;
+    --fa-negative-text: #9f1239;
     --fa-partial-rgb: 180, 83, 9;
     --fa-partial-text: #92400e;
     --fa-in-progress-rgb: 194, 65, 12;
     --fa-in-progress-text: #9a3412;
     --fa-error-rgb: 185, 28, 28;
     --fa-error-hex: #b91c1c;
+    --fa-error-text: #991b1b;
+    --fa-cta-start: #0d7a3a;
+    --fa-cta-end: #0a6330;
+    --fa-cta-rgb: 13, 122, 58;
+    --fa-cta-text: #ffffff;
+    --fa-whatsapp-bg: #15803d;
+    --fa-whatsapp-rgb: 21, 128, 61;
+    --fa-whatsapp-text: #ffffff;
     --fa-input-border-resting: #64748b;
     --fa-text-muted: #475569;
     --fa-text-placeholder: #475569;
@@ -119,27 +147,59 @@
 }
 
 :root[data-contrast="high"] {
+    --fa-accent-rgb: 245, 121, 58 !important;
+    --fa-accent-glow: rgba(245, 121, 58, 0.28) !important;
+    --fa-text-glow-color: rgba(245, 121, 58, 0.45) !important;
     --fa-correct-rgb: 245, 121, 58;
     --fa-correct-hex: #f5793a;
+    --fa-positive-rgb: 245, 121, 58;
+    --fa-positive-border-rgb: 245, 121, 58;
+    --fa-positive-text: #ffcfb3;
+    --fa-negative-rgb: 56, 189, 248;
+    --fa-negative-border-rgb: 56, 189, 248;
+    --fa-negative-text: #bae6fd;
     --fa-partial-rgb: 133, 192, 249;
     --fa-partial-text: #85c0f9;
     --fa-in-progress-rgb: 133, 192, 249;
     --fa-in-progress-text: #85c0f9;
-    --fa-error-rgb: 248, 113, 113;
-    --fa-error-hex: #f87171;
+    --fa-error-rgb: 56, 189, 248;
+    --fa-error-hex: #38bdf8;
+    --fa-error-text: #bae6fd;
+    --fa-cta-start: #f5793a;
+    --fa-cta-end: #e86827;
+    --fa-cta-rgb: 245, 121, 58;
+    --fa-cta-text: #0b0d0e;
+    --fa-whatsapp-bg: #85c0f9;
+    --fa-whatsapp-rgb: 133, 192, 249;
+    --fa-whatsapp-text: #0b0d0e;
 }
 
 :root[data-theme="light"][data-contrast="high"] {
     --fa-accent-rgb: 194, 65, 12 !important;
     --fa-accent-glow: rgba(194, 65, 12, 0.2) !important;
+    --fa-text-glow-color: rgba(194, 65, 12, 0.2) !important;
     --fa-correct-rgb: 194, 65, 12;
     --fa-correct-hex: #c2410c;
+    --fa-positive-rgb: 194, 65, 12;
+    --fa-positive-border-rgb: 194, 65, 12;
+    --fa-positive-text: #9a3412;
+    --fa-negative-rgb: 3, 105, 161;
+    --fa-negative-border-rgb: 3, 105, 161;
+    --fa-negative-text: #075985;
     --fa-partial-rgb: 3, 105, 161;
     --fa-partial-text: #0369a1;
     --fa-in-progress-rgb: 3, 105, 161;
     --fa-in-progress-text: #0369a1;
-    --fa-error-rgb: 185, 28, 28;
-    --fa-error-hex: #b91c1c;
+    --fa-error-rgb: 3, 105, 161;
+    --fa-error-hex: #0369a1;
+    --fa-error-text: #075985;
+    --fa-cta-start: #c2410c;
+    --fa-cta-end: #9a3412;
+    --fa-cta-rgb: 194, 65, 12;
+    --fa-cta-text: #ffffff;
+    --fa-whatsapp-bg: #0369a1;
+    --fa-whatsapp-rgb: 3, 105, 161;
+    --fa-whatsapp-text: #ffffff;
 }
 
 html {
