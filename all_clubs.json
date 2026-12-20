@@ -771,9 +771,12 @@
     "market_value": 131566000
   },
   {
-    "club_id": "custom:club:unknown",
-    "name": "Футбольный клуб \"Локомотив\" Москва",
-    "market_value": 130950000
+    "club_id": "custom:club:lokomotiv-moscow",
+    "name": "Lokomotiv Moscow",
+    "market_value": 130950000,
+    "aliases": [
+      "Футбольный клуб \"Локомотив\" Москва"
+    ]
   },
   {
     "club_id": 338,
@@ -3426,7 +3429,10 @@
   {
     "club_id": "custom:club:hacken",
     "name": "Häcken",
-    "market_value": 6404200
+    "market_value": 6404200,
+    "aliases": [
+      "BK Häcken"
+    ]
   },
   {
     "club_id": 9007,
@@ -4340,7 +4346,10 @@
   {
     "club_id": 2863,
     "name": "América-MG",
-    "market_value": 2005200
+    "market_value": 2005200,
+    "aliases": [
+      "América (MG)"
+    ]
   },
   {
     "club_id": "custom:club:tj-tianhai",
@@ -4781,7 +4790,10 @@
   {
     "club_id": 503,
     "name": "Admira Wacker",
-    "market_value": 1185000
+    "market_value": 1185000,
+    "aliases": [
+      "Admira/Wacker"
+    ]
   },
   {
     "club_id": 6631,
@@ -6529,11 +6541,6 @@
     "club_id": "custom:club:moss",
     "name": "Moss",
     "market_value": 187000
-  },
-  {
-    "club_id": "custom:club:unknown-2",
-    "name": "Unknown",
-    "market_value": 186900
   },
   {
     "club_id": "custom:club:uta-bd",
@@ -11212,11 +11219,6 @@
     "market_value": 51
   },
   {
-    "club_id": "custom:club:unknown-3",
-    "name": "---",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:01-bamberg",
     "name": "01 Bamberg",
     "market_value": 0
@@ -13202,6 +13204,11 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:academia-ural",
+    "name": "Academia Ural",
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:academia-mt",
     "name": "Academia-MT",
     "market_value": 0
@@ -14304,21 +14311,14 @@
   {
     "club_id": "custom:club:admira-wacker-j",
     "name": "Admira Wacker J",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "Admira/Wacker J"
+    ]
   },
   {
     "club_id": "custom:club:admira-wn",
     "name": "Admira WN",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:admira-wacker-2",
-    "name": "Admira/Wacker",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:admira-wacker-j-2",
-    "name": "Admira/Wacker J",
     "market_value": 0
   },
   {
@@ -19572,11 +19572,6 @@
   {
     "club_id": "custom:club:amz-zenit-chel",
     "name": "AMZ-Zenit Chel",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:america-mg-2",
-    "name": "América (MG)",
     "market_value": 0
   },
   {
@@ -27656,11 +27651,6 @@
   {
     "club_id": "custom:club:anorga",
     "name": "Añorga",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:a-ademia-ural",
-    "name": "Aсademia Ural",
     "market_value": 0
   },
   {
@@ -49842,16 +49832,14 @@
   {
     "club_id": "custom:club:connah-s",
     "name": "Connah's",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "Connah’s"
+    ]
   },
   {
     "club_id": "custom:club:connah-s-quay",
     "name": "Connah's Quay",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:connah-s-2",
-    "name": "Connah’s",
     "market_value": 0
   },
   {
@@ -51841,11 +51829,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:csv-28",
-    "name": "CSV '28",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:csv-apeld",
     "name": "CSV Apeld",
     "market_value": 0
@@ -51868,7 +51851,10 @@
   {
     "club_id": 20351,
     "name": "CSV ´28",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "CSV '28"
+    ]
   },
   {
     "club_id": "custom:club:csw",
@@ -71201,11 +71187,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:f-sevastopol-2",
-    "name": "FС Sevastopol-2",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:g-archers-utd",
     "name": "G. Archers Utd",
     "market_value": 0
@@ -87212,6 +87193,22 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:industriya-borovs",
+    "name": "Industriya Borovs",
+    "market_value": 0,
+    "aliases": [
+      "Индустрия Боровс"
+    ]
+  },
+  {
+    "club_id": "custom:club:industriya-obnins",
+    "name": "Industriya Obnins",
+    "market_value": 0,
+    "aliases": [
+      "Индустрия Обнинс"
+    ]
+  },
+  {
     "club_id": "custom:club:indy-npsl",
     "name": "Indy NPSL",
     "market_value": 0
@@ -93175,6 +93172,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:kapan",
+    "name": "Kapan",
+    "market_value": 0,
+    "aliases": [
+      "Капан"
+    ]
+  },
+  {
     "club_id": "custom:club:kapaz-pfk",
     "name": "Kapaz PFK",
     "market_value": 0
@@ -97348,8 +97353,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:kolomyy",
-    "name": "Kolomyyа",
+    "club_id": "custom:club:kolomyya",
+    "name": "Kolomyya",
     "market_value": 0
   },
   {
@@ -106778,11 +106783,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:lokomotiv-moscow",
-    "name": "Lokomotiv Moscow",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:lokomotiv-nn",
     "name": "Lokomotiv NN",
     "market_value": 0
@@ -114084,6 +114084,14 @@
     "club_id": "custom:club:metallurg-enisey",
     "name": "Metallurg-Enisey",
     "market_value": 0
+  },
+  {
+    "club_id": "custom:club:metallurg-metizn",
+    "name": "Metallurg-Metizn",
+    "market_value": 0,
+    "aliases": [
+      "Металлург-Метизн"
+    ]
   },
   {
     "club_id": "custom:club:metallurg-mtsop",
@@ -154788,11 +154796,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:santos-ap",
-    "name": "Santos (AP)",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:santos-c",
     "name": "Santos C",
     "market_value": 0
@@ -154828,9 +154831,12 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:santos-ap-2",
+    "club_id": "custom:club:santos-ap",
     "name": "Santos-AP",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "Santos (AP)"
+    ]
   },
   {
     "club_id": "custom:club:santostefanese",
@@ -158405,7 +158411,10 @@
   {
     "club_id": "custom:club:sevastopol-2",
     "name": "Sevastopol 2",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "FC Sevastopol-2"
+    ]
   },
   {
     "club_id": "custom:club:sevegliano",
@@ -161932,6 +161941,14 @@
     "club_id": "custom:club:skawinka",
     "name": "Skawinka",
     "market_value": 0
+  },
+  {
+    "club_id": "custom:club:skd",
+    "name": "SKD",
+    "market_value": 0,
+    "aliases": [
+      "СКД"
+    ]
   },
   {
     "club_id": "custom:club:skd-smolensk",
@@ -165961,6 +165978,14 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:spartak-peresvet",
+    "name": "Spartak-Peresvet",
+    "market_value": 0,
+    "aliases": [
+      "Спартак-Пересвет"
+    ]
+  },
+  {
     "club_id": "custom:club:spartakalania",
     "name": "SpartakAlania",
     "market_value": 0
@@ -167293,7 +167318,10 @@
   {
     "club_id": "custom:club:st-joseph-s",
     "name": "St Joseph's",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "St. Joseph’s"
+    ]
   },
   {
     "club_id": "custom:club:st-martin",
@@ -167745,11 +167773,6 @@
   {
     "club_id": "custom:club:st-josephs-boys",
     "name": "St. Josephs Boys",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:st-joseph-s-2",
-    "name": "St. Joseph’s",
     "market_value": 0
   },
   {
@@ -169815,11 +169838,6 @@
   {
     "club_id": "custom:club:storgozia",
     "name": "Storgozia",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:storgozi",
-    "name": "Storgoziа",
     "market_value": 0
   },
   {
@@ -186348,12 +186366,10 @@
   {
     "club_id": "custom:club:usti-n-l",
     "name": "Usti n. L",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:usti-n-l-2",
-    "name": "Usti n/L",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "Usti n/L"
+    ]
   },
   {
     "club_id": "custom:club:usti-n-labem",
@@ -191944,16 +191960,14 @@
   {
     "club_id": "custom:club:vit-agovv",
     "name": "Vit./AGOVV",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "VIT/AGOVV"
+    ]
   },
   {
     "club_id": "custom:club:vit-agovv-jgd",
     "name": "Vit./AGOVV Jgd",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vit-agovv-2",
-    "name": "VIT/AGOVV",
     "market_value": 0
   },
   {
@@ -198113,8 +198127,8 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:xorazm-f",
-    "name": "Xorazm FС",
+    "club_id": "custom:club:xorazm-fc",
+    "name": "Xorazm FC",
     "market_value": 0
   },
   {
@@ -200189,6 +200203,14 @@
     "club_id": "custom:club:zavod",
     "name": "Zavod",
     "market_value": 0
+  },
+  {
+    "club_id": "custom:club:zavolzhye-engels",
+    "name": "Zavolzhye Engels",
+    "market_value": 0,
+    "aliases": [
+      "Заволжье Энгельс"
+    ]
   },
   {
     "club_id": "custom:club:zawisza",
@@ -202526,41 +202548,6 @@
   {
     "club_id": "custom:club:onisilos",
     "name": "ΚΝ Onisilos",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-4",
-    "name": "Заволжье Энгельс",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-5",
-    "name": "Индустрия Боровс",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-6",
-    "name": "Индустрия Обнинс",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-7",
-    "name": "Капан",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-8",
-    "name": "Металлург-Метизн",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-9",
-    "name": "СКД",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:unknown-10",
-    "name": "Спартак-Пересвет",
     "market_value": 0
   }
 ]
