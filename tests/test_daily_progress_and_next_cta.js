@@ -306,6 +306,7 @@ function createEnv({
   }
 
   return {
+    window: mockWin,
     FootyUI: mockWin.FootyUI,
     FootyI18n: mockWin.FootyI18n,
     FootyLobby: mockWin.FootyLobby,
@@ -741,9 +742,114 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   );
 }
 
-// 8. Web Share API, AbortError silent cancel, clipboard fallback + toast, and daily_scorecard_share analytics
+// 8. League Mode result modal renders league progress, omits UTC timer, and isolates Daily Progress
+{
+  const {
+    window: mockWin,
+    FootyUI,
+    modalCard,
+    activeIntervals,
+  } = createEnv({
+    url: 'https://playmaker.best/games/top_scorers.html?league=premier-league&p=1',
+  });
+
+  mockWin.FootyLeagueMode = {
+    active: {
+      slug: 'premier-league',
+      gameId: 'top_scorers',
+      leagueName: 'Premier League',
+      hubUrl: '/leagues/premier-league/',
+      index: 0,
+      total: 14,
+      storageGameId: 'top_scorers_league_premier-league',
+    },
+    getPackProgress: () => ({
+      solved: 3,
+      total: 14,
+      remaining: 11,
+      percent: 21,
+      allCompleted: false,
+      nextHref: 'top_scorers.html?league=premier-league&p=4',
+    }),
+  };
+
+  // Completing a League Mode puzzle must NOT leak into FootyDailyProgress (dailyOnly: true)
+  new FootyUI.FootyStorage('top_scorers').recordResult(1, true, 10, 10, false, 'win');
+  const dailySnap = FootyUI.FootyDailyProgress.getSnapshot({ lang: 'en', context: 'game' });
+  assert.strictEqual(
+    dailySnap.completed,
+    0,
+    'League Mode completion must not leak into Daily Mode progress snapshot'
+  );
+
+  const modal = new FootyUI.FootyModal('result-modal', {});
+  modal.show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 3,
+    gameId: 'top_scorers',
+    puzzleNum: 1,
+    isRestore: true,
+  });
+
+  const progressEl = modalCard.querySelector('#fa-modal-daily-progress');
+  const ctaWrap = modalCard.querySelector('#fa-modal-next-game-wrap');
+  assert.ok(progressEl.innerHTML.includes('3 / 14 SOLVED'), 'Must render league pack progress');
+  assert.ok(progressEl.innerHTML.includes('Premier League'), 'Must display active league name');
+  assert.ok(
+    !progressEl.innerHTML.includes('fa-modal-reset-timer'),
+    'Must omit UTC daily reset timer in League Mode'
+  );
+  assert.strictEqual(
+    activeIntervals.size,
+    0,
+    'Must not start UTC countdown interval in League Mode'
+  );
+  assert.ok(
+    ctaWrap.innerHTML.includes('id="fa-modal-next-league-cta"') &&
+      ctaWrap.innerHTML.includes('top_scorers.html?league=premier-league&amp;p=4') &&
+      ctaWrap.innerHTML.includes('NEXT LEAGUE PUZZLE'),
+    'Must render primary Next League Puzzle CTA pointing to next unsolved puzzle'
+  );
+  assert.ok(
+    ctaWrap.innerHTML.includes('id="fa-modal-league-hub-link"') &&
+      ctaWrap.innerHTML.includes('/leagues/premier-league/'),
+    'Must render secondary Back to League Hub link'
+  );
+
+  // When all pack puzzles are solved, render Back to League Hub as primary CTA
+  mockWin.FootyLeagueMode.getPackProgress = () => ({
+    solved: 14,
+    total: 14,
+    remaining: 0,
+    percent: 100,
+    allCompleted: true,
+    nextHref: null,
+  });
+  modal.show({
+    won: true,
+    outcome: 'win',
+    score: 10,
+    maxScore: 10,
+    streak: 14,
+    gameId: 'top_scorers',
+    puzzleNum: 14,
+    isRestore: true,
+  });
+  assert.ok(
+    ctaWrap.innerHTML.includes('id="fa-modal-league-hub-cta"') &&
+      ctaWrap.innerHTML.includes('BACK TO LEAGUE HUB') &&
+      !ctaWrap.innerHTML.includes('id="fa-modal-next-league-cta"'),
+    'Completed pack must render Back to League Hub as primary CTA'
+  );
+  console.log('✓ 8. League Mode result modal progress, CTAs, and dailyOnly isolation');
+}
+
+// 9. Web Share API, AbortError silent cancel, clipboard fallback + toast, and daily_scorecard_share analytics
 (async () => {
-  // 8a. Web Share API success
+  // 9a. Web Share API success
   {
     const env = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
     new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
@@ -793,7 +899,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(gtagEv[2].locale, 'en');
   }
 
-  // 8b. AbortError cancellation ignored silently (no clipboard fallback, no toast, no analytics error)
+  // 9b. AbortError cancellation ignored silently (no clipboard fallback, no toast, no analytics error)
   {
     const env = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
     new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
@@ -821,7 +927,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(toastCalled, false, 'AbortError must not show a toast');
   }
 
-  // 8c. Non-abort share error falls back to clipboard + FootyUI.toast + analytics
+  // 9c. Non-abort share error falls back to clipboard + FootyUI.toast + analytics
   {
     const env = createEnv({ url: 'https://playmaker.best/es/', includeLobby: true });
     new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
@@ -876,7 +982,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   }
 
   console.log(
-    '✓ 8. Web Share API, AbortError silence, clipboard fallback + toast, and daily_scorecard_share analytics'
+    '✓ 9. Web Share API, AbortError silence, clipboard fallback + toast, and daily_scorecard_share analytics'
   );
   console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
 })().catch((err) => {

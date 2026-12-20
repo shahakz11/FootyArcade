@@ -23,14 +23,12 @@ function classifyStatsBucket(gameId, entry) {
     if (!entry.won || entry.outcome === 'loss') return 'missed';
     const rawScore = Number(entry.score);
     const maxS = Number(entry.maxScore) || 5;
-    const clues =
-      gameId === 'played_with'
-        ? Number.isFinite(rawScore)
-          ? Math.min(5, Math.max(1, Math.round(maxS + 1 - rawScore)))
-          : 5
-        : Number.isFinite(rawScore)
-          ? Math.min(5, Math.max(1, Math.round(rawScore)))
-          : 5;
+    const clues = Number.isFinite(rawScore)
+      ? Math.min(
+          5,
+          Math.max(1, Math.round(gameId === 'played_with' ? maxS + 1 - rawScore : rawScore))
+        )
+      : 5;
     return String(clues);
   }
 
@@ -63,22 +61,11 @@ export function computeGameStatsData(gameId) {
   const isEs = isSpanishLocale();
   const missedLabel = statsT('stats_missed', isEs ? 'Fallado' : 'Missed');
 
-  const bucketDefs = isClueGame
-    ? [
-        { key: '1', label: '1' },
-        { key: '2', label: '2' },
-        { key: '3', label: '3' },
-        { key: '4', label: '4' },
-        { key: '5', label: '5' },
-        { key: 'missed', label: missedLabel },
-      ]
-    : [
-        { key: '100%', label: '100%' },
-        { key: '75-99%', label: '75–99%' },
-        { key: '50-74%', label: '50–74%' },
-        { key: '1-49%', label: '1–49%' },
-        { key: 'missed', label: missedLabel },
-      ];
+  const bucketDefs = (
+    isClueGame ? ['1', '2', '3', '4', '5'] : ['100%', '75-99%', '50-74%', '1-49%']
+  )
+    .map((key) => ({ key, label: key.replace('-', '–') }))
+    .concat({ key: 'missed', label: missedLabel });
 
   const counts = Object.create(null);
   bucketDefs.forEach((b) => {
@@ -149,16 +136,12 @@ export function closeStatsModal() {
 }
 
 function resolveStatsGameId(explicitGameId) {
-  if (explicitGameId && explicitGameId !== 'lobby') return explicitGameId;
-  const meta = getActiveGameMetadata();
-  if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.GAME_ID === 'string' &&
-    window.GAME_ID &&
-    window.GAME_ID !== 'lobby'
-  ) {
-    return window.GAME_ID;
+  for (const id of [
+    explicitGameId,
+    getActiveGameMetadata()?.gameId,
+    typeof window !== 'undefined' && typeof window.GAME_ID === 'string' && window.GAME_ID,
+  ]) {
+    if (id && id !== 'lobby') return id;
   }
   return null;
 }
@@ -205,8 +188,19 @@ export function openStatsModal(explicitGameId, triggerEl) {
           })
           .join('')}</div>`;
 
-  const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
-  const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
+  const activeLeague =
+    typeof window !== 'undefined' && window.FootyLeagueMode?.active?.gameId === gameId
+      ? window.FootyLeagueMode.active
+      : null;
+  const modalSubtitle = activeLeague?.leagueName
+    ? `${activeLeague.leagueName} • ${statsTitle}`
+    : statsTitle;
+  const showDailyFooter = !activeLeague && data.hasPlayedToday;
+  const footerHiddenCls = showDailyFooter ? '' : ' hidden';
+  const countdownInitial = showDailyFooter ? formatTimeUntilNextUtcDay() : '00:00:00';
+  const leagueAttr = activeLeague?.slug
+    ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"`
+    : '';
 
   let modal = $id('stats-modal');
   if (!modal) {
@@ -232,9 +226,9 @@ export function openStatsModal(explicitGameId, triggerEl) {
     .join('');
 
   modal.innerHTML =
-    `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
+    `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
     `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
-    `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
+    `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
     `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
     `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
     `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
@@ -242,42 +236,29 @@ export function openStatsModal(explicitGameId, triggerEl) {
     `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
     `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span>${statsSvg(16, 2.4, 'M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z')}</button></footer></section>`;
 
-  const closeBtn = modal.querySelector('#stats-close-btn');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', closeStatsModal);
-  }
-
-  const shareBtn = modal.querySelector('#stats-share-btn');
-  if (shareBtn) {
-    shareBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (runtimeState.lastEndGameOpts) {
-        share(
-          Object.assign({}, runtimeState.lastEndGameOpts, {
-            shareSurface: 'stats_modal_share_btn',
-          })
-        );
-      } else if (data.todayResult) {
-        const meta = getActiveGameMetadata();
-        const fallbackOpts = {
-          gameId: activeStatsGameId,
-          puzzleNum: data.lastPuzzleNum || (meta && meta.puzzleNum) || 0,
-          won: Boolean(data.todayResult.won),
-          outcome: data.todayResult.outcome || (data.todayResult.won ? 'win' : 'loss'),
-          score: data.todayResult.score,
-          maxScore: data.todayResult.maxScore,
-          shareSurface: 'stats_modal_share_btn',
-        };
-        if (data.todayResult.lives !== undefined) {
-          fallbackOpts.lives = data.todayResult.lives;
-        }
-        share(fallbackOpts);
-      }
-    });
-  }
+  modal.querySelector('#stats-close-btn')?.addEventListener('click', closeStatsModal);
+  modal.querySelector('#stats-share-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (runtimeState.lastEndGameOpts) {
+      share({ ...runtimeState.lastEndGameOpts, shareSurface: 'stats_modal_share_btn' });
+    } else if (data.todayResult) {
+      const r = data.todayResult;
+      const fallbackOpts = {
+        gameId: activeStatsGameId,
+        puzzleNum: data.lastPuzzleNum || getActiveGameMetadata()?.puzzleNum || 0,
+        won: Boolean(r.won),
+        outcome: r.outcome || (r.won ? 'win' : 'loss'),
+        score: r.score,
+        maxScore: r.maxScore,
+        shareSurface: 'stats_modal_share_btn',
+      };
+      if (r.lives !== undefined) fallbackOpts.lives = r.lives;
+      share(fallbackOpts);
+    }
+  });
 
   stopStatsCountdown();
-  if (data.hasPlayedToday) {
+  if (showDailyFooter) {
     statsCountdownInterval = setInterval(() => {
       const timerEl = $id('stats-countdown-timer');
       if (timerEl) {

@@ -1396,10 +1396,21 @@
 
   /**
    * @param {string} gameId — e.g. "top_transfers"
+   * @param {{ dailyOnly?: boolean }} [opts]
    */
-  function FootyStorage(gameId) {
+  function FootyStorage(gameId, opts) {
+    const isDailyOnly = Boolean(opts?.dailyOnly);
+    const activeLeague =
+      !isDailyOnly && typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+    const resolverScopedId = !isDailyOnly && storageScopeResolver?.(gameId);
+    const isNativeLeagueScoped = Boolean(activeLeague?.gameId === gameId && activeLeague.slug);
     const scopedGameId =
-      (typeof storageScopeResolver === 'function' && storageScopeResolver(gameId)) || gameId;
+      resolverScopedId ||
+      (isNativeLeagueScoped
+        ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
+        : gameId);
+    const isLeagueScoped =
+      isNativeLeagueScoped || Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
     let cachedMainRaw = undefined;
@@ -1619,7 +1630,7 @@
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !archiveMode && res.date !== todayStr()) {
+      if (res && !archiveMode && !isLeagueScoped && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -1827,14 +1838,15 @@
       const today = todayStr();
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (archiveMode || existing.date === today)) {
+      if (existing && (archiveMode || isLeagueScoped || existing.date === today)) {
         return Object.assign({}, d, { streak: getActiveStreak(d) });
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
       if (!archiveMode) {
-        const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
+        const dayDiff = utcDayDiff(d.lastPlayedDate, today);
+        const isConsecutiveDay = dayDiff === 1 || (isLeagueScoped && dayDiff === 0);
         d.played++;
         if (won) {
           d.won++;
@@ -3353,6 +3365,13 @@
   // User feedback modal and webhook submission
 
   let openFeedbackModalHandler = null;
+  const getFeedbackPreviewNotice = (isEs) =>
+    _tKey(
+      'feedback_preview_notice',
+      isEs
+        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+    );
 
   async function submitFeedbackPayload(rawPayload) {
     const isEs = isSpanishLocale();
@@ -3695,14 +3714,8 @@
           isBackInTime,
           guess,
         });
-        if (result && result.skipped) {
-          const previewNotice = t(
-            'feedback_preview_notice',
-            isEs
-              ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-              : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
-          );
-          showFeedbackNotice(previewNotice);
+        if (result?.skipped) {
+          showFeedbackNotice(getFeedbackPreviewNotice(isEs));
           return;
         }
 
@@ -3903,12 +3916,7 @@
     const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
     const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
     const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
-    const previewNotice = t(
-      'feedback_preview_notice',
-      isEs
-        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
-        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
-    );
+    const previewNotice = getFeedbackPreviewNotice(isEs);
     const successMsg = isEs
       ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
       : 'Report submitted! Thank you for helping keep Playmaker accurate.';
@@ -3939,15 +3947,9 @@
     };
 
     refreshContextPill();
-    if (typeof gameEl?.addEventListener === 'function') {
-      gameEl.addEventListener('change', refreshContextPill);
-    }
-    if (typeof puzzleEl?.addEventListener === 'function') {
-      puzzleEl.addEventListener('input', refreshContextPill);
-    }
-    if (typeof guessEl?.addEventListener === 'function') {
-      guessEl.addEventListener('input', refreshContextPill);
-    }
+    gameEl?.addEventListener?.('change', refreshContextPill);
+    puzzleEl?.addEventListener?.('input', refreshContextPill);
+    guessEl?.addEventListener?.('input', refreshContextPill);
 
     const showStatus = (text, ok) => {
       if (!statusEl) return;
@@ -4265,77 +4267,38 @@
     }
 
     function startUtcCountdown(onTick, intervalMs = 1000) {
-      if (typeof onTick === 'function') {
-        onTick(formatUtcCountdown());
-      }
-      if (typeof setInterval !== 'function') {
-        return () => {};
-      }
-      const timerId = setInterval(() => {
-        if (typeof onTick === 'function') {
-          onTick(formatUtcCountdown());
-        }
-      }, intervalMs);
-      if (timerId && typeof timerId.unref === 'function') {
-        timerId.unref();
-      }
+      onTick?.(formatUtcCountdown());
+      if (typeof setInterval !== 'function') return () => {};
+      const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
+      timerId?.unref?.();
       let stopped = false;
       return () => {
         if (stopped) return;
         stopped = true;
-        if (typeof clearInterval === 'function') {
-          clearInterval(timerId);
-        }
+        if (typeof clearInterval === 'function') clearInterval(timerId);
       };
     }
 
     function resolveLocale(opts = {}) {
       if (opts.lang === 'es' || opts.locale === 'es') return 'es';
       if (opts.lang === 'en' || opts.locale === 'en') return 'en';
-      const isI18nEs =
-        typeof FootyI18n !== 'undefined' &&
-        typeof FootyI18n.getLang === 'function' &&
-        FootyI18n.getLang() === 'es';
-      const isPathEs =
-        typeof window !== 'undefined' &&
-        window.location &&
-        typeof window.location.pathname === 'string' &&
-        (window.location.pathname === '/es' ||
-          window.location.pathname.startsWith('/es/') ||
-          window.location.pathname.includes('/es/'));
-      return isI18nEs || isPathEs ? 'es' : 'en';
+      return isSpanishLocale() ? 'es' : 'en';
     }
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-      const pathname =
-        typeof window !== 'undefined' &&
-        window.location &&
-        typeof window.location.pathname === 'string'
-          ? window.location.pathname
-          : '';
+      const pathname = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
       if (pathname.includes('/games/')) return 'game';
-      if (
-        pathname === '/' ||
-        pathname === '/index.html' ||
-        pathname === '/es' ||
-        pathname === '/es/' ||
-        pathname === '/es/index.html'
-      ) {
-        return 'hub';
-      }
-      return 'root';
+      return /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(pathname) ? 'hub' : 'root';
     }
 
     function extractGameFile(gameOrFile) {
       if (!gameOrFile) return '';
-      if (typeof gameOrFile === 'string') {
-        return gameOrFile.replace(/^.*\//, '');
-      }
-      if (gameOrFile.file) return String(gameOrFile.file).replace(/^.*\//, '');
-      if (gameOrFile.link) return String(gameOrFile.link).replace(/^.*\//, '');
-      if (gameOrFile.id) return `${gameOrFile.id}.html`;
-      return '';
+      const raw =
+        typeof gameOrFile === 'string'
+          ? gameOrFile
+          : gameOrFile.file || gameOrFile.link || (gameOrFile.id ? `${gameOrFile.id}.html` : '');
+      return raw ? String(raw).replace(/^.*\//, '') : '';
     }
 
     function resolveGameUrl(gameOrFile, opts = {}) {
@@ -4408,7 +4371,7 @@
           todayStatus = statusByGameId[game.id];
         } else {
           try {
-            const storage = new FootyStorage(game.id);
+            const storage = new FootyStorage(game.id, { dailyOnly: true });
             todayStatus = storage.getTodayStatus();
           } catch (_) {}
         }
@@ -4447,7 +4410,7 @@
 
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-        .map((g) => Object.assign({}, g, { rank: NEXT_PRIORITY[g.status] || 1 }));
+        .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
 
       candidates.sort((a, b) => {
         const newA = a.isNew ? 0 : 1;
@@ -4525,7 +4488,7 @@
     const otherGames = rawOtherGames.map((game, originalIndex) => {
       let todayStatus = { status: 'unplayed' };
       try {
-        const storage = new FootyStorage(game.id);
+        const storage = new FootyStorage(game.id, { dailyOnly: true });
         todayStatus = storage.getTodayStatus();
       } catch (_) {}
       const rank = STATUS_PRIORITY[todayStatus.status] || 1;
@@ -4619,10 +4582,6 @@
     return { theme, contrast };
   }
 
-  function _settingsT(key, fallback) {
-    return _tKey(key, fallback);
-  }
-
   function _settingsSvg(size, strokeWidth, innerPaths) {
     return (
       `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
@@ -4701,14 +4660,14 @@
 
   function _syncSettingsSwitchStates(prefs) {
     const current = _normalizePrefs(prefs);
-    const darkSwitch = $id('fa-toggle-dark-theme');
-    if (darkSwitch && typeof darkSwitch.setAttribute === 'function') {
-      darkSwitch.setAttribute('aria-checked', current.theme === 'dark' ? 'true' : 'false');
-    }
-    const hcSwitch = $id('fa-toggle-high-contrast');
-    if (hcSwitch && typeof hcSwitch.setAttribute === 'function') {
-      hcSwitch.setAttribute('aria-checked', current.contrast === 'high' ? 'true' : 'false');
-    }
+    $id('fa-toggle-dark-theme')?.setAttribute?.(
+      'aria-checked',
+      current.theme === 'dark' ? 'true' : 'false'
+    );
+    $id('fa-toggle-high-contrast')?.setAttribute?.(
+      'aria-checked',
+      current.contrast === 'high' ? 'true' : 'false'
+    );
   }
 
   function _ensureSettingsModal() {
@@ -4737,113 +4696,80 @@
     const modal = _ensureSettingsModal();
     const prefs = getDisplayPrefs();
     const isEs = isSpanishLocale();
+    const esc = escapeStatsHtml;
+    const t = (k, en, es) => _tKey(k, isEs ? es : en);
 
-    const title = _settingsT('settings_title', isEs ? 'Ajustes' : 'Settings');
-    const subtitle = _settingsT(
-      'settings_subtitle',
-      isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'
-    );
-    const closeAria = _settingsT('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings');
-    const darkLabel = _settingsT('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme');
-    const darkDesc = _settingsT(
-      'settings_dark_theme_desc',
-      isEs
-        ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
-        : 'Use a dark stadium surface. Turn off for Light Mode.'
-    );
-    const hcLabel = _settingsT(
-      'settings_high_contrast_label',
-      isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'
-    );
-    const hcDesc = _settingsT(
-      'settings_high_contrast_desc',
-      isEs
-        ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
-        : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
-    );
-
-    const isDark = prefs.theme === 'dark';
-    const isHighContrast = prefs.contrast === 'high';
+    const renderRow = (prefix, toggleId, checked, label, desc) =>
+      `<div class="fa-settings-row"><div class="fa-settings-copy">` +
+      `<span id="fa-setting-${prefix}-label" class="fa-settings-row-label">${esc(label)}</span>` +
+      `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
+      `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
 
     modal.innerHTML =
-      `<div class="fa-settings-card">` +
-      `<div class="fa-settings-header">` +
-      `<div>` +
-      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${escapeStatsHtml(title)}</h2>` +
-      `<p class="fa-settings-subtitle">${escapeStatsHtml(subtitle)}</p>` +
-      `</div>` +
-      `<button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${escapeStatsHtml(closeAria)}">` +
+      `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
+      `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
+      `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
+      `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
       _settingsSvg(20, 2.25, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') +
-      `</button>` +
-      `</div>` +
-      `<div class="fa-settings-list">` +
-      `<div class="fa-settings-row">` +
-      `<div class="fa-settings-copy">` +
-      `<span id="fa-setting-dark-label" class="fa-settings-row-label">${escapeStatsHtml(darkLabel)}</span>` +
-      `<span id="fa-setting-dark-desc" class="fa-settings-row-desc">${escapeStatsHtml(darkDesc)}</span>` +
-      `</div>` +
-      `<button type="button" id="fa-toggle-dark-theme" class="fa-switch" role="switch" aria-checked="${isDark ? 'true' : 'false'}" aria-labelledby="fa-setting-dark-label" aria-describedby="fa-setting-dark-desc">` +
-      `<span class="fa-switch-thumb" aria-hidden="true"></span>` +
-      `</button>` +
-      `</div>` +
-      `<div class="fa-settings-row">` +
-      `<div class="fa-settings-copy">` +
-      `<span id="fa-setting-hc-label" class="fa-settings-row-label">${escapeStatsHtml(hcLabel)}</span>` +
-      `<span id="fa-setting-hc-desc" class="fa-settings-row-desc">${escapeStatsHtml(hcDesc)}</span>` +
-      `</div>` +
-      `<button type="button" id="fa-toggle-high-contrast" class="fa-switch" role="switch" aria-checked="${isHighContrast ? 'true' : 'false'}" aria-labelledby="fa-setting-hc-label" aria-describedby="fa-setting-hc-desc">` +
-      `<span class="fa-switch-thumb" aria-hidden="true"></span>` +
-      `</button>` +
-      `</div>` +
-      `</div>` +
-      `</div>`;
+      `</button></div><div class="fa-settings-list">` +
+      renderRow(
+        'dark',
+        'fa-toggle-dark-theme',
+        prefs.theme === 'dark',
+        t('settings_dark_theme_label', 'Dark Theme', 'Tema Oscuro'),
+        t(
+          'settings_dark_theme_desc',
+          'Use a dark stadium surface. Turn off for Light Mode.',
+          'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+        )
+      ) +
+      renderRow(
+        'hc',
+        'fa-toggle-high-contrast',
+        prefs.contrast === 'high',
+        t('settings_high_contrast_label', 'High Contrast Mode', 'Modo Alto Contraste'),
+        t(
+          'settings_high_contrast_desc',
+          'For improved color vision. Uses orange and sky blue for states and shared grids.',
+          'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+        )
+      ) +
+      `</div></div>`;
 
-    const closeBtn = modal.querySelector('#fa-settings-close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', closeSettingsModal);
-    }
+    modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
-    const darkSwitch = modal.querySelector('#fa-toggle-dark-theme');
-    if (darkSwitch) {
-      darkSwitch.addEventListener('click', () => {
-        const current = getDisplayPrefs();
-        const nextTheme = current.theme === 'dark' ? 'light' : 'dark';
-        setDisplayPrefs({ theme: nextTheme });
-        const msg =
-          nextTheme === 'dark'
-            ? _settingsT(
-                'settings_dark_theme_on_announce',
-                isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
-              )
-            : _settingsT(
-                'settings_dark_theme_off_announce',
-                isEs ? 'Modo claro activado.' : 'Light mode enabled.'
-              );
-        FootyAnnouncer.announce(msg, 'polite');
-        trackEvent('display_setting_toggle', { setting: 'theme', value: nextTheme });
+    const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
+      modal.querySelector(id)?.addEventListener('click', () => {
+        const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
+        setDisplayPrefs({ [key]: next });
+        FootyAnnouncer.announce(t(...(next === onVal ? onMsg : offMsg)), 'polite');
+        trackEvent('display_setting_toggle', { setting: key, value: next });
       });
-    }
-
-    const hcSwitch = modal.querySelector('#fa-toggle-high-contrast');
-    if (hcSwitch) {
-      hcSwitch.addEventListener('click', () => {
-        const current = getDisplayPrefs();
-        const nextContrast = current.contrast === 'high' ? 'default' : 'high';
-        setDisplayPrefs({ contrast: nextContrast });
-        const msg =
-          nextContrast === 'high'
-            ? _settingsT(
-                'settings_high_contrast_on_announce',
-                isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
-              )
-            : _settingsT(
-                'settings_high_contrast_off_announce',
-                isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
-              );
-        FootyAnnouncer.announce(msg, 'polite');
-        trackEvent('display_setting_toggle', { setting: 'contrast', value: nextContrast });
-      });
-    }
+    };
+    bindToggle(
+      '#fa-toggle-dark-theme',
+      'theme',
+      'dark',
+      'light',
+      ['settings_dark_theme_on_announce', 'Dark theme enabled.', 'Tema oscuro activado.'],
+      ['settings_dark_theme_off_announce', 'Light mode enabled.', 'Modo claro activado.']
+    );
+    bindToggle(
+      '#fa-toggle-high-contrast',
+      'contrast',
+      'high',
+      'default',
+      [
+        'settings_high_contrast_on_announce',
+        'High contrast mode enabled.',
+        'Modo de alto contraste activado.',
+      ],
+      [
+        'settings_high_contrast_off_announce',
+        'High contrast mode disabled.',
+        'Modo de alto contraste desactivado.',
+      ]
+    );
 
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
@@ -4856,19 +4782,16 @@
 
   function _createSettingsButton() {
     const isEs = isSpanishLocale();
-    const btnAria = _settingsT(
-      'settings_btn_aria',
-      isEs ? 'Ajustes de pantalla' : 'Display settings'
-    );
-    const btnTitle = _settingsT('settings_title', isEs ? 'Ajustes' : 'Settings');
-
     const btn = $el('button');
     btn.id = 'fa-settings-btn';
     btn.type = 'button';
     btn.className =
       'fa-header-settings-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-    btn.setAttribute('aria-label', btnAria);
-    btn.setAttribute('title', btnTitle);
+    btn.setAttribute(
+      'aria-label',
+      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
+    );
+    btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
     btn.innerHTML = _settingsSvg(
       20,
       2,
