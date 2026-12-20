@@ -10,7 +10,6 @@ const STAT_I18N_MAP = {
   'international.goals': ['mol_stat_international_goals', 'International Goals'],
   'overall.total_appearances': ['mol_stat_overall_total_appearances', 'Career Appearances'],
   'overall.total_goals': ['mol_stat_overall_total_goals', 'Career Goals'],
-  'overall.total_assists': ['mol_stat_overall_total_assists', 'Career Assists'],
 };
 
 FootyUI.bootGamePermalink(
@@ -279,7 +278,8 @@ FootyUI.bootGamePermalink(
         typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
           ? FootyI18n.translatePosition(node.position || '')
           : node.position || '';
-      return [nat, pos].filter(Boolean).join(' · ');
+      const disambig = node.disambiguation ? String(node.disambiguation).trim() : '';
+      return [nat, pos, disambig].filter(Boolean).join(' · ');
     }
 
     function renderProgressBar() {
