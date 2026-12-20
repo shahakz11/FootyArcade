@@ -62,7 +62,7 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
+  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, charset: 'utf8' },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -125,6 +125,35 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function compactGamesRegistrySource(rawSource) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const origList = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(origList) || origList.length === 0) return rawSource;
+  const keys = ['id', 'icon', 'color', 'defaultName', 'defaultTagline', 'launchDate', 'cycleDays'];
+  const canPack = origList.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const itemKeys = Object.keys(item);
+    return itemKeys.length === keys.length && keys.every((k) => k in item);
+  });
+  if (!canPack) return rawSource;
+  const rows = origList.map((g) => keys.map((k) => g[k]));
+  const replacement = [
+    `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id, icon, color, defaultName, defaultTagline, launchDate, cycleDays]) => ({`,
+    '  id,',
+    '  icon,',
+    '  color,',
+    '  defaultName,',
+    '  defaultTagline,',
+    '  launchDate,',
+    '  cycleDays,',
+    '}));',
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -164,6 +193,7 @@ async function buildFootyUiJs() {
     bundle: true,
     format: 'iife',
     target: 'es2022',
+    charset: 'utf8',
     minify: true,
     legalComments: 'none',
     define: {
@@ -175,6 +205,10 @@ async function buildFootyUiJs() {
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactGamesRegistrySource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
