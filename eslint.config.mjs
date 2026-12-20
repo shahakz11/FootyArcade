@@ -13,6 +13,7 @@ export default [
       'games/*.min.js',
       'games/engines/*.min.js',
       'games/footy-ui.js',
+      'games/footy-shell.js',
       'assets/**',
       'private/**',
       'reports/**',

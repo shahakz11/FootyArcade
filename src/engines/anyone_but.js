@@ -219,6 +219,7 @@ FootyUI.bootGamePermalink(
           customEmojiGrid: buildAnyoneButEmojiGrid(),
           streak: stats.streak || 0,
           backInTimeLinks: bitLinks,
+          ...computeAnyoneButRarity(),
         });
       },
     });
@@ -1148,6 +1149,35 @@ FootyUI.bootGamePermalink(
       return true;
     }
 
+    function computeAnyoneButRarity() {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
+      const picks = [];
+      let totalSlots = 0;
+      const buckets = activeGameData && activeGameData.rarity_buckets;
+      (activeGameData && activeGameData.tables ? activeGameData.tables : []).forEach((tbl, idx) => {
+        const answers = tbl.answers || [];
+        totalSlots += answers.length;
+        const solvedSet = solvedAnswers[idx];
+        if (solvedSet && solvedSet.size > 0) {
+          solvedSet.forEach((name) => {
+            const w = FootyEngineKit.lookupPlayerRarityWeight(
+              name,
+              answers,
+              tbl.rarity_weights,
+              buckets
+            );
+            picks.push({ name, weight: w });
+          });
+        }
+      });
+      return FootyEngineKit.computeRaritySummary(picks, totalSlots);
+    }
+
     function checkWinCondition() {
       if (!activeGameData) return;
       let allFilled = true;
@@ -1274,6 +1304,7 @@ FootyUI.bootGamePermalink(
         customEmojiGrid: buildAnyoneButEmojiGrid(),
         streak: stats.streak || 0,
         backInTimeLinks: bitLinks,
+        ...computeAnyoneButRarity(),
       });
     }
 

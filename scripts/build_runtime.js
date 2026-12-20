@@ -38,6 +38,24 @@ const FOOTY_UI_JS_MODULES = [
   'index.js',
 ];
 
+// Ordered non-game shell ES modules under src/footy-ui/js/ assembled into
+// games/footy-shell.js and bundled via esbuild into games/footy-shell.min.js.
+const FOOTY_SHELL_JS_MODULES = [
+  'state.js',
+  'core.js',
+  'registry.js',
+  'accessibility.js',
+  'notifications.js',
+  'storage.js',
+  'consent.js',
+  'analytics.js',
+  'feedback.js',
+  'pwa.js',
+  'daily-progress.js',
+  'settings.js',
+  'shell.js',
+];
+
 const ENGINE_GAMES = [
   'anyone_but',
   'club_connect',
@@ -67,6 +85,7 @@ const STANDALONE_TARGETS = [
     out: 'games/footy-lobby.min.js',
     js: true,
     compactFallbackGames: true,
+    compactFallbacks: true,
     charset: 'utf8',
   },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
@@ -131,7 +150,7 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
-function compactGamesRegistrySource(rawSource) {
+function compactRegistrySource(rawSource) {
   const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
   if (!match) return rawSource;
   const vm = require('vm');
@@ -238,12 +257,31 @@ function compactFallbackGamesSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function getBilingualI18nKeys() {
+  const vm = require('vm');
+  const raw = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+  const sb = { window: {}, document: {}, location: { pathname: '/' } };
+  vm.runInNewContext(raw, sb);
+  const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
+  if (!T || !T.en || !T.es) return new Set();
+  return new Set(Object.keys(T.en).filter((k) => T.es[k] !== undefined));
+}
+
+function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
+  if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
+  return rawSource.replace(
+    /((?:\bFootyI18n\.t|\b_tKey|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
+    (match, fn, key, _esQ, enLiteral) =>
+      bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
+  );
+}
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
   const manifestPath = path.join(ROOT, 'games', 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  const bilingualKeys = getBilingualI18nKeys();
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
@@ -292,7 +330,14 @@ async function buildFootyUiJs() {
             loader: 'js',
           }));
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
-            contents: compactGamesRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
+            contents: compactRedundantI18nFallbacks(
+              fs.readFileSync(args.path, 'utf8'),
+              bilingualKeys
+            ),
             loader: 'js',
           }));
         },
@@ -306,6 +351,53 @@ async function buildFootyUiJs() {
   return [
     { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
     { relOut: 'games/footy-ui.min.js', absOut: minOutfile, content: minContent },
+  ];
+}
+
+async function buildFootyShellJs() {
+  const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
+  const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
+  const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
+
+  const chunks = [];
+  for (const modName of FOOTY_SHELL_JS_MODULES) {
+    const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    const body = stripModuleSyntax(raw);
+    chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
+  }
+
+  const assembled = [
+    '/*',
+    ' * Generated from src/footy-ui/js/ via `npm run build:runtime` — edit modular sources, not this file.',
+    ' */',
+    '(function () {',
+    "  'use strict';",
+    '',
+    chunks.join('\n\n'),
+    '})();',
+    '',
+  ].join('\n');
+
+  const devContent = await prettier.format(assembled, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+
+  const minResult = await esbuild.build({
+    entryPoints: [path.join(jsDir, 'shell.js')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2022',
+    minify: true,
+    legalComments: 'none',
+    write: false,
+    outfile: minOutfile,
+  });
+  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+
+  return [
+    { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },
+    { relOut: 'games/footy-shell.min.js', absOut: minOutfile, content: minContent },
   ];
 }
 
@@ -351,7 +443,11 @@ function buildFootyUiCss() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactMinifiedCss(minResult.outputFiles[0].text);
+  const monoStack = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
+  let minContent = compactMinifiedCss(minResult.outputFiles[0].text);
+  if (minContent.split(monoStack).length > 4) {
+    minContent = `:root{--_fm:${monoStack}}` + minContent.replaceAll(monoStack, 'var(--_fm)');
+  }
 
   return [
     { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },
@@ -424,13 +520,17 @@ function compactI18nSource(rawSource) {
   return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 }
 
-function buildStandaloneTarget(target) {
+function buildStandaloneTarget(target, bilingualKeys) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
-  if (target.compactI18n || target.compactFallbackGames) {
-    const raw = fs.readFileSync(entry, 'utf8');
-    const compacted = target.compactI18n ? compactI18nSource(raw) : compactFallbackGamesSource(raw);
+  if (target.compactI18n || target.compactFallbackGames || target.compactFallbacks) {
+    let compacted = fs.readFileSync(entry, 'utf8');
+    if (target.compactI18n) compacted = compactI18nSource(compacted);
+    if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
+    if (target.compactFallbacks) {
+      compacted = compactRedundantI18nFallbacks(compacted, bilingualKeys);
+    }
     result = esbuild.transformSync(compacted, {
       loader: 'js',
       minify: true,
@@ -458,10 +558,15 @@ function buildStandaloneTarget(target) {
 
 async function main() {
   const checkOnly = process.argv.includes('--check');
-  const outputs = [...(await buildFootyUiJs()), ...buildFootyUiCss()];
+  const outputs = [
+    ...(await buildFootyUiJs()),
+    ...(await buildFootyShellJs()),
+    ...buildFootyUiCss(),
+  ];
 
+  const bilingualKeys = getBilingualI18nKeys();
   for (const target of STANDALONE_TARGETS) {
-    outputs.push(...buildStandaloneTarget(target));
+    outputs.push(...buildStandaloneTarget(target, bilingualKeys));
   }
 
   const stale = [];
