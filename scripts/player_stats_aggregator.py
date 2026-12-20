@@ -102,7 +102,7 @@ CURATED_LEGEND_OVERRIDES: dict[int, dict] = {
         "position": "Attack",
         "sub_position": "Centre-Forward",
         "peak_market_value": 45000000.0,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Thierry_Henry_2011.jpg/800px-Thierry_Henry_2011.jpg",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
         "club": {
             "appearances": 794,
             "goals": 360,

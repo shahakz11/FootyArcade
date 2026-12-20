@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import os
 import random
+import re
 import unicodedata
 from collections import Counter
 from typing import Any
@@ -59,6 +60,22 @@ STAT_META_BY_KEY: dict[str, tuple[str, str, str, str]] = {
 }
 
 _CACHED_PROFILES: dict[str, list[dict[str, Any]]] = {}
+
+# Verified Transfermarkt player portrait URL pattern (rejects empty strings,
+# default.jpg silhouettes, placeholders, and broken external thumbnails).
+VALID_PORTRAIT_URL_RE = re.compile(
+    r"^https://img\.a\.transfermarkt\.technology/portrait/(?:header|big)/"
+    r"(?:s_)?\d+(?:[-_]\d+)*\.(?:jpe?g|png)(?:\?lm=\d+)?$",
+    re.IGNORECASE,
+)
+
+
+def is_valid_portrait_url(url: Any) -> bool:
+    """Returns True iff ``url`` is a verified, non-placeholder player portrait URL."""
+    cleaned = str(url or "").strip()
+    if not cleaned:
+        return False
+    return bool(VALID_PORTRAIT_URL_RE.match(cleaned))
 
 
 def _extract_stat_int(profile: dict[str, Any], stat_key: str) -> int | None:
@@ -146,8 +163,10 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
             "birth_year": birth_year,
             "stats": stats,
         }
+        if not is_valid_portrait_url(entry["image_url"]):
+            continue
         fallback.append(entry)
-        if entry["peak_market_value"] >= MIN_STAR_PEAK_VALUE and entry["image_url"]:
+        if entry["peak_market_value"] >= MIN_STAR_PEAK_VALUE:
             stars.append(entry)
 
     pool = stars if len(stars) >= 50 else fallback
