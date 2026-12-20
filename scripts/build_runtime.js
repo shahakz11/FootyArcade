@@ -464,6 +464,7 @@ function buildFootyUiCss() {
     entryPoints: [entry],
     bundle: true,
     minify: false,
+    external: ['./fonts/*'],
     write: false,
     outfile: devOutfile,
   });
@@ -475,14 +476,27 @@ function buildFootyUiCss() {
     entryPoints: [entry],
     bundle: true,
     minify: true,
+    external: ['./fonts/*'],
     legalComments: 'none',
     write: false,
     outfile: minOutfile,
   });
-  const monoStack = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
+  const cssAliases = [
+    ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
+    ['--_fg', 'Space Grotesk,monospace,sans-serif'],
+    ['--_e1', 'cubic-bezier(.4,0,.2,1)'],
+    ['--_e2', 'cubic-bezier(.34,1.56,.64,1)'],
+  ];
   let minContent = compactMinifiedCss(minResult.outputFiles[0].text);
-  if (minContent.split(monoStack).length > 4) {
-    minContent = `:root{--_fm:${monoStack}}` + minContent.replaceAll(monoStack, 'var(--_fm)');
+  const rootDefs = [];
+  for (const [varName, literal] of cssAliases) {
+    if (minContent.split(literal).length > 4) {
+      rootDefs.push(`${varName}:${literal}`);
+      minContent = minContent.replaceAll(literal, `var(${varName})`);
+    }
+  }
+  if (rootDefs.length > 0) {
+    minContent = `:root{${rootDefs.join(';')}}` + minContent;
   }
 
   return [

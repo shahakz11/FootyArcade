@@ -260,6 +260,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
             f"./games/footy-ui.min.css?v={expected_v}",
+            f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-i18n.min.js?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
@@ -268,7 +269,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertEqual(
             precache_entries,
             expected_precache_entries,
-            "sw.js PRECACHE_ASSETS must contain only the 12 core shell and offline fallback entries",
+            "sw.js PRECACHE_ASSETS must contain only the 13 core shell, icon font, and offline fallback entries",
         )
         for removed_entry in (
             "./",
@@ -389,6 +390,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertEqual(
             header_map.get("/games/league-packs/_pools/*.json", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/fonts/**", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
