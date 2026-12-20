@@ -1098,6 +1098,12 @@ FootyUI.bootGamePermalink(
     }
 
     function computePlayerChainRarity(isInstantWin) {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
       const picks = [];
       const steps = (activeGameData && activeGameData.steps) || [];
       const buckets = activeGameData && activeGameData.rarity_buckets;

@@ -981,6 +981,12 @@ FootyUI.bootGamePermalink(
     }
 
     function computeThisAndThatRarity() {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
       const picks = [];
       const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
       const weightStr = puzzleData && puzzleData.rarity_weights;

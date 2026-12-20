@@ -1051,21 +1051,26 @@ FootyUI.bootGamePermalink(
             ? FootyI18n.t('passport_modal_loss_msg', { score, total, club })
             : `Tough break! You completed ${score} of ${total} steps for ${club}.`;
 
+      const hasEngineKit =
+        typeof FootyEngineKit !== 'undefined' &&
+        typeof FootyEngineKit.computeRaritySummary === 'function';
       const rarityPicks = [];
-      const raritySteps = activeGameData.steps || [];
-      raritySteps.forEach((st, idx) => {
-        const rec = stepRecords[idx];
-        if (rec && rec.won && rec.guessed) {
-          const w = FootyEngineKit.lookupPlayerRarityWeight(
-            rec.guessed,
-            st.valid_players,
-            st.rarity_weights,
-            activeGameData.rarity_buckets
-          );
-          rarityPicks.push({ name: rec.guessed, weight: w });
-        }
-      });
-      const rarity = FootyEngineKit.computeRaritySummary(rarityPicks, total);
+      if (hasEngineKit) {
+        const raritySteps = activeGameData.steps || [];
+        raritySteps.forEach((st, idx) => {
+          const rec = stepRecords[idx];
+          if (rec && rec.won && rec.guessed) {
+            const w = FootyEngineKit.lookupPlayerRarityWeight(
+              rec.guessed,
+              st.valid_players,
+              st.rarity_weights,
+              activeGameData.rarity_buckets
+            );
+            rarityPicks.push({ name: rec.guessed, weight: w });
+          }
+        });
+      }
+      const rarity = hasEngineKit ? FootyEngineKit.computeRaritySummary(rarityPicks, total) : {};
 
       modal.show({
         gameId: GAME_ID,

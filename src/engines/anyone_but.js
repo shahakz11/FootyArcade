@@ -1008,6 +1008,12 @@ FootyUI.bootGamePermalink(
     }
 
     function computeAnyoneButRarity() {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
       const picks = [];
       let totalSlots = 0;
       const buckets = activeGameData && activeGameData.rarity_buckets;
