@@ -22,11 +22,11 @@
     padding: 12px 16px 12px 12px;
     cursor: pointer;
     border-left: 4px solid transparent;
-    border-bottom: 1px solid var(--fa-dropdown-border, rgba(255, 255, 255, 0.05));
+    border-bottom: 1px solid var(--fa-dropdown-border);
     font-size: 0.875rem;
     font-weight: 600;
-    background: var(--fa-dropdown-bg, #131313);
-    color: var(--fa-dropdown-text, #e5e2e1);
+    background: var(--fa-dropdown-bg);
+    color: var(--fa-dropdown-text);
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     display: flex;
     align-items: center;
@@ -41,18 +41,18 @@
     border-bottom: none;
 }
 .fa-dropdown-row:hover {
-    background: var(--fa-dropdown-hover-bg, rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1));
+    background: var(--fa-dropdown-hover-bg);
 }
 .fa-dropdown-row.fa-active {
-    background: var(--fa-dropdown-active-bg, rgba(var(--fa-accent-rgb, 57, 255, 20), 0.18));
+    background: var(--fa-dropdown-active-bg);
     border-left-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
-    color: var(--fa-dropdown-active-text, #ffffff);
+    color: var(--fa-text-strong);
 }
 .fa-dropdown-row .fa-row-badge {
     font-size: 0.625rem;
     font-family: monospace;
-    color: var(--fa-dropdown-badge-text, #a3a3a3);
-    background: var(--fa-dropdown-badge-bg, rgba(255, 255, 255, 0.05));
+    color: var(--fa-dropdown-badge-text);
+    background: var(--fa-dropdown-badge-bg);
     padding: 2px 8px;
     border-radius: 4px;
     white-space: nowrap;
@@ -73,27 +73,27 @@
     }
 }
 .fa-dropdown-row.fa-active .fa-row-badge {
-    color: var(--fa-dropdown-badge-active-text, #e5e2e1);
-    background: var(--fa-dropdown-badge-active-bg, rgba(255, 255, 255, 0.12));
+    color: var(--fa-text-primary);
+    background: var(--fa-dropdown-badge-active-bg);
 }
 .fa-dropdown-row.fa-dropdown-row-used {
     opacity: 0.72;
-    color: var(--fa-dropdown-used-text, #94a3b8);
-    background: var(--fa-dropdown-used-bg, rgba(11, 14, 18, 0.7));
+    color: var(--fa-text-muted);
+    background: var(--fa-locked-bg);
     cursor: not-allowed;
     user-select: none;
 }
 .fa-dropdown-row.fa-dropdown-row-used:hover {
-    background: var(--fa-dropdown-used-bg, rgba(11, 14, 18, 0.7));
+    background: var(--fa-locked-bg);
 }
 .fa-dropdown-row.fa-dropdown-row-used .fa-match-highlight {
     color: inherit;
     font-weight: 600;
 }
 .fa-dropdown-row .fa-row-badge-used {
-    color: var(--fa-dropdown-used-text, #94a3b8);
-    background: var(--fa-dropdown-used-badge-bg, rgba(255, 255, 255, 0.06));
-    border: 1px solid var(--fa-dropdown-used-badge-border, rgba(255, 255, 255, 0.1));
+    color: var(--fa-text-muted);
+    background: var(--fa-dropdown-badge-bg);
+    border: 1px solid var(--fa-border-default);
 }
 .fa-dropdown-row .fa-match-highlight {
     color: rgb(var(--fa-accent-rgb, 57, 255, 20));
@@ -104,7 +104,7 @@
     padding: 12px 16px;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: var(--fa-text-muted, #a3a3a3);
+    color: var(--fa-text-muted);
     letter-spacing: 0.04em;
     display: flex;
     align-items: center;
@@ -125,7 +125,7 @@
 }
 .fa-dropdown-error {
     padding: 10px 12px;
-    background: var(--fa-dropdown-error-bg, #181b20);
+    background: var(--fa-error-banner-bg);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -133,8 +133,8 @@
 }
 .fa-dropdown-error-footer {
     padding: 8px 12px;
-    background: var(--fa-dropdown-error-bg, #181b20);
-    border-top: 1px solid var(--fa-dropdown-error-border, rgba(255, 255, 255, 0.1));
+    background: var(--fa-error-banner-bg);
+    border-top: 1px solid var(--fa-error-banner-border);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -150,7 +150,7 @@
 .fa-dropdown-error-icon {
     width: 16px;
     height: 16px;
-    color: var(--fa-error-hex, #ff4d4d);
+    color: var(--fa-error-hex);
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -165,16 +165,16 @@
     font-size: 0.75rem;
     line-height: 1.35;
     font-weight: 500;
-    color: var(--fa-dropdown-error-text, #e2e8f0);
+    color: var(--fa-error-banner-text);
     text-align: left;
 }
 .fa-dropdown-retry-btn {
     flex-shrink: 0;
     padding: 5px 11px;
     border-radius: 6px;
-    border: 1px solid var(--fa-dropdown-retry-color, #00e5ff);
+    border: 1px solid var(--fa-dropdown-retry-color);
     background: transparent;
-    color: var(--fa-dropdown-retry-color, #00e5ff);
+    color: var(--fa-dropdown-retry-color);
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.2;
@@ -182,10 +182,10 @@
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 .fa-dropdown-retry-btn:hover {
-    background: var(--fa-dropdown-retry-hover-bg, rgba(0, 229, 255, 0.12));
+    background: var(--fa-dropdown-retry-hover-bg);
 }
 .fa-dropdown-retry-btn:focus-visible {
-    outline: 2px solid var(--fa-dropdown-retry-color, #00e5ff);
+    outline: 2px solid var(--fa-dropdown-retry-color);
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
+    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }

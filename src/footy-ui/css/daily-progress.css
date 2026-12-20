@@ -1,8 +1,8 @@
 /* ── Shared Daily Progress Bar & Next-Game CTA (Modal + Hub) ── */
 .fa-modal-daily-progress {
     width: 100%;
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.03));
-    border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+    background: var(--fa-surface-subtle-bg);
+    border: 1px solid var(--fa-border-subtle);
     border-radius: 0.75rem;
     padding: 0.625rem 0.875rem;
     margin-top: 0.625rem !important;
@@ -26,34 +26,34 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--fa-text-strong, #ffffff);
+    color: var(--fa-text-strong);
 }
 
 .fa-modal-daily-progress-reset {
     font-variant-numeric: tabular-nums;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--fa-text-muted, #a3a3a3);
+    color: var(--fa-text-muted);
 }
 
 .fa-modal-reset-timer {
-    color: var(--fa-text-primary, #e5e7eb);
+    color: var(--fa-text-primary);
     font-weight: 700;
 }
 
 .fa-modal-daily-progress-track {
     width: 100%;
     height: 6px;
-    background: var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+    background: var(--fa-border-subtle);
     border-radius: 9999px;
     overflow: hidden;
 }
 
 .fa-modal-daily-progress-fill {
     height: 100%;
-    background: var(--fa-correct-hex, #00ff87);
+    background: var(--fa-correct-hex);
     border-radius: 9999px;
-    box-shadow: 0 0 8px rgba(var(--fa-correct-rgb, 0, 255, 135), 0.45);
+    box-shadow: 0 0 8px rgba(var(--fa-correct-rgb), 0.45);
     transition: width 0.3s ease;
 }
 
@@ -67,8 +67,8 @@
 .fa-daily-strip-cta {
     min-height: 44px;
     border-radius: 0.75rem;
-    background: var(--fa-cta-bg, linear-gradient(90deg, #00ff87 0%, #00e676 100%));
-    color: var(--fa-accent-btn-text, #06120c);
+    background: var(--fa-cta-bg);
+    color: var(--fa-accent-btn-text);
     align-items: center;
     justify-content: space-between;
     text-decoration: none;
@@ -79,7 +79,7 @@
 .fa-modal-next-cta {
     width: 100%;
     padding: 0.7rem 0.95rem;
-    box-shadow: var(--fa-cta-shadow, 0 4px 20px rgba(0, 255, 135, 0.25));
+    box-shadow: var(--fa-cta-shadow);
     display: flex;
     gap: 0.5rem;
 }
@@ -87,7 +87,7 @@
 .fa-modal-next-cta:hover,
 .fa-daily-strip-cta:hover {
     filter: brightness(1.06);
-    box-shadow: var(--fa-cta-shadow, 0 6px 24px rgba(0, 255, 135, 0.4));
+    box-shadow: var(--fa-cta-shadow);
 }
 
 .fa-modal-next-cta-title,
@@ -110,8 +110,8 @@
 .fa-daily-strip-cta-pill {
     display: inline-flex;
     align-items: center;
-    background: var(--fa-cta-pill-bg, rgba(0, 0, 0, 0.18));
-    color: var(--fa-accent-btn-text, #06120c);
+    background: var(--fa-cta-pill-bg);
+    color: var(--fa-accent-btn-text);
     border-radius: 9999px;
     font-size: 0.6875rem;
     font-weight: 800;
@@ -134,8 +134,8 @@
 .fa-modal-all-done-cta,
 .fa-daily-strip-done-badge {
     border-radius: 0.75rem;
-    border: 1px solid var(--fa-badge-solved-border, rgba(0, 255, 135, 0.35));
-    color: var(--fa-badge-solved-text, #00ff87);
+    border: 1px solid var(--fa-badge-solved-border);
+    color: var(--fa-badge-solved-text);
     align-items: center;
     justify-content: center;
     font-size: 0.75rem;
@@ -147,7 +147,7 @@
     width: 100%;
     min-height: 44px;
     padding: 0.65rem 1rem;
-    background: var(--fa-badge-solved-bg, rgba(0, 255, 135, 0.1));
+    background: var(--fa-badge-solved-bg);
     display: flex;
     gap: 0.45rem;
     letter-spacing: 0.06em;
@@ -165,9 +165,9 @@
     min-height: 36px;
     padding: 0.4rem 0.75rem;
     border-radius: 0.625rem;
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.04));
-    color: var(--fa-text-secondary, #d1d5db);
+    border: 1px solid var(--fa-border-default);
+    background: var(--fa-surface-subtle-bg);
+    color: var(--fa-text-secondary);
     gap: 0.35rem;
     font-size: 0.6875rem;
     letter-spacing: 0.06em;
@@ -175,9 +175,9 @@
 }
 
 .fa-modal-league-hub-link:hover {
-    background: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.1));
-    border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.24));
-    color: var(--fa-text-strong, #fff);
+    background: var(--fa-surface-subtle-hover-bg);
+    border-color: var(--fa-border-strong);
+    color: var(--fa-text-strong);
 }
 
 .fa-modal-share-actions {
@@ -226,22 +226,22 @@
 .fa-modal-share-actions > #modal-share-btn {
     flex: 1 1 0% !important;
     background: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
-    color: var(--fa-accent-btn-text, #000) !important;
+    color: var(--fa-accent-btn-text) !important;
     font-size: 0.875rem !important;
     box-shadow: 0 4px 16px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.22) !important;
 }
 
 .fa-modal-share-actions > #modal-copy-btn {
-    background: var(--fa-copy-btn-bg, #1c2026) !important;
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12)) !important;
-    color: var(--fa-text-strong, #fff) !important;
+    background: var(--fa-stats-bar-bg) !important;
+    border: 1px solid var(--fa-border-default) !important;
+    color: var(--fa-text-strong) !important;
     font-weight: 700;
     letter-spacing: 0.04em;
     box-shadow: none !important;
 }
 
 .fa-modal-share-actions > #modal-copy-btn:hover {
-    background: var(--fa-copy-btn-hover-bg, #252a32) !important;
+    background: var(--fa-surface-subtle-hover-bg) !important;
 }
 
 .fa-modal-share-actions > #modal-whatsapp-btn {
@@ -265,14 +265,14 @@
     font-size: 0.75rem !important;
     line-height: 1.1;
     border-radius: 0.625rem !important;
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.06)) !important;
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.15)) !important;
-    color: var(--fa-text-secondary, #d1d5db) !important;
+    background: var(--fa-surface-subtle-bg) !important;
+    border: 1px solid var(--fa-border-default) !important;
+    color: var(--fa-text-secondary) !important;
 }
 
 .fa-modal-close-row > #modal-close-btn2:hover {
-    background: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.12)) !important;
-    color: var(--fa-text-strong, #fff) !important;
+    background: var(--fa-surface-subtle-hover-bg) !important;
+    color: var(--fa-text-strong) !important;
 }
 
 .fa-manual-copy-box {
@@ -280,8 +280,8 @@
     margin-top: 0.5rem;
     padding: 0.75rem;
     border-radius: 0.75rem;
-    background: var(--fa-surface-bg, rgba(15, 19, 24, 0.96));
-    border: 1px solid var(--fa-error-banner-border, rgba(255, 77, 77, 0.45));
+    background: var(--fa-surface-bg);
+    border: 1px solid var(--fa-error-banner-border);
     text-align: left;
 }
 
@@ -299,7 +299,7 @@
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--fa-error-banner-text, #fca5a5);
+    color: var(--fa-error-banner-text);
     margin-bottom: 0.4rem;
 }
 
@@ -308,9 +308,9 @@
     min-height: 92px;
     padding: 0.6rem 0.7rem;
     border-radius: 0.5rem;
-    background: var(--fa-surface-input-bg, rgba(0, 0, 0, 0.55));
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.16));
-    color: var(--fa-text-primary, #f3f4f6);
+    background: var(--fa-surface-input-bg);
+    border: 1px solid var(--fa-border-default);
+    color: var(--fa-text-primary);
     font-size: 0.75rem;
     line-height: 1.4;
     resize: none;
@@ -322,8 +322,8 @@
 
 /* ── Hub Daily Progress Strip (index.html & es/index.html) ── */
 .fa-daily-strip {
-    background: var(--fa-strip-bg, linear-gradient(180deg, rgba(20, 28, 30, 0.92) 0%, rgba(12, 16, 18, 0.96) 100%));
-    border: 1px solid rgba(var(--fa-correct-rgb, 57, 255, 20), 0.26);
+    background: var(--fa-strip-bg);
+    border: 1px solid rgba(var(--fa-correct-rgb), 0.26);
     border-radius: 1rem;
     padding: 0.875rem 1.125rem;
     display: flex;
@@ -331,7 +331,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.875rem 1.25rem;
-    box-shadow: var(--fa-strip-shadow, 0 12px 30px -14px rgba(0, 0, 0, 0.7));
+    box-shadow: var(--fa-strip-shadow);
 }
 
 .fa-daily-strip.hidden {
@@ -367,7 +367,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--fa-text-strong, #ffffff);
+    color: var(--fa-text-strong);
 }
 
 .fa-daily-strip-streak {
@@ -375,9 +375,9 @@
     align-items: center;
     padding: 0.125rem 0.5rem;
     border-radius: 9999px;
-    background: var(--fa-badge-solved-bg, rgba(57, 255, 20, 0.14));
-    border: 1px solid var(--fa-badge-solved-border, rgba(57, 255, 20, 0.4));
-    color: var(--fa-badge-solved-text, #39ff14);
+    background: var(--fa-badge-solved-bg);
+    border: 1px solid var(--fa-badge-solved-border);
+    color: var(--fa-badge-solved-text);
     font-size: 0.625rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -393,16 +393,16 @@
     font-variant-numeric: tabular-nums;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--fa-text-muted, #a3a3a3);
+    color: var(--fa-text-muted);
 }
 
 .fa-daily-strip-clock {
     font-size: 14px !important;
-    color: var(--fa-correct-hex, #00ff87);
+    color: var(--fa-correct-hex);
 }
 
 .fa-daily-strip-timer {
-    color: var(--fa-text-primary, #f3f4f6);
+    color: var(--fa-text-primary);
     font-weight: 700;
 }
 
@@ -418,12 +418,12 @@
     flex: 1 1 0;
     height: 100%;
     border-radius: 9999px;
-    background: var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
+    background: var(--fa-border-subtle);
 }
 
 .fa-daily-strip-seg--won {
-    background: var(--fa-correct-hex, #00ff87);
-    box-shadow: 0 0 6px rgba(var(--fa-correct-rgb, 0, 255, 135), 0.45);
+    background: var(--fa-correct-hex);
+    box-shadow: 0 0 6px rgba(var(--fa-correct-rgb), 0.45);
 }
 
 .fa-daily-strip-seg--partial {
@@ -462,9 +462,9 @@
     min-height: 44px;
     padding: 0.55rem 0.85rem;
     border-radius: 0.75rem;
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.16));
-    color: var(--fa-text-primary, #e5e7eb);
+    background: var(--fa-surface-subtle-bg);
+    border: 1px solid var(--fa-border-default);
+    color: var(--fa-text-primary);
     gap: 0.4rem;
     font-size: 0.75rem;
     letter-spacing: 0.05em;
@@ -473,9 +473,9 @@
 }
 
 .fa-daily-strip-share-btn:hover {
-    background: var(--fa-surface-subtle-hover-bg, rgba(255, 255, 255, 0.11));
-    border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.32));
-    color: var(--fa-text-strong, #ffffff);
+    background: var(--fa-surface-subtle-hover-bg);
+    border-color: var(--fa-border-strong);
+    color: var(--fa-text-strong);
 }
 
 .fa-daily-strip-share-btn .material-symbols-outlined {
@@ -484,21 +484,21 @@
 }
 
 .fa-daily-strip-share-btn--primary {
-    background: var(--fa-cta-bg, linear-gradient(90deg, #00ff87 0%, #00e676 100%));
+    background: var(--fa-cta-bg);
     border-color: transparent;
-    color: var(--fa-accent-btn-text, #06120c);
+    color: var(--fa-accent-btn-text);
     font-weight: 800;
-    box-shadow: var(--fa-cta-shadow, 0 4px 18px rgba(0, 255, 135, 0.24));
+    box-shadow: var(--fa-cta-shadow);
 }
 
 .fa-daily-strip-share-btn--primary:hover {
     filter: brightness(1.06);
-    box-shadow: var(--fa-cta-shadow, 0 6px 22px rgba(0, 255, 135, 0.38));
+    box-shadow: var(--fa-cta-shadow);
 }
 
 .fa-daily-strip-cta {
     padding: 0.625rem 0.95rem;
-    box-shadow: var(--fa-cta-shadow, 0 4px 18px rgba(0, 255, 135, 0.24));
+    box-shadow: var(--fa-cta-shadow);
     display: inline-flex;
     gap: 0.65rem;
 }
@@ -516,7 +516,7 @@
 .fa-daily-strip-done-badge {
     min-height: 40px;
     padding: 0.5rem 0.9rem;
-    background: var(--fa-badge-solved-bg, rgba(0, 255, 135, 0.12));
+    background: var(--fa-badge-solved-bg);
     display: inline-flex;
     gap: 0.4rem;
     font-family: var(--fa-font-mono);

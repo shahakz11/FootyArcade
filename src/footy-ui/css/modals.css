@@ -17,7 +17,7 @@
     max-height: calc(100dvh - 2rem);
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--fa-scrollbar-thumb, rgba(255, 255, 255, 0.2)) transparent;
+    scrollbar-color: var(--fa-scrollbar-thumb) transparent;
 }
 .fa-modal-card::-webkit-scrollbar {
     width: 5px;
@@ -26,7 +26,7 @@
     background: transparent;
 }
 .fa-modal-card::-webkit-scrollbar-thumb {
-    background: var(--fa-scrollbar-thumb, rgba(255, 255, 255, 0.2));
+    background: var(--fa-scrollbar-thumb);
     border-radius: 9999px;
 }
 @keyframes fa-modal-card-in {
@@ -36,8 +36,8 @@
 
 /* ── Result Modal GIF Container & Framing ────────────────── */
 #modal-gif-container {
-    background: var(--fa-locked-bg, radial-gradient(circle at center, rgba(30, 30, 30, 0.8) 0%, rgba(10, 10, 10, 0.95) 100%));
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
+    background: var(--fa-locked-bg);
+    border: 1px solid var(--fa-border-default);
     box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.15);
     max-height: 220px !important;
     width: 100%;
@@ -66,8 +66,8 @@
 
 /* ── Partial Success Modal State (Task #18) ──────────────── */
 .fa-modal-card.is-partial {
-    border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.45) !important;
-    box-shadow: 0 0 45px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.16), 0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
+    border-color: rgba(var(--fa-partial-rgb), 0.45) !important;
+    box-shadow: 0 0 45px rgba(var(--fa-partial-rgb), 0.16), 0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
     position: relative;
 }
 .fa-modal-card.is-partial::before {
@@ -77,38 +77,38 @@
     left: 10%;
     right: 10%;
     height: 120px;
-    background: radial-gradient(ellipse at top, rgba(var(--fa-partial-rgb, 245, 158, 11), 0.2) 0%, transparent 75%);
+    background: radial-gradient(ellipse at top, rgba(var(--fa-partial-rgb), 0.2) 0%, transparent 75%);
     pointer-events: none;
     z-index: 0;
 }
 .fa-modal-card.is-partial #modal-icon {
-    color: var(--fa-partial-text, #fbbf24) !important;
-    filter: drop-shadow(0 0 18px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.55));
+    color: var(--fa-partial-text) !important;
+    filter: drop-shadow(0 0 18px rgba(var(--fa-partial-rgb), 0.55));
     animation: fa-partial-icon-pulse 2s ease-in-out 2 alternate;
 }
 @keyframes fa-partial-icon-pulse {
-    from { transform: scale(1); filter: drop-shadow(0 0 14px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.45)); }
-    to   { transform: scale(1.05); filter: drop-shadow(0 0 24px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.75)); }
+    from { transform: scale(1); filter: drop-shadow(0 0 14px rgba(var(--fa-partial-rgb), 0.45)); }
+    to   { transform: scale(1.05); filter: drop-shadow(0 0 24px rgba(var(--fa-partial-rgb), 0.75)); }
 }
 .fa-modal-card.is-partial #modal-title {
-    color: var(--fa-partial-text, #fbbf24) !important;
-    text-shadow: 0 0 24px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.45);
+    color: var(--fa-partial-text) !important;
+    text-shadow: 0 0 24px rgba(var(--fa-partial-rgb), 0.45);
 }
 .fa-modal-card.is-partial #modal-score {
-    color: var(--fa-partial-text, #fbbf24) !important;
+    color: var(--fa-partial-text) !important;
 }
 .fa-modal-card.is-partial #modal-gif-container {
-    border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.28) !important;
-    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.85), 0 0 20px rgba(var(--fa-partial-rgb, 245, 158, 11), 0.1) !important;
+    border-color: rgba(var(--fa-partial-rgb), 0.28) !important;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.85), 0 0 20px rgba(var(--fa-partial-rgb), 0.1) !important;
 }
 .text-partial {
-    color: var(--fa-partial-text, #fbbf24) !important;
+    color: var(--fa-partial-text) !important;
 }
 .bg-partial {
-    background-color: rgb(var(--fa-partial-rgb, 245, 158, 11)) !important;
+    background-color: rgb(var(--fa-partial-rgb)) !important;
 }
 .border-partial {
-    border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.35) !important;
+    border-color: rgba(var(--fa-partial-rgb), 0.35) !important;
 }
 
 /* ── Result Modal Rarity Score Row ───────────────────────── */

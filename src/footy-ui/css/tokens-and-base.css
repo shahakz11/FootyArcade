@@ -95,18 +95,15 @@
     --fa-surface-input-bg: #0e0e0e;
     --fa-card-bg: linear-gradient(165deg, rgba(22, 29, 27, 0.96) 0%, rgba(12, 16, 15, 0.98) 100%);
     --fa-card-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
-    --fa-bar-bg: rgba(30, 32, 35, 0.92);
     --fa-strip-bg: linear-gradient(180deg, rgba(20, 28, 30, 0.92) 0%, rgba(12, 16, 18, 0.96) 100%);
     --fa-strip-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
     --fa-locked-bg: #131313;
-    --fa-locked-border: rgba(255, 255, 255, 0.08);
     --fa-border-subtle: rgba(255, 255, 255, 0.08);
     --fa-border-default: rgba(255, 255, 255, 0.14);
     --fa-border-strong: rgba(255, 255, 255, 0.25);
     --fa-text-primary: #e5e2e1;
     --fa-text-strong: #ffffff;
     --fa-text-secondary: #d1d5db;
-    --fa-text-subtle: rgba(163, 163, 163, 0.85);
     --fa-accent-btn-text: #06120c;
     --fa-focus-ring-inner: #0b0d0e;
     --fa-scrollbar-thumb: rgba(255, 255, 255, 0.2);
@@ -117,19 +114,10 @@
     --fa-dropdown-text: #e5e2e1;
     --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
     --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.18);
-    --fa-dropdown-active-text: #ffffff;
     --fa-dropdown-border: rgba(255, 255, 255, 0.05);
     --fa-dropdown-badge-bg: rgba(255, 255, 255, 0.05);
     --fa-dropdown-badge-text: #a3a3a3;
     --fa-dropdown-badge-active-bg: rgba(255, 255, 255, 0.12);
-    --fa-dropdown-badge-active-text: #e5e2e1;
-    --fa-dropdown-used-bg: rgba(11, 14, 18, 0.7);
-    --fa-dropdown-used-text: #94a3b8;
-    --fa-dropdown-used-badge-bg: rgba(255, 255, 255, 0.06);
-    --fa-dropdown-used-badge-border: rgba(255, 255, 255, 0.1);
-    --fa-dropdown-error-bg: #181b20;
-    --fa-dropdown-error-text: #e2e8f0;
-    --fa-dropdown-error-border: rgba(255, 255, 255, 0.1);
     --fa-dropdown-retry-color: #00e5ff;
     --fa-dropdown-retry-hover-bg: rgba(0, 229, 255, 0.12);
 
@@ -147,41 +135,24 @@
     --fa-badge-new-border: rgba(0, 240, 255, 0.4);
     --fa-badge-new-text: #00f0ff;
 
-    /* Error, info & feedback banners */
+    /* Error, info & onboarding surfaces */
     --fa-error-banner-bg: rgba(255, 77, 77, 0.12);
     --fa-error-banner-border: rgba(255, 77, 77, 0.4);
     --fa-error-banner-text: #ffd6d6;
     --fa-info-banner-bg: rgba(56, 189, 248, 0.12);
     --fa-info-banner-border: rgba(56, 189, 248, 0.4);
     --fa-info-banner-text: #e0f2fe;
-
-    /* Onboarding (How-To-Play) tokens */
     --fa-htp-surface: #0c0d10;
     --fa-htp-card-bg: #14161b;
-    --fa-htp-border: rgba(255, 255, 255, 0.12);
-    --fa-htp-dashed-border: rgba(255, 255, 255, 0.16);
-    --fa-htp-highlight-bg: rgba(16, 185, 129, 0.14);
-    --fa-htp-highlight-border: rgba(16, 185, 129, 0.45);
-    --fa-htp-highlight-text: #a7f3d0;
-    --fa-htp-green-text: #34d399;
-    --fa-htp-error-bg: rgba(244, 63, 94, 0.14);
-    --fa-htp-error-border: rgba(244, 63, 94, 0.45);
-    --fa-htp-error-text: #fb7185;
 
     /* Switch, stats bars, CTA & interactive controls */
     --fa-switch-bg: #374151;
-    --fa-switch-border: rgba(255, 255, 255, 0.25);
-    --fa-switch-thumb-on: #0b0d0e;
     --fa-stats-bar-bg: #232b28;
-    --fa-stats-bar-zero-bg: #1b211f;
     --fa-cta-bg: linear-gradient(90deg, #00ff87 0%, #00e676 100%);
     --fa-cta-pill-bg: rgba(0, 0, 0, 0.18);
     --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
-    --fa-chip-bg: rgba(18, 23, 29, 0.85);
-    --fa-copy-btn-bg: #1c2026;
-    --fa-copy-btn-hover-bg: #252a32;
     --fa-toast-info-color: #ffd700;
-    --fa-var-btn-text: #efffe3;
+    --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
 }
 
 :root[data-theme="light"] {
@@ -223,18 +194,15 @@
     --fa-surface-input-bg: #ffffff;
     --fa-card-bg: #ffffff;
     --fa-card-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.22);
-    --fa-bar-bg: rgba(255, 255, 255, 0.96);
     --fa-strip-bg: rgba(255, 255, 255, 0.96);
     --fa-strip-shadow: 0 6px 20px -8px rgba(15, 23, 42, 0.12);
     --fa-locked-bg: #f1f5f9;
-    --fa-locked-border: rgba(15, 23, 42, 0.14);
     --fa-border-subtle: rgba(15, 23, 42, 0.1);
     --fa-border-default: rgba(15, 23, 42, 0.16);
     --fa-border-strong: rgba(15, 23, 42, 0.3);
     --fa-text-primary: #111827;
     --fa-text-strong: #0f172a;
     --fa-text-secondary: #334155;
-    --fa-text-subtle: #475569;
     --fa-accent-btn-text: #ffffff;
     --fa-focus-ring-inner: #ffffff;
     --fa-scrollbar-thumb: rgba(15, 23, 42, 0.22);
@@ -245,19 +213,10 @@
     --fa-dropdown-text: #111827;
     --fa-dropdown-hover-bg: #f8fafc;
     --fa-dropdown-active-bg: #ecfdf5;
-    --fa-dropdown-active-text: #111827;
     --fa-dropdown-border: #e2e8f0;
     --fa-dropdown-badge-bg: #f1f5f9;
     --fa-dropdown-badge-text: #334155;
     --fa-dropdown-badge-active-bg: #e2e8f0;
-    --fa-dropdown-badge-active-text: #1e293b;
-    --fa-dropdown-used-bg: #f1f5f9;
-    --fa-dropdown-used-text: #475569;
-    --fa-dropdown-used-badge-bg: #e2e8f0;
-    --fa-dropdown-used-badge-border: rgba(15, 23, 42, 0.14);
-    --fa-dropdown-error-bg: #fef2f2;
-    --fa-dropdown-error-text: #7f1d1d;
-    --fa-dropdown-error-border: rgba(185, 28, 28, 0.25);
     --fa-dropdown-retry-color: #0369a1;
     --fa-dropdown-retry-hover-bg: rgba(3, 105, 161, 0.1);
 
@@ -275,41 +234,24 @@
     --fa-badge-new-border: rgba(3, 105, 161, 0.38);
     --fa-badge-new-text: #0369a1;
 
-    /* Error, info & feedback banners */
+    /* Error, info & onboarding surfaces */
     --fa-error-banner-bg: #fef2f2;
     --fa-error-banner-border: rgba(185, 28, 28, 0.35);
     --fa-error-banner-text: #991b1b;
     --fa-info-banner-bg: #f0f9ff;
     --fa-info-banner-border: rgba(3, 105, 161, 0.35);
     --fa-info-banner-text: #075985;
-
-    /* Onboarding (How-To-Play) tokens */
     --fa-htp-surface: #f1f5f9;
     --fa-htp-card-bg: #ffffff;
-    --fa-htp-border: rgba(15, 23, 42, 0.14);
-    --fa-htp-dashed-border: rgba(15, 23, 42, 0.24);
-    --fa-htp-highlight-bg: #ecfdf5;
-    --fa-htp-highlight-border: rgba(13, 122, 58, 0.4);
-    --fa-htp-highlight-text: #065f46;
-    --fa-htp-green-text: #065f46;
-    --fa-htp-error-bg: #fff1f2;
-    --fa-htp-error-border: rgba(190, 18, 60, 0.35);
-    --fa-htp-error-text: #9f1239;
 
     /* Switch, stats bars, CTA & interactive controls */
     --fa-switch-bg: #cbd5e1;
-    --fa-switch-border: #64748b;
-    --fa-switch-thumb-on: #ffffff;
     --fa-stats-bar-bg: #e2e8f0;
-    --fa-stats-bar-zero-bg: #f1f5f9;
     --fa-cta-bg: rgb(var(--fa-accent-rgb, 13, 122, 58));
     --fa-cta-pill-bg: rgba(255, 255, 255, 0.22);
     --fa-cta-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
-    --fa-chip-bg: rgba(255, 255, 255, 0.92);
-    --fa-copy-btn-bg: #e2e8f0;
-    --fa-copy-btn-hover-bg: #cbd5e1;
     --fa-toast-info-color: #92400e;
-    --fa-var-btn-text: #065f46;
+    --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
 
 :root[data-contrast="high"] {
@@ -336,18 +278,10 @@
     --fa-partial-text: #0369a1;
     --fa-in-progress-rgb: 3, 105, 161;
     --fa-in-progress-text: #0369a1;
-    --fa-error-rgb: 185, 28, 28;
-    --fa-error-hex: #b91c1c;
     --fa-dropdown-active-bg: #fff7ed;
     --fa-badge-solved-bg: #fff7ed;
     --fa-badge-solved-border: rgba(194, 65, 12, 0.45);
     --fa-badge-solved-text: #9a3412;
-    --fa-htp-highlight-bg: #fff7ed;
-    --fa-htp-highlight-border: rgba(194, 65, 12, 0.45);
-    --fa-htp-highlight-text: #9a3412;
-    --fa-htp-green-text: #9a3412;
-    --fa-var-btn-text: #9a3412;
-    --fa-accent-btn-text: #ffffff;
 }
 
 html {
@@ -363,12 +297,15 @@ body.fa-consent-open {
 :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
     outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
+    box-shadow: 0 0 0 2px #0b0d0e;
+}
+:root[data-theme="light"] :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 
 /* ── Background turf dot-grid ─────────────────────────────── */
 .turf-pattern {
-    background-image: radial-gradient(circle, var(--fa-turf-dot, rgba(57, 255, 20, 0.018)) 1px, transparent 1px);
+    background-image: radial-gradient(circle, var(--fa-turf-dot) 1px, transparent 1px);
     background-size: 24px 24px;
 }
 
@@ -383,8 +320,8 @@ body.fa-consent-open {
     text-shadow: none;
 }
 .correct-glow {
-    box-shadow: 0 0 15px rgba(var(--fa-correct-rgb, 57, 255, 20), 0.25) !important;
-    border-color: var(--fa-correct-hex, #39ff14) !important;
+    box-shadow: 0 0 15px rgba(var(--fa-correct-rgb), 0.25) !important;
+    border-color: var(--fa-correct-hex) !important;
 }
 
 /* ── Shared entrance & ambient pulse animations (finite, <= 4s) ── */
@@ -407,7 +344,7 @@ body.fa-consent-open {
 
 /* ── Shimmer / redacted bar animation ─────────────────────── */
 .shimmer {
-    background: linear-gradient(90deg, var(--fa-shimmer-a, #1c1b1b) 25%, var(--fa-shimmer-b, #2a2a2a) 50%, var(--fa-shimmer-a, #1c1b1b) 75%);
+    background: linear-gradient(90deg, var(--fa-shimmer-a) 25%, var(--fa-shimmer-b) 50%, var(--fa-shimmer-a) 75%);
     background-size: 200% 100%;
     background-position: 50% 0;
     animation: fa-shimmer 2s 2;
@@ -456,7 +393,7 @@ body.fa-consent-open {
     font-style: normal;
     letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: var(--fa-text-subtle, rgba(163, 163, 163, 0.85));
+    color: var(--fa-text-muted);
     text-shadow: none;
     vertical-align: middle;
     margin-left: 0.35rem;

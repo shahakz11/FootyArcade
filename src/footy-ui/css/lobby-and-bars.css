@@ -34,9 +34,9 @@
 .fa-filter-chip,
 .fa-filter-toggle {
     border-radius: 9999px;
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
-    background: var(--fa-chip-bg, rgba(18, 23, 29, 0.85));
-    color: var(--fa-text-muted, #a3a3a3);
+    border: 1px solid var(--fa-border-default);
+    background: var(--fa-surface-elevated-bg);
+    color: var(--fa-text-muted);
     font-weight: 500;
     line-height: 1.25;
     cursor: pointer;
@@ -56,18 +56,18 @@
 }
 .fa-filter-chip:hover,
 .fa-filter-toggle:hover {
-    color: var(--fa-text-strong, #ffffff);
-    border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
+    color: var(--fa-text-strong);
+    border-color: var(--fa-border-strong);
 }
 .fa-filter-chip.is-active,
 .fa-filter-toggle.is-active {
-    background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.12);
-    border-color: var(--fa-correct-hex, #39ff14);
-    color: var(--fa-correct-hex, #39ff14);
+    background: rgba(var(--fa-correct-rgb), 0.12);
+    border-color: var(--fa-correct-hex);
+    color: var(--fa-correct-hex);
 }
 .fa-filter-chip.is-active {
     font-weight: 700;
-    box-shadow: 0 0 12px rgba(var(--fa-correct-rgb, 57, 255, 20), 0.18);
+    box-shadow: 0 0 12px rgba(var(--fa-correct-rgb), 0.18);
 }
 .fa-filter-meta {
     display: flex;
@@ -92,7 +92,7 @@
 .fa-filter-count,
 .fa-card-format-cue {
     font-size: 0.7rem;
-    color: var(--fa-text-muted, #a3a3a3);
+    color: var(--fa-text-muted);
 }
 .fa-card-format-cue {
     margin-top: 10px;
@@ -102,25 +102,25 @@
 .fa-filter-chip:focus-visible,
 .fa-filter-toggle:focus-visible,
 .fa-filter-reset-btn:focus-visible {
-    outline: 2px solid var(--fa-correct-hex, #39ff14);
+    outline: 2px solid var(--fa-correct-hex);
     outline-offset: 2px;
 }
 .fa-lobby-empty {
     text-align: center;
     padding: 32px 20px;
     border-radius: 16px;
-    background: var(--fa-surface-bg, rgba(18, 23, 29, 0.8));
-    border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.08));
+    background: var(--fa-surface-bg);
+    border: 1px solid var(--fa-border-subtle);
 }
 .fa-lobby-empty-title {
     font-size: 1rem;
     font-weight: 700;
-    color: var(--fa-text-strong, #ffffff);
+    color: var(--fa-text-strong);
     margin: 0 0 6px;
 }
 .fa-lobby-empty-subtitle {
     font-size: 0.85rem;
-    color: var(--fa-text-muted, #a3a3a3);
+    color: var(--fa-text-muted);
     margin: 0 0 16px;
 }
 .fa-filter-reset-btn {
@@ -129,9 +129,9 @@
     justify-content: center;
     padding: 8px 18px;
     border-radius: 9999px;
-    border: 1px solid var(--fa-correct-hex, #39ff14);
-    background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.14);
-    color: var(--fa-correct-hex, #39ff14);
+    border: 1px solid var(--fa-correct-hex);
+    background: rgba(var(--fa-correct-rgb), 0.14);
+    color: var(--fa-correct-hex);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -140,8 +140,8 @@
     transition: background-color 0.2s, color 0.2s;
 }
 .fa-filter-reset-btn:hover {
-    background: var(--fa-correct-hex, #39ff14);
-    color: var(--fa-accent-btn-text, #050a06);
+    background: var(--fa-correct-hex);
+    color: var(--fa-accent-btn-text);
 }
 
 /* ── Back-in-time pill links ──────────────────────────────── */
@@ -151,13 +151,13 @@
     gap: 6px;
     padding: 8px 16px;
     border-radius: 9999px;
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.1));
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--fa-border-default);
+    background: var(--fa-surface-subtle-bg);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--fa-text-secondary, #a3a3a3);
+    color: var(--fa-text-secondary);
     text-decoration: none;
     transition: border-color 0.2s, color 0.2s, background 0.2s;
 }
@@ -175,13 +175,13 @@
     gap: 8px;
     padding: 12px 20px;
     border-radius: 12px;
-    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.03));
-    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.08));
+    background: var(--fa-surface-subtle-bg);
+    border: 1px solid var(--fa-border-default);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--fa-text-secondary, #a3a3a3);
+    color: var(--fa-text-secondary);
 }
 
 /* ── Puzzle badge in header ───────────────────────────────── */
@@ -218,7 +218,7 @@
     margin-top: 12px;
     padding: 10px 12px;
     border-radius: 14px;
-    background: var(--fa-bar-bg, rgba(30, 32, 35, 0.92));
+    background: var(--fa-surface-elevated-bg);
     border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
     box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
 }
@@ -241,7 +241,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--fa-text-primary, #e5e2e1);
+    color: var(--fa-text-primary);
     white-space: nowrap;
 }
 #fa-reopen-modal-btn {
@@ -253,7 +253,7 @@
     border: none;
     border-radius: 10px;
     background: rgb(var(--fa-accent-rgb, 57, 255, 20));
-    color: var(--fa-accent-btn-text, #000000);
+    color: var(--fa-accent-btn-text);
     font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
     font-size: 0.875rem;
     font-weight: 800;
@@ -273,7 +273,7 @@
     transform: scale(0.97);
 }
 #fa-reopen-modal-btn:focus-visible {
-    outline: 2px solid var(--fa-text-strong, #ffffff);
+    outline: 2px solid var(--fa-text-strong);
     outline-offset: 2px;
 }
 .fa-post-game-btn-icon {
