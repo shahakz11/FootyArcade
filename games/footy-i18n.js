@@ -176,6 +176,14 @@
       daily_left_one: '1 LEFT',
       daily_all_done_cta: 'ALL DONE — BACK TO HUB',
       daily_all_done_badge: 'ALL {total} COMPLETED',
+      daily_streak_pill: '{count}-DAY STREAK',
+      daily_streak_pill_one: '1-DAY STREAK',
+      daily_share_scorecard_btn: 'SHARE SCORECARD',
+      daily_scorecard_title: 'Playmaker Daily Scorecard',
+      daily_scorecard_completed: '{completed}/{total} Completed',
+      daily_scorecard_streak: '{count}-day Arcade Streak',
+      daily_scorecard_streak_one: '1-day Arcade Streak',
+      daily_scorecard_copied: 'Daily scorecard copied to clipboard! 📋',
 
       // Share Card Titles & Descriptions
       share_challenge: 'Can you beat my score?',
@@ -680,6 +688,14 @@
       daily_left_one: '1 RESTANTE',
       daily_all_done_cta: 'TODO COMPLETADO — IR AL INICIO',
       daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
+      daily_streak_pill: 'RACHA DE {count} DÍAS',
+      daily_streak_pill_one: 'RACHA DE 1 DÍA',
+      daily_share_scorecard_btn: 'COMPARTIR RESUMEN',
+      daily_scorecard_title: 'Resumen Diario de Playmaker',
+      daily_scorecard_completed: '{completed}/{total} Completados',
+      daily_scorecard_streak: 'Racha Arcade de {count} días',
+      daily_scorecard_streak_one: 'Racha Arcade de 1 día',
+      daily_scorecard_copied: '¡Resumen diario copiado al portapapeles! 📋',
 
       // Share Card Titles & Descriptions
       share_challenge: '¿Puedes superar mi puntuación?',

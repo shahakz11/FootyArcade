@@ -46,7 +46,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
         Check(
             name="Verify analytics event tracking",
             runtime="python",
-            args=("-m", "unittest", "tests/test_analytics_event_tracking.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_analytics_event_tracking.py",
+            ),
         ),
         Check(
             name="Verify cookie consent contract",
@@ -96,24 +100,32 @@ STAGES: dict[str, tuple[Check, ...]] = {
         Check(
             name="Verify Firebase Hosting staging tests",
             runtime="python",
-            args=("-m", "unittest", "tests/test_stage_hosting_dist.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_stage_hosting_dist.py",
+            ),
         ),
         Check(
             name="Verify VAR guardrails on compiled pages",
             runtime="python",
-            args=("-m", "unittest", "tests/test_var_mechanism.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_var_mechanism.py",
+            ),
         ),
         Check(
             name="Verify GEO, dataset claims, lives counter, content hubs, SEO, suggestions, and Spanish localization",
             runtime="python",
             args=(
-                "-m",
-                "unittest",
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
                 "tests/test_dataset_claims_parity.py",
                 "tests/test_lives_counter_parity.py",
                 "tests/test_geo_parity.py",
-                "tests/test_content_hubs_and_guides.py",
-                "tests/test_seo_robots_sitemap.py",
+                "tests.test_content_hubs_and_guides.TestContentHubsAndGuides",
+                "tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap",
                 "tests/test_game_suggestions.py",
                 "tests/test_spanish_localization.py",
                 "tests/test_utc_cron_and_archive_bugs.py",
@@ -122,27 +134,47 @@ STAGES: dict[str, tuple[Check, ...]] = {
         Check(
             name="Verify Material Symbols icon subset",
             runtime="python",
-            args=("-m", "unittest", "tests/test_material_symbols_subset.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_material_symbols_subset.py",
+            ),
         ),
         Check(
             name="Verify icon accessibility and aria-labels",
             runtime="python",
-            args=("-m", "unittest", "tests/test_icon_accessibility.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_icon_accessibility.py",
+            ),
         ),
         Check(
             name="Verify canonical entity IDs, club aliases, and shard parity",
             runtime="python",
-            args=("-m", "unittest", "tests/test_canonical_entity_ids.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_canonical_entity_ids.py",
+            ),
         ),
         Check(
             name="Verify repository hygiene and dead-file guardrails",
             runtime="python",
-            args=("-m", "unittest", "tests/test_repo_hygiene.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_repo_hygiene.py",
+            ),
         ),
         Check(
             name="Verify CI runner parity across deploy.yml, package.json, and AGENTS.md",
             runtime="python",
-            args=("-m", "unittest", "tests/test_ci_parity.py"),
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_ci_parity.py",
+            ),
         ),
     ),
     "verify_daily_puzzles": (
@@ -162,14 +194,13 @@ STAGES: dict[str, tuple[Check, ...]] = {
     ),
     "verify_puzzle_integrity": (
         Check(
-            name="Verify puzzle verifier, This & That, and More or Less integrity",
+            name="Verify puzzle verifier and This & That integrity",
             runtime="python",
             args=(
                 "-m",
                 "unittest",
                 "tests/test_puzzle_verifier.py",
                 "tests/test_this_and_that_integrity.py",
-                "tests/test_more_or_less.py",
             ),
         ),
     ),

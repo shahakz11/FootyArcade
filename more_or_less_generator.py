@@ -8,12 +8,13 @@ verified career profiles in ``data/player_career_stats_summary.json``.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import random
 import unicodedata
 from collections import Counter
 from typing import Any
+
+from scripts.player_catalog_cache import load_json_cached
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_STATS_PATH = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
@@ -91,11 +92,12 @@ def _normalize_name_key(name: str) -> str:
 def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[str, Any]]:
     """Loads and caches sorted eligible player profiles from player_career_stats_summary.json."""
     resolved = os.path.abspath(stats_path)
-    if resolved in _CACHED_PROFILES:
-        return _CACHED_PROFILES[resolved]
+    st = os.stat(resolved)
+    cache_key = (resolved, st.st_mtime_ns, st.st_size)
+    if cache_key in _CACHED_PROFILES:
+        return _CACHED_PROFILES[cache_key]
 
-    with open(resolved, "r", encoding="utf-8") as f:
-        payload = json.load(f)
+    payload = load_json_cached(resolved)
 
     profiles_map = payload.get("profiles") or {}
     stars: list[dict[str, Any]] = []
@@ -149,7 +151,6 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
 
     pool = stars if len(stars) >= 50 else fallback
     pool.sort(key=lambda item: (str(item["player_id"]), item["name"]))
-
     # Compute disambiguating hints for any normalized name appearing more than once in the pool
     name_counts = Counter(_normalize_name_key(item["name"]) for item in pool)
     for item in pool:
@@ -161,7 +162,10 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
         else:
             item["disambiguation"] = ""
 
-    _CACHED_PROFILES[resolved] = pool
+    stale_keys = [k for k in _CACHED_PROFILES if isinstance(k, tuple) and k[0] == resolved]
+    for k in stale_keys:
+        del _CACHED_PROFILES[k]
+    _CACHED_PROFILES[cache_key] = pool
     return pool
 
 

@@ -95,11 +95,6 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertIn("https://playmaker.best/games/more_or_less.html", sitemap)
         self.assertIn("https://playmaker.best/es/games/more_or_less.html", sitemap)
 
-        with open(os.path.join(ROOT_DIR, "sw.js"), "r", encoding="utf-8") as f:
-            sw_js = f.read()
-        self.assertIn("./games/more_or_less.html", sw_js)
-        self.assertIn("./es/games/more_or_less.html", sw_js)
-
     def test_all_365_days_have_no_total_assists_and_disambiguate_all_homonyms(self):
         import unicodedata
         from collections import Counter

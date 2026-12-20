@@ -101,6 +101,7 @@ import {
   decodeChallengePayload,
   compareChallengeResults,
   getActiveChallenge,
+  syncChallengePuzzleNum,
   dismissChallengeBanner,
   renderChallengeBanner,
   initChallenge,
@@ -220,6 +221,7 @@ function initFootyUIRuntime(global) {
     decodeChallengePayload,
     compareChallengeResults,
     getActiveChallenge,
+    syncChallengePuzzleNum,
     dismissChallengeBanner,
     renderChallengeBanner,
     initChallenge,
@@ -250,7 +252,19 @@ function initFootyUIRuntime(global) {
     initDisplaySettings();
     initChallenge();
     autoInitSuggestions();
-    trackEvent('page_view');
+    const isPendingLeaguePage =
+      typeof window !== 'undefined' &&
+      typeof window.FootyLeagueMode?.parseLeagueParams === 'function' &&
+      Boolean(
+        window.FootyLeagueMode.parseLeagueParams(
+          window.location?.search,
+          window.location?.pathname,
+          getActiveGameMetadata().gameId
+        )
+      );
+    if (!isPendingLeaguePage) {
+      trackEvent('page_view');
+    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _bootFootyUI);

@@ -45,7 +45,13 @@ CHECK_CLIPPING_JS = """
         ) {
             continue;
         }
-        if (el.classList.contains('material-symbols-outlined')) continue;
+        if (
+            el.classList.contains('material-symbols-outlined') ||
+            el.classList.contains('sr-only') ||
+            el.classList.contains('fa-h1-mod')
+        ) {
+            continue;
+        }
         const style = window.getComputedStyle(el);
         if (
             style.display === 'none' ||

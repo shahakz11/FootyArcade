@@ -52,6 +52,8 @@ from scripts.name_normalization import (
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
     get_player_catalog_cache_key,
+    load_canonical_player_indexes,
+    load_json_cached,
     load_sorted_canonical_all_players,
 )
 from scripts import build_geo_surfaces
@@ -1908,8 +1910,7 @@ def get_processed_all_clubs():
         _CACHED_PROCESSED_CLUBS = "[]"
         return _CACHED_PROCESSED_CLUBS
     try:
-        with open("all_clubs.json", "r", encoding="utf-8") as f:
-            raw_clubs = json.load(f)
+        raw_clubs = load_json_cached("all_clubs.json")
         alias_cfg = load_aliases_config()
         filtered = filter_and_canonicalize_clubs(raw_clubs, alias_cfg, as_objects=True)
         _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
@@ -2153,35 +2154,9 @@ def _resolve_catalog_club(raw_club_name):
 
 def _get_player_catalog_index():
     """Returns lookup maps from (norm_name, norm_nat) and norm_name -> list of processed player dicts."""
-    global _CACHED_PLAYER_INDEX
-    if _CACHED_PLAYER_INDEX is not None:
-        return _CACHED_PLAYER_INDEX
-    players = get_processed_all_players_list()
-    by_name_nat = {}
-    by_name = {}
-    by_id = {}
-    nat_norm_cache = {}
-    for p in players:
-        if not isinstance(p, dict):
-            continue
-        pid = p.get("player_id")
-        if pid is not None:
-            by_id[str(pid)] = p
-        raw_nat = p.get("Nationality", "")
-        nat_norm = nat_norm_cache.get(raw_nat)
-        if nat_norm is None:
-            nat_norm = normalize_catalog_str(canonicalize_country(raw_nat))
-            nat_norm_cache[raw_nat] = nat_norm
-        names = [p.get("Name", "")] + list(p.get("Aliases") or [])
-        for nm in names:
-            nn = normalize_catalog_str(nm)
-            if not nn:
-                continue
-            by_name.setdefault(nn, []).append(p)
-            if nat_norm:
-                by_name_nat.setdefault((nn, nat_norm), []).append(p)
-    _CACHED_PLAYER_INDEX = (by_name_nat, by_name, by_id)
-    return _CACHED_PLAYER_INDEX
+    if not os.path.exists("all_players.json"):
+        return {}, {}, {}
+    return load_canonical_player_indexes(path="all_players.json")["fetch_daily"]
 
 
 def _resolve_catalog_player_ids(player_name, nationality=""):

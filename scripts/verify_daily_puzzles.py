@@ -35,7 +35,6 @@ import os
 import sys
 import json
 import csv
-import pickle
 import re
 import time
 import unicodedata
@@ -81,7 +80,12 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
-from scripts.player_catalog_cache import load_raw_all_players
+from scripts.player_catalog_cache import (
+    load_cached_derived_stat_view,
+    load_career_db_cached,
+    load_json_cached,
+    load_raw_all_players,
+)
 
 try:
     from scripts.alias_utils import (
@@ -240,19 +244,10 @@ def normalize_str(s):
     )
 
 
-def load_master_entities():
-    all_clubs = []
-    all_players = []
-
-    if os.path.exists("all_clubs.json"):
-        with open("all_clubs.json", "r", encoding="utf-8") as f:
-            all_clubs = json.load(f)
-
-    if os.path.exists("all_players.json"):
-        all_players = list(load_raw_all_players("all_players.json"))
-
+def _build_master_club_set(clubs_path):
     from scripts.alias_utils import canonicalize_club_key
 
+    all_clubs = load_json_cached(clubs_path)
     club_set = set()
     for c in all_clubs:
         if isinstance(c, str):
@@ -271,7 +266,11 @@ def load_master_entities():
                     akey = canonicalize_club_key(alias)
                     if akey:
                         club_set.add(akey)
+    return frozenset(club_set)
 
+
+def _build_master_player_set(players_path):
+    all_players = load_raw_all_players(players_path)
     player_set = set()
     for p in all_players:
         if isinstance(p, dict) and p.get("Name"):
@@ -281,6 +280,30 @@ def load_master_entities():
                     player_set.add(normalize_str(alias))
         elif isinstance(p, str):
             player_set.add(normalize_str(p))
+    return frozenset(player_set)
+
+
+def load_master_entities():
+    all_clubs = []
+    all_players = []
+    club_set = set()
+    player_set = set()
+
+    if os.path.exists("all_clubs.json"):
+        all_clubs = list(load_json_cached("all_clubs.json"))
+        club_set = set(
+            load_cached_derived_stat_view(
+                "verify_master_club_set", "all_clubs.json", _build_master_club_set
+            )
+        )
+
+    if os.path.exists("all_players.json"):
+        all_players = list(load_raw_all_players("all_players.json"))
+        player_set = set(
+            load_cached_derived_stat_view(
+                "verify_master_player_set", "all_players.json", _build_master_player_set
+            )
+        )
 
     return all_clubs, all_players, club_set, player_set
 
@@ -998,18 +1021,11 @@ def _get_anyone_but_ref_data(reload_cache=False):
 
 def _get_anyone_but_career_db():
     """Lazily load .player_career_db.pkl only when verifying potential nat_club homonyms."""
-    global _ANYONE_BUT_CAREER_DB_CACHE
-    if _ANYONE_BUT_CAREER_DB_CACHE is not None:
-        return _ANYONE_BUT_CAREER_DB_CACHE
-
     cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
     if os.path.exists(cache_path):
-        with open(cache_path, "rb") as f:
-            _, _, club_to_entities, entity_name, _ = pickle.load(f)
-        _ANYONE_BUT_CAREER_DB_CACHE = (club_to_entities, entity_name)
-    else:
-        _ANYONE_BUT_CAREER_DB_CACHE = ({}, {})
-    return _ANYONE_BUT_CAREER_DB_CACHE
+        _, _, club_to_entities, entity_name, _ = load_career_db_cached(cache_path)
+        return (club_to_entities, entity_name)
+    return ({}, {})
 
 
 def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
@@ -1349,8 +1365,7 @@ class PuzzleVerifier:
         data = {}
         if os.path.exists(hist_path):
             try:
-                with open(hist_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
+                data = load_json_cached(hist_path)
             except Exception:
                 data = {}
         self._legend_crosswalk_cache = data
@@ -1364,10 +1379,7 @@ class PuzzleVerifier:
         result = ({}, {}, {})
         if os.path.exists(pkl_path):
             try:
-                import pickle
-
-                with open(pkl_path, "rb") as f:
-                    _pc, _pm, c2e, ename, eclubs = pickle.load(f)
+                _pc, _pm, c2e, ename, eclubs = load_career_db_cached(pkl_path)
                 result = (c2e, ename, eclubs)
             except Exception:
                 result = ({}, {}, {})
@@ -1760,8 +1772,7 @@ class PuzzleVerifier:
         aliases_cfg_path = os.path.join(repo_root, "data", "aliases_config.json")
         if os.path.exists(aliases_cfg_path):
             try:
-                with open(aliases_cfg_path, "r", encoding="utf-8") as f:
-                    aliases_cfg = json.load(f)
+                aliases_cfg = load_json_cached(aliases_cfg_path)
                 p_groups = aliases_cfg.get("players", {}).get("groups", [])
                 norm_alias_owners = {}
                 for g in p_groups:
@@ -1938,8 +1949,7 @@ class PuzzleVerifier:
         honours_path = os.path.join(PROJECT_ROOT, "data", "honours_registry.json")
         if os.path.exists(honours_path):
             try:
-                with open(honours_path, "r", encoding="utf-8") as f_hr:
-                    hr_payload = json.load(f_hr)
+                hr_payload = load_json_cached(honours_path)
                 for h_obj in hr_payload.get("honours", []):
                     hid = h_obj.get("id", "unknown")
                     for entry in h_obj.get("entries", []):
@@ -3343,13 +3353,12 @@ class PuzzleVerifier:
                     if not hasattr(self, "_honour_stmt_to_pids"):
                         h_map = {}
                         try:
-                            with open(honours_path, "r", encoding="utf-8") as f_h:
-                                for h_obj in json.load(f_h).get("honours", []):
-                                    h_map[h_obj.get("en", "")] = {
-                                        str(e.get("player_id"))
-                                        for e in h_obj.get("entries", [])
-                                        if e.get("player_id") is not None
-                                    }
+                            for h_obj in load_json_cached(honours_path).get("honours", []):
+                                h_map[h_obj.get("en", "")] = {
+                                    str(e.get("player_id"))
+                                    for e in h_obj.get("entries", [])
+                                    if e.get("player_id") is not None
+                                }
                         except Exception:
                             h_map = {}
                         self._honour_stmt_to_pids = h_map
@@ -3688,8 +3697,7 @@ class PuzzleVerifier:
         pcs_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
         if os.path.exists(pcs_path):
             try:
-                with open(pcs_path, "r", encoding="utf-8") as f:
-                    pcs = json.load(f)
+                pcs = load_json_cached(pcs_path)
             except Exception as exc:
                 self.log_issue(
                     "player_career_stats_summary",
@@ -4068,8 +4076,7 @@ class PuzzleVerifier:
         hc_path = os.path.join(root_dir, "historical_careers.json")
         if os.path.exists(hc_path):
             try:
-                with open(hc_path, "r", encoding="utf-8") as f:
-                    hc = json.load(f)
+                hc = load_json_cached(hc_path)
             except Exception as exc:
                 self.log_issue(
                     "historical_careers",
@@ -4316,8 +4323,7 @@ class PuzzleVerifier:
             return None, "", {}
 
         if not hasattr(self, "_mol_stats_profiles"):
-            with open(stats_path, "r", encoding="utf-8") as f:
-                self._mol_stats_profiles = json.load(f).get("profiles") or {}
+            self._mol_stats_profiles = load_json_cached(stats_path).get("profiles") or {}
         if not hasattr(self, "_mol_homonym_names"):
             pool = load_eligible_profiles(stats_path)
             name_counts = {}
@@ -6098,8 +6104,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     # 2. .player_career_db.pkl
     pkl_path = os.path.join(root_dir, ".player_career_db.pkl")
     if os.path.exists(pkl_path):
-        with open(pkl_path, "rb") as f:
-            db = pickle.load(f)
+        db = load_career_db_cached(pkl_path)
         if isinstance(db, tuple) and len(db) >= 3:
             player_metadata = db[1]
             club_to_entities = db[2]
