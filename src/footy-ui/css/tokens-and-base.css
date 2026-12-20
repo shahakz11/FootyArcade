@@ -39,13 +39,31 @@
     line-gap-override: 0%;
 }
 
-/* ── Fixed 1em box containment for Material Symbols ligatures before font swap ── */
+/* ── Self-hosted subsetted Material Symbols Outlined icon font (zero external dependency) ── */
+@font-face {
+    font-family: 'Material Symbols Outlined';
+    font-display: block;
+    src: url('./fonts/material-symbols-outlined.woff2?v=19') format('woff2');
+}
+
+.material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Fixed 1em box containment & zero-specificity defaults for Material Symbols icons ── */
 :where(.material-symbols-outlined) {
     box-sizing: content-box;
     display: inline-block;
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
     width: 1em;
     height: 1em;
     line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
     overflow: hidden;
     white-space: nowrap;
     flex-shrink: 0;

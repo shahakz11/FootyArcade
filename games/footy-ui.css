@@ -40,12 +40,27 @@
   descent-override: 30%;
   line-gap-override: 0%;
 }
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-display: block;
+  src: url(./fonts/material-symbols-outlined.woff2?v=19) format("woff2");
+}
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+}
 :where(.material-symbols-outlined) {
   box-sizing: content-box;
   display: inline-block;
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
   width: 1em;
   height: 1em;
   line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
   overflow: hidden;
   white-space: nowrap;
   flex-shrink: 0;

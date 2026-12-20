@@ -1,29 +1,40 @@
 """
-test_material_symbols_subset.py — Material Symbols Icon Subset Verification
-===========================================================================
+test_material_symbols_subset.py — Self-Hosted Material Symbols Font Verification
+================================================================================
 Validates that:
-1. All static root pages, game templates, and compiled English/Spanish game pages
-   load Material+Symbols+Outlined in a dedicated Google Fonts CSS2 stylesheet
-   (separate from text font families) with `wght,FILL@400,0..1`, `&display=swap`,
-   and an alphabetically sorted, lowercase, space-free `icon_names` parameter.
-2. Every static and dynamic Material Symbols icon referenced across all 6 static
-   pages, all 10 templates, `games/footy-ui.js`, `games/footy-i18n.js`, and
-   `games.json` is included in `icon_names`.
-3. When any icon is missing, the error message prints the exact sorted
-   `icon_names` string to update before deployment.
-4. Fixture tests confirm the validator catches unlisted icons, unsubsetted URLs,
-   unsorted `icon_names`, and combined text+icon font URLs.
+1. The self-hosted subsetted Material Symbols Outlined WOFF2 binary exists at
+   `games/fonts/material-symbols-outlined.woff2` with a valid WOFF2 header
+   (`wOF2`) and matches the SHA-256 digest in
+   `src/footy-ui/material-symbols-manifest.json`.
+2. Every static and dynamic Material Symbols icon referenced across all static
+   pages, all 12 templates, `src/engines/*.js`, `games/footy-ui.js`,
+   `games/footy-i18n.js`, `games/footy-lobby.js`, and `games.json` is present
+   in the self-hosted manifest's alphabetically sorted, lowercase `icons` list.
+3. `src/footy-ui/css/tokens-and-base.css` and the built `games/footy-ui.min.css`
+   declare a local `@font-face` for `'Material Symbols Outlined'` pointing to
+   `./fonts/material-symbols-outlined.woff2?v=<ASSET_VERSION>` (never
+   `fonts.gstatic.com`), plus `.material-symbols-outlined` ligature styling.
+4. All static root pages, 12 game templates, and compiled English/Spanish game
+   pages contain ZERO external `Material+Symbols+Outlined` Google Fonts `<link>`
+   tags so icons render reliably even when Google Fonts is blocked or offline.
+5. Fixture tests confirm the validators catch unlisted icons, external Google
+   Fonts Material Symbols `<link>` tags, and invalid/mismatched font binaries.
 """
 
 import glob
+import hashlib
 import json
 import os
 import re
 import unittest
 from urllib.parse import parse_qs, urlparse
 
+import fetch_daily
+
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT_REL_PATH = os.path.join("games", "fonts", "material-symbols-outlined.woff2")
+MANIFEST_REL_PATH = os.path.join("src", "footy-ui", "material-symbols-manifest.json")
 
 STATIC_HTML_FILES = [
     "index.html",
@@ -38,6 +49,7 @@ STATIC_HTML_FILES = [
 JS_SOURCE_FILES = [
     "games/footy-ui.js",
     "games/footy-i18n.js",
+    "games/footy-lobby.js",
 ]
 
 ICON_NAME_RE = re.compile(r"^[a-z0-9_]+$")
@@ -150,73 +162,60 @@ def collect_referenced_icons(root_dir: str = ROOT_DIR) -> set[str]:
     return icons
 
 
-def validate_html_material_symbols_links(
-    html: str, required_icons: set[str], label: str = "<html-fixture>"
+def validate_no_external_material_symbols_links(
+    html: str, label: str = "<html-fixture>"
 ) -> list[str]:
-    """
-    Validate Google Fonts <link> tags in an HTML document against `required_icons`.
-    Returns a list of error strings (empty list means valid).
-    """
+    """Ensure HTML does not load Material Symbols Outlined from external Google Fonts."""
     errors: list[str] = []
-    urls = GFONTS_LINK_RE.findall(html)
-    material_urls = []
-
-    for url in urls:
+    for url in GFONTS_LINK_RE.findall(html):
         parsed = urlparse(url)
         qs = parse_qs(parsed.query, keep_blank_values=True)
         families = qs.get("family", [])
-        has_material = any(f.startswith("Material Symbols Outlined") for f in families)
-        if not has_material:
-            continue
-
-        material_urls.append(url)
-
-        if len(families) > 1:
+        if any(f.startswith("Material Symbols Outlined") for f in families):
             errors.append(
-                f"{label}: Material+Symbols+Outlined must be in its own <link> tag, "
-                f"not combined with text fonts ({families})."
+                f"{label}: External Google Fonts Material Symbols link found ({url}). "
+                "Icons must use the self-hosted WOFF2 via games/footy-ui.min.css."
             )
+    return errors
 
-        mat_family = next(f for f in families if f.startswith("Material Symbols Outlined"))
-        if mat_family != "Material Symbols Outlined:wght,FILL@400,0..1":
-            errors.append(
-                f"{label}: Expected 'Material Symbols Outlined:wght,FILL@400,0..1', got '{mat_family}'."
-            )
 
-        if qs.get("display") != ["swap"]:
-            errors.append(f"{label}: Material Symbols <link> must include display=swap.")
+def validate_self_hosted_manifest(
+    manifest: dict, font_bytes: bytes, required_icons: set[str], label: str = MANIFEST_REL_PATH
+) -> list[str]:
+    """Validate self-hosted WOFF2 binary integrity and icon manifest coverage."""
+    errors: list[str] = []
 
-        icon_names_params = qs.get("icon_names")
-        if not icon_names_params or not icon_names_params[0].strip():
-            suggested = ",".join(sorted(required_icons))
-            errors.append(
-                f"{label}: Unsubsetted Material Symbols URL (missing icon_names). "
-                f"Expected icon_names={suggested}"
-            )
-            continue
+    if not font_bytes.startswith(b"wOF2"):
+        errors.append(f"{label}: Font binary does not start with valid WOFF2 header (wOF2).")
 
-        raw_icon_names = icon_names_params[0]
-        if " " in raw_icon_names or raw_icon_names != raw_icon_names.lower():
-            errors.append(f"{label}: icon_names must be lowercase with no spaces.")
+    actual_sha = hashlib.sha256(font_bytes).hexdigest()
+    expected_sha = manifest.get("sha256")
+    if actual_sha != expected_sha:
+        errors.append(
+            f"{label}: Font SHA-256 mismatch (manifest={expected_sha}, disk={actual_sha}). "
+            "Run `python3 scripts/sync_material_symbols_font.py`."
+        )
 
-        listed_icons = [name for name in raw_icon_names.split(",") if name]
-        sorted_unique = sorted(set(listed_icons))
-        if listed_icons != sorted_unique:
-            errors.append(
-                f"{label}: icon_names must be alphabetically sorted with no duplicates. "
-                f"Expected icon_names={','.join(sorted_unique)}"
-            )
+    listed_icons = manifest.get("icons")
+    if not isinstance(listed_icons, list) or not listed_icons:
+        errors.append(f"{label}: Manifest must contain a non-empty 'icons' list.")
+        return errors
 
-        missing = sorted(required_icons - set(listed_icons))
-        if missing:
-            updated_sorted = ",".join(sorted(required_icons | set(listed_icons)))
-            errors.append(
-                f"{label}: Missing icon(s) from icon_names: {missing}. "
-                f"Update icon_names to:\nicon_names={updated_sorted}"
-            )
+    if any(not isinstance(name, str) or not ICON_NAME_RE.fullmatch(name) for name in listed_icons):
+        errors.append(
+            f"{label}: All manifest icons must be lowercase alphanumeric/underscore names."
+        )
 
-    if not material_urls:
-        errors.append(f"{label}: No Material+Symbols+Outlined Google Fonts <link> found.")
+    sorted_unique = sorted(set(listed_icons))
+    if listed_icons != sorted_unique:
+        errors.append(f"{label}: Manifest icons must be alphabetically sorted with no duplicates.")
+
+    missing = sorted(required_icons - set(listed_icons))
+    if missing:
+        errors.append(
+            f"{label}: Missing icon(s) from self-hosted Material Symbols WOFF2 manifest: {missing}. "
+            "Run `python3 scripts/sync_material_symbols_font.py` to regenerate the local font."
+        )
 
     return errors
 
@@ -258,10 +257,53 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         missing = expected_dynamic_samples - icons
         self.assertEqual(missing, set(), f"Scanner missed expected icons: {missing}")
 
-    def test_all_static_pages_templates_and_compiled_games_are_subsetted(self):
-        """Verify all 7 static pages, 12 templates, and all compiled EN/ES game pages."""
-        required_icons = collect_referenced_icons(ROOT_DIR)
+    def test_self_hosted_woff2_and_manifest_cover_all_referenced_icons(self):
+        """Verify local WOFF2 binary, SHA-256 manifest, and CSS @font-face cover all icons."""
+        font_path = os.path.join(ROOT_DIR, FONT_REL_PATH)
+        manifest_path = os.path.join(ROOT_DIR, MANIFEST_REL_PATH)
+        self.assertTrue(os.path.isfile(font_path), f"Missing self-hosted font: {FONT_REL_PATH}")
+        self.assertTrue(
+            os.path.isfile(manifest_path), f"Missing icon manifest: {MANIFEST_REL_PATH}"
+        )
 
+        with open(font_path, "rb") as fh:
+            font_bytes = fh.read()
+        with open(manifest_path, "r", encoding="utf-8") as fh:
+            manifest = json.load(fh)
+
+        # Keep subsetted WOFF2 compact (< 20 KB)
+        self.assertLess(
+            len(font_bytes),
+            20 * 1024,
+            f"Self-hosted Material Symbols WOFF2 unexpectedly large: {len(font_bytes)} bytes",
+        )
+
+        required_icons = collect_referenced_icons(ROOT_DIR)
+        errors = validate_self_hosted_manifest(manifest, font_bytes, required_icons)
+        self.assertEqual(
+            errors, [], "Self-hosted Material Symbols validation failed:\n" + "\n".join(errors)
+        )
+
+        # Verify source and built CSS declare local @font-face with matching ASSET_VERSION
+        expected_v = fetch_daily.ASSET_VERSION
+        expected_url = f"./fonts/material-symbols-outlined.woff2?v={expected_v}"
+        for rel_css in (
+            os.path.join("src", "footy-ui", "css", "tokens-and-base.css"),
+            os.path.join("games", "footy-ui.min.css"),
+        ):
+            css_text = open(os.path.join(ROOT_DIR, rel_css), "r", encoding="utf-8").read()
+            self.assertIn(
+                "Material Symbols Outlined", css_text, f"Missing font-family in {rel_css}"
+            )
+            self.assertIn(
+                expected_url, css_text, f"Missing self-hosted font URL {expected_url} in {rel_css}"
+            )
+            self.assertNotIn(
+                "fonts.gstatic.com", css_text, f"External fonts.gstatic.com URL found in {rel_css}"
+            )
+
+    def test_all_static_pages_templates_and_compiled_games_have_no_external_material_symbols(self):
+        """Verify all 7 static pages, 12 templates, and all compiled EN/ES game pages omit external Material Symbols."""
         static_paths = [os.path.join(ROOT_DIR, rel) for rel in STATIC_HTML_FILES]
         template_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
         en_game_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
@@ -277,61 +319,56 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             rel_path = os.path.relpath(fpath, ROOT_DIR)
             with open(fpath, "r", encoding="utf-8") as fh:
                 html = fh.read()
-            all_errors.extend(
-                validate_html_material_symbols_links(html, required_icons, label=rel_path)
-            )
+            all_errors.extend(validate_no_external_material_symbols_links(html, label=rel_path))
 
         self.assertEqual(
             all_errors,
             [],
-            "Material Symbols subset validation failed:\n" + "\n".join(all_errors),
+            "External Material Symbols links must not be present:\n" + "\n".join(all_errors),
         )
 
     def test_fixture_fails_when_unlisted_icon_added(self):
-        """Negative test: adding an unlisted icon must fail and print sorted icon_names."""
+        """Negative test: adding an unlisted icon must fail manifest validation."""
+        font_bytes = b"wOF2fakefontpayload"
+        manifest = {
+            "sha256": hashlib.sha256(font_bytes).hexdigest(),
+            "icons": ["arrow_back", "home"],
+        }
         fixture_html = (
-            '<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:'
-            'wght,FILL@400,0..1&icon_names=arrow_back,home&display=swap" rel="stylesheet"/>\n'
             '<span class="material-symbols-outlined">arrow_back</span>\n'
             '<span class="material-symbols-outlined">home</span>\n'
             '<span class="material-symbols-outlined">trophy</span>\n'
         )
         extracted = extract_icons_from_text(fixture_html)
         self.assertIn("trophy", extracted)
-        errors = validate_html_material_symbols_links(
-            fixture_html, extracted, label="fixture_missing_icon"
+        errors = validate_self_hosted_manifest(
+            manifest, font_bytes, extracted, label="fixture_missing_icon"
         )
         self.assertEqual(len(errors), 1)
         self.assertIn("trophy", errors[0])
-        self.assertIn("icon_names=arrow_back,home,trophy", errors[0])
 
-    def test_fixture_fails_when_icon_names_removed(self):
-        """Negative test: an unsubsetted Material Symbols URL must fail validation."""
+    def test_fixture_fails_when_external_material_symbols_link_added(self):
+        """Negative test: an external Material Symbols Google Fonts URL must fail validation."""
         fixture_html = (
             '<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:'
-            'wght,FILL@400,0..1&display=swap" rel="stylesheet"/>\n'
+            'wght,FILL@400,0..1&icon_names=home&display=swap" rel="stylesheet"/>\n'
             '<span class="material-symbols-outlined">home</span>\n'
         )
-        extracted = extract_icons_from_text(fixture_html)
-        errors = validate_html_material_symbols_links(
-            fixture_html, extracted, label="fixture_unsubsetted"
+        errors = validate_no_external_material_symbols_links(
+            fixture_html, label="fixture_external_link"
         )
-        self.assertTrue(any("missing icon_names" in err for err in errors), errors)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("External Google Fonts Material Symbols link found", errors[0])
 
-    def test_fixture_fails_when_combined_with_text_fonts_or_unsorted(self):
-        """Negative test: combined text+icon URL or unsorted icon_names must fail."""
-        fixture_html = (
-            '<link href="https://fonts.googleapis.com/css2?family=Anton&family=Material+Symbols+Outlined:'
-            'wght,FILL@400,0..1&icon_names=home,arrow_back&display=swap" rel="stylesheet"/>\n'
-            '<span class="material-symbols-outlined">home</span>\n'
-            '<span class="material-symbols-outlined">arrow_back</span>\n'
+    def test_fixture_fails_when_font_hash_or_header_invalid(self):
+        """Negative test: corrupted WOFF2 header or SHA-256 mismatch must fail validation."""
+        bad_bytes = b"NOTWOFF2"
+        manifest = {"sha256": "0" * 64, "icons": ["home"]}
+        errors = validate_self_hosted_manifest(
+            manifest, bad_bytes, {"home"}, label="fixture_bad_font"
         )
-        extracted = extract_icons_from_text(fixture_html)
-        errors = validate_html_material_symbols_links(
-            fixture_html, extracted, label="fixture_combined_unsorted"
-        )
-        self.assertTrue(any("not combined with text fonts" in err for err in errors), errors)
-        self.assertTrue(any("alphabetically sorted" in err for err in errors), errors)
+        self.assertTrue(any("valid WOFF2 header" in err for err in errors), errors)
+        self.assertTrue(any("SHA-256 mismatch" in err for err in errors), errors)
 
 
 if __name__ == "__main__":

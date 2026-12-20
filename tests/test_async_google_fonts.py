@@ -3,10 +3,11 @@ test_async_google_fonts.py — Async Google Fonts & CLS Fallback Regression Suit
 ===============================================================================
 Validates that:
 1. All public HTML pages (derived from scripts/stage_hosting_dist.py allowlists)
-   and all 12 game templates in templates/*_template.html load both Google Fonts
-   stylesheets asynchronously (no synchronous render-blocking stylesheet links
-   outside <noscript>), keep rel="preconnect" hints, and provide <noscript>
-   fallback <link rel="stylesheet"> tags for both stylesheets.
+   and all 12 game templates in templates/*_template.html load the text Google
+   Fonts stylesheet asynchronously (no synchronous render-blocking stylesheet
+   links outside <noscript>), keep rel="preconnect" hints, provide a <noscript>
+   fallback <link rel="stylesheet"> tag, and do NOT load Material Symbols from
+   external Google Fonts (icons are self-hosted via games/footy-ui.min.css).
 2. offline.html and es/offline.html remain self-contained with zero external
    fonts.googleapis.com references.
 3. Metric-adjusted fallback @font-face rules (size-adjust, ascent-override,
@@ -85,6 +86,10 @@ def audit_html_google_fonts(html_text: str, label: str, expect_fonts: bool = Tru
 
     async_stylesheets = 0
     for tag in gfonts_css_links:
+        if "Material+Symbols" in tag or "Material Symbols" in tag:
+            errors.append(
+                f"{label}: Material Symbols must be self-hosted, not loaded from Google Fonts: {tag.strip()}"
+            )
         if REL_STYLESHEET_RE.search(tag):
             if MEDIA_PRINT_RE.search(tag) and ONLOAD_MEDIA_RE.search(tag):
                 async_stylesheets += 1
@@ -95,9 +100,9 @@ def audit_html_google_fonts(html_text: str, label: str, expect_fonts: bool = Tru
         elif PRELOAD_STYLE_RE.search(tag) and ONLOAD_MEDIA_RE.search(tag):
             async_stylesheets += 1
 
-    if async_stylesheets < 2:
+    if async_stylesheets < 1:
         errors.append(
-            f"{label}: expected 2 async Google Fonts stylesheet links, found {async_stylesheets}"
+            f"{label}: expected at least 1 async Google Fonts stylesheet link, found {async_stylesheets}"
         )
 
     noscript_gfonts = [
@@ -105,9 +110,14 @@ def audit_html_google_fonts(html_text: str, label: str, expect_fonts: bool = Tru
         for tag in LINK_TAG_RE.findall(noscript_html)
         if "fonts.googleapis.com/css2" in tag and REL_STYLESHEET_RE.search(tag)
     ]
-    if len(noscript_gfonts) < 2:
+    for tag in noscript_gfonts:
+        if "Material+Symbols" in tag or "Material Symbols" in tag:
+            errors.append(
+                f"{label}: <noscript> must not reference external Google Fonts Material Symbols: {tag.strip()}"
+            )
+    if len(noscript_gfonts) < 1:
         errors.append(
-            f"{label}: expected 2 <noscript> fallback Google Fonts stylesheets, found {len(noscript_gfonts)}"
+            f"{label}: expected at least 1 <noscript> fallback Google Fonts stylesheet, found {len(noscript_gfonts)}"
         )
 
     return errors
@@ -204,10 +214,8 @@ class TestAsyncGoogleFonts(unittest.TestCase):
           <link rel="preconnect" href="https://fonts.googleapis.com"/>
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
           <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap"/>
-          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=swap" media="print" onload="this.media='all'"/>
           <noscript>
             <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap"/>
-            <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&display=swap"/>
           </noscript>
         </head></html>
         """

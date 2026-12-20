@@ -8,9 +8,15 @@ Validates:
 4. games/footy-ui.js exports and executes initHowToPlay on DOM ready.
 """
 
-import os
 import json
+import os
+import re
 import unittest
+
+HOW_TO_PLAY_BTN_RE = re.compile(
+    r'<button\b[^>]*\bid="how-to-play-btn"[^>]*>(.*?)</button>',
+    re.DOTALL,
+)
 
 
 class TestRulesModalNavigation(unittest.TestCase):
@@ -20,6 +26,17 @@ class TestRulesModalNavigation(unittest.TestCase):
         with open(self.games_json_path, "r", encoding="utf-8") as f:
             self.games = json.load(f)
         self.live_games = [g for g in self.games if g.get("status") != "coming_soon"]
+
+    def _assert_how_to_play_button_has_icon(self, content, label):
+        self.assertIn('id="how-to-play-btn"', content, f"{label} missing #how-to-play-btn")
+        match = HOW_TO_PLAY_BTN_RE.search(content)
+        self.assertIsNotNone(match, f"{label} missing #how-to-play-btn button element")
+        btn_inner = match.group(1)
+        has_icon = "<svg" in btn_inner or "help_outline" in btn_inner or ">help<" in btn_inner
+        self.assertTrue(
+            has_icon,
+            f"{label} #how-to-play-btn missing question-mark icon (inline SVG or help icon)",
+        )
 
     def test_footy_ui_has_init_how_to_play(self):
         """Verify footy-ui.js has initHowToPlay implementation."""
@@ -44,8 +61,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             with open(tmpl_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            self.assertIn('id="how-to-play-btn"', content, f"{tmpl_file} missing #how-to-play-btn")
-            self.assertIn("help_outline", content, f"{tmpl_file} missing help_outline icon")
+            self._assert_how_to_play_button_has_icon(content, tmpl_file)
             self.assertIn(
                 'id="how-to-play-modal"', content, f"{tmpl_file} missing #how-to-play-modal"
             )
@@ -70,8 +86,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             with open(game_file, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            self.assertIn('id="how-to-play-btn"', content, f"{gid}.html missing #how-to-play-btn")
-            self.assertIn("help_outline", content, f"{gid}.html missing help_outline icon")
+            self._assert_how_to_play_button_has_icon(content, f"{gid}.html")
             self.assertIn(
                 'id="how-to-play-modal"', content, f"{gid}.html missing #how-to-play-modal"
             )
@@ -87,10 +102,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             with open(game_file, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            self.assertIn(
-                'id="how-to-play-btn"', content, f"es/games/{gid}.html missing #how-to-play-btn"
-            )
-            self.assertIn("help_outline", content, f"es/games/{gid}.html missing help_outline icon")
+            self._assert_how_to_play_button_has_icon(content, f"es/games/{gid}.html")
             self.assertIn(
                 'id="how-to-play-modal"', content, f"es/games/{gid}.html missing #how-to-play-modal"
             )

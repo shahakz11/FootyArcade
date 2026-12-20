@@ -64,19 +64,6 @@ from scripts.jsonld_graph import (
 
 DATE_MODIFIED = resolve_date_modified()
 
-MATERIAL_SYMBOLS_HREF = (
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:"
-    "wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,"
-    "arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,"
-    "chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,"
-    "fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,"
-    "history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,"
-    "lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,"
-    "person_search,public,radio_button_checked,rate_review,rotate_right,rule,"
-    "schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,"
-    "sync,timelapse,tips_and_updates,visibility,warning&display=swap"
-)
-
 LEAGUE_CONFIGS = [
     {
         "slug": "premier-league",
@@ -2092,11 +2079,8 @@ def render_head(
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
-    <link rel="preload" as="style" href="{MATERIAL_SYMBOLS_HREF}"/>
-    <link rel="stylesheet" href="{MATERIAL_SYMBOLS_HREF}" media="print" onload="this.media='all'"/>
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
-        <link rel="stylesheet" href="{MATERIAL_SYMBOLS_HREF}"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
