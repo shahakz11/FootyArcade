@@ -1,5 +1,15 @@
 // PWA Service Worker registration & install prompt UI
-import { $id, $el, uiT } from './core.js';
+import {
+  $id,
+  $el,
+  uiT,
+  faIconSvg,
+  ICON_IOS_SHARE,
+  ICON_INSTALL_MOBILE,
+  ICON_CLOSE,
+  ICON_ADD_BOX,
+  ICON_DOWNLOAD,
+} from './core.js';
 import { FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
@@ -46,19 +56,23 @@ function dismissPWAPrompt() {
 
 export function showIOSInstallSheet() {
   if ($id('fa-pwa-ios-modal')) return;
-  const shareIconHtml =
-    '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
+  const shareIconHtml = faIconSvg(
+    ICON_IOS_SHARE,
+    16,
+    '',
+    'display:inline-block;vertical-align:middle;color:#39ff14;'
+  );
   const overlay = $el('div');
   overlay.id = 'fa-pwa-ios-modal';
   overlay.className = 'fa-pwa-ios-modal-overlay';
   overlay.innerHTML =
     `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
-    `<div style="display:flex; align-items:center; gap:10px;"><span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>` +
+    `<div style="display:flex; align-items:center; gap:10px;">${faIconSvg(ICON_INSTALL_MOBILE, 24, '', 'color:#39ff14;flex-shrink:0;')}` +
     `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
-    `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>` +
+    `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
     `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
     `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
-    `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span></div>` +
+    `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, '', 'display:inline-block;vertical-align:middle;color:#39ff14;')}</span></div>` +
     `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
   document.body.appendChild(overlay);
 
@@ -95,8 +109,8 @@ export function renderPWABanner() {
     `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
     `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
     `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-    `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}"><span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${uiT('pwa_install_btn', 'Install')}</button>` +
-    `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}"><span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span></button></div></div>`;
+    `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
+    `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
   document.body.appendChild(wrap);
   trackEvent('pwa_banner_shown');
 

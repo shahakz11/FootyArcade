@@ -1,5 +1,14 @@
 // User feedback modal and webhook submission
-import { $id, $el, FEEDBACK_WEBHOOK_URL, isSpanishLocale, _tKey } from './core.js';
+import {
+  $id,
+  $el,
+  FEEDBACK_WEBHOOK_URL,
+  isSpanishLocale,
+  _tKey,
+  faIconSvg,
+  ICON_RATE_REVIEW,
+  ICON_CLOSE,
+} from './core.js';
 import { getGameDisplayName } from './registry.js';
 import { FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
@@ -103,7 +112,7 @@ export function initFeedbackSystem() {
   trigger.className = 'fa-feedback-trigger';
   trigger.id = 'fa-feedback-btn';
   trigger.innerHTML = `
-          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
+          ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
   const dock = $el('div');
@@ -147,7 +156,7 @@ export function initFeedbackSystem() {
   ];
   modal.innerHTML =
     `<div class="fa-feedback-modal-card">` +
-    `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button"><span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span></button>` +
+    `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
     `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
     `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
     `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +

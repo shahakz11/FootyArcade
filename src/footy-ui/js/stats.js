@@ -1,5 +1,5 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
-import { $id, $el, isSpanishLocale, uiT, escapeStatsHtml } from './core.js';
+import { $id, $el, isSpanishLocale, uiT, escapeStatsHtml, faIconSvg } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyDialog } from './accessibility.js';
@@ -117,8 +117,7 @@ export function computeGameStatsData(gameId) {
 }
 
 const formatTimeUntilNextUtcDay = () => FootyDailyProgress.formatUtcCountdown();
-const statsSvg = (sz, sw, d) =>
-  `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"></path></svg>`;
+const statsSvg = (sz, sw, d) => faIconSvg(d, sz, '', '', sw);
 
 function stopStatsCountdown() {
   if (statsCountdownInterval !== null) {
