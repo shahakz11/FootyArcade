@@ -9,6 +9,52 @@ const ROOT = path.resolve(__dirname, '..');
 const STORAGE_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 const PERMALINK_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
 const LEAGUE_MODE_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-mode.js'), 'utf8');
+const SW_CODE = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+
+function makeChunkedPackResponder(pack, { chunkSize = 10, pools = {} } = {}) {
+  const puzzles = pack.puzzles || [];
+  const chunkCount = Math.max(1, Math.ceil(puzzles.length / chunkSize));
+  const chunks = [];
+  const chunkHashes = [];
+  for (let i = 0; i < chunkCount; i++) {
+    chunks.push({ puzzles: puzzles.slice(i * chunkSize, (i + 1) * chunkSize) });
+    chunkHashes.push(`h${i}abcdef12`);
+  }
+  const manifest = {
+    league: pack.league,
+    name_en: pack.name_en,
+    name_es: pack.name_es,
+    hub_en: pack.hub_en,
+    hub_es: pack.hub_es,
+    game_id: pack.game_id,
+    count: puzzles.length,
+    chunk_size: chunkSize,
+    chunks: chunkHashes,
+    version: 'vmanifest1234',
+  };
+  if (pack.game_id === 'linem_up') {
+    manifest.match_ids = puzzles.map((p) => String(p.match_id || (p.data && p.data.game_id) || ''));
+  }
+  if (pack.pools) manifest.pools = pack.pools;
+  if (pack.puzzle_pools) manifest.puzzle_pools = pack.puzzle_pools;
+
+  return async (url) => {
+    const cleanPath = String(url).split('?')[0];
+    if (cleanPath.endsWith('/index.json')) {
+      return { ok: true, json: async () => manifest };
+    }
+    const chunkMatch = cleanPath.match(/\/c(\d+)\.json$/);
+    if (chunkMatch) {
+      const idx = parseInt(chunkMatch[1], 10);
+      if (chunks[idx]) return { ok: true, json: async () => chunks[idx] };
+    }
+    const poolMatch = cleanPath.match(/\/_pools\/([^/]+)\.json$/);
+    if (poolMatch && Object.prototype.hasOwnProperty.call(pools, poolMatch[1])) {
+      return { ok: true, json: async () => pools[poolMatch[1]] };
+    }
+    return { ok: false, status: 404 };
+  };
+}
 
 function makeElement(tag) {
   const attrs = {};
@@ -254,13 +300,14 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       ],
     };
     const fetchedUrls = [];
+    const responder = makeChunkedPackResponder(mockPack);
     const { sandbox, store, main, badge } = createSandbox({
       pathname: '/games/top_scorers.html',
       search: '?league=premier-league',
       lang: 'en',
       fetchImpl: async (url) => {
         fetchedUrls.push(url);
-        return { ok: true, json: async () => mockPack };
+        return responder(url);
       },
     });
 
@@ -289,8 +336,15 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       }
     );
 
-    assert.strictEqual(fetchedUrls.length, 1);
-    assert.strictEqual(fetchedUrls[0], '../games/league-packs/premier-league/top_scorers.json');
+    assert.strictEqual(fetchedUrls.length, 2);
+    assert.strictEqual(
+      fetchedUrls[0],
+      '../games/league-packs/premier-league/top_scorers/index.json'
+    );
+    assert.strictEqual(
+      fetchedUrls[1],
+      '../games/league-packs/premier-league/top_scorers/c0.json?v=h0abcdef12'
+    );
     assert.strictEqual(started.gameData.name, 'Premier League 2024/25');
     assert.strictEqual(started.puzzleNum, 1);
     assert.strictEqual(
@@ -361,13 +415,14 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       ],
     };
     const fetchedUrls = [];
+    const responder = makeChunkedPackResponder(mockPack);
     const { sandbox, main } = createSandbox({
       pathname: '/es/games/this_and_that.html',
       search: '?league=world-cup&p=2',
       lang: 'es',
       fetchImpl: async (url) => {
         fetchedUrls.push(url);
-        return { ok: true, json: async () => mockPack };
+        return responder(url);
       },
     });
     let started = null;
@@ -381,7 +436,14 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
         started = ctx;
       }
     );
-    assert.strictEqual(fetchedUrls[0], '../../games/league-packs/world-cup/this_and_that.json');
+    assert.strictEqual(
+      fetchedUrls[0],
+      '../../games/league-packs/world-cup/this_and_that/index.json'
+    );
+    assert.strictEqual(
+      fetchedUrls[1],
+      '../../games/league-packs/world-cup/this_and_that/c0.json?v=h0abcdef12'
+    );
     assert.strictEqual(started.gameData.statement_a, 'A2');
     const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
     assert.ok(bar.innerHTML.includes('Mundial'));
@@ -426,11 +488,12 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
         },
       ],
     };
+    const responder = makeChunkedPackResponder(mockPack);
     const { sandbox, main } = createSandbox({
       pathname: '/games/linem_up.html',
       search: '?league=premier-league&match=3838015',
       lang: 'en',
-      fetchImpl: async () => ({ ok: true, json: async () => mockPack }),
+      fetchImpl: async (url) => responder(url),
     });
     let started = null;
     await sandbox.FootyUI.bootGamePermalink(
@@ -522,13 +585,14 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       puzzles: [{ id: 'p-1', puzzle_num: 1, data: modeSpec.data }],
     };
     const fetchedUrls = [];
+    const responder = makeChunkedPackResponder(mockPack);
     const { sandbox, store, main } = createSandbox({
       pathname: modeSpec.pathname,
       search: `?league=${modeSpec.slug}`,
       lang: modeSpec.lang,
       fetchImpl: async (url) => {
         fetchedUrls.push(url);
-        return { ok: true, json: async () => mockPack };
+        return responder(url);
       },
     });
     const dailyKey = `footy_v2_${modeSpec.gameId}`;
@@ -552,7 +616,11 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       modeSpec.lang === 'es' ? '../../games/league-packs' : '../games/league-packs';
     assert.strictEqual(
       fetchedUrls[0],
-      `${expectedPrefix}/${modeSpec.slug}/${modeSpec.gameId}.json`
+      `${expectedPrefix}/${modeSpec.slug}/${modeSpec.gameId}/index.json`
+    );
+    assert.strictEqual(
+      fetchedUrls[1],
+      `${expectedPrefix}/${modeSpec.slug}/${modeSpec.gameId}/c0.json?v=h0abcdef12`
     );
     assert.strictEqual(started.puzzleNum, 1);
     assert.strictEqual(
@@ -668,15 +736,13 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
             return { ok: true, json: async () => ({ status: 'success' }) };
           }
           if (!packOk) return { ok: false, status: 500 };
-          return {
-            ok: true,
-            json: async () => ({
-              league: 'premier-league',
-              name_en: 'Premier League',
-              hub_en: '/leagues/premier-league/',
-              puzzles: [{ id: 'pl-2025', puzzle_num: 1, data: { name: 'PL 24/25', scorers: [] } }],
-            }),
-          };
+          return makeChunkedPackResponder({
+            league: 'premier-league',
+            name_en: 'Premier League',
+            hub_en: '/leagues/premier-league/',
+            game_id: 'top_scorers',
+            puzzles: [{ id: 'pl-2025', puzzle_num: 1, data: { name: 'PL 24/25', scorers: [] } }],
+          })(url);
         },
       };
       sandbox.window = sandbox;
@@ -747,6 +813,7 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     };
     const tracked = [];
     const beacons = [];
+    const responder = makeChunkedPackResponder(mockPack);
     const { sandbox, store, main } = createSandbox({
       pathname: '/es/games/top_transfers.html',
       search: '?league=world-cup&p=2',
@@ -756,7 +823,7 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
           tracked.push(JSON.parse(opts.body));
           return { ok: true, json: async () => ({ status: 'success' }) };
         }
-        return { ok: true, json: async () => mockPack };
+        return responder(url);
       },
     });
     sandbox.location.hostname = 'playmaker.best';
@@ -860,6 +927,280 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
         assert.strictEqual(beacons.length, beforeCount, `Disabled ${id} must not emit event`);
       }
     }
+  }
+
+  // 11. Windowed chunk calculation (?p=12 -> c1.json) and linem_up ?match= deep link across chunks
+  {
+    const puzzles = Array.from({ length: 15 }, (_, i) => ({
+      id: `m-${1000 + i}`,
+      match_id: String(1000 + i),
+      puzzle_num: i + 1,
+      data: { game_id: 1000 + i, clash_name: `Match ${i + 1}` },
+    }));
+    const mockPack = {
+      league: 'champions-league',
+      name_en: 'Champions League',
+      name_es: 'Champions League',
+      hub_en: '/leagues/champions-league/',
+      hub_es: '/es/ligas/champions-league/',
+      game_id: 'linem_up',
+      puzzles,
+    };
+    const fetchedUrls = [];
+    const responder = makeChunkedPackResponder(mockPack, { chunkSize: 10 });
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/linem_up.html',
+      search: '?league=champions-league&match=1011',
+      lang: 'en',
+      fetchImpl: async (url) => {
+        fetchedUrls.push(url);
+        return responder(url);
+      },
+    });
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'linem_up', embeddedData: {}, embeddedPuzzleNum: 1 },
+      (ctx) => {
+        started = ctx;
+      }
+    );
+    assert.strictEqual(
+      fetchedUrls.length,
+      2,
+      'Deep link must fetch only index.json + target chunk'
+    );
+    assert.strictEqual(
+      fetchedUrls[0],
+      '../games/league-packs/champions-league/linem_up/index.json'
+    );
+    assert.strictEqual(
+      fetchedUrls[1],
+      '../games/league-packs/champions-league/linem_up/c1.json?v=h1abcdef12'
+    );
+    assert.strictEqual(started.gameData.game_id, 1011);
+    assert.strictEqual(started.puzzleNum, 12);
+    const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar.innerHTML.includes('12 / 15'));
+    assert.ok(bar.innerHTML.includes('linem_up.html?league=champions-league&amp;match=1010'));
+    assert.ok(bar.innerHTML.includes('linem_up.html?league=champions-league&amp;match=1012'));
+  }
+
+  // 12. player_chain fetches chunk and shared _pools/{poolId}.json in parallel and hydrates steps[0].valid_players
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'player_chain',
+      pools: { pc_deadbeef1234: 'deadbeef1234' },
+      puzzle_pools: ['pc_deadbeef1234'],
+      puzzles: [
+        {
+          id: 'kdb-1',
+          puzzle_num: 1,
+          data: {
+            target_player: 'Kevin De Bruyne',
+            total_steps: 2,
+            steps: [
+              {
+                step_number: 1,
+                club: 'Chelsea',
+                valid_players_pool: { id: 'pc_deadbeef1234', v: 'deadbeef1234' },
+              },
+              {
+                step_number: 2,
+                club: 'Manchester City',
+                valid_players: ['Kevin De Bruyne', 'Raheem Sterling'],
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const fetchedUrls = [];
+    const responder = makeChunkedPackResponder(mockPack, {
+      pools: {
+        pc_deadbeef1234: {
+          valid_players: ['Eden Hazard', 'Kevin De Bruyne', 'Frank Lampard'],
+          valid_player_ids: ['101', '202', '303'],
+        },
+      },
+    });
+    const { sandbox } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: async (url) => {
+        fetchedUrls.push(url);
+        return responder(url);
+      },
+    });
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: {}, embeddedPuzzleNum: 1 },
+      (ctx) => {
+        started = ctx;
+      }
+    );
+    assert.strictEqual(fetchedUrls.length, 3, 'Must fetch index.json, chunk, and shared pool');
+    assert.strictEqual(
+      fetchedUrls[0],
+      '../games/league-packs/premier-league/player_chain/index.json'
+    );
+    assert.strictEqual(
+      fetchedUrls[1],
+      '../games/league-packs/premier-league/player_chain/c0.json?v=h0abcdef12'
+    );
+    assert.strictEqual(
+      fetchedUrls[2],
+      '../games/league-packs/_pools/pc_deadbeef1234.json?v=deadbeef1234'
+    );
+    assert.deepStrictEqual(started.gameData.steps[0].valid_players, [
+      'Eden Hazard',
+      'Kevin De Bruyne',
+      'Frank Lampard',
+    ]);
+    assert.deepStrictEqual(started.gameData.steps[0].valid_player_ids, ['101', '202', '303']);
+    assert.strictEqual(started.gameData.steps[0].valid_players_pool, undefined);
+  }
+
+  // 13. sw.js caching regression: SWR for index.json, immutable Cache-First for ?v= chunks/pools, background revalidation for unversioned league packs
+  {
+    const cachesByName = new Map();
+    const listeners = {};
+    const fetchCalls = [];
+    let manifestVersion = 1;
+    let unversionedVersion = 1;
+
+    function getStore(name) {
+      if (!cachesByName.has(name)) cachesByName.set(name, new Map());
+      return cachesByName.get(name);
+    }
+
+    const swSandbox = {
+      self: {
+        location: { origin: 'https://playmaker.best' },
+        skipWaiting: () => Promise.resolve(),
+        clients: { claim: () => Promise.resolve() },
+        addEventListener(type, fn) {
+          listeners[type] = fn;
+        },
+      },
+      caches: {
+        open: async (name) => {
+          const store = getStore(name);
+          return {
+            match: async (req) => store.get(typeof req === 'string' ? req : req.url) || undefined,
+            put: async (req, res) => {
+              store.set(typeof req === 'string' ? req : req.url, res);
+            },
+            addAll: async () => {},
+          };
+        },
+        match: async (req) => {
+          const key = typeof req === 'string' ? req : req.url;
+          for (const store of cachesByName.values()) {
+            if (store.has(key)) return store.get(key);
+          }
+          return undefined;
+        },
+        keys: async () => Array.from(cachesByName.keys()),
+        delete: async (name) => cachesByName.delete(name),
+      },
+      fetch: async (req) => {
+        const u = typeof req === 'string' ? req : req.url;
+        fetchCalls.push(u);
+        const body = u.includes('/index.json')
+          ? JSON.stringify({ version: `m${manifestVersion++}` })
+          : u.includes('unversioned')
+            ? JSON.stringify({ version: `u${unversionedVersion++}` })
+            : JSON.stringify({ ok: true });
+        return {
+          status: 200,
+          body,
+          clone() {
+            return Object.assign({}, this);
+          },
+        };
+      },
+      Response: function MockResponse(body, init) {
+        this.body = body;
+        this.status = (init && init.status) || 200;
+        this.clone = () => Object.assign({}, this);
+      },
+      URL,
+      console,
+    };
+    vm.runInNewContext(SW_CODE, swSandbox);
+
+    async function swFetch(url) {
+      let respPromise = null;
+      const waits = [];
+      listeners.fetch({
+        request: { method: 'GET', url, mode: 'cors', destination: '' },
+        respondWith(p) {
+          respPromise = p;
+        },
+        waitUntil(p) {
+          waits.push(p);
+        },
+      });
+      const res = await respPromise;
+      if (waits.length) await Promise.all(waits);
+      return res;
+    }
+
+    // a) index.json uses Stale-While-Revalidate (revalidates in background on repeat visit)
+    const manifestUrl =
+      'https://playmaker.best/games/league-packs/premier-league/top_scorers/index.json?v=18';
+    const m1 = await swFetch(manifestUrl);
+    assert.strictEqual(JSON.parse(m1.body).version, 'm1');
+    assert.strictEqual(fetchCalls.length, 1);
+    const m2 = await swFetch(manifestUrl);
+    assert.strictEqual(JSON.parse(m2.body).version, 'm1', 'SWR serves cached manifest immediately');
+    assert.strictEqual(fetchCalls.length, 2, 'SWR must revalidate index.json in background');
+    const m3 = await swFetch(manifestUrl);
+    assert.strictEqual(JSON.parse(m3.body).version, 'm2', 'Next visit gets revalidated manifest');
+
+    // b) Versioned chunk c0.json?v=... and pool _pools/pc_1.json?v=... skip background revalidation (0 extra network calls)
+    const chunkUrl =
+      'https://playmaker.best/games/league-packs/premier-league/top_scorers/c0.json?v=abc123';
+    const poolUrl = 'https://playmaker.best/games/league-packs/_pools/pc_1.json?v=def456';
+    const beforeChunk = fetchCalls.length;
+    await swFetch(chunkUrl);
+    assert.strictEqual(fetchCalls.length, beforeChunk + 1);
+    await swFetch(chunkUrl);
+    assert.strictEqual(
+      fetchCalls.length,
+      beforeChunk + 1,
+      'Versioned chunk must hit Cache-First with zero extra network requests'
+    );
+    await swFetch(poolUrl);
+    assert.strictEqual(fetchCalls.length, beforeChunk + 2);
+    await swFetch(poolUrl);
+    assert.strictEqual(
+      fetchCalls.length,
+      beforeChunk + 2,
+      'Versioned pool must hit Cache-First with zero extra network requests'
+    );
+
+    // c) Unversioned league-pack JSON revalidates in background instead of pinning forever
+    const unversionedUrl =
+      'https://playmaker.best/games/league-packs/premier-league/top_scorers/unversioned.json';
+    const beforeUnv = fetchCalls.length;
+    await swFetch(unversionedUrl);
+    assert.strictEqual(fetchCalls.length, beforeUnv + 1);
+    const u2 = await swFetch(unversionedUrl);
+    assert.strictEqual(JSON.parse(u2.body).version, 'u1');
+    assert.strictEqual(
+      fetchCalls.length,
+      beforeUnv + 2,
+      'Unversioned league pack must revalidate in background'
+    );
+    const u3 = await swFetch(unversionedUrl);
+    assert.strictEqual(JSON.parse(u3.body).version, 'u2');
   }
 
   console.log('✓ All league mode runtime tests passed');
