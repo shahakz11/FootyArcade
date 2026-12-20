@@ -2272,7 +2272,9 @@ def _load_live_games_fallback():
 
 
 def _get_league_pack_total(league_slug, game_id):
-    pack_path = os.path.join(_ROOT_DIR, "games", "league-packs", league_slug, f"{game_id}.json")
+    pack_path = os.path.join(_ROOT_DIR, "games", "league-packs", league_slug, game_id, "index.json")
+    if not os.path.isfile(pack_path):
+        pack_path = os.path.join(_ROOT_DIR, "games", "league-packs", league_slug, f"{game_id}.json")
     if not os.path.isfile(pack_path):
         return 0
     try:

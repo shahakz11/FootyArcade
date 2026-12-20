@@ -1364,6 +1364,163 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             content,
         )
 
+    def test_modal_game_end_daily_completed_and_cross_game_returning_player(self):
+        """Verify modal.js emits daily_completed and cross-game is_returning_player on game_end."""
+        for rel_path in ("src/footy-ui/js/modal.js", "games/footy-ui.js"):
+            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                content = f.read()
+
+            match = re.search(
+                r"if\s*\(\s*!isRestore\s*&&\s*!hasTrackedGameEnd\s*\)\s*\{([\s\S]*?)trackEvent\(\s*'game_end'\s*,\s*\{([\s\S]*?)\}\s*\);",
+                content,
+            )
+            self.assertIsNotNone(match, f"{rel_path} missing game_end tracking block")
+            pre_block, payload_block = match.group(1), match.group(2)
+
+            self.assertIn(
+                "FootyDailyProgress.getSnapshot",
+                pre_block,
+                f"{rel_path} must compute FootyDailyProgress.getSnapshot before game_end",
+            )
+            self.assertIn(
+                "GAMES_REGISTRY",
+                pre_block,
+                f"{rel_path} must sum plays across live GAMES_REGISTRY entries for is_returning_player",
+            )
+            self.assertIn(
+                "new FootyStorage(",
+                pre_block,
+                f"{rel_path} must read FootyStorage per live game",
+            )
+            self.assertIn(
+                "daily_completed:",
+                payload_block,
+                f"{rel_path} game_end payload missing daily_completed",
+            )
+            self.assertIn(
+                "is_returning_player:",
+                payload_block,
+                f"{rel_path} game_end payload missing is_returning_player",
+            )
+
+    def test_var_decision_logged_after_on_var_accepted(self):
+        """Verify var.js logs var_decision once inside renderDecision after opts.onVarAccepted completes."""
+        for rel_path in ("src/footy-ui/js/var.js", "games/footy-ui.js"):
+            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                content = f.read()
+
+            start_idx = content.index("function startVarReview(")
+            render_idx = content.index("function renderDecision(", start_idx)
+            callback_idx = content.index("opts.onVarAccepted(result)", render_idx)
+            decision_idx = content.index("trackEvent('var_decision'", start_idx)
+
+            self.assertGreater(
+                decision_idx,
+                callback_idx,
+                f"{rel_path} must emit var_decision after opts.onVarAccepted(result)",
+            )
+            # Ensure no second premature trackEvent('var_decision' exists inside startVarReview
+            next_decision_idx = content.find("trackEvent('var_decision'", decision_idx + 1)
+            end_of_var_fn = content.find("\nexport function ", start_idx + 1)
+            if end_of_var_fn == -1:
+                end_of_var_fn = content.find("function FootyWrongGuesses(", start_idx + 1)
+            if next_decision_idx != -1 and end_of_var_fn != -1:
+                self.assertGreater(
+                    next_decision_idx,
+                    end_of_var_fn,
+                    f"{rel_path} must not emit duplicate var_decision calls inside startVarReview",
+                )
+
+            decision_slice = content[callback_idx : decision_idx + 300]
+            self.assertIn(
+                "isCorrect: clientAccepted",
+                decision_slice,
+                f"{rel_path} var_decision must pass isCorrect: clientAccepted",
+            )
+            self.assertIn(
+                "rejectedByClient",
+                decision_slice,
+                f"{rel_path} var_decision must include client rejection context when rejectedByClient is true",
+            )
+
+    def test_four_engines_standardized_telemetry_fields(self):
+        """Verify linem_up, played_with, teammates, and footy-top10-engine populate standardized telemetry fields."""
+        # 1. src/engines/linem_up.js
+        with open(os.path.join(REPO_ROOT, "src/engines/linem_up.js"), "r", encoding="utf-8") as f:
+            lu = f.read()
+        lu_hints = [raw for m, _, raw in _iter_track_calls(lu) if m == "trackHint"]
+        self.assertEqual(len(lu_hints), 1)
+        for key in ("hintType:", "hintText:", "step:"):
+            self.assertIn(key, lu_hints[0], f"linem_up trackHint missing {key}")
+
+        lu_giveups = [raw for m, _, raw in _iter_track_calls(lu) if m == "trackGiveUp"]
+        self.assertEqual(len(lu_giveups), 1)
+        for key in ("step:", "target:"):
+            self.assertIn(key, lu_giveups[0], f"linem_up trackGiveUp missing {key}")
+
+        lu_guesses = [raw for m, _, raw in _iter_track_calls(lu) if m == "trackGuess"]
+        self.assertEqual(len(lu_guesses), 5)
+        for idx, raw in enumerate(lu_guesses, 1):
+            self.assertIn("step:", raw, f"linem_up trackGuess #{idx} missing step:")
+        for dup_reason in ("'already_solved'", "'already_visible'", "'already_wrong'"):
+            self.assertTrue(
+                any(dup_reason in raw and "extraDetails:" in raw for raw in lu_guesses),
+                f"linem_up duplicate trackGuess missing extraDetails {dup_reason}",
+            )
+
+        with open(
+            os.path.join(REPO_ROOT, "games/engines/linem_up.min.js"), "r", encoding="utf-8"
+        ) as f:
+            lu_min = f.read()
+        for token in ("slot_hint", "already_solved", "already_visible", "already_wrong"):
+            self.assertIn(token, lu_min, f"linem_up.min.js missing {token}")
+
+        # 2. src/engines/played_with.js
+        with open(
+            os.path.join(REPO_ROOT, "src/engines/played_with.js"), "r", encoding="utf-8"
+        ) as f:
+            pw = f.read()
+        pw_hints = [raw for m, _, raw in _iter_track_calls(pw) if m == "trackHint"]
+        matches_hint = [raw for raw in pw_hints if "matches_together" in raw]
+        self.assertEqual(len(matches_hint), 1, "played_with missing matches_together trackHint")
+        for key in ("hintType: 'matches_together'", "hintText:", "lives:"):
+            self.assertIn(key, matches_hint[0], f"played_with matches_together hint missing {key}")
+
+        pw_skips = [raw for m, _, raw in _iter_track_calls(pw) if m == "trackSkip"]
+        self.assertEqual(len(pw_skips), 1)
+        for key in ("target:", "score:", "lives:"):
+            self.assertIn(key, pw_skips[0], f"played_with trackSkip missing {key}")
+
+        with open(
+            os.path.join(REPO_ROOT, "games/engines/played_with.min.js"), "r", encoding="utf-8"
+        ) as f:
+            pw_min = f.read()
+        self.assertIn("matches_together", pw_min, "played_with.min.js missing matches_together")
+
+        # 3. src/engines/teammates.js
+        with open(os.path.join(REPO_ROOT, "src/engines/teammates.js"), "r", encoding="utf-8") as f:
+            tm = f.read()
+        tm_hints = [raw for m, _, raw in _iter_track_calls(tm) if m == "trackHint"]
+        self.assertEqual(len(tm_hints), 2)
+        for raw in tm_hints:
+            self.assertIn("hintText:", raw, f"teammates trackHint missing hintText: {raw}")
+
+        # 4. games/footy-top10-engine.js
+        with open(
+            os.path.join(REPO_ROOT, "games/footy-top10-engine.js"), "r", encoding="utf-8"
+        ) as f:
+            t10 = f.read()
+        t10_guesses = [raw for m, _, raw in _iter_track_calls(t10) if m == "trackGuess"]
+        self.assertEqual(len(t10_guesses), 3)
+        for idx, raw in enumerate(t10_guesses, 1):
+            for key in ("step:", "target:"):
+                self.assertIn(key, raw, f"footy-top10-engine trackGuess #{idx} missing {key}")
+
+        t10_giveups = [raw for m, _, raw in _iter_track_calls(t10) if m == "trackGiveUp"]
+        self.assertEqual(len(t10_giveups), 1)
+        for key in ("step:", "target:"):
+            self.assertIn(key, t10_giveups[0], f"footy-top10-engine trackGiveUp missing {key}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7487,14 +7487,12 @@
       if (!entry.won || entry.outcome === 'loss') return 'missed';
       const rawScore = Number(entry.score);
       const maxS = Number(entry.maxScore) || 5;
-      const clues =
-        gameId === 'played_with'
-          ? Number.isFinite(rawScore)
-            ? Math.min(5, Math.max(1, Math.round(maxS + 1 - rawScore)))
-            : 5
-          : Number.isFinite(rawScore)
-            ? Math.min(5, Math.max(1, Math.round(rawScore)))
-            : 5;
+      const clues = Number.isFinite(rawScore)
+        ? Math.min(
+            5,
+            Math.max(1, Math.round(gameId === 'played_with' ? maxS + 1 - rawScore : rawScore))
+          )
+        : 5;
       return String(clues);
     }
 
@@ -7527,22 +7525,11 @@
     const isEs = isSpanishLocale();
     const missedLabel = statsT('stats_missed', isEs ? 'Fallado' : 'Missed');
 
-    const bucketDefs = isClueGame
-      ? [
-          { key: '1', label: '1' },
-          { key: '2', label: '2' },
-          { key: '3', label: '3' },
-          { key: '4', label: '4' },
-          { key: '5', label: '5' },
-          { key: 'missed', label: missedLabel },
-        ]
-      : [
-          { key: '100%', label: '100%' },
-          { key: '75-99%', label: '75–99%' },
-          { key: '50-74%', label: '50–74%' },
-          { key: '1-49%', label: '1–49%' },
-          { key: 'missed', label: missedLabel },
-        ];
+    const bucketDefs = (
+      isClueGame ? ['1', '2', '3', '4', '5'] : ['100%', '75-99%', '50-74%', '1-49%']
+    )
+      .map((key) => ({ key, label: key.replace('-', '–') }))
+      .concat({ key: 'missed', label: missedLabel });
 
     const counts = Object.create(null);
     bucketDefs.forEach((b) => {
@@ -7613,16 +7600,12 @@
   }
 
   function resolveStatsGameId(explicitGameId) {
-    if (explicitGameId && explicitGameId !== 'lobby') return explicitGameId;
-    const meta = getActiveGameMetadata();
-    if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.GAME_ID === 'string' &&
-      window.GAME_ID &&
-      window.GAME_ID !== 'lobby'
-    ) {
-      return window.GAME_ID;
+    for (const id of [
+      explicitGameId,
+      getActiveGameMetadata()?.gameId,
+      typeof window !== 'undefined' && typeof window.GAME_ID === 'string' && window.GAME_ID,
+    ]) {
+      if (id && id !== 'lobby') return id;
     }
     return null;
   }
@@ -7717,39 +7700,26 @@
       `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
       `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span>${statsSvg(16, 2.4, 'M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z')}</button></footer></section>`;
 
-    const closeBtn = modal.querySelector('#stats-close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', closeStatsModal);
-    }
-
-    const shareBtn = modal.querySelector('#stats-share-btn');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (runtimeState.lastEndGameOpts) {
-          share(
-            Object.assign({}, runtimeState.lastEndGameOpts, {
-              shareSurface: 'stats_modal_share_btn',
-            })
-          );
-        } else if (data.todayResult) {
-          const meta = getActiveGameMetadata();
-          const fallbackOpts = {
-            gameId: activeStatsGameId,
-            puzzleNum: data.lastPuzzleNum || (meta && meta.puzzleNum) || 0,
-            won: Boolean(data.todayResult.won),
-            outcome: data.todayResult.outcome || (data.todayResult.won ? 'win' : 'loss'),
-            score: data.todayResult.score,
-            maxScore: data.todayResult.maxScore,
-            shareSurface: 'stats_modal_share_btn',
-          };
-          if (data.todayResult.lives !== undefined) {
-            fallbackOpts.lives = data.todayResult.lives;
-          }
-          share(fallbackOpts);
-        }
-      });
-    }
+    modal.querySelector('#stats-close-btn')?.addEventListener('click', closeStatsModal);
+    modal.querySelector('#stats-share-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (runtimeState.lastEndGameOpts) {
+        share({ ...runtimeState.lastEndGameOpts, shareSurface: 'stats_modal_share_btn' });
+      } else if (data.todayResult) {
+        const r = data.todayResult;
+        const fallbackOpts = {
+          gameId: activeStatsGameId,
+          puzzleNum: data.lastPuzzleNum || getActiveGameMetadata()?.puzzleNum || 0,
+          won: Boolean(r.won),
+          outcome: r.outcome || (r.won ? 'win' : 'loss'),
+          score: r.score,
+          maxScore: r.maxScore,
+          shareSurface: 'stats_modal_share_btn',
+        };
+        if (r.lives !== undefined) fallbackOpts.lives = r.lives;
+        share(fallbackOpts);
+      }
+    });
 
     stopStatsCountdown();
     if (showDailyFooter) {
@@ -9584,6 +9554,7 @@
     }
 
     const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+    let hasTrackedVarDecision = false;
     trackEvent('var_appeal', {
       ...baseTrack,
       extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
@@ -9615,11 +9586,6 @@
             reason: varT('var_invalid_response', 'VAR error.'),
           };
         }
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: data.accepted === true,
-          extraDetails: `accepted: ${data.accepted} | reason: ${data.reason || ''} | stat: ${data.stat || ''}`,
-        });
         renderDecision(data);
       })
       .catch((err) => {
@@ -9627,19 +9593,17 @@
         console.error('VAR:', err);
         clearInterval(msgInterval);
         const isTimeout = err?.name === 'AbortError';
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: false,
-          extraDetails: isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server',
-        });
-        renderDecision({
-          accepted: false,
-          isError: true,
-          reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
-        });
+        renderDecision(
+          {
+            accepted: false,
+            isError: true,
+            reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
+          },
+          isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
+        );
       });
 
-    function renderDecision(result) {
+    function renderDecision(result, overrideExtraDetails) {
       const q = (s) => modalCard.querySelector(s);
       const titleEl = q('#var-modal-title');
       const badgeEl = q('#var-modal-badge');
@@ -9715,6 +9679,21 @@
           clientAccepted = false;
           rejectedByClient = true;
         }
+      }
+
+      if (!hasTrackedVarDecision) {
+        hasTrackedVarDecision = true;
+        const decisionDetails =
+          overrideExtraDetails ||
+          `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
+            (rejectedByClient
+              ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+              : '');
+        trackEvent('var_decision', {
+          ...baseTrack,
+          isCorrect: clientAccepted,
+          extraDetails: decisionDetails,
+        });
       }
 
       if (clientAccepted) {
@@ -10158,45 +10137,33 @@
     }
 
     function isElementVisible(el) {
-      if (!el) return false;
-      let cur = el;
-      while (cur && cur.nodeType !== 9) {
-        if (cur.classList && cur.classList.contains('hidden')) return false;
-        if (cur.style && cur.style.display === 'none') return false;
-        if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) return false;
+      for (let cur = el; cur && cur.nodeType !== 9; cur = cur.parentElement || cur.parentNode) {
         if (
-          typeof window !== 'undefined' &&
-          typeof window.getComputedStyle === 'function' &&
-          cur.nodeType === 1
-        ) {
+          cur.classList?.contains('hidden') ||
+          cur.style?.display === 'none' ||
+          cur.hasAttribute?.('hidden')
+        )
+          return false;
+        if (typeof window !== 'undefined' && cur.nodeType === 1 && window.getComputedStyle) {
           try {
             const cs = window.getComputedStyle(cur);
             if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
           } catch (_) {}
         }
-        cur = cur.parentElement || cur.parentNode;
       }
-      return true;
+      return Boolean(el);
     }
 
     function hidePostGameControls() {
       ['give-up-btn', 'add-life-btn'].forEach((id) => {
         const btn = $id(id);
         if (!btn) return;
-        if (btn.classList && typeof btn.classList.add === 'function') {
-          btn.classList.add('hidden');
-        }
-        if (btn.style) {
-          btn.style.display = 'none';
-        }
+        btn.classList?.add?.('hidden');
+        if (btn.style) btn.style.display = 'none';
       });
     }
 
-    function hasVisibleTemplateReopenButton() {
-      const templateBtn = $id('reopen-modal-btn');
-      if (!templateBtn) return false;
-      return isElementVisible(templateBtn);
-    }
+    const hasVisibleTemplateReopenButton = () => isElementVisible($id('reopen-modal-btn'));
 
     const self = this;
 
@@ -10309,28 +10276,21 @@
 
     function buildGiphyQuery(opts) {
       const isPartial = opts.outcome === 'partial' || opts.isPartial;
-      if (isPartial) {
-        if (opts.partialQuery) return opts.partialQuery;
-        if (opts.query) return opts.query;
-        const targetName = (opts.targetName || '').trim();
-        const playerName = (opts.playerName || opts.extraText || '').trim();
-        const name = playerName || targetName;
-        if (name) {
-          return `${name} football respect`;
-        }
-        return 'football applause';
-      }
-
-      if (!opts.won) {
-        return 'soccer fail';
-      }
-
-      if (opts.query) return opts.query;
-
       const targetName = (opts.targetName || '').trim();
       const playerName = (opts.playerName || opts.extraText || '').trim();
-      const type = opts.targetType || opts.mode || '';
+      if (isPartial) {
+        return (
+          opts.partialQuery ||
+          opts.query ||
+          (playerName || targetName
+            ? `${playerName || targetName} football respect`
+            : 'football applause')
+        );
+      }
+      if (!opts.won) return 'soccer fail';
+      if (opts.query) return opts.query;
 
+      const type = opts.targetType || opts.mode || '';
       const natMap = typeof FootyI18n !== 'undefined' && FootyI18n.NATIONALITIES_ES;
       const isNationalTeam =
         type === 'nationality' ||
@@ -10339,20 +10299,8 @@
           natMap &&
           Object.keys(natMap).some((team) => team.toLowerCase() === targetName.toLowerCase()));
 
-      if (isNationalTeam) {
-        return `${targetName} football team`;
-      }
-
-      // If a player name (like the #1 player in a league or grid) is provided, use it
-      if (playerName) {
-        return playerName;
-      }
-
-      if (targetName) {
-        return targetName;
-      }
-
-      return 'soccer celebration';
+      if (isNationalTeam) return `${targetName} football team`;
+      return playerName || targetName || 'soccer celebration';
     }
 
     this.show = (opts) => {
@@ -10370,14 +10318,39 @@
         runtimeState.hasRestoredCompletedPuzzle = true;
         detachGameStartListeners();
       }
+      const meta = getActiveGameMetadata();
+      const activeGameId = opts.gameId || meta.gameId || '';
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
         let storageStats = null;
         try {
-          const activeGameId = opts.gameId || getActiveGameMetadata().gameId;
           if (activeGameId && activeGameId !== 'lobby') {
             storageStats = new FootyStorage(activeGameId).getStats();
           }
+        } catch (_) {}
+        let totalPlayed = 0;
+        let activeCounted = false;
+        if (Array.isArray(GAMES_REGISTRY)) {
+          for (const g of GAMES_REGISTRY) {
+            if (!g || g.status === 'coming_soon') continue;
+            try {
+              const isActive = g.id === activeGameId;
+              const st =
+                isActive && storageStats ? storageStats : new FootyStorage(g.id).getStats();
+              totalPlayed += Number(st?.played) || 0;
+              if (isActive) activeCounted = true;
+            } catch (_) {}
+          }
+        }
+        if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+        let dailyCompleted;
+        try {
+          const snap = FootyDailyProgress.getSnapshot({
+            excludeGameId: activeGameId,
+            context: 'game',
+            lang,
+          });
+          if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
         } catch (_) {}
         const streakValue =
           opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
@@ -10385,7 +10358,7 @@
             : storageStats && typeof storageStats.streak === 'number'
               ? storageStats.streak
               : 0;
-        const isReturningPlayer = Boolean(storageStats && Number(storageStats.played) > 1);
+        const isReturningPlayer = totalPlayed > 1;
         trackEvent('game_end', {
           won: opts.won,
           outcome: outcome,
@@ -10393,6 +10366,7 @@
           maxScore: opts.maxScore,
           lives: opts.lives,
           streak: streakValue,
+          daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
           extraDetails: opts.title,
         });
@@ -10413,13 +10387,8 @@
         ? modal.querySelector('.fa-modal-card') || modal.firstElementChild
         : null;
 
-      if (modalCard) {
-        if (isPartial) {
-          modalCard.classList.add('is-partial');
-        } else {
-          modalCard.classList.remove('is-partial');
-        }
-      }
+      modalCard?.classList[isPartial ? 'add' : 'remove']('is-partial');
+      const toneCls = isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error';
 
       if (iconEl) {
         iconEl.setAttribute('aria-hidden', 'true');
@@ -10430,7 +10399,7 @@
         } else {
           iconEl.textContent = 'dangerous';
         }
-        iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
+        iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
       }
       const defaultTitle = isWin
         ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -10450,7 +10419,7 @@
 
       if (titleEl) {
         titleEl.textContent = resolvedTitle;
-        titleEl.className = `font-headline text-3xl sm:text-4xl uppercase italic tracking-wide ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
+        titleEl.className = `font-headline text-3xl sm:text-4xl uppercase italic tracking-wide ${toneCls}`;
       }
       if (msgEl) {
         msgEl.textContent = resolvedMsg;
@@ -10561,11 +10530,9 @@
         }
       }
 
+      const resolvedPuzzleNum =
+        typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       if (emojiPreviewEl) {
-        const resolvedPuzzleNum =
-          typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
-            ? opts.puzzleNum
-            : getActiveGameMetadata().puzzleNum;
         const cardLabel =
           resolvedPuzzleNum > 0
             ? _tKey(
@@ -10691,12 +10658,6 @@
 
       // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
       try {
-        const meta = getActiveGameMetadata();
-        const activeGameId = opts.gameId || meta.gameId || '';
-        const resolvedPuzzleNum =
-          typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
-            ? opts.puzzleNum
-            : meta.puzzleNum;
         const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
         const comparison =
           activeChallenge && opts.score !== undefined
@@ -10824,7 +10785,6 @@
       try {
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
-          const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
           const t = (k, p, fb) =>
             _tKey(
               k,
@@ -10882,20 +10842,20 @@
           if (activeLeague) {
             const slug = activeLeague.slug || '';
             const leagueName = escapeStatsHtml(activeLeague.leagueName || slug);
-            const packProg = leagueApi.getPackProgress?.(activeGameId);
-            const total = Math.max(1, Number(packProg?.total || activeLeague.total) || 1);
-            let solved = typeof packProg?.solved === 'number' ? packProg.solved : -1;
-            if (solved < 0) {
-              try {
-                solved = Object.keys(
-                  new FootyStorage(activeGameId).getStats().history || {}
-                ).filter((k) => !k.startsWith('bit_')).length;
-              } catch (_) {
-                solved = 0;
-              }
-            }
-            solved = Math.min(total, Math.max(0, solved));
-            const remaining = Math.max(0, total - solved);
+            const p = leagueApi.getPackProgress?.(activeGameId) || {};
+            const total = Math.max(1, +(p.total || activeLeague.total) || 1);
+            const solved = Math.min(
+              total,
+              Math.max(
+                0,
+                typeof p.solved === 'number'
+                  ? p.solved
+                  : Object.keys(new FootyStorage(activeGameId).getStats().history || {}).filter(
+                      (k) => !k.startsWith('bit_')
+                    ).length
+              )
+            );
+            const remaining = total - solved;
             const progressText = `${solved} / ${total} ${isEs ? 'RESUELTOS' : 'SOLVED'}`;
 
             progressEl.setAttribute?.('data-league', slug);
@@ -10912,14 +10872,10 @@
             const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
             const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
             const nextHref =
-              packProg?.nextHref ||
+              p.nextHref ||
               activeLeague.nextHref ||
               (remaining && activeGameId && slug
-                ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${
-                    typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
-                      ? activeLeague.index + 2
-                      : 1
-                  }`
+                ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 1 < total ? activeLeague.index + 2 : 1}`
                 : null);
 
             ctaWrap.innerHTML =
