@@ -14,9 +14,9 @@
     align-items: center;
     gap: 6px;
     padding: 4px 12px;
-    background: rgba(255, 77, 77, 0.1);
-    border: 1px solid rgba(255, 77, 77, 0.25);
-    color: #ff4d4d;
+    background: rgba(var(--fa-error-rgb, 255, 77, 77), 0.12);
+    border: 1px solid rgba(var(--fa-error-rgb, 255, 77, 77), 0.35);
+    color: var(--fa-error-hex, #ff4d4d);
     border-radius: 9999px;
     font-size: 0.75rem;
     font-weight: 700;
@@ -33,9 +33,9 @@
     gap: 4px;
     padding: 2px 8px;
     border-radius: 9999px;
-    background: rgba(255, 77, 77, 0.18);
-    border: 1px solid rgba(255, 77, 77, 0.45);
-    color: #ffd6d6;
+    background: rgba(var(--fa-error-rgb, 255, 77, 77), 0.18);
+    border: 1px solid rgba(var(--fa-error-rgb, 255, 77, 77), 0.45);
+    color: var(--fa-error-text, #fca5a5);
     font-family: var(--fa-font-display);
     font-size: 0.65rem;
     font-weight: 700;
@@ -45,12 +45,12 @@
     transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 .fa-wrong-var-btn:hover {
-    background: rgba(57, 255, 20, 0.2);
-    border-color: rgba(57, 255, 20, 0.65);
-    color: #efffe3;
+    background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.2);
+    border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.65);
+    color: rgb(var(--fa-primary-rgb, 239, 255, 227));
 }
 .fa-wrong-var-btn:focus-visible {
-    outline: 2px solid #39ff14;
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
     outline-offset: 2px;
 }
 @keyframes fa-wrong-in {

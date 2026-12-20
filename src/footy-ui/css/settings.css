@@ -244,6 +244,31 @@
     background: #0b0d0e;
 }
 
+:root[data-contrast="high"] .glass-card span[style*="rgb("],
+:root[data-contrast="high"] .glass-card h4[style*="rgb("] {
+    color: rgb(var(--fa-correct-rgb, 245, 121, 58)) !important;
+}
+
+:root[data-contrast="high"] #btn-more {
+    border-color: rgb(var(--fa-positive-border-rgb, 245, 121, 58));
+}
+
+:root[data-contrast="high"] #btn-less {
+    border-color: rgb(var(--fa-negative-border-rgb, 56, 189, 248));
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--solved {
+    border-color: rgba(var(--fa-positive-border-rgb, 245, 121, 58), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--revealed {
+    border-color: rgba(var(--fa-negative-border-rgb, 56, 189, 248), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--missed {
+    border-color: rgba(var(--fa-error-rgb, 56, 189, 248), 0.85);
+}
+
 /* ── Light Mode Surface & Component Overrides ────────────── */
 :root[data-theme="light"] header {
     background-color: rgba(255, 255, 255, 0.92) !important;
@@ -288,7 +313,7 @@
 }
 
 :root[data-theme="light"] .glass-card span[style*="rgb("] {
-    color: rgb(var(--fa-accent-rgb, 13, 122, 58)) !important;
+    color: rgb(var(--fa-correct-rgb, 13, 122, 58)) !important;
 }
 
 :root[data-theme="light"] .glass-card .material-symbols-outlined[style*="rgb("] {
@@ -418,7 +443,7 @@
     color: rgb(var(--fa-accent-rgb, 13, 122, 58));
 }
 
-:root[data-theme="light"] .fa-daily-strip-seg {
+:root[data-theme="light"] .fa-daily-strip-seg:not(.fa-daily-strip-seg--won):not(.fa-daily-strip-seg--partial):not(.fa-daily-strip-seg--loss):not(.fa-daily-strip-seg--in_progress) {
     background: rgba(15, 23, 42, 0.14);
 }
 
@@ -474,7 +499,7 @@
 
 :root[data-theme="light"] .htp-k,
 :root[data-theme="light"] .htp-b,
-:root[data-theme="light"] .htp-c,
+:root[data-theme="light"] .htp-c:not(.htp-c-h),
 :root[data-theme="light"] .htp-rk,
 :root[data-theme="light"] .htp-n {
     background: #f1f5f9;
@@ -495,6 +520,11 @@
 :root[data-theme="light"] .htp-v,
 :root[data-theme="light"] .htp-ul {
     color: #334155;
+}
+
+:root[data-theme="light"] .htp-c-h .htp-l,
+:root[data-theme="light"] .htp-c-h .htp-m {
+    color: var(--fa-positive-text, #065f46);
 }
 
 :root[data-theme="light"] .bg-white\/5 {
@@ -537,7 +567,7 @@
 :root[data-theme="light"] .fa-wrong-var-btn {
     background: rgba(var(--fa-error-rgb, 185, 28, 28), 0.12);
     border-color: rgba(var(--fa-error-rgb, 185, 28, 28), 0.35);
-    color: #991b1b;
+    color: var(--fa-error-text, #991b1b);
 }
 
 :root[data-theme="light"] .fa-modal-card #modal-gif-container {

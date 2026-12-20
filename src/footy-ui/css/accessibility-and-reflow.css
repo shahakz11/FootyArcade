@@ -249,21 +249,21 @@ footer {
 }
 
 .fa-outcome-badge--solved {
-    background: rgba(34, 197, 94, 0.16);
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    background: rgba(var(--fa-positive-rgb, 16, 185, 129), 0.16);
+    border-color: rgba(var(--fa-positive-border-rgb, 52, 211, 153), 0.55);
+    color: var(--fa-positive-text, #6ee7b7);
 }
 
 .fa-outcome-badge--revealed {
-    background: rgba(244, 63, 94, 0.15);
-    border-color: rgba(251, 113, 133, 0.45);
-    color: #fda4af;
+    background: rgba(var(--fa-negative-rgb, 244, 63, 94), 0.15);
+    border-color: rgba(var(--fa-negative-border-rgb, 251, 113, 133), 0.55);
+    color: var(--fa-negative-text, #fda4af);
 }
 
 .fa-outcome-badge--missed {
-    background: rgba(239, 68, 68, 0.16);
-    border-color: rgba(248, 113, 113, 0.48);
-    color: #fca5a5;
+    background: rgba(var(--fa-error-rgb, 255, 77, 77), 0.16);
+    border-color: rgba(var(--fa-error-rgb, 255, 77, 77), 0.55);
+    color: var(--fa-error-text, #fca5a5);
 }
 
 .fa-outcome-badge--compact {
