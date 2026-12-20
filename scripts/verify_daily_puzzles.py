@@ -37,7 +37,6 @@ import json
 import csv
 import re
 import time
-import unicodedata
 import argparse
 import tempfile
 import threading
@@ -93,6 +92,7 @@ try:
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
         canonicalize_club_key,
         canonicalize_country,
+        has_invisible_format_chars,
         is_numeric_entity_id,
         is_youth_or_reserve_club_name,
         load_aliases_config,
@@ -105,6 +105,7 @@ except ImportError:
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
         canonicalize_club_key,
         canonicalize_country,
+        has_invisible_format_chars,
         is_numeric_entity_id,
         is_youth_or_reserve_club_name,
         load_aliases_config,
@@ -3874,7 +3875,7 @@ class PuzzleVerifier:
                                     f"{label} ({prof.get('name', '')}): player_id '{pid_str}' missing from all_players.json",
                                 )
                             pname_raw = str(prof.get("name") or "")
-                            if any(unicodedata.category(ch) == "Cf" for ch in pname_raw):
+                            if has_invisible_format_chars(pname_raw):
                                 self.log_issue(
                                     "player_career_stats_summary",
                                     0,
@@ -4356,7 +4357,7 @@ class PuzzleVerifier:
                     "ERROR",
                     f"Node {idx} ({node_name}) uses forbidden club-only stat_key 'overall.total_assists'",
                 )
-            if any(unicodedata.category(ch) == "Cf" for ch in node_name):
+            if has_invisible_format_chars(node_name):
                 self.log_issue(
                     "more_or_less",
                     puzzle_num,
