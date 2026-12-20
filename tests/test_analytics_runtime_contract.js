@@ -946,15 +946,20 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   const expectedLegacy39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
   const expectedLegacy41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
   const expectedNew4TelemetryHeaders = ['Is Auto Open', 'Duration Ms', 'Setting', 'Value'];
-  const expectedAll45Headers = [...expectedLegacy41Headers, ...expectedNew4TelemetryHeaders];
+  const expectedNew2UtmHeaders = ['UTM Content', 'UTM Term'];
+  const expectedAll47Headers = [
+    ...expectedLegacy41Headers,
+    ...expectedNew4TelemetryHeaders,
+    ...expectedNew2UtmHeaders,
+  ];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v6_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v6_events'
+    'sheet_headers_v7_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v7_events'
   );
 
-  // 4a. Empty sheet -> creates all 45 headers in order and caches under sheet_headers_v6_events
+  // 4a. Empty sheet -> creates all 47 headers in order and caches under sheet_headers_v7_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -980,13 +985,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll45Headers,
-    'ensureEventsHeaders on empty sheet must create all 45 headers in exact order'
+    expectedAll47Headers,
+    'ensureEventsHeaders on empty sheet must create all 47 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v6_events')),
-    expectedAll45Headers,
-    'ensureEventsHeaders must cache all 45 headers under sheet_headers_v6_events'
+    JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+    expectedAll47Headers,
+    'ensureEventsHeaders must cache all 47 headers under sheet_headers_v7_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1277,18 +1282,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         'Challenge Result',
         'League ID',
         ...expectedNew4TelemetryHeaders,
+        ...expectedNew2UtmHeaders,
       ],
-      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, and 4 telemetry columns in positions 34..45'
+      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, 4 telemetry columns, and 2 UTM columns in positions 34..47'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v6_events')),
-      expectedAll45Headers,
-      'Migrated 45 headers must be cached under sheet_headers_v6_events'
+      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+      expectedAll47Headers,
+      'Migrated 47 headers must be cached under sheet_headers_v7_events'
     );
   }
 
-  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value without shifting
+  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, UTM Term without shifting
   cacheStore.clear();
   cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy39Headers));
   {
@@ -1325,14 +1331,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      ['Challenge Result', 'League ID', ...expectedNew4TelemetryHeaders],
-      'Legacy 39-column sheet must append Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, and Value'
+      ['Challenge Result', 'League ID', ...expectedNew4TelemetryHeaders, ...expectedNew2UtmHeaders],
+      'Legacy 39-column sheet must append Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, and UTM Term'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v6_events')),
-      expectedAll45Headers,
-      'Migrated 45 headers from 39-col sheet must be cached under sheet_headers_v6_events'
+      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
+      expectedAll47Headers,
+      'Migrated 47 headers from 39-col sheet must be cached under sheet_headers_v7_events'
     );
   }
 
@@ -1360,13 +1366,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v6_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v7_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v6_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v7_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV6Sheet = {
+    const mockStaleV7Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1389,7 +1395,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV6Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV7Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1398,10 +1404,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         'Challenge Result',
         'League ID',
         ...expectedNew4TelemetryHeaders,
+        ...expectedNew2UtmHeaders,
       ],
-      'Stale v6 cache missing expected columns must not short-circuit migration'
+      'Stale v7 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
   }
 
   // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
@@ -1462,7 +1469,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.strictEqual(settingRow[headers.indexOf('Value')], 'dark');
   }
 
-  // 4e2. buildEventsRow maps league_id / leagueId to League ID column
+  // 4e2. buildEventsRow maps league_id / leagueId and utmContent / utmTerm to Events columns
   {
     const leagueRow = gasContext.buildEventsRow(
       headers,
@@ -1472,6 +1479,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         puzzleNum: 1,
         puzzleId: 'pl-24-25',
         league_id: 'premier-league',
+        utmContent: 'reel_hook_a',
+        utmTerm: 'premier_league_trivia',
       },
       ts
     );
@@ -1480,15 +1489,41 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       'premier-league',
       'buildEventsRow must write league_id to the League ID column'
     );
+    assert.strictEqual(
+      leagueRow[headers.indexOf('UTM Content')],
+      'reel_hook_a',
+      'buildEventsRow must write utmContent to the UTM Content column'
+    );
+    assert.strictEqual(
+      leagueRow[headers.indexOf('UTM Term')],
+      'premier_league_trivia',
+      'buildEventsRow must write utmTerm to the UTM Term column'
+    );
     const camelLeagueRow = gasContext.buildEventsRow(
       headers,
-      { eventName: 'league_hub_game_click', gameId: 'leagues', leagueId: 'world-cup' },
+      {
+        eventName: 'league_hub_game_click',
+        gameId: 'leagues',
+        leagueId: 'world-cup',
+        utm_content: 'bio_link',
+        utm_term: 'world_cup_quiz',
+      },
       ts
     );
     assert.strictEqual(
       camelLeagueRow[headers.indexOf('League ID')],
       'world-cup',
       'buildEventsRow must support camelCase leagueId fallback'
+    );
+    assert.strictEqual(
+      camelLeagueRow[headers.indexOf('UTM Content')],
+      'bio_link',
+      'buildEventsRow must support snake_case utm_content fallback'
+    );
+    assert.strictEqual(
+      camelLeagueRow[headers.indexOf('UTM Term')],
+      'world_cup_quiz',
+      'buildEventsRow must support snake_case utm_term fallback'
     );
   }
 
@@ -2841,6 +2876,9 @@ async function runSupportFormTests() {
       'archive_replay_click',
       'game_suggestion_click',
       'language_switch_click',
+      'content_cta_click',
+      'press_kit_download',
+      'outbound_social_click',
     ];
 
     // 11a. When navigator.sendBeacon is available and returns true:
@@ -3400,7 +3438,424 @@ async function runSupportFormTests() {
     );
   }
 
-  // ── Test 15: FootyModal.show daily_completed & cross-game is_returning_player ──
+  // ── Test 15: Delegated CTA clicks (guides, trivia, marketing), press-kit downloads, outbound social clicks, and guide slug attribution ─
+  {
+    const makeAnchor = (href, attrs = {}) => ({
+      tagName: 'A',
+      href,
+      getAttribute: (k) => (k === 'href' ? href : k in attrs ? attrs[k] : null),
+      hasAttribute: (k) => k === 'href' || k in attrs,
+      closest(sel) {
+        if (sel === 'a[href]') return this;
+        return null;
+      },
+    });
+
+    // 15a. Guide, trivia, and marketing game CTAs emit content_cta_click via sendBeacon with guide slug on guide routes
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/guides/top-transfers-strategy/',
+        href: '/games/top_transfers.html',
+        fromGame: 'guides',
+        toGame: 'top_transfers',
+        expectedGuideSlug: 'top-transfers-strategy',
+      },
+      {
+        url: 'https://playmaker.best/es/guias/estrategia-top-fichajes/index.html',
+        href: '/es/games/top_transfers.html',
+        fromGame: 'guides',
+        toGame: 'top_transfers',
+        expectedGuideSlug: 'estrategia-top-fichajes',
+      },
+      {
+        url: 'https://playmaker.best/trivia/',
+        href: '/games/club_connect.html',
+        fromGame: 'trivia',
+        toGame: 'club_connect',
+        expectedGuideSlug: '',
+      },
+      {
+        url: 'https://playmaker.best/es/trivia/',
+        href: '/es/games/passport_fc.html',
+        fromGame: 'trivia',
+        toGame: 'passport_fc',
+        expectedGuideSlug: '',
+      },
+      {
+        url: 'https://playmaker.best/marketing.html',
+        href: 'games/linem_up.html',
+        fromGame: 'marketing',
+        toGame: 'linem_up',
+        expectedGuideSlug: '',
+      },
+      {
+        url: 'https://playmaker.best/es/marketing.html',
+        href: 'games/more_or_less.html',
+        fromGame: 'marketing',
+        toGame: 'more_or_less',
+        expectedGuideSlug: '',
+      },
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: tc.url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.strictEqual(pv.body.gameId, tc.fromGame);
+      if (tc.expectedGuideSlug) {
+        assert.ok(
+          pv.body.extraDetails.includes(`guide: ${tc.expectedGuideSlug}`),
+          `Guide page_view on ${tc.url} must include guide: ${tc.expectedGuideSlug}`
+        );
+      }
+
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: makeAnchor(tc.href) });
+
+      assert.strictEqual(beaconCalls.length, 1, `CTA on ${tc.url} must dispatch via sendBeacon`);
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, tc.fromGame);
+      assert.strictEqual(beaconCalls[0].body.to_game, tc.toGame);
+      assert.strictEqual(beaconCalls[0].body.target, tc.toGame);
+      assert.ok(beaconCalls[0].body.extraDetails.includes(`surface: ${tc.fromGame}_cta`));
+      if (tc.expectedGuideSlug) {
+        assert.ok(
+          beaconCalls[0].body.extraDetails.includes(`guide: ${tc.expectedGuideSlug}`),
+          `CTA on ${tc.url} must include guide: ${tc.expectedGuideSlug}`
+        );
+      }
+
+      const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+      assert.ok(gtagCta, `GA4 must receive content_cta_click for ${tc.url}`);
+      assert.strictEqual(gtagCta[2].to_game, tc.toGame);
+      assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+    }
+
+    // 15b. Press-kit download links on EN and ES marketing pages emit press_kit_download with asset filename
+    for (const [pageUrl, href, expectedAsset] of [
+      [
+        'https://playmaker.best/marketing.html',
+        'assets/marketing/banner_ad_16_9.png',
+        'banner_ad_16_9.png',
+      ],
+      ['https://playmaker.best/es/marketing.html', '../assets/logo.png', 'logo.png'],
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: pageUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: makeAnchor(href, { download: '' }) });
+
+      assert.strictEqual(beaconCalls.length, 1, `Download on ${pageUrl} must send via sendBeacon`);
+      assert.strictEqual(beaconCalls[0].body.eventName, 'press_kit_download');
+      assert.strictEqual(beaconCalls[0].body.from_game, 'marketing');
+      assert.strictEqual(beaconCalls[0].body.target, expectedAsset);
+      assert.strictEqual(beaconCalls[0].body.method, 'download');
+      assert.ok(beaconCalls[0].body.extraDetails.includes(`asset: ${expectedAsset}`));
+
+      const gtagDl = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'press_kit_download');
+      assert.ok(gtagDl, 'GA4 must receive press_kit_download');
+      assert.strictEqual(gtagDl[2].target, expectedAsset);
+      assert.strictEqual(gtagDl[2].transport_type, 'beacon');
+    }
+
+    // 15c. Outbound Instagram, TikTok, and YouTube clicks across lobbies, guides, and hubs
+    for (const [pageUrl, socialHref, expectedPlatform, expectedSurface] of [
+      [
+        'https://playmaker.best/',
+        'https://www.instagram.com/playmaker.best1',
+        'instagram',
+        'lobby',
+      ],
+      ['https://playmaker.best/es/', 'https://www.tiktok.com/@playmaker.best', 'tiktok', 'lobby'],
+      [
+        'https://playmaker.best/guides/index.html',
+        'https://www.youtube.com/@best.playmaker',
+        'youtube',
+        'guides',
+      ],
+      ['https://playmaker.best/trivia/', 'https://youtu.be/abc123', 'youtube', 'trivia'],
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: pageUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: makeAnchor(socialHref) });
+
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Social link ${socialHref} must send via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'outbound_social_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, expectedSurface);
+      assert.strictEqual(beaconCalls[0].body.target, expectedPlatform);
+      assert.strictEqual(beaconCalls[0].body.method, 'outbound_social');
+      assert.ok(beaconCalls[0].body.extraDetails.includes(`platform: ${expectedPlatform}`));
+
+      const gtagSoc = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'outbound_social_click'
+      );
+      assert.ok(gtagSoc, 'GA4 must receive outbound_social_click');
+      assert.strictEqual(gtagSoc[2].target, expectedPlatform);
+      assert.strictEqual(gtagSoc[2].transport_type, 'beacon');
+    }
+
+    // Spoofed/non-social hosts must NOT emit outbound_social_click
+    {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/',
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.doc.body.dispatchEvent('click', { target: makeAnchor('https://evilinstagram.com/foo') });
+      env.doc.body.dispatchEvent('click', {
+        target: makeAnchor('https://tiktok.com.evil.org/bar'),
+      });
+      assert.strictEqual(beaconCalls.length, 0, 'Spoofed social domains must emit 0 events');
+    }
+
+    // 15d. marketing.html and es/marketing.html wrap their language link inside id="lang-switcher" and emit language_switch_click
+    for (const [relFile, pageUrl, linkHref, expectedFrom, expectedTo] of [
+      ['marketing.html', 'https://playmaker.best/marketing.html', 'es/marketing.html', 'en', 'es'],
+      [
+        'es/marketing.html',
+        'https://playmaker.best/es/marketing.html',
+        '../marketing.html',
+        'es',
+        'en',
+      ],
+    ]) {
+      const html = fs.readFileSync(path.join(REPO_ROOT, relFile), 'utf8');
+      assert.ok(
+        /id="lang-switcher"[^>]*data-preserve="1"/.test(html),
+        `${relFile} must wrap language link inside id="lang-switcher" data-preserve="1"`
+      );
+
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: pageUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      const langAnchor = {
+        tagName: 'A',
+        href: linkHref,
+        textContent: expectedTo === 'es' ? 'Español' : 'English',
+        getAttribute: (k) => (k === 'href' ? linkHref : null),
+        closest(sel) {
+          if (sel === '#lang-switcher a') return this;
+          return null;
+        },
+      };
+      env.doc.body.dispatchEvent('click', { target: langAnchor });
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `${relFile} language click must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'language_switch_click');
+      assert.strictEqual(beaconCalls[0].body.gameId, 'marketing');
+      assert.strictEqual(beaconCalls[0].body.source_locale, expectedFrom);
+      assert.strictEqual(beaconCalls[0].body.target_locale, expectedTo);
+    }
+
+    console.log(
+      '  ✓ Test 15 Passed: Delegated CTA clicks, press-kit downloads, outbound social clicks, guide slug attribution, and marketing lang-switcher tracking'
+    );
+  }
+
+  // ── Test 16: Full UTM persistence (utm_content & utm_term), source-change clearing, consent denial, and GA4 forwarding ─
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?utm_source=tiktok&utm_medium=short&utm_campaign=daily_hook&utm_content=Clip_07&utm_term=Transfer_Quiz',
+      consent: 'granted',
+    });
+
+    const pv = env.fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+    assert.ok(pv, 'Landing page_view must be emitted');
+    assert.strictEqual(pv.body.utmContent, 'clip_07', 'utm_content must be normalized and sent');
+    assert.strictEqual(pv.body.utmTerm, 'transfer_quiz', 'utm_term must be normalized and sent');
+
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+    env.FootyUI.trackEvent('share', { method: 'clipboard' });
+    const shareWh = env.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+    const shareGt = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+    assert.strictEqual(shareWh.body.utmContent, 'clip_07');
+    assert.strictEqual(shareWh.body.utmTerm, 'transfer_quiz');
+    assert.strictEqual(shareGt[2].utm_content, 'clip_07', 'GA4 must forward utm_content');
+    assert.strictEqual(shareGt[2].utm_term, 'transfer_quiz', 'GA4 must forward utm_term');
+
+    // Navigation without query params in same tab preserves utm_content & utm_term from sessionStorage
+    env.doc.referrer = 'https://playmaker.best/games/top_transfers.html';
+    const nextEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?utm_source=tiktok&utm_medium=short&utm_campaign=daily_hook&utm_content=hook_a&utm_term=term_a',
+      consent: 'granted',
+    });
+    // Simulate changing source without utm_content / utm_term -> clears stale content & term
+    nextEnv.fetchCalls.length = 0;
+    nextEnv.gtagCalls.length = 0;
+    // Update location.search via FootyUI's window context by testing source-change clearing in a fresh VM with shared sessionStorage
+    {
+      const sharedSS = {};
+      const makeUtmVm = (url, consent, ssStore = sharedSS) => {
+        const parsed = new URL(url);
+        const fc = [];
+        const gc = [];
+        const ls = consent ? { playmaker_cookie_consent: consent } : {};
+        const doc = {
+          readyState: 'complete',
+          referrer: '',
+          documentElement: { lang: 'en', style: { setProperty: () => {} } },
+          head: createMockElement('head', 'HEAD'),
+          body: createMockElement('body', 'BODY'),
+          createElement: (t) => createMockElement('', t),
+          getElementById: () => null,
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+        const mockWin = {
+          location: {
+            href: url,
+            origin: parsed.origin,
+            hostname: parsed.hostname,
+            pathname: parsed.pathname,
+            search: parsed.search,
+            hash: parsed.hash,
+          },
+          document: doc,
+          gtag: (...a) => gc.push(a),
+          dataLayer: [],
+          fetch: (u, o) => {
+            fc.push({ url: u, body: o && o.body ? JSON.parse(o.body) : null });
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+          },
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+        const sb = {
+          window: mockWin,
+          self: mockWin,
+          document: doc,
+          localStorage: {
+            getItem: (k) => (k in ls ? ls[k] : null),
+            setItem: (k, v) => {
+              ls[k] = String(v);
+            },
+            removeItem: (k) => {
+              delete ls[k];
+            },
+          },
+          sessionStorage: {
+            getItem: (k) => (k in ssStore ? ssStore[k] : null),
+            setItem: (k, v) => {
+              ssStore[k] = String(v);
+            },
+            removeItem: (k) => {
+              delete ssStore[k];
+            },
+          },
+          navigator: { language: 'en-US', userAgent: 'node-vm-test' },
+          location: mockWin.location,
+          gtag: mockWin.gtag,
+          dataLayer: mockWin.dataLayer,
+          fetch: mockWin.fetch,
+          URL,
+          URLSearchParams,
+          console,
+          Date,
+          Math,
+          JSON,
+          setTimeout: () => 0,
+          clearTimeout: () => {},
+          crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
+        };
+        sb.globalThis = sb;
+        mockWin.window = mockWin;
+        vm.runInNewContext(FOOTY_UI_CODE, sb);
+        return { fc, gc };
+      };
+
+      // 1. Land with utm_content & utm_term
+      makeUtmVm(
+        'https://playmaker.best/?utm_source=tiktok&utm_medium=social&utm_campaign=c1&utm_content=video_9&utm_term=futbol',
+        'granted'
+      );
+      assert.strictEqual(sharedSS.fa_utm_content, 'video_9');
+      assert.strictEqual(sharedSS.fa_utm_term, 'futbol');
+
+      // 2. Navigate internally without UTMs -> persists
+      const step2 = makeUtmVm('https://playmaker.best/games/top_transfers.html', 'granted');
+      assert.strictEqual(step2.fc[0].body.utmContent, 'video_9');
+      assert.strictEqual(step2.fc[0].body.utmTerm, 'futbol');
+
+      // 3. New explicit source without utm_content/utm_term -> clears stale values
+      const step3 = makeUtmVm(
+        'https://playmaker.best/?utm_source=instagram&utm_campaign=c2',
+        'granted'
+      );
+      assert.strictEqual(
+        sharedSS.fa_utm_content,
+        undefined,
+        'Source change must clear fa_utm_content'
+      );
+      assert.strictEqual(sharedSS.fa_utm_term, undefined, 'Source change must clear fa_utm_term');
+      assert.strictEqual(step3.fc[0].body.utmContent, '');
+      assert.strictEqual(step3.fc[0].body.utmTerm, '');
+
+      // 4. Denied consent -> never writes fa_utm_content or fa_utm_term
+      const deniedSS = {};
+      const step4 = makeUtmVm(
+        'https://playmaker.best/?utm_source=tiktok&utm_content=denied_clip&utm_term=denied_term',
+        'denied',
+        deniedSS
+      );
+      assert.strictEqual(step4.fc.length, 0, 'Denied consent must not send telemetry');
+      assert.strictEqual(
+        deniedSS.fa_utm_content,
+        undefined,
+        'Denied consent must not persist fa_utm_content'
+      );
+      assert.strictEqual(
+        deniedSS.fa_utm_term,
+        undefined,
+        'Denied consent must not persist fa_utm_term'
+      );
+    }
+
+    console.log(
+      '  ✓ Test 16 Passed: utm_content and utm_term capture, session persistence, source-change clearing, consent denial, and GA4 forwarding'
+    );
+  }
+
+  // ── Test 17: FootyModal.show daily_completed & cross-game is_returning_player ──
   {
     const env = createRuntimeEnv({
       url: 'https://playmaker.best/games/linem_up.html',
@@ -3462,11 +3917,11 @@ async function runSupportFormTests() {
     assert.strictEqual(freshEnd.body.is_returning_player, false);
 
     console.log(
-      '  ✓ Test 15 Passed: FootyModal.show emits daily_completed and cross-game is_returning_player on game_end'
+      '  ✓ Test 17 Passed: FootyModal.show emits daily_completed and cross-game is_returning_player on game_end'
     );
   }
 
-  // ── Test 16: var_decision emits after opts.onVarAccepted with client rejection context ──
+  // ── Test 18: var_decision emits after opts.onVarAccepted with client rejection context ──
   {
     async function runVarCase({ fetchBehavior, onVarAccepted }) {
       const env = createRuntimeEnv({
@@ -3619,7 +4074,7 @@ async function runSupportFormTests() {
     assert.ok(timeoutDecisions[0].extraDetails.includes('error: timeout'));
 
     console.log(
-      '  ✓ Test 16 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+      '  ✓ Test 18 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
     );
   }
 

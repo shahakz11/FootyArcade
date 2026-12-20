@@ -99,6 +99,20 @@ const STANDALONE_TARGETS = [
   })),
 ];
 
+function rgbaToHex(_, r, g, b, a) {
+  const h = (n) =>
+    Math.max(0, Math.min(255, Math.round(Number(n))))
+      .toString(16)
+      .padStart(2, '0');
+  const hex = h(r) + h(g) + h(b) + h(parseFloat(a) * 255);
+  return (
+    '#' +
+    (hex[0] === hex[1] && hex[2] === hex[3] && hex[4] === hex[5] && hex[6] === hex[7]
+      ? hex[0] + hex[2] + hex[4] + hex[6]
+      : hex)
+  );
+}
+
 function compactHtmlTemplateWhitespace(code) {
   return code
     .replace(/>\s*\n\s+</g, '><')
@@ -106,6 +120,16 @@ function compactHtmlTemplateWhitespace(code) {
     .replace(/>\s*\n\s+`/g, '>`')
     .replace(/>\s*\n\s+\$\{/g, '>${')
     .replace(/\}\s*\n\s+</g, '}<');
+}
+
+function compactMinJsInlineStyles(code) {
+  return code
+    .replace(
+      /font-family:'Space Grotesk',(?:system-ui,)?sans-serif/g,
+      'font-family:var(--fa-font-display)'
+    )
+    .replace(/ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g, 'var(--fa-font-mono)')
+    .replace(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
 }
 
 function stripModuleSyntax(source) {
@@ -323,7 +347,7 @@ async function buildFootyUiJs() {
     },
     plugins: [
       {
-        name: 'compact-diacritic-map',
+        name: 'compact-runtime-tables',
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
@@ -346,7 +370,9 @@ async function buildFootyUiJs() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+  const minContent = compactMinJsInlineStyles(
+    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
+  );
 
   return [
     { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
@@ -406,9 +432,10 @@ function compactMinifiedCss(minCss) {
   const rootVars = new Set(
     rootMatch ? Array.from(rootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g), (m) => m[1]) : []
   );
-  let out = minCss.replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) =>
-    rootVars.has(v) ? `var(${v})` : m
-  );
+  rootVars.delete('--fa-text-placeholder');
+  let out = minCss
+    .replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) => (rootVars.has(v) ? `var(${v})` : m))
+    .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
   const parts = out.split(/("[^"]*"|'[^']*')/);
   for (let i = 0; i < parts.length; i += 2) {
     parts[i] = parts[i]
