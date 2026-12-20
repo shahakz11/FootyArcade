@@ -242,9 +242,7 @@ console.log('DAY1_NAV_PASS');
             self.template_html,
         )
         self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.template_html)
-        self.assertIn(
-            "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.template_html
-        )
+        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansTarget)", self.template_html)
         self.assertIn("wrongGuessesCtrl.add(matchedPlayer)", self.template_html)
         self.assertIn("handleVarApproved(playerName, res)", self.template_html)
 
@@ -266,7 +264,7 @@ console.log('DAY1_NAV_PASS');
 
         self.assertIn("dropdown.getSelected()", self.engine_js)
         self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.engine_js)
-        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.engine_js)
+        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansTarget)", self.engine_js)
         self.assertIn("dropdown.clearSelection()", self.engine_js)
         self.assertIn("Please pick a footballer from the dropdown list.", en_html)
         self.assertIn("Por favor selecciona un futbolista de la lista desplegable.", es_html)

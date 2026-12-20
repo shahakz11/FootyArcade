@@ -352,6 +352,7 @@ def _load_top_transfers_packs(
             continue
         transfers = [
             {
+                "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
                 "player_name": (r.get("player_name") or "").strip(),
                 "from_club_name": (r.get("from_club_name") or "").strip(),
                 "to_club_name": (r.get("to_club_name") or "").strip(),
@@ -416,6 +417,7 @@ def _load_top_transfers_packs(
             continue
         transfers = [
             {
+                "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
                 "player_name": (r.get("player_name") or "").strip(),
                 "from_club_name": (r.get("from_club_name") or "").strip(),
                 "to_club_name": (r.get("to_club_name") or "").strip(),
@@ -865,9 +867,15 @@ def _load_this_and_that_packs(
         seen_sigs.add(sig)
 
         raw_names = json.loads(row.get("answer_names", "[]"))
-        answer_names = fetch_daily._dedupe_canonical_names(raw_names)
+        raw_valid_ids = json.loads(row.get("valid_player_ids", "[]") or "[]")
+        answer_names, valid_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+            raw_names, raw_valid_ids
+        )
         raw_details = json.loads(row.get("answer_details", "[]"))
         answer_details = fetch_daily.dedupe_canonical_records(raw_details, name_key="name")
+        for detail in answer_details:
+            if isinstance(detail, dict) and detail.get("player_id") is not None:
+                detail["player_id"] = fetch_daily.normalize_entity_id(detail.get("player_id"))
         if not answer_names:
             continue
 
@@ -881,6 +889,8 @@ def _load_this_and_that_packs(
             "answer_names": answer_names,
             "answer_details": answer_details,
         }
+        if valid_player_ids:
+            game_data["valid_player_ids"] = valid_player_ids
         all_entries.append((game_data, _extract_this_and_that_clubs(stmt_a, stmt_b)))
 
     results: dict[str, list[dict]] = {}
@@ -1022,23 +1032,27 @@ def _load_player_chain_packs(
 
         steps = []
         for r in rows:
-            valid_players = fetch_daily._dedupe_canonical_names(
-                json.loads(r.get("valid_players", "[]"))
+            raw_vp = json.loads(r.get("valid_players", "[]"))
+            raw_vp_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+            valid_players, valid_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+                raw_vp, raw_vp_ids
             )
-            steps.append(
-                {
-                    "step_number": int(r.get("step_number", 1) or 1),
-                    "new_constraint": (r.get("new_constraint") or "").strip(),
-                    "club": (r.get("club") or "").strip(),
-                    "active_constraints": json.loads(r.get("active_constraints", "[]")),
-                    "active_clubs": json.loads(r.get("active_clubs", "[]")),
-                    "valid_players": valid_players,
-                }
-            )
+            step_obj = {
+                "step_number": int(r.get("step_number", 1) or 1),
+                "new_constraint": (r.get("new_constraint") or "").strip(),
+                "club": (r.get("club") or "").strip(),
+                "active_constraints": json.loads(r.get("active_constraints", "[]")),
+                "active_clubs": json.loads(r.get("active_clubs", "[]")),
+                "valid_players": valid_players,
+            }
+            if valid_player_ids:
+                step_obj["valid_player_ids"] = valid_player_ids
+            steps.append(step_obj)
         if not steps:
             continue
         game_data = {
             "target_player": target_player,
+            "target_player_id": fetch_daily.normalize_entity_id(first.get("target_player_id")),
             "target_nationality": (first.get("target_nationality") or "").strip(),
             "target_position": (first.get("target_position") or "").strip(),
             "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
@@ -1219,15 +1233,20 @@ def _load_anyone_but_packs(
         for r in rows:
             label = (r.get("table_label") or "").strip()
             labels.append(label)
-            answers = fetch_daily._dedupe_canonical_names(json.loads(r.get("answers", "[]")))
-            tables.append(
-                {
-                    "table_number": int(r.get("table_number", 1) or 1),
-                    "label": label,
-                    "answer_count": len(answers),
-                    "answers": answers,
-                }
+            raw_answers = json.loads(r.get("answers", "[]"))
+            raw_answer_ids = json.loads(r.get("answer_player_ids", "[]") or "[]")
+            answers, answer_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+                raw_answers, raw_answer_ids
             )
+            tbl_obj = {
+                "table_number": int(r.get("table_number", 1) or 1),
+                "label": label,
+                "answer_count": len(answers),
+                "answers": answers,
+            }
+            if answer_player_ids:
+                tbl_obj["answer_player_ids"] = answer_player_ids
+            tables.append(tbl_obj)
         if not tables:
             continue
         clubs = _extract_anyone_but_clubs(labels)

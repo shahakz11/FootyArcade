@@ -55,7 +55,11 @@ from scripts.nationality_utils import (
     get_nation_from_demonym,
     is_known_nationality,
 )
-from scripts.player_catalog_cache import load_canonical_all_players
+from scripts.player_catalog_cache import (
+    load_canonical_player_indexes,
+    load_career_db_cached,
+    load_json_cached,
+)
 
 
 # ── Tuning constants ─────────────────────────────────────────────────────
@@ -189,12 +193,9 @@ def load_career_database():
     """Load unified career database (.player_career_db.pkl)."""
     cache_path = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache_path):
-        import pickle
-
-        with open(cache_path, "rb") as f:
-            data = pickle.load(f)
-            print(f"Loaded career database from {cache_path}")
-            return data
+        data = load_career_db_cached(cache_path)
+        print(f"Loaded career database from {cache_path}")
+        return data
     print("Building career database via build_player_career_database()...")
     return build_player_career_database()
 
@@ -252,8 +253,9 @@ def load_player_whitelist_with_lookups(whitelist_file=None):
     """Load all_players.json and return (players_by_name, by_id, by_norm_name_nat)."""
     if whitelist_file is None:
         whitelist_file = os.path.join(ROOT_DIR, "all_players.json")
-    data = load_canonical_all_players(whitelist_file)
-    players, by_id, by_norm_name_nat = build_whitelist_lookups(data)
+    players, by_id, by_norm_name_nat = load_canonical_player_indexes(path=whitelist_file)[
+        "anyone_but"
+    ]
     print(f"Loaded {len(players)} players ({len(by_id)} IDs) from {whitelist_file}")
     return players, by_id, by_norm_name_nat
 
@@ -445,8 +447,7 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
     # 3. Local tracked career stats summary (keyed by canonical Transfermarkt player_id)
     stats_summary_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
     if os.path.exists(stats_summary_path):
-        with open(stats_summary_path, "r", encoding="utf-8") as f:
-            profiles = json.load(f).get("profiles", {})
+        profiles = load_json_cached(stats_summary_path).get("profiles", {})
         for pid_str, prof in profiles.items():
             raw_pid = prof.get("player_id", pid_str)
             raw_name = prof.get("name", "").strip()
@@ -572,11 +573,10 @@ class PlayerIndex:
         )
         if os.path.exists(hist_path):
             try:
-                with open(hist_path, "r", encoding="utf-8") as f_hc:
-                    for hname, hdata in json.load(f_hc).items():
-                        hpid = normalize_entity_id(hdata.get("player_id"))
-                        if hpid is not None:
-                            self.legend_crosswalk_pids[normalize_search_text(hname)] = hpid
+                for hname, hdata in load_json_cached(hist_path).items():
+                    hpid = normalize_entity_id(hdata.get("player_id"))
+                    if hpid is not None:
+                        self.legend_crosswalk_pids[normalize_search_text(hname)] = hpid
             except Exception:
                 pass
 
@@ -901,6 +901,7 @@ FIELDS = [
     "total_tables",
     "table_label",
     "answers",
+    "answer_player_ids",
     "answer_count",
 ]
 
@@ -920,9 +921,15 @@ def write_csv(puzzles, path):
                         "total_tables": len(p["tables"]),
                         "table_label": tbl["label"],
                         "answers": json.dumps(tbl["answers"], ensure_ascii=False),
+                        "answer_player_ids": json.dumps(
+                            tbl.get("answer_player_ids", []), ensure_ascii=False
+                        ),
                         "answer_count": len(tbl["answers"]),
                     }
                 )
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(path)
 
 
 # ── Holistic Enrichment Engine ───────────────────────────────────────────
@@ -1300,9 +1307,12 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             updated_rows.append(r)
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(updated_rows)
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)"
@@ -1417,8 +1427,11 @@ def append_expand_dataset(
 
     with open(csv_path, "w", encoding="utf-8", newline="") as f_out:
         f_out.write(raw_prefix)
-        writer = csv.DictWriter(f_out, fieldnames=cols)
+        writer = csv.DictWriter(f_out, fieldnames=cols, extrasaction="ignore")
         writer.writerows(new_rows)
+    from scripts.player_id_backfill import backfill_anyone_but_csv_player_ids
+
+    backfill_anyone_but_csv_player_ids(csv_path)
 
     print(
         f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}"

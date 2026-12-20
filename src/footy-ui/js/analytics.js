@@ -106,7 +106,25 @@ export function getAttributionContext() {
     }
 
     const prevStoredSource = readAttributionStorage('fa_url_source');
-    const urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
+    const refSource = resolveReferrerSource();
+    let hasChallengeFallback = false;
+    if (!explicitUrlSource && !prevStoredSource && !refSource) {
+      const hashC = new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c');
+      if (
+        typeof hashC === 'string' &&
+        hashC.length > 0 &&
+        hashC.length <= 200 &&
+        hashC.length % 4 !== 1 &&
+        /^[A-Za-z0-9_-]+$/.test(hashC)
+      ) {
+        hasChallengeFallback = true;
+      }
+    }
+    const urlSource =
+      explicitUrlSource ||
+      prevStoredSource ||
+      refSource ||
+      (hasChallengeFallback ? 'challenge_link' : '');
     if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
     const sourceChanged = Boolean(
@@ -126,9 +144,13 @@ export function getAttributionContext() {
       return readAttributionStorage(key);
     };
 
+    const resolvedMedium =
+      rawMedium ||
+      (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+
     return {
       urlSource,
-      utmMedium: syncUtm(rawMedium, 'fa_utm_medium'),
+      utmMedium: syncUtm(resolvedMedium, 'fa_utm_medium'),
       utmCampaign: syncUtm(rawCampaign, 'fa_utm_campaign'),
     };
   } catch (e) {
@@ -222,11 +244,55 @@ const getPathname = () =>
     ? window.location.pathname
     : '';
 
+const LEAGUE_SLUGS = new Set([
+  'premier-league',
+  'la-liga',
+  'champions-league',
+  'serie-a',
+  'bundesliga',
+  'ligue-1',
+  'world-cup',
+]);
+
+function normalizeLeagueId(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase();
+  const mapped = s === 'mundial' ? 'world-cup' : s;
+  return LEAGUE_SLUGS.has(mapped) ? mapped : '';
+}
+
 export function getActiveGameMetadata() {
   const path = getPathname();
   const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
   const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
   const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
+
+  let leagueId = '';
+  if (gameIdMatch) {
+    if (!/_(?:p|d)\d+\.html$/i.test(path)) {
+      const search =
+        typeof window !== 'undefined' && typeof window.location?.search === 'string'
+          ? window.location.search
+          : '';
+      if (search.includes('league=')) {
+        try {
+          leagueId = normalizeLeagueId(new URLSearchParams(search).get('league'));
+        } catch (_) {}
+        if (
+          leagueId &&
+          typeof window !== 'undefined' &&
+          typeof window.FootyLeagueMode?.parseLeagueParams === 'function' &&
+          !window.FootyLeagueMode.parseLeagueParams(search, path, gameId)
+        ) {
+          leagueId = '';
+        }
+      }
+    }
+  } else {
+    const hubMatch = path.match(/^\/(?:es\/ligas|leagues)\/([a-z0-9-]+)(?:\/|$)/i);
+    if (hubMatch) leagueId = normalizeLeagueId(hubMatch[1]);
+  }
 
   let puzzleNum = 0;
   let puzzleId = 0;
@@ -258,7 +324,7 @@ export function getActiveGameMetadata() {
     puzzleId = puzzleNum;
   }
   const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
-  return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
+  return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId };
 }
 
 export function getActiveLocale(params = {}) {
@@ -384,6 +450,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       'contentPuzzleId',
       'locale',
       'isBackInTime',
+      'league_id',
     ]) {
       if (params[k] !== undefined) startParams[k] = params[k];
     }
@@ -416,6 +483,14 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const puzzleNum = params.puzzleNum ?? meta.puzzleNum;
   const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
+  let cleanEventUrl = window.location.href;
+  try {
+    const u = new URL(cleanEventUrl);
+    u.searchParams.delete('c');
+    if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
+    cleanEventUrl = u.toString();
+  } catch (_) {}
+
   const payload = {
     type: 'event',
     eventName,
@@ -439,7 +514,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     target: params.target,
     isBackInTime: params.isBackInTime ?? meta.isBackInTime,
     extraDetails,
-    url: window.location.href,
+    url: cleanEventUrl,
     urlSource,
     source: urlSource,
     trafficSource: urlSource,
@@ -452,13 +527,17 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
   if (shareSurface) payload.share_surface = shareSurface;
   for (const k of EXTRA_EVENT_KEYS) {
     if (params[k] !== undefined) payload[k] = params[k];
+  }
+  if (payload.league_id === undefined) {
+    const fallbackLeague = params.leagueId !== undefined ? params.leagueId : meta.league_id;
+    if (fallbackLeague) payload.league_id = fallbackLeague;
   }
 
   const useBeacon = Boolean(
@@ -917,6 +996,25 @@ export function initDelegatedAnalyticsTracking() {
           payload.puzzle_num = routeNum;
         }
         trackEvent('archive_replay_click', payload);
+        return;
+      }
+
+      if (meta.gameId === 'leagues') {
+        const anchor = findClosestControl(target, 'a[href]');
+        if (!anchor) return;
+        const href = String(anchor.getAttribute?.('href') || anchor.href || '');
+        const leagueGameMatch = href.match(
+          /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
+        );
+        if (!leagueGameMatch) return;
+        const targetLeague = normalizeLeagueId(leagueGameMatch[2]) || meta.league_id;
+        trackEvent('league_hub_game_click', {
+          from_game: 'leagues',
+          to_game: leagueGameMatch[1],
+          league_id: targetLeague,
+          useBeacon: true,
+          extraDetails: `surface: league_hub | league: ${targetLeague}`,
+        });
         return;
       }
 

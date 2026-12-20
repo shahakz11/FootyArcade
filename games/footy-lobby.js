@@ -330,6 +330,287 @@
   }
 
   let stopDailyStripCountdown = null;
+  const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function getUtcTodayStr(referenceDate) {
+    if (typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)) {
+      return referenceDate;
+    }
+    if (referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())) {
+      return referenceDate.toISOString().slice(0, 10);
+    }
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function shiftUtcDateStr(dateStr, deltaDays) {
+    const parts = String(dateStr).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+    const ms = Date.UTC(parts[0], parts[1] - 1, parts[2]) + deltaDays * 86400000;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function collectPlayedDatesFromRecord(data, dateSet) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
+      dateSet.add(data.lastPlayedDate);
+    }
+    if (data.history && typeof data.history === 'object') {
+      const histKeys = Object.keys(data.history);
+      for (let i = 0; i < histKeys.length; i++) {
+        const histKey = histKeys[i];
+        if (histKey.startsWith('bit_')) continue;
+        const entry = data.history[histKey];
+        if (entry && typeof entry.date === 'string' && UTC_DATE_RE.test(entry.date)) {
+          dateSet.add(entry.date);
+        }
+      }
+    }
+  }
+
+  function calculateArcadeStreak(preloadedStats, referenceDate) {
+    const dates = new Set();
+    try {
+      if (
+        preloadedStats &&
+        typeof preloadedStats.forEach === 'function' &&
+        preloadedStats.size > 0
+      ) {
+        preloadedStats.forEach((data) => collectPlayedDatesFromRecord(data, dates));
+      } else if (Array.isArray(preloadedStats) && preloadedStats.length > 0) {
+        preloadedStats.forEach((data) => collectPlayedDatesFromRecord(data, dates));
+      } else if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number') {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key || !key.startsWith('footy_v2_') || key.includes('_inprogress')) continue;
+          try {
+            const data = JSON.parse(localStorage.getItem(key) || '{}');
+            collectPlayedDatesFromRecord(data, dates);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      return 0;
+    }
+
+    const today = getUtcTodayStr(referenceDate);
+    const yesterday = shiftUtcDateStr(today, -1);
+    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+    if (!cursor) return 0;
+
+    let streak = 0;
+    while (cursor && dates.has(cursor)) {
+      streak++;
+      cursor = shiftUtcDateStr(cursor, -1);
+    }
+    return streak;
+  }
+
+  function translateLobby(k, lang, paramsOrFallback, fb) {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
+      const res = hasParams ? FootyI18n.t(k, paramsOrFallback, lang) : FootyI18n.t(k, {}, lang);
+      if (res && res !== k) return res;
+    }
+    return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
+  }
+
+  function buildDailyScorecardUrl(lang, utmSource) {
+    const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const source = utmSource || 'clipboard';
+    return `${base}?utm_source=${encodeURIComponent(source)}&utm_medium=social_share&utm_campaign=daily_scorecard`;
+  }
+
+  function buildDailyScorecardText(opts) {
+    const cfg = opts || {};
+    const lang = cfg.lang === 'es' ? 'es' : 'en';
+    const progressApi =
+      typeof FootyUI !== 'undefined' && FootyUI.FootyDailyProgress
+        ? FootyUI.FootyDailyProgress
+        : null;
+    const snapshot =
+      cfg.snapshot ||
+      (progressApi && typeof progressApi.getSnapshot === 'function'
+        ? progressApi.getSnapshot({ context: 'hub', lang })
+        : { completed: 0, total: 12, games: [] });
+    const dateStr = getUtcTodayStr(cfg.dateStr);
+    const arcadeStreak =
+      typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : calculateArcadeStreak();
+
+    const title = translateLobby(
+      'daily_scorecard_title',
+      lang,
+      lang === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard'
+    );
+    const completedLine = translateLobby(
+      'daily_scorecard_completed',
+      lang,
+      { completed: snapshot.completed, total: snapshot.total },
+      lang === 'es'
+        ? `${snapshot.completed}/${snapshot.total} Completados`
+        : `${snapshot.completed}/${snapshot.total} Completed`
+    );
+
+    const rawGrid = (snapshot.games || [])
+      .map((g) => {
+        const st = g && g.status;
+        if (st === 'won') return '🟩';
+        if (st === 'partial') return '🟨';
+        if (st === 'loss') return '🟥';
+        return '⬛';
+      })
+      .join('');
+    const emojiGrid =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.remapEmojiGrid === 'function'
+        ? FootyUI.remapEmojiGrid(rawGrid)
+        : rawGrid;
+
+    const lines = [`⚽ ${title} · ${dateStr}`, completedLine, emojiGrid];
+    if (arcadeStreak > 0) {
+      const streakLine =
+        arcadeStreak === 1
+          ? translateLobby(
+              'daily_scorecard_streak_one',
+              lang,
+              lang === 'es' ? 'Racha Arcade de 1 día' : '1-day Arcade Streak'
+            )
+          : translateLobby(
+              'daily_scorecard_streak',
+              lang,
+              { count: arcadeStreak },
+              lang === 'es'
+                ? `Racha Arcade de ${arcadeStreak} días`
+                : `${arcadeStreak}-day Arcade Streak`
+            );
+      lines.push(`🔥 ${streakLine}`);
+    }
+    if (cfg.includeUrl !== false) {
+      lines.push(buildDailyScorecardUrl(lang, cfg.utmSource || 'clipboard'));
+    }
+    return lines.join('\n');
+  }
+
+  function copyScorecardText(text) {
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true);
+    }
+    try {
+      if (typeof document !== 'undefined' && document.body && document.createElement) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        if (ta.style) {
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+        }
+        document.body.appendChild(ta);
+        if (typeof ta.select === 'function') ta.select();
+        const ok =
+          typeof document.execCommand === 'function' ? Boolean(document.execCommand('copy')) : true;
+        if (typeof ta.remove === 'function') {
+          ta.remove();
+        } else if (document.body.removeChild) {
+          document.body.removeChild(ta);
+        }
+        return Promise.resolve(ok);
+      }
+    } catch (_) {}
+    return Promise.resolve(false);
+  }
+
+  function shareDailyScorecard(opts) {
+    const cfg = opts || {};
+    const lang = cfg.lang === 'es' ? 'es' : 'en';
+    const progressApi =
+      typeof FootyUI !== 'undefined' && FootyUI.FootyDailyProgress
+        ? FootyUI.FootyDailyProgress
+        : null;
+    const snapshot =
+      cfg.snapshot ||
+      (progressApi && typeof progressApi.getSnapshot === 'function'
+        ? progressApi.getSnapshot({ context: 'hub', lang })
+        : { completed: 0, total: 12, games: [] });
+    const arcadeStreak =
+      typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : calculateArcadeStreak();
+
+    const trackShare = (method) => {
+      if (typeof FootyUI !== 'undefined' && typeof FootyUI.trackEvent === 'function') {
+        FootyUI.trackEvent('daily_scorecard_share', {
+          method,
+          daily_completed: snapshot.completed,
+          arcade_streak: arcadeStreak,
+          streak: arcadeStreak,
+          locale: lang,
+        });
+      }
+    };
+
+    const copiedMsg = translateLobby(
+      'daily_scorecard_copied',
+      lang,
+      lang === 'es'
+        ? '¡Resumen diario copiado al portapapeles! 📋'
+        : 'Daily scorecard copied to clipboard! 📋'
+    );
+
+    const performClipboardFallback = () => {
+      const text = buildDailyScorecardText({
+        snapshot,
+        arcadeStreak,
+        lang,
+        dateStr: cfg.dateStr,
+        utmSource: 'clipboard',
+        includeUrl: true,
+      });
+      return copyScorecardText(text).then((copied) => {
+        if (copied) {
+          if (typeof FootyUI !== 'undefined' && typeof FootyUI.toast === 'function') {
+            FootyUI.toast(copiedMsg, 'success');
+          }
+          trackShare('clipboard');
+        }
+        return { method: 'clipboard', copied, text };
+      });
+    };
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
+      const shareBody = buildDailyScorecardText({
+        snapshot,
+        arcadeStreak,
+        lang,
+        dateStr: cfg.dateStr,
+        utmSource: 'web_share',
+        includeUrl: false,
+      });
+      const title = translateLobby(
+        'daily_scorecard_title',
+        lang,
+        lang === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard'
+      );
+      try {
+        return Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
+          .then(() => {
+            trackShare('web_share');
+            return { method: 'web_share', text: shareBody, url: shareUrl };
+          })
+          .catch((err) => {
+            if (err && err.name === 'AbortError') {
+              return { method: 'cancelled' };
+            }
+            return performClipboardFallback();
+          });
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return Promise.resolve({ method: 'cancelled' });
+        }
+      }
+    }
+
+    return performClipboardFallback();
+  }
 
   function renderDailyProgressStrip(opts) {
     const cfg = opts || {};
@@ -353,14 +634,7 @@
       return null;
     }
 
-    const t = (k, paramsOrFallback, fb) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
-        const res = hasParams ? FootyI18n.t(k, paramsOrFallback, lang) : FootyI18n.t(k, {}, lang);
-        if (res && res !== k) return res;
-      }
-      return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
-    };
+    const t = (k, paramsOrFallback, fb) => translateLobby(k, lang, paramsOrFallback, fb);
 
     const snapshot = progressApi.getSnapshot({
       games: Array.isArray(cfg.games) && cfg.games.length ? cfg.games : undefined,
@@ -368,6 +642,10 @@
       context: 'hub',
       lang,
     });
+    const arcadeStreak =
+      typeof cfg.arcadeStreak === 'number'
+        ? cfg.arcadeStreak
+        : calculateArcadeStreak(cfg.statsByGameId);
 
     const playedLabel = snapshot.allCompleted
       ? t(
@@ -380,6 +658,18 @@
           { completed: snapshot.completed, total: snapshot.total },
           `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
         );
+    const streakPillHtml =
+      arcadeStreak > 0
+        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak">${
+            arcadeStreak === 1
+              ? t('daily_streak_pill_one', lang === 'es' ? 'RACHA DE 1 DÍA' : '1-DAY STREAK')
+              : t(
+                  'daily_streak_pill',
+                  { count: arcadeStreak },
+                  lang === 'es' ? `RACHA DE ${arcadeStreak} DÍAS` : `${arcadeStreak}-DAY STREAK`
+                )
+          }</span>`
+        : '';
     const resetLabel = t('daily_reset_in', lang === 'es' ? 'REINICIO EN' : 'NEXT RESET IN');
     const initialCountdown = progressApi.formatUtcCountdown();
 
@@ -389,6 +679,13 @@
         return `<span class="fa-daily-strip-seg fa-daily-strip-seg--${segStatus}" title="${g.title}"></span>`;
       })
       .join('');
+
+    const shareLabel = t(
+      'daily_share_scorecard_btn',
+      lang === 'es' ? 'COMPARTIR RESUMEN' : 'SHARE SCORECARD'
+    );
+    const buildShareBtnHtml = (isPrimary) =>
+      `<button id="fa-hub-share-scorecard-btn" type="button" class="fa-daily-strip-share-btn${isPrimary ? ' fa-daily-strip-share-btn--primary' : ''}"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${shareLabel}</span></button>`;
 
     let actionHtml;
     if (!snapshot.allCompleted && snapshot.nextGame) {
@@ -406,7 +703,8 @@
               { count: snapshot.remaining },
               lang === 'es' ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`
             );
-      actionHtml = `<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+      const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
+      actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
       const allDoneBadge = t(
         'daily_all_done_badge',
@@ -415,10 +713,11 @@
           ? `TODOS LOS ${snapshot.total} COMPLETADOS`
           : `ALL ${snapshot.total} COMPLETED`
       );
-      actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span><span>${allDoneBadge}</span></div>`;
+      const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(true) : '';
+      actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span><span>${allDoneBadge}</span></div>${shareBtnHtml}`;
     }
 
-    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count">${playedLabel}</span><span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span><span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     if (strip.classList && typeof strip.classList.remove === 'function') {
       strip.classList.remove('hidden');
@@ -431,6 +730,16 @@
     if (timerEl && typeof progressApi.startUtcCountdown === 'function') {
       stopDailyStripCountdown = progressApi.startUtcCountdown((formatted) => {
         timerEl.textContent = formatted;
+      });
+    }
+
+    const shareBtnEl =
+      (typeof strip.querySelector === 'function'
+        ? strip.querySelector('#fa-hub-share-scorecard-btn')
+        : null) || document.getElementById('fa-hub-share-scorecard-btn');
+    if (shareBtnEl && typeof shareBtnEl.addEventListener === 'function' && snapshot.completed > 0) {
+      shareBtnEl.addEventListener('click', () => {
+        shareDailyScorecard({ snapshot, arcadeStreak, lang });
       });
     }
 
@@ -527,7 +836,7 @@
       });
 
       try {
-        renderDailyProgressStrip({ lang, games: rawLiveGames, statusByGameId });
+        renderDailyProgressStrip({ lang, games: rawLiveGames, statusByGameId, statsByGameId });
       } catch (_) {}
 
       // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
@@ -780,12 +1089,16 @@
       console.error('Stats error:', e);
     }
 
+    const arcadeStreak = calculateArcadeStreak(preloadedStats);
+
     const playedEl = document.getElementById('global-played');
     const winsEl = document.getElementById('global-wins');
     const streakEl = document.getElementById('global-streak');
+    const arcadeStreakEl = document.getElementById('global-arcade-streak');
     if (playedEl) playedEl.textContent = totalPlayed;
     if (winsEl) winsEl.textContent = totalWins;
     if (streakEl) streakEl.textContent = bestStreak;
+    if (arcadeStreakEl) arcadeStreakEl.textContent = arcadeStreak;
   }
 
   function init(config) {
@@ -821,6 +1134,10 @@
     init,
     loadGames,
     calculateGlobalStats,
+    calculateArcadeStreak,
+    buildDailyScorecardUrl,
+    buildDailyScorecardText,
+    shareDailyScorecard,
     renderDailyProgressStrip,
     getCatalogSignature,
     isNewGame: isNewGameFn,

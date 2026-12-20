@@ -52,6 +52,8 @@ from scripts.name_normalization import (
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
     get_player_catalog_cache_key,
+    load_canonical_player_indexes,
+    load_json_cached,
     load_sorted_canonical_all_players,
 )
 from scripts import build_geo_surfaces
@@ -1911,8 +1913,7 @@ def get_processed_all_clubs():
         _CACHED_PROCESSED_CLUBS_SIG = file_sig
         return _CACHED_PROCESSED_CLUBS
     try:
-        with open("all_clubs.json", "r", encoding="utf-8") as f:
-            raw_clubs = json.load(f)
+        raw_clubs = load_json_cached("all_clubs.json")
         alias_cfg = load_aliases_config()
         filtered = filter_and_canonicalize_clubs(raw_clubs, alias_cfg, as_objects=True)
         _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
@@ -2160,35 +2161,9 @@ def _resolve_catalog_club(raw_club_name):
 
 def _get_player_catalog_index():
     """Returns lookup maps from (norm_name, norm_nat) and norm_name -> list of processed player dicts."""
-    global _CACHED_PLAYER_INDEX
-    if _CACHED_PLAYER_INDEX is not None:
-        return _CACHED_PLAYER_INDEX
-    players = get_processed_all_players_list()
-    by_name_nat = {}
-    by_name = {}
-    by_id = {}
-    nat_norm_cache = {}
-    for p in players:
-        if not isinstance(p, dict):
-            continue
-        pid = p.get("player_id")
-        if pid is not None:
-            by_id[str(pid)] = p
-        raw_nat = p.get("Nationality", "")
-        nat_norm = nat_norm_cache.get(raw_nat)
-        if nat_norm is None:
-            nat_norm = normalize_catalog_str(canonicalize_country(raw_nat))
-            nat_norm_cache[raw_nat] = nat_norm
-        names = [p.get("Name", "")] + list(p.get("Aliases") or [])
-        for nm in names:
-            nn = normalize_catalog_str(nm)
-            if not nn:
-                continue
-            by_name.setdefault(nn, []).append(p)
-            if nat_norm:
-                by_name_nat.setdefault((nn, nat_norm), []).append(p)
-    _CACHED_PLAYER_INDEX = (by_name_nat, by_name, by_id)
-    return _CACHED_PLAYER_INDEX
+    if not os.path.exists("all_players.json"):
+        return {}, {}, {}
+    return load_canonical_player_indexes(path="all_players.json")["fetch_daily"]
 
 
 def _resolve_catalog_player_ids(player_name, nationality=""):
@@ -2740,6 +2715,7 @@ def load_top_transfers(puzzle_num):
             game_data["name"] = r.get(name_field, "")
         game_data["transfers"].append(
             {
+                "player_id": normalize_entity_id(r.get("player_id")),
                 "player_name": r.get("player_name", ""),
                 "from_club_name": r.get("from_club_name", ""),
                 "to_club_name": r.get("to_club_name", ""),
@@ -2911,6 +2887,7 @@ def load_player_chain(puzzle_num):
 
     game_data = {
         "target_player": first.get("target_player", ""),
+        "target_player_id": normalize_entity_id(first.get("target_player_id")),
         "target_nationality": first.get("target_nationality", ""),
         "target_position": first.get("target_position", ""),
         "total_steps": int(first.get("total_steps", len(rows))),
@@ -2918,17 +2895,22 @@ def load_player_chain(puzzle_num):
     }
 
     for r in rows:
-        valid_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
-        game_data["steps"].append(
-            {
-                "step_number": int(r.get("step_number", 1)),
-                "new_constraint": r.get("new_constraint", ""),
-                "club": r.get("club", ""),
-                "active_constraints": json.loads(r.get("active_constraints", "[]")),
-                "active_clubs": json.loads(r.get("active_clubs", "[]")),
-                "valid_players": valid_players,
-            }
+        raw_valid_players = json.loads(r.get("valid_players", "[]"))
+        raw_valid_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+        valid_players, valid_player_ids = _dedupe_canonical_names_with_ids(
+            raw_valid_players, raw_valid_ids
         )
+        step_obj = {
+            "step_number": int(r.get("step_number", 1)),
+            "new_constraint": r.get("new_constraint", ""),
+            "club": r.get("club", ""),
+            "active_constraints": json.loads(r.get("active_constraints", "[]")),
+            "active_clubs": json.loads(r.get("active_clubs", "[]")),
+            "valid_players": valid_players,
+        }
+        if valid_player_ids:
+            step_obj["valid_player_ids"] = valid_player_ids
+        game_data["steps"].append(step_obj)
 
     extra = {}
     return game_data, extra
@@ -2938,6 +2920,23 @@ def _dedupe_canonical_names(names):
     if not isinstance(names, list):
         return []
     return dedupe_canonical_names(names)
+
+
+def _dedupe_canonical_names_with_ids(names, ids):
+    if not isinstance(names, list):
+        return [], []
+    if not isinstance(ids, list) or len(ids) != len(names):
+        return _dedupe_canonical_names(names), []
+    deduped_names = _dedupe_canonical_names(names)
+    if len(deduped_names) == len(names):
+        return deduped_names, [normalize_entity_id(pid) for pid in ids]
+    id_by_norm = {}
+    for raw_name, raw_id in zip(names, ids):
+        norm_k = normalize_search_text(str(raw_name or ""))
+        if norm_k and norm_k not in id_by_norm:
+            id_by_norm[norm_k] = normalize_entity_id(raw_id)
+    aligned_ids = [id_by_norm.get(normalize_search_text(str(n or ""))) for n in deduped_names]
+    return deduped_names, aligned_ids
 
 
 def load_passport_fc(puzzle_num):
@@ -3059,15 +3058,18 @@ def load_anyone_but(puzzle_num):
     }
 
     for r in rows:
-        answers = _dedupe_canonical_names(json.loads(r.get("answers", "[]")))
-        game_data["tables"].append(
-            {
-                "table_number": int(r.get("table_number", 1)),
-                "label": r.get("table_label", ""),
-                "answer_count": len(answers),
-                "answers": answers,
-            }
-        )
+        raw_answers = json.loads(r.get("answers", "[]"))
+        raw_answer_ids = json.loads(r.get("answer_player_ids", "[]") or "[]")
+        answers, answer_player_ids = _dedupe_canonical_names_with_ids(raw_answers, raw_answer_ids)
+        table_obj = {
+            "table_number": int(r.get("table_number", 1)),
+            "label": r.get("table_label", ""),
+            "answer_count": len(answers),
+            "answers": answers,
+        }
+        if answer_player_ids:
+            table_obj["answer_player_ids"] = answer_player_ids
+        game_data["tables"].append(table_obj)
 
     extra = {}
     return game_data, extra
@@ -3088,9 +3090,13 @@ def load_this_and_that(puzzle_num):
         return None, None
 
     raw_names = json.loads(row.get("answer_names", "[]"))
-    answer_names = _dedupe_canonical_names(raw_names)
+    raw_valid_ids = json.loads(row.get("valid_player_ids", "[]") or "[]")
+    answer_names, valid_player_ids = _dedupe_canonical_names_with_ids(raw_names, raw_valid_ids)
     raw_details = json.loads(row.get("answer_details", "[]"))
     answer_details = dedupe_canonical_records(raw_details, name_key="name")
+    for detail in answer_details:
+        if isinstance(detail, dict) and detail.get("player_id") is not None:
+            detail["player_id"] = normalize_entity_id(detail.get("player_id"))
 
     game_data = {
         "category": row.get("category", "club_club"),
@@ -3102,6 +3108,8 @@ def load_this_and_that(puzzle_num):
         "answer_names": answer_names,
         "answer_details": answer_details,
     }
+    if valid_player_ids:
+        game_data["valid_player_ids"] = valid_player_ids
 
     extra = {}
     return game_data, extra

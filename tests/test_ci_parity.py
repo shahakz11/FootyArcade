@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import io
 import json
 import re
@@ -10,14 +11,19 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest import mock
 
+from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
+DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
+DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -48,11 +54,204 @@ EXPECTED_LINT_JOBS = (
     "python",
     "javascript",
     "typescript",
+    "repo-hygiene",
 )
 
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
 _JOB_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 _TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
+
+OPTIONAL_CI_PACKAGES = ("playwright", "PIL")
+PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
+    "playwright": "playwright-e2e-tests",
+    "PIL": "python-pipeline-tests or video-engine-build",
+}
+JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
+    "python-stdlib-tests": set(),
+    "compile_and_stage": set(),
+    "verify_daily_puzzles": set(),
+    "verify_puzzle_integrity": set(),
+    "detect_changes": set(),
+    "playwright-e2e-tests": {"playwright"},
+    "python-pipeline-tests": {"PIL"},
+    "video-engine-build": {"PIL"},
+}
+
+_PY_TEST_FILE_RE = re.compile(r"\b(tests/test_[a-zA-Z0-9_]+\.py)\b")
+_PY_DOTTED_TEST_RE = re.compile(
+    r"\btests\.(test_[a-zA-Z0-9_]+)(?:\.([A-Za-z0-9_]+))?(?:\.[A-Za-z0-9_]+)?\b"
+)
+
+
+def _parse_workflow_job_blocks(workflow_text: str) -> dict[str, str]:
+    """Split top-level jobs in a GitHub Actions workflow into {job_id: raw_block_text}."""
+    jobs: dict[str, list[str]] = {}
+    in_jobs = False
+    job_indent: int | None = None
+    current_job: str | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for raw_line in workflow_text.splitlines():
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if stripped and indent <= block_scalar_parent_indent:
+                block_scalar_parent_indent = None
+            else:
+                if current_job is not None:
+                    jobs[current_job].append(raw_line)
+                continue
+
+        if indent == 0 and stripped and not stripped.startswith("#"):
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                break
+            continue
+
+        if not in_jobs:
+            continue
+
+        if stripped and not stripped.startswith("#"):
+            if job_indent is None:
+                job_indent = indent
+            if indent == job_indent:
+                job_match = _JOB_KEY_RE.match(stripped)
+                if job_match:
+                    current_job = job_match.group(1)
+                    jobs[current_job] = [raw_line]
+                    continue
+
+        if current_job is not None:
+            jobs[current_job].append(raw_line)
+            if stripped and not stripped.startswith("#") and _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+
+    return {job_id: "\n".join(lines) for job_id, lines in jobs.items()}
+
+
+def _extract_python_test_targets(text: str) -> list[tuple[Path, str | None]]:
+    """Extract (test_file_path, optional_class_name) targets from workflow text or CLI args."""
+    targets: list[tuple[Path, str | None]] = []
+    seen: set[tuple[Path, str | None]] = set()
+
+    for match in _PY_TEST_FILE_RE.finditer(text):
+        item = (REPO_ROOT / match.group(1), None)
+        if item not in seen:
+            seen.add(item)
+            targets.append(item)
+
+    for match in _PY_DOTTED_TEST_RE.finditer(text):
+        mod_name, cls_name = match.group(1), match.group(2)
+        item = (REPO_ROOT / "tests" / f"{mod_name}.py", cls_name)
+        if item not in seen:
+            seen.add(item)
+            targets.append(item)
+
+    return targets
+
+
+def _optional_imports_in_node(node: ast.AST) -> set[str]:
+    """Return optional CI packages imported anywhere inside an AST node."""
+    found: set[str] = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Import):
+            for alias in child.names:
+                top = alias.name.split(".")[0]
+                if top in OPTIONAL_CI_PACKAGES:
+                    found.add(top)
+        elif isinstance(child, ast.ImportFrom) and child.module:
+            top = child.module.split(".")[0]
+            if top in OPTIONAL_CI_PACKAGES:
+                found.add(top)
+    return found
+
+
+def _collect_assigned_names(nodes: list[ast.stmt]) -> set[str]:
+    names: set[str] = set()
+    for stmt in nodes:
+        for child in ast.walk(stmt):
+            if isinstance(child, ast.Import):
+                for alias in child.names:
+                    names.add(alias.asname or alias.name.split(".")[0])
+            elif isinstance(child, ast.ImportFrom):
+                for alias in child.names:
+                    names.add(alias.asname or alias.name)
+            elif isinstance(child, ast.Assign):
+                for target in child.targets:
+                    if isinstance(target, ast.Name):
+                        names.add(target.id)
+            elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                names.add(child.target.id)
+    return names
+
+
+def _extract_target_optional_imports(test_file: Path, class_name: str | None = None) -> set[str]:
+    """Statically determine which optional CI packages (playwright, PIL) a test target requires."""
+    tree = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+    if class_name is None:
+        return _optional_imports_in_node(tree)
+
+    unconditional_top_imports: set[str] = set()
+    optional_symbol_to_pkg: dict[str, set[str]] = {}
+    class_node: ast.ClassDef | None = None
+
+    for stmt in tree.body:
+        if isinstance(stmt, ast.ClassDef):
+            if stmt.name == class_name:
+                class_node = stmt
+            continue
+        if isinstance(stmt, ast.Try):
+            try_pkgs = _optional_imports_in_node(stmt)
+            if try_pkgs:
+                for name in _collect_assigned_names(stmt.body):
+                    optional_symbol_to_pkg.setdefault(name, set()).update(try_pkgs)
+                for handler in stmt.handlers:
+                    for name in _collect_assigned_names(handler.body):
+                        optional_symbol_to_pkg.setdefault(name, set()).update(try_pkgs)
+            continue
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        unconditional_top_imports.update(_optional_imports_in_node(stmt))
+
+    if class_node is None:
+        raise AssertionError(
+            f"Target class {class_name!r} not found in {test_file.relative_to(REPO_ROOT)}"
+        )
+
+    required = set(unconditional_top_imports)
+    required.update(_optional_imports_in_node(class_node))
+
+    for child in ast.walk(class_node):
+        if isinstance(child, ast.Name) and child.id in optional_symbol_to_pkg:
+            required.update(optional_symbol_to_pkg[child.id])
+
+    return required
+
+
+def _validate_dependency_tier_assignments(
+    job_targets: dict[str, list[tuple[Path, str | None]]],
+) -> list[str]:
+    """Return parity violations for any test target assigned to a job missing playwright or PIL."""
+    violations: list[str] = []
+    for job_id, targets in job_targets.items():
+        installed = JOB_INSTALLED_PACKAGES.get(job_id, set())
+        for test_file, class_name in targets:
+            required = _extract_target_optional_imports(test_file, class_name)
+            missing = sorted(required - installed)
+            if missing:
+                rel = test_file.relative_to(REPO_ROOT)
+                target_label = f"{rel}::{class_name}" if class_name else str(rel)
+                recommendations = ", ".join(
+                    f"{pkg} -> {PACKAGE_RECOMMENDED_JOBS[pkg]}" for pkg in missing
+                )
+                violations.append(
+                    f"{target_label} is assigned to {job_id!r}, which does not install "
+                    f"{missing} (assign to: {recommendations})"
+                )
+    return violations
 
 
 def _parse_workflow_job_timeouts(workflow_text: str) -> dict[str, int | None]:
@@ -275,6 +474,178 @@ def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
     }
 
 
+def _strip_yaml_comment(value: str) -> str:
+    """Strip an unquoted trailing YAML `#` comment from a scalar or flow value."""
+    in_single = False
+    in_double = False
+    for idx, ch in enumerate(value):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if idx == 0 or value[idx - 1].isspace():
+                return value[:idx].strip()
+    return value.strip()
+
+
+def _unquote_yaml_scalar(value: str) -> str:
+    """Return a YAML scalar with any trailing comment and surrounding quotes removed."""
+    cleaned = _strip_yaml_comment(value)
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {'"', "'"}:
+        return cleaned[1:-1]
+    return cleaned
+
+
+def _parse_yaml_inline_list(value: str) -> list[str]:
+    """Parse a simple inline YAML list such as `["minor", "patch"]`."""
+    cleaned = _strip_yaml_comment(value)
+    if not (cleaned.startswith("[") and cleaned.endswith("]")):
+        return []
+    inner = cleaned[1:-1].strip()
+    if not inner:
+        return []
+    return [_unquote_yaml_scalar(part) for part in inner.split(",") if part.strip()]
+
+
+def _parse_dependabot_config(config_text: str) -> dict:
+    """Parse `.github/dependabot.yml` version and update entries using stdlib only."""
+    version: int | None = None
+    updates: list[dict] = []
+
+    in_updates = False
+    entry_indent: int | None = None
+    prop_indent: int | None = None
+    current_entry: dict | None = None
+    current_section: str | None = None
+    current_group: str | None = None
+    group_indent: int | None = None
+    current_group_field: str | None = None
+    group_field_indent: int | None = None
+
+    def _new_entry() -> dict:
+        return {
+            "package-ecosystem": None,
+            "directory": None,
+            "schedule": {},
+            "open-pull-requests-limit": None,
+            "labels": [],
+            "groups": {},
+            "commit-message": {},
+        }
+
+    def _handle_entry_property(key: str, raw_val: str) -> None:
+        nonlocal current_section, current_group, group_indent
+        nonlocal current_group_field, group_field_indent
+        assert current_entry is not None
+        current_section = None
+        current_group = None
+        group_indent = None
+        current_group_field = None
+        group_field_indent = None
+
+        val = _strip_yaml_comment(raw_val)
+        if key in {"package-ecosystem", "directory"}:
+            current_entry[key] = _unquote_yaml_scalar(val)
+        elif key == "open-pull-requests-limit":
+            current_entry[key] = int(_unquote_yaml_scalar(val)) if val else None
+        elif key == "labels":
+            if val.startswith("["):
+                current_entry["labels"].extend(_parse_yaml_inline_list(val))
+            else:
+                current_section = "labels"
+        elif key in {"schedule", "groups", "commit-message"}:
+            current_section = key
+
+    for raw_line in config_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if indent == 0:
+            in_updates = False
+            if re.match(r"^updates:\s*(?:#.*)?$", stripped):
+                in_updates = True
+                continue
+            ver_match = re.match(r"^version:\s*(\d+)\s*(?:#.*)?$", stripped)
+            if ver_match:
+                version = int(ver_match.group(1))
+            continue
+
+        if not in_updates:
+            continue
+
+        if stripped.startswith("- ") and (entry_indent is None or indent == entry_indent):
+            entry_indent = indent
+            prop_indent = indent + 2
+            current_entry = _new_entry()
+            updates.append(current_entry)
+            rest = stripped[2:].strip()
+            if ":" in rest:
+                key, raw_val = rest.split(":", 1)
+                _handle_entry_property(key.strip(), raw_val)
+            continue
+
+        if current_entry is None or prop_indent is None:
+            continue
+
+        if indent == prop_indent and ":" in stripped and not stripped.startswith("- "):
+            key, raw_val = stripped.split(":", 1)
+            _handle_entry_property(key.strip(), raw_val)
+            continue
+
+        if indent <= prop_indent:
+            continue
+
+        if current_section == "schedule" and ":" in stripped:
+            key, raw_val = stripped.split(":", 1)
+            current_entry["schedule"][key.strip()] = _unquote_yaml_scalar(raw_val)
+        elif current_section == "commit-message" and ":" in stripped:
+            key, raw_val = stripped.split(":", 1)
+            current_entry["commit-message"][key.strip()] = _unquote_yaml_scalar(raw_val)
+        elif current_section == "labels" and stripped.startswith("- "):
+            current_entry["labels"].append(_unquote_yaml_scalar(stripped[2:]))
+        elif current_section == "groups":
+            if group_indent is None and not stripped.startswith("- ") and ":" in stripped:
+                group_indent = indent
+            if group_indent is not None and indent == group_indent and ":" in stripped:
+                group_name = stripped.split(":", 1)[0].strip()
+                current_group = _unquote_yaml_scalar(group_name)
+                current_entry["groups"][current_group] = {
+                    "patterns": [],
+                    "update-types": [],
+                }
+                current_group_field = None
+                group_field_indent = None
+            elif current_group is not None:
+                if (
+                    not stripped.startswith("- ")
+                    and ":" in stripped
+                    and (group_field_indent is None or indent == group_field_indent)
+                ):
+                    group_field_indent = indent
+                    field_key, raw_val = stripped.split(":", 1)
+                    field_key = field_key.strip()
+                    current_group_field = field_key
+                    val = _strip_yaml_comment(raw_val)
+                    if val.startswith("["):
+                        current_entry["groups"][current_group].setdefault(field_key, []).extend(
+                            _parse_yaml_inline_list(val)
+                        )
+                        current_group_field = None
+                elif stripped.startswith("- ") and current_group_field is not None:
+                    current_entry["groups"][current_group].setdefault(
+                        current_group_field, []
+                    ).append(_unquote_yaml_scalar(stripped[2:]))
+
+    return {
+        "version": version,
+        "updates": updates,
+    }
+
+
 class TestCiParity(unittest.TestCase):
     def test_expected_stages_are_defined(self):
         self.assertEqual(
@@ -296,6 +667,19 @@ class TestCiParity(unittest.TestCase):
                             target.is_file(),
                             f"Stage {stage_name!r} references missing file: {arg}",
                         )
+                    else:
+                        dotted_match = _PY_DOTTED_TEST_RE.fullmatch(arg)
+                        if dotted_match:
+                            mod_name, cls_name = dotted_match.group(1), dotted_match.group(2)
+                            rel = f"tests/{mod_name}.py"
+                            referenced_files.add(rel)
+                            target = REPO_ROOT / rel
+                            self.assertTrue(
+                                target.is_file(),
+                                f"Stage {stage_name!r} references missing test module: {arg}",
+                            )
+                            if cls_name:
+                                _extract_target_optional_imports(target, cls_name)
 
         self.assertIn(
             "tests/test_ci_parity.py",
@@ -447,28 +831,36 @@ class TestCiParity(unittest.TestCase):
         self.assertNotIn("paths-ignore:", ci_text)
         self.assertIn("npm run test:js", ci_text)
         self.assertIn("npm run build:css", ci_text)
-        self.assertIn("npx tsc --noEmit", ci_text)
+        self.assertIn("npm run build", ci_text)
+        self.assertNotIn("npx tsc --noEmit", ci_text)
+
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertIn("npm --prefix video_engine run typecheck", lint_text)
 
     def test_all_python_tests_covered_by_deploy_or_ci_workflow(self):
-        import re
-
-        pattern = re.compile(r"tests/test_[a-zA-Z0-9_]+\.py")
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
 
-        ci_referenced = set(pattern.findall(ci_text))
-        for rel_path in sorted(ci_referenced):
+        ci_targets = _extract_python_test_targets(ci_text)
+        ci_referenced: set[str] = set()
+        for test_file, cls_name in ci_targets:
+            rel_path = str(test_file.relative_to(REPO_ROOT))
             self.assertTrue(
-                (REPO_ROOT / rel_path).is_file(),
+                test_file.is_file(),
                 f".github/workflows/ci.yml references missing test file: {rel_path}",
             )
+            if cls_name:
+                _extract_target_optional_imports(test_file, cls_name)
+            ci_referenced.add(rel_path)
 
-        deploy_referenced = set(pattern.findall(deploy_text))
+        deploy_targets: list[tuple[Path, str | None]] = _extract_python_test_targets(deploy_text)
         for checks in STAGES.values():
             for check in checks:
                 for arg in check.args:
-                    if pattern.fullmatch(arg):
-                        deploy_referenced.add(arg)
+                    deploy_targets.extend(_extract_python_test_targets(arg))
+        deploy_referenced = {
+            str(test_file.relative_to(REPO_ROOT)) for test_file, _ in deploy_targets
+        }
 
         covered = ci_referenced | deploy_referenced
         all_py_tests = {f"tests/{p.name}" for p in (REPO_ROOT / "tests").glob("test_*.py")}
@@ -478,6 +870,236 @@ class TestCiParity(unittest.TestCase):
             [],
             f"Python test files not covered by deploy.yml or ci.yml: {uncovered}",
         )
+
+        ci_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in ci_targets:
+            ci_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+        deploy_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in deploy_targets:
+            deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+
+        overlap: list[str] = []
+        for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
+            ci_classes = ci_by_file[rel_path]
+            deploy_classes = deploy_by_file[rel_path]
+            if None in ci_classes or None in deploy_classes:
+                overlap.append(rel_path)
+            else:
+                for shared_cls in sorted(ci_classes & deploy_classes):
+                    overlap.append(f"{rel_path}::{shared_cls}")
+        self.assertEqual(
+            overlap,
+            [],
+            f"Python test targets duplicated across both ci.yml and deploy.yml: {overlap}",
+        )
+
+    def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        video_start = ci_text.index("  video-engine-build:")
+        video_end = ci_text.index("  python-pipeline-tests:", video_start)
+        video_block = ci_text[video_start:video_end]
+
+        self.assertIn("name: Video Engine TypeScript & Remotion Build", video_block)
+        self.assertIn("cache: 'pip'", video_block)
+        self.assertIn("cache-dependency-path: 'requirements.txt'", video_block)
+        self.assertNotIn("--no-cache-dir", video_block)
+        self.assertNotIn("npx tsc --noEmit", video_block)
+        self.assertIn("npm run build", video_block)
+
+        self.assertTrue(
+            DAILY_SHORTS_WORKFLOW_PATH.is_file(),
+            ".github/workflows/daily_shorts_reels.yml must exist",
+        )
+        daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertIn("cache: 'pip'", daily_text)
+        self.assertIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertIn(
+            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            daily_text,
+        )
+        self.assertIn("npm ci --no-audit --no-fund", daily_text)
+
+    def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
+
+        job_targets: dict[str, list[tuple[Path, str | None]]] = {}
+        for job_id, block in ci_blocks.items():
+            targets = _extract_python_test_targets(block)
+            if targets:
+                job_targets[job_id] = targets
+
+        for stage_name, checks in STAGES.items():
+            stage_targets: list[tuple[Path, str | None]] = []
+            for check in checks:
+                for arg in check.args:
+                    stage_targets.extend(_extract_python_test_targets(arg))
+            if stage_targets:
+                job_targets[stage_name] = stage_targets
+
+        if "detect_changes" in deploy_blocks:
+            detect_targets = _extract_python_test_targets(deploy_blocks["detect_changes"])
+            if detect_targets:
+                job_targets["detect_changes"] = detect_targets
+
+        violations = _validate_dependency_tier_assignments(job_targets)
+        self.assertEqual(
+            violations,
+            [],
+            "Dependency-tier parity violations detected:\n" + "\n".join(violations),
+        )
+
+        # Also verify every Playwright and Pillow test class/script on disk is executed
+        # by a job that actually installs its dependency.
+        playwright_covered = set(job_targets.get("playwright-e2e-tests", []))
+        pillow_covered = set(job_targets.get("python-pipeline-tests", [])) | set(
+            job_targets.get("video-engine-build", [])
+        )
+
+        missing_playwright: list[str] = []
+        missing_pillow: list[str] = []
+
+        for test_file in sorted((REPO_ROOT / "tests").glob("test_*.py")):
+            tree = ast.parse(test_file.read_text(encoding="utf-8"), filename=str(test_file))
+            test_classes = [
+                stmt.name
+                for stmt in tree.body
+                if isinstance(stmt, ast.ClassDef)
+                and any(
+                    (isinstance(base, ast.Attribute) and base.attr == "TestCase")
+                    or (isinstance(base, ast.Name) and base.id == "TestCase")
+                    for base in stmt.bases
+                )
+            ]
+            rel = test_file.relative_to(REPO_ROOT)
+
+            if not test_classes:
+                pkgs = _extract_target_optional_imports(test_file, None)
+                if "playwright" in pkgs and (test_file, None) not in playwright_covered:
+                    missing_playwright.append(str(rel))
+                if "PIL" in pkgs and (test_file, None) not in pillow_covered:
+                    missing_pillow.append(str(rel))
+                continue
+
+            for cls_name in test_classes:
+                pkgs = _extract_target_optional_imports(test_file, cls_name)
+                if "playwright" in pkgs:
+                    if (test_file, None) not in playwright_covered and (
+                        test_file,
+                        cls_name,
+                    ) not in playwright_covered:
+                        missing_playwright.append(f"{rel}::{cls_name}")
+                if "PIL" in pkgs:
+                    if (test_file, None) not in pillow_covered and (
+                        test_file,
+                        cls_name,
+                    ) not in pillow_covered:
+                        missing_pillow.append(f"{rel}::{cls_name}")
+
+        self.assertEqual(
+            missing_playwright,
+            [],
+            f"Playwright tests not executed in playwright-e2e-tests: {missing_playwright}",
+        )
+        self.assertEqual(
+            missing_pillow,
+            [],
+            f"Pillow tests not executed in python-pipeline-tests or video-engine-build: {missing_pillow}",
+        )
+
+    def test_dependency_tier_parity_rejects_misassigned_playwright_and_pillow_tests(self):
+        misassigned = {
+            "python-stdlib-tests": [
+                (REPO_ROOT / "tests/test_contrast_accessibility.py", None),
+                (REPO_ROOT / "tests/test_seo_robots_sitemap.py", "TestSocialSharePngHelper"),
+            ],
+            "compile_and_stage": [
+                (REPO_ROOT / "tests/test_content_hubs_and_guides.py", None),
+                (REPO_ROOT / "tests/test_seo_robots_sitemap.py", None),
+            ],
+        }
+        violations = _validate_dependency_tier_assignments(misassigned)
+        self.assertEqual(len(violations), 4, f"Expected 4 violations, got: {violations}")
+        joined = "\n".join(violations)
+        self.assertIn("test_contrast_accessibility.py", joined)
+        self.assertIn("playwright-e2e-tests", joined)
+        self.assertIn("test_seo_robots_sitemap.py", joined)
+        self.assertIn("python-pipeline-tests or video-engine-build", joined)
+        self.assertIn("test_content_hubs_and_guides.py", joined)
+
+    def test_zero_skip_enforcement_and_pinned_axe_core(self):
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip",
+            ci_blocks["python-stdlib-tests"],
+            "python-stdlib-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+        )
+        self.assertIn(
+            "scripts/run_unittest.py --fail-on-skip",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+        )
+        self.assertIn(
+            "npm ci",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must install pinned axe-core via npm ci",
+        )
+        self.assertIn(
+            "AXE_CORE_PATH",
+            ci_blocks["playwright-e2e-tests"],
+            "playwright-e2e-tests must expose AXE_CORE_PATH for axe-core contrast tests",
+        )
+
+        # compile_and_stage must invoke scripts/run_unittest.py --fail-on-skip for all unittest checks
+        unittest_checks = [
+            check
+            for check in STAGES["compile_and_stage"]
+            if check.runtime == "python" and any("tests" in arg for arg in check.args)
+        ]
+        self.assertGreater(len(unittest_checks), 0)
+        for check in unittest_checks:
+            self.assertEqual(check.args[0], "scripts/run_unittest.py")
+            self.assertIn("--fail-on-skip", check.args)
+
+        # package.json must pin axe-core to an exact version (no ^ or ~)
+        pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
+        dev_deps = pkg.get("devDependencies", {})
+        self.assertIn("axe-core", dev_deps, "package.json must pin axe-core in devDependencies")
+        self.assertRegex(
+            dev_deps["axe-core"],
+            r"^\d+\.\d+\.\d+$",
+            f"axe-core must be pinned to an exact version, got {dev_deps['axe-core']!r}",
+        )
+
+        # Verify scripts/run_unittest.py helper behavior
+        self.assertEqual(normalize_target("tests/test_ci_parity.py"), "tests.test_ci_parity")
+        self.assertEqual(
+            normalize_target("tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap"),
+            "tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap",
+        )
+        self.assertFalse(should_fail_on_skip(env={}))
+        self.assertTrue(should_fail_on_skip(env={"CI": "true"}))
+        self.assertTrue(should_fail_on_skip(env={"FAIL_ON_SKIP": "1"}))
+        self.assertFalse(should_fail_on_skip(env={"CI": "true", "FAIL_ON_SKIP": "0"}))
+        self.assertTrue(should_fail_on_skip(cli_fail_on_skip=True, env={}))
+        self.assertFalse(should_fail_on_skip(cli_allow_skip=True, env={"CI": "true"}))
+
+        # Run a synthetic skipped test case through run_targets
+        class _SyntheticSkipCase(unittest.TestCase):
+            def test_skipped(self):
+                self.skipTest("intentional synthetic skip")
+
+        fake_suite = unittest.TestSuite([_SyntheticSkipCase("test_skipped")])
+        buf_fail = io.StringIO()
+        buf_allow = io.StringIO()
+        with mock.patch("unittest.TestLoader.loadTestsFromName", return_value=fake_suite):
+            rc_fail = run_targets(["tests.fake"], fail_on_skip=True, verbosity=0, stream=buf_fail)
+            rc_allow = run_targets(
+                ["tests.fake"], fail_on_skip=False, verbosity=0, stream=buf_allow
+            )
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("unexpectedly skipped", buf_fail.getvalue())
+        self.assertEqual(rc_allow, 0)
 
     def test_workflow_action_pins_use_node24_and_match_across_workflows(self):
         workflow_files = sorted(
@@ -626,6 +1248,41 @@ jobs:
         self.assertIn("  workflow_dispatch:", lint_text)
         self.assertIn("cache: 'pip'", lint_text)
         self.assertIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+
+        hygiene_start = lint_text.index("  repo-hygiene:")
+        hygiene_block = lint_text[hygiene_start:]
+        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertIn("sha256sum -c -", hygiene_block)
+        self.assertIn("uses: actions/cache@", hygiene_block)
+        self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
+        self.assertIn(
+            "hashFiles('.python-version', '.pre-commit-config.yaml')",
+            hygiene_block,
+        )
+        self.assertRegex(hygiene_block, r"pre-commit==\d+\.\d+\.\d+")
+        self.assertIn("--all-files", hygiene_block)
+        for hook_id in (
+            "check-yaml",
+            "check-json",
+            "check-ast",
+            "check-merge-conflict",
+            "trailing-whitespace",
+            "end-of-file-fixer",
+        ):
+            self.assertIn(
+                hook_id,
+                hygiene_block,
+                f"repo-hygiene job must run structural pre-commit hook {hook_id!r}",
+            )
+        self.assertNotIn("continue-on-error: true", hygiene_block)
+
+        pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
+        self.assertIn("actionlint", pre_commit_text)
+        self.assertNotIn(
+            "deploy|daily_shorts_reels|auto_reply_comments",
+            pre_commit_text,
+            ".pre-commit-config.yaml must not exclude workflow files from end-of-file-fixer",
+        )
 
     def test_ci_workflow_python_jobs_use_python_version_file(self):
         ci_lines = CI_WORKFLOW_PATH.read_text(encoding="utf-8").splitlines()
@@ -1040,6 +1697,157 @@ jobs:
             [flag for _, flag in parsed["jobs"]["unhardened_job"]["checkouts"]],
             [None, True],
         )
+
+    def test_dependabot_config_covers_all_ecosystems_with_grouped_weekly_updates(self):
+        self.assertTrue(
+            DEPENDABOT_CONFIG_PATH.is_file(),
+            ".github/dependabot.yml must exist",
+        )
+        parsed = _parse_dependabot_config(DEPENDABOT_CONFIG_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(parsed["version"], 2, ".github/dependabot.yml must use version: 2")
+
+        valid_intervals = {"daily", "weekly", "monthly"}
+        expected_pairs = (
+            ("github-actions", "/"),
+            ("npm", "/"),
+            ("npm", "/video_engine"),
+            ("pip", "/"),
+        )
+
+        entries_by_pair: dict[tuple[str | None, str | None], dict] = {}
+        for entry in parsed["updates"]:
+            pair = (entry["package-ecosystem"], entry["directory"])
+            self.assertNotIn(
+                pair,
+                entries_by_pair,
+                f".github/dependabot.yml has duplicate update entry for {pair!r}",
+            )
+            entries_by_pair[pair] = entry
+
+        for pair in expected_pairs:
+            self.assertIn(
+                pair,
+                entries_by_pair,
+                f".github/dependabot.yml must define an update entry for ecosystem/directory {pair!r}",
+            )
+
+        for pair in expected_pairs:
+            entry = entries_by_pair[pair]
+            ecosystem, directory = pair
+            interval = entry["schedule"].get("interval")
+            self.assertIn(
+                interval,
+                valid_intervals,
+                f".github/dependabot.yml entry {pair!r} must set a valid schedule.interval",
+            )
+            self.assertEqual(
+                interval,
+                "weekly",
+                f".github/dependabot.yml entry {pair!r} must use a weekly schedule",
+            )
+
+            pr_limit = entry["open-pull-requests-limit"]
+            self.assertIsInstance(
+                pr_limit,
+                int,
+                f".github/dependabot.yml entry {pair!r} must define open-pull-requests-limit",
+            )
+            assert isinstance(pr_limit, int)
+            self.assertGreaterEqual(
+                pr_limit,
+                1,
+                f".github/dependabot.yml entry {pair!r} open-pull-requests-limit must be >= 1",
+            )
+            self.assertLessEqual(
+                pr_limit,
+                5,
+                f".github/dependabot.yml entry {pair!r} open-pull-requests-limit must be <= 5",
+            )
+
+            prefix = entry["commit-message"].get("prefix")
+            if ecosystem == "github-actions":
+                self.assertEqual(
+                    prefix,
+                    "ci",
+                    ".github/dependabot.yml github-actions entry must preserve commit-message prefix 'ci'",
+                )
+            else:
+                self.assertEqual(
+                    prefix,
+                    "deps",
+                    f".github/dependabot.yml entry {pair!r} must set commit-message prefix 'deps'",
+                )
+                self.assertIn(
+                    "dependencies",
+                    entry["labels"],
+                    f".github/dependabot.yml entry {pair!r} must include the 'dependencies' label",
+                )
+                self.assertIn(
+                    ecosystem,
+                    entry["labels"],
+                    f".github/dependabot.yml entry {pair!r} must include the {ecosystem!r} label",
+                )
+                groups = entry["groups"]
+                self.assertGreater(
+                    len(groups),
+                    0,
+                    f".github/dependabot.yml entry {pair!r} must configure grouped minor/patch updates",
+                )
+                has_minor_patch_group = any(
+                    "*" in group_cfg.get("patterns", [])
+                    and set(group_cfg.get("update-types", [])) == {"minor", "patch"}
+                    for group_cfg in groups.values()
+                )
+                self.assertTrue(
+                    has_minor_patch_group,
+                    (
+                        f".github/dependabot.yml entry ({ecosystem!r}, {directory!r}) must define "
+                        "a group with patterns ['*'] and update-types ['minor', 'patch']"
+                    ),
+                )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (".github/dependabot.yml", "github-actions", "/video_engine", "pip"):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for Dependabot coverage",
+            )
+
+    def test_dependabot_config_parser_handles_formats_and_missing_entries(self):
+        sample_config = """
+version: 2
+updates:
+  - package-ecosystem: "npm" # root tooling
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5 # bounded
+    labels: ["dependencies", "npm"]
+    groups:
+      minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps"
+"""
+        parsed = _parse_dependabot_config(sample_config)
+        self.assertEqual(parsed["version"], 2)
+        self.assertEqual(len(parsed["updates"]), 1)
+        entry = parsed["updates"][0]
+        self.assertEqual(entry["package-ecosystem"], "npm")
+        self.assertEqual(entry["directory"], "/")
+        self.assertEqual(entry["schedule"]["interval"], "weekly")
+        self.assertEqual(entry["open-pull-requests-limit"], 5)
+        self.assertEqual(entry["labels"], ["dependencies", "npm"])
+        self.assertEqual(entry["commit-message"]["prefix"], "deps")
+        self.assertEqual(
+            entry["groups"]["minor-patch"],
+            {"patterns": ["*"], "update-types": ["minor", "patch"]},
+        )
+        pairs = {(u["package-ecosystem"], u["directory"]) for u in parsed["updates"]}
+        self.assertNotIn(("pip", "/"), pairs)
+        self.assertNotIn(("npm", "/video_engine"), pairs)
 
 
 if __name__ == "__main__":

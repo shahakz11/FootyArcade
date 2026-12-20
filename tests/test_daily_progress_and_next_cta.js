@@ -181,6 +181,10 @@ function createEnv({
 
   const hubStrip = registerEl(createDomElement('SECTION', 'fa-daily-progress-strip'));
   hubStrip.classList.add('hidden');
+  const globalPlayed = registerEl(createDomElement('SPAN', 'global-played'));
+  const globalWins = registerEl(createDomElement('SPAN', 'global-wins'));
+  const globalStreak = registerEl(createDomElement('SPAN', 'global-streak'));
+  const globalArcadeStreak = registerEl(createDomElement('SPAN', 'global-arcade-streak'));
 
   const doc = {
     readyState: 'loading',
@@ -309,6 +313,12 @@ function createEnv({
     modal,
     modalCard,
     hubStrip,
+    globalPlayed,
+    globalWins,
+    globalStreak,
+    globalArcadeStreak,
+    sandbox,
+    doc,
     fetchCalls,
     gtagCalls,
     activeIntervals,
@@ -520,4 +530,356 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   console.log('✓ 5. Spanish hub Daily Progress Strip rendering and analytics');
 }
 
-console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
+// 6. Cross-game UTC Arcade Streak calculation, archive exclusion, and Arcade Standings
+{
+  const { FootyLobby, store, globalPlayed, globalWins, globalStreak, globalArcadeStreak } =
+    createEnv({
+      url: 'https://playmaker.best/',
+      includeLobby: true,
+    });
+
+  // Day 1 on top_transfers, Day 2 on teammates -> 2-day cross-game Arcade Streak
+  store.footy_v2_top_transfers = JSON.stringify({
+    played: 4,
+    won: 3,
+    streak: 1,
+    bestStreak: 5,
+    lastPlayedDate: '2026-12-18',
+    history: {
+      10: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-18' },
+      bit_9: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-17' },
+    },
+  });
+  store.footy_v2_teammates = JSON.stringify({
+    played: 2,
+    won: 2,
+    streak: 1,
+    bestStreak: 2,
+    lastPlayedDate: '2026-12-19',
+    history: {
+      5: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-19' },
+    },
+  });
+  // _inprogress and archive-only entries must NOT inflate the Arcade Streak
+  store.footy_v2_club_connect_inprogress = JSON.stringify({
+    date: '2026-12-17',
+    puzzleNum: 10,
+    state: { lives: 3 },
+  });
+  store.footy_v2_passport_fc = JSON.stringify({
+    played: 0,
+    won: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastPlayedDate: null,
+    history: {
+      bit_8: { won: true, outcome: 'win', score: 4, maxScore: 4, date: '2026-12-17' },
+    },
+  });
+
+  // Ending today (2026-12-19): 18 + 19 = 2 (17 was only bit_ / _inprogress)
+  assert.strictEqual(
+    FootyLobby.calculateArcadeStreak(null, '2026-12-19'),
+    2,
+    'Cross-game streak across two different modes must be 2 while excluding bit_ and _inprogress'
+  );
+  // Ending yesterday (on 2026-12-20 before playing today): still active at 2
+  assert.strictEqual(
+    FootyLobby.calculateArcadeStreak(null, '2026-12-20'),
+    2,
+    'Active streak ending yesterday must remain 2'
+  );
+  // Missing a full UTC day (on 2026-12-21): resets to 0
+  assert.strictEqual(
+    FootyLobby.calculateArcadeStreak(null, '2026-12-21'),
+    0,
+    'Missing a full UTC day must reset active Arcade Streak to 0'
+  );
+
+  // Arcade Standings populates both #global-arcade-streak and #global-streak (best single-mode)
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  store.footy_v2_top_transfers = JSON.stringify({
+    played: 4,
+    won: 3,
+    streak: 1,
+    bestStreak: 5,
+    lastPlayedDate: yesterday,
+    history: { 10: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday } },
+  });
+  store.footy_v2_teammates = JSON.stringify({
+    played: 2,
+    won: 2,
+    streak: 1,
+    bestStreak: 2,
+    lastPlayedDate: today,
+    history: { 5: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today } },
+  });
+  FootyLobby.calculateGlobalStats();
+  assert.strictEqual(globalPlayed.textContent, 6);
+  assert.strictEqual(globalWins.textContent, 5);
+  assert.strictEqual(globalArcadeStreak.textContent, 2, '#global-arcade-streak must show 2');
+  assert.strictEqual(
+    globalStreak.textContent,
+    5,
+    '#global-streak must continue showing best single-game streak (5)'
+  );
+  console.log('✓ 6. Cross-game UTC Arcade Streak, archive exclusion, and Arcade Standings');
+}
+
+// 7. Hub strip Share Scorecard button states (0/12 hidden, partial outlined, 12/12 primary) & EN/ES scorecard formatting + remapEmojiGrid
+{
+  // 0 completed -> Share Scorecard button must NOT render
+  const zeroEnv = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
+  zeroEnv.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 0 });
+  assert.ok(
+    !zeroEnv.hubStrip.innerHTML.includes('id="fa-hub-share-scorecard-btn"'),
+    'Share Scorecard button must be hidden when 0 games are completed today'
+  );
+  assert.ok(
+    !zeroEnv.hubStrip.innerHTML.includes('id="fa-hub-arcade-streak-pill"'),
+    'Streak pill must be hidden when arcadeStreak is 0'
+  );
+
+  // Partial completed (3/12: won, partial, loss) -> outlined share button + streak pill + EN/ES scorecard formatting
+  const enEnv = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
+  new enEnv.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
+  new enEnv.FootyUI.FootyStorage('transfer_destination').recordResult(
+    10,
+    false,
+    3,
+    5,
+    false,
+    'partial'
+  );
+  new enEnv.FootyUI.FootyStorage('top_scorers').recordResult(10, false, 0, 10, false, 'loss');
+  // Archive bit_ puzzle must not inflate today's scorecard count
+  new enEnv.FootyUI.FootyStorage('club_connect').recordResult(9, true, 5, 5, true, 'win');
+
+  const partialSnap = enEnv.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 5 });
+  assert.strictEqual(partialSnap.completed, 3, 'Archive puzzle must not inflate today count');
+  assert.ok(
+    enEnv.hubStrip.innerHTML.includes('id="fa-hub-share-scorecard-btn"'),
+    'Partial state must render #fa-hub-share-scorecard-btn'
+  );
+  assert.ok(
+    !enEnv.hubStrip.innerHTML.includes('fa-daily-strip-share-btn--primary'),
+    'Partial state share button must be outlined (non-primary)'
+  );
+  assert.ok(
+    enEnv.hubStrip.innerHTML.includes('5-DAY STREAK'),
+    'Partial state must render 5-DAY STREAK pill'
+  );
+
+  const enText = enEnv.FootyLobby.buildDailyScorecardText({
+    snapshot: partialSnap,
+    arcadeStreak: 5,
+    lang: 'en',
+    dateStr: '2026-12-19',
+    utmSource: 'clipboard',
+  });
+  assert.ok(enText.includes('Playmaker Daily Scorecard · 2026-12-19'));
+  assert.ok(enText.includes('3/12 Completed'));
+  assert.ok(enText.includes('🟩🟨🟥⬛⬛⬛⬛⬛⬛⬛⬛⬛'), `Unexpected EN emoji grid:\n${enText}`);
+  assert.ok(enText.includes('🔥 5-day Arcade Streak'));
+  assert.ok(
+    enText.includes(
+      'https://playmaker.best/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    )
+  );
+
+  // High-contrast + light theme emoji remapping via FootyUI.remapEmojiGrid
+  enEnv.FootyUI.setDisplayPrefs({ theme: 'light', contrast: 'high' });
+  const hcLightText = enEnv.FootyLobby.buildDailyScorecardText({
+    snapshot: partialSnap,
+    arcadeStreak: 5,
+    lang: 'en',
+    dateStr: '2026-12-19',
+  });
+  assert.ok(
+    hcLightText.includes('🟧🟦🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜'),
+    `High-contrast + light theme must remap emojis cleanly, got:\n${hcLightText}`
+  );
+
+  // All 12 completed in Spanish -> completion badge + primary share button + ES scorecard text
+  const esEnv = createEnv({ url: 'https://playmaker.best/es/', includeLobby: true });
+  esEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
+    new esEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+  });
+  const allDoneSnap = esEnv.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 4 });
+  assert.strictEqual(allDoneSnap.allCompleted, true);
+  assert.ok(
+    esEnv.hubStrip.innerHTML.includes('id="fa-hub-all-done-badge"'),
+    'All-12 state must keep completion badge'
+  );
+  assert.ok(
+    esEnv.hubStrip.innerHTML.includes('fa-daily-strip-share-btn--primary'),
+    'All-12 state must pair badge with primary Share Scorecard button'
+  );
+  assert.ok(
+    esEnv.hubStrip.innerHTML.includes('RACHA DE 4 DÍAS'),
+    'Spanish strip must display RACHA DE 4 DÍAS pill'
+  );
+
+  const esText = esEnv.FootyLobby.buildDailyScorecardText({
+    snapshot: allDoneSnap,
+    arcadeStreak: 4,
+    lang: 'es',
+    dateStr: '2026-12-19',
+    utmSource: 'web_share',
+  });
+  assert.ok(esText.includes('Resumen Diario de Playmaker · 2026-12-19'));
+  assert.ok(esText.includes('12/12 Completados'));
+  assert.ok(esText.includes('🔥 Racha Arcade de 4 días'));
+  assert.ok(
+    esText.includes(
+      'https://playmaker.best/es/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    )
+  );
+  console.log(
+    '✓ 7. Share Scorecard button states (0/partial/all-12), EN/ES formatting, and high-contrast/light emoji remapping'
+  );
+}
+
+// 8. Web Share API, AbortError silent cancel, clipboard fallback + toast, and daily_scorecard_share analytics
+(async () => {
+  // 8a. Web Share API success
+  {
+    const env = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
+    const sharedPayloads = [];
+    const trackedCalls = [];
+    const origTrack = env.FootyUI.trackEvent;
+    env.FootyUI.trackEvent = (name, params) => {
+      trackedCalls.push({ name, params });
+      return origTrack(name, params);
+    };
+    env.sandbox.navigator.share = async (payload) => {
+      sharedPayloads.push(payload);
+    };
+    const snap = env.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 3 });
+    const res = await env.FootyLobby.shareDailyScorecard({
+      snapshot: snap,
+      arcadeStreak: 3,
+      lang: 'en',
+      dateStr: '2026-12-19',
+    });
+    assert.strictEqual(res.method, 'web_share');
+    assert.strictEqual(sharedPayloads.length, 1);
+    assert.ok(
+      sharedPayloads[0].url.includes(
+        'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+      )
+    );
+    const tracked = trackedCalls.find((c) => c.name === 'daily_scorecard_share');
+    assert.ok(tracked, 'Web Share must call FootyUI.trackEvent(daily_scorecard_share)');
+    assert.strictEqual(tracked.params.method, 'web_share');
+    assert.strictEqual(tracked.params.daily_completed, 1);
+    assert.strictEqual(tracked.params.arcade_streak, 3);
+    assert.strictEqual(tracked.params.locale, 'en');
+    const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
+    assert.ok(ev, 'Web Share must emit daily_scorecard_share event');
+    assert.strictEqual(ev.body.method, 'web_share');
+    assert.strictEqual(ev.body.daily_completed, 1);
+    assert.strictEqual(ev.body.streak, 3);
+    assert.strictEqual(ev.body.locale, 'en');
+    const gtagEv = env.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'daily_scorecard_share'
+    );
+    assert.ok(gtagEv, 'Web Share must emit daily_scorecard_share to gtag');
+    assert.strictEqual(gtagEv[2].streak, 3);
+    assert.strictEqual(gtagEv[2].method, 'web_share');
+    assert.strictEqual(gtagEv[2].daily_completed, 1);
+    assert.strictEqual(gtagEv[2].locale, 'en');
+  }
+
+  // 8b. AbortError cancellation ignored silently (no clipboard fallback, no toast, no analytics error)
+  {
+    const env = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
+    let clipboardCalled = false;
+    let toastCalled = false;
+    env.sandbox.navigator.clipboard.writeText = async () => {
+      clipboardCalled = true;
+    };
+    env.FootyUI.toast = () => {
+      toastCalled = true;
+    };
+    env.sandbox.navigator.share = async () => {
+      const err = new Error('User cancelled');
+      err.name = 'AbortError';
+      throw err;
+    };
+    const snap = env.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: 1 });
+    const res = await env.FootyLobby.shareDailyScorecard({
+      snapshot: snap,
+      arcadeStreak: 1,
+      lang: 'en',
+    });
+    assert.strictEqual(res.method, 'cancelled');
+    assert.strictEqual(clipboardCalled, false, 'AbortError must not trigger clipboard fallback');
+    assert.strictEqual(toastCalled, false, 'AbortError must not show a toast');
+  }
+
+  // 8c. Non-abort share error falls back to clipboard + FootyUI.toast + analytics
+  {
+    const env = createEnv({ url: 'https://playmaker.best/es/', includeLobby: true });
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
+    let copiedText = '';
+    const toasts = [];
+    const trackedCalls = [];
+    const origTrack = env.FootyUI.trackEvent;
+    env.FootyUI.trackEvent = (name, params) => {
+      trackedCalls.push({ name, params });
+      return origTrack(name, params);
+    };
+    env.sandbox.navigator.clipboard.writeText = async (t) => {
+      copiedText = t;
+    };
+    env.FootyUI.toast = (msg, type) => {
+      toasts.push({ msg, type });
+    };
+    env.sandbox.navigator.share = async () => {
+      throw new Error('Share sheet failed');
+    };
+    const snap = env.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 2 });
+    const res = await env.FootyLobby.shareDailyScorecard({
+      snapshot: snap,
+      arcadeStreak: 2,
+      lang: 'es',
+    });
+    assert.strictEqual(res.method, 'clipboard');
+    assert.ok(copiedText.includes('Resumen Diario de Playmaker'));
+    assert.ok(copiedText.includes('utm_source=clipboard'));
+    assert.strictEqual(toasts.length, 1);
+    assert.strictEqual(toasts[0].type, 'success');
+    const tracked = trackedCalls.find((c) => c.name === 'daily_scorecard_share');
+    assert.ok(tracked, 'Clipboard fallback must call FootyUI.trackEvent(daily_scorecard_share)');
+    assert.strictEqual(tracked.params.method, 'clipboard');
+    assert.strictEqual(tracked.params.daily_completed, 1);
+    assert.strictEqual(tracked.params.arcade_streak, 2);
+    assert.strictEqual(tracked.params.locale, 'es');
+    const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
+    assert.ok(ev, 'Clipboard fallback must emit daily_scorecard_share event');
+    assert.strictEqual(ev.body.method, 'clipboard');
+    assert.strictEqual(ev.body.daily_completed, 1);
+    assert.strictEqual(ev.body.streak, 2);
+    assert.strictEqual(ev.body.locale, 'es');
+    const gtagEv = env.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'daily_scorecard_share'
+    );
+    assert.ok(gtagEv, 'Clipboard fallback must emit daily_scorecard_share to gtag');
+    assert.strictEqual(gtagEv[2].streak, 2);
+    assert.strictEqual(gtagEv[2].method, 'clipboard');
+    assert.strictEqual(gtagEv[2].daily_completed, 1);
+    assert.strictEqual(gtagEv[2].locale, 'es');
+  }
+
+  console.log(
+    '✓ 8. Web Share API, AbortError silence, clipboard fallback + toast, and daily_scorecard_share analytics'
+  );
+  console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
+})().catch((err) => {
+  console.error('❌ Async daily scorecard test failed:', err);
+  process.exit(1);
+});

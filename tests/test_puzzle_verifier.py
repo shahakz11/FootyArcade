@@ -123,12 +123,20 @@ class TestPuzzleVerifier(unittest.TestCase):
                 (lin0 % cycle) + 1, lin1, f"{gid} linear wrap mismatch for cycle={cycle}"
             )
 
-        # Explicit 365-day wrap check for teammates
+        # Explicit 365-day wrap check for teammates (without schedule_ledger overrides)
         teammates = next(g for g in games if g["id"] == "teammates")
         self.assertEqual(teammates["cycleDays"], 365)
         self.assertEqual(
-            calculate_puzzle_num(0, teammates["launchDate"], cycle_days=365, game_id="teammates"),
-            calculate_puzzle_num(365, teammates["launchDate"], cycle_days=365, game_id="teammates"),
+            calculate_puzzle_num(
+                0, teammates["launchDate"], cycle_days=365, game_id="teammates", schedule_ledger={}
+            ),
+            calculate_puzzle_num(
+                365,
+                teammates["launchDate"],
+                cycle_days=365,
+                game_id="teammates",
+                schedule_ledger={},
+            ),
         )
 
     def test_parse_offsets_arg(self):
@@ -400,6 +408,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             "statement_b_es",
             "total_answers",
             "answer_names",
+            "valid_player_ids",
             "answer_details",
         ]
         initial_row = {
@@ -411,6 +420,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             "statement_b_es": "Jugó en el PSG",
             "total_answers": "2",
             "answer_names": json.dumps(["Lionel Messi", "Neymar"]),
+            "valid_player_ids": json.dumps([28003, 68290]),
             "answer_details": json.dumps([]),
         }
         with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
@@ -423,12 +433,14 @@ class TestPuzzleVerifier(unittest.TestCase):
                 for r in csv.DictReader(f):
                     if int(r["game_day"]) == pnum:
                         names = json.loads(r["answer_names"])
+                        pids = json.loads(r.get("valid_player_ids", "[]") or "[]")
                         return {
                             "category": r["category"],
                             "statement_a": r["statement_a"],
                             "statement_b": r["statement_b"],
                             "total_answers": len(names),
                             "answer_names": names,
+                            "valid_player_ids": pids,
                             "answer_details": [],
                         }, {}
             return None, None
