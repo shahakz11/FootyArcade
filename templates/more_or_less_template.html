@@ -66,14 +66,14 @@
 
     <style>
         :root {
-            --fa-accent-rgb: 244, 63, 94;
-            --fa-accent-glow: rgba(244, 63, 94, 0.25);
+            --fa-accent-rgb: 251, 113, 133;
+            --fa-accent-glow: rgba(251, 113, 133, 0.25);
             --fa-text-glow-blur: 20px;
-            --fa-text-glow-color: rgba(244, 63, 94, 0.4);
+            --fa-text-glow-color: rgba(251, 113, 133, 0.4);
         }
 
         .mol-portrait-frame {
-            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 244, 63, 94), 0.16), rgba(19, 19, 19, 0.95) 75%);
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 251, 113, 133), 0.16), rgba(19, 19, 19, 0.95) 75%);
         }
 
         .mol-card-slide {
@@ -367,7 +367,7 @@
                 </span>
                 <div class="flex items-center gap-2" data-fa-heart>
                     <span id="lives-label" class="text-on-surface-variant uppercase tracking-wider text-[11px]">Lives:</span>
-                    <div id="lives-container" class="flex items-center gap-1" aria-label="Remaining lives"></div>
+                    <div id="lives-container" class="flex items-center gap-1" aria-hidden="true"></div>
                     <span class="inline-flex items-center gap-0.5 text-negative-border font-bold">
                         <span id="fa-heart-icon" class="material-symbols-outlined text-sm" aria-hidden="true">favorite</span>
                         <span id="lives-counter">5</span>
@@ -731,7 +731,7 @@
                 <div id="modal-breakdown-heading" class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant font-bold">
                     ROUND BREAKDOWN
                 </div>
-                <div id="modal-breakdown-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                <div id="modal-breakdown-list" tabindex="0" role="region" aria-labelledby="modal-breakdown-heading" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                 </div>
             </div>
 
