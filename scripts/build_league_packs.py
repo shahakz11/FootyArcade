@@ -2,19 +2,23 @@
 """
 scripts/build_league_packs.py — Deterministic Static League Pack Generator
 ==========================================================================
-Generates compact, verified JSON puzzle packs under:
-    games/league-packs/{league_slug}/{game_id}.json
+Generates windowed, versioned JSON puzzle packs under:
+    games/league-packs/{league_slug}/{game_id}/index.json
+    games/league-packs/{league_slug}/{game_id}/c{N}.json
+    games/league-packs/_pools/{pool_id}.json
 
 Supports all 7 hubs defined in LEAGUE_CONFIGS (6 domestic/continental leagues
-plus the international World Cup hub) across all 11 active modes (74 JSON packs total).
+plus the international World Cup hub) across all 11 active modes (74 packs total).
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import unicodedata
 from collections import defaultdict
@@ -102,6 +106,8 @@ INTERNATIONAL_MODES: tuple[str, ...] = (
 
 # Cap player_chain puzzles per league pack to keep duplicated step-1 valid_players compact
 MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE: int = 45
+# Number of puzzles per windowed chunk file (c0.json, c1.json, ...)
+LEAGUE_PACK_CHUNK_SIZE: int = 10
 
 # Normalized club-name synonyms for league club filtering
 _CLUB_EXTRA_SYNONYMS: dict[str, tuple[str, ...]] = {
@@ -1285,8 +1291,63 @@ def _load_anyone_but_packs(
     return results
 
 
+def _short_sha256(raw: bytes, length: int = 12) -> str:
+    """Return a deterministic short hex SHA-256 content hash."""
+    return hashlib.sha256(raw).hexdigest()[:length]
+
+
+def _serialize_compact_json(obj: object) -> bytes:
+    """Serialize obj to compact UTF-8 JSON bytes."""
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _externalize_player_chain_puzzles(
+    puzzles: list[dict],
+    pools_by_id: dict[str, tuple[str, bytes]],
+) -> tuple[list[dict], dict[str, str], list[str | None]]:
+    """Replace step-0 valid_players with shared _pools/ references without mutating input dicts."""
+    transformed: list[dict] = []
+    used_pools: dict[str, str] = {}
+    puzzle_pools: list[str | None] = []
+
+    for entry in puzzles:
+        data = entry.get("data") if isinstance(entry, dict) else None
+        steps = data.get("steps") if isinstance(data, dict) else None
+        if isinstance(steps, list) and steps and isinstance(steps[0].get("valid_players"), list):
+            step0_vp = steps[0]["valid_players"]
+            step0_vp_ids = steps[0].get("valid_player_ids")
+            if isinstance(step0_vp_ids, list):
+                pool_payload: object = {
+                    "valid_players": step0_vp,
+                    "valid_player_ids": step0_vp_ids,
+                }
+            else:
+                pool_payload = step0_vp
+            pool_bytes = _serialize_compact_json(pool_payload)
+            pool_hash = _short_sha256(pool_bytes)
+            pool_id = f"pc_{pool_hash}"
+            if pool_id not in pools_by_id:
+                pools_by_id[pool_id] = (pool_hash, pool_bytes)
+            used_pools[pool_id] = pool_hash
+            puzzle_pools.append(pool_id)
+
+            new_step0 = {
+                k: v for k, v in steps[0].items() if k not in ("valid_players", "valid_player_ids")
+            }
+            new_step0["valid_players_pool"] = {"id": pool_id, "v": pool_hash}
+            new_steps = [new_step0, *steps[1:]]
+            new_data = {**data, "steps": new_steps}
+            new_entry = {**entry, "data": new_data}
+            transformed.append(new_entry)
+        else:
+            puzzle_pools.append(None)
+            transformed.append(entry)
+
+    return transformed, used_pools, puzzle_pools
+
+
 def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
-    """Generate all 74 deterministic static JSON league packs under games/league-packs/."""
+    """Generate all 74 deterministic windowed league packs and shared pools under games/league-packs/."""
     from scripts import build_content_hubs
 
     league_configs = build_content_hubs.LEAGUE_CONFIGS
@@ -1318,7 +1379,9 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
     anyone_but_packs = _load_anyone_but_packs(root_dir, league_configs, alias_map, league_matchers)
 
     out_root = os.path.join(root_dir, "games", "league-packs")
+    os.makedirs(out_root, exist_ok=True)
     written: list[str] = []
+    pools_by_id: dict[str, tuple[str, bytes]] = {}
 
     for cfg in league_configs:
         slug = cfg["slug"]
@@ -1352,8 +1415,39 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
         league_dir = os.path.join(out_root, slug)
         os.makedirs(league_dir, exist_ok=True)
 
-        for game_id, puzzles in mode_map.items():
-            payload = {
+        # Remove any legacy monolithic games/league-packs/{slug}/{gameId}.json files
+        for existing_name in os.listdir(league_dir):
+            existing_path = os.path.join(league_dir, existing_name)
+            if os.path.isfile(existing_path) and existing_name.endswith(".json"):
+                os.remove(existing_path)
+
+        for game_id, raw_puzzles in mode_map.items():
+            pack_dir = os.path.join(league_dir, game_id)
+            if os.path.isdir(pack_dir):
+                shutil.rmtree(pack_dir)
+            os.makedirs(pack_dir, exist_ok=True)
+
+            used_pools: dict[str, str] = {}
+            puzzle_pools: list[str | None] = []
+            if game_id == "player_chain":
+                puzzles, used_pools, puzzle_pools = _externalize_player_chain_puzzles(
+                    raw_puzzles, pools_by_id
+                )
+            else:
+                puzzles = raw_puzzles
+
+            chunk_hashes: list[str] = []
+            for chunk_idx, start in enumerate(range(0, len(puzzles), LEAGUE_PACK_CHUNK_SIZE)):
+                chunk_slice = puzzles[start : start + LEAGUE_PACK_CHUNK_SIZE]
+                chunk_bytes = _serialize_compact_json({"puzzles": chunk_slice})
+                chunk_hash = _short_sha256(chunk_bytes)
+                chunk_hashes.append(chunk_hash)
+                chunk_path = os.path.join(pack_dir, f"c{chunk_idx}.json")
+                with open(chunk_path, "wb") as f:
+                    f.write(chunk_bytes)
+                written.append(chunk_path)
+
+            manifest_core: dict[str, object] = {
                 "league": slug,
                 "name_en": cfg["name_en"],
                 "name_es": cfg["name_es"],
@@ -1361,12 +1455,36 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
                 "hub_es": cfg["es_path"],
                 "game_id": game_id,
                 "count": len(puzzles),
-                "puzzles": puzzles,
+                "chunk_size": LEAGUE_PACK_CHUNK_SIZE,
+                "chunks": chunk_hashes,
             }
-            out_path = os.path.join(league_dir, f"{game_id}.json")
-            with open(out_path, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
-            written.append(out_path)
+            if game_id == "linem_up":
+                manifest_core["match_ids"] = [
+                    str(entry.get("match_id") or entry.get("data", {}).get("game_id") or "")
+                    for entry in puzzles
+                ]
+            if game_id == "player_chain" and used_pools:
+                manifest_core["pools"] = dict(sorted(used_pools.items()))
+                manifest_core["puzzle_pools"] = puzzle_pools
+
+            version_hash = _short_sha256(_serialize_compact_json(manifest_core))
+            manifest = {**manifest_core, "version": version_hash}
+            manifest_path = os.path.join(pack_dir, "index.json")
+            with open(manifest_path, "wb") as f:
+                f.write(_serialize_compact_json(manifest))
+            written.append(manifest_path)
+
+    # Write deduplicated shared pools under games/league-packs/_pools/
+    pools_dir = os.path.join(out_root, "_pools")
+    if os.path.isdir(pools_dir):
+        shutil.rmtree(pools_dir)
+    os.makedirs(pools_dir, exist_ok=True)
+    for pool_id in sorted(pools_by_id.keys()):
+        _, pool_bytes = pools_by_id[pool_id]
+        pool_path = os.path.join(pools_dir, f"{pool_id}.json")
+        with open(pool_path, "wb") as f:
+            f.write(pool_bytes)
+        written.append(pool_path)
 
     return written
 
@@ -1374,15 +1492,27 @@ def generate_all_league_packs(root_dir: str = _ROOT_DIR) -> list[str]:
 def main() -> None:
     written = generate_all_league_packs(_ROOT_DIR)
     total_bytes = sum(os.path.getsize(p) for p in written)
+    manifests = [p for p in written if os.path.basename(p) == "index.json"]
+    chunks = [p for p in written if os.path.basename(p).startswith("c") and p.endswith(".json")]
+    pools = [p for p in written if f"{os.sep}_pools{os.sep}" in p]
     print(
-        f"✓ Generated {len(written)} league packs "
-        f"({total_bytes / 1024:.1f} KB total, {total_bytes / (1024 * 1024):.2f} MiB):"
+        f"✓ Generated {len(manifests)} league packs "
+        f"({len(chunks)} chunks, {len(pools)} shared pools, {len(written)} files total; "
+        f"{total_bytes / 1024:.1f} KB / {total_bytes / (1024 * 1024):.2f} MiB):"
     )
-    for p in written:
+    for p in manifests:
         with open(p, "r", encoding="utf-8") as f:
             d = json.load(f)
-        rel = os.path.relpath(p, _ROOT_DIR)
-        print(f"  - {rel}: {d['count']} puzzles ({os.path.getsize(p) / 1024:.1f} KB)")
+        pack_dir = os.path.dirname(p)
+        pack_bytes = sum(
+            os.path.getsize(os.path.join(pack_dir, fn))
+            for fn in os.listdir(pack_dir)
+            if fn.endswith(".json")
+        )
+        rel = os.path.relpath(pack_dir, _ROOT_DIR)
+        print(
+            f"  - {rel}/: {d['count']} puzzles, {len(d['chunks'])} chunks ({pack_bytes / 1024:.1f} KB)"
+        )
 
 
 if __name__ == "__main__":
