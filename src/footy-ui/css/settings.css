@@ -240,6 +240,31 @@
     border-color: var(--fa-partial-text);
 }
 
+:root[data-contrast="high"] .glass-card span[style*="rgb("],
+:root[data-contrast="high"] .glass-card h4[style*="rgb("] {
+    color: rgb(var(--fa-correct-rgb)) !important;
+}
+
+:root[data-contrast="high"] #btn-more {
+    border-color: rgb(var(--fa-positive-border-rgb));
+}
+
+:root[data-contrast="high"] #btn-less {
+    border-color: rgb(var(--fa-negative-border-rgb));
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--solved {
+    border-color: rgba(var(--fa-positive-border-rgb), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--revealed {
+    border-color: rgba(var(--fa-negative-border-rgb), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--missed {
+    border-color: rgba(var(--fa-error-rgb), 0.85);
+}
+
 /* ── Light Mode Tailwind Utility & Header Bridges ────────── */
 :root[data-theme="light"] header {
     background-color: rgba(255, 255, 255, 0.92) !important;
@@ -284,7 +309,7 @@
 }
 
 :root[data-theme="light"] .glass-card span[style*="rgb("] {
-    color: rgb(var(--fa-accent-rgb, 13, 122, 58)) !important;
+    color: rgb(var(--fa-correct-rgb, 13, 122, 58)) !important;
 }
 
 :root[data-theme="light"] .glass-card .material-symbols-outlined[style*="rgb("] {
@@ -304,6 +329,11 @@
 
 :root[data-theme="light"] .fa-modal-card.is-partial #modal-title {
     text-shadow: none;
+}
+
+:root[data-theme="light"] .htp-c-h .htp-l,
+:root[data-theme="light"] .htp-c-h .htp-m {
+    color: var(--fa-positive-text, #065f46);
 }
 
 :root[data-theme="light"] .bg-white\/5 {

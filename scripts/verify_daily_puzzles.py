@@ -93,7 +93,9 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -106,7 +108,9 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -1601,6 +1605,28 @@ class PuzzleVerifier:
                             name,
                         )
 
+            # Double-space name check
+            if isinstance(name, str) and re.search(r"\s{2,}", name):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): consecutive whitespace in Name {name!r}",
+                    "player",
+                    name,
+                )
+
+            # Raw compound Transfermarkt position string check
+            if isinstance(pos, str) and " - " in pos:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): raw compound Position string {pos!r}",
+                    "player",
+                    name,
+                )
+
             # Canonical player_id validation & duplicate check
             valid_id = is_numeric_entity_id(pid) or (
                 isinstance(pid, str)
@@ -1910,6 +1936,97 @@ class PuzzleVerifier:
                                         pname,
                                     )
 
+        # 1b-2. Check daily_destination_games.csv for raw compound " - " position strings
+        dest_csv_path = getattr(self, "_destination_csv_path", None)
+        if dest_csv_path is None and len(self.all_players) >= 1000:
+            dest_csv_path = os.path.join(PROJECT_ROOT, "daily_destination_games.csv")
+        if dest_csv_path and os.path.exists(dest_csv_path):
+            seen_dest_compound = set()
+            with open(dest_csv_path, "r", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    raw_dpos = str(r.get("position") or "").strip()
+                    if " - " in raw_dpos:
+                        dpid = str(r.get("player_id") or "").strip()
+                        dname = str(r.get("player_name") or "").strip()
+                        gday = int(r.get("game_day", 0) or 0)
+                        ckey = (dpid, raw_dpos)
+                        if ckey not in seen_dest_compound:
+                            seen_dest_compound.add(ckey)
+                            self.log_issue(
+                                "master_entities",
+                                gday,
+                                "ERROR",
+                                f"daily_destination_games.csv (day {gday}): player '{dname}' "
+                                f"(player_id={dpid}) has raw compound position string {raw_dpos!r}",
+                                "player",
+                                dname,
+                            )
+
+        # 1b-3. Check Position and Nationality parity between all_players.json and
+        # data/player_career_stats_summary.json strictly by numeric player_id
+        career_profiles = getattr(self, "_career_stats_profiles", None)
+        if career_profiles is None and len(self.all_players) >= 1000:
+            stats_summary_path = os.path.join(
+                PROJECT_ROOT, "data", "player_career_stats_summary.json"
+            )
+            if os.path.exists(stats_summary_path):
+                try:
+                    stats_payload = load_json_cached(stats_summary_path)
+                    if isinstance(stats_payload, dict):
+                        career_profiles = stats_payload.get("profiles") or {}
+                except Exception as exc:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"Failed to load data/player_career_stats_summary.json for metadata parity check: {exc}",
+                        "player",
+                        "player_career_stats_summary.json",
+                    )
+        if isinstance(career_profiles, dict) and career_profiles:
+            from scripts.enrich_player_market_values import to_macro_pos as _to_macro_pos
+
+            for p in self.all_players:
+                if not isinstance(p, dict):
+                    continue
+                pid = p.get("player_id")
+                if not is_numeric_entity_id(pid):
+                    continue
+                prof = career_profiles.get(str(pid))
+                if not isinstance(prof, dict):
+                    continue
+                pname = str(p.get("Name") or "").strip()
+                ap_nat = canonicalize_country(str(p.get("Nationality") or "").strip())
+                st_nat = canonicalize_country(str(prof.get("nationality") or "").strip())
+                if ap_nat and st_nat and ap_nat != st_nat:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{pname}', player_id={pid}): Nationality contradiction "
+                        f"'{ap_nat}' vs data/player_career_stats_summary.json '{st_nat}'",
+                        "player",
+                        pname,
+                    )
+                ap_pos = _to_macro_pos(str(p.get("Position") or "").strip())
+                st_pos = _to_macro_pos(str(prof.get("position") or "").strip())
+                if (
+                    ap_pos
+                    and ap_pos != "Player"
+                    and st_pos
+                    and st_pos != "Player"
+                    and ap_pos != st_pos
+                ):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{pname}', player_id={pid}): Position contradiction "
+                        f"'{ap_pos}' vs data/player_career_stats_summary.json '{st_pos}'",
+                        "player",
+                        pname,
+                    )
+
         # 1d. Tier-1 Legend crosswalk & senior club overlap audit
         hc_data = self._get_legend_crosswalk()
         if hc_data:
@@ -1925,7 +2042,17 @@ class PuzzleVerifier:
             for lname, linfo in hc_data.items():
                 l_norm = normalize_search_text(lname)
                 l_nat = canonicalize_country(str(linfo.get("nationality") or "")).lower()
-                l_pos = str(linfo.get("position") or "").strip().lower()
+                raw_lpos = str(linfo.get("position") or "").strip()
+                if " - " in raw_lpos:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"historical_careers.json ('{lname}'): raw compound position string {raw_lpos!r}",
+                        "player",
+                        lname,
+                    )
+                l_pos = raw_lpos.lower()
                 l_clubs = {
                     normalize_search_text(c)
                     for c in (linfo.get("clubs") or [])
@@ -2033,9 +2160,11 @@ class PuzzleVerifier:
 
         # 2. Audit all_clubs.json
         seen_club_ids = {}
+        seen_club_norms = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
         custom_clubs = []
+        unknown_club_id_re = re.compile(r"^custom:club:unknown(?:-\d+)?$")
 
         for idx, c in enumerate(self.all_clubs):
             if isinstance(c, str):
@@ -2114,8 +2243,52 @@ class PuzzleVerifier:
                 else:
                     seen_club_ids[cid_key] = idx
 
+            if isinstance(cid, str) and unknown_club_id_re.match(cid):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ('{cname}'): placeholder unknown club_id={cid!r}",
+                    "club",
+                    cname,
+                )
+
+            if is_placeholder_or_punctuation_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): punctuation-only or placeholder club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
+            if isinstance(cname, str) and has_mixed_cyrillic_latin(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): mixed Cyrillic/Latin homoglyph in club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            if norm_c:
+                if norm_c in seen_club_norms:
+                    first_idx, first_cid, first_name = seen_club_norms[norm_c]
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): duplicate normalized "
+                        f"club name '{norm_c}' (collides with [{first_idx}] '{first_name}', club_id={first_cid!r})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_norms[norm_c] = (idx, cid, cname)
             if is_numeric_entity_id(cid):
                 if norm_c:
                     numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
@@ -4092,6 +4265,17 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"{label}: negative peak_market_value={peak_mv}",
                                 )
+                            if "image_url" in prof:
+                                from more_or_less_generator import is_valid_portrait_url
+
+                                img_url = str(prof.get("image_url") or "").strip()
+                                if not is_valid_portrait_url(img_url):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({pname_raw}): missing, placeholder, or unverified portrait image_url={img_url!r}",
+                                    )
                             club_sec = prof.get("club")
                             if not isinstance(club_sec, dict):
                                 self.log_issue(
@@ -4613,6 +4797,7 @@ class PuzzleVerifier:
             STAT_META_BY_KEY,
             _normalize_name_key,
             generate_more_or_less_puzzle,
+            is_valid_portrait_url,
             load_eligible_profiles,
         )
 
@@ -4673,6 +4858,14 @@ class PuzzleVerifier:
                     puzzle_num,
                     "ERROR",
                     f"Node {idx} ({node_name}) has missing or invalid nationality {node_nat!r}",
+                )
+            node_img = str(node.get("image_url") or "").strip()
+            if not is_valid_portrait_url(node_img):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} ({node_name}, player_id={pid_key}) has missing, placeholder, or unverified portrait image_url={node_img!r}",
                 )
             if (
                 _normalize_name_key(node_name) in self._mol_homonym_names

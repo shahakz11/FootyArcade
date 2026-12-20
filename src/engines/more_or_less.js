@@ -83,7 +83,7 @@ FootyUI.bootGamePermalink(
         const alive = i < remaining;
         pip.setAttribute('data-alive', alive ? 'true' : 'false');
         pip.className = alive
-          ? 'inline-block w-2.5 h-2.5 rounded-full bg-rose-500 shadow-sm'
+          ? 'inline-block w-2.5 h-2.5 rounded-full bg-negative shadow-sm'
           : 'inline-block w-2.5 h-2.5 rounded-full bg-white/15';
         container.appendChild(pip);
       }
@@ -121,8 +121,9 @@ FootyUI.bootGamePermalink(
           roundResults = rec.rounds;
           currentRoundIdx = roundResults.length;
         }
-        if (typeof rec.livesLeft === 'number') {
-          livesCtrl.set(rec.livesLeft, { silent: true });
+        const restoredLives = rec.lives ?? rec.livesLeft;
+        if (typeof restoredLives === 'number') {
+          livesCtrl.set(restoredLives, { silent: true });
         }
       },
     });
@@ -293,7 +294,7 @@ FootyUI.bootGamePermalink(
         const res = roundResults[i];
         let cls = 'h-2 rounded-full transition-all ';
         if (res) {
-          cls += res.isCorrect ? 'bg-emerald-400' : 'bg-rose-500';
+          cls += res.isCorrect ? 'bg-positive-border' : 'bg-negative';
         } else if (i === currentRoundIdx && !gameOver) {
           cls += 'bg-accent animate-pulse';
         } else {
@@ -341,7 +342,7 @@ FootyUI.bootGamePermalink(
 
       const anchorCard = document.getElementById('anchor-card');
       const challengerCard = document.getElementById('challenger-card');
-      challengerCard.classList.remove('border-emerald-400', 'border-rose-500');
+      challengerCard.classList.remove('border-positive-border', 'border-negative');
       challengerCard.classList.add('border-accent/35');
 
       if (animateSlide && !prefersReducedMotion()) {
@@ -416,8 +417,8 @@ FootyUI.bootGamePermalink(
 
       if (isCorrect) {
         valEl.className =
-          'font-headline text-4xl sm:text-5xl text-emerald-400 tracking-wide tabular-nums';
-        challengerCard.classList.add('border-emerald-400');
+          'font-headline text-4xl sm:text-5xl text-positive-border tracking-wide tabular-nums';
+        challengerCard.classList.add('border-positive-border');
         const msg = tr(
           'mol_correct_toast',
           {
@@ -431,8 +432,8 @@ FootyUI.bootGamePermalink(
         if (typeof FootyUI.announce === 'function') FootyUI.announce(msg);
       } else {
         valEl.className =
-          'font-headline text-4xl sm:text-5xl text-rose-400 tracking-wide tabular-nums';
-        challengerCard.classList.add('border-rose-500');
+          'font-headline text-4xl sm:text-5xl text-negative-border tracking-wide tabular-nums';
+        challengerCard.classList.add('border-negative');
         livesCtrl.loseLife();
         const msg = tr(
           'mol_wrong_toast',
@@ -504,6 +505,7 @@ FootyUI.bootGamePermalink(
       const payload = {
         score,
         maxScore: totalRounds,
+        lives: livesLeft,
         livesLeft,
         won,
         isPartial,
@@ -512,6 +514,7 @@ FootyUI.bootGamePermalink(
       };
 
       storage.recordResult(puzzleNum, won, score, totalRounds, isBackInTime, outcome, {
+        lives: livesLeft,
         livesLeft,
         rounds: roundResults,
       });

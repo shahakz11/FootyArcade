@@ -14,8 +14,8 @@
     align-items: center;
     gap: 6px;
     padding: 4px 12px;
-    background: rgba(var(--fa-error-rgb), 0.1);
-    border: 1px solid rgba(var(--fa-error-rgb), 0.25);
+    background: rgba(var(--fa-error-rgb), 0.12);
+    border: 1px solid rgba(var(--fa-error-rgb), 0.35);
     color: var(--fa-error-hex);
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -33,9 +33,9 @@
     gap: 4px;
     padding: 2px 8px;
     border-radius: 9999px;
-    background: var(--fa-error-banner-bg);
-    border: 1px solid var(--fa-error-banner-border);
-    color: var(--fa-error-banner-text);
+    background: rgba(var(--fa-error-rgb), 0.18);
+    border: 1px solid rgba(var(--fa-error-rgb), 0.45);
+    color: var(--fa-error-text);
     font-family: var(--fa-font-display);
     font-size: 0.65rem;
     font-weight: 700;

@@ -6,8 +6,8 @@
     transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .glass-card:hover {
-    border-color: #39ff14;
-    box-shadow: 0 0 20px rgba(57, 255, 20, 0.18);
+    border-color: var(--fa-correct-hex, #39ff14);
+    box-shadow: 0 0 20px rgba(var(--fa-correct-rgb, 57, 255, 20), 0.18);
     transform: translateY(-4px);
 }
 
@@ -102,7 +102,7 @@
 .fa-filter-chip:focus-visible,
 .fa-filter-toggle:focus-visible,
 .fa-filter-reset-btn:focus-visible {
-    outline: 2px solid var(--fa-correct-hex);
+    outline: 2px solid rgb(var(--fa-accent-rgb));
     outline-offset: 2px;
 }
 .fa-lobby-empty {
@@ -141,7 +141,7 @@
 }
 .fa-filter-reset-btn:hover {
     background: var(--fa-correct-hex);
-    color: var(--fa-accent-btn-text);
+    color: var(--fa-cta-text);
 }
 
 /* ── Back-in-time pill links ──────────────────────────────── */
