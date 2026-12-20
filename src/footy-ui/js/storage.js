@@ -4,12 +4,20 @@ import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
+let storageScopeResolver = null;
+
+export function setStorageScopeResolver(fn) {
+  storageScopeResolver = typeof fn === 'function' ? fn : null;
+}
+
 /**
  * @param {string} gameId — e.g. "top_transfers"
  */
 export function FootyStorage(gameId) {
-  const KEY = `footy_v2_${gameId}`;
-  const INPROGRESS_KEY = `footy_v2_${gameId}_inprogress`;
+  const scopedGameId =
+    (typeof storageScopeResolver === 'function' && storageScopeResolver(gameId)) || gameId;
+  const KEY = `footy_v2_${scopedGameId}`;
+  const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
   let cachedMainRaw = undefined;
   let cachedMainData = null;
   let cachedInProgressRaw = undefined;
@@ -256,7 +264,7 @@ export function FootyStorage(gameId) {
   let lastArchiveWriteTs = 0;
 
   function getArchiveInProgressKey() {
-    return `footy_v2_${gameId}_inprogress_bit`;
+    return `footy_v2_${scopedGameId}_inprogress_bit`;
   }
 
   function loadArchiveInProgressMap() {
@@ -480,3 +488,5 @@ export function FootyStorage(gameId) {
   /** Get best streak */
   this.getBestStreak = () => load().bestStreak;
 }
+
+FootyStorage.setScopeResolver = setStorageScopeResolver;

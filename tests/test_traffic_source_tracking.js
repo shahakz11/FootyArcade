@@ -905,6 +905,7 @@ async function runShareAttributionTests() {
     'Source Locale',
     'Target Locale',
     'Challenge Result',
+    'League ID',
   ]);
 
   // Internal playmaker.best / www.playmaker.best referrers must return '' for URL Source
