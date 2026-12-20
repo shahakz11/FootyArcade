@@ -40,10 +40,15 @@ from scripts.name_normalization import strip_invisible_chars
 from scripts.nationality_utils import normalize_nationality
 
 
+def collapse_whitespace(text):
+    """Strips invisible Unicode chars and collapses consecutive whitespace to single spaces."""
+    return re.sub(r"\s+", " ", strip_invisible_chars(str(text or ""))).strip()
+
+
 def normalize_name(name):
     if not name:
         return ""
-    name = strip_invisible_chars(str(name))
+    name = collapse_whitespace(name)
     name = re.sub(r"\s*\(\d+\)$", "", name).strip()
     return normalize_search_text(name)
 
@@ -152,14 +157,8 @@ def resolve_role_bucket_pid(
         if unclaimed:
             return unclaimed[0]
 
-    if local_by_nn:
+    if local_by_nn and norm_nat:
         candidates = local_by_nn.get((norm, norm_nat)) or []
-        unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
-        if unclaimed:
-            return unclaimed[0]
-
-    if local_by_name:
-        candidates = local_by_name.get(norm) or []
         unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
         if unclaimed:
             return unclaimed[0]
@@ -192,10 +191,10 @@ KNOWN_PLAYER_ALIASES = {
 def _merge_alias_lists(existing, incoming, primary_name):
     out = []
     seen = set()
-    clean_primary = strip_invisible_chars(str(primary_name or ""))
+    clean_primary = collapse_whitespace(primary_name)
     for src in (existing or [], incoming or []):
         for a in src:
-            a_str = strip_invisible_chars(str(a or ""))
+            a_str = collapse_whitespace(a)
             if not a_str or a_str == clean_primary:
                 continue
             k = a_str.lower()
@@ -217,11 +216,11 @@ def _load_local_transfermarkt_player_ids(base_dir):
     """
     by_id = {}
 
-    def _upsert(pid, name, nat="", pos="", mv=0, alias=None):
+    def _upsert(pid, name, nat="", pos="", mv=0, alias=None, authoritative_meta=False):
         pid = normalize_entity_id(pid)
         if not is_numeric_entity_id(pid):
             return
-        name = strip_invisible_chars(str(name or ""))
+        name = collapse_whitespace(name)
         name = re.sub(r"\s*\(\d+\)$", "", name).strip()
         if not name:
             return
@@ -237,11 +236,14 @@ def _load_local_transfermarkt_player_ids(base_dir):
                 "Position": pos,
                 "MarketValue": mv,
                 "Aliases": [],
+                "authoritative_meta": bool(authoritative_meta),
             }
             if alias and alias != name:
                 rec["Aliases"].append(alias)
             by_id[pid] = rec
         else:
+            if authoritative_meta:
+                rec["authoritative_meta"] = True
             # Prefer more specific/longer full name (e.g., "Gabriel Magalhães" over "Gabriel")
             if len(name) > len(rec["Name"]) and normalize_name(rec["Name"]) in normalize_name(name):
                 rec["Aliases"] = _merge_alias_lists(rec["Aliases"], [rec["Name"]], name)
@@ -271,6 +273,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
                         prof.get("nationality", ""),
                         prof.get("position", ""),
                         prof.get("peak_market_value", 0),
+                        authoritative_meta=True,
                     )
         except Exception:
             pass
@@ -291,6 +294,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
                                     p.get("position", ""),
                                     p.get("market_value", 0),
                                     alias=p.get("autocomplete_name"),
+                                    authoritative_meta=True,
                                 )
         except Exception:
             pass
@@ -307,6 +311,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
                         row.get("country_of_citizenship", ""),
                         row.get("position", ""),
                         row.get("market_value_in_eur", 0),
+                        authoritative_meta=True,
                     )
         except Exception:
             pass
@@ -323,6 +328,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
                         row.get("mystery_nationality", ""),
                         row.get("mystery_position", ""),
                         row.get("mystery_peak_value", 0),
+                        authoritative_meta=True,
                     )
                     _upsert(
                         row.get("teammate_id"),
@@ -330,6 +336,7 @@ def _load_local_transfermarkt_player_ids(base_dir):
                         row.get("teammate_nationality", ""),
                         row.get("teammate_position", ""),
                         0,
+                        authoritative_meta=True,
                     )
         except Exception:
             pass
@@ -345,18 +352,16 @@ def _load_local_transfermarkt_player_ids(base_dir):
             pass
 
     # 6. .player_career_db.pkl (101,123 Transfermarkt player_id -> name mappings)
+    # Note: db[1] is keyed by display name only and mixes homonyms, so we never attach
+    # name-keyed nationality/position from db[1] onto numeric Transfermarkt IDs.
     pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
     if os.path.exists(pkl_path):
         try:
             with open(pkl_path, "rb") as f:
                 db = pickle.load(f)
             if isinstance(db, tuple) and len(db) >= 4 and isinstance(db[3], dict):
-                name_meta = db[1] if isinstance(db[1], dict) else {}
                 for pid, pname in db[3].items():
-                    meta = name_meta.get(pname) if isinstance(name_meta, dict) else None
-                    nat = meta.get("nationality", "") if isinstance(meta, dict) else ""
-                    pos = meta.get("position", "") if isinstance(meta, dict) else ""
-                    _upsert(pid, pname, nat, pos, 0)
+                    _upsert(pid, pname, "", "", 0, authoritative_meta=False)
         except Exception:
             pass
 
@@ -384,6 +389,31 @@ def _load_local_transfermarkt_player_ids(base_dir):
                         by_name_nat_pos[(n_nm, n_nat, n_pos)].append(pid)
 
     return by_id, by_name_nat_pos, by_name_nat, by_name
+
+
+def _load_wikidata_metadata_cache(base_dir):
+    """Loads cached CC0 Wikidata P2446 (Transfermarkt player_id) metadata keyed strictly by numeric ID."""
+    cache_path = os.path.join(base_dir, "data", "wikidata_player_metadata_cache.json")
+    out = {}
+    if not os.path.exists(cache_path):
+        return out
+    try:
+        with open(cache_path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if isinstance(raw, dict):
+            for pid_str, rec in raw.items():
+                pid = normalize_entity_id(pid_str)
+                if not is_numeric_entity_id(pid) or not isinstance(rec, dict):
+                    continue
+                nat = canonicalize_country(str(rec.get("Nationality") or "").strip())
+                pos = to_macro_pos(str(rec.get("Position") or "").strip())
+                out[pid] = {
+                    "Nationality": nat,
+                    "Position": pos if pos != "Player" else "",
+                }
+    except Exception:
+        pass
+    return out
 
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
@@ -973,6 +1003,7 @@ def main(argv=None):
     local_by_id, local_by_nnp, local_by_nn, local_by_name = _load_local_transfermarkt_player_ids(
         base_dir
     )
+    wikidata_meta_by_id = _load_wikidata_metadata_cache(base_dir)
     club_mv_by_norm, pkl_clubs_by_id = _load_club_prominence_and_pkl_clubs(base_dir)
     print(f"Loaded {len(local_by_id):,} authoritative local Transfermarkt player IDs.")
 
@@ -980,30 +1011,16 @@ def main(argv=None):
         if lrec["MarketValue"] > market_val_by_id.get(pid, 0):
             market_val_by_id[pid] = int(lrec["MarketValue"])
 
-    # Record non-blank nationalities from local datasets and existing_players for blank-nationality backfilling
-    for lrec in local_by_id.values():
-        if lrec["Name"] and lrec["Nationality"]:
-            _record_known_nat(lrec["Name"], lrec["Nationality"], lrec["Position"])
-    for p in existing_players:
-        raw_name = str(p.get("Name", "")).strip()
-        raw_nat = str(p.get("Nationality", "")).strip()
-        raw_pos = str(p.get("Position", "")).strip()
-        if raw_name and raw_nat:
-            _record_known_nat(raw_name, raw_nat, raw_pos)
-
-    def _resolve_blank_nationality(norm_name_val, norm_pos_val):
-        if norm_pos_val and norm_pos_val != "player":
-            pos_nats = nat_lookup_by_name_pos.get((norm_name_val, norm_pos_val), set())
-            if len(pos_nats) == 1:
-                return next(iter(pos_nats))
-        name_nats = nat_lookup_by_name.get(norm_name_val, set())
-        if len(name_nats) == 1:
-            return next(iter(name_nats))
-        if len(name_nats) > 1:
-            pos_nats = nat_lookup_by_name_pos.get((norm_name_val, norm_pos_val), set())
-            if pos_nats:
-                return sorted(pos_nats)[0]
-            return sorted(name_nats)[0]
+    def _resolve_blank_nationality(pid=None):
+        """Resolves blank nationality strictly by numeric player_id (no name-only homonym guessing)."""
+        if not is_numeric_entity_id(pid):
+            return ""
+        lrec = local_by_id.get(pid)
+        if lrec and lrec.get("authoritative_meta") and lrec.get("Nationality"):
+            return lrec["Nationality"]
+        wrec = wikidata_meta_by_id.get(pid)
+        if wrec and wrec.get("Nationality"):
+            return wrec["Nationality"]
         return ""
 
     # 4. Deduplicate strictly by player_id (never merging distinct numeric Transfermarkt homonyms)
@@ -1012,6 +1029,7 @@ def main(argv=None):
     role_to_pid = {}  # (norm_name, norm_nat, role_bucket) -> str(player_id)
     nn_to_pids = {}  # (norm_name, norm_nat) -> list[str(player_id)]
     claimed_local_ids = set()  # int player_ids already assigned to a player row
+    authoritative_meta_pids = set()  # str(player_id) seeded from authoritative per-ID sources
 
     def _upsert_player(
         pid,
@@ -1022,8 +1040,9 @@ def main(argv=None):
         aliases=None,
         incoming_is_numeric=None,
         authoritative_mv=False,
+        authoritative_meta=False,
     ):
-        name = strip_invisible_chars(str(name or ""))
+        name = collapse_whitespace(name)
         name = re.sub(r"\s*\(\d+\)$", "", name).strip()
         if not name:
             return
@@ -1047,7 +1066,7 @@ def main(argv=None):
             val_int = int(mv or 0)
 
         pid_key = str(pid)
-        extra_aliases = [strip_invisible_chars(str(a or "")) for a in (aliases or [])]
+        extra_aliases = [collapse_whitespace(a) for a in (aliases or [])]
         known_al = KNOWN_PLAYER_ALIASES.get((norm, norm_nat))
         if known_al:
             extra_aliases.extend(known_al)
@@ -1064,6 +1083,8 @@ def main(argv=None):
             if merged_al:
                 rec["Aliases"] = merged_al
             players_by_id[pid_key] = rec
+            if authoritative_meta:
+                authoritative_meta_pids.add(pid_key)
             if is_numeric_entity_id(pid):
                 claimed_local_ids.add(pid)
             tkey = (norm, norm_nat, norm_pos)
@@ -1084,6 +1105,9 @@ def main(argv=None):
         else:
             existing = players_by_id[pid_key]
             existing_is_num = is_numeric_entity_id(existing["player_id"])
+            existing_has_auth_meta = pid_key in authoritative_meta_pids
+            if authoritative_meta:
+                authoritative_meta_pids.add(pid_key)
             if authoritative_mv:
                 if val_int > existing["MarketValue"]:
                     existing["MarketValue"] = val_int
@@ -1091,9 +1115,10 @@ def main(argv=None):
                 existing["MarketValue"] = int(market_val_by_id[pid])
             elif val_int > existing["MarketValue"]:
                 existing["MarketValue"] = val_int
-                # Preserve numeric Transfermarkt positions when merging a custom duplicate with higher MarketValue
+                # Preserve authoritative per-ID positions when merging non-authoritative rows
                 if (
-                    (incoming_is_numeric or not existing_is_num)
+                    not existing_has_auth_meta
+                    and (incoming_is_numeric or not existing_is_num)
                     and macro_pos
                     and macro_pos != "Player"
                 ):
@@ -1119,7 +1144,7 @@ def main(argv=None):
             raw_name = str(row["name"]) if pd.notna(row["name"]) else ""
             if not raw_name or raw_name == "nan":
                 continue
-            raw_name = strip_invisible_chars(raw_name)
+            raw_name = collapse_whitespace(raw_name)
             raw_name = re.sub(r"\s*\(\d+\)$", "", raw_name).strip()
             if not raw_name:
                 continue
@@ -1143,24 +1168,41 @@ def main(argv=None):
             )
             val = int(max(val1, val2))
             if not nat:
-                nat = _resolve_blank_nationality(
-                    normalize_name(raw_name), normalize_name(display_pos)
-                )
+                nat = _resolve_blank_nationality(pid)
             if pid is None:
                 pid = make_custom_player_id(raw_name, nat, display_pos)
-            _upsert_player(pid, raw_name, nat, display_pos, val, authoritative_mv=True)
+            _upsert_player(
+                pid, raw_name, nat, display_pos, val, authoritative_mv=True, authoritative_meta=True
+            )
 
-    # 4b. Seed high-authority local Transfermarkt records (e.g., Lin'em Up starters like Gabriel Magalhães 435338)
+    # 4b. Seed ALL numeric IDs from authoritative local_by_id sources
+    # (data/player_career_stats_summary.json and daily CSVs) before ingesting all_players.json
+    # so Position and Nationality reconcile strictly by numeric player_id while preserving
+    # existing canonical display names (with consecutive whitespace collapsed).
+    existing_name_by_id = {}
+    for p in existing_players:
+        ep = normalize_entity_id(p.get("player_id"))
+        if is_numeric_entity_id(ep) and ep not in existing_name_by_id:
+            en = collapse_whitespace(p.get("Name", ""))
+            en = re.sub(r"\s*\(\d+\)$", "", en).strip()
+            if en:
+                existing_name_by_id[ep] = en
+
     for pid, lrec in local_by_id.items():
-        if lrec["MarketValue"] > 0 or pid == 435338:
+        if lrec.get("authoritative_meta") or lrec["MarketValue"] > 0 or pid == 435338:
+            seed_name = existing_name_by_id.get(pid) or lrec["Name"]
+            seed_aliases = list(lrec.get("Aliases") or [])
+            if lrec["Name"] and lrec["Name"] != seed_name:
+                seed_aliases.append(lrec["Name"])
             _upsert_player(
                 pid,
-                lrec["Name"],
+                seed_name,
                 lrec["Nationality"],
                 lrec["Position"],
                 lrec["MarketValue"],
-                lrec.get("Aliases"),
-                authoritative_mv=True,
+                seed_aliases,
+                authoritative_mv=bool(lrec["MarketValue"] > 0),
+                authoritative_meta=bool(lrec.get("authoritative_meta")),
             )
 
     # 4c. Ingest existing_players: process numeric Transfermarkt IDs first so they claim
@@ -1239,7 +1281,12 @@ def main(argv=None):
         norm = normalize_name(raw_name)
         norm_pos = normalize_name(macro_pos)
         if not nationality:
-            nationality = _resolve_blank_nationality(norm, norm_pos)
+            nationality = _resolve_blank_nationality(orig_pid)
+        if macro_pos == "Player" and is_numeric_entity_id(orig_pid):
+            w_pos = (wikidata_meta_by_id.get(orig_pid) or {}).get("Position")
+            if w_pos and w_pos != "Player":
+                macro_pos = w_pos
+                norm_pos = normalize_name(macro_pos)
         norm_nat = normalize_name(nationality)
         existing_aliases = list(p.get("Aliases") or p.get("aliases") or [])
 
@@ -1488,8 +1535,13 @@ def main(argv=None):
             authoritative_mv=True,
         )
         # Enforce verified crosswalk nationality & position on existing numeric records
-        # (e.g. Aílton 516 / Cris 3165 previously carrying another namesake's metadata).
-        if explicit_pid is not None and str(target_pid) in players_by_id:
+        # (e.g. Aílton 516 / Cris 3165 previously carrying another namesake's metadata),
+        # without contradicting authoritative per-ID metadata already seeded in step 4a/4b.
+        if (
+            explicit_pid is not None
+            and str(target_pid) in players_by_id
+            and str(target_pid) not in authoritative_meta_pids
+        ):
             if nat:
                 players_by_id[str(target_pid)]["Nationality"] = nat
             if pos and pos != "Player":
