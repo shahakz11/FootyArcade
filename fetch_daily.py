@@ -1895,17 +1895,20 @@ def load_schedule_ledger(ledger_path=LEDGER_FILE):
 
 
 _CACHED_PROCESSED_CLUBS = None
+_CACHED_PROCESSED_CLUBS_SIG = None
 _CACHED_PROCESSED_PLAYERS = None
 _CACHED_PROCESSED_PLAYERS_KEY = None
 
 
 def get_processed_all_clubs():
-    global _CACHED_PROCESSED_CLUBS
-    if _CACHED_PROCESSED_CLUBS is not None:
+    global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
+    file_sig = _get_file_signature("all_clubs.json")
+    if _CACHED_PROCESSED_CLUBS is not None and _CACHED_PROCESSED_CLUBS_SIG == file_sig:
         return _CACHED_PROCESSED_CLUBS
     if not os.path.exists("all_clubs.json"):
         print("  WARNING: all_clubs.json not found.")
         _CACHED_PROCESSED_CLUBS = "[]"
+        _CACHED_PROCESSED_CLUBS_SIG = file_sig
         return _CACHED_PROCESSED_CLUBS
     try:
         with open("all_clubs.json", "r", encoding="utf-8") as f:
@@ -1916,6 +1919,7 @@ def get_processed_all_clubs():
     except Exception as e:
         print(f"  WARNING: Error processing all_clubs.json: {e}")
         _CACHED_PROCESSED_CLUBS = "[]"
+    _CACHED_PROCESSED_CLUBS_SIG = file_sig
     return _CACHED_PROCESSED_CLUBS
 
 
@@ -2102,13 +2106,15 @@ def _club_to_tuple(c):
 
 
 _CACHED_CLUB_INDEX = None
+_CACHED_CLUB_INDEX_SIG = None
 _CACHED_PLAYER_INDEX = None
 
 
 def _get_club_catalog_index():
     """Returns lookup maps from normalized name / canonical club key -> processed club dict."""
-    global _CACHED_CLUB_INDEX
-    if _CACHED_CLUB_INDEX is not None:
+    global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
+    file_sig = _get_file_signature("all_clubs.json")
+    if _CACHED_CLUB_INDEX is not None and _CACHED_CLUB_INDEX_SIG == file_sig:
         return _CACHED_CLUB_INDEX
     clubs = json.loads(get_processed_all_clubs())
     by_norm = {}
@@ -2133,6 +2139,7 @@ def _get_club_catalog_index():
             if cka and cka not in by_canon:
                 by_canon[cka] = c
     _CACHED_CLUB_INDEX = (by_norm, by_canon)
+    _CACHED_CLUB_INDEX_SIG = file_sig
     return _CACHED_CLUB_INDEX
 
 
@@ -2632,8 +2639,14 @@ def _get_file_signature(path):
 
 def clear_csv_loader_cache():
     """Clears all cached daily CSV row indexes and derived loader caches."""
+    global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
+    global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
     _CSV_ROW_INDEX_CACHE.clear()
     _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
+    _CACHED_PROCESSED_CLUBS = None
+    _CACHED_PROCESSED_CLUBS_SIG = None
+    _CACHED_CLUB_INDEX = None
+    _CACHED_CLUB_INDEX_SIG = None
 
 
 def _get_csv_row_index(csv_path, default_day=1):
