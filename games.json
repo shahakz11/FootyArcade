@@ -1,6 +1,7 @@
 [
   {
     "id": "top_transfers",
+    "category": "transfers",
     "name": "Top Transfers",
     "description": "Guess the top 10 record football and soccer signings for a specific club or nationality before your lives run out.",
     "link": "games/top_transfers.html",
@@ -95,6 +96,7 @@
   },
   {
     "id": "transfer_destination",
+    "category": "transfers",
     "name": "Transfer Destination",
     "description": "Guess the football and soccer career path of a star player step-by-step in reverse chronological order.",
     "link": "games/transfer_destination.html",
@@ -189,6 +191,7 @@
   },
   {
     "id": "top_scorers",
+    "category": "records",
     "name": "Top Scorers",
     "description": "Guess the top 10 soccer scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
     "link": "games/top_scorers.html",
@@ -283,6 +286,7 @@
   },
   {
     "id": "club_connect",
+    "category": "transfers",
     "name": "Club Connect",
     "description": "5 players. 1 mystery soccer club signed them all. Guess the football club before all players are revealed.",
     "link": "games/club_connect.html",
@@ -377,6 +381,7 @@
   },
   {
     "id": "player_chain",
+    "category": "connections",
     "name": "Player Chain",
     "description": "Guess the Mystery Player of the Day by naming players who match an expanding chain of career clubs.",
     "link": "games/player_chain.html",
@@ -471,6 +476,7 @@
   },
   {
     "id": "played_with",
+    "category": "connections",
     "name": "Played With",
     "description": "5 teammates revealed by appearances together from least to most frequent. Guess the mystery player!",
     "link": "games/played_with.html",
@@ -565,6 +571,7 @@
   },
   {
     "id": "passport_fc",
+    "category": "logic",
     "name": "Passport FC",
     "description": "Complete today's club passport by unlocking 4 progressive nationality stamps — from massive pools to rare 1-player unicorns.",
     "link": "games/passport_fc.html",
@@ -659,6 +666,7 @@
   },
   {
     "id": "this_and_that",
+    "category": "logic",
     "name": "This & That",
     "description": "Name all players who match BOTH statements — e.g. played for Real Madrid & Bayern Munich, or won the Champions League & played for Chelsea.",
     "link": "games/this_and_that.html",
@@ -753,6 +761,7 @@
   },
   {
     "id": "anyone_but",
+    "category": "logic",
     "name": "Anyone But",
     "description": "Guess all players who fit 3 specific criteria EXCEPT for the key player. Solve 3 tables of criteria simultaneously.",
     "link": "games/anyone_but.html",
@@ -847,6 +856,7 @@
   },
   {
     "id": "linem_up",
+    "category": "records",
     "name": "Lin'em Up",
     "description": "Guess the 6 missing starters (3 per team) from iconic historic football matches.",
     "link": "games/linem_up.html",
@@ -941,6 +951,7 @@
   },
   {
     "id": "teammates",
+    "category": "connections",
     "name": "Teammates",
     "description": "Identify 10 teammates of today's star player from their photos and shared clubs — from easiest to hardest.",
     "link": "games/teammates.html",
@@ -1037,6 +1048,7 @@
   },
   {
     "id": "more_or_less",
+    "category": "records",
     "name": "More or Less",
     "description": "Play our daily football Higher or Lower stats quiz — compare verified career stats across a 10-round sliding chain and predict More or Less with 5 lives.",
     "link": "games/more_or_less.html",

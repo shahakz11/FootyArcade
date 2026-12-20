@@ -26,6 +26,7 @@ const FIREBASE_JSON = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'firebase.
 function makeEl(tag, id = '') {
   const classes = new Set();
   const attrs = {};
+  const listeners = {};
   const el = {
     tagName: tag.toUpperCase(),
     id,
@@ -36,6 +37,7 @@ function makeEl(tag, id = '') {
     style: { cssText: '', setProperty() {} },
     children: [],
     _appendCalls: 0,
+    _listeners: listeners,
     classList: {
       add: (...c) => c.forEach((x) => classes.add(x)),
       remove: (...c) => c.forEach((x) => classes.delete(x)),
@@ -45,9 +47,15 @@ function makeEl(tag, id = '') {
       attrs[k] = String(v);
     },
     getAttribute(k) {
-      return attrs[k] || null;
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
     },
-    addEventListener() {},
+    addEventListener(type, fn) {
+      if (!listeners[type]) listeners[type] = [];
+      listeners[type].push(fn);
+    },
+    dispatchClick(target) {
+      (listeners.click || []).forEach((fn) => fn({ target }));
+    },
     querySelector() {
       return null;
     },
@@ -68,6 +76,7 @@ function createLobbySandbox({
   lang = 'en',
   fetchImpl = null,
   withDocumentFragment = true,
+  withFilterBar = false,
   initialStore = {},
 } = {}) {
   const store = Object.assign({}, initialStore);
@@ -80,6 +89,7 @@ function createLobbySandbox({
 
   const grid = makeEl('div', 'games-grid');
   grid.innerHTML = '<div id="games-loading">Loading...</div>';
+  const filterBar = withFilterBar ? makeEl('div', 'fa-lobby-filters') : null;
   const strip = makeEl('section', 'fa-daily-progress-strip');
   const globalPlayed = makeEl('span', 'global-played');
   const globalWins = makeEl('span', 'global-wins');
@@ -92,6 +102,9 @@ function createLobbySandbox({
     'global-wins': globalWins,
     'global-streak': globalStreak,
   };
+  if (filterBar) {
+    els['fa-lobby-filters'] = filterBar;
+  }
 
   const doc = {
     readyState: 'loading',
@@ -189,6 +202,7 @@ function createLobbySandbox({
   return {
     sandbox,
     grid,
+    filterBar,
     globalPlayed,
     globalWins,
     globalStreak,
@@ -556,6 +570,289 @@ async function runTests() {
       `firebase.json /games.json Cache-Control must include max-age and stale-while-revalidate, got: ${cc && cc.value}`
     );
     console.log('✓ 9. firebase.json sets Cache-Control header for /games.json');
+  }
+
+  // 10. FALLBACK_GAMES parity with games.json (category, initialLives, livesLabel)
+  {
+    const env = createLobbySandbox({ lang: 'en' });
+    const fallbackById = new Map(env.sandbox.FootyLobby.FALLBACK_GAMES.map((g) => [g.id, g]));
+    const validCategories = new Set(['transfers', 'connections', 'records', 'logic']);
+
+    for (const g of GAMES_JSON.filter((item) => item.status !== 'coming_soon')) {
+      assert.ok(
+        validCategories.has(g.category),
+        `games.json entry ${g.id} must have a valid category, got: ${g.category}`
+      );
+      const fb = fallbackById.get(g.id);
+      assert.ok(fb, `FALLBACK_GAMES missing live game ${g.id}`);
+      assert.strictEqual(
+        fb.category,
+        g.category,
+        `FALLBACK_GAMES.${g.id}.category must match games.json`
+      );
+      assert.strictEqual(
+        fb.initialLives,
+        g.initialLives,
+        `FALLBACK_GAMES.${g.id}.initialLives must match games.json`
+      );
+      if (g.livesLabel) {
+        assert.strictEqual(
+          fb.livesLabel,
+          g.livesLabel,
+          `FALLBACK_GAMES.${g.id}.livesLabel must match games.json`
+        );
+      }
+      if (g.livesLabel_es) {
+        assert.strictEqual(
+          fb.livesLabel_es,
+          g.livesLabel_es,
+          `FALLBACK_GAMES.${g.id}.livesLabel_es must match games.json`
+        );
+      }
+    }
+    console.log(
+      '✓ 10. FALLBACK_GAMES mirrors category, initialLives, and livesLabel from games.json'
+    );
+  }
+
+  // 11. Category filtering & bilingual aria-pressed labels (EN & ES)
+  {
+    for (const lang of ['en', 'es']) {
+      const env = createLobbySandbox({ lang, withFilterBar: true });
+      const res = env.sandbox.FootyLobby.loadGames({
+        lang,
+        gamesJsonUrl: lang === 'es' ? '../games.json' : 'games.json',
+      });
+      await res.refreshPromise;
+
+      const expectedAll =
+        lang === 'es'
+          ? `Mostrando ${liveCount} de ${liveCount}`
+          : `Showing ${liveCount} of ${liveCount}`;
+      assert.ok(
+        env.filterBar.innerHTML.includes(expectedAll),
+        `[${lang}] Initial filter count must include "${expectedAll}"`
+      );
+      assert.ok(
+        env.filterBar.innerHTML.includes('data-category="all" aria-pressed="true"'),
+        `[${lang}] "All" chip must start with aria-pressed="true"`
+      );
+
+      // Click Connections chip
+      env.grid.children = [];
+      const connBtn = makeEl('button');
+      connBtn.setAttribute('data-category', 'connections');
+      env.filterBar.dispatchClick(connBtn);
+
+      const expectedConnIds = GAMES_JSON.filter((g) => g.category === 'connections').map(
+        (g) => g.id
+      );
+      const shownIds = env.grid.children.map((c) => c.getAttribute('data-game-id'));
+      assert.strictEqual(
+        shownIds.length,
+        expectedConnIds.length,
+        `[${lang}] Connections filter should show ${expectedConnIds.length} cards, got ${shownIds.length}`
+      );
+      assert.deepStrictEqual(
+        [...shownIds].sort(),
+        [...expectedConnIds].sort(),
+        `[${lang}] Connections filter must render exact connection games`
+      );
+      const expectedConnCount =
+        lang === 'es'
+          ? `Mostrando ${expectedConnIds.length} de ${liveCount}`
+          : `Showing ${expectedConnIds.length} of ${liveCount}`;
+      assert.ok(
+        env.filterBar.innerHTML.includes(expectedConnCount),
+        `[${lang}] Filtered count must include "${expectedConnCount}"`
+      );
+      assert.ok(
+        env.filterBar.innerHTML.includes('data-category="connections" aria-pressed="true"'),
+        `[${lang}] Active category chip must have aria-pressed="true"`
+      );
+      assert.ok(
+        env.filterBar.innerHTML.includes('data-category="all" aria-pressed="false"'),
+        `[${lang}] Inactive "All" chip must have aria-pressed="false"`
+      );
+    }
+    console.log(
+      '✓ 11. Category filtering updates visible cards, counts, and aria-pressed in EN & ES'
+    );
+  }
+
+  // 12. Unplayed-only toggle filters completed games while keeping unplayed & in_progress
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const initialStore = {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: { 10: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today } },
+      }),
+      footy_v2_club_connect_inprogress: JSON.stringify({
+        puzzleNum: 10,
+        date: today,
+        state: { lives: 2 },
+      }),
+    };
+    const env = createLobbySandbox({ lang: 'en', withFilterBar: true, initialStore });
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await res.refreshPromise;
+
+    env.grid.children = [];
+    const toggleBtn = makeEl('button');
+    toggleBtn.setAttribute('data-filter-unplayed', 'true');
+    env.filterBar.dispatchClick(toggleBtn);
+
+    const shownIds = env.grid.children.map((c) => c.getAttribute('data-game-id'));
+    assert.strictEqual(
+      shownIds.length,
+      liveCount - 1,
+      'Completed game must be hidden by Unplayed only'
+    );
+    assert.ok(!shownIds.includes('top_transfers'), 'Won game must be hidden');
+    assert.ok(shownIds.includes('club_connect'), 'In-progress game must remain visible');
+    assert.ok(
+      env.filterBar.innerHTML.includes('data-filter-unplayed="true" aria-pressed="true"'),
+      'Unplayed toggle must set aria-pressed="true"'
+    );
+    console.log(
+      '✓ 12. Unplayed-only toggle hides completed games and keeps unplayed/in-progress games'
+    );
+  }
+
+  // 13. Combined empty state & one-click reset button
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const connGames = GAMES_JSON.filter((g) => g.category === 'connections');
+    const initialStore = {};
+    for (const g of connGames) {
+      initialStore[`footy_v2_${g.id}`] = JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: { 10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today } },
+      });
+    }
+
+    const env = createLobbySandbox({ lang: 'es', withFilterBar: true, initialStore });
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'es', gamesJsonUrl: '../games.json' });
+    await res.refreshPromise;
+
+    // Filter to connections + unplayed only -> 0 matches
+    env.grid.children = [];
+    const connBtn = makeEl('button');
+    connBtn.setAttribute('data-category', 'connections');
+    env.filterBar.dispatchClick(connBtn);
+
+    env.grid.children = [];
+    const toggleBtn = makeEl('button');
+    toggleBtn.setAttribute('data-filter-unplayed', 'true');
+    env.filterBar.dispatchClick(toggleBtn);
+
+    assert.strictEqual(env.grid.children.length, 1, 'Empty state should render 1 empty-state card');
+    assert.ok(
+      env.grid.children[0].className.includes('fa-lobby-empty'),
+      'Empty state element must have fa-lobby-empty class'
+    );
+    assert.ok(
+      env.grid.children[0].innerHTML.includes('Restablecer filtros'),
+      'Spanish empty state must include localized reset button copy'
+    );
+    assert.ok(
+      env.filterBar.innerHTML.includes(`Mostrando 0 de ${liveCount}`),
+      'Empty state count must read Mostrando 0 de 12'
+    );
+
+    // Click reset button -> restores all cards
+    env.grid.children = [];
+    const resetBtn = makeEl('button');
+    resetBtn.setAttribute('data-filter-reset', 'true');
+    env.grid.dispatchClick(resetBtn);
+
+    assert.strictEqual(env.grid.children.length, liveCount, 'Reset must restore all live cards');
+    assert.strictEqual(res.filterState.category, 'all');
+    assert.strictEqual(res.filterState.unplayedOnly, false);
+    console.log('✓ 13. Combined empty state renders localized reset button and restores full grid');
+  }
+
+  // 14. Bilingual card format cues and unknown category fallback under All
+  {
+    const enEnv = createLobbySandbox({ lang: 'en', withFilterBar: true });
+    const enRes = enEnv.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await enRes.refreshPromise;
+
+    const teammatesCardEn = enEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'teammates'
+    );
+    const playedWithCardEn = enEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'played_with'
+    );
+    assert.ok(
+      teammatesCardEn.innerHTML.includes('Connections · 10 rounds'),
+      `EN teammates card must show "Connections · 10 rounds", got: ${teammatesCardEn.innerHTML}`
+    );
+    assert.ok(
+      playedWithCardEn.innerHTML.includes('Connections · 5 lives'),
+      `EN played_with card must show "Connections · 5 lives"`
+    );
+
+    const esEnv = createLobbySandbox({ lang: 'es', withFilterBar: true });
+    const esRes = esEnv.sandbox.FootyLobby.loadGames({
+      lang: 'es',
+      gamesJsonUrl: '../games.json',
+    });
+    await esRes.refreshPromise;
+
+    const teammatesCardEs = esEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'teammates'
+    );
+    const playedWithCardEs = esEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === 'played_with'
+    );
+    assert.ok(
+      teammatesCardEs.innerHTML.includes('Conexiones · 10 rondas'),
+      `ES teammates card must show "Conexiones · 10 rondas"`
+    );
+    assert.ok(
+      playedWithCardEs.innerHTML.includes('Conexiones · 5 vidas'),
+      `ES played_with card must show "Conexiones · 5 vidas"`
+    );
+
+    // Unknown category from games.json still appears under All
+    const withUnknown = GAMES_JSON.map((g, i) =>
+      i === 0 ? Object.assign({}, g, { category: 'mystery_bucket' }) : g
+    );
+    const unkEnv = createLobbySandbox({
+      lang: 'en',
+      withFilterBar: true,
+      fetchImpl: async () => ({ ok: true, json: async () => withUnknown }),
+    });
+    const unkRes = unkEnv.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    unkEnv.grid.children = [];
+    await unkRes.refreshPromise;
+    assert.strictEqual(
+      unkEnv.grid.children.length,
+      liveCount,
+      'Unknown category game must still appear under All'
+    );
+    const unkCard = unkEnv.grid.children.find(
+      (c) => c.getAttribute('data-game-id') === withUnknown[0].id
+    );
+    assert.ok(
+      unkCard &&
+        unkCard.innerHTML.includes('5 lives') &&
+        !unkCard.innerHTML.includes('mystery_bucket'),
+      'Unknown category must not leak raw key into card format cue'
+    );
+    console.log('✓ 14. Bilingual card format cues and unknown-category fallback verified');
   }
 
   console.log('\n✅ ALL LOBBY INLINE CATALOG, BACKGROUND REFRESH & CACHE TESTS PASSED!');
