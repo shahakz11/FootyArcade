@@ -355,7 +355,7 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
             if lowercase:
                 s = s.lower()
             if punctuation_mode == "search":
-                s = re.sub(r"[-._']", " ", s)
+                s = re.sub(r"[-._'/()’´]", " ", s)
             elif punctuation_mode == "non_word":
                 s = re.sub(r"[^\w\s]", " ", s)
             elif punctuation_mode == "non_alnum":

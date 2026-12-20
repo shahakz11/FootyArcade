@@ -18,6 +18,7 @@ try:
         canonicalize_club_key,
         filter_and_canonicalize_clubs,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
@@ -29,6 +30,7 @@ except ImportError:
         canonicalize_club_key,
         filter_and_canonicalize_clubs,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
@@ -371,12 +373,20 @@ def main():
 
     # Merge all club aliases & spelling variants into one canonical record per club_id
     enriched_clubs = filter_and_canonicalize_clubs(raw_with_ids, alias_cfg, as_objects=True)
+    # Drop punctuation-only names and unknown placeholders before assigning custom IDs
+    enriched_clubs = [
+        c for c in enriched_clubs if not is_placeholder_or_punctuation_club_name(c.get("name", ""))
+    ]
 
     # Guarantee every club has a unique non-null club_id
     used_ids = set()
     for c in enriched_clubs:
         cid = c.get("club_id")
-        if cid is None or str(cid) in used_ids:
+        if (
+            cid is None
+            or str(cid) in used_ids
+            or (isinstance(cid, str) and re.fullmatch(r"custom:club:unknown(?:-\d+)?", cid))
+        ):
             base_cid = make_custom_club_id(c["name"])
             cid = base_cid
             suffix = 2
