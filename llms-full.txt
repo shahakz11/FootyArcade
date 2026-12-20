@@ -6,12 +6,12 @@
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
 - **Sitemap:** https://playmaker.best/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)
-- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (`localStorage`).
+- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
 - **Data Freshness:** Unified across all 12 modes to June 2026 (junio de 2026).
 - **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.
 - **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.
-- **VAR Appeal & Issue Reporting:** Modes with `supportsVar: true` provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes provide an in-game Report Issue button and `/report-bug.html` (`/es/report-bug.html`).
+- **VAR Appeal & Issue Reporting:** VAR-enabled modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).
 
 ## Trust & Utility Pages (EN / ES)
 - **About & Methodology:** https://playmaker.best/about.html | https://playmaker.best/es/about.html
@@ -207,7 +207,7 @@
   3. **Complete All Three Tables:** Fill every slot across all three criteria tables and share your daily inverse trivia score.
 - **FAQs:**
   - **Q:** What is Anyone But? **A:** Anyone But is an inverse football trivia puzzle by Playmaker where you fill three criteria tables while avoiding one excluded superstar.
-  - **Q:** How many lives do I get in Anyone But? **A:** Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once.
+  - **Q:** How many lives do I get in Anyone But? **A:** Players receive 5 lives in Anyone But. Guessing an ineligible player deducts 1 life, while guessing the excluded star shows a reminder without costing a life, and combo guesses can unlock multiple tables at once.
   - **Q:** Where does Anyone But verify player eligibility? **A:** All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026.
 
 ### 10. Lin'em Up (`linem_up`)
@@ -429,7 +429,7 @@
   3. **Completa las tres tablas:** Llena todas las casillas de las tres categorías y comparte tu puntuación diaria de trivia inversa.
 - **Preguntas Frecuentes:**
   - **P:** ¿Qué es Cualquiera Menos? **R:** Cualquiera Menos es un puzzle de trivia inversa de Playmaker donde completas tres tablas de criterios evitando a una estrella excluida.
-  - **P:** ¿Cuántas vidas tengo en Cualquiera Menos? **R:** Dispones de 5 vidas en Cualquiera Menos. Un jugador no válido o la estrella excluida resta una vida, mientras los combos desbloquean varias tablas.
+  - **P:** ¿Cuántas vidas tengo en Cualquiera Menos? **R:** Dispones de 5 vidas en Cualquiera Menos. Un jugador no válido resta 1 vida, mientras que elegir a la estrella excluida muestra un aviso sin restar vidas y los combos desbloquean varias tablas a la vez.
   - **P:** ¿Qué fuente verifica las respuestas en Cualquiera Menos? **R:** Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026.
 
 ### 10. Once Inicial (`linem_up`)

@@ -4142,6 +4142,17 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"{label}: negative peak_market_value={peak_mv}",
                                 )
+                            if "image_url" in prof:
+                                from more_or_less_generator import is_valid_portrait_url
+
+                                img_url = str(prof.get("image_url") or "").strip()
+                                if not is_valid_portrait_url(img_url):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({pname_raw}): missing, placeholder, or unverified portrait image_url={img_url!r}",
+                                    )
                             club_sec = prof.get("club")
                             if not isinstance(club_sec, dict):
                                 self.log_issue(
@@ -4663,6 +4674,7 @@ class PuzzleVerifier:
             STAT_META_BY_KEY,
             _normalize_name_key,
             generate_more_or_less_puzzle,
+            is_valid_portrait_url,
             load_eligible_profiles,
         )
 
@@ -4723,6 +4735,14 @@ class PuzzleVerifier:
                     puzzle_num,
                     "ERROR",
                     f"Node {idx} ({node_name}) has missing or invalid nationality {node_nat!r}",
+                )
+            node_img = str(node.get("image_url") or "").strip()
+            if not is_valid_portrait_url(node_img):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} ({node_name}, player_id={pid_key}) has missing, placeholder, or unverified portrait image_url={node_img!r}",
                 )
             if (
                 _normalize_name_key(node_name) in self._mol_homonym_names
