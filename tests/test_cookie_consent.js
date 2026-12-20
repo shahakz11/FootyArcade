@@ -754,12 +754,30 @@ console.log(
     sharedSessionStorage = null,
     sharedLocalStorage = null,
     readyState = 'complete',
+    initialNowMs = null,
   }) {
     const parsedUrl = new URL(url);
     const lsStore = sharedLocalStorage || {};
     const ssStore = sharedSessionStorage || {};
     const localFetchCalls = [];
     const localGtagCalls = [];
+    const docListeners = {};
+    let currentNowMs = initialNowMs;
+
+    const RealDate = Date;
+    function MockDate(...args) {
+      if (!(this instanceof MockDate)) {
+        return new MockDate().toString();
+      }
+      if (args.length === 0 && typeof currentNowMs === 'number') {
+        return new RealDate(currentNowMs);
+      }
+      return new RealDate(...args);
+    }
+    MockDate.now = () => (typeof currentNowMs === 'number' ? currentNowMs : RealDate.now());
+    MockDate.parse = RealDate.parse;
+    MockDate.UTC = RealDate.UTC;
+    MockDate.prototype = RealDate.prototype;
 
     const mockDoc = {
       readyState,
@@ -778,8 +796,18 @@ console.log(
       getElementById: () => null,
       querySelector: () => null,
       querySelectorAll: () => [],
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      addEventListener: (ev, fn) => {
+        if (!docListeners[ev]) docListeners[ev] = [];
+        docListeners[ev].push(fn);
+      },
+      removeEventListener: (ev, fn) => {
+        if (!docListeners[ev]) return;
+        docListeners[ev] = docListeners[ev].filter((h) => h !== fn);
+      },
+      dispatchDocumentEvent: (ev, eventObj) => {
+        const list = (docListeners[ev] || []).slice();
+        for (const fn of list) fn(eventObj);
+      },
     };
     const mockFetch = (u, opts) => {
       localFetchCalls.push({
@@ -841,7 +869,7 @@ console.log(
       URL,
       URLSearchParams,
       console,
-      Date,
+      Date: typeof initialNowMs === 'number' ? MockDate : Date,
       Math,
       JSON,
       setTimeout: () => 0,
@@ -853,10 +881,15 @@ console.log(
     vm.runInNewContext(footyUiCode, sandbox);
     return {
       FootyUI: mockWin.FootyUI,
+      doc: mockDoc,
+      docListeners,
       lsStore,
       ssStore,
       fetchCalls: localFetchCalls,
       gtagCalls: localGtagCalls,
+      setNowMs: (ms) => {
+        currentNowMs = ms;
+      },
     };
   }
 
@@ -1006,16 +1039,16 @@ console.log(
     const eventNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
     assert.deepStrictEqual(
       eventNames,
-      ['page_view', 'cookie_consent_decision', 'how_to_play_auto_open', 'how_to_play_close'],
-      'setConsent("granted") must flush pre-consent events right after page_view and cookie_consent_decision'
+      ['page_view', 'how_to_play_auto_open', 'how_to_play_close', 'cookie_consent_decision'],
+      'setConsent("granted") must flush pre-consent events after page_view and before cookie_consent_decision'
     );
     assert.strictEqual(
-      env.fetchCalls[3].body.method,
+      env.fetchCalls[2].body.method,
       'cta_button',
       'Queued params must be shallow-copied so caller mutation does not corrupt flushed payload'
     );
-    assert.strictEqual(env.fetchCalls[3].body.is_auto_open, true);
-    assert.strictEqual(env.fetchCalls[3].body.duration_ms, 420);
+    assert.strictEqual(env.fetchCalls[2].body.is_auto_open, true);
+    assert.strictEqual(env.fetchCalls[2].body.duration_ms, 420);
 
     const gtagClose = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'how_to_play_close');
     assert.ok(gtagClose, 'Flushed how_to_play_close must also forward to GA4 gtag');
@@ -1072,8 +1105,213 @@ console.log(
       'Events queued before denial or emitted while denied must never replay on later grant'
     );
 
+    // 14d: Full pre-consent gameplay funnel buffers game_start (deduplicated) + all core gameplay events + game_end with original timestamps
+    const baseMs = Date.parse('2026-04-15T10:00:00.000Z');
+    const playEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/anyone_but.html',
+      initialNowMs: baseMs,
+    });
+    const makeGuessKeydown = () => ({
+      type: 'keydown',
+      key: 'a',
+      target: {
+        closest: (sel) => (sel === '#guess-input' ? { id: 'guess-input', disabled: false } : null),
+      },
+    });
+    const makeRevealClick = () => ({
+      type: 'click',
+      target: {
+        closest: (sel) =>
+          sel === 'button[onclick*="reveal"]'
+            ? {
+                tagName: 'BUTTON',
+                disabled: false,
+                hasAttribute: () => false,
+                getAttribute: () => null,
+              }
+            : null,
+      },
+    });
+
+    // Repeated keydowns and reveal clicks before consent must queue game_start only once with first timestamp
+    playEnv.setNowMs(baseMs + 1000);
+    playEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    playEnv.setNowMs(baseMs + 2000);
+    playEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    playEnv.doc.dispatchDocumentEvent('click', makeRevealClick());
+
+    playEnv.setNowMs(baseMs + 5000);
+    playEnv.FootyUI.trackGuess({ guess: 'Pedri', isCorrect: true });
+    playEnv.setNowMs(baseMs + 8000);
+    playEnv.FootyUI.trackHint({ step: 1 });
+    playEnv.setNowMs(baseMs + 11000);
+    playEnv.FootyUI.trackSkip({ step: 2 });
+    playEnv.setNowMs(baseMs + 14000);
+    playEnv.FootyUI.trackExtraLife({ lives: 4 });
+    playEnv.setNowMs(baseMs + 17000);
+    playEnv.FootyUI.trackGiveUp({ score: 2, maxScore: 5 });
+    playEnv.setNowMs(baseMs + 20000);
+    const playModal = new playEnv.FootyUI.FootyModal('end-game-modal');
+    playModal.show({ won: false, outcome: 'loss', score: 2, maxScore: 5 });
+
+    // Strictly zero network/gtag/storage writes before consent
+    assert.strictEqual(
+      playEnv.fetchCalls.length,
+      0,
+      'Pre-consent gameplay must trigger 0 fetch calls'
+    );
+    assert.strictEqual(
+      playEnv.gtagCalls.filter((c) => c[0] === 'event').length,
+      0,
+      'Pre-consent gameplay must trigger 0 gtag events'
+    );
+    assert.deepStrictEqual(
+      Object.keys(playEnv.lsStore),
+      [],
+      'Pre-consent gameplay must not write to localStorage'
+    );
+    assert.deepStrictEqual(
+      Object.keys(playEnv.ssStore),
+      [],
+      'Pre-consent gameplay must not write to sessionStorage'
+    );
+
+    // Grant consent 60s later -> flush in capture order with original timestamps, then cookie_consent_decision
+    playEnv.setNowMs(baseMs + 60000);
+    playEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.deepStrictEqual(
+      playEnv.fetchCalls.map((c) => c.body.eventName),
+      [
+        'page_view',
+        'game_start',
+        'guess',
+        'hint',
+        'skip',
+        'extra_life',
+        'give_up',
+        'game_end',
+        'cookie_consent_decision',
+      ],
+      'Grant must emit page_view, flushed gameplay funnel in capture order, then cookie_consent_decision'
+    );
+    assert.strictEqual(playEnv.fetchCalls[1].body.timestamp, new Date(baseMs + 1000).toISOString());
+    assert.strictEqual(playEnv.fetchCalls[2].body.timestamp, new Date(baseMs + 5000).toISOString());
+    assert.strictEqual(playEnv.fetchCalls[3].body.timestamp, new Date(baseMs + 8000).toISOString());
+    assert.strictEqual(
+      playEnv.fetchCalls[4].body.timestamp,
+      new Date(baseMs + 11000).toISOString()
+    );
+    assert.strictEqual(
+      playEnv.fetchCalls[5].body.timestamp,
+      new Date(baseMs + 14000).toISOString()
+    );
+    assert.strictEqual(
+      playEnv.fetchCalls[6].body.timestamp,
+      new Date(baseMs + 17000).toISOString()
+    );
+    assert.strictEqual(
+      playEnv.fetchCalls[7].body.timestamp,
+      new Date(baseMs + 20000).toISOString()
+    );
+    assert.strictEqual(
+      playEnv.fetchCalls[8].body.timestamp,
+      new Date(baseMs + 60000).toISOString()
+    );
+
+    // 14e: Synthesized game_start forwards queuedTimestamp of triggering gameplay event
+    const synthEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/passport_fc.html',
+      initialNowMs: baseMs,
+    });
+    synthEnv.setNowMs(baseMs + 7500);
+    synthEnv.FootyUI.trackGuess({ guess: 'Rodri', isCorrect: true });
+    synthEnv.setNowMs(baseMs + 45000);
+    synthEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.deepStrictEqual(
+      synthEnv.fetchCalls.map((c) => c.body.eventName),
+      ['page_view', 'game_start', 'guess', 'cookie_consent_decision']
+    );
+    assert.strictEqual(
+      synthEnv.fetchCalls[1].body.timestamp,
+      new Date(baseMs + 7500).toISOString(),
+      'Synthesized game_start must inherit triggering gameplay event queuedTimestamp'
+    );
+    assert.strictEqual(
+      synthEnv.fetchCalls[2].body.timestamp,
+      new Date(baseMs + 7500).toISOString()
+    );
+    assert.strictEqual(
+      synthEnv.fetchCalls[3].body.timestamp,
+      new Date(baseMs + 45000).toISOString()
+    );
+
+    // 14f: Queue overflow (>20 pre-consent events) keeps length at 20 and preserves both game_start and game_end
+    const overflowEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      initialNowMs: baseMs,
+    });
+    overflowEnv.setNowMs(baseMs + 1000);
+    overflowEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    for (let i = 1; i <= 25; i += 1) {
+      overflowEnv.setNowMs(baseMs + 1000 + i * 1000);
+      overflowEnv.FootyUI.trackGuess({ guess: `Player ${i}`, isCorrect: false });
+    }
+    overflowEnv.setNowMs(baseMs + 30000);
+    overflowEnv.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 10, maxScore: 10 });
+    assert.strictEqual(overflowEnv.fetchCalls.length, 0);
+
+    overflowEnv.setNowMs(baseMs + 40000);
+    overflowEnv.FootyUI.FootyConsent.setConsent('granted');
+    const flushedEvents = overflowEnv.fetchCalls.slice(1, -1); // exclude page_view and cookie_consent_decision
+    assert.strictEqual(
+      flushedEvents.length,
+      20,
+      'Pre-consent queue must stay capped at 20 entries when game_end arrives at capacity'
+    );
+    assert.strictEqual(
+      flushedEvents[0].body.eventName,
+      'game_start',
+      'game_start must be protected from overflow eviction'
+    );
+    assert.strictEqual(
+      flushedEvents[19].body.eventName,
+      'game_end',
+      'game_end must be preserved by evicting oldest non-lifecycle entry'
+    );
+    assert.strictEqual(
+      flushedEvents[19].body.timestamp,
+      new Date(baseMs + 30000).toISOString(),
+      'Preserved game_end must keep its original capture timestamp'
+    );
+
+    // 14g: setConsent('denied') clears queued gameplay events and resets RAM game_start guard
+    const denyGameplayEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/anyone_but.html',
+      initialNowMs: baseMs,
+    });
+    denyGameplayEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    denyGameplayEnv.FootyUI.trackGuess({ guess: 'Modric', isCorrect: true });
+    denyGameplayEnv.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 5, maxScore: 5 });
+    denyGameplayEnv.FootyUI.FootyConsent.setConsent('denied');
+    assert.strictEqual(denyGameplayEnv.fetchCalls.length, 0);
+    assert.strictEqual(denyGameplayEnv.gtagCalls.filter((c) => c[0] === 'event').length, 0);
+
+    denyGameplayEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.deepStrictEqual(
+      denyGameplayEnv.fetchCalls.map((c) => c.body.eventName),
+      ['page_view', 'cookie_consent_decision'],
+      'Pre-denial gameplay events must never replay on later grant'
+    );
+    // Because clearPreConsentEvents reset hasQueuedGameStart and listeners stayed attached, new interaction fires game_start
+    denyGameplayEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    assert.strictEqual(
+      denyGameplayEnv.fetchCalls.filter((c) => c.body.eventName === 'game_start').length,
+      1,
+      'After denial cleared RAM guard and consent was later granted, new interaction must fire game_start'
+    );
+
     console.log(
-      '✓ Test 14 Passed: RAM-only pre-consent queue enforces 20-entry cap, flushes on grant, and clears on deny'
+      '✓ Test 14 Passed: RAM-only pre-consent queue buffers gameplay funnel with timestamps, enforces 20-entry cap while preserving game_start/game_end, flushes before consent decision, and clears on deny'
     );
   }
 

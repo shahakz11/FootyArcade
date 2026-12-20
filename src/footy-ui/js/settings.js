@@ -1,6 +1,14 @@
 // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
 // and persisted Light Mode / High Contrast Mode preferences.
-import { $id, $el, isSpanishLocale, _tKey, escapeStatsHtml } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  _tKey,
+  escapeStatsHtml,
+  faIconSvg,
+  ICON_CLOSE,
+} from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { trackEvent } from './analytics.js';
 
@@ -16,14 +24,6 @@ function _normalizePrefs(raw) {
   const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
   const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
   return { theme, contrast };
-}
-
-function _settingsSvg(size, strokeWidth, innerPaths) {
-  return (
-    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
-    `stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" ` +
-    `stroke-linejoin="round" aria-hidden="true" focusable="false">${innerPaths}</svg>`
-  );
 }
 
 export function getDisplayPrefs() {
@@ -146,7 +146,7 @@ export function openSettingsModal(triggerEl) {
     `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
     `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
     `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
-    _settingsSvg(20, 2.25, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') +
+    faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
     `</button></div><div class="fa-settings-list">` +
     renderRow(
       'dark',
@@ -228,11 +228,9 @@ function _createSettingsButton() {
     _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
   );
   btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
-  btn.innerHTML = _settingsSvg(
-    20,
-    2,
-    '<circle cx="12" cy="12" r="3"/>' +
-      '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+  btn.innerHTML = faIconSvg(
+    'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+    20
   );
 
   btn.addEventListener('click', () => {
@@ -265,5 +263,26 @@ export function initDisplaySettings() {
   if (langSwitcher && langSwitcher.parentNode) {
     const btn = _createSettingsButton();
     langSwitcher.parentNode.insertBefore(btn, langSwitcher.nextSibling || null);
+    return;
+  }
+
+  const backLobbyLink = $id('nav-back-lobby');
+  if (backLobbyLink && backLobbyLink.parentNode) {
+    const btn = _createSettingsButton();
+    backLobbyLink.parentNode.insertBefore(btn, backLobbyLink);
+    return;
+  }
+
+  const lastContainer =
+    typeof header.querySelector === 'function'
+      ? header.querySelector(':scope > div:last-child, :scope > nav:last-child')
+      : null;
+  if (lastContainer && typeof lastContainer.appendChild === 'function') {
+    lastContainer.appendChild(_createSettingsButton());
+    return;
+  }
+
+  if (typeof header.appendChild === 'function') {
+    header.appendChild(_createSettingsButton());
   }
 }

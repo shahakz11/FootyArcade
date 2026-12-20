@@ -1,5 +1,14 @@
 // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
-import { $id, $el, isSpanishLocale, _tKey, escapeStatsHtml } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  _tKey,
+  escapeStatsHtml,
+  faIconSvg,
+  ICON_EMOJI_EVENTS,
+  ICON_CLOSE,
+} from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
@@ -338,8 +347,13 @@ export function renderChallengeBanner(challenge) {
   banner.classList?.remove('hidden');
   banner.setAttribute?.('aria-label', bannerLabel);
   banner.innerHTML =
-    `<div class="fa-challenge-banner-body"><span class="material-symbols-outlined fa-challenge-banner-icon" aria-hidden="true">emoji_events</span><span class="fa-challenge-banner-text">${msgText}</span></div>` +
-    `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>`;
+    `<div class="fa-challenge-banner-body">` +
+    `${faIconSvg(ICON_EMOJI_EVENTS, 18, 'fa-challenge-banner-icon shrink-0')}` +
+    `<span class="fa-challenge-banner-text">${msgText}</span>` +
+    `</div>` +
+    `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">` +
+    `${faIconSvg(ICON_CLOSE, 18)}` +
+    `</button>`;
 
   const dismissBtn =
     $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');

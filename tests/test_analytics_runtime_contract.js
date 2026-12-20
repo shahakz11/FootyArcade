@@ -567,16 +567,18 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     },
   });
 
-  // 3a. Clicking empty space in #fa-guess-panel or disabled reveal button never emits game_start;
-  //     typing in #guess-input before consent does not detach listeners, and after consent emits exactly 1 game_start.
+  // 3a. Clicking empty space in #fa-guess-panel or disabled controls never queues/emits game_start;
+  //     typing in #guess-input before consent queues 1 game_start in RAM without sending or detaching listeners,
+  //     and granting consent flushes that game_start once and detaches listeners.
   {
     const env = createRuntimeEnv({
       url: 'https://playmaker.best/games/anyone_but.html',
       consent: null,
     });
 
-    // Empty panel click and keydown before consent -> 0 game_start, listeners remain attached
+    // Empty panel click and keydown before consent -> 0 network/gtag calls, listeners remain attached
     env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
+    env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
     env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
@@ -593,48 +595,27 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       'detectGameStart listeners must remain attached while consent is unset'
     );
 
-    // Grant consent
+    // Grant consent -> flushes queued game_start once and detaches listeners
     env.FootyUI.FootyConsent.setConsent('granted');
-    env.fetchCalls.length = 0;
-    env.gtagCalls.length = 0;
-
-    // Empty space inside #fa-guess-panel must emit 0 game_start even after consent
-    env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
-    // Disabled reveal button must emit 0 game_start even after consent
-    env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(true));
-    // Disabled #guess-input keydown must emit 0 game_start even after consent
-    env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(true));
-    assert.strictEqual(
-      env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
-      0,
-      'Empty panel clicks and disabled controls must emit 0 game_start events'
-    );
-    assert.ok(
-      (env.docListeners.keydown || []).length > 0,
-      'Listeners must remain attached after non-qualifying interactions'
-    );
-
-    // Real interactive keydown on enabled #guess-input -> emits 1 game_start and detaches listeners
-    env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       1,
-      'game_start must fire once on #guess-input keydown after consent is granted'
+      'game_start queued before consent must flush once when consent is granted'
     );
     assert.strictEqual(
       env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
       1,
-      'gtag game_start must fire once after consent is granted'
+      'gtag game_start must fire once when queued game_start flushes on grant'
     );
     assert.strictEqual(
       (env.docListeners.click || []).length,
       0,
-      'click listener must detach after game_start'
+      'click listener must detach after game_start flushes'
     );
     assert.strictEqual(
       (env.docListeners.keydown || []).length,
       0,
-      'keydown listener must detach after game_start'
+      'keydown listener must detach after game_start flushes'
     );
 
     // Subsequent interactions and explicit trackEvent('game_start') must NOT emit a second game_start
@@ -647,9 +628,46 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       1,
       'Must never emit more than 1 game_start per page load'
     );
+
+    // Fresh granted session: non-qualifying clicks/disabled controls emit 0 game_start and keep listeners attached
+    const grantedEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/anyone_but.html',
+      consent: 'granted',
+    });
+    grantedEnv.fetchCalls.length = 0;
+    grantedEnv.gtagCalls.length = 0;
+    grantedEnv.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
+    grantedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(true));
+    grantedEnv.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(true));
+    assert.strictEqual(
+      grantedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+      0,
+      'Empty panel clicks and disabled controls must emit 0 game_start events'
+    );
+    assert.ok(
+      (grantedEnv.docListeners.keydown || []).length > 0,
+      'Listeners must remain attached after non-qualifying interactions'
+    );
+    grantedEnv.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
+    assert.strictEqual(
+      grantedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+      1,
+      'game_start must fire once on #guess-input keydown after consent is granted'
+    );
+    assert.strictEqual(
+      (grantedEnv.docListeners.click || []).length,
+      0,
+      'click listener must detach after game_start'
+    );
+    assert.strictEqual(
+      (grantedEnv.docListeners.keydown || []).length,
+      0,
+      'keydown listener must detach after game_start'
+    );
   }
 
-  // 3b. Enabled button[onclick*="reveal"] click before consent -> kept attached; after consent -> fires 1 game_start
+  // 3b. Enabled button[onclick*="reveal"] click before consent queues 1 game_start and flushes on grant;
+  //     when consent is denied, reveal click does not queue anything.
   {
     const env = createRuntimeEnv({
       url: 'https://playmaker.best/games/club_connect.html',
@@ -660,7 +678,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       0,
-      'Enabled reveal click before consent must not emit game_start'
+      'Enabled reveal click before consent must not emit game_start immediately'
     );
     assert.ok(
       (env.docListeners.click || []).length > 0,
@@ -668,19 +686,39 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
 
     env.FootyUI.FootyConsent.setConsent('granted');
-    env.fetchCalls.length = 0;
-    env.gtagCalls.length = 0;
-
-    env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       1,
-      'Enabled reveal click after consent must emit 1 game_start'
+      'Queued reveal click game_start must flush once on grant'
     );
     assert.strictEqual(
       (env.docListeners.click || []).length,
       0,
-      'click listener must detach after reveal game_start'
+      'click listener must detach after reveal game_start flushes'
+    );
+
+    // Denied consent must not queue game_start, keeping listeners attached for later grant
+    const deniedEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/club_connect.html',
+      consent: 'denied',
+    });
+    deniedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    deniedEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.strictEqual(
+      deniedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+      0,
+      'Reveal click while consent is denied must not queue game_start'
+    );
+    deniedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    assert.strictEqual(
+      deniedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+      1,
+      'Enabled reveal click after consent is granted must emit 1 game_start'
+    );
+    assert.strictEqual(
+      (deniedEnv.docListeners.click || []).length,
+      0,
+      'click listener must detach after post-grant reveal game_start'
     );
   }
 
@@ -758,28 +796,28 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       consent: null,
     });
 
-    // Before consent: nothing emitted, flag not latched
+    // Before consent: nothing sent over network, event queued in RAM, listeners stay attached
     triggerFn(env.FootyUI);
     assert.strictEqual(env.fetchCalls.length, 0, `${eventName} before consent must emit 0 events`);
+    assert.ok(
+      (env.docListeners.click || []).length > 0 && (env.docListeners.keydown || []).length > 0,
+      'Listeners must remain attached before consent'
+    );
 
-    // Grant consent mid-page, then trigger gameplay event
+    // Grant consent -> flushes queued gameplay event with synthesized game_start before cookie_consent_decision
     env.FootyUI.FootyConsent.setConsent('granted');
-    env.fetchCalls.length = 0;
-    env.gtagCalls.length = 0;
-
-    triggerFn(env.FootyUI);
     const webhookNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
     const gtagNames = env.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
 
     assert.deepStrictEqual(
       webhookNames,
-      ['game_start', eventName],
-      `Webhook must emit ['game_start', '${eventName}'] in order`
+      ['page_view', 'game_start', eventName, 'cookie_consent_decision'],
+      `Webhook must emit ['page_view', 'game_start', '${eventName}', 'cookie_consent_decision'] in order`
     );
     assert.deepStrictEqual(
       gtagNames,
-      ['game_start', eventName],
-      `GA4 gtag must emit ['game_start', '${eventName}'] in order`
+      ['game_start', eventName, 'cookie_consent_decision'],
+      `GA4 gtag must emit ['game_start', '${eventName}', 'cookie_consent_decision'] in order`
     );
     assert.strictEqual(
       (env.docListeners.click || []).length,
@@ -893,7 +931,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   const gasContext = vm.createContext({ console, Date, CacheService: mockCacheService });
   vm.runInContext(
     GAS_CODE +
-      '\nthis.buildEventsRow = buildEventsRow;\nthis.ensureEventsHeaders = ensureEventsHeaders;\nthis.sanitizeRow = sanitizeRow;\nthis.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
+      '\nthis.buildEventsRow = buildEventsRow;\nthis.resolveEventTimestamp = resolveEventTimestamp;\nthis.doPost = doPost;\nthis.ensureEventsHeaders = ensureEventsHeaders;\nthis.sanitizeRow = sanitizeRow;\nthis.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
     gasContext
   );
 
@@ -1599,8 +1637,183 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
+  // 4g. resolveEventTimestamp & doPost validate payload.timestamp (+/- 24h ISO-8601 UTC window)
+  {
+    const fixedNow = new Date('2026-04-15T12:00:00.000Z');
+    const serverIso = fixedNow.toISOString();
+
+    // Valid timestamps within +/- 24 hours are accepted
+    assert.strictEqual(
+      gasContext.resolveEventTimestamp('2026-04-15T11:55:00.123Z', fixedNow),
+      '2026-04-15T11:55:00.123Z',
+      'Valid ISO-8601 UTC timestamp 5 minutes ago must be preserved'
+    );
+    assert.strictEqual(
+      gasContext.resolveEventTimestamp('2026-04-15T11:55:00Z', fixedNow),
+      '2026-04-15T11:55:00.000Z',
+      'Valid ISO-8601 UTC timestamp without fractional seconds must be normalized and preserved'
+    );
+    assert.strictEqual(
+      gasContext.resolveEventTimestamp('2026-04-14T12:00:00.000Z', fixedNow),
+      '2026-04-14T12:00:00.000Z',
+      'Timestamp exactly 24 hours before server time must be accepted'
+    );
+    assert.strictEqual(
+      gasContext.resolveEventTimestamp('2026-04-16T12:00:00.000Z', fixedNow),
+      '2026-04-16T12:00:00.000Z',
+      'Timestamp exactly 24 hours after server time must be accepted'
+    );
+
+    // Invalid, malformed, rolled-over, non-UTC, formula-like, or out-of-window values fall back to server time
+    const invalidInputs = [
+      undefined,
+      null,
+      '',
+      1776254400000,
+      {},
+      'not-a-timestamp',
+      '2026-04-15T11:55:00+02:00',
+      '2026-04-15 11:55:00Z',
+      '2026-02-31T12:00:00.000Z',
+      '2026-04-15T24:00:00.000Z',
+      '=2026-04-15T11:55:00.000Z',
+      '2026-04-14T11:59:59.999Z', // > 24h past
+      '2026-04-16T12:00:00.001Z', // > 24h future
+    ];
+    for (const bad of invalidInputs) {
+      assert.strictEqual(
+        gasContext.resolveEventTimestamp(bad, fixedNow),
+        serverIso,
+        `Invalid/out-of-window timestamp (${JSON.stringify(bad)}) must fall back to server time`
+      );
+    }
+
+    // End-to-end doPost test writing to a mock Events sheet
+    const appendedRows = [];
+    const eventsSheetRows = [headers.slice()];
+    const mockEventsSheet = {
+      getLastRow: () => eventsSheetRows.length,
+      getLastColumn: () => eventsSheetRows[0].length,
+      getRange: (r, c, nr = 1, nc = 1) => ({
+        getValues: () => {
+          const out = [];
+          for (let i = 0; i < nr; i++) {
+            const row = eventsSheetRows[r - 1 + i] || [];
+            out.push(row.slice(c - 1, c - 1 + nc));
+          }
+          return out;
+        },
+        setValue: () => {},
+        setFontWeight: () => {},
+      }),
+      appendRow: (row) => {
+        eventsSheetRows.push(row.slice());
+        appendedRows.push(row.slice());
+      },
+    };
+    const RealDate = Date;
+    function FixedDate(...args) {
+      if (!(this instanceof FixedDate)) return new FixedDate().toString();
+      return args.length === 0 ? new RealDate(fixedNow.getTime()) : new RealDate(...args);
+    }
+    FixedDate.now = () => fixedNow.getTime();
+    FixedDate.parse = RealDate.parse;
+    FixedDate.UTC = RealDate.UTC;
+    FixedDate.prototype = RealDate.prototype;
+
+    const doPostSandbox = {
+      console,
+      Date: FixedDate,
+      Math,
+      JSON,
+      CacheService: {
+        getScriptCache: () => ({
+          get: () => null,
+          put: () => {},
+        }),
+      },
+      SpreadsheetApp: {
+        getActiveSpreadsheet: () => ({
+          getSheetByName: (name) => (name === 'Events' ? mockEventsSheet : null),
+          insertSheet: () => mockEventsSheet,
+        }),
+      },
+      ContentService: {
+        MimeType: { JSON: 'application/json' },
+        createTextOutput: (text) => ({
+          _text: text,
+          setMimeType() {
+            return this;
+          },
+          getContent() {
+            return this._text;
+          },
+        }),
+      },
+    };
+    const doPostCtx = vm.createContext(doPostSandbox);
+    vm.runInContext(GAS_CODE + '\nthis.doPost = doPost;', doPostCtx);
+
+    const tsColIdx = headers.indexOf('Timestamp');
+    assert.ok(tsColIdx !== -1, 'Events headers must include Timestamp column');
+
+    const validClientTs = '2026-04-15T11:42:10.500Z';
+    doPostCtx.doPost({
+      postData: {
+        contents: JSON.stringify({
+          type: 'event',
+          eventName: 'game_start',
+          gameId: 'anyone_but',
+          url: 'https://playmaker.best/games/anyone_but.html',
+          timestamp: validClientTs,
+        }),
+      },
+    });
+    assert.strictEqual(
+      appendedRows[0][tsColIdx],
+      validClientTs,
+      'doPost must record valid payload.timestamp within +/- 24h into Events sheet'
+    );
+
+    // Out-of-window timestamp -> falls back to server time
+    doPostCtx.doPost({
+      postData: {
+        contents: JSON.stringify({
+          type: 'event',
+          eventName: 'game_end',
+          gameId: 'anyone_but',
+          url: 'https://playmaker.best/games/anyone_but.html',
+          timestamp: '2026-04-10T00:00:00.000Z',
+        }),
+      },
+    });
+    assert.strictEqual(
+      appendedRows[1][tsColIdx],
+      serverIso,
+      'doPost must fall back to server timestamp when payload.timestamp exceeds 24h skew'
+    );
+
+    // Malformed timestamp -> falls back to server time
+    doPostCtx.doPost({
+      postData: {
+        contents: JSON.stringify({
+          type: 'event',
+          eventName: 'guess',
+          gameId: 'anyone_but',
+          url: 'https://playmaker.best/games/anyone_but.html',
+          timestamp: 'invalid-date',
+        }),
+      },
+    });
+    assert.strictEqual(
+      appendedRows[2][tsColIdx],
+      serverIso,
+      'doPost must fall back to server timestamp when payload.timestamp is malformed'
+    );
+  }
+
   console.log(
-    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 39 schema fields, migrate legacy sheets, and guard against collisions'
+    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow, ensureEventsHeaders, and doPost timestamp validation map all 39 schema fields, validate client timestamps, migrate legacy sheets, and guard against collisions'
   );
 }
 
