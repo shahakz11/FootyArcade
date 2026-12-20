@@ -2485,15 +2485,9 @@
     return m && m[1] !== 'index' ? m[1] : '';
   }
 
-  const LEAGUE_SLUGS = new Set([
-    'premier-league',
-    'la-liga',
-    'champions-league',
-    'serie-a',
-    'bundesliga',
-    'ligue-1',
-    'world-cup',
-  ]);
+  const LEAGUE_SLUGS = new Set(
+    'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'.split(',')
+  );
 
   function normalizeLeagueId(raw) {
     const s = String(raw || '')
@@ -2522,8 +2516,7 @@
           } catch (_) {}
           if (
             leagueId &&
-            typeof window !== 'undefined' &&
-            typeof window.FootyLeagueMode?.parseLeagueParams === 'function' &&
+            window.FootyLeagueMode?.parseLeagueParams &&
             !window.FootyLeagueMode.parseLeagueParams(search, path, gameId)
           ) {
             leagueId = '';
@@ -2541,14 +2534,8 @@
     if (permMatch) {
       puzzleNum = parseInt(permMatch[1], 10);
     }
-    const badgeEl = $id('puzzle-badge');
-    if (badgeEl) {
-      const badgeText = badgeEl.textContent || '';
-      const numMatch = badgeText.match(/#(\d+)/);
-      if (numMatch) {
-        puzzleNum = parseInt(numMatch[1], 10);
-      }
-    }
+    const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
+    if (numMatch) puzzleNum = parseInt(numMatch[1], 10);
     if (typeof window !== 'undefined') {
       if (typeof window.PUZZLE_NUMBER !== 'undefined') {
         puzzleNum = window.PUZZLE_NUMBER;
@@ -2564,8 +2551,11 @@
     if (!puzzleId) {
       puzzleId = puzzleNum;
     }
+    const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+    const leagueSlug =
+      al?.slug && (!al.gameId || al.gameId === gameId) ? String(al.slug).trim().toLowerCase() : '';
     const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
-    return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId };
+    return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId, leagueSlug };
   }
 
   function getActiveLocale(params = {}) {

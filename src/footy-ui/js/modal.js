@@ -673,7 +673,7 @@ export function FootyModal(cfg) {
 
     // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
     try {
-      const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
+      const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum, meta.leagueSlug);
       const comparison =
         activeChallenge && opts.score !== undefined
           ? compareChallengeResults(

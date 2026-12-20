@@ -1107,6 +1107,98 @@ class TestContentHubsAndGuides(unittest.TestCase):
         self.assertIn("higher or lower", en_guide.lower())
         self.assertIn("mayor o menor", es_guide.lower())
 
+    def test_var_copy_parity_and_no_leaked_tokens_in_guides_and_hubs(self):
+        import html as html_lib
+
+        from scripts.build_geo_surfaces import format_localized_list, get_var_mode_lists
+
+        for lang, alt_rel in (
+            ("en", "guides/daily-football-trivia-alternatives/index.html"),
+            ("es", "es/guias/alternativas-trivia-futbol-diaria/index.html"),
+        ):
+            var_modes, fixed_modes = get_var_mode_lists(lang=lang)
+            var_str = format_localized_list(var_modes, lang=lang)
+            fixed_str = format_localized_list(fixed_modes, lang=lang)
+            html = (REPO_ROOT / alt_rel).read_text(encoding="utf-8")
+            text = html_lib.unescape(re.sub(r"<[^>]+>", " ", html))
+            self.assertIn(
+                var_str, text, f"{alt_rel} missing exact VAR-enabled mode list: {var_str}"
+            )
+            self.assertIn(
+                fixed_str, text, f"{alt_rel} missing exact fixed-answer mode list: {fixed_str}"
+            )
+
+        # Transfer Destination strategy guides (EN & ES) must confirm Check VAR support in body and FAQ
+        td_en = html_lib.unescape(
+            re.sub(
+                r"<[^>]+>",
+                " ",
+                (REPO_ROOT / "guides/transfer-destination-strategy/index.html").read_text(
+                    encoding="utf-8"
+                ),
+            )
+        )
+        self.assertIn("Does Transfer Destination support Check VAR appeals?", td_en)
+        self.assertNotIn("Why doesn't Transfer Destination have a Check VAR button?", td_en)
+        self.assertNotIn("fixed-answer career puzzle", td_en)
+
+        td_es = html_lib.unescape(
+            re.sub(
+                r"<[^>]+>",
+                " ",
+                (REPO_ROOT / "es/guias/estrategia-destino-de-fichaje/index.html").read_text(
+                    encoding="utf-8"
+                ),
+            )
+        )
+        self.assertIn("¿Destino de Fichaje tiene apelación Revisar VAR en vivo?", td_es)
+        self.assertNotIn("¿Por qué Destino de Fichaje no utiliza apelación VAR automática?", td_es)
+        self.assertNotIn("puzzle de respuesta fija", td_es)
+
+        # Fact-check and How-to-Play guides must distinguish VAR-enabled vs fixed-answer modes
+        for rel_path, forbidden, required in (
+            (
+                "guides/transfer-trivia-fact-check/index.html",
+                "Every daily Playmaker board includes a live Check VAR appeal",
+                "fixed-answer modes",
+            ),
+            (
+                "es/guias/verificacion-datos-fichajes/index.html",
+                "Cada tablero diario de Playmaker incorpora un botón Revisar VAR",
+                "modos de respuesta fija",
+            ),
+            (
+                "guides/how-to-play/index.html",
+                "Whenever you think a disputed transfer or appearance should count, click Check VAR",
+                "fixed-answer modes",
+            ),
+            (
+                "es/guias/como-jugar/index.html",
+                "e incluyen archivo de 7 días y botón de apelación al VAR.",
+                "modos de respuesta fija",
+            ),
+        ):
+            text = html_lib.unescape(
+                re.sub(r"<[^>]+>", " ", (REPO_ROOT / rel_path).read_text(encoding="utf-8"))
+            )
+            self.assertNotIn(forbidden, text, f"{rel_path} still overclaims universal VAR")
+            self.assertIn(required, text, f"{rel_path} must distinguish fixed-answer modes")
+
+        # Ban leaked engineering tokens and raw backticks in visible HTML across all guides & league hubs
+        banned_tokens = ("supportsVar", "day_offset=", "_d1.html", "pool_size=", "`")
+        for directory in ("guides", "es/guias", "leagues", "es/ligas"):
+            for path in sorted((REPO_ROOT / directory).rglob("*.html")):
+                raw = path.read_text(encoding="utf-8")
+                vis = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", " ", raw, flags=re.IGNORECASE)
+                vis = re.sub(r"<style\b[^>]*>[\s\S]*?</style>", " ", vis, flags=re.IGNORECASE)
+                vis = re.sub(r"<!--[\s\S]*?-->", " ", vis)
+                vis = re.sub(r"<[^>]+>", " ", vis)
+                rel = path.relative_to(REPO_ROOT)
+                for tok in banned_tokens:
+                    self.assertNotIn(
+                        tok, vis, f"Visible HTML in {rel} leaked internal token {tok!r}"
+                    )
+
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
     """Playwright browser tests for league hub table keyboard scrolling (run in playwright-e2e-tests)."""

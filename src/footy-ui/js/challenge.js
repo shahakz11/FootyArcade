@@ -127,12 +127,17 @@ export function decodeChallengePayload(encoded) {
   } catch (_) {
     return null;
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  if (parsed.v !== CHALLENGE_SCHEMA_VERSION) return null;
-  if (!isValidStats(parsed.s, parsed.m, parsed.l)) return null;
-  const outcome = typeof parsed.o === 'string' ? CODE_TO_OUTCOME[parsed.o] : null;
+  const outcome =
+    parsed &&
+    typeof parsed === 'object' &&
+    !Array.isArray(parsed) &&
+    parsed.v === CHALLENGE_SCHEMA_VERSION &&
+    isValidStats(parsed.s, parsed.m, parsed.l) &&
+    (parsed.n === undefined || typeof parsed.n === 'string') &&
+    typeof parsed.o === 'string'
+      ? CODE_TO_OUTCOME[parsed.o]
+      : null;
   if (!outcome) return null;
-  if (parsed.n !== undefined && typeof parsed.n !== 'string') return null;
 
   return {
     version: CHALLENGE_SCHEMA_VERSION,
@@ -187,9 +192,19 @@ export function compareChallengeResults(playerResult, challenge) {
   };
 }
 
-function getChallengeSessionKey(gameId, puzzleNum) {
+const normSlug = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+const matchesScope = (r, gId, pNum, slug) =>
+  Boolean(
+    r &&
+    (!r.gameId || r.gameId === gId) &&
+    (!pNum || !r.puzzleNum || r.puzzleNum === pNum) &&
+    normSlug(r.leagueSlug) === slug
+  );
+
+function getChallengeSessionKey(gameId, puzzleNum, leagueSlug = '') {
   if (!gameId || gameId === 'lobby') return '';
-  return `${CHALLENGE_SESSION_PREFIX}${gameId}_${puzzleNum || 0}`;
+  const slug = normSlug(leagueSlug);
+  return `${CHALLENGE_SESSION_PREFIX}${gameId}${slug ? `_league_${slug}` : ''}_${puzzleNum || 0}`;
 }
 
 function readSessionChallenge(key) {
@@ -206,6 +221,7 @@ function readSessionChallenge(key) {
       Object.assign(validated, {
         gameId: data.gameId || '',
         puzzleNum: Number(data.puzzleNum) || 0,
+        leagueSlug: normSlug(data.leagueSlug),
         dismissed: Boolean(data.dismissed),
       })
     );
@@ -221,106 +237,59 @@ function writeSessionChallenge(key, record) {
   } catch (_) {}
 }
 
-export function getActiveChallenge(gameId, puzzleNum) {
+export function getActiveChallenge(gameId, puzzleNum, leagueSlug) {
   const meta = getActiveGameMetadata();
   const gId = gameId || meta.gameId;
   const pNum = puzzleNum != null ? Number(puzzleNum) : meta.puzzleNum;
-  const current = runtimeState.activeChallenge;
-  if (
-    current &&
-    current.gameId === gId &&
-    (!pNum || !current.puzzleNum || current.puzzleNum === pNum)
-  ) {
-    return current;
+  const slug = normSlug(leagueSlug !== undefined ? leagueSlug : meta.leagueSlug);
+  if (matchesScope(runtimeState.activeChallenge, gId, pNum, slug)) {
+    return runtimeState.activeChallenge;
   }
-  const key = getChallengeSessionKey(gId, pNum);
-  const stored = readSessionChallenge(key);
-  if (stored) {
+  const stored = readSessionChallenge(getChallengeSessionKey(gId, pNum, slug));
+  if (matchesScope(stored, gId, pNum, slug)) {
     runtimeState.activeChallenge = stored;
     return stored;
   }
   return null;
 }
 
-export function syncChallengePuzzleNum(puzzleNum, gameId) {
-  const meta = getActiveGameMetadata();
-  const gId = gameId || meta.gameId;
-  const pNum = puzzleNum != null ? Number(puzzleNum) : meta.puzzleNum;
-  if (!gId || gId === 'lobby' || !pNum) return runtimeState.activeChallenge || null;
-
-  const newKey = getChallengeSessionKey(gId, pNum);
-  const current = runtimeState.activeChallenge;
-  if (current && current.gameId === gId) {
-    if (current.puzzleNum !== pNum) {
-      const prevKey = getChallengeSessionKey(gId, current.puzzleNum);
-      if (prevKey && prevKey !== newKey) {
-        try {
-          sessionStorage.removeItem(prevKey);
-        } catch (_) {}
-      }
-      const existing = readSessionChallenge(newKey);
-      const isSameAsStored =
-        existing &&
-        ['score', 'maxScore', 'lives', 'outcome', 'name'].every((f) => existing[f] === current[f]);
-      current.puzzleNum = pNum;
-      if (isSameAsStored && existing.dismissed) {
-        current.dismissed = true;
-        const banner = $id('fa-challenge-banner');
-        if (banner) {
-          if (typeof banner.remove === 'function') banner.remove();
-          else banner.classList?.add('hidden');
-        }
-      }
-      writeSessionChallenge(newKey, current);
-    }
-    return current;
-  }
-
-  const stored = readSessionChallenge(newKey);
-  if (stored) {
-    runtimeState.activeChallenge = stored;
-    renderChallengeBanner(stored);
-    return stored;
-  }
-  return null;
+export function syncChallengePuzzleNum(puzzleNum, gameId, leagueSlug) {
+  const c = getActiveChallenge(gameId, puzzleNum, leagueSlug);
+  if (c) renderChallengeBanner(c);
+  return c;
 }
 
 export function dismissChallengeBanner() {
-  const banner = $id('fa-challenge-banner');
-  if (banner) {
-    if (typeof banner.remove === 'function') banner.remove();
-    else banner.classList?.add('hidden');
-  }
-  if (runtimeState.activeChallenge) {
-    const wasDismissed = runtimeState.activeChallenge.dismissed;
-    runtimeState.activeChallenge.dismissed = true;
-    const key = getChallengeSessionKey(
-      runtimeState.activeChallenge.gameId,
-      runtimeState.activeChallenge.puzzleNum
-    );
-    writeSessionChallenge(key, runtimeState.activeChallenge);
-    if (!wasDismissed) {
-      trackEvent('challenge_banner_dismissed', {
-        gameId: runtimeState.activeChallenge.gameId,
-        puzzleNum: runtimeState.activeChallenge.puzzleNum,
-      });
-    }
+  const b = $id('fa-challenge-banner');
+  if (b) b.remove ? b.remove() : b.classList?.add('hidden');
+  const active = runtimeState.activeChallenge;
+  if (!active) return;
+  const meta = getActiveGameMetadata();
+  const slug = normSlug(meta.leagueSlug);
+  const mGid = meta.gameId && meta.gameId !== 'lobby' ? meta.gameId : active.gameId;
+  if (!matchesScope(active, mGid, meta.puzzleNum, slug)) return;
+  const was = active.dismissed;
+  active.dismissed = true;
+  active.leagueSlug = slug;
+  writeSessionChallenge(getChallengeSessionKey(active.gameId, active.puzzleNum, slug), active);
+  if (!was) {
+    trackEvent('challenge_banner_dismissed', {
+      gameId: active.gameId,
+      puzzleNum: active.puzzleNum,
+    });
   }
 }
 
 export function renderChallengeBanner(challenge) {
   if (!challenge || challenge.dismissed || typeof document === 'undefined') return null;
   const livesBar = $id('fa-lives-bar');
-  const mainEl = !livesBar?.parentNode?.insertBefore ? document.querySelector?.('main') : null;
-  const anchorParent = livesBar?.parentNode?.insertBefore
-    ? livesBar.parentNode
-    : mainEl?.insertBefore
-      ? mainEl
-      : null;
+  const lp = livesBar?.parentNode;
+  const mainEl = lp?.insertBefore ? null : document.querySelector?.('main');
+  const anchorParent = lp?.insertBefore ? lp : mainEl?.insertBefore ? mainEl : null;
   if (!anchorParent) return null;
   const firstSec = mainEl?.querySelector?.('section');
   const anchorBefore =
-    anchorParent === livesBar?.parentNode
+    anchorParent === lp
       ? livesBar
       : firstSec?.parentNode === mainEl
         ? firstSec.nextSibling
@@ -369,34 +338,41 @@ export function renderChallengeBanner(challenge) {
   banner.classList?.remove('hidden');
   banner.setAttribute?.('aria-label', bannerLabel);
   banner.innerHTML =
-    `<div class="fa-challenge-banner-body">` +
-    `<span class="material-symbols-outlined fa-challenge-banner-icon" aria-hidden="true">emoji_events</span>` +
-    `<span class="fa-challenge-banner-text">${msgText}</span>` +
-    `</div>` +
-    `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">` +
-    `<span class="material-symbols-outlined" aria-hidden="true">close</span>` +
-    `</button>`;
+    `<div class="fa-challenge-banner-body"><span class="material-symbols-outlined fa-challenge-banner-icon" aria-hidden="true">emoji_events</span><span class="fa-challenge-banner-text">${msgText}</span></div>` +
+    `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>`;
 
   const dismissBtn =
     $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
-  if (dismissBtn) {
-    dismissBtn.onclick = () => dismissChallengeBanner();
-  }
+  if (dismissBtn) dismissBtn.onclick = dismissChallengeBanner;
   return banner;
 }
+
+export const isPendingLeagueLoad = (gameId) =>
+  Boolean(
+    typeof window !== 'undefined' &&
+    window.FootyLeagueMode?.parseLeagueParams?.(
+      window.location?.search,
+      window.location?.pathname,
+      gameId
+    ) &&
+    !window.FootyLeagueMode.active
+  );
 
 export function initChallenge() {
   if (typeof window === 'undefined' || !window.location) return null;
   const meta = getActiveGameMetadata();
-  const isGamePage =
-    Boolean(meta.gameId && meta.gameId !== 'lobby') &&
-    GAMES_REGISTRY.some((g) => g.id === meta.gameId);
-  if (!isGamePage) {
+  if (
+    !meta.gameId ||
+    meta.gameId === 'lobby' ||
+    !GAMES_REGISTRY.some((g) => g.id === meta.gameId) ||
+    isPendingLeagueLoad(meta.gameId)
+  ) {
     runtimeState.activeChallenge = null;
     return null;
   }
 
-  const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum);
+  const leagueSlug = normSlug(meta.leagueSlug);
+  const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum, leagueSlug);
   let rawParam = null;
   try {
     const { hash = '', search = '' } = window.location;
@@ -417,10 +393,12 @@ export function initChallenge() {
     const existing = readSessionChallenge(key);
     const isSameAsStored =
       existing &&
-      ['score', 'maxScore', 'lives', 'outcome', 'name'].every((f) => existing[f] === decoded[f]);
+      normSlug(existing.leagueSlug) === leagueSlug &&
+      'score,maxScore,lives,outcome,name'.split(',').every((f) => existing[f] === decoded[f]);
     const record = Object.assign(decoded, {
       gameId: meta.gameId,
       puzzleNum: meta.puzzleNum,
+      leagueSlug,
       dismissed: isSameAsStored ? existing.dismissed : false,
     });
     runtimeState.activeChallenge = record;
@@ -436,13 +414,6 @@ export function initChallenge() {
     return record;
   }
 
-  const stored = readSessionChallenge(key);
-  if (stored) {
-    runtimeState.activeChallenge = stored;
-    renderChallengeBanner(stored);
-    return stored;
-  }
-
   runtimeState.activeChallenge = null;
-  return null;
+  return syncChallengePuzzleNum(meta.puzzleNum, meta.gameId, leagueSlug);
 }

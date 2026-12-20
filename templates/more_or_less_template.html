@@ -73,7 +73,7 @@
         }
 
         .mol-portrait-frame {
-            background: radial-gradient(circle at 50% 35%, rgba(244, 63, 94, 0.16), rgba(19, 19, 19, 0.95) 75%);
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 244, 63, 94), 0.16), rgba(19, 19, 19, 0.95) 75%);
         }
 
         .mol-card-slide {
@@ -106,7 +106,156 @@
 
     <!-- JSON-LD Structured Data for SEO -->
     <!-- GEO:JSONLD_START -->
-    <!-- GEO:JSONLD_END -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "VideoGame",
+          "name": "Football Higher or Lower Stats Quiz - More or Less",
+          "description": "Play our daily 10-round football Higher or Lower stats quiz. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+          "inLanguage": "en",
+          "url": "https://playmaker.best/games/more_or_less.html",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "datePublished": "2026-12-19",
+          "dateModified": "2026-12-20",
+          "genre": [
+            "Trivia",
+            "Sports"
+          ],
+          "gamePlatform": "Web",
+          "operatingSystem": "Web",
+          "playMode": "SinglePlayer",
+          "applicationCategory": "GameApplication",
+          "isAccessibleForFree": true,
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
+          "author": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://playmaker.best/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "More or Less",
+              "item": "https://playmaker.best/games/more_or_less.html"
+            }
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "name": "How to Play More or Less",
+          "description": "Step-by-step instructions for playing More or Less on Playmaker.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "position": 1,
+              "name": "Compare the Anchor and Challenger Stats",
+              "text": "Read the revealed stat on the Anchor player card and compare it against the hidden stat on the Challenger player card."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 2,
+              "name": "Pick More or Less",
+              "text": "Click More or Less — or press the Up and Down arrow keys — to predict whether the Challenger's stat is higher or lower before losing your 5 lives."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 3,
+              "name": "Ride the Sliding Chain",
+              "text": "After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat until you complete all 10 rounds."
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is More or Less?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many lives do I get in More or Less?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which career stats appear in More or Less?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+<!-- GEO:JSONLD_END -->
 </head>
 
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
@@ -219,7 +368,7 @@
                 <div class="flex items-center gap-2" data-fa-heart>
                     <span id="lives-label" class="text-on-surface-variant uppercase tracking-wider text-[11px]">Lives:</span>
                     <div id="lives-container" class="flex items-center gap-1" aria-label="Remaining lives"></div>
-                    <span class="inline-flex items-center gap-0.5 text-rose-400 font-bold">
+                    <span class="inline-flex items-center gap-0.5 text-negative-border font-bold">
                         <span id="fa-heart-icon" class="material-symbols-outlined text-sm" aria-hidden="true">favorite</span>
                         <span id="lives-counter">5</span>
                     </span>
@@ -247,7 +396,7 @@
                 Does the challenger have MORE or LESS?
             </p>
             <div id="error-message" role="alert" aria-atomic="true"
-                class="hidden text-center text-xs font-mono text-rose-400"></div>
+                class="hidden text-center text-xs font-mono text-negative-text"></div>
 
             <div class="relative grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
                 <!-- Anchor Card (Revealed Stat) -->
@@ -340,14 +489,14 @@
 
                         <div id="fa-guess-panel" class="grid grid-cols-2 gap-2.5 pt-1">
                             <button id="btn-more" type="button"
-                                class="h-12 px-3 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-headline text-lg uppercase italic rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
+                                class="h-12 px-3 bg-positive/20 hover:bg-positive/30 border border-positive-border/50 text-positive-text font-headline text-lg uppercase italic rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
                                 <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <path d="M12 4l-8 8h5v8h6v-8h5z" />
                                 </svg>
                                 <span id="btn-more-label">MORE</span>
                             </button>
                             <button id="btn-less" type="button"
-                                class="h-12 px-3 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-300 font-headline text-lg uppercase italic rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
+                                class="h-12 px-3 bg-negative/20 hover:bg-negative/30 border border-negative-border/50 text-negative-text font-headline text-lg uppercase italic rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
                                 <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                     <path d="M12 20l8-8h-5V4H9v8H4z" />
                                 </svg>
@@ -388,10 +537,125 @@
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
         <section class="max-w-3xl mx-auto px-1 mt-14 space-y-8" aria-label="Game Guide and More Challenges">
             <!-- GEO:ARTICLE_START -->
-            <!-- GEO:ARTICLE_END -->
+            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    What is More or Less?
+                </h2>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 reveals the Anchor player's active stat alongside a Challenger player with a different comparable count metric hidden. Predict More or Less using clicks or arrow keys before losing 5 lives. Every consecutive matchup pairs distinct players, distinct stat categories, and unequal values for one clear answer. After each reveal, the Challenger slides into the Anchor slot against a new player and stat. Fresh chains reset daily at 00:00 UTC with a 7-day archive.
+                </p>
+                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+                    <p><strong>Database Coverage:</strong> Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt &amp; Wikidata CC0, updated to September 2025.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
+                </div>
+            </article>
+<!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
-            <!-- GEO:HOWTO_FAQ_END -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    More or Less Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">10-round sliding stat comparison chain across distinct players and count metrics with 5 lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt verified career club, international, and overall count statistics (updated to September 2025)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play More or Less
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Compare the Anchor and Challenger Stats</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Read the revealed stat on the Anchor player card and compare it against the hidden stat on the Challenger player card.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Pick More or Less</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Click More or Less — or press the Up and Down arrow keys — to predict whether the Challenger's stat is higher or lower before losing your 5 lives.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Ride the Sliding Chain</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat until you complete all 10 rounds.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is More or Less?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How many lives do I get in More or Less?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Which career stats appear in More or Less?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals.</p>
+                        </div>
+                    </details>
+                </div>
+            </section>
+            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+                <div class="space-y-1.5">
+                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                        More or Less Strategy Guide
+                    </h2>
+                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Master all 8 Transfermarkt count metrics, sliding-chain anchors, and high-percentage decision rules before risking your 5 lives.</p>
+                </div>
+                <a href="/guides/more-or-less-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+                    <span>Read Full More or Less Strategy Guide</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </section>
+<!-- GEO:HOWTO_FAQ_END -->
 
             <!-- More Daily Challenges -->
             <div id="fa-game-suggestions" data-current-game="more_or_less">
@@ -547,8 +811,8 @@
             "game_day": 1,
             "total_rounds": 10,
             "chain": [
-                { "player_id": 10, "name": "Miroslav Klose", "nationality": "Germany", "flag": "🇩🇪", "position": "Attack", "image_url": "", "stat_key": "club.goals", "stat_value": 258 },
-                { "player_id": 65, "name": "Dimitar Berbatov", "nationality": "Bulgaria", "flag": "🇧🇬", "position": "Attack", "image_url": "", "stat_key": "international.caps", "stat_value": 79 }
+                { "player_id": 10, "name": "Miroslav Klose", "nationality": "Germany", "flag": "🇩🇪", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/10-1448468291.jpg?lm=1", "stat_key": "club.goals", "stat_value": 258 },
+                { "player_id": 65, "name": "Dimitar Berbatov", "nationality": "Bulgaria", "flag": "🇧🇬", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/65-1683670068.jpg?lm=1", "stat_key": "international.caps", "stat_value": 79 }
             ]
         };
         const PUZZLE_NUMBER = 1;

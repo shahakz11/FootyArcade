@@ -2130,6 +2130,225 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(res.returncode, 0, f"Spanish badge formatter check failed: {res.stderr}")
         self.assertIn("OK", res.stdout)
 
+    def test_spanish_static_templates_no_english_leaks(self):
+        """Verify compiled Spanish pages for Transfer Destination and Lin'em Up contain no static English leaks."""
+        td_files = sorted(
+            f
+            for f in os.listdir(os.path.join(self.root_dir, "es", "games"))
+            if f.startswith("transfer_destination") and f.endswith(".html")
+        )
+        self.assertTrue(td_files, "Expected compiled es/games/transfer_destination*.html files")
+        for fname in td_files:
+            path = os.path.join(self.root_dir, "es", "games", fname)
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
+            self.assertNotRegex(
+                non_script,
+                r">\s*GUESS DESTINATION FOR STEP 1\s*<",
+                f"{fname} leaked untranslated 'GUESS DESTINATION FOR STEP 1'",
+            )
+            self.assertNotRegex(
+                non_script,
+                r">\s*Loading\.\.\.\s*<",
+                f"{fname} leaked untranslated 'Loading...'",
+            )
+            self.assertIn(
+                "ADIVINA EL DESTINO DEL PASO 1", non_script, f"{fname} missing ES step prompt"
+            )
+            self.assertIn("Cargando...", non_script, f"{fname} missing ES loading placeholder")
+
+        lu_files = sorted(
+            f
+            for f in os.listdir(os.path.join(self.root_dir, "es", "games"))
+            if f.startswith("linem_up") and f.endswith(".html")
+        )
+        self.assertTrue(lu_files, "Expected compiled es/games/linem_up*.html files")
+        for fname in lu_files:
+            path = os.path.join(self.root_dir, "es", "games", fname)
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
+            self.assertNotRegex(
+                non_script,
+                r">\s*FT\s*</span>",
+                f"{fname} leaked untranslated 'FT' full-time badge",
+            )
+            self.assertIn(">FIN</span>", non_script, f"{fname} missing ES 'FIN' full-time badge")
+
+    def test_i18n_match_round_and_formation_helpers(self):
+        """Verify FootyI18n.translateMatchRound and translateFormation localize Spanish rounds/formations while preserving English."""
+        node_script = """
+        const fs = require('fs');
+        const assert = require('assert');
+        eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));
+
+        // Spanish round translations
+        assert.strictEqual(FootyI18n.translateMatchRound('1. Matchday', 'es'), 'Jornada 1');
+        assert.strictEqual(FootyI18n.translateMatchRound('38. Matchday', 'es'), 'Jornada 38');
+        assert.strictEqual(FootyI18n.translateMatchRound('Group A', 'es'), 'Grupo A');
+        assert.strictEqual(FootyI18n.translateMatchRound('Group Stage', 'es'), 'Fase de Grupos');
+        assert.strictEqual(FootyI18n.translateMatchRound('last 16 1st leg', 'es'), 'Octavos de Final (Ida)');
+        assert.strictEqual(FootyI18n.translateMatchRound('Last 16 2nd Leg', 'es'), 'Octavos de Final (Vuelta)');
+        assert.strictEqual(FootyI18n.translateMatchRound('Quarter-Finals', 'es'), 'Cuartos de Final');
+        assert.strictEqual(FootyI18n.translateMatchRound('Quarter-Finals 1st leg', 'es'), 'Cuartos de Final (Ida)');
+        assert.strictEqual(FootyI18n.translateMatchRound('Semi-Finals 2nd Leg', 'es'), 'Semifinales (Vuelta)');
+        assert.strictEqual(FootyI18n.translateMatchRound('Final', 'es'), 'Final');
+        assert.strictEqual(FootyI18n.translateMatchRound('intermediate stage 1st leg', 'es'), 'Ronda Intermedia (Ida)');
+        assert.strictEqual(FootyI18n.translateMatchRound('Classic', 'es'), 'Clásico');
+
+        // English rounds stay unchanged
+        assert.strictEqual(FootyI18n.translateMatchRound('last 16 1st leg', 'en'), 'last 16 1st leg');
+        assert.strictEqual(FootyI18n.translateMatchRound('12. Matchday', 'en'), '12. Matchday');
+
+        // Spanish formation modifier translations
+        assert.strictEqual(FootyI18n.translateFormation('4-4-2 double 6', 'es'), '4-4-2 doble pivote');
+        assert.strictEqual(FootyI18n.translateFormation('4-4-2 Diamond', 'es'), '4-4-2 Rombo');
+        assert.strictEqual(FootyI18n.translateFormation('4-3-3 Attacking', 'es'), '4-3-3 Ofensivo');
+        assert.strictEqual(FootyI18n.translateFormation('4-3-3 Defending', 'es'), '4-3-3 Defensivo');
+        assert.strictEqual(FootyI18n.translateFormation('3-5-2 flat', 'es'), '3-5-2 en línea');
+        assert.strictEqual(FootyI18n.translateFormation('4-3-3', 'es'), '4-3-3');
+
+        // English formations stay unchanged
+        assert.strictEqual(FootyI18n.translateFormation('4-4-2 double 6', 'en'), '4-4-2 double 6');
+        assert.strictEqual(FootyI18n.translateFormation('4-4-2 Diamond', 'en'), '4-4-2 Diamond');
+
+        // New bilingual keys for Passport FC & Transfer Destination
+        assert.strictEqual(FootyI18n.t('pf_stamp_skipped', {}, 'es'), 'Sello saltado.');
+        assert.strictEqual(FootyI18n.t('pf_stamp_skipped', {}, 'en'), 'Stamp skipped.');
+        assert.strictEqual(FootyI18n.t('pf_share_step', { num: 2 }, 'es'), 'Paso 2');
+        assert.strictEqual(FootyI18n.t('pf_share_step', { num: 2 }, 'en'), 'Step 2');
+        assert.strictEqual(FootyI18n.t('td_from_label', {}, 'es'), 'DESDE');
+        assert.strictEqual(FootyI18n.t('td_to_label', {}, 'es'), 'HACIA');
+        assert.strictEqual(FootyI18n.t('td_initial_step_label', {}, 'es'), 'ADIVINA EL DESTINO DEL PASO 1');
+        console.log('OK');
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"FootyI18n helper test failed: {res.stderr}")
+        self.assertIn("OK", res.stdout)
+
+    def test_five_engines_runtime_spanish_localization(self):
+        """Verify all five engines route runtime board, badge, toast, and share-card labels through FootyI18n."""
+        # 1. Source-level guardrail checks across the 5 engines
+        engine_expectations = {
+            "src/engines/top_scorers.js": {
+                "must_contain": ["FootyI18n.translateNationality(scorer.nationality)"],
+                "must_not_contain": ["natSpan.textContent = scorer.nationality || ''"],
+            },
+            "src/engines/transfer_destination.js": {
+                "must_contain": [
+                    "FootyI18n.translatePosition(activeGameData.position)",
+                    "FootyI18n.translateNationality(activeGameData.nationality)",
+                    "FootyI18n.t('td_from_label'",
+                    "FootyI18n.t('td_to_label'",
+                    "FootyI18n.t(\n          'td_initial_step_label'",
+                ],
+                "must_not_contain": [
+                    ">FROM</span>",
+                    ">TO</span>",
+                    "document.getElementById('player-position-badge').textContent = activeGameData.position;",
+                    "document.getElementById('player-nat-badge').textContent = activeGameData.nationality;",
+                ],
+            },
+            "src/engines/passport_fc.js": {
+                "must_contain": [
+                    "FootyI18n.translateNationality",
+                    "FootyI18n.t('pf_stamp_skipped'",
+                    "FootyI18n.t('pf_share_step'",
+                    "localizeNationality(st.nationality)",
+                ],
+                "must_not_contain": [
+                    "FootyUI.toast('Stamp skipped.', 'info')",
+                    "🟩 Step ${idx + 1}:",
+                    "🟥 Step ${idx + 1}:",
+                    "natSpan.textContent = st.nationality || ''",
+                ],
+            },
+            "src/engines/anyone_but.js": {
+                "must_contain": [
+                    "'puzzle_badge_past'",
+                    "'puzzle_badge_current'",
+                    "FootyI18n.t('outcome_missed'",
+                    "FootyI18n.t('hint'",
+                ],
+                "must_not_contain": [
+                    "missedSpan.textContent = 'Missed';",
+                    "labelSpan.textContent = 'Hint';",
+                ],
+            },
+            "src/engines/linem_up.js": {
+                "must_contain": [
+                    "FootyI18n.translateMatchRound",
+                    "FootyI18n.translateFormation",
+                ],
+                "must_not_contain": [
+                    "homeForm.textContent = puzzleData.home_club_formation || '4-3-3';",
+                    "awayForm.textContent = puzzleData.away_club_formation || '4-3-3';",
+                ],
+            },
+        }
+        for rel_path, rules in engine_expectations.items():
+            with open(os.path.join(self.root_dir, rel_path), "r", encoding="utf-8") as fh:
+                src = fh.read()
+            for needle in rules["must_contain"]:
+                self.assertIn(needle, src, f"{rel_path} must contain {needle!r}")
+            for forbidden in rules["must_not_contain"]:
+                self.assertNotIn(forbidden, src, f"{rel_path} must not contain {forbidden!r}")
+
+        # 2. Runtime Node VM check for Passport FC share grid in ES vs EN
+        node_script = """
+        const fs = require('fs');
+        const assert = require('assert');
+        eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));
+        const passportSrc = fs.readFileSync('src/engines/passport_fc.js', 'utf8');
+        const fnMatch = passportSrc.match(/function generateEmojiGrid[\\s\\S]*?\\n    \\}/);
+        const natMatch = passportSrc.match(/function localizeNationality[\\s\\S]*?\\n    \\}/);
+        assert.ok(fnMatch && natMatch, 'Expected generateEmojiGrid and localizeNationality in passport_fc.js');
+
+        const activeGameData = {
+          steps: [
+            { nationality: 'Portugal' },
+            { nationality: 'Netherlands' },
+            { nationality: 'Belgium' },
+            { nationality: 'North Macedonia' },
+          ],
+        };
+        const stepRecords = [{ won: true }, { won: true }, { won: false }, { won: false }];
+        const getFlag = () => '🏳️';
+
+        const runGrid = new Function(
+          'FootyI18n',
+          'activeGameData',
+          'stepRecords',
+          'getFlag',
+          natMatch[0] + '\\n' + fnMatch[0] + '\\nreturn generateEmojiGrid(false, 2, 4);'
+        );
+
+        FootyI18n.setLang('es');
+        const esGrid = runGrid(FootyI18n, activeGameData, stepRecords, getFlag);
+        assert.ok(esGrid.includes('Paso 1: 🏳️ Portugal'), esGrid);
+        assert.ok(esGrid.includes('Paso 2: 🏳️ Países Bajos'), esGrid);
+        assert.ok(esGrid.includes('Paso 3: 🏳️ Bélgica'), esGrid);
+        assert.ok(esGrid.includes('Paso 4: 🏳️ Macedonia del Norte'), esGrid);
+        assert.ok(!esGrid.includes('Step '), 'Spanish share grid leaked English Step prefix: ' + esGrid);
+        assert.ok(!esGrid.includes('Netherlands'), 'Spanish share grid leaked Netherlands: ' + esGrid);
+
+        FootyI18n.setLang('en');
+        const enGrid = runGrid(FootyI18n, activeGameData, stepRecords, getFlag);
+        assert.ok(enGrid.includes('Step 2: 🏳️ Netherlands'), enGrid);
+        assert.ok(enGrid.includes('Step 4: 🏳️ North Macedonia'), enGrid);
+        console.log('OK');
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(
+            res.returncode, 0, f"Passport FC runtime share grid check failed: {res.stderr}"
+        )
+        self.assertIn("OK", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
