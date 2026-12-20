@@ -998,13 +998,26 @@
         cards.push(emptyEl);
       }
 
+      const ACCENT_HEX_TO_HUE = {
+        '#00f0ff': 'cyan',
+        '#39ff14': 'green',
+        '#f59e0b': 'amber',
+        '#a3e635': 'lime',
+        '#e879f9': 'fuchsia',
+        '#38bdf8': 'sky',
+        '#f97316': 'orange',
+        '#10b981': 'emerald',
+        '#c084fc': 'purple',
+        '#a855f7': 'purple',
+        '#ff6699': 'pink',
+        '#ec4899': 'pink',
+        '#06b6d4': 'teal',
+        '#f43f5e': 'rose',
+      };
+      const resolveAccentHue = (hex) => ACCENT_HEX_TO_HUE[(hex || '').toLowerCase()] || 'green';
+
       orderedGames.forEach((game) => {
-        // Derive Tailwind-like inline styles from accentHex
-        const hex = game.accentHex || '#39ff14';
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
-        const rgb = `${r},${g},${b}`;
+        const hue = resolveAccentHue(game.accentHex || '#39ff14');
 
         const isComingSoon = game.status === 'coming_soon';
         const todayStatus = game.todayStatus || { status: 'unplayed' };
@@ -1017,16 +1030,17 @@
           `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
         const newBadgeHtml = isNew
           ? renderBadge(
-              'fa-new-game-tag bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] px-2.5 py-1 shadow-sm shadow-[#00f0ff]/10',
+              'fa-new-game-tag fa-accent-badge-cyan border px-2.5 py-1 shadow-sm',
               'auto_awesome',
               copy.newBadge,
-              'text-[#00f0ff]'
+              'fa-accent-cyan'
             )
           : '';
 
         let badgeHtml = '';
         let ctaText = copy.playCta;
-        let ctaStyle = `color:rgb(${rgb});`;
+        let ctaColorClass = `fa-accent-${hue}`;
+        let ctaStyleAttr = '';
         const scoreStr =
           todayStatus.score !== undefined && todayStatus.maxScore !== undefined
             ? ` (${todayStatus.score}/${todayStatus.maxScore})`
@@ -1071,7 +1085,8 @@
             'text-orange-400'
           );
           ctaText = copy.continueCta;
-          ctaStyle = 'color:var(--fa-in-progress-text, #fb923c);';
+          ctaColorClass = '';
+          ctaStyleAttr = ' style="color:var(--fa-in-progress-text, #fb923c);"';
         }
 
         const card = document.createElement(isComingSoon ? 'div' : 'a');
@@ -1084,11 +1099,11 @@
           }
         }
         card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
-        card.style.cssText = `--fa-accent-rgb:${rgb};`;
         if (isComingSoon) card.title = copy.comingSoonTitle;
 
         const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
-        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+        const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
+        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
         cards.push(card);
       });
 
