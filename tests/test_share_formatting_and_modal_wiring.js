@@ -1509,6 +1509,230 @@ async function runAsyncModalTests() {
       '  ✓ Verified distinct share_surface values for all 5 triggers and #stats-share-btn lives preservation'
     );
   }
+
+  // Test 3g: More or Less lives reporting, customEmojiGrid, partial-finish copy, tied H2H tiebreaker,
+  // EN/ES inline FootyUI.share(), backInTimeLinks visibility, and #stats-share-btn lives preservation
+  {
+    const molGrid = '🟩🟩🟥🟩🟩\n🟩🟥🟩🟩🟩';
+
+    for (const lang of ['en', 'es']) {
+      const isEs = lang === 'es';
+      const baseUrl = isEs
+        ? 'https://playmaker.best/es/games/more_or_less.html'
+        : 'https://playmaker.best/games/more_or_less.html';
+
+      // Prepare an incoming tied H2H challenge (same score 8/10, challenger has fewer lives: 2 vs player's 3)
+      const envSeed = createMockWindow({ lang, url: baseUrl });
+      const { FootyUI: seedUI } = loadFootyEnv(envSeed.mockWin);
+      const encodedH2H = seedUI.encodeChallengePayload({
+        score: 8,
+        maxScore: 10,
+        lives: 2,
+        outcome: 'partial',
+        name: 'Alex',
+      });
+      const h2hUrl = `${baseUrl}#c=${encodedH2H}`;
+
+      const envMol = createMockWindow({ lang, url: h2hUrl });
+      envMol.mockWin.location.hash = `#c=${encodedH2H}`;
+      envMol.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+      const { FootyUI: FootyUIMol } = loadFootyEnv(envMol.mockWin);
+
+      // Verify tied H2H tiebreaker directly via compareChallengeResults()
+      const cmpWin = FootyUIMol.compareChallengeResults(
+        { score: 8, maxScore: 10, lives: 3, outcome: 'partial' },
+        { score: 8, maxScore: 10, lives: 2, outcome: 'partial', name: 'Alex' }
+      );
+      assert.strictEqual(
+        cmpWin.verdict,
+        'win',
+        `[${lang}] More or Less 8/10 with 3 lives must beat tied 8/10 with 2 lives`
+      );
+      const cmpLose = FootyUIMol.compareChallengeResults(
+        { score: 8, maxScore: 10, lives: 0, outcome: 'partial' },
+        { score: 8, maxScore: 10, lives: 2, outcome: 'partial', name: 'Alex' }
+      );
+      assert.strictEqual(
+        cmpLose.verdict,
+        'loss',
+        `[${lang}] Omitted/0 lives must lose tied 8/10 tiebreaker against 2 lives`
+      );
+
+      // Build modal DOM with #bit-wrapper (initially hidden) & #back-in-time-container
+      const modalM = envMol.registerEl(createMockElement('result-modal', 'div'));
+      const cardM = createMockElement('modal-card-mol', 'div');
+      cardM.classList.add('fa-modal-card');
+      const bitWrapM = envMol.registerEl(createMockElement('bit-wrapper', 'div'));
+      bitWrapM.classList.add('hidden');
+      const bitContainerM = envMol.registerEl(createMockElement('back-in-time-container', 'div'));
+      bitWrapM.appendChild(bitContainerM);
+      const actionRowM = createMockElement('modal-actions-mol', 'div');
+      const shareBtnM = envMol.registerEl(createMockElement('modal-share-btn', 'button'));
+      actionRowM.appendChild(shareBtnM);
+      cardM.appendChild(bitWrapM);
+      cardM.appendChild(actionRowM);
+      modalM.appendChild(cardM);
+
+      const origCardInsertM = cardM.insertBefore.bind(cardM);
+      cardM.insertBefore = (node, ref) => {
+        envMol.registerEl(node);
+        return origCardInsertM(node, ref);
+      };
+      const origActionInsertM = actionRowM.insertBefore.bind(actionRowM);
+      actionRowM.insertBefore = (node, ref) => {
+        envMol.registerEl(node);
+        return origActionInsertM(node, ref);
+      };
+
+      const storageM = new FootyUIMol.FootyStorage('more_or_less');
+      const bitLinks = FootyUIMol.buildBackInTimeLinks('more_or_less', 7, storageM, 42);
+      assert.ok(bitLinks.length > 0, `[${lang}] Puzzle #42 must generate Back-in-Time links`);
+
+      const shareOpts = {
+        gameId: 'more_or_less',
+        puzzleNum: 42,
+        won: false,
+        isPartial: true,
+        outcome: 'partial',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        initialLives: 5,
+        customEmojiGrid: molGrid,
+        url: baseUrl,
+      };
+
+      const modalCtrlM = new FootyUIMol.FootyModal({
+        modalId: 'result-modal',
+        backInTimeContainerId: 'back-in-time-container',
+      });
+      modalCtrlM.show({
+        ...shareOpts,
+        backInTimeLinks: bitLinks,
+      });
+
+      // Verify #bit-wrapper unhidden on daily run
+      assert.strictEqual(
+        bitWrapM.classList.contains('hidden'),
+        false,
+        `[${lang}] #bit-wrapper must be unhidden when backInTimeLinks are passed`
+      );
+      assert.ok(
+        bitContainerM.children.length > 0,
+        `[${lang}] #back-in-time-container must render archive links`
+      );
+
+      // Verify inline FootyUI.share() emits localized EN/ES card, exact 2x5 grid, real lives, and _p42.html + #c=
+      envMol.clipboardWrites.length = 0;
+      FootyUIMol.share({ ...shareOpts, shareSurface: 'inline_summary' });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(envMol.clipboardWrites.length, 1, `[${lang}] Inline share must copy text`);
+      const sharedText = envMol.clipboardWrites[0];
+      assert.ok(
+        sharedText.includes(
+          isEs ? '⚽ Playmaker: Más o Menos #42' : '⚽ Playmaker: More or Less #42'
+        ),
+        `[${lang}] Expected localized More or Less title in:\n${sharedText}`
+      );
+      assert.ok(
+        sharedText.includes(molGrid),
+        `[${lang}] Expected custom 2x5 emoji grid in:\n${sharedText}`
+      );
+      assert.ok(
+        sharedText.includes(isEs ? '¡CADENA SUPERADA!' : 'CHAIN SURVIVED!'),
+        `[${lang}] Partial finish must show partial status copy in:\n${sharedText}`
+      );
+      assert.ok(
+        !sharedText.includes(isEs ? '¡CADENA COMPLETADA!' : 'CHAIN CONQUERED!'),
+        `[${lang}] Partial finish must NOT show perfect-win status copy in:\n${sharedText}`
+      );
+      assert.ok(
+        sharedText.includes(isEs ? '❤️ 3 vidas' : '❤️ 3 left'),
+        `[${lang}] Share text must report real remaining lives (3) in:\n${sharedText}`
+      );
+      const urlMatch = sharedText.match(/https:\/\/\S+/);
+      assert.ok(urlMatch, `[${lang}] Share text must contain permalink URL`);
+      const parsedMolUrl = new URL(urlMatch[0]);
+      assert.strictEqual(
+        `${parsedMolUrl.origin}${parsedMolUrl.pathname}`,
+        isEs
+          ? 'https://playmaker.best/es/games/more_or_less_p42.html'
+          : 'https://playmaker.best/games/more_or_less_p42.html',
+        `[${lang}] Inline share must emit permanent _p42.html URL`
+      );
+      const molHashParams = new URLSearchParams(parsedMolUrl.hash.replace(/^#/, ''));
+      const decodedMol = FootyUIMol.decodeChallengePayload(molHashParams.get('c'));
+      assert.ok(decodedMol, `[${lang}] Inline share URL must encode #c= challenge payload`);
+      assert.strictEqual(decodedMol.score, 8);
+      assert.strictEqual(decodedMol.maxScore, 10);
+      assert.strictEqual(decodedMol.lives, 3, `[${lang}] Encoded #c= payload must carry lives=3`);
+      assert.strictEqual(decodedMol.outcome, 'partial');
+
+      // Verify Puzzle #1 / Back-in-Time empty backInTimeLinks keeps #bit-wrapper hidden
+      bitWrapM.classList.add('hidden');
+      bitContainerM.children.length = 0;
+      const p1Links = FootyUIMol.buildBackInTimeLinks('more_or_less', 7, storageM, 1);
+      assert.strictEqual(
+        p1Links.length,
+        0,
+        `[${lang}] Puzzle #1 must return empty backInTimeLinks`
+      );
+      modalCtrlM.show({
+        ...shareOpts,
+        puzzleNum: 1,
+        backInTimeLinks: p1Links,
+      });
+      assert.strictEqual(
+        bitWrapM.classList.contains('hidden'),
+        true,
+        `[${lang}] #bit-wrapper must remain hidden when backInTimeLinks is empty`
+      );
+    }
+
+    // Verify #stats-share-btn preserves lives when More or Less records lives alongside livesLeft
+    const envMolStats = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/more_or_less.html',
+    });
+    const todayIsoMol = new Date().toISOString().slice(0, 10);
+    envMolStats.mockWin.localStorage.setItem(
+      'footy_v2_more_or_less',
+      JSON.stringify({
+        played: 1,
+        won: 0,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: todayIsoMol,
+        lastPuzzleNum: 42,
+        history: {
+          42: {
+            won: false,
+            outcome: 'partial',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            livesLeft: 3,
+            date: todayIsoMol,
+          },
+        },
+      })
+    );
+    const molStatsModal = envMolStats.registerEl(createMockElement('stats-modal', 'div'));
+    const molStatsShareBtn = envMolStats.registerEl(createMockElement('stats-share-btn', 'button'));
+    molStatsModal.querySelector = (sel) => (sel === '#stats-share-btn' ? molStatsShareBtn : null);
+    const { FootyUI: FootyUIMolStats } = loadFootyEnv(envMolStats.mockWin);
+    FootyUIMolStats.openStatsModal();
+    molStatsShareBtn.dispatchEvent('click', { preventDefault: () => {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(
+      envMolStats.clipboardWrites[0].includes('❤️ 3 left'),
+      `More or Less #stats-share-btn must preserve lives (3), got:\n${envMolStats.clipboardWrites[0]}`
+    );
+
+    console.log(
+      '  ✓ Verified More or Less lives, customEmojiGrid, partial status, tied H2H tiebreaker, EN/ES inline share, BIT links, and #stats-share-btn'
+    );
+  }
 }
 
 // Test 4: Static regression guard on ALL game templates
