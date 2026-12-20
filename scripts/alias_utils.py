@@ -23,6 +23,15 @@ CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
 
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+
+
+def has_invisible_format_chars(text):
+    """Return True if *text* contains any Unicode format (Cf) character."""
+    if not text:
+        return False
+    return any(unicodedata.category(ch) == "Cf" for ch in str(text))
+
+
 _PUNCT_SEARCH_RE = re.compile(r"[-._']")
 _PUNCT_NON_WORD_RE = re.compile(r"[^\w\s]")
 _PUNCT_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")

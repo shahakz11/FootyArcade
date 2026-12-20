@@ -512,6 +512,10 @@ FootyUI.bootGamePermalink(
       saveCurrentProgress();
       FootyUI.trackHint({
         hintType: 'shared_clubs',
+        hintText:
+          teammate.shared_clubs && teammate.shared_clubs.length
+            ? teammate.shared_clubs.join(', ')
+            : '',
         step: currentRoundIdx + 1,
         target: teammate.name,
       });
@@ -541,6 +545,7 @@ FootyUI.bootGamePermalink(
       saveCurrentProgress();
       FootyUI.trackHint({
         hintType: 'nationality',
+        hintText: teammate.nationality || '',
         step: currentRoundIdx + 1,
         target: teammate.name,
       });

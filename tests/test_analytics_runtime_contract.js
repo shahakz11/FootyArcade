@@ -944,15 +944,17 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   ];
   const expectedLegacy33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
   const expectedLegacy39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
-  const expectedAll41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
+  const expectedLegacy41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
+  const expectedNew4TelemetryHeaders = ['Is Auto Open', 'Duration Ms', 'Setting', 'Value'];
+  const expectedAll45Headers = [...expectedLegacy41Headers, ...expectedNew4TelemetryHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v5_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v5_events'
+    'sheet_headers_v6_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v6_events'
   );
 
-  // 4a. Empty sheet -> creates all 41 headers in order and caches under sheet_headers_v5_events
+  // 4a. Empty sheet -> creates all 45 headers in order and caches under sheet_headers_v6_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -978,13 +980,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll41Headers,
-    'ensureEventsHeaders on empty sheet must create all 41 headers in exact order'
+    expectedAll45Headers,
+    'ensureEventsHeaders on empty sheet must create all 45 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v5_events')),
-    expectedAll41Headers,
-    'ensureEventsHeaders must cache all 41 headers under sheet_headers_v5_events'
+    JSON.parse(cacheStore.get('sheet_headers_v6_events')),
+    expectedAll45Headers,
+    'ensureEventsHeaders must cache all 45 headers under sheet_headers_v6_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1270,14 +1272,67 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      [...expectedNew6ShareLocaleHeaders, 'Challenge Result', 'League ID'],
-      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result and League ID in positions 34..41'
+      [
+        ...expectedNew6ShareLocaleHeaders,
+        'Challenge Result',
+        'League ID',
+        ...expectedNew4TelemetryHeaders,
+      ],
+      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, and 4 telemetry columns in positions 34..45'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll41Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v5_events')),
-      expectedAll41Headers,
-      'Migrated 41 headers must be cached under sheet_headers_v5_events'
+      JSON.parse(cacheStore.get('sheet_headers_v6_events')),
+      expectedAll45Headers,
+      'Migrated 45 headers must be cached under sheet_headers_v6_events'
+    );
+  }
+
+  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value without shifting
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy39Headers));
+  {
+    const sheetHeaders = expectedLegacy39Headers.slice();
+    const addedCols = [];
+    const mock39ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock39ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 39)),
+      expectedLegacy39Headers,
+      'Legacy columns 1..39 must remain untouched'
+    );
+    assert.deepStrictEqual(
+      addedCols,
+      ['Challenge Result', 'League ID', ...expectedNew4TelemetryHeaders],
+      'Legacy 39-column sheet must append Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, and Value'
+    );
+    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v6_events')),
+      expectedAll45Headers,
+      'Migrated 45 headers from 39-col sheet must be cached under sheet_headers_v6_events'
     );
   }
 
@@ -1305,13 +1360,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v5_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v6_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v5_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v6_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV5Sheet = {
+    const mockStaleV6Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1334,13 +1389,77 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV5Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV6Sheet);
     assert.deepStrictEqual(
       addedCols,
-      [...expectedNew12Headers, ...expectedNew6ShareLocaleHeaders, 'Challenge Result', 'League ID'],
-      'Stale v5 cache missing expected columns must not short-circuit migration'
+      [
+        ...expectedNew12Headers,
+        ...expectedNew6ShareLocaleHeaders,
+        'Challenge Result',
+        'League ID',
+        ...expectedNew4TelemetryHeaders,
+      ],
+      'Stale v6 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll41Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll45Headers);
+  }
+
+  // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
+  {
+    const htpRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'how_to_play_close',
+          gameId: 'linem_up',
+          method: 'close_button',
+          is_auto_open: false,
+          duration_ms: 0,
+        },
+        ts
+      )
+    );
+    assert.strictEqual(
+      htpRow[headers.indexOf('Is Auto Open')],
+      false,
+      'buildEventsRow must preserve boolean false for is_auto_open'
+    );
+    assert.strictEqual(
+      htpRow[headers.indexOf('Duration Ms')],
+      0,
+      'buildEventsRow must preserve numeric 0 for duration_ms'
+    );
+
+    const htpAutoRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'how_to_play_close',
+          gameId: 'linem_up',
+          method: 'escape',
+          is_auto_open: true,
+          duration_ms: 4120,
+        },
+        ts
+      )
+    );
+    assert.strictEqual(htpAutoRow[headers.indexOf('Is Auto Open')], true);
+    assert.strictEqual(htpAutoRow[headers.indexOf('Duration Ms')], 4120);
+
+    const settingRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'display_setting_toggle',
+          gameId: 'linem_up',
+          setting: 'theme',
+          value: 'dark',
+        },
+        ts
+      )
+    );
+    assert.strictEqual(settingRow[headers.indexOf('Setting')], 'theme');
+    assert.strictEqual(settingRow[headers.indexOf('Value')], 'dark');
   }
 
   // 4e2. buildEventsRow maps league_id / leagueId to League ID column
@@ -3278,6 +3397,348 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 14 Passed: League Mode league_id attribution across all 14 EN/ES hubs, game events, GA4, webhook, and delegated hub game clicks'
+    );
+  }
+
+  // ── Test 15: FootyModal.show daily_completed & cross-game is_returning_player ──
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+
+    // Player completed top_transfers today (1 play) and now completes linem_up (1 play)
+    const otherStorage = new env.FootyUI.FootyStorage('top_transfers');
+    otherStorage.recordResult(100, true, 10, 10, false, 'win');
+    const activeStorage = new env.FootyUI.FootyStorage('linem_up');
+    activeStorage.recordResult(42, true, 6, 6, false, 'win');
+
+    env.fetchCalls.length = 0;
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'VICTORY',
+    });
+
+    const gameEnd = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(gameEnd, 'FootyModal.show must emit game_end');
+    assert.strictEqual(
+      gameEnd.body.daily_completed,
+      2,
+      'game_end must include daily_completed count from FootyDailyProgress.getSnapshot'
+    );
+    assert.strictEqual(
+      gameEnd.body.is_returning_player,
+      true,
+      'is_returning_player must be true when total plays across all live games > 1'
+    );
+
+    // Fresh player with only 1 total play across all games
+    const freshEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+    const freshStorage = new freshEnv.FootyUI.FootyStorage('linem_up');
+    freshStorage.recordResult(42, true, 6, 6, false, 'win');
+    freshEnv.fetchCalls.length = 0;
+    const freshModal = new freshEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    freshModal.show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'VICTORY',
+    });
+    const freshEnd = freshEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(freshEnd, 'Fresh player FootyModal.show must emit game_end');
+    assert.strictEqual(freshEnd.body.daily_completed, 1);
+    assert.strictEqual(freshEnd.body.is_returning_player, false);
+
+    console.log(
+      '  ✓ Test 15 Passed: FootyModal.show emits daily_completed and cross-game is_returning_player on game_end'
+    );
+  }
+
+  // ── Test 16: var_decision emits after opts.onVarAccepted with client rejection context ──
+  {
+    async function runVarCase({ fetchBehavior, onVarAccepted }) {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/club_connect.html',
+        consent: 'granted',
+      });
+      const events = [];
+      const sandboxFetch = (u, o) => {
+        const body = o && o.body ? JSON.parse(o.body) : null;
+        if (body && body.type === 'event') {
+          events.push(body);
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+          });
+        }
+        return fetchBehavior(u, o);
+      };
+      // Patch global fetch in the VM via a fresh context using custom fetch
+      const parsedUrl = new URL('https://playmaker.best/games/club_connect.html');
+      const mockDoc = env.doc;
+      const sb = {
+        window: {
+          location: {
+            href: parsedUrl.href,
+            hostname: parsedUrl.hostname,
+            pathname: parsedUrl.pathname,
+            search: '',
+            hash: '',
+          },
+          document: mockDoc,
+          PUZZLE_NUMBER: 10,
+          PUZZLE_ID: 1010,
+          gtag: () => {},
+          dataLayer: [],
+          fetch: sandboxFetch,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          matchMedia: () => ({ matches: false }),
+        },
+        document: mockDoc,
+        localStorage: {
+          _s: { playmaker_cookie_consent: 'granted' },
+          getItem(k) {
+            return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null;
+          },
+          setItem(k, v) {
+            this._s[k] = String(v);
+          },
+          removeItem(k) {
+            delete this._s[k];
+          },
+        },
+        sessionStorage: {
+          _s: {},
+          getItem(k) {
+            return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null;
+          },
+          setItem(k, v) {
+            this._s[k] = String(v);
+          },
+          removeItem(k) {
+            delete this._s[k];
+          },
+        },
+        navigator: { language: 'en-US', userAgent: 'node-vm-test' },
+        location: {
+          href: parsedUrl.href,
+          hostname: parsedUrl.hostname,
+          pathname: parsedUrl.pathname,
+          search: '',
+          hash: '',
+        },
+        fetch: sandboxFetch,
+        URL,
+        URLSearchParams,
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Date,
+        Math,
+        JSON,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        setInterval: () => 0,
+        clearInterval: () => {},
+        crypto: { randomUUID: () => '22222222-3333-4444-5555-666666666666' },
+      };
+      sb.self = sb.window;
+      sb.globalThis = sb;
+      sb.window.window = sb.window;
+      const ctx = vm.createContext(sb);
+      vm.runInContext(FOOTY_I18N_CODE, ctx);
+      sb.FootyI18n = sb.window.FootyI18n;
+      vm.runInContext(FOOTY_UI_CODE, ctx);
+
+      sb.window.FootyUI.startVarReview({
+        gameId: 'club_connect',
+        puzzleNum: 10,
+        puzzleId: 1010,
+        guess: 'Arsenal',
+        theme: 'Club Connect',
+        context: 'test',
+        onVarAccepted,
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      return events.filter((e) => e.eventName === 'var_decision');
+    }
+
+    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true
+    const rejectedDecisions = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
+        }),
+      onVarAccepted: () => false,
+    });
+    assert.strictEqual(rejectedDecisions.length, 1, 'Client-rejected VAR must emit 1 var_decision');
+    assert.strictEqual(rejectedDecisions[0].isCorrect, false);
+    assert.ok(
+      rejectedDecisions[0].extraDetails.includes('client_rejected: true'),
+      `Expected client_rejected context, got: ${rejectedDecisions[0].extraDetails}`
+    );
+
+    // 2. Server accepts, client callback accepts -> isCorrect: true
+    const acceptedDecisions = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(acceptedDecisions.length, 1, 'Accepted VAR must emit 1 var_decision');
+    assert.strictEqual(acceptedDecisions[0].isCorrect, true);
+
+    // 3. Network timeout -> single var_decision with error: timeout
+    const timeoutDecisions = await runVarCase({
+      fetchBehavior: () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        return Promise.reject(err);
+      },
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(timeoutDecisions.length, 1, 'Timeout VAR must emit exactly 1 var_decision');
+    assert.strictEqual(timeoutDecisions[0].isCorrect, false);
+    assert.ok(timeoutDecisions[0].extraDetails.includes('error: timeout'));
+
+    console.log(
+      '  ✓ Test 16 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+    );
+  }
+
+  // ── Test 17: display_setting_toggle, /answers/ _p{N}.html archive_replay_click, and how_to_play_close forwarding ──
+  {
+    // 17a. display_setting_toggle forwards setting and value to both webhook and GA4 gtag
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackEvent('display_setting_toggle', { setting: 'theme', value: 'dark' });
+
+      const webhookEv = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'display_setting_toggle'
+      );
+      const gtagEv = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'display_setting_toggle'
+      );
+      assert.ok(webhookEv, 'Webhook must receive display_setting_toggle');
+      assert.ok(gtagEv, 'GA4 gtag must receive display_setting_toggle');
+      assert.strictEqual(webhookEv.body.setting, 'theme');
+      assert.strictEqual(webhookEv.body.value, 'dark');
+      assert.strictEqual(gtagEv[2].setting, 'theme');
+      assert.strictEqual(gtagEv[2].value, 'dark');
+    }
+
+    // 17b. Clicking a _p42.html link on /answers/ sends puzzleNum: 42 in webhook and puzzle_num: 42 in gtag
+    {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/answers/',
+        consent: 'granted',
+        puzzleNum: 0,
+        puzzleId: 0,
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const anchor = {
+        tagName: 'A',
+        getAttribute: (k) => (k === 'href' ? '/games/top_transfers_p42.html' : null),
+        closest(sel) {
+          if (sel === 'a[href]') return this;
+          return null;
+        },
+      };
+      env.doc.body.dispatchEvent('click', { target: anchor });
+
+      const replayWebhook =
+        beaconCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click') ||
+        env.fetchCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click');
+      const replayGtag = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'archive_replay_click'
+      );
+      assert.ok(replayWebhook, 'Webhook must receive archive_replay_click from /answers/');
+      assert.ok(replayGtag, 'GA4 gtag must receive archive_replay_click from /answers/');
+      assert.strictEqual(
+        replayWebhook.body.puzzleNum,
+        42,
+        '/answers/ _p42.html click must send puzzleNum: 42 in webhook payload'
+      );
+      assert.strictEqual(
+        replayGtag[2].puzzle_num,
+        42,
+        '/answers/ _p42.html click must send puzzle_num: 42 to window.gtag'
+      );
+
+      // Direct trackEvent with snake_case puzzle_num must also resolve puzzleNum and puzzle_num
+      beaconCalls.length = 0;
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.FootyUI.trackEvent('archive_replay_click', { game_id: 'linem_up', puzzle_num: 99 });
+      const snakeWebhook =
+        beaconCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click') ||
+        env.fetchCalls.find((c) => c.body && c.body.eventName === 'archive_replay_click');
+      const snakeGtag = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'archive_replay_click'
+      );
+      assert.strictEqual(snakeWebhook.body.puzzleNum, 99);
+      assert.strictEqual(snakeGtag[2].puzzle_num, 99);
+    }
+
+    // 17c. how_to_play_close forwards falsy is_auto_open: false and duration_ms: 0 to webhook and gtag
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackEvent('how_to_play_close', {
+        method: 'close_button',
+        is_auto_open: false,
+        duration_ms: 0,
+      });
+
+      const htpWebhook = env.fetchCalls.find(
+        (c) => c.body && c.body.eventName === 'how_to_play_close'
+      );
+      const htpGtag = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'how_to_play_close');
+      assert.ok(htpWebhook, 'Webhook must receive how_to_play_close');
+      assert.ok(htpGtag, 'GA4 gtag must receive how_to_play_close');
+      assert.strictEqual(htpWebhook.body.is_auto_open, false);
+      assert.strictEqual(htpWebhook.body.duration_ms, 0);
+      assert.strictEqual(htpGtag[2].is_auto_open, false);
+      assert.strictEqual(htpGtag[2].duration_ms, 0);
+    }
+
+    console.log(
+      '  ✓ Test 17 Passed: display_setting_toggle, /answers/ _p{N}.html archive_replay_click, and how_to_play_close forward all parameters cleanly'
     );
   }
 
