@@ -356,13 +356,40 @@ function bootPlayerChain({
 async function runTests() {
   // ── Test 1: World Cup puzzle 42 — 0 upfront badges & < 1 ms upfront JS time ──
   console.log('Test 1: World Cup puzzle 42 — zero upfront badges and sub-millisecond summary');
-  const wcPack = JSON.parse(
+  const wcManifest = JSON.parse(
     fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain.json'),
+      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', 'index.json'),
       'utf8'
     )
   );
-  const puzzle42 = JSON.parse(JSON.stringify(wcPack.puzzles.find((p) => p.puzzle_num === 42).data));
+  const puzzle42Idx = 41;
+  const chunkSize = wcManifest.chunk_size || 10;
+  const chunkIdx = Math.floor(puzzle42Idx / chunkSize);
+  const wcChunk = JSON.parse(
+    fs.readFileSync(
+      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', `c${chunkIdx}.json`),
+      'utf8'
+    )
+  );
+  const puzzle42 = JSON.parse(
+    JSON.stringify(wcChunk.puzzles.find((p) => p.puzzle_num === 42).data)
+  );
+  for (const step of puzzle42.steps) {
+    if (step.valid_players_pool) {
+      const poolId = step.valid_players_pool.id;
+      const pool = JSON.parse(
+        fs.readFileSync(
+          path.join(ROOT, 'games', 'league-packs', '_pools', `${poolId}.json`),
+          'utf8'
+        )
+      );
+      step.valid_players = Array.isArray(pool) ? pool : pool.valid_players || [];
+      if (pool && Array.isArray(pool.valid_player_ids)) {
+        step.valid_player_ids = pool.valid_player_ids;
+      }
+      delete step.valid_players_pool;
+    }
+  }
   const totalValidPlayers = puzzle42.steps.reduce(
     (sum, s) => sum + (s.valid_players || []).length,
     0

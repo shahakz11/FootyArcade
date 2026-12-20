@@ -512,13 +512,15 @@ class TestStageHostingDist(unittest.TestCase):
             dist_dir = Path(tmp) / "dist"
             stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
 
-            sample_pack = (
-                dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers.json"
-            )
-            original_bytes = sample_pack.read_bytes()
+            sample_dir = dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers"
+            manifest_path = sample_dir / "index.json"
+            chunk0_path = sample_dir / "c0.json"
+            orig_manifest = manifest_path.read_bytes()
+            orig_chunk0 = chunk0_path.read_bytes()
 
-            # 1. Missing pack (EXPECTED_LEAGUE_PACK_COUNT - 1 instead of EXPECTED_LEAGUE_PACK_COUNT)
-            sample_pack.unlink()
+            # 1. Missing pack directory (EXPECTED_LEAGUE_PACK_COUNT - 1)
+            backup_dir = Path(tmp) / "backup_top_scorers"
+            shutil.move(str(sample_dir), str(backup_dir))
             errors, stats = verify_staged_dist(dist_dir)
             self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT - 1)
             self.assertTrue(
@@ -529,34 +531,58 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 f"Expected pack count mismatch error, got: {errors}",
             )
+            shutil.move(str(backup_dir), str(sample_dir))
 
-            # 2. Malformed JSON
-            sample_pack.write_text("{not valid json", encoding="utf-8")
+            # 2. Malformed manifest JSON
+            manifest_path.write_text("{not valid json", encoding="utf-8")
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
-                any("Invalid JSON in staged league pack" in err for err in errors),
-                f"Expected malformed JSON error, got: {errors}",
+                any("Invalid JSON in staged league pack manifest" in err for err in errors),
+                f"Expected malformed manifest JSON error, got: {errors}",
             )
+            manifest_path.write_bytes(orig_manifest)
 
-            # 3. Empty puzzles array
-            sample_pack.write_text(
-                json.dumps({"league": "premier-league", "puzzles": []}), encoding="utf-8"
-            )
+            # 3. Empty puzzles array in chunk
+            chunk0_path.write_text(json.dumps({"puzzles": []}), encoding="utf-8")
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
                 any("Empty or missing 'puzzles' array" in err for err in errors),
-                f"Expected empty puzzles error, got: {errors}",
+                f"Expected empty chunk puzzles error, got: {errors}",
             )
+            chunk0_path.write_bytes(orig_chunk0)
 
-            # 4. Oversized league packs
-            sample_pack.write_bytes(original_bytes)
+            # 4. Legacy monolithic file rejected
+            legacy_file = (
+                dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers.json"
+            )
+            legacy_file.write_text("{}", encoding="utf-8")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Unexpected entry in dist/games/league-packs/" in err for err in errors),
+                f"Expected legacy monolithic file error, got: {errors}",
+            )
+            legacy_file.unlink()
+
+            # 5. Missing shared pool referenced by player_chain chunk
+            pools_dir = dist_dir / "games" / "league-packs" / "_pools"
+            first_pool = sorted(pools_dir.glob("*.json"))[0]
+            first_pool_bytes = first_pool.read_bytes()
+            first_pool.unlink()
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Missing shared pool" in err for err in errors),
+                f"Expected missing shared pool error, got: {errors}",
+            )
+            first_pool.write_bytes(first_pool_bytes)
+
+            # 6. Oversized league packs
             errors, _ = verify_staged_dist(dist_dir, max_league_packs_bytes=1024)
             self.assertTrue(
                 any("games/league-packs" in err and "exceeds ceiling" in err for err in errors),
                 f"Expected league-packs size ceiling error, got: {errors}",
             )
 
-            # 5. Missing games/league-packs directory when footy-league-mode.min.js is staged
+            # 7. Missing games/league-packs directory when footy-league-mode.min.js is staged
             shutil.rmtree(dist_dir / "games" / "league-packs")
             errors, stats = verify_staged_dist(dist_dir)
             self.assertEqual(stats["league_pack_files"], 0)
