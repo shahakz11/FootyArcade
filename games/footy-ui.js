@@ -8059,6 +8059,7 @@
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
+  const LOWER_IS_BETTER_GAMES = new Set(['club_connect']);
 
   function utf8ToBytes(str) {
     const bytes = [];
@@ -8203,7 +8204,22 @@
     ) {
       return null;
     }
-    const diff = pScore - cScore || pLives - cLives;
+    const gameId = String(playerResult.gameId || challenge.gameId || '');
+    let diff = pScore - cScore || pLives - cLives;
+    if (LOWER_IS_BETTER_GAMES.has(gameId)) {
+      const rank = (r) =>
+        r.outcome === 'win' || r.outcome === 'w'
+          ? 1
+          : r.outcome === 'loss' || r.outcome === 'l'
+            ? 0
+            : typeof r.won === 'boolean'
+              ? +r.won
+              : null;
+      const pWin = rank(playerResult);
+      const cWin = rank(challenge);
+      diff =
+        (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
+    }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
     return {
@@ -10662,7 +10678,14 @@
         const comparison =
           activeChallenge && opts.score !== undefined
             ? compareChallengeResults(
-                { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+                {
+                  gameId: activeGameId,
+                  score: opts.score,
+                  maxScore: opts.maxScore,
+                  lives: opts.lives,
+                  won: Boolean(opts.won),
+                  outcome,
+                },
                 activeChallenge
               )
             : null;
