@@ -191,6 +191,40 @@
     el.scrollIntoView(options);
   }
 
+  const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
+  const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
+  const ICON_ARROW_FORWARD = 'M5 12h14m-7-7 7 7-7 7';
+  const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
+  const ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
+  const ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
+  const ICON_CLOSE = 'M18 6 6 18M6 6l12 12';
+  const ICON_COOKIE =
+    'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M9 9h0m7 6h0m-4-3h0m-3 4h0';
+  const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
+  const ICON_EMOJI_EVENTS =
+    'M6 4H3v4a3 3 0 0 0 3 3m12-7h3v4a3 3 0 0 1-3 3M6 3h12v6a6 6 0 0 1-12 0zm6 12v6m-4 0h8';
+  const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
+  const ICON_HISTORY = 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l4 2';
+  const ICON_HOME = 'M3 10 12 3l9 7v11H3zm6 11v-8h6v8';
+  const ICON_INSTALL_MOBILE = 'M6 2h12v20H6zm6 16h0';
+  const ICON_IOS_SHARE = 'M4 12v9h16v-9M16 6l-4-4-4 4m4-4v13';
+  const ICON_LEADERBOARD = 'M18 20V10M12 20V4M6 20v-6';
+  const ICON_LINK =
+    'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+  const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
+  const ICON_RATE_REVIEW = 'M3 4h18v13H7l-4 4zm5 6h8m-8 3h5';
+  const ICON_ROTATE_RIGHT = 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5';
+  const ICON_SHARE =
+    'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
+  const ICON_SPORTS_SOCCER =
+    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
+
+  function faIconSvg(d, size = 18, className = '', style = '', sw = 2) {
+    const c = className ? ` class="${className}"` : '';
+    const s = style ? ` style="${style}"` : '';
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${c}${s} aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  }
+
   /**
    * Renders an accessible, localized outcome status badge pairing an
    * aria-hidden Material Symbols icon with visible text (WCAG 2.2 SC 1.4.1 / G14 / G205).
@@ -4643,7 +4677,7 @@
 
       banner.innerHTML =
         `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
-        `<div class="fa-consent-copy"><span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>` +
+        `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
         `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
         `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
         `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
@@ -5999,7 +6033,7 @@
     trigger.className = 'fa-feedback-trigger';
     trigger.id = 'fa-feedback-btn';
     trigger.innerHTML = `
-          <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
+          ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
     const dock = $el('div');
@@ -6043,7 +6077,7 @@
     ];
     modal.innerHTML =
       `<div class="fa-feedback-modal-card">` +
-      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button"><span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span></button>` +
+      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
       `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
       `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
       `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +
@@ -6599,19 +6633,23 @@
 
   function showIOSInstallSheet() {
     if ($id('fa-pwa-ios-modal')) return;
-    const shareIconHtml =
-      '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
+    const shareIconHtml = faIconSvg(
+      ICON_IOS_SHARE,
+      16,
+      '',
+      'display:inline-block;vertical-align:middle;color:#39ff14;'
+    );
     const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
     overlay.innerHTML =
       `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
-      `<div style="display:flex; align-items:center; gap:10px;"><span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>` +
+      `<div style="display:flex; align-items:center; gap:10px;">${faIconSvg(ICON_INSTALL_MOBILE, 24, '', 'color:#39ff14;flex-shrink:0;')}` +
       `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
-      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
       `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, '', 'display:inline-block;vertical-align:middle;color:#39ff14;')}</span></div>` +
       `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
@@ -6648,8 +6686,8 @@
       `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
       `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
       `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
-      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}"><span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${uiT('pwa_install_btn', 'Install')}</button>` +
-      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}"><span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span></button></div></div>`;
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}">${faIconSvg(ICON_CLOSE, 18)}</button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown');
 
@@ -7571,8 +7609,7 @@
   }
 
   const formatTimeUntilNextUtcDay = () => FootyDailyProgress.formatUtcCountdown();
-  const statsSvg = (sz, sw, d) =>
-    `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"></path></svg>`;
+  const statsSvg = (sz, sw, d) => faIconSvg(d, sz, '', '', sw);
 
   function stopStatsCountdown() {
     if (statsCountdownInterval !== null) {
@@ -7786,14 +7823,6 @@
     return { theme, contrast };
   }
 
-  function _settingsSvg(size, strokeWidth, innerPaths) {
-    return (
-      `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
-      `stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" ` +
-      `stroke-linejoin="round" aria-hidden="true" focusable="false">${innerPaths}</svg>`
-    );
-  }
-
   function getDisplayPrefs() {
     try {
       if (typeof localStorage !== 'undefined' && localStorage) {
@@ -7914,7 +7943,7 @@
       `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
       `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
       `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
-      _settingsSvg(20, 2.25, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') +
+      faIconSvg(ICON_CLOSE, 20, '', '', 2.25) +
       `</button></div><div class="fa-settings-list">` +
       renderRow(
         'dark',
@@ -7996,11 +8025,9 @@
       _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
     );
     btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
-    btn.innerHTML = _settingsSvg(
-      20,
-      2,
-      '<circle cx="12" cy="12" r="3"/>' +
-        '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+    btn.innerHTML = faIconSvg(
+      'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+      20
     );
 
     btn.addEventListener('click', () => {
@@ -8033,6 +8060,27 @@
     if (langSwitcher && langSwitcher.parentNode) {
       const btn = _createSettingsButton();
       langSwitcher.parentNode.insertBefore(btn, langSwitcher.nextSibling || null);
+      return;
+    }
+
+    const backLobbyLink = $id('nav-back-lobby');
+    if (backLobbyLink && backLobbyLink.parentNode) {
+      const btn = _createSettingsButton();
+      backLobbyLink.parentNode.insertBefore(btn, backLobbyLink);
+      return;
+    }
+
+    const lastContainer =
+      typeof header.querySelector === 'function'
+        ? header.querySelector(':scope > div:last-child, :scope > nav:last-child')
+        : null;
+    if (lastContainer && typeof lastContainer.appendChild === 'function') {
+      lastContainer.appendChild(_createSettingsButton());
+      return;
+    }
+
+    if (typeof header.appendChild === 'function') {
+      header.appendChild(_createSettingsButton());
     }
   }
 
@@ -8374,8 +8422,13 @@
     banner.classList?.remove('hidden');
     banner.setAttribute?.('aria-label', bannerLabel);
     banner.innerHTML =
-      `<div class="fa-challenge-banner-body"><span class="material-symbols-outlined fa-challenge-banner-icon" aria-hidden="true">emoji_events</span><span class="fa-challenge-banner-text">${msgText}</span></div>` +
-      `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>`;
+      `<div class="fa-challenge-banner-body">` +
+      `${faIconSvg(ICON_EMOJI_EVENTS, 18, 'fa-challenge-banner-icon shrink-0')}` +
+      `<span class="fa-challenge-banner-text">${msgText}</span>` +
+      `</div>` +
+      `<button id="fa-challenge-dismiss-btn" type="button" class="fa-challenge-dismiss-btn" aria-label="${escapeStatsHtml(dismissLabel)}">` +
+      `${faIconSvg(ICON_CLOSE, 18)}` +
+      `</button>`;
 
     const dismissBtn =
       $id('fa-challenge-dismiss-btn') || banner.querySelector?.('#fa-challenge-dismiss-btn');
@@ -9351,13 +9404,13 @@
     );
 
     card.innerHTML =
-      `<span class="material-symbols-outlined text-4xl shrink-0" style="color:${color}" aria-hidden="true">${opts.isCorrect ? 'check_circle' : 'cancel'}</span>` +
+      `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0', `color:${color}`)}` +
       `<div style="flex:1;"><h4 class="font-headline text-lg uppercase italic tracking-wide" style="color:${color};margin:0;line-height:1.2;"></h4>` +
       `<p class="text-on-surface-variant text-xs font-semibold" style="margin:4px 0 0;color:#a3a3a3;line-height:1.3;"></p>` +
       (canShowVar
-        ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button"><span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">live_tv</span><span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
+        ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
         : canShowReportIssue
-          ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button"><span class="material-symbols-outlined" style="font-size:14px;" aria-hidden="true">flag</span><span>${reportIssueLabel}</span></button></div>`
+          ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">${faIconSvg(ICON_FLAG, 14)}<span>${reportIssueLabel}</span></button></div>`
           : '') +
       `</div>`;
     const feedbackTitleEl = card.querySelector('h4');
@@ -9457,14 +9510,14 @@
 
     modalCard.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
-      `<div style="display:flex;align-items:center;gap:8px;"><span class="material-symbols-outlined" style="color:#39ff14;font-size:20px;" aria-hidden="true">live_tv</span>` +
+      `<div style="display:flex;align-items:center;gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
       `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', '')}</span></div>` +
       `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
       `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
       `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
       `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
       `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
-      `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;"><span class="material-symbols-outlined text-3xl animate-spin" style="color:#39ff14;" aria-hidden="true">rotate_right</span>` +
+      `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
       `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
       `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
       `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
@@ -9739,7 +9792,7 @@
         renderVarBox(
           'background:rgba(57,255,20,0.12);border:1px solid rgba(57,255,20,0.35);',
           '#39ff14',
-          'check_circle',
+          ICON_CHECK_CIRCLE,
           varT('var_appeal_upheld', ''),
           acceptedReason,
           tokenStatusNote
@@ -9867,7 +9920,7 @@
         renderVarBox(
           'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
           '#ff4d4d',
-          'cancel',
+          ICON_CANCEL,
           varT('var_challenge_failed', ''),
           rejectedReason,
           ''
@@ -10225,11 +10278,11 @@
 
       bar.innerHTML = `
               <div class="fa-post-game-status-wrap">
-                  <span class="material-symbols-outlined fa-post-game-icon" aria-hidden="true">check_circle</span>
+                  ${faIconSvg(ICON_CHECK_CIRCLE, 18, 'fa-post-game-icon shrink-0')}
                   <span class="fa-post-game-status">${statusText}</span>
               </div>
               <button id="fa-reopen-modal-btn" type="button">
-                  <span class="material-symbols-outlined fa-post-game-btn-icon" aria-hidden="true">leaderboard</span>
+                  ${faIconSvg(ICON_LEADERBOARD, 16, 'fa-post-game-btn-icon shrink-0')}
                   <span>${reopenText}</span>
               </button>
           `;
@@ -10677,7 +10730,7 @@
               : 'Your Share Card';
         const linkGlyph =
           resolvedPuzzleNum > 0
-            ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
+            ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
             : '';
         emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
         emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
@@ -10694,10 +10747,10 @@
       if (shareActionRow) {
         const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, lang).toUpperCase();
         const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, lang);
-        const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
+        const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
 
         if (shareBtn) {
-          shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
+          shareBtn.innerHTML = `${faIconSvg(ICON_SHARE, 15)} <span>${shareLabel}</span>`;
         }
 
         if (!copyBtn) {
@@ -10716,8 +10769,7 @@
           waBtn.type = 'button';
           waBtn.className =
             'py-2.5 px-3 bg-[#1ce876] text-black font-headline text-xs sm:text-sm uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5';
-          waBtn.innerHTML =
-            '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> <span>WHATSAPP</span>';
+          waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
           shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
         }
 
@@ -10874,7 +10926,7 @@
             `<div class="fa-h2h-vs">VS</div>` +
             `<div class="fa-h2h-col"><div class="fa-h2h-label">${friendLabel}</div><div class="fa-h2h-score">${comparison.challengerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.challengerLives}</div></div>` +
             `</div>` +
-            `<button id="fa-challenge-back-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+            `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
           const challengeBackBtn =
             $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
@@ -10971,7 +11023,7 @@
             `<span class="fa-modal-daily-progress-reset">${rightHtml}</span></div>` +
             `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${ariaLabel}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}" style="width: ${pct}%;"></div></div>`;
           const renderCta = (id, href, attr, title, pill) =>
-            `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+            `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
 
           if (activeLeague) {
             const slug = activeLeague.slug || '';
@@ -11088,7 +11140,7 @@
                   playNextTitle,
                   leftText
                 ) +
-                `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
+                `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link" ${leagueAttr}>${faIconSvg(ICON_ARROW_BACK, 14)}<span>${hubLabel}</span></a>`;
 
               const nextLeagueCtaEl =
                 ctaWrap.querySelector?.('#fa-modal-next-league-cta') ||
@@ -11124,7 +11176,7 @@
                   hubLabel,
                   `${solved}/${total}`
                 ) +
-                `<a id="fa-modal-league-daily-link" href="${dailyUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">sports_soccer</span><span>${dailyLabel}</span></a>`;
+                `<a id="fa-modal-league-daily-link" href="${dailyUrl}" class="fa-modal-league-hub-link" ${leagueAttr}>${faIconSvg(ICON_SPORTS_SOCCER, 14)}<span>${dailyLabel}</span></a>`;
 
               const leagueHubCtaEl =
                 ctaWrap.querySelector?.('#fa-modal-league-hub-cta') ||
@@ -11214,7 +11266,7 @@
             } else {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
               const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
+              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
 
               const allDoneCtaEl =
                 ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
@@ -11240,7 +11292,7 @@
             const a = $el('a');
             a.href = link.href;
             a.className = 'fa-bit-link';
-            a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
+            a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}${link.label}`;
             const archiveGameId = link.gameId || opts.gameId || getActiveGameMetadata().gameId;
             const daysAgo =
               typeof link.daysAgo === 'number' && !isNaN(link.daysAgo)
