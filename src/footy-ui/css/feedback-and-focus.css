@@ -67,6 +67,7 @@
 .fa-feedback-modal-card {
     background: var(--fa-surface-bg);
     border: 1px solid var(--fa-border-subtle);
+    color: var(--fa-text-primary);
     border-radius: 24px;
     padding: 28px;
     width: 100%;

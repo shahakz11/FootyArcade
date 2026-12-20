@@ -27,6 +27,7 @@
 .htp-t { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .htp-t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .htp-cd, .htp-c, .htp-rk, .htp-n { background: var(--fa-htp-card-bg); }
+.htp-cd { color: var(--fa-text-primary); }
 .htp-c { padding: 8px 6px; align-items: center; }
 .htp-c, .htp-q { gap: 6px; }
 .htp-v { width: 100%; border: 1px dashed var(--fa-border-strong); border-radius: 4px; padding: 2px 5px; }

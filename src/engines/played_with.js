@@ -288,7 +288,7 @@ FootyUI.bootGamePermalink(
       steps.forEach((step, idx) => {
         const isUnlocked = revealedClues.includes(idx);
         const card = document.createElement('div');
-        card.className = `teammate-card rounded-2xl p-4 sm:p-5 border ${isUnlocked ? 'unlocked animate-fadeIn' : 'locked'}`;
+        card.className = `teammate-card rounded-2xl p-4 sm:p-5 border ${isUnlocked ? 'unlocked animate-fadeIn' : 'locked fa-locked-surface'}`;
 
         if (isUnlocked) {
           const isHintRevealed = revealedMatchHints.has(idx) || gameOver;

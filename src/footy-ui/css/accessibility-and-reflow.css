@@ -9,8 +9,8 @@ footer {
 }
 
 .fa-locked-surface {
-    background-color: var(--fa-locked-bg, #131313);
-    border-color: var(--fa-border-subtle);
+    background-color: var(--fa-locked-bg, #131313) !important;
+    border-color: var(--fa-border-subtle) !important;
     color: var(--fa-text-locked, #a3a3a3);
 }
 

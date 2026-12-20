@@ -106,6 +106,15 @@
     filter: brightness(1.2) drop-shadow(0 0 8px currentColor);
 }
 
+:root[data-theme="light"] .fa-suggestion-title {
+    color: var(--fa-text-strong) !important;
+}
+
+:root[data-theme="light"] .fa-suggestion-card:hover .fa-suggestion-title {
+    filter: none;
+    color: var(--fa-correct-hex) !important;
+}
+
 .fa-suggestion-tagline {
     font-family: 'Archivo Narrow', sans-serif;
     font-size: 0.78rem;
