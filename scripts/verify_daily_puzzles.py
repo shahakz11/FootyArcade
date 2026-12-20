@@ -4216,19 +4216,21 @@ class PuzzleVerifier:
                     pack_files.append(os.path.join(dirpath, fname))
         pack_files.sort()
 
+        manifest_files = [p for p in pack_files if os.path.basename(p) == "index.json"]
         if os.path.abspath(root_dir) == os.path.abspath(PROJECT_ROOT) and self.strict_league_data:
-            if len(pack_files) != 74:
+            if len(manifest_files) != 74:
                 self.log_issue(
                     "league_packs",
                     0,
                     "ERROR",
-                    f"Expected 74 league packs under games/league-packs/, found {len(pack_files)}",
+                    f"Expected 74 league pack manifests (index.json) under games/league-packs/, found {len(manifest_files)}",
                 )
 
         id_name_pairs = (
             ("player_id", "name"),
             ("player_id", "player_name"),
             ("player_id", "target_player"),
+            ("target_player_id", "target_player"),
             ("mystery_id", "mystery_player"),
             ("teammate_id", "teammate_name"),
             ("excluded_player_id", "excluded_player"),

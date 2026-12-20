@@ -3107,22 +3107,26 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         )
 
     def test_audit_league_packs_flags_player_id_name_mismatch(self):
-        """audit_league_packs must emit an ERROR when any pack JSON contains a drifted player_id -> Name pair."""
+        """audit_league_packs must emit an ERROR when any pack chunk JSON contains a drifted player_id -> Name pair."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            pack_dir = os.path.join(tmpdir, "games", "league-packs", "test_league")
+            pack_dir = os.path.join(tmpdir, "games", "league-packs", "test_league", "teammates")
             os.makedirs(pack_dir, exist_ok=True)
             pack_payload = {
-                "league": "test_league",
-                "game": "teammates",
                 "puzzles": [
                     {
-                        "player_id": 138927,
-                        "player_name": "Dani Carvajal",  # Drifted: canonical is "Daniel Carvajal"
-                        "teammates": [],
+                        "id": "138927",
+                        "puzzle_num": 1,
+                        "data": {
+                            "main_player": {
+                                "player_id": 138927,
+                                "name": "Dani Carvajal",  # Drifted: canonical is "Daniel Carvajal"
+                            },
+                            "teammates": [],
+                        },
                     }
                 ],
             }
-            with open(os.path.join(pack_dir, "teammates.json"), "w", encoding="utf-8") as f:
+            with open(os.path.join(pack_dir, "c0.json"), "w", encoding="utf-8") as f:
                 json.dump(pack_payload, f)
 
             verifier = PuzzleVerifier()

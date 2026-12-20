@@ -140,13 +140,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Versioned catalog shards under /games/catalog/, published puzzle JSONs under /games/puzzles/,
-  // and static league packs under /games/league-packs/ are immutable -> Cache-First
+  // Versioned catalog shards under /games/catalog/ and published puzzle JSONs under /games/puzzles/
+  // are immutable -> Cache-First without background revalidation.
+  // /games/league-packs/ manifests (index.json) use Stale-While-Revalidate, while chunks/pools
+  // skip background revalidation only when versioned (?v=...).
   const isCatalogShard =
-    (url.pathname.includes('/games/catalog/') ||
-      url.pathname.includes('/games/puzzles/') ||
-      url.pathname.includes('/games/league-packs/')) &&
+    (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/puzzles/')) &&
     url.pathname.endsWith('.json');
+  const isLeaguePackJson =
+    url.pathname.includes('/games/league-packs/') && url.pathname.endsWith('.json');
+  const isLeaguePackManifest = isLeaguePackJson && url.pathname.endsWith('/index.json');
 
   // 1. Network-First for HTML navigations and document requests
   const isNavigation =
@@ -187,10 +190,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Stale-While-Revalidate keyed by canonical pathname for games.json
+  // 2. Stale-While-Revalidate keyed by canonical pathname for games.json and league-pack index.json manifests
   const isGamesCatalog = url.pathname === '/games.json' || url.pathname.endsWith('/games.json');
 
-  if (isGamesCatalog) {
+  if (isGamesCatalog || isLeaguePackManifest) {
     const canonicalCatalogKey = url.origin + url.pathname;
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
@@ -233,9 +236,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards and games.json)
+  // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards, league-pack assets, and games.json)
   const isData =
-    !isCatalogShard && (url.pathname.endsWith('.json') || url.pathname.endsWith('.csv'));
+    !isCatalogShard &&
+    !isLeaguePackJson &&
+    (url.pathname.endsWith('.json') || url.pathname.endsWith('.csv'));
 
   if (isData) {
     const canonicalDataKey = url.origin + url.pathname;
@@ -285,20 +290,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, /games/puzzles/ archive JSONs, and /games/league-packs/ packs
+  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, /games/puzzles/ archive JSONs, and versioned /games/league-packs/ chunks/pools
   const isVersionedAsset = url.searchParams.has('v');
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
         if (!isCatalogShard && !isVersionedAsset) {
-          // Fetch in background to revalidate non-immutable, unversioned static assets
-          fetch(request)
+          // Fetch in background to revalidate non-immutable, unversioned static assets and unversioned league packs
+          const bgRevalidate = fetch(request)
             .then((networkResponse) => {
               if (networkResponse && networkResponse.status === 200) {
-                caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
+                return caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
               }
             })
             .catch(() => {});
+          if (typeof event.waitUntil === 'function') {
+            event.waitUntil(bgRevalidate);
+          }
         }
         return cachedResponse;
       }
@@ -312,7 +320,7 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          if (isCatalogShard) {
+          if (isCatalogShard || isLeaguePackJson) {
             return new Response(
               JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
               {

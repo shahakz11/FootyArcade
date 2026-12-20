@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import gzip
 import html as html_lib
 import json
+import math
 import re
 import unittest
 from pathlib import Path
@@ -15,13 +17,55 @@ PACKS_ROOT = REPO_ROOT / "games" / "league-packs"
 
 
 class TestLeagueModePacksAndHubs(unittest.TestCase):
+    def _load_pack_puzzles(self, slug: str, mode: str) -> tuple[dict, list[dict]]:
+        pack_dir = PACKS_ROOT / slug / mode
+        manifest_path = pack_dir / "index.json"
+        self.assertTrue(manifest_path.is_file(), f"Missing league pack manifest: {manifest_path}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        chunk_size = manifest.get("chunk_size")
+        self.assertEqual(chunk_size, build_league_packs.LEAGUE_PACK_CHUNK_SIZE)
+        chunks = manifest.get("chunks")
+        self.assertIsInstance(chunks, list)
+        expected_chunks = math.ceil(manifest["count"] / chunk_size)
+        self.assertEqual(len(chunks), expected_chunks)
+
+        all_puzzles: list[dict] = []
+        for idx in range(expected_chunks):
+            chunk_path = pack_dir / f"c{idx}.json"
+            self.assertTrue(chunk_path.is_file(), f"Missing chunk file: {chunk_path}")
+            chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
+            self.assertIsInstance(chunk.get("puzzles"), list)
+            all_puzzles.extend(chunk["puzzles"])
+        return manifest, all_puzzles
+
     def test_all_74_league_packs_exist_and_contain_verified_league_puzzles(self):
         configs = build_content_hubs.LEAGUE_CONFIGS
         self.assertEqual(len(configs), 7)
 
         champ_set = set(build_league_packs.WORLD_CUP_CHAMPION_NATIONS)
-        pack_count = 0
+        pools_dir = PACKS_ROOT / "_pools"
+        self.assertTrue(pools_dir.is_dir(), "Missing shared _pools/ directory")
+        pool_cache: dict[str, list[str]] = {}
+        for pool_file in sorted(pools_dir.glob("*.json")):
+            payload = json.loads(pool_file.read_text(encoding="utf-8"))
+            if isinstance(payload, list):
+                arr = payload
+            else:
+                self.assertIsInstance(payload, dict, f"Malformed pool file: {pool_file}")
+                arr = payload.get("valid_players")
+                self.assertIsInstance(arr, list, f"Missing valid_players in pool: {pool_file}")
+                if "valid_player_ids" in payload:
+                    self.assertIsInstance(
+                        payload["valid_player_ids"],
+                        list,
+                        f"Malformed valid_player_ids in pool: {pool_file}",
+                    )
+                    self.assertEqual(len(payload["valid_player_ids"]), len(arr))
+            self.assertGreater(len(arr), 0, f"Empty pool file: {pool_file}")
+            pool_cache[pool_file.stem] = arr
+        self.assertGreater(len(pool_cache), 0)
 
+        pack_count = 0
         for cfg in configs:
             slug = cfg["slug"]
             is_intl = cfg.get("hub_type") == "international"
@@ -32,23 +76,27 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             )
             self.assertEqual(len(modes), 8 if is_intl else 11)
 
+            # Ensure no legacy monolithic {mode}.json files remain
+            legacy_files = list((PACKS_ROOT / slug).glob("*.json"))
+            self.assertEqual(
+                legacy_files,
+                [],
+                f"Legacy monolithic league pack files must be removed in {slug}/: {legacy_files}",
+            )
+
             for mode in modes:
-                pack_path = PACKS_ROOT / slug / f"{mode}.json"
-                self.assertTrue(pack_path.is_file(), f"Missing league pack: {pack_path}")
                 pack_count += 1
+                manifest, puzzles = self._load_pack_puzzles(slug, mode)
+                self.assertEqual(manifest.get("league"), slug)
+                self.assertEqual(manifest.get("game_id"), mode)
+                self.assertEqual(manifest.get("name_en"), cfg["name_en"])
+                self.assertEqual(manifest.get("name_es"), cfg["name_es"])
+                self.assertEqual(manifest.get("hub_en"), cfg["en_path"])
+                self.assertEqual(manifest.get("hub_es"), cfg["es_path"])
+                self.assertTrue(manifest.get("version"), f"Missing version hash in {slug}/{mode}")
 
-                pack = json.loads(pack_path.read_text(encoding="utf-8"))
-                self.assertEqual(pack.get("league"), slug)
-                self.assertEqual(pack.get("game_id"), mode)
-                self.assertEqual(pack.get("name_en"), cfg["name_en"])
-                self.assertEqual(pack.get("name_es"), cfg["name_es"])
-                self.assertEqual(pack.get("hub_en"), cfg["en_path"])
-                self.assertEqual(pack.get("hub_es"), cfg["es_path"])
-
-                puzzles = pack.get("puzzles")
-                self.assertIsInstance(puzzles, list)
-                self.assertGreater(len(puzzles), 0, f"Empty league pack: {pack_path}")
-                self.assertEqual(pack.get("count"), len(puzzles))
+                self.assertGreater(len(puzzles), 0, f"Empty league pack: {slug}/{mode}")
+                self.assertEqual(manifest.get("count"), len(puzzles))
 
                 # Spot-check domain filtering invariants on every puzzle in the pack
                 if mode == "top_scorers":
@@ -62,6 +110,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         self.assertGreater(len(data.get("scorers", [])), 0)
                 elif mode == "linem_up":
                     comp = cfg["linem_up_comp"]
+                    expected_match_ids = []
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertEqual(
@@ -72,6 +121,12 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         self.assertTrue(
                             entry.get("match_id"), f"Missing match_id in {slug}/linem_up"
                         )
+                        expected_match_ids.append(str(entry["match_id"]))
+                    self.assertEqual(
+                        manifest.get("match_ids"),
+                        expected_match_ids,
+                        f"{slug}/linem_up index.json match_ids must match chunk puzzle order",
+                    )
                 elif mode == "top_transfers":
                     expected_mode = "nationality" if is_intl else "club"
                     if not is_intl:
@@ -132,7 +187,28 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertTrue(data.get("target_player"))
-                        self.assertGreater(len(data.get("steps", [])), 0)
+                        steps = data.get("steps", [])
+                        self.assertGreater(len(steps), 0)
+                        step0 = steps[0]
+                        self.assertNotIn(
+                            "valid_players",
+                            step0,
+                            f"{slug}/player_chain step[0] must externalize valid_players to _pools/",
+                        )
+                        self.assertNotIn(
+                            "valid_player_ids",
+                            step0,
+                            f"{slug}/player_chain step[0] must externalize valid_player_ids to _pools/",
+                        )
+                        pool_ref = step0.get("valid_players_pool")
+                        self.assertIsInstance(pool_ref, dict)
+                        pool_id = pool_ref.get("id")
+                        self.assertIn(
+                            pool_id,
+                            pool_cache,
+                            f"{slug}/player_chain references missing pool {pool_id}",
+                        )
+                        self.assertTrue(pool_ref.get("v"))
                         if is_intl:
                             self.assertIn(data.get("target_nationality"), champ_set)
                 elif mode == "played_with":
@@ -166,6 +242,53 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         self.assertEqual(pack_count, 74)
 
+    def test_league_pack_chunk_size_total_budget_and_firebase_cache_headers(self):
+        total_bytes = 0
+        total_files = 0
+        for p in PACKS_ROOT.rglob("*.json"):
+            sz = p.stat().st_size
+            total_bytes += sz
+            total_files += 1
+            parts = p.relative_to(PACKS_ROOT).parts
+            if len(parts) == 3 and parts[1] != "player_chain" and p.name.startswith("c"):
+                self.assertLessEqual(
+                    sz,
+                    80 * 1024,
+                    f"Chunk {p.relative_to(PACKS_ROOT)} exceeds 80 KiB raw ({sz} B)",
+                )
+                gz_sz = len(gzip.compress(p.read_bytes(), compresslevel=9))
+                self.assertLessEqual(
+                    gz_sz,
+                    16 * 1024,
+                    f"Chunk {p.relative_to(PACKS_ROOT)} exceeds 16 KiB gzip ({gz_sz} B)",
+                )
+
+        self.assertLess(total_files, 1000, f"Too many league-packs files: {total_files}")
+        self.assertLess(
+            total_bytes,
+            int(17.5 * 1_000_000),
+            f"Total games/league-packs/ size ({total_bytes} B) must stay below 17.5 MB",
+        )
+
+        fb = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
+        header_map = {
+            h["source"]: {kv["key"]: kv["value"] for kv in h["headers"]}
+            for h in fb.get("hosting", {}).get("headers", [])
+        }
+        self.assertEqual(
+            header_map.get("/games/league-packs/**/index.json", {}).get("Cache-Control"),
+            "public, max-age=300, stale-while-revalidate=86400",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/**/c*.json", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/_pools/*.json", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertNotIn("/games/league-packs/**", header_map)
+
     def test_all_14_league_hubs_link_challenge_cards_and_iconic_matches_with_league_params(self):
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             slug = cfg["slug"]
@@ -178,10 +301,10 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
             linem_match_ids = set()
             if not is_intl:
-                linem_pack = json.loads(
-                    (PACKS_ROOT / slug / "linem_up.json").read_text(encoding="utf-8")
+                linem_manifest = json.loads(
+                    (PACKS_ROOT / slug / "linem_up" / "index.json").read_text(encoding="utf-8")
                 )
-                linem_match_ids = {str(p["match_id"]) for p in linem_pack["puzzles"]}
+                linem_match_ids = {str(mid) for mid in linem_manifest.get("match_ids", [])}
 
             for lang, rel_dir, game_prefix in (
                 ("en", cfg["en_path"].lstrip("/"), "/games/"),
@@ -258,21 +381,28 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 )
 
     def test_all_74_league_packs_match_fresh_builder_output(self):
-        fresh_payloads = build_league_packs.build_all_league_pack_payloads(str(REPO_ROOT))
-        self.assertEqual(len(fresh_payloads), 74)
+        fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
+        manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
+        self.assertEqual(len(manifest_keys), 74)
 
-        mismatched = []
-        for (slug, game_id), expected_payload in sorted(fresh_payloads.items()):
-            pack_path = PACKS_ROOT / slug / f"{game_id}.json"
-            self.assertTrue(pack_path.is_file(), f"Missing league pack: {pack_path}")
-            committed = json.loads(pack_path.read_text(encoding="utf-8"))
-            if committed != expected_payload:
-                mismatched.append(f"{slug}/{game_id}.json")
+        committed_files = {
+            p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
+            for p in sorted(PACKS_ROOT.rglob("*.json"))
+        }
+
+        missing = sorted(set(fresh_files.keys()) - set(committed_files.keys()))
+        extra = sorted(set(committed_files.keys()) - set(fresh_files.keys()))
+        mismatched = sorted(
+            k
+            for k in (set(fresh_files.keys()) & set(committed_files.keys()))
+            if committed_files[k] != fresh_files[k]
+        )
 
         self.assertEqual(
-            mismatched,
-            [],
-            f"League packs out of sync with scripts/build_league_packs.py: {mismatched}. "
+            (missing, extra, mismatched),
+            ([], [], []),
+            f"League packs out of sync with scripts/build_league_packs.py "
+            f"(missing={missing[:10]}, extra={extra[:10]}, mismatched={mismatched[:10]}). "
             "Run `python3 scripts/build_league_packs.py` to regenerate.",
         )
 
@@ -284,6 +414,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             ("player_id", "name"),
             ("player_id", "player_name"),
             ("player_id", "target_player"),
+            ("target_player_id", "target_player"),
             ("mystery_id", "mystery_player"),
             ("teammate_id", "teammate_name"),
             ("excluded_player_id", "excluded_player"),
@@ -316,8 +447,9 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 for idx, v in enumerate(obj):
                     _walk(v, rel_path, f"{json_path}[{idx}]")
 
-        pack_files = sorted(PACKS_ROOT.glob("*/*.json"))
-        self.assertEqual(len(pack_files), 74)
+        pack_files = sorted(PACKS_ROOT.rglob("*.json"))
+        manifest_files = [p for p in pack_files if p.name == "index.json"]
+        self.assertEqual(len(manifest_files), 74)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))

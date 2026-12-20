@@ -71,22 +71,34 @@ class TestDailyCsvAndLoaderPlayerIds(unittest.TestCase):
             self.assertTrue(detail.get("player_id"), f"Missing detail player_id: {detail}")
 
     def test_league_packs_contain_canonical_player_ids(self):
-        pack_dir = os.path.join(PROJECT_ROOT, "games", "league-packs", "premier-league")
-        with open(os.path.join(pack_dir, "top_transfers.json"), encoding="utf-8") as f:
+        packs_root = os.path.join(PROJECT_ROOT, "games", "league-packs")
+        pack_dir = os.path.join(packs_root, "premier-league")
+        with open(os.path.join(pack_dir, "top_transfers", "c0.json"), encoding="utf-8") as f:
             tt = json.load(f)
         self.assertTrue(tt["puzzles"])
         self.assertTrue(all(tr.get("player_id") for tr in tt["puzzles"][0]["data"]["transfers"]))
 
-        with open(os.path.join(pack_dir, "player_chain.json"), encoding="utf-8") as f:
+        with open(os.path.join(pack_dir, "player_chain", "c0.json"), encoding="utf-8") as f:
             pc = json.load(f)
         pc_data = pc["puzzles"][0]["data"]
         self.assertTrue(pc_data.get("target_player_id"))
-        self.assertEqual(
-            len(pc_data["steps"][0]["valid_players"]),
-            len(pc_data["steps"][0]["valid_player_ids"]),
-        )
+        step0 = pc_data["steps"][0]
+        if "valid_players_pool" in step0:
+            pool_id = step0["valid_players_pool"]["id"]
+            with open(os.path.join(packs_root, "_pools", f"{pool_id}.json"), encoding="utf-8") as f:
+                pool_payload = json.load(f)
+            self.assertIsInstance(pool_payload, dict)
+            self.assertEqual(
+                len(pool_payload["valid_players"]),
+                len(pool_payload["valid_player_ids"]),
+            )
+        else:
+            self.assertEqual(
+                len(step0["valid_players"]),
+                len(step0["valid_player_ids"]),
+            )
 
-        with open(os.path.join(pack_dir, "anyone_but.json"), encoding="utf-8") as f:
+        with open(os.path.join(pack_dir, "anyone_but", "c0.json"), encoding="utf-8") as f:
             ab = json.load(f)
         ab_data = ab["puzzles"][0]["data"]
         self.assertEqual(
@@ -94,7 +106,7 @@ class TestDailyCsvAndLoaderPlayerIds(unittest.TestCase):
             len(ab_data["tables"][0]["answer_player_ids"]),
         )
 
-        with open(os.path.join(pack_dir, "this_and_that.json"), encoding="utf-8") as f:
+        with open(os.path.join(pack_dir, "this_and_that", "c0.json"), encoding="utf-8") as f:
             tat = json.load(f)
         tat_data = tat["puzzles"][0]["data"]
         self.assertEqual(
