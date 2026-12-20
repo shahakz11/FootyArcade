@@ -62,7 +62,12 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, compactLobby: true },
+  {
+    src: 'games/footy-lobby.js',
+    out: 'games/footy-lobby.min.js',
+    js: true,
+    compactFallbackGames: true,
+  },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -154,8 +159,9 @@ function compactGamesRegistrySource(rawSource) {
   if (!match) return rawSource;
   const vm = require('vm');
   const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
-  const entries = vm.runInNewContext(`(${arrExpr})`);
-  const expectedKeys = [
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(list) || !list.length) return rawSource;
+  const fields = [
     'id',
     'icon',
     'color',
@@ -164,13 +170,93 @@ function compactGamesRegistrySource(rawSource) {
     'launchDate',
     'cycleDays',
   ];
-  const canPack =
-    Array.isArray(entries) &&
-    entries.every((e) => Object.keys(e).every((k) => expectedKeys.includes(k)));
+  const canPack = list.every((g) => {
+    const ks = Object.keys(g);
+    return (
+      ks.every((k) => fields.includes(k)) && fields.every((k) => !/[\t\n]/.test(String(g[k] ?? '')))
+    );
+  });
   if (!canPack) return rawSource;
-  const rows = entries.map((e) => expectedKeys.map((k) => e[k]));
+  const packed = list
+    .map((g) =>
+      [
+        g.id,
+        g.icon,
+        g.color,
+        g.defaultName,
+        g.defaultTagline,
+        g.launchDate,
+        g.cycleDays === 360 ? '' : g.cycleDays,
+      ].join('\t')
+    )
+    .join('\n');
   const replacement = [
-    `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`,
+    `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
+    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c] = _r.split('\\t');",
+    '  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360 };',
+    '});',
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
+}
+
+function compactFallbackGamesSource(rawSource) {
+  const match = rawSource.match(/const FALLBACK_GAMES = \[[\s\S]*?\n {2}\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^const FALLBACK_GAMES = /, '').replace(/;$/, '');
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(list) || !list.length) return rawSource;
+  const allowed = new Set([
+    'id',
+    'category',
+    'name',
+    'name_es',
+    'description',
+    'description_es',
+    'link',
+    'link_es',
+    'icon',
+    'accentHex',
+    'initialLives',
+    'livesLabel',
+    'livesLabel_es',
+    'launchDate',
+    'cycleDays',
+  ]);
+  const canPack = list.every((g) => {
+    const ks = Object.keys(g);
+    if (!ks.every((k) => allowed.has(k))) return false;
+    if (g.link !== `games/${g.id}.html` || g.link_es !== `es/games/${g.id}.html`) return false;
+    return ks.every((k) => !/[\t\n]/.test(String(g[k] ?? '')));
+  });
+  if (!canPack) return rawSource;
+  const packed = list
+    .map((g) =>
+      [
+        g.id,
+        g.category || '',
+        g.name,
+        g.name_es,
+        g.description,
+        g.description_es,
+        g.icon,
+        g.accentHex,
+        g.initialLives === 5 ? '' : g.initialLives,
+        g.launchDate,
+        g.cycleDays === 360 ? '' : g.cycleDays,
+        g.livesLabel || '',
+        g.livesLabel_es || '',
+      ].join('\t')
+    )
+    .join('\n');
+  const replacement = [
+    `const FALLBACK_GAMES = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
+    "  const [id, category, name, name_es, description, description_es, icon, accentHex, _l, launchDate, _c, _ll, _lles] = _r.split('\\t');",
+    '  const _g = { id, category, name, name_es, description, description_es, link: `games/${id}.html`, link_es: `es/games/${id}.html`, icon, accentHex, initialLives: _l === "" ? 5 : +_l, launchDate, cycleDays: _c ? +_c : 360 };',
+    '  if (_ll) _g.livesLabel = _ll;',
+    '  if (_lles) _g.livesLabel_es = _lles;',
+    '  return _g;',
+    '});',
   ].join('\n');
   return rawSource.replace(match[0], replacement);
 }
@@ -376,56 +462,13 @@ function compactI18nSource(rawSource) {
   return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 }
 
-function compactLobbySource(rawSource) {
-  const match = rawSource.match(/const FALLBACK_GAMES = \[[\s\S]*?\n {2}\];/);
-  if (!match) return rawSource;
-  const vm = require('vm');
-  const arrExpr = match[0].replace(/^const FALLBACK_GAMES = /, '').replace(/;$/, '');
-  const entries = vm.runInNewContext(`(${arrExpr})`);
-  const expectedKeys = [
-    'id',
-    'name',
-    'name_es',
-    'description',
-    'description_es',
-    'link',
-    'link_es',
-    'icon',
-    'accentHex',
-    'launchDate',
-    'cycleDays',
-  ];
-  const canPack =
-    Array.isArray(entries) &&
-    entries.every(
-      (e) =>
-        Object.keys(e).every((k) => expectedKeys.includes(k)) &&
-        e.link === `games/${e.id}.html` &&
-        e.link_es === `es/games/${e.id}.html`
-    );
-  if (!canPack) return rawSource;
-  const rows = entries.map((e) => [
-    e.id,
-    e.name,
-    e.name_es,
-    e.description,
-    e.description_es,
-    e.icon,
-    e.accentHex,
-    e.launchDate,
-    e.cycleDays,
-  ]);
-  const replacement = `const FALLBACK_GAMES = ${JSON.stringify(rows)}.map(([id,name,name_es,description,description_es,icon,accentHex,launchDate,cycleDays])=>({id,name,name_es,description,description_es,link:\`games/\${id}.html\`,link_es:\`es/games/\${id}.html\`,icon,accentHex,launchDate,cycleDays}));`;
-  return rawSource.replace(match[0], replacement);
-}
-
 function buildStandaloneTarget(target) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
-  if (target.compactI18n || target.compactLobby) {
+  if (target.compactI18n || target.compactFallbackGames) {
     const raw = fs.readFileSync(entry, 'utf8');
-    const compacted = target.compactI18n ? compactI18nSource(raw) : compactLobbySource(raw);
+    const compacted = target.compactI18n ? compactI18nSource(raw) : compactFallbackGamesSource(raw);
     result = esbuild.transformSync(compacted, {
       loader: 'js',
       minify: true,
