@@ -62,7 +62,7 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, charset: 'utf8' },
+  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -125,6 +125,32 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function compactGamesRegistrySource(rawSource) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const entries = vm.runInNewContext(`(${arrExpr})`);
+  const expectedKeys = [
+    'id',
+    'icon',
+    'color',
+    'defaultName',
+    'defaultTagline',
+    'launchDate',
+    'cycleDays',
+  ];
+  const canPack =
+    Array.isArray(entries) &&
+    entries.every((e) => Object.keys(e).every((k) => expectedKeys.includes(k)));
+  if (!canPack) return rawSource;
+  const rows = entries.map((e) => expectedKeys.map((k) => e[k]));
+  const replacement = [
+    `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`,
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -176,6 +202,10 @@ async function buildFootyUiJs() {
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactGamesRegistrySource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
@@ -238,19 +268,21 @@ function compactI18nSource(rawSource) {
   const canPack = keys.every(
     (k) =>
       !k.includes('\t') &&
-      !/^[0-9A-Z_]/.test(k) &&
+      !k.startsWith('_') &&
       (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
       (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
   );
   let replacement;
   if (canPack) {
-    let prevKey = '';
+    let prevPrefix = '';
     const packedKeys = keys.map((k) => {
-      let p = 0;
-      while (p < prevKey.length && p < k.length && prevKey[p] === k[p] && p < 35) p++;
-      prevKey = k;
-      if (p >= 2) {
-        return p.toString(36).toUpperCase() + k.slice(p);
+      const idx = k.indexOf('_');
+      if (idx > 0) {
+        const prefix = k.slice(0, idx);
+        if (prefix === prevPrefix) return `_${k.slice(idx + 1)}`;
+        prevPrefix = prefix;
+      } else {
+        prevPrefix = '';
       }
       return k;
     });
@@ -271,11 +303,11 @@ function compactI18nSource(rawSource) {
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
       `    let k = _p[i];\n` +
-      `    const c = k.charCodeAt(0);\n` +
-      `    if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90)) {\n` +
-      `      k = _pre.slice(0, parseInt(k[0], 36)) + k.slice(1);\n` +
+      `    if (k[0] === '_') k = _pre + k;\n` +
+      `    else {\n` +
+      `      const u = k.indexOf('_');\n` +
+      `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
       `    }\n` +
-      `    _pre = k;\n` +
       `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
       `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;

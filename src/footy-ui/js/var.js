@@ -353,6 +353,7 @@ export function startVarReview(opts) {
   }
 
   const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+  let hasTrackedVarDecision = false;
   trackEvent('var_appeal', {
     ...baseTrack,
     extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
@@ -384,11 +385,6 @@ export function startVarReview(opts) {
           reason: varT('var_invalid_response', 'VAR error.'),
         };
       }
-      trackEvent('var_decision', {
-        ...baseTrack,
-        isCorrect: data.accepted === true,
-        extraDetails: `accepted: ${data.accepted} | reason: ${data.reason || ''} | stat: ${data.stat || ''}`,
-      });
       renderDecision(data);
     })
     .catch((err) => {
@@ -396,19 +392,17 @@ export function startVarReview(opts) {
       console.error('VAR:', err);
       clearInterval(msgInterval);
       const isTimeout = err?.name === 'AbortError';
-      trackEvent('var_decision', {
-        ...baseTrack,
-        isCorrect: false,
-        extraDetails: isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server',
-      });
-      renderDecision({
-        accepted: false,
-        isError: true,
-        reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
-      });
+      renderDecision(
+        {
+          accepted: false,
+          isError: true,
+          reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
+        },
+        isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
+      );
     });
 
-  function renderDecision(result) {
+  function renderDecision(result, overrideExtraDetails) {
     const q = (s) => modalCard.querySelector(s);
     const titleEl = q('#var-modal-title');
     const badgeEl = q('#var-modal-badge');
@@ -484,6 +478,21 @@ export function startVarReview(opts) {
         clientAccepted = false;
         rejectedByClient = true;
       }
+    }
+
+    if (!hasTrackedVarDecision) {
+      hasTrackedVarDecision = true;
+      const decisionDetails =
+        overrideExtraDetails ||
+        `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
+          (rejectedByClient
+            ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+            : '');
+      trackEvent('var_decision', {
+        ...baseTrack,
+        isCorrect: clientAccepted,
+        extraDetails: decisionDetails,
+      });
     }
 
     if (clientAccepted) {

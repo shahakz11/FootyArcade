@@ -571,11 +571,15 @@
         }
       }
 
+      const puzzleTarget = (activeGameData && activeGameData.name) || '';
+
       if (alreadyCorrect || alreadyWrong) {
         FootyUI.trackGuess({
           guess: matched.Name,
           isCorrect: false,
           isDuplicate: true,
+          step: 1,
+          target: puzzleTarget,
           lives: livesCtrl.get(),
           score: score,
           maxScore: items.length,
@@ -609,6 +613,8 @@
         FootyUI.trackGuess({
           guess: matched.Name,
           isCorrect: true,
+          step: matchedIndices.length ? matchedIndices[0] + 1 : score,
+          target: puzzleTarget,
           lives: livesCtrl.get(),
           score: score,
           maxScore: items.length,
@@ -631,6 +637,8 @@
         FootyUI.trackGuess({
           guess: matched.Name,
           isCorrect: false,
+          step: 1,
+          target: puzzleTarget,
           lives: remainingLives,
           score: score,
           maxScore: items.length,
@@ -1050,6 +1058,8 @@
           cancelText: t('top10_give_up_cancel', null, 'KEEP PLAYING'),
           onConfirm: () => {
             FootyUI.trackGiveUp({
+              step: 1,
+              target: (activeGameData && activeGameData.name) || '',
               score: score,
               maxScore: getItems().length,
               lives: livesCtrl.get(),

@@ -1305,6 +1305,35 @@ FootyUI.bootGamePermalink(
       container.textContent = '';
 
       const isEs = document.documentElement.lang === 'es';
+      const PAGE_SIZE = 100;
+
+      const targetNorm = activeGameData.target_player
+        ? FootyUI.normalizeStr(activeGameData.target_player)
+        : '';
+      const guessedNormSet = new Set();
+      for (let i = 0; i < guessedPlayers.length; i++) {
+        const entry = guessedPlayers[i];
+        if (!entry) continue;
+        if (typeof entry === 'object') {
+          const rawName = entry.Name || entry.name || entry.player_name || '';
+          const normName = FootyUI.normalizeStr(rawName);
+          if (normName) guessedNormSet.add(normName);
+          const aliases = Array.isArray(entry.Aliases)
+            ? entry.Aliases
+            : Array.isArray(entry.aliases)
+              ? entry.aliases
+              : null;
+          if (aliases) {
+            for (let j = 0; j < aliases.length; j++) {
+              const normAlias = FootyUI.normalizeStr(aliases[j]);
+              if (normAlias) guessedNormSet.add(normAlias);
+            }
+          }
+        } else {
+          const normName = FootyUI.normalizeStr(String(entry));
+          if (normName) guessedNormSet.add(normName);
+        }
+      }
 
       activeGameData.steps.forEach((step, idx) => {
         const rec = stepRecords[idx];
@@ -1384,24 +1413,66 @@ FootyUI.bootGamePermalink(
         detailsContent.className =
           'details-content mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-1.5';
 
-        validList.forEach((p) => {
-          const isTarget = FootyUI.isPlayerMatch(p, activeGameData.target_player);
-          const isUserGuessed = guessedPlayers.some((g) => FootyUI.isPlayerMatch(g, p));
+        let renderedCount = 0;
+        let initialized = false;
+        let showMoreBtn = null;
 
-          let cls = 'px-2.5 py-1 rounded-lg text-xs font-mono border transition-all ';
-          if (isTarget) {
-            cls += 'bg-amber-400/20 text-amber-300 border-amber-400/40 font-bold shadow-sm';
-          } else if (isUserGuessed) {
-            cls += 'bg-accent/15 text-accent border-accent/30 font-bold';
-          } else {
-            cls +=
-              'bg-surface-container-high text-on-surface-variant border-white/5 hover:border-white/10';
+        function renderNextPage() {
+          if (showMoreBtn) {
+            showMoreBtn.remove();
+            showMoreBtn = null;
           }
 
-          const badge = document.createElement('span');
-          badge.className = cls;
-          badge.textContent = isTarget ? `${p} ⭐` : p;
-          detailsContent.appendChild(badge);
+          const end = Math.min(renderedCount + PAGE_SIZE, validList.length);
+          const fragment = document.createDocumentFragment();
+
+          for (let i = renderedCount; i < end; i++) {
+            const p = validList[i];
+            const pName =
+              typeof p === 'object' && p ? p.Name || p.name || p.player_name || '' : String(p);
+            const normP = FootyUI.normalizeStr(pName);
+            const isTarget = Boolean(targetNorm && normP === targetNorm);
+            const isUserGuessed = Boolean(normP && guessedNormSet.has(normP));
+
+            let cls = 'px-2.5 py-1 rounded-lg text-xs font-mono border transition-all ';
+            if (isTarget) {
+              cls += 'bg-amber-400/20 text-amber-300 border-amber-400/40 font-bold shadow-sm';
+            } else if (isUserGuessed) {
+              cls += 'bg-accent/15 text-accent border-accent/30 font-bold';
+            } else {
+              cls +=
+                'bg-surface-container-high text-on-surface-variant border-white/5 hover:border-white/10';
+            }
+
+            const badge = document.createElement('span');
+            badge.className = cls;
+            badge.textContent = isTarget ? `${pName} ⭐` : pName;
+            fragment.appendChild(badge);
+          }
+
+          renderedCount = end;
+
+          if (renderedCount < validList.length) {
+            const remaining = validList.length - renderedCount;
+            showMoreBtn = document.createElement('button');
+            showMoreBtn.type = 'button';
+            showMoreBtn.className =
+              'w-full mt-2 px-3 py-2 rounded-lg text-xs font-mono font-bold bg-surface-container-high text-accent border border-accent/30 hover:bg-accent/15 transition-colors cursor-pointer';
+            showMoreBtn.textContent = isEs
+              ? `Mostrar más (${remaining} restantes)`
+              : `Show more (${remaining} remaining)`;
+            showMoreBtn.addEventListener('click', renderNextPage);
+            fragment.appendChild(showMoreBtn);
+          }
+
+          detailsContent.appendChild(fragment);
+        }
+
+        details.addEventListener('toggle', () => {
+          if (details.open && !initialized) {
+            initialized = true;
+            renderNextPage();
+          }
         });
 
         details.appendChild(detailsContent);
