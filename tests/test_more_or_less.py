@@ -157,6 +157,143 @@ class TestMoreOrLessGenerator(unittest.TestCase):
         self.assertEqual(mol_cfg["freshnessDate"], "September 2025")
         self.assertEqual(mol_cfg["freshnessDate_es"], "septiembre de 2025")
 
+    def test_is_valid_portrait_url_accepts_verified_and_rejects_placeholders(self):
+        valid_urls = [
+            "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/header/10-1448468291.jpg?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/header/s_27394_131_2013_08_05_1.jpg?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/header/266302-1697051652.png?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/big/3207-1683199668.jpg",
+        ]
+        for url in valid_urls:
+            self.assertTrue(mol.is_valid_portrait_url(url), f"Expected valid portrait URL: {url}")
+
+        invalid_urls = [
+            "",
+            None,
+            "   ",
+            "http://img.a.transfermarkt.technology/portrait/header/10-1448468291.jpg?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/header/default.jpg?lm=1",
+            "https://img.a.transfermarkt.technology/portrait/header/default.png",
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Thierry_Henry_2011.jpg/800px-Thierry_Henry_2011.jpg",
+            "https://example.com/placeholder.jpg",
+        ]
+        for url in invalid_urls:
+            self.assertFalse(
+                mol.is_valid_portrait_url(url),
+                f"Expected invalid portrait URL to be rejected: {url!r}",
+            )
+
+    def test_all_pool_summary_chains_and_html_payloads_have_verified_portraits(self):
+        import re
+
+        stats_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
+        with open(stats_path, "r", encoding="utf-8") as f:
+            profiles = json.load(f)["profiles"]
+
+        # 1. Every profile in player_career_stats_summary.json has a verified portrait URL
+        for pid, prof in profiles.items():
+            img_url = str(prof.get("image_url") or "").strip()
+            self.assertTrue(
+                mol.is_valid_portrait_url(img_url),
+                f"Summary profile {pid} ({prof.get('name')}) has invalid portrait URL: {img_url!r}",
+            )
+
+        # 2. Every player in the eligible More or Less pool has a verified portrait URL
+        pool = mol.load_eligible_profiles(stats_path)
+        self.assertGreaterEqual(len(pool), 50)
+        henry = next((p for p in pool if str(p["player_id"]) == "3207"), None)
+        self.assertIsNotNone(henry, "Thierry Henry (3207) must remain in the eligible star pool")
+        self.assertEqual(
+            henry["image_url"],
+            "https://img.a.transfermarkt.technology/portrait/header/3207-1683199668.jpg?lm=1",
+        )
+        for p in pool:
+            self.assertTrue(
+                mol.is_valid_portrait_url(p.get("image_url")),
+                f"Eligible pool player {p['player_id']} ({p['name']}) has invalid portrait URL: {p.get('image_url')!r}",
+            )
+
+        # 3. Every node across all 365 daily More or Less chains has a verified portrait URL
+        for day in range(1, 366):
+            puzzle = mol.generate_more_or_less_puzzle(day, stats_path=stats_path)
+            for idx, node in enumerate(puzzle["chain"]):
+                self.assertTrue(
+                    mol.is_valid_portrait_url(node.get("image_url")),
+                    f"Day {day} node {idx} ({node['name']}) has invalid portrait URL: {node.get('image_url')!r}",
+                )
+
+        # 4. Compiled EN/ES pages and HTML template embed valid portrait URLs for every node
+        for rel_path in (
+            os.path.join("games", "more_or_less.html"),
+            os.path.join("es", "games", "more_or_less.html"),
+            os.path.join("templates", "more_or_less_template.html"),
+        ):
+            full_path = os.path.join(ROOT_DIR, rel_path)
+            with open(full_path, "r", encoding="utf-8") as f:
+                html = f.read()
+            m = re.search(r"const DAILY_MOREORLESS_GAME\s*=\s*(\{.*?\});", html, flags=re.DOTALL)
+            self.assertIsNotNone(m, f"{rel_path} missing DAILY_MOREORLESS_GAME payload")
+            payload = json.loads(m.group(1))
+            chain = payload.get("chain") or []
+            self.assertGreaterEqual(len(chain), 2, f"{rel_path} chain too short")
+            for idx, node in enumerate(chain):
+                self.assertTrue(
+                    mol.is_valid_portrait_url(node.get("image_url")),
+                    f"{rel_path} node {idx} ({node.get('name')}) has invalid portrait URL: {node.get('image_url')!r}",
+                )
+
+    def test_generator_excludes_empty_and_placeholder_portraits_even_in_fallback_pool(self):
+        import tempfile
+
+        fixture = {
+            "as_of_date": "2025-09-30",
+            "count": 3,
+            "profiles": {
+                "1": {
+                    "player_id": 1,
+                    "name": "Valid Player",
+                    "nationality": "Spain",
+                    "position": "Attack",
+                    "peak_market_value": 1000000.0,
+                    "image_url": "https://img.a.transfermarkt.technology/portrait/header/1-1700000000.jpg?lm=1",
+                    "club": {"goals": 50, "appearances": 150, "assists": 20, "clubs": ["Valencia"]},
+                    "international": {"caps": 10, "goals": 3},
+                    "overall": {"total_appearances": 160, "total_goals": 53},
+                },
+                "2": {
+                    "player_id": 2,
+                    "name": "Missing Portrait Player",
+                    "nationality": "Spain",
+                    "position": "Attack",
+                    "peak_market_value": 50000000.0,
+                    "image_url": "",
+                    "club": {"goals": 60, "appearances": 160, "assists": 25, "clubs": ["Valencia"]},
+                    "international": {"caps": 15, "goals": 5},
+                    "overall": {"total_appearances": 175, "total_goals": 65},
+                },
+                "3": {
+                    "player_id": 3,
+                    "name": "Default Silhouette Player",
+                    "nationality": "Spain",
+                    "position": "Attack",
+                    "peak_market_value": 50000000.0,
+                    "image_url": "https://img.a.transfermarkt.technology/portrait/header/default.jpg?lm=1",
+                    "club": {"goals": 70, "appearances": 170, "assists": 30, "clubs": ["Valencia"]},
+                    "international": {"caps": 20, "goals": 7},
+                    "overall": {"total_appearances": 190, "total_goals": 77},
+                },
+            },
+        }
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+            json.dump(fixture, tf)
+            tmp_path = tf.name
+        try:
+            pool = mol.load_eligible_profiles(tmp_path)
+            self.assertEqual([p["player_id"] for p in pool], [1])
+        finally:
+            os.unlink(tmp_path)
+
 
 if __name__ == "__main__":
     unittest.main()

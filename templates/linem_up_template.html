@@ -107,24 +107,69 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "VideoGame",
-          "name": "Lin'em Up — Daily Football Trivia Game",
-          "description": "Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.",
+          "name": "Missing 11 Football Lineup Quiz - Lin'em Up",
+          "description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
           "inLanguage": "en",
           "url": "https://playmaker.best/games/linem_up.html",
-          "image": "https://playmaker.best/assets/logo.png",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "datePublished": "2026-11-23",
+          "dateModified": "2026-12-19",
           "genre": [
             "Trivia",
             "Sports"
           ],
           "gamePlatform": "Web",
-          "applicationCategory": "Game",
+          "operatingSystem": "Web",
+          "playMode": "SinglePlayer",
+          "applicationCategory": "GameApplication",
           "isAccessibleForFree": true,
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
           "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
           },
           "offers": {
             "@type": "Offer",
@@ -472,6 +517,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Lin'em Up Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Full tactical starting XI pitch with position, shirt number, and nationality hints</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt, plus official UEFA, FIFA, and domestic league records (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Lin'em Up
@@ -531,6 +607,18 @@
                         </div>
                     </details>
                 </div>
+            </section>
+            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+                <div class="space-y-1.5">
+                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                        Lin'em Up Strategy Guide
+                    </h2>
+                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Crack iconic starting XIs using formation geometry, shirt numbers, nationality clues, and UEFA/FIFA match-sheet verification rules.</p>
+                </div>
+                <a href="/guides/linem-up-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+                    <span>Read Full Lin'em Up Strategy Guide</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                </a>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
 

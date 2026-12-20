@@ -535,6 +535,7 @@ async function runTests() {
     assert.strictEqual(rec.outcome, 'partial', 'Partial finish must record outcome: partial');
     assert.strictEqual(rec.score, 8);
     assert.strictEqual(rec.maxScore, 10);
+    assert.strictEqual(rec.lives, 3, 'Partial finish must record lives alongside livesLeft');
     assert.strictEqual(rec.livesLeft, 3);
     assert.strictEqual(rec.rounds.length, 10);
 
@@ -797,7 +798,55 @@ async function runTests() {
       envLegacy.clipboardWrites[0].includes('CHAIN SURVIVED!'),
       `Legacy restore without outcome should derive partial:\n${envLegacy.clipboardWrites[0]}`
     );
+    assert.ok(
+      envLegacy.clipboardWrites[0].includes('❤️ 3 left'),
+      `Legacy restore with livesLeft-only record must preserve lives:\n${envLegacy.clipboardWrites[0]}`
+    );
     console.log('  ✓ Legacy restore without saved outcome derives outcome accurately');
+  }
+
+  // 8. Restore record storing only lives (without legacy livesLeft) preserves lives via rec.lives ?? rec.livesLeft
+  {
+    const livesOnlyStorage = {
+      footy_v2_more_or_less: JSON.stringify({
+        played: 1,
+        won: 0,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-12-19',
+        lastPuzzleNum: 42,
+        history: {
+          42: {
+            won: false,
+            outcome: 'partial',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            date: '2026-12-19',
+            rounds: Array.from({ length: 10 }, (_, idx) => ({
+              round: idx + 1,
+              challengerName: `Player ${idx + 1}`,
+              challengerStatKey: 'club.goals',
+              challengerVal: 100,
+              anchorVal: 90,
+              isCorrect: idx !== 2 && idx !== 6,
+            })),
+          },
+        },
+      }),
+    };
+    const envLivesOnly = createHarness({
+      lang: 'en',
+      puzzleNum: 42,
+      isoDate: '2026-12-19T12:00:00Z',
+      initialLocalStorage: livesOnlyStorage,
+    });
+    envLivesOnly.elementsById.get('inline-share-btn').click();
+    assert.ok(
+      envLivesOnly.clipboardWrites[0].includes('❤️ 3 left'),
+      `Restore with rec.lives (no livesLeft) must preserve lives:\n${envLivesOnly.clipboardWrites[0]}`
+    );
+    console.log('  ✓ Restore with rec.lives (without livesLeft) preserves lives');
   }
 
   console.log('✅ All More or Less runtime contract tests passed!');

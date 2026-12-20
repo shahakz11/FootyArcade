@@ -20,6 +20,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.enrich_player_market_values import (
+    collapse_whitespace,
     resolve_role_bucket_pid,
     role_bucket,
     to_macro_pos,
@@ -205,7 +206,8 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(by_key[("jesus corona", "Mexico", "gk")]["Position"], "Goalkeeper")
 
         # (All) wildcard collapsed into a single entry
-        self.assertIn(("pele (all)", "", ""), by_key)
+        self.assertIn(("pele all", "", ""), by_key)
+        self.assertEqual(by_key[("pele all", "", "")]["Name"], "Pelé (All)")
 
     def test_exported_player_shards_deduped_and_sorted(self):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
@@ -472,6 +474,238 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                 nn_to_pids=nn_to_pids,
             ),
             841263,
+        )
+
+    def test_collapse_whitespace_and_zero_double_spaces_in_catalog(self):
+        import re
+
+        self.assertEqual(collapse_whitespace("Miguel  Xavier"), "Miguel Xavier")
+        self.assertEqual(collapse_whitespace("  Thonny   Anderson  "), "Thonny Anderson")
+        self.assertEqual(collapse_whitespace("Nemanja\u200b  Vidić\u200e"), "Nemanja Vidić")
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            players = json.load(f)
+
+        double_spaced = [
+            (p.get("player_id"), p.get("Name"))
+            for p in players
+            if re.search(r"\s{2,}", str(p.get("Name") or ""))
+        ]
+        self.assertEqual(
+            double_spaced,
+            [],
+            f"Found double-space player names in all_players.json: {double_spaced[:5]}",
+        )
+
+    def test_resolve_role_bucket_pid_forbids_name_only_homonym_fallback(self):
+        # Distinct homonym with different nationality must NOT fall back to local_by_name
+        local_by_id = {
+            262608: {
+                "player_id": 262608,
+                "Name": "Adama Traoré",
+                "Nationality": "Mali",
+                "Position": "Midfield",
+                "MarketValue": 10000000,
+            }
+        }
+        matched_diff_nat = resolve_role_bucket_pid(
+            norm="adama traore",
+            norm_nat="ivory coast",
+            macro_pos="Defender",
+            players_by_id={},
+            role_to_pid={},
+            local_by_nnp={},
+            local_by_nn={("adama traore", "mali"): [262608]},
+            local_by_name={"adama traore": [262608]},
+            local_by_id=local_by_id,
+        )
+        self.assertIsNone(matched_diff_nat)
+
+        # Blank nationality must also NOT fall back to local_by_name
+        matched_blank_nat = resolve_role_bucket_pid(
+            norm="adama traore",
+            norm_nat="",
+            macro_pos="Midfield",
+            players_by_id={},
+            role_to_pid={},
+            local_by_nnp={},
+            local_by_nn={("adama traore", "mali"): [262608]},
+            local_by_name={"adama traore": [262608]},
+            local_by_id=local_by_id,
+        )
+        self.assertIsNone(matched_blank_nat)
+
+    def test_no_compound_positions_across_datasets_and_stats_parity(self):
+        import csv
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            players = json.load(f)
+        ap_compound = [
+            (p.get("player_id"), p.get("Name"), p.get("Position"))
+            for p in players
+            if " - " in str(p.get("Position") or "")
+        ]
+        self.assertEqual(
+            ap_compound, [], f"Compound positions in all_players.json: {ap_compound[:5]}"
+        )
+
+        with open(
+            os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8"
+        ) as f:
+            dest_compound = [
+                (r.get("player_id"), r.get("player_name"), r.get("position"))
+                for r in csv.DictReader(f)
+                if " - " in str(r.get("position") or "")
+            ]
+        self.assertEqual(
+            dest_compound,
+            [],
+            f"Compound positions in daily_destination_games.csv: {dest_compound[:5]}",
+        )
+
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+            hc = json.load(f)
+        hc_compound = [
+            (k, v.get("position"))
+            for k, v in hc.items()
+            if isinstance(v, dict) and " - " in str(v.get("position") or "")
+        ]
+        self.assertEqual(
+            hc_compound, [], f"Compound positions in historical_careers.json: {hc_compound[:5]}"
+        )
+        self.assertEqual(hc["Roberto Baggio"]["position"], "Attack")
+
+        # Strict numeric player_id parity with data/player_career_stats_summary.json
+        with open(
+            os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            profiles = json.load(f).get("profiles") or {}
+
+        ap_by_id = {str(p.get("player_id")): p for p in players if p.get("player_id") is not None}
+        for pid_str, prof in profiles.items():
+            p = ap_by_id.get(str(pid_str))
+            if not p:
+                continue
+            ap_nat = canonicalize_country(str(p.get("Nationality") or "").strip())
+            st_nat = canonicalize_country(str(prof.get("nationality") or "").strip())
+            if ap_nat and st_nat:
+                self.assertEqual(
+                    ap_nat,
+                    st_nat,
+                    f"Nationality mismatch for player_id={pid_str} ({p.get('Name')})",
+                )
+            ap_pos = to_macro_pos(str(p.get("Position") or "").strip())
+            st_pos = to_macro_pos(str(prof.get("position") or "").strip())
+            if ap_pos != "Player" and st_pos != "Player":
+                self.assertEqual(
+                    ap_pos,
+                    st_pos,
+                    f"Position mismatch for player_id={pid_str} ({p.get('Name')})",
+                )
+
+    def test_verify_daily_puzzles_audit_master_entities_metadata_guards(self):
+        import tempfile
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        v = PuzzleVerifier(dry_run=True, fix_mode=False)
+        v.all_players = [
+            {
+                "player_id": 24954,
+                "Name": "Miguel  Xavier",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            },
+            {
+                "player_id": 4153,
+                "Name": "Roberto Baggio",
+                "Nationality": "Italy",
+                "Position": "Attack - Second Striker",
+                "MarketValue": 80000000,
+            },
+            {
+                "player_id": 262608,
+                "Name": "Adama Traoré",
+                "Nationality": "Ivory Coast",
+                "Position": "Defender",
+                "MarketValue": 10000000,
+            },
+        ]
+        v.all_clubs = []
+        v._career_stats_profiles = {
+            "262608": {
+                "player_id": 262608,
+                "name": "Adama Traoré",
+                "nationality": "Mali",
+                "position": "Midfield",
+            }
+        }
+        v._get_legend_crosswalk = lambda: {
+            "Roberto Baggio": {
+                "player_id": 4153,
+                "nationality": "Italy",
+                "position": "Attack - Second Striker",
+                "clubs": ["Juventus"],
+            }
+        }
+        v._get_career_db_entities = lambda: ({}, {}, {})
+
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".csv", encoding="utf-8", delete=False
+        ) as tmp_csv:
+            tmp_csv.write("game_day,player_id,player_name,position\n")
+            tmp_csv.write("1,4182,Claude Makélélé,Midfield - Defensive Midfield\n")
+            tmp_csv_path = tmp_csv.name
+
+        try:
+            v._destination_csv_path = tmp_csv_path
+            v.issues = []
+            v.audit_master_entities()
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        finally:
+            os.unlink(tmp_csv_path)
+
+        self.assertTrue(
+            any("consecutive whitespace in Name 'Miguel  Xavier'" in m for m in err_msgs),
+            err_msgs,
+        )
+        self.assertTrue(
+            any("raw compound Position string 'Attack - Second Striker'" in m for m in err_msgs),
+            err_msgs,
+        )
+        self.assertTrue(
+            any(
+                "daily_destination_games.csv" in m
+                and "raw compound position string 'Midfield - Defensive Midfield'" in m
+                for m in err_msgs
+            ),
+            err_msgs,
+        )
+        self.assertTrue(
+            any(
+                "historical_careers.json ('Roberto Baggio'): raw compound position string 'Attack - Second Striker'"
+                in m
+                for m in err_msgs
+            ),
+            err_msgs,
+        )
+        self.assertTrue(
+            any(
+                "player_id=262608): Nationality contradiction 'Ivory Coast' vs data/player_career_stats_summary.json 'Mali'"
+                in m
+                for m in err_msgs
+            ),
+            err_msgs,
+        )
+        self.assertTrue(
+            any(
+                "player_id=262608): Position contradiction 'Defender' vs data/player_career_stats_summary.json 'Midfield'"
+                in m
+                for m in err_msgs
+            ),
+            err_msgs,
         )
 
 
