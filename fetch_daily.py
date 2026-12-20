@@ -33,8 +33,10 @@ import argparse
 import random as rand_mod
 from datetime import datetime, timedelta, UTC
 from scripts.alias_utils import (
+    build_normalized_club_alias_map,
     load_aliases_config,
     get_club_alias_map,
+    get_config_path,
     filter_and_canonicalize_clubs,
     clean_career_transfers,
     canonicalize_club_key,
@@ -2595,6 +2597,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
 # ─────────────────────────────────────────────────────────────
 _CSV_ROW_INDEX_CACHE = {}
 _CLUB_CONNECT_ANSWER_CLUBS_CACHE = {}
+_CLUB_ALIAS_MAP_CACHE = {}
 
 
 def _get_file_signature(path):
@@ -2611,6 +2614,22 @@ def clear_csv_loader_cache():
     """Clears all cached daily CSV row indexes and derived loader caches."""
     _CSV_ROW_INDEX_CACHE.clear()
     _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
+    _CLUB_ALIAS_MAP_CACHE.clear()
+
+
+def _get_cached_club_alias_maps():
+    """Returns cached (alias_map, normalized_alias_map) keyed on aliases_config.json file signature."""
+    cfg_path = os.path.abspath(get_config_path())
+    file_sig = _get_file_signature(cfg_path)
+    cached = _CLUB_ALIAS_MAP_CACHE.get(cfg_path)
+    if cached is not None and cached[0] == file_sig:
+        return cached[1]
+
+    alias_map = get_club_alias_map(load_aliases_config())
+    normalized_alias_map = build_normalized_club_alias_map(alias_map)
+    result = (alias_map, normalized_alias_map)
+    _CLUB_ALIAS_MAP_CACHE[cfg_path] = (file_sig, result)
+    return result
 
 
 def _get_csv_row_index(csv_path, default_day=1):
@@ -2737,7 +2756,7 @@ def load_transfer_destination(puzzle_num):
         print(f"  WARNING: {csv_path} not found.")
         return None, None
 
-    alias_map = get_club_alias_map(load_aliases_config())
+    alias_map, normalized_alias_map = _get_cached_club_alias_maps()
     day_rows = list(index["rows_by_day"].get(puzzle_num, ()))
 
     for r in day_rows:
@@ -2751,7 +2770,9 @@ def load_transfer_destination(puzzle_num):
         print(f"  WARNING: No transfer_destination data for puzzle #{puzzle_num}")
         return None, None
 
-    cleaned_transfers = clean_career_transfers(day_rows, alias_map)
+    cleaned_transfers = clean_career_transfers(
+        day_rows, alias_map, normalized_alias_map=normalized_alias_map
+    )
     for tr in cleaned_transfers:
         from_name, from_cid = _resolve_catalog_club(tr.get("from_club_name", ""))
         to_name, to_cid = _resolve_catalog_club(tr.get("to_club_name", ""))
