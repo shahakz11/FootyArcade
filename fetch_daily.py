@@ -1917,7 +1917,7 @@ def get_processed_all_clubs():
         return _CACHED_PROCESSED_CLUBS
     try:
         raw_clubs = load_json_cached("all_clubs.json")
-        alias_cfg = load_aliases_config()
+        alias_cfg = _get_cached_aliases_config()
         filtered = filter_and_canonicalize_clubs(raw_clubs, alias_cfg, as_objects=True)
         _CACHED_PROCESSED_CLUBS = json.dumps(filtered, ensure_ascii=False)
     except Exception as e:
@@ -2604,6 +2604,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
 # ─────────────────────────────────────────────────────────────
 _CSV_ROW_INDEX_CACHE = {}
 _CLUB_CONNECT_ANSWER_CLUBS_CACHE = {}
+_ALIASES_CONFIG_CACHE = {}
 _CLUB_ALIAS_MAP_CACHE = {}
 
 
@@ -2623,11 +2624,25 @@ def clear_csv_loader_cache():
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
     _CSV_ROW_INDEX_CACHE.clear()
     _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
+    _ALIASES_CONFIG_CACHE.clear()
     _CLUB_ALIAS_MAP_CACHE.clear()
     _CACHED_PROCESSED_CLUBS = None
     _CACHED_PROCESSED_CLUBS_SIG = None
     _CACHED_CLUB_INDEX = None
     _CACHED_CLUB_INDEX_SIG = None
+
+
+def _get_cached_aliases_config():
+    """Returns cached aliases_config.json payload keyed on file signature."""
+    cfg_path = os.path.abspath(get_config_path())
+    file_sig = _get_file_signature(cfg_path)
+    cached = _ALIASES_CONFIG_CACHE.get(cfg_path)
+    if cached is not None and cached[0] == file_sig:
+        return cached[1]
+
+    cfg = load_aliases_config()
+    _ALIASES_CONFIG_CACHE[cfg_path] = (file_sig, cfg)
+    return cfg
 
 
 def _get_cached_club_alias_maps():
@@ -2638,7 +2653,7 @@ def _get_cached_club_alias_maps():
     if cached is not None and cached[0] == file_sig:
         return cached[1]
 
-    alias_map = get_club_alias_map(load_aliases_config())
+    alias_map = get_club_alias_map(_get_cached_aliases_config())
     normalized_alias_map = build_normalized_club_alias_map(alias_map)
     result = (alias_map, normalized_alias_map)
     _CLUB_ALIAS_MAP_CACHE[cfg_path] = (file_sig, result)
