@@ -8324,6 +8324,7 @@
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
+  const LOWER_IS_BETTER_GAMES = new Set(['club_connect']);
 
   function utf8ToBytes(str) {
     const bytes = [];
@@ -8468,7 +8469,22 @@
     ) {
       return null;
     }
-    const diff = pScore - cScore || pLives - cLives;
+    const gameId = String(playerResult.gameId || challenge.gameId || '');
+    let diff = pScore - cScore || pLives - cLives;
+    if (LOWER_IS_BETTER_GAMES.has(gameId)) {
+      const rank = (r) =>
+        r.outcome === 'win' || r.outcome === 'w'
+          ? 1
+          : r.outcome === 'loss' || r.outcome === 'l'
+            ? 0
+            : typeof r.won === 'boolean'
+              ? +r.won
+              : null;
+      const pWin = rank(playerResult);
+      const cWin = rank(challenge);
+      diff =
+        (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
+    }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
     return {
@@ -9235,7 +9251,23 @@
       }
     }
 
-    return [titleLine, subLine, emojiGrid, statusLine, challengeLine, `🔗 ${url}`]
+    let rarityLine = '';
+    if (
+      ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(gameId) &&
+      Number.isFinite(opts.rarityScore)
+    ) {
+      const roundedRarity = Math.round(opts.rarityScore);
+      const tierLabel =
+        opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+      rarityLine = tierLabel
+        ? _tKey('rarity_share_line', `💎 Rarity Score: ${roundedRarity} (${tierLabel})`, {
+            score: roundedRarity,
+            tier: tierLabel,
+          })
+        : `💎 ${isEs ? 'Rareza' : 'Rarity Score'}: ${roundedRarity}`;
+    }
+
+    return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
       .filter(Boolean)
       .join('\n');
   }
@@ -10801,6 +10833,94 @@
         if (el) el.textContent = opts.extraText;
       }
 
+      // Rarity Score Row (open-answer modes only)
+      let rarityRow = $id('modal-rarity-row');
+      if (Number.isFinite(opts.rarityScore) && modalCard) {
+        const mk = (tag, cls, txt, id, parent) => {
+          const n = $el(tag);
+          if (id) n.id = id;
+          if (cls) n.className = cls;
+          if (txt != null) n.textContent = txt;
+          parent?.appendChild(n);
+          return n;
+        };
+        if (!rarityRow) {
+          rarityRow = mk(
+            'div',
+            'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
+            null,
+            'modal-rarity-row'
+          );
+          const statsBox = scoreEl?.parentElement?.parentElement;
+          modalCard.insertBefore(
+            rarityRow,
+            statsBox?.parentElement === modalCard ? statsBox.nextSibling : null
+          );
+        }
+        rarityRow.classList.remove('hidden');
+        const tierText =
+          opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+        const tierIcon =
+          { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
+            (opts.rarityTierKey || '').slice(12, 14)
+          ] || '💎';
+        rarityRow.title = _tKey(
+          'rarity_tooltip',
+          'Lower is rarer (1–99 per pick, +100 per missed slot)'
+        );
+        rarityRow.textContent = '';
+
+        const topLine = mk(
+          'div',
+          'flex items-center justify-between gap-2 flex-wrap',
+          null,
+          null,
+          rarityRow
+        );
+        const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+        mk(
+          'span',
+          'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
+          _tKey('rarity_score', 'Rarity Score'),
+          null,
+          labelWrap
+        );
+        mk(
+          'span',
+          'font-headline text-xl sm:text-2xl text-accent leading-none',
+          `${Math.round(opts.rarityScore)}`,
+          'modal-rarity-score',
+          labelWrap
+        );
+        if (tierText) {
+          mk(
+            'span',
+            'fa-rarity-badge font-mono',
+            `${tierIcon} ${tierText}`,
+            'modal-rarity-tier',
+            topLine
+          );
+        }
+
+        if (opts.rarestPick?.name) {
+          const pickLine = mk(
+            'div',
+            'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
+            null,
+            'modal-rarest-pick',
+            rarityRow
+          );
+          mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+          mk(
+            'span',
+            'text-white font-semibold',
+            `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+            null,
+            pickLine
+          );
+        }
+      } else rarityRow?.classList?.add('hidden');
+
       // Giphy GIF integration
       let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
       let gifEl = $id(cfg.gifId || 'modal-gif');
@@ -11044,7 +11164,14 @@
         const comparison =
           activeChallenge && opts.score !== undefined
             ? compareChallengeResults(
-                { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+                {
+                  gameId: activeGameId,
+                  score: opts.score,
+                  maxScore: opts.maxScore,
+                  lives: opts.lives,
+                  won: Boolean(opts.won),
+                  outcome,
+                },
                 activeChallenge
               )
             : null;
