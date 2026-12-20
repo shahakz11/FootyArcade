@@ -812,9 +812,10 @@
         if (opts && opts.dailyOnly) {
           return new origStorage(gameId, opts);
         }
-        const scopedId =
-          activeState && activeState.gameId === gameId ? activeState.storageGameId : gameId;
-        return new origStorage(scopedId, opts);
+        const isLeagueActive = Boolean(activeState && activeState.gameId === gameId);
+        const scopedId = isLeagueActive ? activeState.storageGameId : gameId;
+        const nextOpts = isLeagueActive ? Object.assign({ persistentPack: true }, opts) : opts;
+        return new origStorage(scopedId, nextOpts);
       }
       ScopedFootyStorage.__faLeagueWrapped = true;
       window.FootyUI.FootyStorage = ScopedFootyStorage;
