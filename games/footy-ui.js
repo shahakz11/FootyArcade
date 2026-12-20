@@ -9810,6 +9810,7 @@
     }
 
     const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+    let hasTrackedVarDecision = false;
     trackEvent('var_appeal', {
       ...baseTrack,
       extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
@@ -9841,11 +9842,6 @@
             reason: varT('var_invalid_response', 'VAR error.'),
           };
         }
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: data.accepted === true,
-          extraDetails: `accepted: ${data.accepted} | reason: ${data.reason || ''} | stat: ${data.stat || ''}`,
-        });
         renderDecision(data);
       })
       .catch((err) => {
@@ -9853,19 +9849,17 @@
         console.error('VAR:', err);
         clearInterval(msgInterval);
         const isTimeout = err?.name === 'AbortError';
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: false,
-          extraDetails: isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server',
-        });
-        renderDecision({
-          accepted: false,
-          isError: true,
-          reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
-        });
+        renderDecision(
+          {
+            accepted: false,
+            isError: true,
+            reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
+          },
+          isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
+        );
       });
 
-    function renderDecision(result) {
+    function renderDecision(result, overrideExtraDetails) {
       const q = (s) => modalCard.querySelector(s);
       const titleEl = q('#var-modal-title');
       const badgeEl = q('#var-modal-badge');
@@ -9941,6 +9935,21 @@
           clientAccepted = false;
           rejectedByClient = true;
         }
+      }
+
+      if (!hasTrackedVarDecision) {
+        hasTrackedVarDecision = true;
+        const decisionDetails =
+          overrideExtraDetails ||
+          `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
+            (rejectedByClient
+              ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+              : '');
+        trackEvent('var_decision', {
+          ...baseTrack,
+          isCorrect: clientAccepted,
+          extraDetails: decisionDetails,
+        });
       }
 
       if (clientAccepted) {
@@ -10596,11 +10605,44 @@
       }
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
+        let activeGameId = '';
         let storageStats = null;
         try {
-          const activeGameId = opts.gameId || getActiveGameMetadata().gameId;
+          activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
           if (activeGameId && activeGameId !== 'lobby') {
             storageStats = new FootyStorage(activeGameId).getStats();
+          }
+        } catch (_) {}
+        let totalPlayed = 0;
+        let activeCounted = false;
+        try {
+          const liveGames = Array.isArray(GAMES_REGISTRY)
+            ? GAMES_REGISTRY.filter((g) => g && g.status !== 'coming_soon')
+            : [];
+          for (const g of liveGames) {
+            try {
+              const st =
+                g.id === activeGameId && storageStats
+                  ? storageStats
+                  : new FootyStorage(g.id).getStats();
+              totalPlayed += Number(st && st.played) || 0;
+              if (g.id === activeGameId) activeCounted = true;
+            } catch (_) {}
+          }
+        } catch (_) {}
+        if (!activeCounted && storageStats) {
+          totalPlayed += Number(storageStats.played) || 0;
+        }
+        let dailyCompleted;
+        try {
+          const lang = isSpanishLocale() ? 'es' : 'en';
+          const dailySnapshot = FootyDailyProgress.getSnapshot({
+            excludeGameId: activeGameId,
+            context: 'game',
+            lang,
+          });
+          if (dailySnapshot && typeof dailySnapshot.completed === 'number') {
+            dailyCompleted = dailySnapshot.completed;
           }
         } catch (_) {}
         const streakValue =
@@ -10609,7 +10651,7 @@
             : storageStats && typeof storageStats.streak === 'number'
               ? storageStats.streak
               : 0;
-        const isReturningPlayer = Boolean(storageStats && Number(storageStats.played) > 1);
+        const isReturningPlayer = totalPlayed > 1;
         trackEvent('game_end', {
           won: opts.won,
           outcome: outcome,
@@ -10617,6 +10659,7 @@
           maxScore: opts.maxScore,
           lives: opts.lives,
           streak: streakValue,
+          daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
           extraDetails: opts.title,
         });

@@ -3281,6 +3281,229 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 15: FootyModal.show daily_completed & cross-game is_returning_player ──
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+
+    // Player completed top_transfers today (1 play) and now completes linem_up (1 play)
+    const otherStorage = new env.FootyUI.FootyStorage('top_transfers');
+    otherStorage.recordResult(100, true, 10, 10, false, 'win');
+    const activeStorage = new env.FootyUI.FootyStorage('linem_up');
+    activeStorage.recordResult(42, true, 6, 6, false, 'win');
+
+    env.fetchCalls.length = 0;
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'VICTORY',
+    });
+
+    const gameEnd = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(gameEnd, 'FootyModal.show must emit game_end');
+    assert.strictEqual(
+      gameEnd.body.daily_completed,
+      2,
+      'game_end must include daily_completed count from FootyDailyProgress.getSnapshot'
+    );
+    assert.strictEqual(
+      gameEnd.body.is_returning_player,
+      true,
+      'is_returning_player must be true when total plays across all live games > 1'
+    );
+
+    // Fresh player with only 1 total play across all games
+    const freshEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+    const freshStorage = new freshEnv.FootyUI.FootyStorage('linem_up');
+    freshStorage.recordResult(42, true, 6, 6, false, 'win');
+    freshEnv.fetchCalls.length = 0;
+    const freshModal = new freshEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    freshModal.show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'VICTORY',
+    });
+    const freshEnd = freshEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(freshEnd, 'Fresh player FootyModal.show must emit game_end');
+    assert.strictEqual(freshEnd.body.daily_completed, 1);
+    assert.strictEqual(freshEnd.body.is_returning_player, false);
+
+    console.log(
+      '  ✓ Test 15 Passed: FootyModal.show emits daily_completed and cross-game is_returning_player on game_end'
+    );
+  }
+
+  // ── Test 16: var_decision emits after opts.onVarAccepted with client rejection context ──
+  {
+    async function runVarCase({ fetchBehavior, onVarAccepted }) {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/club_connect.html',
+        consent: 'granted',
+      });
+      const events = [];
+      const sandboxFetch = (u, o) => {
+        const body = o && o.body ? JSON.parse(o.body) : null;
+        if (body && body.type === 'event') {
+          events.push(body);
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+          });
+        }
+        return fetchBehavior(u, o);
+      };
+      // Patch global fetch in the VM via a fresh context using custom fetch
+      const parsedUrl = new URL('https://playmaker.best/games/club_connect.html');
+      const mockDoc = env.doc;
+      const sb = {
+        window: {
+          location: {
+            href: parsedUrl.href,
+            hostname: parsedUrl.hostname,
+            pathname: parsedUrl.pathname,
+            search: '',
+            hash: '',
+          },
+          document: mockDoc,
+          PUZZLE_NUMBER: 10,
+          PUZZLE_ID: 1010,
+          gtag: () => {},
+          dataLayer: [],
+          fetch: sandboxFetch,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          matchMedia: () => ({ matches: false }),
+        },
+        document: mockDoc,
+        localStorage: {
+          _s: { playmaker_cookie_consent: 'granted' },
+          getItem(k) {
+            return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null;
+          },
+          setItem(k, v) {
+            this._s[k] = String(v);
+          },
+          removeItem(k) {
+            delete this._s[k];
+          },
+        },
+        sessionStorage: {
+          _s: {},
+          getItem(k) {
+            return Object.prototype.hasOwnProperty.call(this._s, k) ? this._s[k] : null;
+          },
+          setItem(k, v) {
+            this._s[k] = String(v);
+          },
+          removeItem(k) {
+            delete this._s[k];
+          },
+        },
+        navigator: { language: 'en-US', userAgent: 'node-vm-test' },
+        location: {
+          href: parsedUrl.href,
+          hostname: parsedUrl.hostname,
+          pathname: parsedUrl.pathname,
+          search: '',
+          hash: '',
+        },
+        fetch: sandboxFetch,
+        URL,
+        URLSearchParams,
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Date,
+        Math,
+        JSON,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        setInterval: () => 0,
+        clearInterval: () => {},
+        crypto: { randomUUID: () => '22222222-3333-4444-5555-666666666666' },
+      };
+      sb.self = sb.window;
+      sb.globalThis = sb;
+      sb.window.window = sb.window;
+      const ctx = vm.createContext(sb);
+      vm.runInContext(FOOTY_I18N_CODE, ctx);
+      sb.FootyI18n = sb.window.FootyI18n;
+      vm.runInContext(FOOTY_UI_CODE, ctx);
+
+      sb.window.FootyUI.startVarReview({
+        gameId: 'club_connect',
+        puzzleNum: 10,
+        puzzleId: 1010,
+        guess: 'Arsenal',
+        theme: 'Club Connect',
+        context: 'test',
+        onVarAccepted,
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      return events.filter((e) => e.eventName === 'var_decision');
+    }
+
+    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true
+    const rejectedDecisions = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
+        }),
+      onVarAccepted: () => false,
+    });
+    assert.strictEqual(rejectedDecisions.length, 1, 'Client-rejected VAR must emit 1 var_decision');
+    assert.strictEqual(rejectedDecisions[0].isCorrect, false);
+    assert.ok(
+      rejectedDecisions[0].extraDetails.includes('client_rejected: true'),
+      `Expected client_rejected context, got: ${rejectedDecisions[0].extraDetails}`
+    );
+
+    // 2. Server accepts, client callback accepts -> isCorrect: true
+    const acceptedDecisions = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(acceptedDecisions.length, 1, 'Accepted VAR must emit 1 var_decision');
+    assert.strictEqual(acceptedDecisions[0].isCorrect, true);
+
+    // 3. Network timeout -> single var_decision with error: timeout
+    const timeoutDecisions = await runVarCase({
+      fetchBehavior: () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        return Promise.reject(err);
+      },
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(timeoutDecisions.length, 1, 'Timeout VAR must emit exactly 1 var_decision');
+    assert.strictEqual(timeoutDecisions[0].isCorrect, false);
+    assert.ok(timeoutDecisions[0].extraDetails.includes('error: timeout'));
+
+    console.log(
+      '  ✓ Test 16 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
