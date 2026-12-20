@@ -542,7 +542,12 @@
         c === 45 ||
         c === 46 ||
         c === 95 ||
-        c === 39
+        c === 39 ||
+        c === 47 ||
+        c === 40 ||
+        c === 41 ||
+        c === 0x2019 ||
+        c === 0x00b4
       ) {
         if (!prevSpace) {
           out += ' ';
@@ -4309,7 +4314,7 @@
             },
           };
         }
-        return Object.assign({}, parsed);
+        return { ...parsed };
       } catch (_) {
         return {};
       }
@@ -4428,12 +4433,12 @@
     /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
     this.getTodayStatus = () => resolveTodayStatus(load());
 
+    const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
+
     /** Returns today's status and full stats in a single storage read pass */
     this.getLobbyState = () => {
       const d = load();
-      const todayStatus = resolveTodayStatus(d);
-      const stats = Object.assign({}, d, { streak: getActiveStreak(d) });
-      return { todayStatus, stats };
+      return { todayStatus: resolveTodayStatus(d), stats: withActiveStreak(d) };
     };
 
     /** Record a completed game result */
@@ -4453,7 +4458,7 @@
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
       if (existing && (archiveMode || isPersistentPack || existing.date === today)) {
-        return Object.assign({}, d, { streak: getActiveStreak(d) });
+        return withActiveStreak(d);
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
@@ -4478,19 +4483,13 @@
       // Always record in history (even back-in-time, separately keyed)
       const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
       d.history[histKey] =
-        extra && typeof extra === 'object' && !Array.isArray(extra)
-          ? Object.assign({}, extra, base)
-          : base;
+        extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);
-      return Object.assign({}, d, { streak: getActiveStreak(d) });
+      return withActiveStreak(d);
     };
 
     /** Get full stats object */
-    this.getStats = () => {
-      const d = load();
-      d.streak = getActiveStreak(d);
-      return d;
-    };
+    this.getStats = () => withActiveStreak(load());
 
     /** Get streak from stored data */
     this.getStreak = () => getActiveStreak(load());
