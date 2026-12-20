@@ -78,6 +78,8 @@
     --fa-input-border-resting: #8a8a8a;
     --fa-text-muted: #a3a3a3;
     --fa-text-placeholder: #a3a3a3;
+    --fa-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --fa-font-display: 'Space Grotesk', system-ui, sans-serif;
     --fa-text-locked: #a3a3a3;
     --fa-text-geo-meta: #a3a3a3;
     --fa-turf-dot: rgba(57, 255, 20, 0.018);

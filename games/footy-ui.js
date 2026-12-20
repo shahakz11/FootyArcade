@@ -10615,35 +10615,27 @@
         } catch (_) {}
         let totalPlayed = 0;
         let activeCounted = false;
-        try {
-          const liveGames = Array.isArray(GAMES_REGISTRY)
-            ? GAMES_REGISTRY.filter((g) => g && g.status !== 'coming_soon')
-            : [];
-          for (const g of liveGames) {
+        if (Array.isArray(GAMES_REGISTRY)) {
+          for (const g of GAMES_REGISTRY) {
+            if (!g || g.status === 'coming_soon') continue;
             try {
+              const isActive = g.id === activeGameId;
               const st =
-                g.id === activeGameId && storageStats
-                  ? storageStats
-                  : new FootyStorage(g.id).getStats();
-              totalPlayed += Number(st && st.played) || 0;
-              if (g.id === activeGameId) activeCounted = true;
+                isActive && storageStats ? storageStats : new FootyStorage(g.id).getStats();
+              totalPlayed += Number(st?.played) || 0;
+              if (isActive) activeCounted = true;
             } catch (_) {}
           }
-        } catch (_) {}
-        if (!activeCounted && storageStats) {
-          totalPlayed += Number(storageStats.played) || 0;
         }
+        if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
         let dailyCompleted;
         try {
-          const lang = isSpanishLocale() ? 'es' : 'en';
-          const dailySnapshot = FootyDailyProgress.getSnapshot({
+          const snap = FootyDailyProgress.getSnapshot({
             excludeGameId: activeGameId,
             context: 'game',
-            lang,
+            lang: isSpanishLocale() ? 'es' : 'en',
           });
-          if (dailySnapshot && typeof dailySnapshot.completed === 'number') {
-            dailyCompleted = dailySnapshot.completed;
-          }
+          if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
         } catch (_) {}
         const streakValue =
           opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
