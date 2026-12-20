@@ -759,11 +759,11 @@ class TestContrastAccessibility(unittest.TestCase):
         )
         self.assertRegex(
             css,
-            r"\.fa-geo-meta\s*\{[^}]*background-color:\s*#131313;[^}]*color:\s*var\(--fa-text-geo-meta,\s*#a3a3a3\);",
+            r"\.fa-geo-meta\s*\{[^}]*background-color:\s*var\(--fa-surface-bg,\s*#131313\);[^}]*color:\s*var\(--fa-text-geo-meta,\s*#a3a3a3\);",
         )
         self.assertRegex(
             css,
-            r"\.fa-locked-surface\s*\{[^}]*background-color:\s*#131313;[^}]*color:\s*var\(--fa-text-locked,\s*#a3a3a3\);",
+            r"\.fa-locked-surface\s*\{[^}]*background-color:\s*var\(--fa-locked-bg,\s*#131313\);[^}]*color:\s*var\(--fa-text-locked,\s*#a3a3a3\);",
         )
         self.assertRegex(
             css,
@@ -1619,6 +1619,160 @@ class TestContrastAccessibility(unittest.TestCase):
                             4.5,
                             f"{route}: fallback label {fg_rgb} vs {bg_label} contrast {ratio:.2f}:1 < 4.5:1",
                         )
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
+    def test_shared_css_modules_use_semantic_theme_tokens(self):
+        """Guard against re-introducing bare dark-only hex pairs in shared CSS component modules."""
+        css_dir = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css")
+        bare_dark_only_re = re.compile(
+            r"(?:^|[;\s{])(?:background(?:-color)?\s*:\s*#(?:131313|1c1b1b|0e0e0e|0c0d10|14161b)\b"
+            r"|color\s*:\s*#(?:e5e2e1|efffe3)\b)",
+            re.IGNORECASE,
+        )
+        exempt_files = {"tokens-and-base.css", "index.css"}
+        offenders = []
+        for path in sorted(glob.glob(os.path.join(css_dir, "*.css"))):
+            fname = os.path.basename(path)
+            if fname in exempt_files:
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                for lineno, line in enumerate(f, start=1):
+                    if "var(" in line:
+                        continue
+                    if bare_dark_only_re.search(line):
+                        offenders.append(f"{fname}:{lineno}: {line.strip()}")
+        self.assertEqual(
+            offenders,
+            [],
+            "Found bare dark-only hex declarations outside var() fallbacks in shared CSS modules:\n"
+            + "\n".join(offenders),
+        )
+
+    def test_light_mode_computed_contrast_across_shared_and_game_surfaces(self):
+        """Verify >= 4.5:1 computed contrast in Light Mode and Light + High Contrast Mode across key surfaces."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for contrast_mode in ("default", "high"):
+                    ctx = browser.new_context(
+                        viewport={"width": 390, "height": 844},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        "localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({essential:true,analytics:false,timestamp:Date.now()}));"
+                        f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme:'light',contrast:'{contrast_mode}'}}));"
+                        "const _m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);"
+                        "if (_m && _m[1]) { localStorage.setItem('footy_v2_' + _m[1] + '_htp_seen', '1'); }"
+                    )
+                    page = ctx.new_page()
+
+                    def _assert_theme_active():
+                        attrs = page.evaluate(
+                            "() => ({ theme: document.documentElement.getAttribute('data-theme'), contrast: document.documentElement.getAttribute('data-contrast') })"
+                        )
+                        self.assertEqual(attrs["theme"], "light")
+                        self.assertEqual(attrs["contrast"], contrast_mode)
+
+                    def _measure_contrast(selector, min_ratio=4.5, label=None):
+                        data = page.evaluate(
+                            """(sel) => {
+                                const el = document.querySelector(sel);
+                                if (!el) return null;
+                                const st = getComputedStyle(el);
+                                // Walk up ancestors to composite effective opaque background
+                                const bgs = [];
+                                let cur = el;
+                                while (cur && cur.nodeType === 1) {
+                                    const bg = getComputedStyle(cur).backgroundColor;
+                                    if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') {
+                                        bgs.push(bg);
+                                    }
+                                    cur = cur.parentElement;
+                                }
+                                return { color: st.color, bgs };
+                            }""",
+                            selector,
+                        )
+                        self.assertIsNotNone(
+                            data, f"[{contrast_mode}] Missing element for selector: {selector}"
+                        )
+                        bg_rgb = (246, 247, 249)
+                        for bg_str in reversed(data["bgs"]):
+                            bg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(bg_str), bg_rgb)
+                        fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(data["color"]), bg_rgb)
+                        ratio = contrast_ratio(fg_rgb, bg_rgb)
+                        self.assertGreaterEqual(
+                            ratio,
+                            min_ratio,
+                            f"[{contrast_mode}] {label or selector}: fg={fg_rgb} bg={bg_rgb} contrast={ratio:.2f}:1 < {min_ratio}:1",
+                        )
+
+                    # 1. top_transfers: autocomplete dropdown, active row, badge, lang switcher, geo meta
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/top_transfers.html",
+                        wait_until="networkidle",
+                    )
+                    _assert_theme_active()
+                    inp = page.locator("#guess-input")
+                    inp.click()
+                    inp.fill("Mes")
+                    page.wait_for_selector(".fa-dropdown-row", timeout=4000)
+                    page.keyboard.press("ArrowDown")
+                    _measure_contrast(".fa-dropdown-row", 4.5, "top_transfers dropdown row")
+                    _measure_contrast(
+                        ".fa-dropdown-row.fa-active", 4.5, "top_transfers active dropdown row"
+                    )
+                    _measure_contrast(".fa-row-badge", 4.5, "top_transfers dropdown badge")
+                    _measure_contrast(
+                        "#lang-switcher span", 4.5, "top_transfers inactive lang label"
+                    )
+
+                    # 2. more_or_less: MORE / LESS buttons
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/more_or_less.html",
+                        wait_until="networkidle",
+                    )
+                    page.wait_for_selector("#btn-more", timeout=4000)
+                    _measure_contrast("#btn-more", 4.5, "more_or_less MORE button")
+                    _measure_contrast("#btn-less", 4.5, "more_or_less LESS button")
+
+                    # 3. linem_up: pitch blank slot HINT button & revealed starter
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/linem_up.html",
+                        wait_until="networkidle",
+                    )
+                    page.wait_for_selector(".slot-hint-btn", timeout=4000)
+                    _measure_contrast(".slot-hint-btn", 4.5, "linem_up HINT button")
+
+                    # 4. club_connect: card-hint-btn & revealed player name & locked card
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/club_connect.html",
+                        wait_until="networkidle",
+                    )
+                    page.wait_for_selector(".card-hint-btn", timeout=4000)
+                    _measure_contrast(".card-hint-btn", 4.5, "club_connect HINT button")
+                    _measure_contrast(".card-revealed", 4.5, "club_connect revealed card text")
+
                     ctx.close()
                 browser.close()
         finally:

@@ -4,13 +4,13 @@ footer {
 }
 
 .fa-geo-meta {
-    background-color: #131313;
+    background-color: var(--fa-surface-bg, #131313);
     color: var(--fa-text-geo-meta, #a3a3a3);
 }
 
 .fa-locked-surface {
-    background-color: #131313;
-    border-color: rgba(255, 255, 255, 0.08);
+    background-color: var(--fa-locked-bg, #131313);
+    border-color: var(--fa-locked-border, rgba(255, 255, 255, 0.08));
     color: var(--fa-text-locked, #a3a3a3);
 }
 
@@ -249,21 +249,21 @@ footer {
 }
 
 .fa-outcome-badge--solved {
-    background: rgba(34, 197, 94, 0.16);
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    background: var(--fa-badge-solved-bg, rgba(34, 197, 94, 0.16));
+    border-color: var(--fa-badge-solved-border, rgba(52, 211, 153, 0.45));
+    color: var(--fa-badge-solved-text, #6ee7b7);
 }
 
 .fa-outcome-badge--revealed {
-    background: rgba(244, 63, 94, 0.15);
-    border-color: rgba(251, 113, 133, 0.45);
-    color: #fda4af;
+    background: var(--fa-badge-revealed-bg, rgba(244, 63, 94, 0.15));
+    border-color: var(--fa-badge-revealed-border, rgba(251, 113, 133, 0.45));
+    color: var(--fa-badge-revealed-text, #fda4af);
 }
 
 .fa-outcome-badge--missed {
-    background: rgba(239, 68, 68, 0.16);
-    border-color: rgba(248, 113, 113, 0.48);
-    color: #fca5a5;
+    background: var(--fa-badge-missed-bg, rgba(239, 68, 68, 0.16));
+    border-color: var(--fa-badge-missed-border, rgba(248, 113, 113, 0.48));
+    color: var(--fa-badge-missed-text, #fca5a5);
 }
 
 .fa-outcome-badge--compact {
@@ -549,7 +549,7 @@ footer {
     outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
     outline-offset: 2px;
     border-radius: 6px;
-    box-shadow: 0 0 0 2px #0b0d0e;
+    box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
 }
 
 @media (forced-colors: active) {

@@ -34,9 +34,9 @@
 .fa-filter-chip,
 .fa-filter-toggle {
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(18, 23, 29, 0.85);
-    color: #a1a1aa;
+    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.12));
+    background: var(--fa-chip-bg, rgba(18, 23, 29, 0.85));
+    color: var(--fa-text-muted, #a3a3a3);
     font-weight: 500;
     line-height: 1.25;
     cursor: pointer;
@@ -56,18 +56,18 @@
 }
 .fa-filter-chip:hover,
 .fa-filter-toggle:hover {
-    color: #f3f4f6;
-    border-color: rgba(255, 255, 255, 0.25);
+    color: var(--fa-text-strong, #ffffff);
+    border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
 }
 .fa-filter-chip.is-active,
 .fa-filter-toggle.is-active {
-    background: rgba(57, 255, 20, 0.12);
-    border-color: #39ff14;
-    color: #39ff14;
+    background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.12);
+    border-color: var(--fa-correct-hex, #39ff14);
+    color: var(--fa-correct-hex, #39ff14);
 }
 .fa-filter-chip.is-active {
     font-weight: 700;
-    box-shadow: 0 0 12px rgba(57, 255, 20, 0.18);
+    box-shadow: 0 0 12px rgba(var(--fa-correct-rgb, 57, 255, 20), 0.18);
 }
 .fa-filter-meta {
     display: flex;
@@ -79,7 +79,7 @@
 .fa-filter-check {
     font-size: 14px;
     line-height: 1;
-    opacity: 0.45;
+    opacity: 0.55;
 }
 .fa-filter-toggle.is-active .fa-filter-check {
     opacity: 1;
@@ -92,7 +92,7 @@
 .fa-filter-count,
 .fa-card-format-cue {
     font-size: 0.7rem;
-    color: #9ca3af;
+    color: var(--fa-text-muted, #a3a3a3);
 }
 .fa-card-format-cue {
     margin-top: 10px;
@@ -102,25 +102,25 @@
 .fa-filter-chip:focus-visible,
 .fa-filter-toggle:focus-visible,
 .fa-filter-reset-btn:focus-visible {
-    outline: 2px solid #39ff14;
+    outline: 2px solid var(--fa-correct-hex, #39ff14);
     outline-offset: 2px;
 }
 .fa-lobby-empty {
     text-align: center;
     padding: 32px 20px;
     border-radius: 16px;
-    background: rgba(18, 23, 29, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--fa-surface-bg, rgba(18, 23, 29, 0.8));
+    border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.08));
 }
 .fa-lobby-empty-title {
     font-size: 1rem;
     font-weight: 700;
-    color: #f3f4f6;
+    color: var(--fa-text-strong, #ffffff);
     margin: 0 0 6px;
 }
 .fa-lobby-empty-subtitle {
     font-size: 0.85rem;
-    color: #9ca3af;
+    color: var(--fa-text-muted, #a3a3a3);
     margin: 0 0 16px;
 }
 .fa-filter-reset-btn {
@@ -129,9 +129,9 @@
     justify-content: center;
     padding: 8px 18px;
     border-radius: 9999px;
-    border: 1px solid #39ff14;
-    background: rgba(57, 255, 20, 0.14);
-    color: #39ff14;
+    border: 1px solid var(--fa-correct-hex, #39ff14);
+    background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.14);
+    color: var(--fa-correct-hex, #39ff14);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -140,34 +140,8 @@
     transition: background-color 0.2s, color 0.2s;
 }
 .fa-filter-reset-btn:hover {
-    background: #39ff14;
-    color: #050a06;
-}
-html[data-theme="light"] .fa-filter-chip,
-html[data-theme="light"] .fa-filter-toggle {
-    background: rgba(255, 255, 255, 0.9);
-    border-color: rgba(15, 23, 42, 0.14);
-    color: #475569;
-}
-html[data-theme="light"] .fa-filter-chip.is-active,
-html[data-theme="light"] .fa-filter-toggle.is-active,
-html[data-theme="light"] .fa-filter-reset-btn {
-    background: rgba(21, 128, 61, 0.12);
-    border-color: #15803d;
-    color: #15803d;
-    box-shadow: none;
-}
-html[data-theme="light"] .fa-filter-count,
-html[data-theme="light"] .fa-card-format-cue,
-html[data-theme="light"] .fa-lobby-empty-subtitle {
-    color: #475569;
-}
-html[data-theme="light"] .fa-lobby-empty {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(15, 23, 42, 0.12);
-}
-html[data-theme="light"] .fa-lobby-empty-title {
-    color: #0f172a;
+    background: var(--fa-correct-hex, #39ff14);
+    color: var(--fa-accent-btn-text, #050a06);
 }
 
 /* ── Back-in-time pill links ──────────────────────────────── */
@@ -177,20 +151,20 @@ html[data-theme="light"] .fa-lobby-empty-title {
     gap: 6px;
     padding: 8px 16px;
     border-radius: 9999px;
-    border: 1px solid rgba(255,255,255,0.1);
-    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.1));
+    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.03));
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #a3a3a3;
+    color: var(--fa-text-secondary, #a3a3a3);
     text-decoration: none;
     transition: border-color 0.2s, color 0.2s, background 0.2s;
 }
 .fa-bit-link:hover {
-    border-color: rgba(var(--fa-accent-rgb, 57,255,20), 0.4);
-    color: rgb(var(--fa-accent-rgb, 57,255,20));
-    background: rgba(var(--fa-accent-rgb, 57,255,20), 0.06);
+    border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+    background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
 }
 
 /* ── "Already played today" banner ───────────────────────── */
@@ -201,13 +175,13 @@ html[data-theme="light"] .fa-lobby-empty-title {
     gap: 8px;
     padding: 12px 20px;
     border-radius: 12px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.08));
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #a3a3a3;
+    color: var(--fa-text-secondary, #a3a3a3);
 }
 
 /* ── Puzzle badge in header ───────────────────────────────── */
@@ -215,9 +189,9 @@ html[data-theme="light"] .fa-lobby-empty-title {
     font-family: monospace;
     font-size: 0.625rem;
     font-weight: 700;
-    background: rgba(var(--fa-accent-rgb, 57,255,20), 0.1);
-    border: 1px solid rgba(var(--fa-accent-rgb, 57,255,20), 0.2);
-    color: rgb(var(--fa-accent-rgb, 57,255,20));
+    background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+    border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.2);
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
     padding: 4px 12px;
     border-radius: 9999px;
     text-transform: uppercase;
@@ -244,7 +218,7 @@ html[data-theme="light"] .fa-lobby-empty-title {
     margin-top: 12px;
     padding: 10px 12px;
     border-radius: 14px;
-    background: rgba(30, 32, 35, 0.92);
+    background: var(--fa-bar-bg, rgba(30, 32, 35, 0.92));
     border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
     box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
 }
@@ -267,7 +241,7 @@ html[data-theme="light"] .fa-lobby-empty-title {
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #e5e2e1;
+    color: var(--fa-text-primary, #e5e2e1);
     white-space: nowrap;
 }
 #fa-reopen-modal-btn {
@@ -279,7 +253,7 @@ html[data-theme="light"] .fa-lobby-empty-title {
     border: none;
     border-radius: 10px;
     background: rgb(var(--fa-accent-rgb, 57, 255, 20));
-    color: #000000;
+    color: var(--fa-accent-btn-text, #000000);
     font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
     font-size: 0.875rem;
     font-weight: 800;
@@ -299,7 +273,7 @@ html[data-theme="light"] .fa-lobby-empty-title {
     transform: scale(0.97);
 }
 #fa-reopen-modal-btn:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--fa-text-strong, #ffffff);
     outline-offset: 2px;
 }
 .fa-post-game-btn-icon {

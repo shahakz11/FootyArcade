@@ -502,4 +502,48 @@ test('remaps share emoji grids for High Contrast Mode and Light Mode (standard a
   );
 });
 
+test('defines semantic CSS theme tokens across all 4 theme states and legible Light Mode language switcher', () => {
+  const cssPath = path.resolve(__dirname, '../games/footy-ui.css');
+  const css = fs.readFileSync(cssPath, 'utf8');
+
+  const requiredSelectorPatterns = [
+    /:root\s*\{/,
+    /:root\[data-theme=["']?light["']?\]\s*\{/,
+    /:root\[data-contrast=["']?high["']?\]\s*\{/,
+    /:root\[data-theme=["']?light["']?\]\[data-contrast=["']?high["']?\]\s*\{/,
+  ];
+  for (const re of requiredSelectorPatterns) {
+    assert.ok(re.test(css), `Expected selector matching ${re} in games/footy-ui.css`);
+  }
+
+  const requiredTokens = [
+    '--fa-surface-bg:',
+    '--fa-locked-bg:',
+    '--fa-text-primary:',
+    '--fa-text-secondary:',
+    '--fa-dropdown-bg:',
+    '--fa-dropdown-text:',
+    '--fa-dropdown-active-bg:',
+    '--fa-dropdown-badge-bg:',
+    '--fa-dropdown-badge-text:',
+    '--fa-badge-solved-bg:',
+    '--fa-badge-solved-text:',
+    '--fa-htp-surface:',
+    '--fa-htp-card-bg:',
+    '--fa-lang-inactive-text:',
+  ];
+  for (const tok of requiredTokens) {
+    assert.ok(css.includes(tok), `Expected semantic token ${tok} in games/footy-ui.css`);
+  }
+
+  assert.ok(
+    css.includes('color: var(--fa-lang-inactive-text, #334155)'),
+    'Expected Light Mode #lang-switcher span to use semantic --fa-lang-inactive-text token'
+  );
+  assert.ok(
+    !css.includes('rgba(15, 23, 42, 0.35)'),
+    'Must not retain low-contrast rgba(15, 23, 42, 0.35) on Light Mode #lang-switcher span'
+  );
+});
+
 console.log(`\nAll ${passed} display settings tests passed!`);
