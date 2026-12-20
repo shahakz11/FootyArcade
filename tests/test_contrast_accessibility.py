@@ -1825,6 +1825,195 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_high_contrast_semantic_tokens_and_surfaces(self):
+        """Verify High Contrast Mode uses orange & sky blue tokens across audited routes with WCAG AA contrast."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        def norm_rgb_var(val: str):
+            return tuple(int(round(float(x))) for x in re.findall(r"[\d.]+", val)[:3])
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+
+                # 1. Dark High Contrast Mode: --fa-accent-rgb switches to orange (245, 121, 58) on all audited routes
+                for route in (
+                    "/index.html",
+                    "/games/more_or_less.html",
+                    "/games/linem_up.html",
+                    "/games/top_transfers.html",
+                ):
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        """
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('footy_v2_display_prefs', JSON.stringify({theme: 'dark', contrast: 'high'}));
+                        localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                        localStorage.setItem('footy_v2_linem_up_htp_seen', '1');
+                        localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                        """
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.wait_for_timeout(150)
+                    vars_state = page.evaluate(
+                        """() => {
+                            const cs = getComputedStyle(document.documentElement);
+                            return {
+                                accent: cs.getPropertyValue('--fa-accent-rgb').trim(),
+                                correct: cs.getPropertyValue('--fa-correct-rgb').trim(),
+                                error: cs.getPropertyValue('--fa-error-rgb').trim(),
+                            };
+                        }"""
+                    )
+                    self.assertEqual(
+                        norm_rgb_var(vars_state["accent"]),
+                        (245, 121, 58),
+                        f"{route}: dark HC --fa-accent-rgb must be (245, 121, 58), got {vars_state['accent']}",
+                    )
+                    self.assertEqual(
+                        norm_rgb_var(vars_state["correct"]),
+                        (245, 121, 58),
+                        f"{route}: dark HC --fa-correct-rgb must be (245, 121, 58), got {vars_state['correct']}",
+                    )
+                    self.assertEqual(
+                        norm_rgb_var(vars_state["error"]),
+                        (56, 189, 248),
+                        f"{route}: dark HC --fa-error-rgb must be (56, 189, 248), got {vars_state['error']}",
+                    )
+                    ctx.close()
+
+                # 2. More or Less controls, lives, outcome badges, and onboarding chips in dark & light HC
+                for theme, expected_pos, expected_neg, surface_rgb in (
+                    ("dark", (245, 121, 58), (56, 189, 248), (19, 19, 19)),
+                    ("light", (194, 65, 12), (3, 105, 161), (255, 255, 255)),
+                ):
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        f"""
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: 'high'}}));
+                        localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                        """
+                    )
+                    page = ctx.new_page()
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/more_or_less.html",
+                        wait_until="networkidle",
+                    )
+                    page.wait_for_timeout(200)
+                    styles = page.evaluate(
+                        """() => {
+                            const pick = (sel) => {
+                                const el = document.querySelector(sel);
+                                if (!el) return null;
+                                const s = getComputedStyle(el);
+                                return {
+                                    bg: s.backgroundColor,
+                                    border: s.borderTopColor,
+                                    color: s.color,
+                                };
+                            };
+                            const probe = document.createElement('div');
+                            probe.innerHTML = `
+                                <span id="p-solved" class="fa-outcome-badge fa-outcome-badge--solved">Solved</span>
+                                <span id="p-revealed" class="fa-outcome-badge fa-outcome-badge--revealed">Revealed</span>
+                                <span id="p-missed" class="fa-outcome-badge fa-outcome-badge--missed">Missed</span>
+                                <span id="p-htp-h" class="htp-c htp-c-h">Match</span>
+                                <span id="p-htp-e" class="htp-e">Miss</span>
+                                <span id="p-wrong" class="fa-wrong-badge">Wrong</span>
+                            `;
+                            document.body.appendChild(probe);
+                            const out = {
+                                more: pick('#btn-more'),
+                                less: pick('#btn-less'),
+                                lifePip: pick('#lives-container span[data-alive="true"]'),
+                                solved: pick('#p-solved'),
+                                revealed: pick('#p-revealed'),
+                                missed: pick('#p-missed'),
+                                htpH: pick('#p-htp-h'),
+                                htpE: pick('#p-htp-e'),
+                                wrong: pick('#p-wrong'),
+                            };
+                            probe.remove();
+                            return out;
+                        }"""
+                    )
+
+                    # Verify #btn-more uses orange border and #btn-less / lives pip use sky blue
+                    self.assertEqual(
+                        tuple(round(c) for c in _parse_css_rgba(styles["more"]["border"])[:3]),
+                        expected_pos,
+                        f"more_or_less ({theme} HC): #btn-more border mismatch",
+                    )
+                    self.assertEqual(
+                        tuple(round(c) for c in _parse_css_rgba(styles["less"]["border"])[:3]),
+                        expected_neg,
+                        f"more_or_less ({theme} HC): #btn-less border mismatch",
+                    )
+                    self.assertEqual(
+                        tuple(round(c) for c in _parse_css_rgba(styles["lifePip"]["bg"])[:3]),
+                        expected_neg,
+                        f"more_or_less ({theme} HC): life pip bg mismatch",
+                    )
+
+                    # Verify WCAG AA text contrast (>= 4.5:1) and non-text border contrast (>= 3.0:1)
+                    for key in (
+                        "more",
+                        "less",
+                        "solved",
+                        "revealed",
+                        "missed",
+                        "htpH",
+                        "htpE",
+                        "wrong",
+                    ):
+                        st = styles[key]
+                        eff_bg = _composite_rgba_over_rgb(_parse_css_rgba(st["bg"]), surface_rgb)
+                        fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(st["color"]), eff_bg)
+                        txt_ratio = contrast_ratio(fg_rgb, eff_bg)
+                        self.assertGreaterEqual(
+                            txt_ratio,
+                            4.5,
+                            f"{theme} HC {key}: text contrast {txt_ratio:.2f}:1 < 4.5:1 (fg={fg_rgb}, bg={eff_bg})",
+                        )
+                        if key in ("more", "less", "solved", "revealed", "missed"):
+                            border_rgb = _composite_rgba_over_rgb(
+                                _parse_css_rgba(st["border"]), surface_rgb
+                            )
+                            b_ratio = contrast_ratio(border_rgb, surface_rgb)
+                            self.assertGreaterEqual(
+                                b_ratio,
+                                3.0,
+                                f"{theme} HC {key}: border contrast {b_ratio:.2f}:1 < 3.0:1",
+                            )
+                    ctx.close()
+
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

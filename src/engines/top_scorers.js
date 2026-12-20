@@ -257,7 +257,11 @@ FootyUI.bootGamePermalink(
         const natSpan = document.createElement('span');
         natSpan.className = `hint-cell ${hintStateClass}`;
         natSpan.id = `hint-nat-${i}`;
-        natSpan.textContent = scorer.nationality || '';
+        natSpan.textContent = scorer.nationality
+          ? typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
+            ? FootyI18n.translateNationality(scorer.nationality)
+            : scorer.nationality
+          : '';
         natTd.appendChild(natSpan);
         row.appendChild(natTd);
       },

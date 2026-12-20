@@ -368,9 +368,22 @@ FootyUI.bootGamePermalink(
       document.getElementById('puzzle-badge').textContent = isBackInTime
         ? FootyI18n.t('puzzle_badge_past', { num: puzzleNum })
         : `PUZZLE #${puzzleNum}`;
-      document.getElementById('player-position-badge').textContent = activeGameData.position;
-      document.getElementById('player-nat-badge').textContent = activeGameData.nationality;
+      document.getElementById('player-position-badge').textContent =
+        typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition
+          ? FootyI18n.translatePosition(activeGameData.position)
+          : activeGameData.position;
+      document.getElementById('player-nat-badge').textContent =
+        typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality
+          ? FootyI18n.translateNationality(activeGameData.nationality)
+          : activeGameData.nationality;
       document.getElementById('player-name-display').textContent = activeGameData.player_name;
+      const initStepLabel = document.getElementById('active-step-label');
+      if (initStepLabel) {
+        initStepLabel.textContent = FootyI18n.t(
+          'td_initial_step_label',
+          'GUESS DESTINATION FOR STEP 1'
+        );
+      }
       document.getElementById('total-steps-counter').textContent = activeGameData.transfers.length;
       document.getElementById('progress-counter').textContent = score;
 
@@ -401,7 +414,7 @@ FootyUI.bootGamePermalink(
                 </div>
                 <div class="grid grid-cols-5 gap-2 items-center">
                     <div class="col-span-2 min-w-0">
-                        <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">FROM</span>
+                        <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">${FootyI18n.t('td_from_label', 'FROM')}</span>
                         <span class="block h-5 w-full rounded shimmer" id="redacted-from-${i}"></span>
                         <span class="font-bold text-accent text-xs md:text-sm fa-wrap-club-name hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
                     </div>
@@ -409,7 +422,7 @@ FootyUI.bootGamePermalink(
                         <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                     </div>
                     <div class="col-span-2 min-w-0">
-                        <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">TO</span>
+                        <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">${FootyI18n.t('td_to_label', 'TO')}</span>
                         <span class="block h-5 w-full rounded shimmer" id="redacted-dest-${i}"></span>
                         <span class="font-bold text-white text-xs md:text-sm hidden fa-wrap-club-name" id="revealed-dest-${i}">${tr.to_club_name}</span>
                     </div>

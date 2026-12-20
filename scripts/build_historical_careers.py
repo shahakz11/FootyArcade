@@ -1612,7 +1612,7 @@ BASE_CAREERS = {
     },
     "Roberto Baggio": {
         "nationality": "Italy",
-        "position": "Attack - Second Striker",
+        "position": "Attack",
         "clubs": ["Vicenza", "Fiorentina", "Juventus", "AC Milan", "Bologna", "Inter", "Brescia"],
     },
     "Jürgen Klinsmann": {
@@ -5498,10 +5498,14 @@ LEGEND_CROSSWALK = {
 
 
 def build_careers_with_crosswalk(root_dir=None):
+    from scripts.enrich_player_market_values import to_macro_pos
+
     resolver = get_canonical_player_resolver(root_dir=root_dir or _REPO_ROOT)
     careers = {}
     for name, data in BASE_CAREERS.items():
         entry = dict(data)
+        if entry.get("position"):
+            entry["position"] = to_macro_pos(entry["position"])
         cw_entry = LEGEND_CROSSWALK.get(name)
         if cw_entry:
             entry["player_id"] = cw_entry["player_id"]
