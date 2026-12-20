@@ -332,6 +332,30 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         self.assertIn('href="/es/trivia/"', es_home)
         self.assertIn('href="/es/respuestas/"', es_home)
 
+    def test_no_leaked_internal_tokens_or_universal_var_overclaims(self):
+        banned_tokens = ("supportsVar", "day_offset=", "_d1.html", "`")
+        for rel in (
+            "answers/index.html",
+            "es/respuestas/index.html",
+            "trivia/index.html",
+            "es/trivia/index.html",
+        ):
+            raw = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            vis = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", " ", raw, flags=re.IGNORECASE)
+            vis = re.sub(r"<style\b[^>]*>[\s\S]*?</style>", " ", vis, flags=re.IGNORECASE)
+            vis = re.sub(r"<!--[\s\S]*?-->", " ", vis)
+            vis = re.sub(r"<[^>]+>", " ", vis)
+            for tok in banned_tokens:
+                self.assertNotIn(
+                    tok,
+                    vis,
+                    f"Visible HTML in {rel} leaked internal token {tok!r}",
+                )
+
+        es_answers = (REPO_ROOT / "es/respuestas/index.html").read_text(encoding="utf-8")
+        self.assertNotIn("botón de apelación VAR integrado en cada modo", es_answers)
+        self.assertIn("modos de respuesta fija", es_answers)
+
 
 if __name__ == "__main__":
     unittest.main()
