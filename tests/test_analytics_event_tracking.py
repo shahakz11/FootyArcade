@@ -309,6 +309,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Target Locale",
             "Challenge Result",
             "League ID",
+            "UTM Content",
+            "UTM Term",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -322,7 +324,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v5_events", gas_content)
+        self.assertIn("sheet_headers_v6_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -349,6 +351,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.target_locale",
             "payload.challenge_result",
             "payload.league_id",
+            "payload.utmContent",
+            "payload.utmTerm",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 

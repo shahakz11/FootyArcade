@@ -125,6 +125,25 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function compactGamesRegistrySource(rawSource) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  const rows = list.map((g) => [
+    g.id,
+    g.icon,
+    g.color,
+    g.defaultName,
+    g.defaultTagline,
+    g.launchDate,
+    g.cycleDays,
+  ]);
+  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`;
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -171,10 +190,14 @@ async function buildFootyUiJs() {
     },
     plugins: [
       {
-        name: 'compact-diacritic-map',
+        name: 'compact-runtime-tables',
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactGamesRegistrySource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
@@ -189,6 +212,40 @@ async function buildFootyUiJs() {
     { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
     { relOut: 'games/footy-ui.min.js', absOut: minOutfile, content: minContent },
   ];
+}
+
+function compactMinCss(css) {
+  let out =
+    ':root{--fa-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}' +
+    css
+      .replace(/ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g, 'var(--fa-mono)')
+      .replace(
+        /var\((--fa-(?:correct-(?:rgb|hex)|partial-(?:rgb|text)|in-progress-(?:rgb|text)|error-(?:rgb|hex)|text-(?:muted|placeholder|locked|geo-meta)|shimmer-[ab]|consent-height)),[^)]+\)/g,
+        'var($1)'
+      )
+      .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, (_, r, g, b, a) => {
+        const h = (n) =>
+          Math.max(0, Math.min(255, Math.round(Number(n))))
+            .toString(16)
+            .padStart(2, '0');
+        const hex = h(r) + h(g) + h(b) + h(parseFloat(a) * 255);
+        return (
+          '#' +
+          (hex[0] === hex[1] && hex[2] === hex[3] && hex[4] === hex[5] && hex[6] === hex[7]
+            ? hex[0] + hex[2] + hex[4] + hex[6]
+            : hex)
+        );
+      });
+  out = out.replace(
+    /((?:(?::root|html)\[data-(?:theme|contrast)=[a-z]+\]) [^{},]+(?:,(?:(?::root|html)\[data-(?:theme|contrast)=[a-z]+\]) [^{},]+)+)\{/g,
+    (m, sels) => {
+      const list = sels.split(',');
+      const prefix = list[0].match(/^(?::root|html)\[data-(?:theme|contrast)=[a-z]+\] /)[0];
+      if (!list.every((s) => s.startsWith(prefix))) return m;
+      return `${prefix}:is(${list.map((s) => s.slice(prefix.length)).join(',')}){`;
+    }
+  );
+  return out;
 }
 
 function buildFootyUiCss() {
@@ -215,7 +272,7 @@ function buildFootyUiCss() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = minResult.outputFiles[0].text;
+  const minContent = compactMinCss(minResult.outputFiles[0].text);
 
   return [
     { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },
