@@ -660,7 +660,7 @@ FootyUI.bootGamePermalink(
           : `
             <div class="flex flex-col items-center justify-center my-1 w-full">
                 <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}" aria-label="${escapedHintAria}">
-                    <span class="material-symbols-outlined text-[13px] sm:text-sm" aria-hidden="true">lightbulb</span>
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
                     <span>${isEs ? 'PISTA' : 'HINT'}</span>
                 </button>
             </div>

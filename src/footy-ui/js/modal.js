@@ -1,5 +1,23 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
-import { $id, $el, isSpanishLocale, _tKey, fetchGiphyGif, escapeStatsHtml } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  _tKey,
+  fetchGiphyGif,
+  escapeStatsHtml,
+  faIconSvg,
+  ICON_CHECK_CIRCLE,
+  ICON_LEADERBOARD,
+  ICON_LINK,
+  ICON_SHARE,
+  ICON_CHAT,
+  ICON_ARROW_FORWARD,
+  ICON_ARROW_BACK,
+  ICON_HOME,
+  ICON_HISTORY,
+  ICON_SPORTS_SOCCER,
+} from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
@@ -118,11 +136,11 @@ export function FootyModal(cfg) {
 
     bar.innerHTML = `
               <div class="fa-post-game-status-wrap">
-                  <span class="material-symbols-outlined fa-post-game-icon" aria-hidden="true">check_circle</span>
+                  ${faIconSvg(ICON_CHECK_CIRCLE, 18, 'fa-post-game-icon shrink-0')}
                   <span class="fa-post-game-status">${statusText}</span>
               </div>
               <button id="fa-reopen-modal-btn" type="button">
-                  <span class="material-symbols-outlined fa-post-game-btn-icon" aria-hidden="true">leaderboard</span>
+                  ${faIconSvg(ICON_LEADERBOARD, 16, 'fa-post-game-btn-icon shrink-0')}
                   <span>${reopenText}</span>
               </button>
           `;
@@ -568,7 +586,7 @@ export function FootyModal(cfg) {
             : 'Your Share Card';
       const linkGlyph =
         resolvedPuzzleNum > 0
-          ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
+          ? ` ${faIconSvg(ICON_LINK, 13, 'inline-block align-middle opacity-75')}`
           : '';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
       emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
@@ -584,10 +602,10 @@ export function FootyModal(cfg) {
     if (shareActionRow) {
       const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, lang).toUpperCase();
       const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, lang);
-      const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
+      const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
 
       if (shareBtn) {
-        shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
+        shareBtn.innerHTML = `${faIconSvg(ICON_SHARE, 15)} <span>${shareLabel}</span>`;
       }
 
       if (!copyBtn) {
@@ -606,8 +624,7 @@ export function FootyModal(cfg) {
         waBtn.type = 'button';
         waBtn.className =
           'py-2.5 px-3 bg-[#1ce876] text-black font-headline text-xs sm:text-sm uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5';
-        waBtn.innerHTML =
-          '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> <span>WHATSAPP</span>';
+        waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
         shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
       }
 
@@ -755,7 +772,7 @@ export function FootyModal(cfg) {
           `<div class="fa-h2h-vs">VS</div>` +
           `<div class="fa-h2h-col"><div class="fa-h2h-label">${friendLabel}</div><div class="fa-h2h-score">${comparison.challengerScore}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${comparison.challengerLives}</div></div>` +
           `</div>` +
-          `<button id="fa-challenge-back-btn" type="button"><span class="material-symbols-outlined" aria-hidden="true">share</span><span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+          `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
         const challengeBackBtn =
           $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
@@ -847,7 +864,7 @@ export function FootyModal(cfg) {
           `<span class="fa-modal-daily-progress-reset">${rightHtml}</span></div>` +
           `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${ariaLabel}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}" style="width: ${pct}%;"></div></div>`;
         const renderCta = (id, href, attr, title, pill) =>
-          `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+          `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span>${faIconSvg(ICON_ARROW_FORWARD, 15, 'fa-modal-next-cta-arrow shrink-0')}</span></a>`;
 
         if (activeLeague) {
           const slug = activeLeague.slug || '';
@@ -964,7 +981,7 @@ export function FootyModal(cfg) {
                 playNextTitle,
                 leftText
               ) +
-              `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
+              `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link" ${leagueAttr}>${faIconSvg(ICON_ARROW_BACK, 14)}<span>${hubLabel}</span></a>`;
 
             const nextLeagueCtaEl =
               ctaWrap.querySelector?.('#fa-modal-next-league-cta') ||
@@ -1000,7 +1017,7 @@ export function FootyModal(cfg) {
                 hubLabel,
                 `${solved}/${total}`
               ) +
-              `<a id="fa-modal-league-daily-link" href="${dailyUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">sports_soccer</span><span>${dailyLabel}</span></a>`;
+              `<a id="fa-modal-league-daily-link" href="${dailyUrl}" class="fa-modal-league-hub-link" ${leagueAttr}>${faIconSvg(ICON_SPORTS_SOCCER, 14)}<span>${dailyLabel}</span></a>`;
 
             const leagueHubCtaEl =
               ctaWrap.querySelector?.('#fa-modal-league-hub-cta') || $id('fa-modal-league-hub-cta');
@@ -1089,7 +1106,7 @@ export function FootyModal(cfg) {
           } else {
             const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
             const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
+            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =
               ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
@@ -1115,7 +1132,7 @@ export function FootyModal(cfg) {
           const a = $el('a');
           a.href = link.href;
           a.className = 'fa-bit-link';
-          a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
+          a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}${link.label}`;
           const archiveGameId = link.gameId || opts.gameId || getActiveGameMetadata().gameId;
           const daysAgo =
             typeof link.daysAgo === 'number' && !isNaN(link.daysAgo)

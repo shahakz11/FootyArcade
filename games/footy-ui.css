@@ -3181,32 +3181,31 @@ footer {
 }
 @media (max-width: 639px) {
   header.fa-game-header {
-    position: sticky;
+    position: fixed;
     top: 0;
-    height: auto;
+    height: 4rem;
     min-height: 4rem;
-    flex-wrap: wrap;
-    row-gap: 6px;
-    column-gap: 8px;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    flex-wrap: nowrap;
+    column-gap: 4px;
+    padding-top: 0;
+    padding-bottom: 0;
   }
   header.fa-game-header > .fa-game-header-brand {
     order: 1;
     flex-shrink: 0;
   }
-  header.fa-game-header > .fa-game-header-controls {
+  header.fa-game-header > #lang-switcher {
     order: 2;
     flex-shrink: 0;
   }
-  header.fa-game-header > .fa-game-header-title {
+  header.fa-game-header > .fa-game-header-controls {
     order: 3;
+    flex-shrink: 0;
+  }
+  .fa-game-header-title {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
-  }
-  header.fa-game-header + main {
-    padding-top: 1rem;
   }
 }
 @media (max-width: 400px) {
