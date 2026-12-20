@@ -12,10 +12,13 @@
   const DEFAULT_LAUNCH_DATE = '2026-07-27';
   const DEFAULT_CYCLE_DAYS = 180;
 
+  const CATEGORIES = ['all', 'transfers', 'connections', 'records', 'logic'];
+
   // ── Fallback game list (matches games.json) ──────────────────
   const FALLBACK_GAMES = [
     {
       id: 'top_transfers',
+      category: 'transfers',
       name: 'Top Transfers',
       name_es: 'Top Fichajes',
       description:
@@ -26,11 +29,13 @@
       link_es: 'es/games/top_transfers.html',
       icon: 'payments',
       accentHex: '#00f0ff',
+      initialLives: 5,
       launchDate: '2026-07-27',
       cycleDays: 360,
     },
     {
       id: 'transfer_destination',
+      category: 'transfers',
       name: 'Transfer Destination',
       name_es: 'Destino de Fichaje',
       description:
@@ -41,11 +46,13 @@
       link_es: 'es/games/transfer_destination.html',
       icon: 'alt_route',
       accentHex: '#39ff14',
+      initialLives: 5,
       launchDate: '2026-07-27',
       cycleDays: 360,
     },
     {
       id: 'top_scorers',
+      category: 'records',
       name: 'Top Scorers',
       name_es: 'Máximos Goleadores',
       description:
@@ -56,11 +63,13 @@
       link_es: 'es/games/top_scorers.html',
       icon: 'sports_soccer',
       accentHex: '#f59e0b',
+      initialLives: 6,
       launchDate: '2026-07-27',
       cycleDays: 360,
     },
     {
       id: 'club_connect',
+      category: 'transfers',
       name: 'Club Connect',
       name_es: 'Conexión de Clubes',
       description:
@@ -71,11 +80,13 @@
       link_es: 'es/games/club_connect.html',
       icon: 'hub',
       accentHex: '#e879f9',
+      initialLives: 3,
       launchDate: '2026-07-31',
       cycleDays: 360,
     },
     {
       id: 'player_chain',
+      category: 'connections',
       name: 'Player Chain',
       name_es: 'Cadena de Jugadores',
       description:
@@ -86,11 +97,13 @@
       link_es: 'es/games/player_chain.html',
       icon: 'link',
       accentHex: '#38bdf8',
+      initialLives: 5,
       launchDate: '2026-09-11',
       cycleDays: 360,
     },
     {
       id: 'played_with',
+      category: 'connections',
       name: 'Played With',
       name_es: 'Jugó Con',
       description:
@@ -101,11 +114,13 @@
       link_es: 'es/games/played_with.html',
       icon: 'group',
       accentHex: '#f97316',
+      initialLives: 5,
       launchDate: '2026-09-27',
       cycleDays: 365,
     },
     {
       id: 'passport_fc',
+      category: 'logic',
       name: 'Passport FC',
       name_es: 'Pasaporte FC',
       description:
@@ -116,11 +131,13 @@
       link_es: 'es/games/passport_fc.html',
       icon: 'public',
       accentHex: '#10b981',
+      initialLives: 5,
       launchDate: '2026-09-14',
       cycleDays: 360,
     },
     {
       id: 'this_and_that',
+      category: 'logic',
       name: 'This & That',
       name_es: 'Esto y Aquello',
       description:
@@ -130,11 +147,13 @@
       link_es: 'es/games/this_and_that.html',
       icon: 'join_inner',
       accentHex: '#c084fc',
+      initialLives: 5,
       launchDate: '2026-11-02',
       cycleDays: 360,
     },
     {
       id: 'anyone_but',
+      category: 'logic',
       name: 'Anyone But',
       name_es: 'Cualquiera Menos',
       description:
@@ -145,11 +164,13 @@
       link_es: 'es/games/anyone_but.html',
       icon: 'person_off',
       accentHex: '#ff6699',
+      initialLives: 5,
       launchDate: '2026-10-31',
       cycleDays: 360,
     },
     {
       id: 'linem_up',
+      category: 'records',
       name: "Lin'em Up",
       name_es: 'Once Inicial',
       description:
@@ -160,11 +181,13 @@
       link_es: 'es/games/linem_up.html',
       icon: 'scoreboard',
       accentHex: '#a3e635',
+      initialLives: 5,
       launchDate: '2026-11-23',
       cycleDays: 360,
     },
     {
       id: 'teammates',
+      category: 'connections',
       name: 'Teammates',
       name_es: 'Compañeros',
       description:
@@ -175,11 +198,15 @@
       link_es: 'es/games/teammates.html',
       icon: 'diversity_3',
       accentHex: '#06b6d4',
+      initialLives: 0,
+      livesLabel: 'Unlimited (10 rounds)',
+      livesLabel_es: 'Sin límite (10 rondas)',
       launchDate: '2026-12-16',
       cycleDays: 365,
     },
     {
       id: 'more_or_less',
+      category: 'records',
       name: 'More or Less',
       name_es: 'Más o Menos',
       description:
@@ -190,6 +217,7 @@
       link_es: 'es/games/more_or_less.html',
       icon: 'leaderboard',
       accentHex: '#f43f5e',
+      initialLives: 5,
       launchDate: '2026-12-19',
       cycleDays: 365,
     },
@@ -211,6 +239,21 @@
       viewResultCta: 'VIEW RESULT',
       continueCta: 'CONTINUE',
       streakText: (n) => `🔥 ${n} streak`,
+      filterCategoriesAria: 'Challenge categories',
+      categories: {
+        all: 'All',
+        transfers: 'Transfers',
+        connections: 'Connections',
+        records: 'Stats & Lineups',
+        logic: 'Criteria & Logic',
+      },
+      unplayedOnly: 'Unplayed only',
+      showingCount: (shown, total) => `Showing ${shown} of ${total}`,
+      emptyTitle: 'No challenges match these filters.',
+      emptySubtitle: "You've completed all challenges in this view.",
+      resetFilters: 'Reset filters',
+      livesMany: (n) => `${n} lives`,
+      livesOne: '1 life',
     },
     es: {
       fallbackLog: 'Using fallback Spanish games:',
@@ -227,6 +270,21 @@
       viewResultCta: 'VER RESULTADO',
       continueCta: 'CONTINUAR',
       streakText: (n) => `🔥 racha de ${n}`,
+      filterCategoriesAria: 'Categorías de retos',
+      categories: {
+        all: 'Todos',
+        transfers: 'Fichajes',
+        connections: 'Conexiones',
+        records: 'Estadísticas y Onces',
+        logic: 'Criterios y Lógica',
+      },
+      unplayedOnly: 'Solo sin jugar',
+      showingCount: (shown, total) => `Mostrando ${shown} de ${total}`,
+      emptyTitle: 'No hay retos que coincidan con estos filtros.',
+      emptySubtitle: 'Ya completaste todos los retos de esta vista.',
+      resetFilters: 'Restablecer filtros',
+      livesMany: (n) => `${n} vidas`,
+      livesOne: '1 vida',
     },
   };
 
@@ -239,13 +297,77 @@
   };
 
   function localizeGame(game, lang) {
-    if (lang !== 'es') return game;
+    const fb = game && game.id ? FALLBACK_GAMES.find((item) => item.id === game.id) : null;
+    const category = game && game.category !== undefined ? game.category : fb && fb.category;
+    const initialLives =
+      game && typeof game.initialLives === 'number'
+        ? game.initialLives
+        : fb && typeof fb.initialLives === 'number'
+          ? fb.initialLives
+          : undefined;
+    const rawLivesLabel =
+      lang === 'es'
+        ? (game && (game.livesLabel_es || game.livesLabel)) ||
+          (fb && (fb.livesLabel_es || fb.livesLabel))
+        : (game && game.livesLabel) || (fb && fb.livesLabel);
+    if (lang !== 'es') {
+      return {
+        ...game,
+        ...(category !== undefined ? { category } : {}),
+        ...(initialLives !== undefined ? { initialLives } : {}),
+        ...(rawLivesLabel ? { livesLabel: rawLivesLabel } : {}),
+      };
+    }
     return {
       ...game,
+      ...(category !== undefined ? { category } : {}),
+      ...(initialLives !== undefined ? { initialLives } : {}),
+      ...(rawLivesLabel ? { livesLabel: rawLivesLabel } : {}),
       name: game.name_es || game.name,
       description: game.description_es || game.description,
       link: game.link_es ? game.link_es.replace(/^es\//, '') : game.link,
     };
+  }
+
+  function translateLobby(k, lang, paramsOrFallback, fb) {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
+      const res = hasParams ? FootyI18n.t(k, paramsOrFallback, lang) : FootyI18n.t(k, {}, lang);
+      if (res && res !== k) return res;
+    }
+    return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
+  }
+
+  function formatCardMeta(game, lang, copy) {
+    const resolvedCopy = copy || LOCALE_STRINGS[lang === 'es' ? 'es' : 'en'] || LOCALE_STRINGS.en;
+    const parts = [];
+    if (game && game.category && game.category !== 'all' && CATEGORIES.includes(game.category)) {
+      parts.push(
+        translateLobby(
+          `lobby_cat_${game.category}`,
+          lang,
+          null,
+          resolvedCopy.categories[game.category]
+        )
+      );
+    }
+    if (game && typeof game.initialLives === 'number' && game.initialLives > 0) {
+      parts.push(
+        game.initialLives === 1
+          ? translateLobby('lobby_lives_one', lang, null, resolvedCopy.livesOne)
+          : translateLobby(
+              'lobby_lives_many',
+              lang,
+              { count: game.initialLives },
+              resolvedCopy.livesMany(game.initialLives)
+            )
+      );
+    } else if (game && game.livesLabel) {
+      const rawLabel = String(game.livesLabel).trim();
+      const parenMatch = rawLabel.match(/\(([^)]+)\)/);
+      parts.push(parenMatch ? parenMatch[1].trim() : rawLabel);
+    }
+    return parts.filter(Boolean).join(' · ');
   }
 
   function getLaunchDaysDiff(launchStr, targetDate) {
@@ -403,15 +525,6 @@
       cursor = shiftUtcDateStr(cursor, -1);
     }
     return streak;
-  }
-
-  function translateLobby(k, lang, paramsOrFallback, fb) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
-      const res = hasParams ? FootyI18n.t(k, paramsOrFallback, lang) : FootyI18n.t(k, {}, lang);
-      if (res && res !== k) return res;
-    }
-    return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
@@ -767,16 +880,50 @@
     return JSON.stringify(
       (games || []).map((g) => [
         g.id || '',
+        g.category || '',
         g.name || '',
         g.description || '',
         g.link || '',
         g.icon || '',
         g.accentHex || '',
+        typeof g.initialLives === 'number' ? g.initialLives : '',
+        g.livesLabel || '',
         g.status || '',
         g.launchDate || '',
         typeof g.puzzleNum === 'number' ? g.puzzleNum : '',
       ])
     );
+  }
+
+  function renderFilterBar({
+    filterEl,
+    lang,
+    copy,
+    activeCategory,
+    unplayedOnly,
+    shownCount,
+    totalCount,
+  }) {
+    if (!filterEl) return;
+    const catAria = translateLobby(
+      'lobby_filter_categories_aria',
+      lang,
+      null,
+      copy.filterCategoriesAria
+    );
+    const pillsHtml = CATEGORIES.map((cat) => {
+      const active = activeCategory === cat;
+      const label = translateLobby(`lobby_cat_${cat}`, lang, null, copy.categories[cat]);
+      return `<button type="button" class="fa-filter-chip${active ? ' is-active' : ''}" data-category="${cat}" aria-pressed="${active ? 'true' : 'false'}">${label}</button>`;
+    }).join('');
+    const unplayedLabel = translateLobby('lobby_unplayed_only', lang, null, copy.unplayedOnly);
+    const showingLabel = translateLobby(
+      'lobby_showing_count',
+      lang,
+      { shown: shownCount, total: totalCount },
+      copy.showingCount(shownCount, totalCount)
+    );
+    filterEl.innerHTML = `<div class="fa-filter-pills" role="group" aria-label="${catAria}">${pillsHtml}</div><div class="fa-filter-meta"><button type="button" class="fa-filter-toggle${unplayedOnly ? ' is-active' : ''}" data-filter-unplayed="true" aria-pressed="${unplayedOnly ? 'true' : 'false'}"><span class="material-symbols-outlined fa-filter-check" aria-hidden="true">check</span><span>${unplayedLabel}</span></button><span class="fa-filter-count" aria-live="polite">${showingLabel}</span></div>`;
   }
 
   function appendCardsBatched(grid, cards) {
@@ -789,9 +936,12 @@
     }
   }
 
-  function renderGamesCatalog(games, { lang, grid, copy, storageMap }) {
+  function renderGamesCatalog(games, { lang, grid, copy, storageMap, filterEl, filterState }) {
     const statsByGameId = new Map();
     const statusByGameId = new Map();
+    const activeCategory =
+      filterState && CATEGORIES.includes(filterState.category) ? filterState.category : 'all';
+    const unplayedOnly = Boolean(filterState && filterState.unplayedOnly);
 
     try {
       // Separate live vs coming-soon for ordering (live first, sorted by status)
@@ -850,9 +1000,47 @@
         }
         return a.originalIndex - b.originalIndex;
       });
-      const orderedGames = [...liveGames, ...futureGames];
+
+      const filteredLiveGames = liveGames.filter((game) => {
+        if (activeCategory !== 'all' && game.category !== activeCategory) {
+          return false;
+        }
+        if (unplayedOnly) {
+          const st = (game.todayStatus && game.todayStatus.status) || 'unplayed';
+          if (st === 'won' || st === 'partial' || st === 'loss') return false;
+        }
+        return true;
+      });
+
+      const visibleFutureGames = activeCategory === 'all' && !unplayedOnly ? futureGames : [];
+      const orderedGames = [...filteredLiveGames, ...visibleFutureGames];
+
+      renderFilterBar({
+        filterEl,
+        lang,
+        copy,
+        activeCategory,
+        unplayedOnly,
+        shownCount: filteredLiveGames.length,
+        totalCount: liveGames.length,
+      });
 
       const cards = [];
+      if (orderedGames.length === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'fa-lobby-empty col-span-full';
+        const emptyTitle = translateLobby('lobby_empty_title', lang, null, copy.emptyTitle);
+        const emptySubtitle = translateLobby(
+          'lobby_empty_subtitle',
+          lang,
+          null,
+          copy.emptySubtitle
+        );
+        const resetLabel = translateLobby('lobby_reset_filters', lang, null, copy.resetFilters);
+        emptyEl.innerHTML = `<p class="fa-lobby-empty-title">${emptyTitle}</p><p class="fa-lobby-empty-subtitle">${emptySubtitle}</p><button type="button" class="fa-filter-reset-btn" data-filter-reset="true">${resetLabel}</button>`;
+        cards.push(emptyEl);
+      }
+
       orderedGames.forEach((game) => {
         // Derive Tailwind-like inline styles from accentHex
         const hex = game.accentHex || '#39ff14';
@@ -866,6 +1054,7 @@
         const stats = game.stats || { streak: 0 };
         const isNew =
           !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
+        const metaCue = formatCardMeta(game, lang, copy);
 
         const renderBadge = (cls, icon, label, iconCls) =>
           `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
@@ -934,13 +1123,15 @@
           if (typeof card.setAttribute === 'function') {
             card.setAttribute('data-game-id', game.id);
             card.setAttribute('data-card-status', todayStatus.status || 'unplayed');
+            if (game.category) card.setAttribute('data-category', game.category);
           }
         }
         card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
         card.style.cssText = `--fa-accent-rgb:${rgb};`;
         if (isComingSoon) card.title = copy.comingSoonTitle;
 
-        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p></div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+        const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
+        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
         cards.push(card);
       });
 
@@ -968,6 +1159,15 @@
     return { storageMap, statsByGameId, statusByGameId };
   }
 
+  function findClickTarget(target, selector, attr) {
+    if (!target) return null;
+    if (typeof target.closest === 'function') return target.closest(selector);
+    if (typeof target.getAttribute === 'function' && target.getAttribute(attr) !== null) {
+      return target;
+    }
+    return null;
+  }
+
   function loadGames(config) {
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
@@ -976,18 +1176,82 @@
 
     const grid = document.getElementById('games-grid');
     if (!grid) return null;
+    const filterEl = document.getElementById('fa-lobby-filters');
 
     const storageMap = new Map();
-    const initialGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
-    let renderedSignature = getCatalogSignature(initialGames);
+    const filterState = { category: 'all', unplayedOnly: false };
+    let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
+    let renderedSignature = getCatalogSignature(currentGames);
 
-    const initialRender = renderGamesCatalog(initialGames, { lang, grid, copy, storageMap });
+    const renderCurrent = () =>
+      renderGamesCatalog(currentGames, {
+        lang,
+        grid,
+        copy,
+        storageMap,
+        filterEl,
+        filterState,
+      });
 
-    // Delegated click listener for lobby game cards (consent-gated via FootyUI.trackEvent)
+    const initialRender = renderCurrent();
+
+    grid._faLobbyResetFilters = () => {
+      filterState.category = 'all';
+      filterState.unplayedOnly = false;
+      renderCurrent();
+    };
+
+    if (filterEl && typeof filterEl.addEventListener === 'function') {
+      filterEl._faLobbyOnClick = (event) => {
+        const catBtn = findClickTarget(
+          event && event.target,
+          'button[data-category]',
+          'data-category'
+        );
+        if (catBtn && typeof catBtn.getAttribute === 'function') {
+          const nextCat = catBtn.getAttribute('data-category');
+          if (CATEGORIES.includes(nextCat) && filterState.category !== nextCat) {
+            filterState.category = nextCat;
+            renderCurrent();
+          }
+          return;
+        }
+        const toggleBtn = findClickTarget(
+          event && event.target,
+          'button[data-filter-unplayed]',
+          'data-filter-unplayed'
+        );
+        if (toggleBtn) {
+          filterState.unplayedOnly = !filterState.unplayedOnly;
+          renderCurrent();
+        }
+      };
+      if (!filterEl._faLobbyFilterBound) {
+        filterEl._faLobbyFilterBound = true;
+        filterEl.addEventListener('click', (event) => {
+          if (typeof filterEl._faLobbyOnClick === 'function') {
+            filterEl._faLobbyOnClick(event);
+          }
+        });
+      }
+    }
+
+    // Delegated click listener for lobby game cards (consent-gated via FootyUI.trackEvent) and empty-state reset
     grid._faLobbyLang = lang;
     if (!grid._faLobbyClickBound && typeof grid.addEventListener === 'function') {
       grid._faLobbyClickBound = true;
       grid.addEventListener('click', (event) => {
+        const resetBtn = findClickTarget(
+          event && event.target,
+          'button[data-filter-reset]',
+          'data-filter-reset'
+        );
+        if (resetBtn) {
+          if (typeof grid._faLobbyResetFilters === 'function') {
+            grid._faLobbyResetFilters();
+          }
+          return;
+        }
         let card = null;
         if (event && event.target) {
           if (typeof event.target.closest === 'function') {
@@ -1031,7 +1295,8 @@
             return false;
           }
           renderedSignature = nextSignature;
-          const updated = renderGamesCatalog(fetchedGames, { lang, grid, copy, storageMap });
+          currentGames = fetchedGames;
+          const updated = renderCurrent();
           calculateGlobalStats(updated.statsByGameId);
           return true;
         })
@@ -1045,6 +1310,7 @@
       rendered: true,
       signature: renderedSignature,
       storageMap,
+      filterState,
       statsByGameId: initialRender.statsByGameId,
       refreshPromise,
     };
@@ -1140,8 +1406,10 @@
     shareDailyScorecard,
     renderDailyProgressStrip,
     getCatalogSignature,
+    formatCardMeta,
     isNewGame: isNewGameFn,
     getPuzzleNum: getPuzzleNumFn,
+    CATEGORIES,
     FALLBACK_GAMES,
     LOCALE_STRINGS,
   };
