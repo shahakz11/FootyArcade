@@ -98,10 +98,10 @@
     --fa-on-bg-rgb: 17, 24, 39;
     --fa-on-surface-variant-rgb: 71, 85, 105;
     --fa-primary-rgb: 15, 23, 42;
-    --fa-accent-rgb: 13, 122, 58 !important;
-    --fa-accent-glow: rgba(13, 122, 58, 0.18) !important;
-    --fa-correct-rgb: 13, 122, 58;
-    --fa-correct-hex: #0d7a3a;
+    --fa-accent-rgb: 10, 92, 43 !important;
+    --fa-accent-glow: rgba(10, 92, 43, 0.18) !important;
+    --fa-correct-rgb: 10, 92, 43;
+    --fa-correct-hex: #0a5c2b;
     --fa-partial-rgb: 180, 83, 9;
     --fa-partial-text: #92400e;
     --fa-in-progress-rgb: 194, 65, 12;
@@ -130,16 +130,16 @@
 }
 
 :root[data-theme="light"][data-contrast="high"] {
-    --fa-accent-rgb: 194, 65, 12 !important;
-    --fa-accent-glow: rgba(194, 65, 12, 0.2) !important;
-    --fa-correct-rgb: 194, 65, 12;
-    --fa-correct-hex: #c2410c;
-    --fa-partial-rgb: 3, 105, 161;
-    --fa-partial-text: #0369a1;
-    --fa-in-progress-rgb: 3, 105, 161;
-    --fa-in-progress-text: #0369a1;
-    --fa-error-rgb: 185, 28, 28;
-    --fa-error-hex: #b91c1c;
+    --fa-accent-rgb: 140, 45, 11 !important;
+    --fa-accent-glow: rgba(140, 45, 11, 0.2) !important;
+    --fa-correct-rgb: 140, 45, 11;
+    --fa-correct-hex: #8c2d0b;
+    --fa-partial-rgb: 7, 89, 133;
+    --fa-partial-text: #075985;
+    --fa-in-progress-rgb: 7, 89, 133;
+    --fa-in-progress-text: #075985;
+    --fa-error-rgb: 153, 27, 27;
+    --fa-error-hex: #991b1b;
 }
 
 html {
@@ -159,7 +159,7 @@ body.fa-consent-open {
 }
 
 :root[data-theme="light"] :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
-    outline: 2px solid rgb(var(--fa-accent-rgb, 13, 122, 58));
+    outline: 2px solid rgb(var(--fa-accent-rgb, 10, 92, 43));
     outline-offset: 2px;
     box-shadow: 0 0 0 2px #ffffff;
 }
@@ -205,7 +205,7 @@ body.fa-consent-open {
 
 /* ── Shimmer / redacted bar animation ─────────────────────── */
 .shimmer {
-    background: linear-gradient(90deg, #1c1b1b 25%, #2a2a2a 50%, #1c1b1b 75%);
+    background: linear-gradient(90deg, var(--fa-shimmer-a) 25%, var(--fa-shimmer-b) 50%, var(--fa-shimmer-a) 75%);
     background-size: 200% 100%;
     background-position: 50% 0;
     animation: fa-shimmer 2s 2;
@@ -254,7 +254,7 @@ body.fa-consent-open {
     font-style: normal;
     letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: rgba(163, 163, 163, 0.85);
+    color: var(--fa-text-muted);
     text-shadow: none;
     vertical-align: middle;
     margin-left: 0.35rem;
