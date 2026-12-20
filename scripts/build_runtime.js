@@ -62,7 +62,12 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, charset: 'utf8' },
+  {
+    src: 'games/footy-lobby.js',
+    out: 'games/footy-lobby.min.js',
+    js: true,
+    compactFallbacks: true,
+  },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -166,12 +171,32 @@ function compactRegistrySource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function getBilingualI18nKeys() {
+  const vm = require('vm');
+  const raw = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+  const sb = { window: {}, document: {}, location: { pathname: '/' } };
+  vm.runInNewContext(raw, sb);
+  const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
+  if (!T || !T.en || !T.es) return new Set();
+  return new Set(Object.keys(T.en).filter((k) => T.es[k] !== undefined));
+}
+
+function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
+  if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
+  return rawSource.replace(
+    /((?:\bFootyI18n\.t|\b_tKey|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
+    (match, fn, key, _esQ, enLiteral) =>
+      bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
+  );
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
   const manifestPath = path.join(ROOT, 'games', 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  const bilingualKeys = getBilingualI18nKeys();
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
@@ -221,6 +246,13 @@ async function buildFootyUiJs() {
           }));
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
             contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
+            contents: compactRedundantI18nFallbacks(
+              fs.readFileSync(args.path, 'utf8'),
+              bilingualKeys
+            ),
             loader: 'js',
           }));
         },
@@ -342,12 +374,24 @@ function compactI18nSource(rawSource) {
   return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 }
 
-function buildStandaloneTarget(target) {
+function buildStandaloneTarget(target, bilingualKeys) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
   if (target.compactI18n) {
     const compacted = compactI18nSource(fs.readFileSync(entry, 'utf8'));
+    result = esbuild.transformSync(compacted, {
+      loader: 'js',
+      minify: true,
+      target: 'es2022',
+      legalComments: 'none',
+      ...(target.charset ? { charset: target.charset } : {}),
+    });
+    let content = compactHtmlTemplateWhitespace(result.code);
+    return [{ relOut: target.out, absOut: outfile, content }];
+  }
+  if (target.compactFallbacks) {
+    const compacted = compactRedundantI18nFallbacks(fs.readFileSync(entry, 'utf8'), bilingualKeys);
     result = esbuild.transformSync(compacted, {
       loader: 'js',
       minify: true,
@@ -377,8 +421,9 @@ async function main() {
   const checkOnly = process.argv.includes('--check');
   const outputs = [...(await buildFootyUiJs()), ...buildFootyUiCss()];
 
+  const bilingualKeys = getBilingualI18nKeys();
   for (const target of STANDALONE_TARGETS) {
-    outputs.push(...buildStandaloneTarget(target));
+    outputs.push(...buildStandaloneTarget(target, bilingualKeys));
   }
 
   const stale = [];

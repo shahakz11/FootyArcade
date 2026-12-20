@@ -353,13 +353,13 @@ export function FootyModal(cfg) {
 
     // Rarity Score Row (open-answer modes only)
     let rarityRow = $id('modal-rarity-row');
-    const hasRarity = typeof opts.rarityScore === 'number' && Number.isFinite(opts.rarityScore);
-    if (hasRarity && modalCard) {
-      const mk = (tag, cls, txt, id) => {
+    if (Number.isFinite(opts.rarityScore) && modalCard) {
+      const mk = (tag, cls, txt, id, parent) => {
         const n = $el(tag);
         if (id) n.id = id;
         if (cls) n.className = cls;
         if (txt != null) n.textContent = txt;
+        parent?.appendChild(n);
         return n;
       };
       if (!rarityRow) {
@@ -372,79 +372,71 @@ export function FootyModal(cfg) {
         const statsBox = scoreEl?.parentElement?.parentElement;
         modalCard.insertBefore(
           rarityRow,
-          statsBox && statsBox.parentElement === modalCard ? statsBox.nextSibling : null
+          statsBox?.parentElement === modalCard ? statsBox.nextSibling : null
         );
       }
       rarityRow.classList.remove('hidden');
-      const isEsRarity = isSpanishLocale();
       const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
       const tierIcon =
-        {
-          rarity_tier_unicorn: '🦄',
-          rarity_tier_deep_cut: '💎',
-          rarity_tier_cult_hero: '🎯',
-          rarity_tier_crowd_fav: '⭐',
-          rarity_tier_household: '🏟️',
-        }[opts.rarityTierKey] || '💎';
+        { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
+          (opts.rarityTierKey || '').slice(12, 14)
+        ] || '💎';
       rarityRow.title = _tKey(
         'rarity_tooltip',
-        isEsRarity
-          ? 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)'
-          : 'Lower is rarer (1–99 per pick, +100 per missed slot)'
+        'Lower is rarer (1–99 per pick, +100 per missed slot)'
       );
       rarityRow.textContent = '';
 
-      const topLine = mk('div', 'flex items-center justify-between gap-2 flex-wrap');
-      const labelWrap = mk('div', 'flex items-center gap-2');
-      labelWrap.appendChild(
-        mk(
-          'span',
-          'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
-          _tKey('rarity_score', isEsRarity ? 'Puntuación de Rareza' : 'Rarity Score')
-        )
+      const topLine = mk(
+        'div',
+        'flex items-center justify-between gap-2 flex-wrap',
+        null,
+        null,
+        rarityRow
       );
-      labelWrap.appendChild(
-        mk(
-          'span',
-          'font-headline text-xl sm:text-2xl text-accent leading-none',
-          String(Math.round(opts.rarityScore)),
-          'modal-rarity-score'
-        )
+      const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+      mk(
+        'span',
+        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
+        _tKey('rarity_score', 'Rarity Score'),
+        null,
+        labelWrap
       );
-      topLine.appendChild(labelWrap);
+      mk(
+        'span',
+        'font-headline text-xl sm:text-2xl text-accent leading-none',
+        `${Math.round(opts.rarityScore)}`,
+        'modal-rarity-score',
+        labelWrap
+      );
       if (tierText) {
-        topLine.appendChild(
-          mk('span', 'fa-rarity-badge font-mono', `${tierIcon} ${tierText}`, 'modal-rarity-tier')
+        mk(
+          'span',
+          'fa-rarity-badge font-mono',
+          `${tierIcon} ${tierText}`,
+          'modal-rarity-tier',
+          topLine
         );
       }
-      rarityRow.appendChild(topLine);
 
-      if (opts.rarestPick && opts.rarestPick.name) {
+      if (opts.rarestPick?.name) {
         const pickLine = mk(
           'div',
           'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
           null,
-          'modal-rarest-pick'
+          'modal-rarest-pick',
+          rarityRow
         );
-        pickLine.appendChild(
-          mk(
-            'span',
-            '',
-            `${_tKey('rarity_rarest_pick', isEsRarity ? 'Elección más rara' : 'Rarest Pick')}:`
-          )
+        mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+        mk(
+          'span',
+          'text-white font-semibold',
+          `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+          null,
+          pickLine
         );
-        pickLine.appendChild(
-          mk(
-            'span',
-            'text-white font-semibold',
-            `${opts.rarestPick.name} (${opts.rarestPick.weight})`
-          )
-        );
-        rarityRow.appendChild(pickLine);
       }
-    } else if (rarityRow && rarityRow.classList) {
-      rarityRow.classList.add('hidden');
-    }
+    } else rarityRow?.classList?.add('hidden');
 
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');

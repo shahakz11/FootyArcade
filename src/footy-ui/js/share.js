@@ -491,26 +491,17 @@ export function buildShareText(opts, source) {
 
   let rarityLine = '';
   if (
-    (gameId === 'passport_fc' ||
-      gameId === 'this_and_that' ||
-      gameId === 'anyone_but' ||
-      gameId === 'player_chain') &&
-    typeof opts.rarityScore === 'number' &&
+    ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(gameId) &&
     Number.isFinite(opts.rarityScore)
   ) {
     const roundedRarity = Math.round(opts.rarityScore);
     const tierLabel = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
-    if (tierLabel) {
-      rarityLine = _tKey(
-        'rarity_share_line',
-        isEs
-          ? `💎 Rareza: ${roundedRarity} (${tierLabel})`
-          : `💎 Rarity Score: ${roundedRarity} (${tierLabel})`,
-        { score: roundedRarity, tier: tierLabel }
-      );
-    } else {
-      rarityLine = isEs ? `💎 Rareza: ${roundedRarity}` : `💎 Rarity Score: ${roundedRarity}`;
-    }
+    rarityLine = tierLabel
+      ? _tKey('rarity_share_line', `💎 Rarity Score: ${roundedRarity} (${tierLabel})`, {
+          score: roundedRarity,
+          tier: tierLabel,
+        })
+      : `💎 ${isEs ? 'Rareza' : 'Rarity Score'}: ${roundedRarity}`;
   }
 
   return [titleLine, subLine, emojiGrid, statusLine, rarityLine, challengeLine, `🔗 ${url}`]
