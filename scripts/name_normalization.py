@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
-PUNCT_TO_SPACE_RE = re.compile(r"[-._']")
+PUNCT_TO_SPACE_RE = re.compile(r"[-._'/()’´]")
 MULTI_SPACE_RE = re.compile(r"\s+")
 
 # Special Latin letters that do not decompose to ASCII base letters under NFD
