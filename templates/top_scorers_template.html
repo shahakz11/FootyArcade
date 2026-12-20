@@ -64,24 +64,69 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "VideoGame",
-          "name": "Top Scorers — Daily Football Trivia Game",
-          "description": "Daily football and soccer top scorers quiz: name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
+          "name": "Soccer Top Scorers Quiz - Daily Trivia",
+          "description": "Name the top 10 soccer scorers across Europe's top leagues, UEFA tournaments, and post-2012 club-era tables (2012/13–2025/26). Free daily football trivia.",
           "inLanguage": "en",
           "url": "https://playmaker.best/games/top_scorers.html",
-          "image": "https://playmaker.best/assets/logo.png",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "datePublished": "2026-07-27",
+          "dateModified": "2026-12-19",
           "genre": [
             "Trivia",
             "Sports"
           ],
           "gamePlatform": "Web",
-          "applicationCategory": "Game",
+          "operatingSystem": "Web",
+          "playMode": "SinglePlayer",
+          "applicationCategory": "GameApplication",
           "isAccessibleForFree": true,
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
           "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
           },
           "offers": {
             "@type": "Offer",
@@ -327,6 +372,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Top Scorers Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Golden boot leaderboard with goal count and nationality hints</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">6 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Top Scorers
