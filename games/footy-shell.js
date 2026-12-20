@@ -2595,7 +2595,7 @@
     'game_end',
   ]);
   const NAVIGATION_EVENTS = new Set(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
     )
   );

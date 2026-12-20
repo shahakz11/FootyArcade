@@ -1509,6 +1509,217 @@ async function runAsyncModalTests() {
       '  ✓ Verified distinct share_surface values for all 5 triggers and #stats-share-btn lives preservation'
     );
   }
+
+  // Test 3g: League Mode share text, share card preview label (EN/ES), archive-route guard, and League CTA analytics
+  {
+    // 1) English League Mode: Premier League Top Transfers #1
+    const envLeagueEn = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html?league=premier-league&p=1',
+    });
+    envLeagueEn.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const beaconsEn = [];
+    envLeagueEn.mockWin.navigator.sendBeacon = (u, b) => {
+      beaconsEn.push(JSON.parse(b));
+      return true;
+    };
+    envLeagueEn.mockWin.FootyLeagueMode = {
+      active: {
+        slug: 'premier-league',
+        gameId: 'top_transfers',
+        leagueName: 'Premier League',
+        hubUrl: '/leagues/premier-league/',
+        dailyUrl: 'top_transfers.html',
+        index: 0,
+        total: 14,
+        nextIndex: 1,
+        prevHref: null,
+        nextHref: 'top_transfers.html?league=premier-league&p=2',
+        getPackProgress: () => ({
+          solved: 1,
+          total: 14,
+          remaining: 13,
+          percent: 7,
+          allCompleted: false,
+          nextIndex: 1,
+          nextHref: 'top_transfers.html?league=premier-league&p=2',
+        }),
+      },
+    };
+    const { FootyUI: uiLeagueEn } = loadFootyEnv(envLeagueEn.mockWin);
+
+    const enLeagueText = uiLeagueEn.buildShareText(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 1,
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        targetName: 'Arsenal',
+      },
+      'share'
+    );
+    assert.ok(
+      enLeagueText.includes('⚽ Playmaker: Premier League · Top Transfers #1'),
+      `EN League Mode share text must include active league name, got:\n${enLeagueText}`
+    );
+    assert.ok(
+      enLeagueText.includes('top_transfers.html?league=premier-league&p=1&utm_source=share'),
+      `EN League Mode share text must preserve league query params, got:\n${enLeagueText}`
+    );
+
+    const modalL = envLeagueEn.registerEl(createMockElement('result-modal', 'div'));
+    const cardL = createMockElement('modal-card-league', 'div');
+    cardL.classList.add('fa-modal-card');
+    const actionRowL = createMockElement('modal-actions-league', 'div');
+    const shareBtnL = envLeagueEn.registerEl(createMockElement('modal-share-btn', 'button'));
+    actionRowL.appendChild(shareBtnL);
+    cardL.appendChild(actionRowL);
+    modalL.appendChild(cardL);
+
+    const ctaButtons = {};
+    const ctaWrapL = envLeagueEn.registerEl(createMockElement('fa-modal-next-game-wrap', 'div'));
+    ctaWrapL.querySelector = (sel) => {
+      if (sel && sel.startsWith('#')) {
+        const id = sel.slice(1);
+        if (!ctaButtons[id]) ctaButtons[id] = createMockElement(id, 'a');
+        return ctaButtons[id];
+      }
+      return null;
+    };
+    cardL.appendChild(ctaWrapL);
+    const origCardInsertL = cardL.insertBefore.bind(cardL);
+    cardL.insertBefore = (node, ref) => {
+      envLeagueEn.registerEl(node);
+      return origCardInsertL(node, ref);
+    };
+
+    const modalCtrlL = new uiLeagueEn.FootyModal({ modalId: 'result-modal' });
+    modalCtrlL.show({
+      gameId: 'top_transfers',
+      puzzleNum: 1,
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      isRestore: true,
+    });
+
+    const previewL = envLeagueEn.mockWin.document.getElementById('modal-emoji-preview');
+    assert.ok(
+      previewL.innerHTML.includes('Premier League · #1 PERMALINK'),
+      `EN League Mode preview must include league name permalink, got:\n${previewL.innerHTML}`
+    );
+
+    // Click next league puzzle CTA -> emits league_next_puzzle_cta_click (never next_game_cta_click)
+    ctaButtons['fa-modal-next-league-cta'].dispatchEvent('click');
+    assert.ok(
+      beaconsEn.some(
+        (e) => e.eventName === 'league_next_puzzle_cta_click' && e.league_id === 'premier-league'
+      ),
+      'Clicking #fa-modal-next-league-cta must emit league_next_puzzle_cta_click'
+    );
+    assert.strictEqual(
+      beaconsEn.filter((e) => e.eventName === 'next_game_cta_click').length,
+      0,
+      'League Mode CTA must not emit daily next_game_cta_click'
+    );
+
+    // Pack complete state -> emits league_hub_cta_click on hub CTA click
+    envLeagueEn.mockWin.FootyLeagueMode.active.getPackProgress = () => ({
+      solved: 14,
+      total: 14,
+      remaining: 0,
+      percent: 100,
+      allCompleted: true,
+      nextIndex: -1,
+      nextHref: null,
+    });
+    modalCtrlL.show({
+      gameId: 'top_transfers',
+      puzzleNum: 14,
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      isRestore: true,
+    });
+    ctaButtons['fa-modal-league-hub-cta'].dispatchEvent('click');
+    assert.ok(
+      beaconsEn.some(
+        (e) => e.eventName === 'league_hub_cta_click' && e.league_id === 'premier-league'
+      ),
+      'Clicking #fa-modal-league-hub-cta must emit league_hub_cta_click'
+    );
+
+    // 2) Spanish League Mode: Mundial Esto y Aquello #2
+    const envLeagueEs = createMockWindow({
+      lang: 'es',
+      url: 'https://playmaker.best/es/games/this_and_that.html?league=world-cup&p=2',
+    });
+    envLeagueEs.mockWin.FootyLeagueMode = {
+      active: {
+        slug: 'world-cup',
+        gameId: 'this_and_that',
+        leagueName: 'Mundial',
+        hubUrl: '/es/ligas/mundial/',
+        dailyUrl: 'this_and_that.html',
+        index: 1,
+        total: 10,
+      },
+    };
+    const { FootyUI: uiLeagueEs } = loadFootyEnv(envLeagueEs.mockWin);
+    const esLeagueText = uiLeagueEs.buildShareText(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 2,
+        won: true,
+        outcome: 'win',
+        score: 5,
+        maxScore: 5,
+        lives: 4,
+      },
+      'whatsapp'
+    );
+    assert.ok(
+      esLeagueText.includes('⚽ Playmaker: Mundial · Esto y Aquello #2'),
+      `ES League Mode share text must include Mundial, got:\n${esLeagueText}`
+    );
+    assert.ok(
+      esLeagueText.includes(
+        '/es/games/this_and_that.html?league=world-cup&p=2&utm_source=whatsapp'
+      ),
+      `ES League Mode share text must preserve /es/ and league query params, got:\n${esLeagueText}`
+    );
+
+    // 3) Archive / permalink routes (_p97.html, _d1.html) must NOT inject league name even if FootyLeagueMode.active exists
+    const archiveText = uiLeagueEn.buildShareText(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        lives: 4,
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+      },
+      'share'
+    );
+    assert.ok(
+      archiveText.includes('⚽ Playmaker: Top Transfers #97') &&
+        !archiveText.includes('Premier League'),
+      `Permalink archive route must not inject league name, got:\n${archiveText}`
+    );
+
+    console.log(
+      '  ✓ Verified League Mode EN/ES share text, share card preview label, archive guard, and CTA analytics'
+    );
+  }
 }
 
 // Test 4: Static regression guard on ALL game templates
