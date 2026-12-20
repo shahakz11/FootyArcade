@@ -11,6 +11,7 @@ import copy
 import os
 import re
 import json
+import unicodedata
 import pandas as pd
 from collections import defaultdict
 
@@ -45,8 +46,47 @@ MIN_ROW_PLAUSIBLE_MINS_PER_APP = 15.0
 MAX_ROW_PLAUSIBLE_MINS_PER_APP = 105.0
 MIN_PLAUSIBLE_MINS_PER_GA = 50.0
 
+STATS_AS_OF_DATE = "2025-09-30"
+MAX_WORLD_CUP_GOALS = 16
+
 YOUTH_TEAM_NAME_RE = re.compile(
     r"(?:\bU\s?(?:1[5-9]|2[0-3])\b|\bUnder[- ]?(?:1[5-9]|2[0-3])\b|\bOlympic\b)",
+    re.IGNORECASE,
+)
+
+YOUTH_CLUB_NAME_RE = re.compile(
+    r"(?:"
+    r"\bU\s?(?:1[2-9]|2[0-3])\b"
+    r"|\bUnder[- ]?(?:1[2-9]|2[0-3])\b"
+    r"|\bSub[- ]?(?:1[2-9]|2[0-3])\b"
+    r"|\bPrimavera\b"
+    r"|\bReserves?\b"
+    r"|\bCastilla\b"
+    r"|\bYouth\b"
+    r"|\bJuvenil\b"
+    r"|\bJong\s+"
+    r"|\bNext Gen\b"
+    r"|\bEDS\b"
+    r"|\bAcademy\b"
+    r"|\bBerretti\b"
+    r"|\bAllievi\b"
+    r"|\bJuniores\b"
+    r"|\bInfantil\b"
+    r"|\bCadete\b"
+    r"|\bPromesas\b"
+    r"|\bMestalla\b"
+    r"|\bVetusta\b"
+    r"|\bFabril\b"
+    r"|\bSanse\b"
+    r"|\bMirandilla\b"
+    r"|\bB[- ]Team\b"
+    r"|\bAtlètic\b"
+    r"|\bFC\s+Barcelona\s+Atletic\b"
+    r"|\bPolvorín\b"
+    r"|\b(?:II|III|IV|B|C)\s*(?:\([^)]*\))?\s*$"
+    r"|\s2\s*$"
+    r"|\bChertanovo\s+2\b"
+    r")",
     re.IGNORECASE,
 )
 
@@ -70,6 +110,7 @@ CURATED_LEGEND_OVERRIDES: dict[int, dict] = {
             "minutes_played": 64200.0,
             "mins_per_ga": 120.2,
             "distinct_clubs_count": 5,
+            "primary_club": "Arsenal",
             "clubs": [
                 "Monaco",
                 "Juventus",
@@ -92,9 +133,429 @@ CURATED_LEGEND_OVERRIDES: dict[int, dict] = {
             "total_appearances": 917,
             "total_goals": 411,
             "total_assists": 204,
+            "assists_scope": "club_and_international",
             "total_ga": 615,
             "goals_per_game": 0.45,
             "mins_per_ga": 120.2,
+        },
+    },
+    4673: {
+        "player_id": 4673,
+        "name": "Wesley Sneijder",
+        "nationality": "Netherlands",
+        "position": "Midfield",
+        "sub_position": "Attacking Midfield",
+        "peak_market_value": 45000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/4673-1473587409.jpeg?lm=1",
+        "club": {
+            "appearances": 573,
+            "goals": 152,
+            "assists": 144,
+            "minutes_played": 45200.0,
+            "mins_per_ga": 152.7,
+            "distinct_clubs_count": 6,
+            "primary_club": "Ajax",
+            "clubs": [
+                "Ajax",
+                "Real Madrid",
+                "Inter Milan",
+                "Galatasaray",
+                "OGC Nice",
+                "Al-Gharafa",
+            ],
+        },
+        "international": {
+            "caps": 134,
+            "goals": 31,
+            "world_cup_goals": 6,
+            "euro_goals": 2,
+            "copa_america_goals": 0,
+            "qualifier_goals": 10,
+            "friendly_goals": 13,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 707,
+            "total_goals": 183,
+            "total_assists": 144,
+            "assists_scope": "club_only",
+            "total_ga": 327,
+            "goals_per_game": 0.26,
+            "mins_per_ga": 152.7,
+        },
+    },
+    5352: {
+        "player_id": 5352,
+        "name": "Mahamadou Diarra",
+        "nationality": "Mali",
+        "position": "Midfield",
+        "sub_position": "Defensive Midfield",
+        "peak_market_value": 28000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/s_5352_931_2012_1.jpg?lm=1",
+        "club": {
+            "appearances": 423,
+            "goals": 29,
+            "assists": 23,
+            "minutes_played": 33400.0,
+            "mins_per_ga": 642.3,
+            "distinct_clubs_count": 6,
+            "primary_club": "Olympique Lyon",
+            "clubs": [
+                "OFI Crete",
+                "Vitesse",
+                "Olympique Lyon",
+                "Real Madrid",
+                "AS Monaco",
+                "Fulham FC",
+            ],
+        },
+        "international": {
+            "caps": 79,
+            "goals": 8,
+            "world_cup_goals": 0,
+            "euro_goals": 0,
+            "copa_america_goals": 0,
+            "qualifier_goals": 1,
+            "friendly_goals": 0,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 502,
+            "total_goals": 37,
+            "total_assists": 23,
+            "assists_scope": "club_only",
+            "total_ga": 60,
+            "goals_per_game": 0.07,
+            "mins_per_ga": 642.3,
+        },
+    },
+    5878: {
+        "player_id": 5878,
+        "name": "Alberto Gilardino",
+        "nationality": "Italy",
+        "position": "Attack",
+        "sub_position": "Centre-Forward",
+        "peak_market_value": 30000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/5878-1448984743.jpg?lm=1",
+        "club": {
+            "appearances": 629,
+            "goals": 232,
+            "assists": 49,
+            "minutes_played": 46500.0,
+            "mins_per_ga": 165.5,
+            "distinct_clubs_count": 12,
+            "primary_club": "ACF Fiorentina",
+            "clubs": [
+                "Piacenza",
+                "Hellas Verona",
+                "Parma",
+                "AC Milan",
+                "ACF Fiorentina",
+                "Genoa CFC",
+                "Bologna",
+                "Guangzhou Evergrande",
+                "Palermo FC",
+                "FC Empoli",
+                "Delfino Pescara 1936",
+                "Spezia",
+            ],
+        },
+        "international": {
+            "caps": 57,
+            "goals": 19,
+            "world_cup_goals": 1,
+            "euro_goals": 0,
+            "copa_america_goals": 0,
+            "qualifier_goals": 8,
+            "friendly_goals": 8,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 686,
+            "total_goals": 251,
+            "total_assists": 49,
+            "assists_scope": "club_only",
+            "total_ga": 300,
+            "goals_per_game": 0.37,
+            "mins_per_ga": 165.5,
+        },
+    },
+    5962: {
+        "player_id": 5962,
+        "name": "Antonio Cassano",
+        "nationality": "Italy",
+        "position": "Attack",
+        "sub_position": "Second Striker",
+        "peak_market_value": 25000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/5962-1448965838.jpg?lm=1",
+        "club": {
+            "appearances": 515,
+            "goals": 139,
+            "assists": 114,
+            "minutes_played": 37400.0,
+            "mins_per_ga": 147.8,
+            "distinct_clubs_count": 7,
+            "primary_club": "AS Roma",
+            "clubs": [
+                "Bari",
+                "AS Roma",
+                "Real Madrid",
+                "UC Sampdoria",
+                "AC Milan",
+                "Inter Milan",
+                "Parma Calcio 1913",
+            ],
+        },
+        "international": {
+            "caps": 39,
+            "goals": 10,
+            "world_cup_goals": 0,
+            "euro_goals": 3,
+            "copa_america_goals": 0,
+            "qualifier_goals": 6,
+            "friendly_goals": 1,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 554,
+            "total_goals": 149,
+            "total_assists": 114,
+            "assists_scope": "club_only",
+            "total_ga": 263,
+            "goals_per_game": 0.27,
+            "mins_per_ga": 147.8,
+        },
+    },
+    5980: {
+        "player_id": 5980,
+        "name": "Luca Toni",
+        "nationality": "Italy",
+        "position": "Attack",
+        "sub_position": "Centre-Forward",
+        "peak_market_value": 28500000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/5980-1449061674.jpg?lm=1",
+        "club": {
+            "appearances": 641,
+            "goals": 306,
+            "assists": 66,
+            "minutes_played": 49500.0,
+            "mins_per_ga": 133.1,
+            "distinct_clubs_count": 15,
+            "primary_club": "Hellas Verona",
+            "clubs": [
+                "Modena",
+                "Empoli",
+                "Fiorenzuola",
+                "Lodigiani",
+                "Treviso",
+                "Vicenza",
+                "Brescia",
+                "Palermo",
+                "ACF Fiorentina",
+                "Bayern Munich",
+                "AS Roma",
+                "Genoa CFC",
+                "Juventus",
+                "Al-Nasr",
+                "Hellas Verona",
+            ],
+        },
+        "international": {
+            "caps": 47,
+            "goals": 16,
+            "world_cup_goals": 2,
+            "euro_goals": 0,
+            "copa_america_goals": 0,
+            "qualifier_goals": 9,
+            "friendly_goals": 5,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 688,
+            "total_goals": 322,
+            "total_assists": 66,
+            "assists_scope": "club_only",
+            "total_ga": 388,
+            "goals_per_game": 0.47,
+            "mins_per_ga": 133.1,
+        },
+    },
+    26485: {
+        "player_id": 26485,
+        "name": "Jérôme Boateng",
+        "nationality": "Germany",
+        "position": "Defender",
+        "sub_position": "Centre-Back",
+        "peak_market_value": 45000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/26485-1722520494.jpg?lm=1",
+        "club": {
+            "appearances": 567,
+            "goals": 12,
+            "assists": 36,
+            "minutes_played": None,
+            "mins_per_ga": 777.2,
+            "distinct_clubs_count": 7,
+            "primary_club": "Bayern Munich",
+            "clubs": [
+                "LASK",
+                "US Salernitana 1919",
+                "Olympique Lyon",
+                "Bayern Munich",
+                "Manchester City",
+                "Hamburger SV",
+                "Hertha BSC",
+            ],
+        },
+        "international": {
+            "caps": 76,
+            "goals": 1,
+            "world_cup_goals": 0,
+            "euro_goals": 1,
+            "copa_america_goals": 0,
+            "qualifier_goals": 0,
+            "friendly_goals": 0,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 643,
+            "total_goals": 13,
+            "total_assists": 36,
+            "assists_scope": "club_only",
+            "total_ga": 49,
+            "goals_per_game": 0.02,
+            "mins_per_ga": 777.2,
+        },
+    },
+    85148: {
+        "player_id": 85148,
+        "name": "Julian Draxler",
+        "nationality": "Germany",
+        "position": "Attack",
+        "sub_position": "Left Winger",
+        "peak_market_value": 40000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/85148-1601898137.jpg?lm=1",
+        "club": {
+            "appearances": 471,
+            "goals": 85,
+            "assists": 93,
+            "minutes_played": None,
+            "mins_per_ga": 182.1,
+            "distinct_clubs_count": 5,
+            "primary_club": "Paris Saint-Germain",
+            "clubs": [
+                "Al-Ahli SC",
+                "SL Benfica",
+                "Paris Saint-Germain",
+                "VfL Wolfsburg",
+                "FC Schalke 04",
+            ],
+        },
+        "international": {
+            "caps": 58,
+            "goals": 7,
+            "world_cup_goals": 0,
+            "euro_goals": 1,
+            "copa_america_goals": 0,
+            "qualifier_goals": 2,
+            "friendly_goals": 3,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 529,
+            "total_goals": 92,
+            "total_assists": 93,
+            "assists_scope": "club_only",
+            "total_ga": 185,
+            "goals_per_game": 0.17,
+            "mins_per_ga": 182.1,
+        },
+    },
+    102558: {
+        "player_id": 102558,
+        "name": "Marco Verratti",
+        "nationality": "Italy",
+        "position": "Midfield",
+        "sub_position": "Central Midfield",
+        "peak_market_value": 75000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/102558-1672304218.jpg?lm=1",
+        "club": {
+            "appearances": 538,
+            "goals": 17,
+            "assists": 82,
+            "minutes_played": None,
+            "mins_per_ga": 440.3,
+            "distinct_clubs_count": 5,
+            "primary_club": "Paris Saint-Germain",
+            "clubs": [
+                "Al-Duhail SC",
+                "Al-Arabi SC",
+                "Paris Saint-Germain",
+                "Delfino Pescara 1936",
+                "Pescara Calcio",
+            ],
+        },
+        "international": {
+            "caps": 55,
+            "goals": 3,
+            "world_cup_goals": 0,
+            "euro_goals": 0,
+            "copa_america_goals": 0,
+            "qualifier_goals": 1,
+            "friendly_goals": 2,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 593,
+            "total_goals": 20,
+            "total_assists": 82,
+            "assists_scope": "club_only",
+            "total_ga": 102,
+            "goals_per_game": 0.03,
+            "mins_per_ga": 440.3,
+        },
+    },
+    133964: {
+        "player_id": 133964,
+        "name": "Lorenzo Insigne",
+        "nationality": "Italy",
+        "position": "Attack",
+        "sub_position": "Left Winger",
+        "peak_market_value": 75000000.0,
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/133964-1678202801.jpg?lm=1",
+        "club": {
+            "appearances": 592,
+            "goals": 180,
+            "assists": 129,
+            "minutes_played": None,
+            "mins_per_ga": 139.4,
+            "distinct_clubs_count": 5,
+            "primary_club": "SSC Napoli",
+            "clubs": [
+                "Toronto FC",
+                "SSC Napoli",
+                "Delfino Pescara 1936",
+                "US Foggia",
+                "Cavese 1919",
+            ],
+        },
+        "international": {
+            "caps": 54,
+            "goals": 10,
+            "world_cup_goals": 0,
+            "euro_goals": 2,
+            "copa_america_goals": 0,
+            "qualifier_goals": 4,
+            "friendly_goals": 4,
+            "penalties_scored": 0,
+        },
+        "overall": {
+            "total_appearances": 646,
+            "total_goals": 190,
+            "total_assists": 129,
+            "assists_scope": "club_only",
+            "total_ga": 319,
+            "goals_per_game": 0.29,
+            "mins_per_ga": 139.4,
         },
     },
 }
@@ -127,6 +588,24 @@ def _is_youth_team_name(team_name: object) -> bool:
     if team_name is None or (isinstance(team_name, float) and pd.isna(team_name)):
         return False
     return bool(YOUTH_TEAM_NAME_RE.search(str(team_name)))
+
+
+def _is_youth_or_reserve_club_name(club_name: object) -> bool:
+    """Returns True if a club name represents a youth, reserve, or B-team squad."""
+    if club_name is None or (isinstance(club_name, float) and pd.isna(club_name)):
+        return False
+    cleaned = str(club_name).strip()
+    if not cleaned or re.fullmatch(r"Club\s+[A-Z]", cleaned):
+        return False
+    return bool(YOUTH_CLUB_NAME_RE.search(cleaned))
+
+
+def _sanitize_display_name(raw_name: object) -> str:
+    """Strips invisible Unicode format characters (category Cf, e.g. U+200E) and outer whitespace."""
+    if raw_name is None:
+        return ""
+    cleaned = "".join(ch for ch in str(raw_name) if unicodedata.category(ch) != "Cf")
+    return cleaned.strip()
 
 
 def _compute_plausible_perf_window(group: pd.DataFrame) -> dict | None:
@@ -171,6 +650,9 @@ class PlayerStatsAggregator:
         self._name_country_to_ids: dict[tuple[str, str], list[int]] = defaultdict(list)
         self._name_to_ids: dict[str, list[int]] = defaultdict(list)
         self._cached_profiles: dict[int, dict] = {}
+        self._all_players_nat_map: dict[int, str] = {}
+        self._wikidata_backfill_map: dict[int, dict] = {}
+        self._as_of_date: str = STATS_AS_OF_DATE
 
         if not lazy_load:
             self.load_data()
@@ -204,6 +686,9 @@ class PlayerStatsAggregator:
             "clubs_csv": os.path.join(dc_path, "clubs.csv") if dc_path else None,
             "all_clubs_json": os.path.join(repo_root, "all_clubs.json"),
             "all_players_json": os.path.join(repo_root, "all_players.json"),
+            "wikidata_backfill_json": os.path.join(
+                repo_root, "data", "wikidata_career_backfill.json"
+            ),
             "player_performances_csv": os.path.join(
                 salimt_path, "player_performances", "player_performances.csv"
             )
@@ -237,6 +722,9 @@ class PlayerStatsAggregator:
             self._name_country_to_ids = defaultdict(list)
             self._name_to_ids = defaultdict(list)
             self._cached_profiles = {}
+            self._all_players_nat_map = {}
+            self._wikidata_backfill_map = {}
+            self._as_of_date = STATS_AS_OF_DATE
 
         paths = self._resolve_paths()
 
@@ -245,6 +733,7 @@ class PlayerStatsAggregator:
             try:
                 with open(paths["cache_json"], "r", encoding="utf-8") as f:
                     cache_payload = json.load(f)
+                    self._as_of_date = str(cache_payload.get("as_of_date") or STATS_AS_OF_DATE)
                     self._cached_profiles = {
                         int(k): v for k, v in cache_payload.get("profiles", {}).items()
                     }
@@ -258,6 +747,45 @@ class PlayerStatsAggregator:
                             self._name_to_ids[norm_name].append(p_id)
                     self._is_loaded = True
                     return
+            except Exception:
+                pass
+
+        # 0. Load all_players.json nationality fallback and Wikidata CC0 backfill cache
+        if paths.get("all_players_json") and os.path.exists(paths["all_players_json"]):
+            try:
+                with open(paths["all_players_json"], "r", encoding="utf-8") as f:
+                    all_players_rows = json.load(f)
+                if isinstance(all_players_rows, list):
+                    for entry in all_players_rows:
+                        if not isinstance(entry, dict):
+                            continue
+                        raw_pid = entry.get("player_id")
+                        raw_nat = str(entry.get("Nationality") or "").strip()
+                        if (
+                            raw_nat
+                            and raw_nat.lower() not in ("unknown", "nan", "none")
+                            and (
+                                isinstance(raw_pid, int)
+                                or (isinstance(raw_pid, str) and raw_pid.isdigit())
+                            )
+                        ):
+                            self._all_players_nat_map[int(raw_pid)] = normalize_nationality(raw_nat)
+            except Exception:
+                pass
+
+        if paths.get("wikidata_backfill_json") and os.path.exists(paths["wikidata_backfill_json"]):
+            try:
+                with open(paths["wikidata_backfill_json"], "r", encoding="utf-8") as f:
+                    wd_payload = json.load(f)
+                for pid_k, rec in (wd_payload.get("players") or {}).items():
+                    if str(pid_k).isdigit() and isinstance(rec, dict):
+                        caps = int(rec.get("international_caps") or 0)
+                        goals = int(rec.get("international_goals") or 0)
+                        if caps > 0 and goals >= 0:
+                            self._wikidata_backfill_map[int(pid_k)] = {
+                                "caps": caps,
+                                "goals": goals,
+                            }
             except Exception:
                 pass
 
@@ -438,19 +966,30 @@ class PlayerStatsAggregator:
             df_app = df_app[df_app["player_id"].notna() & (df_app["minutes_played"] > 0)]
 
             dc_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
+            dc_club_counts: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
             if has_club_id and club_id_to_name:
                 df_app["player_club_id"] = pd.to_numeric(df_app["player_club_id"], errors="coerce")
+                # Exclude youth, reserve, and B-team club appearances before aggregating
+                youth_club_ids = {
+                    cid
+                    for cid, cname in club_id_to_name.items()
+                    if _is_youth_or_reserve_club_name(cname)
+                }
+                if youth_club_ids:
+                    df_app = df_app[~df_app["player_club_id"].isin(youth_club_ids)]
                 seen_pairs: set[tuple[int, str]] = set()
                 for pid_val, cid_val in zip(
                     df_app["player_id"], df_app["player_club_id"], strict=False
                 ):
                     if pd.notna(cid_val):
                         cname = club_id_to_name.get(int(cid_val))
-                        if cname:
-                            pair = (int(pid_val), cname)
+                        if cname and not _is_youth_or_reserve_club_name(cname):
+                            pid_int = int(pid_val)
+                            dc_club_counts[pid_int][cname] += 1
+                            pair = (pid_int, cname)
                             if pair not in seen_pairs:
                                 seen_pairs.add(pair)
-                                dc_clubs_by_pid[int(pid_val)].append(cname)
+                                dc_clubs_by_pid[pid_int].append(cname)
 
             dc_grouped = df_app.groupby("player_id").agg(
                 appearances=("minutes_played", "count"),
@@ -462,16 +1001,24 @@ class PlayerStatsAggregator:
                 p_id = int(row.Index)
                 dc_goals = int(row.goals)
                 dc_assists = int(row.assists)
+                clubs_list = dc_clubs_by_pid.get(p_id, [])
+                counts_for_pid = dc_club_counts.get(p_id)
+                primary_club = (
+                    max(counts_for_pid.items(), key=lambda item: (item[1], item[0]))[0]
+                    if counts_for_pid
+                    else (clubs_list[0] if clubs_list else "")
+                )
                 self._dc_appearances_map[p_id] = {
                     "appearances": int(row.appearances),
                     "minutes_played": float(row.minutes_played),
                     "goals": dc_goals,
                     "assists": dc_assists,
                     "ga": dc_goals + dc_assists,
-                    "clubs": dc_clubs_by_pid.get(p_id, []),
+                    "primary_club": primary_club,
+                    "clubs": clubs_list,
                 }
 
-        # 3b. Load Club Career Performances (player_performances.csv)
+        # 3b. Load Senior Club Career Performances (player_performances.csv, excluding youth/reserve/B-teams)
         if paths["player_performances_csv"] and os.path.exists(paths["player_performances_csv"]):
             df_perf = pd.read_csv(
                 paths["player_performances_csv"],
@@ -488,17 +1035,50 @@ class PlayerStatsAggregator:
             for col in ("nb_on_pitch", "goals", "assists", "minutes_played"):
                 df_perf[col] = pd.to_numeric(df_perf[col], errors="coerce").fillna(0)
 
-            for p_id, group in df_perf.groupby("player_id"):
-                pid_int = int(p_id)
-                total_apps = int(group["nb_on_pitch"].sum())
-                total_goals = int(group["goals"].sum())
-                total_assists = int(group["assists"].sum())
-                raw_minutes = float(group["minutes_played"].sum())
-                unique_clubs = [c for c in group["team_name"].dropna().unique().tolist() if c]
+            # Exclude youth, reserve, and B-team squads from senior club totals
+            df_perf = df_perf[~df_perf["team_name"].apply(_is_youth_or_reserve_club_name)]
+
+            # Precompute senior clubs and primary club per player in a single vectorized pass
+            perf_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
+            perf_primary_club_by_pid: dict[int, str] = {}
+            df_perf_named = df_perf.dropna(subset=["team_name"]).copy()
+            df_perf_named["team_name"] = df_perf_named["team_name"].astype(str).str.strip()
+            df_perf_named = df_perf_named[df_perf_named["team_name"] != ""]
+            if not df_perf_named.empty:
+                club_apps_df = (
+                    df_perf_named.groupby(["player_id", "team_name"], as_index=False)["nb_on_pitch"]
+                    .sum()
+                    .sort_values(by=["player_id", "nb_on_pitch"], ascending=[True, False])
+                )
+                for row in club_apps_df.itertuples(index=False):
+                    pid_int = int(row.player_id)
+                    tname = row.team_name
+                    perf_clubs_by_pid[pid_int].append(tname)
+                    if pid_int not in perf_primary_club_by_pid:
+                        perf_primary_club_by_pid[pid_int] = tname
+
+            perf_agg = df_perf.groupby("player_id").agg(
+                appearances=("nb_on_pitch", "sum"),
+                goals=("goals", "sum"),
+                assists=("assists", "sum"),
+                minutes_played=("minutes_played", "sum"),
+            )
+
+            # Identify players needing per-row plausible perf_window fallback
+            pids_needing_perf_window: set[int] = set()
+            for row in perf_agg.itertuples():
+                pid_int = int(row.Index)
+                total_apps = int(row.appearances)
+                total_goals = int(row.goals)
+                total_assists = int(row.assists)
+                raw_minutes = float(row.minutes_played)
+                unique_clubs = perf_clubs_by_pid.get(pid_int, [])
+                primary_club = perf_primary_club_by_pid.get(
+                    pid_int, unique_clubs[0] if unique_clubs else ""
+                )
 
                 verified_minutes: float | None = None
                 dc_window: dict | None = None
-                perf_window: dict | None = None
 
                 if _is_plausible_club_minutes(raw_minutes, total_apps):
                     verified_minutes = raw_minutes
@@ -521,7 +1101,7 @@ class PlayerStatsAggregator:
                         or dc_window["minutes_played"] < MIN_PARTIAL_WINDOW_MINUTES
                         or dc_window["ga"] <= 0
                     ):
-                        perf_window = _compute_plausible_perf_window(group)
+                        pids_needing_perf_window.add(pid_int)
 
                 self._club_stats_map[pid_int] = {
                     "appearances": total_apps,
@@ -529,14 +1109,31 @@ class PlayerStatsAggregator:
                     "assists": total_assists,
                     "minutes_played": verified_minutes,
                     "dc_window": dc_window,
-                    "perf_window": perf_window,
+                    "perf_window": None,
+                    "primary_club": primary_club,
                     "clubs": unique_clubs,
                 }
 
-        # 4. Load martj42 Goalscorers & Tournament Context
+            if pids_needing_perf_window:
+                sub_perf = df_perf[df_perf["player_id"].isin(pids_needing_perf_window)]
+                for p_id, group in sub_perf.groupby("player_id"):
+                    self._club_stats_map[int(p_id)]["perf_window"] = _compute_plausible_perf_window(
+                        group
+                    )
+
+        # 4. Load martj42 Goalscorers & Tournament Context (cutoff-bounded and deduplicated)
         if paths["goalscorers_csv"] and os.path.exists(paths["goalscorers_csv"]):
             df_goals = pd.read_csv(paths["goalscorers_csv"])
             df_goals = df_goals[df_goals["own_goal"] == False]
+            if "date" in df_goals.columns:
+                df_goals = df_goals[df_goals["date"].astype(str) <= STATS_AS_OF_DATE]
+            dedup_cols = [
+                c
+                for c in ("date", "home_team", "away_team", "team", "scorer", "minute")
+                if c in df_goals.columns
+            ]
+            if dedup_cols:
+                df_goals = df_goals.drop_duplicates(subset=dedup_cols, keep="first")
             if paths["results_csv"] and os.path.exists(paths["results_csv"]):
                 df_res = pd.read_csv(
                     paths["results_csv"], usecols=["date", "home_team", "away_team", "tournament"]
@@ -618,15 +1215,16 @@ class PlayerStatsAggregator:
             return self._cached_profiles[p_id]
 
         p_row = self._players_df[self._players_df["player_id"] == p_id].iloc[0]
-        canonical_name = str(p_row["name"])
+        canonical_name = _sanitize_display_name(p_row["name"])
         raw_nationality = (
-            str(p_row["country_of_citizenship"])
+            str(p_row["country_of_citizenship"]).strip()
             if pd.notna(p_row["country_of_citizenship"])
-            else "Unknown"
+            else ""
         )
-        nationality = (
-            normalize_nationality(raw_nationality) if raw_nationality != "Unknown" else "Unknown"
-        )
+        if not raw_nationality or raw_nationality.lower() in ("unknown", "nan", "none"):
+            nationality = self._all_players_nat_map.get(p_id, "Unknown")
+        else:
+            nationality = normalize_nationality(raw_nationality)
         position = str(p_row["position"]) if pd.notna(p_row["position"]) else "Unknown"
         sub_position = str(p_row["sub_position"]) if pd.notna(p_row["sub_position"]) else position
         peak_val = (
@@ -655,6 +1253,7 @@ class PlayerStatsAggregator:
                         "ga": dc_stats["ga"],
                     },
                     "perf_window": None,
+                    "primary_club": dc_stats.get("primary_club", ""),
                     "clubs": list(dc_stats.get("clubs", [])),
                 }
             else:
@@ -665,6 +1264,7 @@ class PlayerStatsAggregator:
                     "minutes_played": None,
                     "dc_window": None,
                     "perf_window": None,
+                    "primary_club": "",
                     "clubs": [],
                 }
 
@@ -698,6 +1298,12 @@ class PlayerStatsAggregator:
             else:
                 intl_caps = p_caps
                 intl_goals = p_goals
+
+        # Backfill missing senior international caps/goals from deterministic Wikidata CC0 cache
+        if intl_caps == 0 and p_id in self._wikidata_backfill_map:
+            wd_nat = self._wikidata_backfill_map[p_id]
+            intl_caps = wd_nat["caps"]
+            intl_goals = wd_nat["goals"]
 
         # 3. martj42 Tournament Breakdown (guarded against zero-goal profiles, homonyms & over-counting)
         wc_goals = 0
@@ -736,7 +1342,10 @@ class PlayerStatsAggregator:
                     ]
 
             if not m_goals.empty:
-                wc_goals = int(len(m_goals[m_goals["tournament"] == "FIFA World Cup"]))
+                wc_goals = min(
+                    int(len(m_goals[m_goals["tournament"] == "FIFA World Cup"])),
+                    MAX_WORLD_CUP_GOALS,
+                )
                 euro_goals = int(len(m_goals[m_goals["tournament"] == "UEFA Euro"]))
                 copa_goals = int(len(m_goals[m_goals["tournament"] == "Copa América"]))
                 qual_goals = int(
@@ -815,6 +1424,8 @@ class PlayerStatsAggregator:
                 "minutes_played": verified_club_minutes,
                 "mins_per_ga": mins_per_ga,
                 "distinct_clubs_count": len(club_data["clubs"]),
+                "primary_club": club_data.get("primary_club")
+                or (club_data["clubs"][0] if club_data["clubs"] else ""),
                 "clubs": club_data["clubs"],
             },
             "international": {
@@ -831,6 +1442,7 @@ class PlayerStatsAggregator:
                 "total_appearances": tot_apps,
                 "total_goals": tot_goals,
                 "total_assists": tot_assists,
+                "assists_scope": "club_only",
                 "total_ga": tot_ga,
                 "goals_per_game": goals_per_game,
                 "mins_per_ga": mins_per_ga,
@@ -881,7 +1493,12 @@ class PlayerStatsAggregator:
             },
             {
                 "key": "total_assists",
-                "label": "Career Assists",
+                "label": "Career Assists"
+                if (
+                    stats_a["overall"].get("assists_scope") == "club_and_international"
+                    and stats_b["overall"].get("assists_scope") == "club_and_international"
+                )
+                else "Club Assists",
                 "val_a": stats_a["overall"]["total_assists"],
                 "val_b": stats_b["overall"]["total_assists"],
                 "winner": "a"
@@ -1078,12 +1695,17 @@ class PlayerStatsAggregator:
             ):
                 cached_profiles[pid_int] = prof
 
-        # Preserve verified curated legend overrides (e.g., Thierry Henry player_id=3207)
+        # Apply verified curated legend overrides (overwriting truncated raw records)
         for override_id, override_profile in CURATED_LEGEND_OVERRIDES.items():
-            if override_id not in cached_profiles:
+            if known_player_ids is None or override_id in known_player_ids:
                 cached_profiles[override_id] = copy.deepcopy(override_profile)
 
-        payload = {"version": 1, "count": len(cached_profiles), "profiles": cached_profiles}
+        payload = {
+            "version": 1,
+            "as_of_date": STATS_AS_OF_DATE,
+            "count": len(cached_profiles),
+            "profiles": cached_profiles,
+        }
         assert payload["count"] == len(payload["profiles"]), (
             f"Summary cache count mismatch: {payload['count']} != {len(payload['profiles'])}"
         )

@@ -119,8 +119,9 @@ PUZZLES_ARCHIVE_SUBDIR: str = "games/puzzles"
 # Explicitly allowlisted subdirectory inside games/ for static League Mode JSON packs.
 LEAGUE_PACKS_SUBDIR: str = "games/league-packs"
 EXPECTED_LEAGUE_PACK_COUNT: int = 74
-# Byte-size budget for staged games/league-packs/ (currently ~16.90 MiB across 74 packs).
-MAX_LEAGUE_PACKS_BYTES: int = 24 * 1024 * 1024
+# Byte-size and file-count budgets for staged games/league-packs/ (chunked packs + shared pools).
+MAX_LEAGUE_PACKS_BYTES: int = 18 * 1024 * 1024
+MAX_LEAGUE_PACKS_FILES: int = 1000
 DEFAULT_LAUNCH_DATE: str = "2026-07-27"
 DEFAULT_CYCLE_DAYS: int = 180
 
@@ -165,6 +166,7 @@ IGNORED_METADATA_NAMES: frozenset[str] = frozenset(
 EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
     {
         "footy-ui.js",
+        "footy-shell.js",
         "footy-i18n.js",
         "footy-ui.css",
         "footy-lobby.js",
@@ -437,8 +439,9 @@ def _verify_league_packs_dir(
     dist_dir: Path,
     expected_pack_count: int | None = EXPECTED_LEAGUE_PACK_COUNT,
     max_bytes: int | None = MAX_LEAGUE_PACKS_BYTES,
+    max_files: int | None = MAX_LEAGUE_PACKS_FILES,
 ) -> tuple[list[str], int]:
-    """Verify staged games/league-packs/{league}/{gameId}.json packs."""
+    """Verify staged games/league-packs/{league}/{gameId}/ manifests, chunks, and _pools/."""
     packs_dir = dist_dir / LEAGUE_PACKS_SUBDIR
     if not packs_dir.is_dir():
         if (dist_dir / "games" / "footy-league-mode.min.js").is_file():
@@ -446,43 +449,173 @@ def _verify_league_packs_dir(
         return [], 0
 
     errors: list[str] = []
-    pack_files_checked = 0
+    pack_dirs_checked = 0
     total_pack_bytes = 0
+    total_pack_files = 0
+    available_pools: set[str] = set()
+    referenced_pools: list[tuple[str, str]] = []
+
+    pools_dir = packs_dir / "_pools"
+    if pools_dir.is_dir():
+        for pool_file in sorted(pools_dir.iterdir(), key=lambda p: p.name):
+            if _is_hidden_or_metadata(pool_file.name):
+                continue
+            rel = pool_file.relative_to(dist_dir).as_posix()
+            if not pool_file.is_file() or pool_file.suffix.lower() != ".json":
+                errors.append(f"Unexpected entry in dist/{LEAGUE_PACKS_SUBDIR}/_pools/: {rel}")
+                continue
+            total_pack_files += 1
+            total_pack_bytes += pool_file.stat().st_size
+            try:
+                pool_payload = json.loads(pool_file.read_text(encoding="utf-8"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"Invalid JSON in staged league pool {rel}: {exc}")
+                continue
+            if isinstance(pool_payload, list):
+                valid_pool = len(pool_payload) > 0
+            elif isinstance(pool_payload, dict):
+                vp = pool_payload.get("valid_players")
+                vp_ids = pool_payload.get("valid_player_ids")
+                valid_pool = (
+                    isinstance(vp, list)
+                    and len(vp) > 0
+                    and (vp_ids is None or isinstance(vp_ids, list))
+                )
+            else:
+                valid_pool = False
+            if not valid_pool:
+                errors.append(
+                    f"Empty or malformed league pool (expected non-empty array or valid_players object) in {rel}"
+                )
+                continue
+            available_pools.add(pool_file.stem)
 
     for league_entry in sorted(packs_dir.iterdir(), key=lambda p: p.name):
-        if _is_hidden_or_metadata(league_entry.name):
+        if _is_hidden_or_metadata(league_entry.name) or league_entry.name == "_pools":
             continue
         if not league_entry.is_dir():
             errors.append(
                 f"Unexpected file directly in dist/{LEAGUE_PACKS_SUBDIR}/: {league_entry.name}"
             )
             continue
-        for pack_file in sorted(league_entry.iterdir(), key=lambda p: p.name):
-            if _is_hidden_or_metadata(pack_file.name):
+        for mode_entry in sorted(league_entry.iterdir(), key=lambda p: p.name):
+            if _is_hidden_or_metadata(mode_entry.name):
                 continue
-            rel = pack_file.relative_to(dist_dir).as_posix()
-            if not pack_file.is_file() or pack_file.suffix.lower() != ".json":
-                errors.append(f"Unexpected entry in dist/{LEAGUE_PACKS_SUBDIR}/: {rel}")
-                continue
-            pack_files_checked += 1
-            total_pack_bytes += pack_file.stat().st_size
-            try:
-                payload = json.loads(pack_file.read_text(encoding="utf-8"))
-            except (ValueError, json.JSONDecodeError) as exc:
-                errors.append(f"Invalid JSON in staged league pack {rel}: {exc}")
-                continue
-            if not isinstance(payload, dict):
-                errors.append(f"Malformed league pack (expected JSON object) in {rel}")
-                continue
-            puzzles = payload.get("puzzles")
-            if not isinstance(puzzles, list) or len(puzzles) == 0:
-                errors.append(f"Empty or missing 'puzzles' array in staged league pack {rel}")
+            rel_mode = mode_entry.relative_to(dist_dir).as_posix()
+            if not mode_entry.is_dir():
+                errors.append(f"Unexpected entry in dist/{LEAGUE_PACKS_SUBDIR}/: {rel_mode}")
                 continue
 
-    if expected_pack_count is not None and pack_files_checked != expected_pack_count:
+            pack_dirs_checked += 1
+            manifest_path = mode_entry / "index.json"
+            if not manifest_path.is_file():
+                errors.append(f"Missing index.json manifest in staged league pack {rel_mode}/")
+                continue
+
+            total_pack_files += 1
+            total_pack_bytes += manifest_path.stat().st_size
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                errors.append(
+                    f"Invalid JSON in staged league pack manifest {rel_mode}/index.json: {exc}"
+                )
+                continue
+            if not isinstance(manifest, dict):
+                errors.append(
+                    f"Malformed league pack manifest (expected JSON object) in {rel_mode}/index.json"
+                )
+                continue
+
+            count = manifest.get("count")
+            chunk_size = manifest.get("chunk_size")
+            chunks = manifest.get("chunks")
+            version = manifest.get("version")
+            if not isinstance(count, int) or count <= 0:
+                errors.append(
+                    f"Empty or missing 'count' in staged league pack manifest {rel_mode}/index.json"
+                )
+                continue
+            if not isinstance(chunk_size, int) or chunk_size <= 0:
+                errors.append(
+                    f"Invalid 'chunk_size' in staged league pack manifest {rel_mode}/index.json"
+                )
+                continue
+            if not isinstance(version, str) or not version:
+                errors.append(
+                    f"Missing 'version' in staged league pack manifest {rel_mode}/index.json"
+                )
+            expected_chunks = (count + chunk_size - 1) // chunk_size
+            if not isinstance(chunks, list) or len(chunks) != expected_chunks:
+                errors.append(
+                    f"Mismatched 'chunks' metadata in {rel_mode}/index.json: "
+                    f"expected {expected_chunks}, got {len(chunks) if isinstance(chunks, list) else type(chunks).__name__}"
+                )
+                continue
+            if manifest.get("game_id") == "linem_up":
+                match_ids = manifest.get("match_ids")
+                if not isinstance(match_ids, list) or len(match_ids) != count:
+                    errors.append(f"Missing or mismatched 'match_ids' in {rel_mode}/index.json")
+
+            expected_chunk_names = {f"c{i}.json" for i in range(expected_chunks)}
+            actual_entries = {
+                p.name for p in mode_entry.iterdir() if not _is_hidden_or_metadata(p.name)
+            }
+            unexpected_files = sorted(actual_entries - expected_chunk_names - {"index.json"})
+            if unexpected_files:
+                errors.append(
+                    f"Unexpected files in staged league pack {rel_mode}/: {', '.join(unexpected_files)}"
+                )
+
+            puzzles_counted = 0
+            for chunk_idx in range(expected_chunks):
+                chunk_path = mode_entry / f"c{chunk_idx}.json"
+                rel_chunk = f"{rel_mode}/c{chunk_idx}.json"
+                if not chunk_path.is_file():
+                    errors.append(f"Missing chunk file in staged league pack: {rel_chunk}")
+                    continue
+                total_pack_files += 1
+                total_pack_bytes += chunk_path.stat().st_size
+                try:
+                    chunk_payload = json.loads(chunk_path.read_text(encoding="utf-8"))
+                except (ValueError, json.JSONDecodeError) as exc:
+                    errors.append(f"Invalid JSON in staged league pack chunk {rel_chunk}: {exc}")
+                    continue
+                puzzles = chunk_payload.get("puzzles") if isinstance(chunk_payload, dict) else None
+                if not isinstance(puzzles, list) or len(puzzles) == 0:
+                    errors.append(
+                        f"Empty or missing 'puzzles' array in staged league pack chunk {rel_chunk}"
+                    )
+                    continue
+                puzzles_counted += len(puzzles)
+                for entry in puzzles:
+                    data = entry.get("data") if isinstance(entry, dict) else None
+                    steps = data.get("steps") if isinstance(data, dict) else None
+                    if isinstance(steps, list) and steps and isinstance(steps[0], dict):
+                        pool_ref = steps[0].get("valid_players_pool")
+                        if isinstance(pool_ref, dict) and pool_ref.get("id"):
+                            referenced_pools.append((rel_chunk, str(pool_ref["id"])))
+
+            if puzzles_counted != count:
+                errors.append(
+                    f"Staged league pack {rel_mode}/ puzzle total ({puzzles_counted}) "
+                    f"does not match manifest count ({count})"
+                )
+
+    for rel_chunk, pool_id in referenced_pools:
+        if pool_id not in available_pools:
+            errors.append(f"Missing shared pool '_pools/{pool_id}.json' referenced by {rel_chunk}")
+
+    if expected_pack_count is not None and pack_dirs_checked != expected_pack_count:
         errors.append(
-            f"Staged dist/{LEAGUE_PACKS_SUBDIR}/ pack count ({pack_files_checked}) "
+            f"Staged dist/{LEAGUE_PACKS_SUBDIR}/ pack count ({pack_dirs_checked}) "
             f"does not match expected ({expected_pack_count})"
+        )
+
+    if max_files is not None and total_pack_files >= max_files:
+        errors.append(
+            f"Staged dist/{LEAGUE_PACKS_SUBDIR}/ file count ({total_pack_files}) "
+            f"must stay below ceiling ({max_files})"
         )
 
     if max_bytes is not None and total_pack_bytes > max_bytes:
@@ -493,7 +626,7 @@ def _verify_league_packs_dir(
             f"exceeds ceiling ({limit_mib:.2f} MiB / {max_bytes} bytes)"
         )
 
-    return errors, pack_files_checked
+    return errors, pack_dirs_checked
 
 
 def _verify_staged_games_json(

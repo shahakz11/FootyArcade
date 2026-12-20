@@ -2,6 +2,7 @@
 import { $id, $el, isSpanishLocale, _tKey, fetchGiphyGif, escapeStatsHtml } from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -257,12 +258,36 @@ export function FootyModal(cfg) {
     }
     if (!isRestore && !hasTrackedGameEnd) {
       hasTrackedGameEnd = true;
+      let activeGameId = '';
       let storageStats = null;
       try {
-        const activeGameId = opts.gameId || getActiveGameMetadata().gameId;
+        activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
         if (activeGameId && activeGameId !== 'lobby') {
           storageStats = new FootyStorage(activeGameId).getStats();
         }
+      } catch (_) {}
+      let totalPlayed = 0;
+      let activeCounted = false;
+      if (Array.isArray(GAMES_REGISTRY)) {
+        for (const g of GAMES_REGISTRY) {
+          if (!g || g.status === 'coming_soon') continue;
+          try {
+            const isActive = g.id === activeGameId;
+            const st = isActive && storageStats ? storageStats : new FootyStorage(g.id).getStats();
+            totalPlayed += Number(st?.played) || 0;
+            if (isActive) activeCounted = true;
+          } catch (_) {}
+        }
+      }
+      if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+      let dailyCompleted;
+      try {
+        const snap = FootyDailyProgress.getSnapshot({
+          excludeGameId: activeGameId,
+          context: 'game',
+          lang: isSpanishLocale() ? 'es' : 'en',
+        });
+        if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
       } catch (_) {}
       const streakValue =
         opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
@@ -270,7 +295,7 @@ export function FootyModal(cfg) {
           : storageStats && typeof storageStats.streak === 'number'
             ? storageStats.streak
             : 0;
-      const isReturningPlayer = Boolean(storageStats && Number(storageStats.played) > 1);
+      const isReturningPlayer = totalPlayed > 1;
       trackEvent('game_end', {
         won: opts.won,
         outcome: outcome,
@@ -278,6 +303,7 @@ export function FootyModal(cfg) {
         maxScore: opts.maxScore,
         lives: opts.lives,
         streak: streakValue,
+        daily_completed: dailyCompleted,
         is_returning_player: isReturningPlayer,
         extraDetails: opts.title,
       });
@@ -350,6 +376,93 @@ export function FootyModal(cfg) {
       const el = $id(cfg.extraInfoId);
       if (el) el.textContent = opts.extraText;
     }
+
+    // Rarity Score Row (open-answer modes only)
+    let rarityRow = $id('modal-rarity-row');
+    if (Number.isFinite(opts.rarityScore) && modalCard) {
+      const mk = (tag, cls, txt, id, parent) => {
+        const n = $el(tag);
+        if (id) n.id = id;
+        if (cls) n.className = cls;
+        if (txt != null) n.textContent = txt;
+        parent?.appendChild(n);
+        return n;
+      };
+      if (!rarityRow) {
+        rarityRow = mk(
+          'div',
+          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
+          null,
+          'modal-rarity-row'
+        );
+        const statsBox = scoreEl?.parentElement?.parentElement;
+        modalCard.insertBefore(
+          rarityRow,
+          statsBox?.parentElement === modalCard ? statsBox.nextSibling : null
+        );
+      }
+      rarityRow.classList.remove('hidden');
+      const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+      const tierIcon =
+        { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
+          (opts.rarityTierKey || '').slice(12, 14)
+        ] || '💎';
+      rarityRow.title = _tKey(
+        'rarity_tooltip',
+        'Lower is rarer (1–99 per pick, +100 per missed slot)'
+      );
+      rarityRow.textContent = '';
+
+      const topLine = mk(
+        'div',
+        'flex items-center justify-between gap-2 flex-wrap',
+        null,
+        null,
+        rarityRow
+      );
+      const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+      mk(
+        'span',
+        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
+        _tKey('rarity_score', 'Rarity Score'),
+        null,
+        labelWrap
+      );
+      mk(
+        'span',
+        'font-headline text-xl sm:text-2xl text-accent leading-none',
+        `${Math.round(opts.rarityScore)}`,
+        'modal-rarity-score',
+        labelWrap
+      );
+      if (tierText) {
+        mk(
+          'span',
+          'fa-rarity-badge font-mono',
+          `${tierIcon} ${tierText}`,
+          'modal-rarity-tier',
+          topLine
+        );
+      }
+
+      if (opts.rarestPick?.name) {
+        const pickLine = mk(
+          'div',
+          'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
+          null,
+          'modal-rarest-pick',
+          rarityRow
+        );
+        mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+        mk(
+          'span',
+          'text-white font-semibold',
+          `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+          null,
+          pickLine
+        );
+      }
+    } else rarityRow?.classList?.add('hidden');
 
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
@@ -592,7 +705,14 @@ export function FootyModal(cfg) {
       const comparison =
         activeChallenge && opts.score !== undefined
           ? compareChallengeResults(
-              { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+              {
+                gameId: activeGameId,
+                score: opts.score,
+                maxScore: opts.maxScore,
+                lives: opts.lives,
+                won: Boolean(opts.won),
+                outcome,
+              },
               activeChallenge
             )
           : null;

@@ -27,6 +27,7 @@ import sys
 import re
 import json
 import csv
+import math
 import html as html_lib
 import argparse
 import random as rand_mod
@@ -2536,7 +2537,7 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf"\1?v={version}\2", html_text)
 
@@ -2554,7 +2555,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -2576,6 +2577,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
         "terms.html",
         os.path.join("es", "terms.html"),
         "marketing.html",
+        os.path.join("es", "marketing.html"),
         "404.html",
     )
     for rel_page in static_public_pages:
@@ -2721,6 +2723,7 @@ def load_top_transfers(puzzle_num):
             game_data["name"] = r.get(name_field, "")
         game_data["transfers"].append(
             {
+                "player_id": normalize_entity_id(r.get("player_id")),
                 "player_name": r.get("player_name", ""),
                 "from_club_name": r.get("from_club_name", ""),
                 "to_club_name": r.get("to_club_name", ""),
@@ -2876,6 +2879,97 @@ def load_club_connect(puzzle_num):
     return game_data, extra
 
 
+_CACHED_PLAYER_MARKET_VALUES = None
+_CACHED_PLAYER_MARKET_VALUES_KEY = None
+
+# Compact quantized rarity buckets (1..99, lower is rarer).
+# Index 5 (weight 50) is the conservative neutral fallback for unpriced/retired players (MarketValue == 0).
+RARITY_BUCKETS = (5, 10, 15, 25, 35, 50, 65, 75, 85, 95)
+NEUTRAL_RARITY_BUCKET_IDX = 5
+_RARITY_MV_LOG_MIN = math.log10(50_000)
+_RARITY_MV_LOG_MAX = math.log10(150_000_000)
+_RARITY_POOL_LOG_MAX = math.log10(500)
+
+
+def _get_player_market_value_map():
+    """Returns a cached {normalized_player_name: max_market_value_int} lookup from all_players.json."""
+    global _CACHED_PLAYER_MARKET_VALUES, _CACHED_PLAYER_MARKET_VALUES_KEY
+    if not os.path.exists("all_players.json"):
+        return {}
+    try:
+        cache_key = get_player_catalog_cache_key("all_players.json")
+        if (
+            _CACHED_PLAYER_MARKET_VALUES is not None
+            and _CACHED_PLAYER_MARKET_VALUES_KEY == cache_key
+        ):
+            return _CACHED_PLAYER_MARKET_VALUES
+        mv_map = {}
+        for p in get_processed_all_players_list():
+            raw_name = p.get("Name") or p.get("name") or ""
+            norm_name = normalize_catalog_str(raw_name)
+            if not norm_name:
+                continue
+            try:
+                mv = int(p.get("MarketValue") or 0)
+            except (TypeError, ValueError):
+                mv = 0
+            if mv > mv_map.get(norm_name, 0):
+                mv_map[norm_name] = mv
+            elif norm_name not in mv_map:
+                mv_map[norm_name] = 0
+        _CACHED_PLAYER_MARKET_VALUES = mv_map
+        _CACHED_PLAYER_MARKET_VALUES_KEY = cache_key
+        return mv_map
+    except Exception as e:
+        print(f"  WARNING: Error building player market value map: {e}")
+        return {}
+
+
+def compute_player_rarity_bucket(player_name, pool_size, mv_map=None):
+    """Returns a deterministic quantized bucket index (0..9) for a player in a given pool size."""
+    if mv_map is None:
+        mv_map = _get_player_market_value_map()
+    norm_name = normalize_catalog_str(player_name)
+    mv = mv_map.get(norm_name, 0) if norm_name else 0
+    if mv <= 0:
+        return NEUTRAL_RARITY_BUCKET_IDX
+
+    mv_log = math.log10(max(mv, 1))
+    mv_norm = max(
+        0.0, min(1.0, (mv_log - _RARITY_MV_LOG_MIN) / (_RARITY_MV_LOG_MAX - _RARITY_MV_LOG_MIN))
+    )
+    pool_val = max(int(pool_size or 1), 1)
+    pool_factor = max(0.0, min(1.0, math.log10(pool_val) / _RARITY_POOL_LOG_MAX))
+    raw_weight = 1.0 + 98.0 * (0.85 * mv_norm + 0.15 * (1.0 - pool_factor))
+
+    best_idx = 0
+    best_diff = abs(RARITY_BUCKETS[0] - raw_weight)
+    for idx in range(1, len(RARITY_BUCKETS)):
+        diff = abs(RARITY_BUCKETS[idx] - raw_weight)
+        if diff < best_diff:
+            best_diff = diff
+            best_idx = idx
+    return best_idx
+
+
+def compute_player_rarity_weight(player_name, pool_size, mv_map=None):
+    """Returns the quantized deterministic rarity weight (1..99) for a player."""
+    return RARITY_BUCKETS[compute_player_rarity_bucket(player_name, pool_size, mv_map=mv_map)]
+
+
+def encode_rarity_weights(player_names, pool_size=None, mv_map=None):
+    """Encodes per-player rarity bucket indices as a compact digit string aligned with player_names."""
+    if not player_names:
+        return ""
+    if mv_map is None:
+        mv_map = _get_player_market_value_map()
+    effective_pool = pool_size if pool_size and pool_size > 0 else len(player_names)
+    return "".join(
+        str(compute_player_rarity_bucket(name, effective_pool, mv_map=mv_map))
+        for name in player_names
+    )
+
+
 def load_player_chain(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the player_chain game."""
     csv_path = "daily_player_chain_games.csv"
@@ -2891,27 +2985,38 @@ def load_player_chain(puzzle_num):
 
     rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
+    mv_map = _get_player_market_value_map()
 
     game_data = {
         "target_player": first.get("target_player", ""),
+        "target_player_id": normalize_entity_id(first.get("target_player_id")),
         "target_nationality": first.get("target_nationality", ""),
         "target_position": first.get("target_position", ""),
         "total_steps": int(first.get("total_steps", len(rows))),
+        "rarity_buckets": list(RARITY_BUCKETS),
         "steps": [],
     }
 
     for r in rows:
-        valid_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
-        game_data["steps"].append(
-            {
-                "step_number": int(r.get("step_number", 1)),
-                "new_constraint": r.get("new_constraint", ""),
-                "club": r.get("club", ""),
-                "active_constraints": json.loads(r.get("active_constraints", "[]")),
-                "active_clubs": json.loads(r.get("active_clubs", "[]")),
-                "valid_players": valid_players,
-            }
+        raw_valid_players = json.loads(r.get("valid_players", "[]"))
+        raw_valid_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+        valid_players, valid_player_ids = _dedupe_canonical_names_with_ids(
+            raw_valid_players, raw_valid_ids
         )
+        step_obj = {
+            "step_number": int(r.get("step_number", 1)),
+            "new_constraint": r.get("new_constraint", ""),
+            "club": r.get("club", ""),
+            "active_constraints": json.loads(r.get("active_constraints", "[]")),
+            "active_clubs": json.loads(r.get("active_clubs", "[]")),
+            "valid_players": valid_players,
+            "rarity_weights": encode_rarity_weights(
+                valid_players, pool_size=len(valid_players), mv_map=mv_map
+            ),
+        }
+        if valid_player_ids:
+            step_obj["valid_player_ids"] = valid_player_ids
+        game_data["steps"].append(step_obj)
 
     extra = {}
     return game_data, extra
@@ -2921,6 +3026,23 @@ def _dedupe_canonical_names(names):
     if not isinstance(names, list):
         return []
     return dedupe_canonical_names(names)
+
+
+def _dedupe_canonical_names_with_ids(names, ids):
+    if not isinstance(names, list):
+        return [], []
+    if not isinstance(ids, list) or len(ids) != len(names):
+        return _dedupe_canonical_names(names), []
+    deduped_names = _dedupe_canonical_names(names)
+    if len(deduped_names) == len(names):
+        return deduped_names, [normalize_entity_id(pid) for pid in ids]
+    id_by_norm = {}
+    for raw_name, raw_id in zip(names, ids):
+        norm_k = normalize_search_text(str(raw_name or ""))
+        if norm_k and norm_k not in id_by_norm:
+            id_by_norm[norm_k] = normalize_entity_id(raw_id)
+    aligned_ids = [id_by_norm.get(normalize_search_text(str(n or ""))) for n in deduped_names]
+    return deduped_names, aligned_ids
 
 
 def load_passport_fc(puzzle_num):
@@ -2938,10 +3060,12 @@ def load_passport_fc(puzzle_num):
 
     rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
+    mv_map = _get_player_market_value_map()
 
     game_data = {
         "club": first.get("club", ""),
         "total_steps": int(first.get("total_steps", len(rows))),
+        "rarity_buckets": list(RARITY_BUCKETS),
         "steps": [],
     }
 
@@ -2966,6 +3090,7 @@ def load_passport_fc(puzzle_num):
                 "sample_players": s_players,
                 "valid_players": v_players,
                 "valid_player_ids": v_player_ids,
+                "rarity_weights": encode_rarity_weights(v_players, pool_size=p_size, mv_map=mv_map),
             }
         )
 
@@ -3034,23 +3159,29 @@ def load_anyone_but(puzzle_num):
     first = rows[0]
 
     raw_excl_id = normalize_entity_id(first.get("excluded_player_id"))
+    mv_map = _get_player_market_value_map()
     game_data = {
         "excluded_player": first.get("excluded_player", ""),
         "excluded_player_id": raw_excl_id if raw_excl_id is not None else 0,
         "total_tables": int(first.get("total_tables", len(rows))),
+        "rarity_buckets": list(RARITY_BUCKETS),
         "tables": [],
     }
 
     for r in rows:
-        answers = _dedupe_canonical_names(json.loads(r.get("answers", "[]")))
-        game_data["tables"].append(
-            {
-                "table_number": int(r.get("table_number", 1)),
-                "label": r.get("table_label", ""),
-                "answer_count": len(answers),
-                "answers": answers,
-            }
-        )
+        raw_answers = json.loads(r.get("answers", "[]"))
+        raw_answer_ids = json.loads(r.get("answer_player_ids", "[]") or "[]")
+        answers, answer_player_ids = _dedupe_canonical_names_with_ids(raw_answers, raw_answer_ids)
+        table_obj = {
+            "table_number": int(r.get("table_number", 1)),
+            "label": r.get("table_label", ""),
+            "answer_count": len(answers),
+            "answers": answers,
+            "rarity_weights": encode_rarity_weights(answers, pool_size=len(answers), mv_map=mv_map),
+        }
+        if answer_player_ids:
+            table_obj["answer_player_ids"] = answer_player_ids
+        game_data["tables"].append(table_obj)
 
     extra = {}
     return game_data, extra
@@ -3071,9 +3202,14 @@ def load_this_and_that(puzzle_num):
         return None, None
 
     raw_names = json.loads(row.get("answer_names", "[]"))
-    answer_names = _dedupe_canonical_names(raw_names)
+    raw_valid_ids = json.loads(row.get("valid_player_ids", "[]") or "[]")
+    answer_names, valid_player_ids = _dedupe_canonical_names_with_ids(raw_names, raw_valid_ids)
     raw_details = json.loads(row.get("answer_details", "[]"))
     answer_details = dedupe_canonical_records(raw_details, name_key="name")
+    mv_map = _get_player_market_value_map()
+    for detail in answer_details:
+        if isinstance(detail, dict) and detail.get("player_id") is not None:
+            detail["player_id"] = normalize_entity_id(detail.get("player_id"))
 
     game_data = {
         "category": row.get("category", "club_club"),
@@ -3084,7 +3220,13 @@ def load_this_and_that(puzzle_num):
         "total_answers": len(answer_names),
         "answer_names": answer_names,
         "answer_details": answer_details,
+        "rarity_buckets": list(RARITY_BUCKETS),
+        "rarity_weights": encode_rarity_weights(
+            answer_names, pool_size=len(answer_names), mv_map=mv_map
+        ),
     }
+    if valid_player_ids:
+        game_data["valid_player_ids"] = valid_player_ids
 
     extra = {}
     return game_data, extra

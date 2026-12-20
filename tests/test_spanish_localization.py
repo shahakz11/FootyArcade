@@ -77,7 +77,7 @@ class TestSpanishLocalization(unittest.TestCase):
         # Dynamic keys constructed at runtime in src/footy-ui/js/registry.js:
         #   g.nameKey = `game_${g.id}`;
         #   g.taglineKey = `tagline_${g.id}`;
-        dynamic_key_prefixes = ("game_", "tagline_")
+        dynamic_key_prefixes = ("game_", "tagline_", "lobby_cat_")
 
         node_script = """
         const fs = require('fs');
@@ -174,7 +174,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("SELECCIONA UN RETO", content)
         self.assertIn("TABLA DE POSICIONES", content)
         self.assertIn("footy-i18n.min.js", content)
-        self.assertIn("footy-ui.min.js", content)
+        self.assertIn("footy-shell.min.js", content)
 
     def test_english_hub_hreflang_tags(self):
         """Verify index.html contains bidirectional hreflang links."""

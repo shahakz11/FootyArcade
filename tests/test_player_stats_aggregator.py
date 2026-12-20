@@ -486,6 +486,112 @@ class TestHardenedCareerStatsAggregation(unittest.TestCase):
             self.assertEqual(scorer["overall"]["total_ga"], 93)
             self.assertEqual(scorer["overall"]["goals_per_game"], round(53 / 240, 2))
 
+    def test_senior_club_filter_metadata_sanitization_wc_cap_and_wikidata_backfill(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            all_players_json = os.path.join(tmpdir, "all_players.json")
+            wd_json = os.path.join(tmpdir, "wikidata_career_backfill.json")
+            goals_csv = os.path.join(tmpdir, "goalscorers.csv")
+            results_csv = os.path.join(tmpdir, "results.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals,date_of_birth\n"
+                    "501,Nemanja Vidic\u200e,,Defender,Centre-Back,35000000,,0,0,1981-10-21\n"
+                    "502,WC Record Breaker,France,Attack,Centre-Forward,180000000,,80,40,1998-12-20\n"
+                )
+
+            with open(all_players_json, "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"player_id": 501, "Name": "Nemanja Vidic", "Nationality": "Serbia"},
+                        {"player_id": 502, "Name": "WC Record Breaker", "Nationality": "France"},
+                    ],
+                    f,
+                )
+
+            with open(wd_json, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "version": 1,
+                        "players": {
+                            "501": {
+                                "player_id": 501,
+                                "international_caps": 56,
+                                "international_goals": 2,
+                            }
+                        },
+                    },
+                    f,
+                )
+
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "501,Manchester United,300,21,4,26000\n"
+                    "501,Manchester United U21,10,5,2,900\n"
+                    "501,Real Madrid Castilla,5,1,0,450\n"
+                    "501,Olympic Charleroi,20,2,1,1700\n"
+                    "502,Paris Saint-Germain,200,150,50,16000\n"
+                    "502,AS Monaco B,15,10,5,1200\n"
+                )
+
+            # 18 pre-cutoff WC goal rows (plus 1 duplicate row) -> must be capped at 16
+            res_rows = ["date,home_team,away_team,tournament"]
+            goal_rows = ["date,home_team,away_team,team,scorer,minute,own_goal,penalty"]
+            for i in range(1, 19):
+                dt = f"2022-11-{i:02d}"
+                res_rows.append(f"{dt},France,Team{i},FIFA World Cup")
+                goal_rows.append(f"{dt},France,Team{i},France,WC Record Breaker,10,False,False")
+            # Duplicate of match 1
+            goal_rows.append("2022-11-01,France,Team1,France,WC Record Breaker,10,False,False")
+            # Post-cutoff 2026 match must be ignored
+            res_rows.append("2026-06-20,France,Team99,FIFA World Cup")
+            goal_rows.append("2026-06-20,France,Team99,France,WC Record Breaker,55,False,False")
+
+            with open(results_csv, "w", encoding="utf-8") as f:
+                f.write("\n".join(res_rows) + "\n")
+            with open(goals_csv, "w", encoding="utf-8") as f:
+                f.write("\n".join(goal_rows) + "\n")
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": None,
+                "clubs_csv": None,
+                "all_clubs_json": None,
+                "all_players_json": all_players_json,
+                "wikidata_backfill_json": wd_json,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": goals_csv,
+                "results_csv": results_csv,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                p501 = agg.get_player_career_stats(501)
+                p502 = agg.get_player_career_stats(502)
+
+            self.assertEqual(p501["name"], "Nemanja Vidic")
+            self.assertEqual(p501["nationality"], "Serbia")
+            self.assertEqual(p501["club"]["appearances"], 320)
+            self.assertEqual(p501["club"]["goals"], 23)
+            self.assertEqual(p501["club"]["primary_club"], "Manchester United")
+            self.assertIn("Olympic Charleroi", p501["club"]["clubs"])
+            self.assertNotIn("Manchester United U21", p501["club"]["clubs"])
+            self.assertNotIn("Real Madrid Castilla", p501["club"]["clubs"])
+            self.assertEqual(p501["international"]["caps"], 56)
+            self.assertEqual(p501["international"]["goals"], 2)
+            self.assertEqual(p501["overall"]["assists_scope"], "club_only")
+
+            self.assertEqual(p502["club"]["appearances"], 200)
+            self.assertNotIn("AS Monaco B", p502["club"]["clubs"])
+            self.assertEqual(p502["international"]["world_cup_goals"], 16)
+
 
 class TestSummaryDatasetIntegrity(unittest.TestCase):
     """Dataset integrity audit over committed data/player_career_stats_summary.json."""
@@ -635,6 +741,59 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
             if pid in self.profiles:
                 intl = self.profiles[pid]["international"]
                 self.assertLessEqual(intl["goals"], intl["caps"])
+
+    def test_senior_only_clubs_clean_metadata_wc_cap_and_legends(self):
+        import unicodedata
+        from scripts.player_stats_aggregator import (
+            MAX_WORLD_CUP_GOALS,
+            _is_youth_or_reserve_club_name,
+        )
+
+        self.assertEqual(self.payload.get("as_of_date"), "2025-09-30")
+
+        for pid, prof in self.profiles.items():
+            # 0 invisible Unicode format chars (Cf)
+            self.assertFalse(
+                any(unicodedata.category(ch) == "Cf" for ch in prof["name"]),
+                f"Invisible Unicode char in {pid}: {prof['name']!r}",
+            )
+            # 0 Unknown/empty nationalities
+            nat = str(prof.get("nationality") or "").strip()
+            self.assertTrue(
+                nat and nat.lower() != "unknown", f"Invalid nationality for {pid}: {nat!r}"
+            )
+            # 0 youth/reserve/B-team clubs in club.clubs
+            for club in prof["club"].get("clubs", []):
+                self.assertFalse(
+                    _is_youth_or_reserve_club_name(club),
+                    f"Youth/reserve club {club!r} leaked into {prof['name']} ({pid})",
+                )
+            # world_cup_goals <= 16
+            wc_goals = prof["international"].get("world_cup_goals", 0)
+            self.assertLessEqual(
+                wc_goals,
+                MAX_WORLD_CUP_GOALS,
+                f"Impossible world_cup_goals={wc_goals} for {prof['name']} ({pid})",
+            )
+
+        # Audited legends must have verified non-zero senior international caps and full club careers
+        expected_legends = {
+            "4673": ("Wesley Sneijder", 500, 134),
+            "26485": ("Jérôme Boateng", 500, 76),
+            "102558": ("Marco Verratti", 500, 55),
+            "5878": ("Alberto Gilardino", 550, 57),
+            "5980": ("Luca Toni", 550, 47),
+            "5962": ("Antonio Cassano", 450, 39),
+            "133964": ("Lorenzo Insigne", 550, 54),
+            "85148": ("Julian Draxler", 450, 58),
+            "5352": ("Mahamadou Diarra", 400, 79),
+        }
+        for pid, (name, min_apps, exp_caps) in expected_legends.items():
+            self.assertIn(pid, self.profiles, f"Missing audited legend {name} ({pid})")
+            prof = self.profiles[pid]
+            self.assertEqual(prof["name"], name)
+            self.assertGreaterEqual(prof["club"]["appearances"], min_apps)
+            self.assertEqual(prof["international"]["caps"], exp_caps)
 
 
 if __name__ == "__main__":

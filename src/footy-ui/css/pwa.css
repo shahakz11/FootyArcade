@@ -52,7 +52,7 @@
 }
 
 .fa-pwa-title {
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: var(--fa-font-display);
     font-size: 0.95rem;
     font-weight: 700;
     color: #ffffff;
@@ -91,7 +91,7 @@
 .fa-pwa-btn-install {
     background: #39ff14;
     color: #000000;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: var(--fa-font-display);
     font-size: 0.8rem;
     font-weight: 800;
     text-transform: uppercase;

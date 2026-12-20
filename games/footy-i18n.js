@@ -185,6 +185,21 @@
       daily_scorecard_streak_one: '1-day Arcade Streak',
       daily_scorecard_copied: 'Daily scorecard copied to clipboard! 📋',
 
+      // Lobby Filters & Format Cues
+      lobby_filter_categories_aria: 'Challenge categories',
+      lobby_cat_all: 'All',
+      lobby_cat_transfers: 'Transfers',
+      lobby_cat_connections: 'Connections',
+      lobby_cat_records: 'Stats & Lineups',
+      lobby_cat_logic: 'Criteria & Logic',
+      lobby_unplayed_only: 'Unplayed only',
+      lobby_showing_count: 'Showing {shown} of {total}',
+      lobby_empty_title: 'No challenges match these filters.',
+      lobby_empty_subtitle: "You've completed all challenges in this view.",
+      lobby_reset_filters: 'Reset filters',
+      lobby_lives_many: '{count} lives',
+      lobby_lives_one: '1 life',
+
       // Share Card Titles & Descriptions
       share_challenge: 'Can you beat my score?',
       challenge_banner_aria: 'Friend challenge',
@@ -250,7 +265,6 @@
       mol_stat_international_goals: 'International Goals',
       mol_stat_overall_total_appearances: 'Career Appearances',
       mol_stat_overall_total_goals: 'Career Goals',
-      mol_stat_overall_total_assists: 'Career Assists',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Eligible Players',
@@ -522,6 +536,17 @@
       pw_loss_tomorrow: 'The mystery player was {player}. Better luck tomorrow!',
       pw_deduced_restore: 'You deduced {player}!',
       pw_loss_restore: 'The mystery player was {player}.',
+
+      // Rarity Scoring
+      rarity_score: 'Rarity Score',
+      rarity_rarest_pick: 'Rarest Pick',
+      rarity_tooltip: 'Lower is rarer (1–99 per pick, +100 per missed slot)',
+      rarity_share_line: '💎 Rarity Score: {score} ({tier})',
+      rarity_tier_unicorn: 'Unicorn',
+      rarity_tier_deep_cut: 'Deep Cut',
+      rarity_tier_cult_hero: 'Cult Hero',
+      rarity_tier_crowd_fav: 'Crowd Favorite',
+      rarity_tier_household: 'Household Name',
     },
     es: {
       switch_to: 'English',
@@ -698,6 +723,21 @@
       daily_scorecard_streak_one: 'Racha Arcade de 1 día',
       daily_scorecard_copied: '¡Resumen diario copiado al portapapeles! 📋',
 
+      // Lobby Filters & Format Cues
+      lobby_filter_categories_aria: 'Categorías de retos',
+      lobby_cat_all: 'Todos',
+      lobby_cat_transfers: 'Fichajes',
+      lobby_cat_connections: 'Conexiones',
+      lobby_cat_records: 'Estadísticas y Onces',
+      lobby_cat_logic: 'Criterios y Lógica',
+      lobby_unplayed_only: 'Solo sin jugar',
+      lobby_showing_count: 'Mostrando {shown} de {total}',
+      lobby_empty_title: 'No hay retos que coincidan con estos filtros.',
+      lobby_empty_subtitle: 'Ya completaste todos los retos de esta vista.',
+      lobby_reset_filters: 'Restablecer filtros',
+      lobby_lives_many: '{count} vidas',
+      lobby_lives_one: '1 vida',
+
       // Share Card Titles & Descriptions
       share_challenge: '¿Puedes superar mi puntuación?',
       challenge_banner_aria: 'Reto de un amigo',
@@ -763,7 +803,6 @@
       mol_stat_international_goals: 'Goles Internacionales',
       mol_stat_overall_total_appearances: 'Partidos Totales',
       mol_stat_overall_total_goals: 'Goles Totales',
-      mol_stat_overall_total_assists: 'Asistencias Totales',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Jugadores Válidos',
@@ -1044,6 +1083,17 @@
       pw_loss_tomorrow: 'El jugador misterioso era {player}. ¡Mejor suerte mañana!',
       pw_deduced_restore: '¡Dedujiste a {player}!',
       pw_loss_restore: 'El jugador misterioso era {player}.',
+
+      // Rarity Scoring
+      rarity_score: 'Puntuación de Rareza',
+      rarity_rarest_pick: 'Elección más rara',
+      rarity_tooltip: 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)',
+      rarity_share_line: '💎 Rareza: {score} ({tier})',
+      rarity_tier_unicorn: 'Unicornio',
+      rarity_tier_deep_cut: 'Joya Oculta',
+      rarity_tier_cult_hero: 'Héroe de Culto',
+      rarity_tier_crowd_fav: 'Favorito',
+      rarity_tier_household: 'Clásico',
     },
   };
 

@@ -1127,6 +1127,7 @@ def main():
             top_transfers[
                 [
                     "player_name",
+                    "player_id",
                     "from_club_name",
                     "to_club_name",
                     "transfer_fee",
@@ -1147,6 +1148,9 @@ def main():
         club_df = pd.concat(all_game_data, ignore_index=True)
         club_df.to_csv("daily_transfer_games.csv", index=False)
     canonicalize_existing_transfer_csv("daily_transfer_games.csv")
+    from scripts.player_id_backfill import backfill_transfer_csv_player_ids
+
+    backfill_transfer_csv_player_ids("daily_transfer_games.csv", mode="club")
     print(
         f"Successfully generated club game data ({num_days} days, preserved 1..{existing_max_day}) in 'daily_transfer_games.csv'"
     )
@@ -1254,6 +1258,7 @@ def main():
             top_transfers[
                 [
                     "player_name",
+                    "player_id",
                     "nationality_name",
                     "from_club_name",
                     "to_club_name",
@@ -1277,6 +1282,7 @@ def main():
         nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
         nat_df.to_csv("daily_nationality_transfer_games.csv", index=False)
     canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")
+    backfill_transfer_csv_player_ids("daily_nationality_transfer_games.csv", mode="nationality")
     print(
         f"Successfully generated nationality game data ({num_days} days, preserved 1..{nat_existing_max}) in 'daily_nationality_transfer_games.csv'"
     )

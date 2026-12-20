@@ -115,6 +115,17 @@
   --fa-input-border-resting: #8a8a8a;
   --fa-text-muted: #a3a3a3;
   --fa-text-placeholder: #a3a3a3;
+  --fa-font-mono:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+  --fa-font-display:
+    "Space Grotesk",
+    system-ui,
+    sans-serif;
   --fa-text-locked: #a3a3a3;
   --fa-text-geo-meta: #a3a3a3;
   --fa-turf-dot: rgba(57, 255, 20, 0.018);
@@ -622,10 +633,7 @@ body.fa-consent-open {
   background: rgba(255, 77, 77, 0.18);
   border: 1px solid rgba(255, 77, 77, 0.45);
   color: #ffd6d6;
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -788,6 +796,23 @@ body.fa-consent-open {
 .border-partial {
   border-color: rgba(var(--fa-partial-rgb, 245, 158, 11), 0.35) !important;
 }
+#modal-rarity-row {
+  overflow-wrap: anywhere;
+}
+.fa-rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.14);
+  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.35);
+  color: var(--fa-accent, #39ff14);
+}
 
 /* src/footy-ui/css/lobby-and-bars.css */
 .glass-card {
@@ -805,6 +830,172 @@ body.fa-consent-open {
   border-color: #39ff14;
   box-shadow: 0 0 20px rgba(57, 255, 20, 0.18);
   transform: translateY(-4px);
+}
+.fa-lobby-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.fa-lobby-filters:empty,
+.fa-filter-pills::-webkit-scrollbar {
+  display: none;
+}
+.fa-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.fa-filter-chip,
+.fa-filter-toggle {
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 23, 29, 0.85);
+  color: #a1a1aa;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+.fa-filter-chip {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+}
+.fa-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font-size: 0.74rem;
+}
+.fa-filter-chip:hover,
+.fa-filter-toggle:hover {
+  color: #f3f4f6;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.fa-filter-chip.is-active,
+.fa-filter-toggle.is-active {
+  background: rgba(57, 255, 20, 0.12);
+  border-color: #39ff14;
+  color: #39ff14;
+}
+.fa-filter-chip.is-active {
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(57, 255, 20, 0.18);
+}
+.fa-filter-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.fa-filter-check {
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.45;
+}
+.fa-filter-toggle.is-active .fa-filter-check {
+  opacity: 1;
+}
+.fa-filter-count,
+.fa-card-format-cue,
+.fa-filter-reset-btn {
+  font-family:
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.fa-filter-count,
+.fa-card-format-cue {
+  font-size: 0.7rem;
+  color: #9ca3af;
+}
+.fa-card-format-cue {
+  margin-top: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.fa-filter-chip:focus-visible,
+.fa-filter-toggle:focus-visible,
+.fa-filter-reset-btn:focus-visible {
+  outline: 2px solid #39ff14;
+  outline-offset: 2px;
+}
+.fa-lobby-empty {
+  text-align: center;
+  padding: 32px 20px;
+  border-radius: 16px;
+  background: rgba(18, 23, 29, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fa-lobby-empty-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f3f4f6;
+  margin: 0 0 6px;
+}
+.fa-lobby-empty-subtitle {
+  font-size: 0.85rem;
+  color: #9ca3af;
+  margin: 0 0 16px;
+}
+.fa-filter-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: 1px solid #39ff14;
+  background: rgba(57, 255, 20, 0.14);
+  color: #39ff14;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.fa-filter-reset-btn:hover {
+  background: #39ff14;
+  color: #050a06;
+}
+html[data-theme=light] .fa-filter-chip,
+html[data-theme=light] .fa-filter-toggle {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #475569;
+}
+html[data-theme=light] .fa-filter-chip.is-active,
+html[data-theme=light] .fa-filter-toggle.is-active,
+html[data-theme=light] .fa-filter-reset-btn {
+  background: rgba(21, 128, 61, 0.12);
+  border-color: #15803d;
+  color: #15803d;
+  box-shadow: none;
+}
+html[data-theme=light] .fa-filter-count,
+html[data-theme=light] .fa-card-format-cue,
+html[data-theme=light] .fa-lobby-empty-subtitle {
+  color: #475569;
+}
+html[data-theme=light] .fa-lobby-empty {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme=light] .fa-lobby-empty-title {
+  color: #0f172a;
 }
 .fa-bit-link {
   display: inline-flex;
@@ -1304,13 +1495,7 @@ textarea.fa-feedback-input:focus,
   border-radius: 9999px;
   background: #18181b;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 11px;
   line-height: 1.3;
   color: #d4d4d8;
@@ -1456,10 +1641,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   border-radius: 8px;
   background: #f59e0b;
   color: #090b0c;
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1483,10 +1665,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   background: rgba(57, 255, 20, 0.12);
   border: 1px solid rgba(57, 255, 20, 0.45);
   color: #efffe3;
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -1610,10 +1789,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   background: #161a1e;
   color: #e5e7eb;
   border: 1px solid rgba(255, 255, 255, 0.15);
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1671,10 +1847,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   backdrop-filter: blur(4px);
   padding: 3px 8px;
   border-radius: 6px;
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -1738,13 +1911,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   border: 1px solid rgba(57, 255, 20, 0.35);
   color: #39ff14;
   font-size: 0.62rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
@@ -1802,10 +1969,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   min-width: 0;
 }
 .fa-pwa-title {
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.95rem;
   font-weight: 700;
   color: #ffffff;
@@ -1840,10 +2004,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
 .fa-pwa-btn-install {
   background: #39ff14;
   color: #000000;
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.8rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -1952,10 +2113,7 @@ textarea.fa-manual-copy-textarea:focus-visible,
   width: 100%;
 }
 .fa-suggestions-header {
-  font-family:
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
+  font-family: var(--fa-font-display);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -2719,13 +2877,7 @@ footer {
 }
 .fa-stats-subtitle {
   margin: 0.3rem 0 0;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.22em;
@@ -2779,13 +2931,7 @@ footer {
 }
 .fa-stats-metric-label {
   margin-top: 0.375rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.5625rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -2798,13 +2944,7 @@ footer {
 }
 .fa-stats-dist-title {
   margin: 0 0 0.75rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.2em;
@@ -2815,13 +2955,7 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
 }
 .fa-stats-bar-row {
@@ -2898,13 +3032,7 @@ footer {
 }
 .fa-stats-countdown-label {
   margin: 0;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.5625rem;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -2913,13 +3041,7 @@ footer {
 }
 .fa-stats-countdown-time {
   margin: 0.2rem 0 0;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -2970,13 +3092,7 @@ footer {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.25rem 0.5rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   line-height: 1.3;
   margin-bottom: 0.45rem;
@@ -3189,13 +3305,7 @@ footer {
 }
 .fa-manual-copy-label,
 .fa-manual-copy-textarea {
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
 }
 .fa-manual-copy-label {
   display: block;
@@ -3302,13 +3412,7 @@ footer {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.35rem 0.75rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
 }
 .fa-daily-strip-count-group {
@@ -3400,13 +3504,7 @@ footer {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3509,13 +3607,7 @@ footer {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -3803,13 +3895,7 @@ footer {
 }
 .fa-settings-subtitle {
   margin: 0.3rem 0 0;
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.22em;

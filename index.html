@@ -310,6 +310,7 @@
         <!-- Games Grid -->
         <section>
             <h3 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2 mb-3 sm:mb-5">SELECT CHALLENGE</h3>
+            <div id="fa-lobby-filters" class="fa-lobby-filters" aria-label="Filter challenges"></div>
             <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="col-span-2 text-center py-12 text-on-surface-variant" id="games-loading">Loading challenges...</div>
                 <!-- GEO:HOME_NOSCRIPT_START -->
@@ -372,7 +373,7 @@
         <!-- SEO Body Text (crawlable by search engines) -->
         <section class="max-w-2xl mx-auto text-center">
             <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                Playmaker is your free daily football and soccer trivia arcade. Every day, we serve 10 fresh football Wordle challenges that test your knowledge of record transfers, player career paths, teammate links, historic lineups, and single-season goalscoring records across the Premier League, La Liga, Champions League, Serie A, and beyond. Track your streaks locally and share results with friends. All data sourced from Transfermarkt and updated to June 2026.
+                Playmaker is your free daily football and soccer trivia arcade. Every day, we serve 12 fresh football Wordle challenges that test your knowledge of record transfers, player career paths, teammate links, historic lineups, and single-season goalscoring records across the Premier League, La Liga, Champions League, Serie A, and beyond. Track your streaks locally and share results with friends. All data sourced from Transfermarkt and updated to June 2026.
             </p>
         </section>
 
@@ -722,7 +723,7 @@
     </footer>
 
     <script src="games/footy-i18n.min.js?v=18"></script>
-    <script src="games/footy-ui.min.js?v=18"></script>
+    <script src="games/footy-shell.min.js?v=18"></script>
     <script src="games/footy-lobby.min.js?v=18"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {

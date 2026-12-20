@@ -405,6 +405,104 @@
     };
   }
 
+  const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+  const NEUTRAL_RARITY_WEIGHT = 50;
+
+  /**
+   * Look up a player's deterministic rarity weight (1..99) from a quantized digit string
+   * aligned with a candidate name list, falling back to 50 if unavailable.
+   *
+   * @param {string} playerName
+   * @param {string[]} candidates
+   * @param {string} weightStr
+   * @param {number[]} [buckets]
+   * @param {Function} [normFn]
+   * @returns {number}
+   */
+  function lookupPlayerRarityWeight(playerName, candidates, weightStr, buckets, normFn) {
+    if (!playerName || !Array.isArray(candidates) || typeof weightStr !== 'string') {
+      return NEUTRAL_RARITY_WEIGHT;
+    }
+    const table = Array.isArray(buckets) && buckets.length > 0 ? buckets : DEFAULT_RARITY_BUCKETS;
+    let idx = candidates.indexOf(playerName);
+    if (idx === -1) {
+      const normalize =
+        typeof normFn === 'function'
+          ? normFn
+          : typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
+            ? FootyUI.normalizeStr
+            : (s) =>
+                String(s || '')
+                  .toLowerCase()
+                  .trim();
+      const targetNorm = normalize(playerName);
+      idx = candidates.findIndex((c) => normalize(c) === targetNorm);
+    }
+    if (idx < 0 || idx >= weightStr.length) return NEUTRAL_RARITY_WEIGHT;
+    const bucketIdx = Number(weightStr[idx]);
+    const weight = table[bucketIdx];
+    return typeof weight === 'number' && Number.isFinite(weight) ? weight : NEUTRAL_RARITY_WEIGHT;
+  }
+
+  /**
+   * Compute total rarity score (sum of solved pick weights + 100 per unsolved slot),
+   * localized tier badge, and rarest pick for open-answer modes.
+   *
+   * @param {Array<{ name: string, weight: number }>} picks
+   * @param {number} totalSlots
+   * @param {Object} [opts]
+   * @param {boolean} [opts.instantWin]
+   * @returns {{ rarityScore: number, rarityTier: string, rarityTierKey: string, rarestPick: { name: string, weight: number } | null }}
+   */
+  function computeRaritySummary(picks, totalSlots, opts) {
+    const solved = Array.isArray(picks) ? picks : [];
+    const total = Math.max(Number(totalSlots) || 0, solved.length, 1);
+    const isInstantWin = Boolean(opts && opts.instantWin);
+    const unsolved = isInstantWin ? 0 : Math.max(0, total - solved.length);
+
+    let weightSum = 0;
+    let rarestPick = null;
+    for (let i = 0; i < solved.length; i++) {
+      const item = solved[i];
+      if (!item || !item.name) continue;
+      const w =
+        typeof item.weight === 'number' && Number.isFinite(item.weight)
+          ? Math.max(1, Math.min(99, Math.round(item.weight)))
+          : NEUTRAL_RARITY_WEIGHT;
+      weightSum += w;
+      if (!rarestPick || w < rarestPick.weight) {
+        rarestPick = { name: item.name, weight: w };
+      }
+    }
+
+    const rarityScore = weightSum + unsolved * 100;
+    const effectiveSlots = isInstantWin ? Math.max(solved.length, 1) : total;
+    const avgWeight = rarityScore / effectiveSlots;
+
+    let rarityTierKey = 'rarity_tier_household';
+    let fallbackTier = 'Household Name';
+    if (unsolved === 0 && avgWeight <= 20) {
+      rarityTierKey = 'rarity_tier_unicorn';
+      fallbackTier = 'Unicorn';
+    } else if (unsolved === 0 && avgWeight <= 35) {
+      rarityTierKey = 'rarity_tier_deep_cut';
+      fallbackTier = 'Deep Cut';
+    } else if (avgWeight <= 55) {
+      rarityTierKey = 'rarity_tier_cult_hero';
+      fallbackTier = 'Cult Hero';
+    } else if (avgWeight <= 75) {
+      rarityTierKey = 'rarity_tier_crowd_fav';
+      fallbackTier = 'Crowd Favorite';
+    }
+
+    return {
+      rarityScore,
+      rarityTierKey,
+      rarityTier: translate(rarityTierKey, fallbackTier),
+      rarestPick,
+    };
+  }
+
   window.FootyEngineKit = {
     onReady,
     createStandardUI,
@@ -413,5 +511,7 @@
     createPersistenceLifecycle,
     getLeagueScope,
     readJsonStorage,
+    lookupPlayerRarityWeight,
+    computeRaritySummary,
   };
 })();

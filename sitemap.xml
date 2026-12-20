@@ -267,7 +267,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/trivia/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
@@ -276,7 +276,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/answers/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
@@ -550,7 +550,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/trivia/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
@@ -559,7 +559,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/respuestas/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.85</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
