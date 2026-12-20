@@ -796,8 +796,11 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
   const progressEl = modalCard.querySelector('#fa-modal-daily-progress');
   const ctaWrap = modalCard.querySelector('#fa-modal-next-game-wrap');
-  assert.ok(progressEl.innerHTML.includes('3 / 14 SOLVED'), 'Must render league pack progress');
-  assert.ok(progressEl.innerHTML.includes('Premier League'), 'Must display active league name');
+  assert.ok(
+    progressEl.innerHTML.includes('Premier League · 3 / 14 PLAYED'),
+    'Must render league pack progress'
+  );
+  assert.ok(progressEl.innerHTML.includes('PACK PROGRESS'), 'Must display pack progress label');
   assert.ok(
     !progressEl.innerHTML.includes('fa-modal-reset-timer'),
     'Must omit UTC daily reset timer in League Mode'
@@ -810,7 +813,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   assert.ok(
     ctaWrap.innerHTML.includes('id="fa-modal-next-league-cta"') &&
       ctaWrap.innerHTML.includes('top_scorers.html?league=premier-league&amp;p=4') &&
-      ctaWrap.innerHTML.includes('NEXT LEAGUE PUZZLE'),
+      ctaWrap.innerHTML.includes('PLAY NEXT: Premier League #4'),
     'Must render primary Next League Puzzle CTA pointing to next unsolved puzzle'
   );
   assert.ok(
@@ -839,10 +842,15 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     isRestore: true,
   });
   assert.ok(
+    progressEl.innerHTML.includes('Premier League · PACK COMPLETE'),
+    'Completed pack must render pack complete progress copy'
+  );
+  assert.ok(
     ctaWrap.innerHTML.includes('id="fa-modal-league-hub-cta"') &&
-      ctaWrap.innerHTML.includes('BACK TO LEAGUE HUB') &&
+      ctaWrap.innerHTML.includes('BACK TO Premier League HUB') &&
+      ctaWrap.innerHTML.includes('id="fa-modal-league-daily-link"') &&
       !ctaWrap.innerHTML.includes('id="fa-modal-next-league-cta"'),
-    'Completed pack must render Back to League Hub as primary CTA'
+    'Completed pack must render Back to League Hub as primary CTA and secondary Daily Puzzle link'
   );
   console.log('✓ 8. League Mode result modal progress, CTAs, and dailyOnly isolation');
 }
