@@ -58,5 +58,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-20_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-20",
+    "publish_id": "v_inbox_file~v2.7721278768932833301",
+    "target_name": "Rodrigo De Paul",
+    "posted_at": "2026-12-20T07:06:46.156773+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
