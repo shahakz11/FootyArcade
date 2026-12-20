@@ -142,6 +142,7 @@ def load_eligible_profiles(stats_path: str = DEFAULT_STATS_PATH) -> list[dict[st
             "peak_market_value": float(profile.get("peak_market_value") or 0.0),
             "image_url": str(profile.get("image_url") or "").strip(),
             "primary_club": primary_club,
+            "clubs": [str(c).strip() for c in clubs_list if str(c or "").strip()],
             "birth_year": birth_year,
             "stats": stats,
         }
@@ -253,26 +254,22 @@ def _pick_next_node(
     return node
 
 
-def generate_more_or_less_puzzle(
+def generate_more_or_less_puzzle_from_pool(
+    pool: list[dict[str, Any]],
     puzzle_num: int,
+    seed_prefix: str = "playmaker:more_or_less:v1",
     rounds: int = DEFAULT_CHAIN_ROUNDS,
-    stats_path: str = DEFAULT_STATS_PATH,
 ) -> dict[str, Any]:
-    """
-    Deterministically builds a fixed-length More or Less puzzle for ``puzzle_num``.
-
-    Returns a dict with:
-      - ``game_day``: int(puzzle_num)
-      - ``total_rounds``: rounds (default 10)
-      - ``chain``: list of ``rounds + 1`` node dicts
-    """
+    """Deterministically builds a fixed-length More or Less puzzle from a provided profile pool."""
     if int(puzzle_num) < 1:
         raise ValueError(f"puzzle_num must be >= 1, got {puzzle_num}")
     if int(rounds) < 1:
         raise ValueError(f"rounds must be >= 1, got {rounds}")
+    if len(pool) < int(rounds) + 1:
+        raise ValueError(f"pool must contain at least {int(rounds) + 1} profiles, got {len(pool)}")
 
-    pool = load_eligible_profiles(stats_path)
-    rng = _make_seeded_rng(int(puzzle_num))
+    digest = hashlib.sha256(f"{seed_prefix}:day:{int(puzzle_num)}".encode("utf-8"))
+    rng = random.Random(int.from_bytes(digest.digest()[:8], "big"))
 
     chain: list[dict[str, Any]] = []
     used_player_ids: set[str] = set()
@@ -289,3 +286,25 @@ def generate_more_or_less_puzzle(
         "total_rounds": int(rounds),
         "chain": chain,
     }
+
+
+def generate_more_or_less_puzzle(
+    puzzle_num: int,
+    rounds: int = DEFAULT_CHAIN_ROUNDS,
+    stats_path: str = DEFAULT_STATS_PATH,
+) -> dict[str, Any]:
+    """
+    Deterministically builds a fixed-length More or Less puzzle for ``puzzle_num``.
+
+    Returns a dict with:
+      - ``game_day``: int(puzzle_num)
+      - ``total_rounds``: rounds (default 10)
+      - ``chain``: list of ``rounds + 1`` node dicts
+    """
+    pool = load_eligible_profiles(stats_path)
+    return generate_more_or_less_puzzle_from_pool(
+        pool=pool,
+        puzzle_num=puzzle_num,
+        seed_prefix="playmaker:more_or_less:v1",
+        rounds=rounds,
+    )

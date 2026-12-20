@@ -1079,7 +1079,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
             )
 
     def test_league_hubs_link_to_more_or_less_and_wordle_guides_include_intent_terms(self):
-        for en_rel, es_rel, _en_path, _es_path, _league_slug in LEAGUE_HUB_PAIRS:
+        for en_rel, es_rel, en_path, _es_path, _league_key in LEAGUE_HUB_PAIRS:
+            league_slug = en_path.strip("/").split("/")[-1]
             for rel_path, expected_href in (
                 (en_rel, "/games/more_or_less.html"),
                 (es_rel, "/es/games/more_or_less.html"),
@@ -1092,10 +1093,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     footer_m.group(1),
                     f"{rel_path} footer missing link to {expected_href}",
                 )
-                self.assertNotIn(
-                    "more_or_less.html?league=",
+                self.assertIn(
+                    f'href="{expected_href}?league={league_slug}"',
                     html,
-                    f"{rel_path} must not append ?league= to more_or_less.html links",
+                    f"{rel_path} missing league-scoped challenge card link to {expected_href}?league={league_slug}",
                 )
 
         en_guide = (REPO_ROOT / "guides/football-wordle-games/index.html").read_text(
