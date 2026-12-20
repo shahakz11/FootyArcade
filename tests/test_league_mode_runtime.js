@@ -699,6 +699,20 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       lang: 'es',
       data: { excluded_player: 'Lionel Messi', total_tables: 3, tables: [] },
     },
+    {
+      gameId: 'more_or_less',
+      slug: 'premier-league',
+      pathname: '/games/more_or_less.html',
+      lang: 'en',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
+    },
+    {
+      gameId: 'more_or_less',
+      slug: 'world-cup',
+      pathname: '/es/games/more_or_less.html',
+      lang: 'es',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
+    },
   ]) {
     const mockPack = {
       league: modeSpec.slug,
@@ -1247,13 +1261,13 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
     assert.strictEqual(gameEndEvt.league_id, 'world-cup');
 
-    // FootyDailyProgress filters to World Cup's 8 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
+    // FootyDailyProgress filters to World Cup's 9 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
     const snap = sandbox.FootyUI.FootyDailyProgress.getSnapshot({
       excludeGameId: 'top_transfers',
       context: 'game',
       lang: 'es',
     });
-    assert.strictEqual(snap.total, 8, 'World Cup snapshot must include only its 8 supported games');
+    assert.strictEqual(snap.total, 9, 'World Cup snapshot must include only its 9 supported games');
     assert.strictEqual(
       snap.completed,
       1,
