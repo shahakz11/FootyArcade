@@ -62,7 +62,7 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
+  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, compactLobby: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -74,6 +74,20 @@ const STANDALONE_TARGETS = [
   })),
 ];
 
+function rgbaToHex(_, r, g, b, a) {
+  const h = (n) =>
+    Math.max(0, Math.min(255, Math.round(Number(n))))
+      .toString(16)
+      .padStart(2, '0');
+  const hex = h(r) + h(g) + h(b) + h(parseFloat(a) * 255);
+  return (
+    '#' +
+    (hex[0] === hex[1] && hex[2] === hex[3] && hex[4] === hex[5] && hex[6] === hex[7]
+      ? hex[0] + hex[2] + hex[4] + hex[6]
+      : hex)
+  );
+}
+
 function compactHtmlTemplateWhitespace(code) {
   return code
     .replace(/>\s*\n\s+</g, '><')
@@ -81,6 +95,16 @@ function compactHtmlTemplateWhitespace(code) {
     .replace(/>\s*\n\s+`/g, '>`')
     .replace(/>\s*\n\s+\$\{/g, '>${')
     .replace(/\}\s*\n\s+</g, '}<');
+}
+
+function compactMinJsInlineStyles(code) {
+  return code
+    .replace(
+      /font-family:'Space Grotesk',(?:system-ui,)?sans-serif/g,
+      'font-family:var(--fa-font-display)'
+    )
+    .replace(/ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g, 'var(--fa-font-mono)')
+    .replace(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
 }
 
 function stripModuleSyntax(source) {
@@ -130,17 +154,24 @@ function compactGamesRegistrySource(rawSource) {
   if (!match) return rawSource;
   const vm = require('vm');
   const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
-  const list = vm.runInNewContext(`(${arrExpr})`);
-  const rows = list.map((g) => [
-    g.id,
-    g.icon,
-    g.color,
-    g.defaultName,
-    g.defaultTagline,
-    g.launchDate,
-    g.cycleDays,
-  ]);
-  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`;
+  const entries = vm.runInNewContext(`(${arrExpr})`);
+  const expectedKeys = [
+    'id',
+    'icon',
+    'color',
+    'defaultName',
+    'defaultTagline',
+    'launchDate',
+    'cycleDays',
+  ];
+  const canPack =
+    Array.isArray(entries) &&
+    entries.every((e) => Object.keys(e).every((k) => expectedKeys.includes(k)));
+  if (!canPack) return rawSource;
+  const rows = entries.map((e) => expectedKeys.map((k) => e[k]));
+  const replacement = [
+    `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`,
+  ].join('\n');
   return rawSource.replace(match[0], replacement);
 }
 
@@ -184,6 +215,7 @@ async function buildFootyUiJs() {
     format: 'iife',
     target: 'es2022',
     minify: true,
+    charset: 'utf8',
     legalComments: 'none',
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
@@ -206,7 +238,9 @@ async function buildFootyUiJs() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+  const minContent = compactMinJsInlineStyles(
+    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
+  );
 
   return [
     { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
@@ -215,27 +249,16 @@ async function buildFootyUiJs() {
 }
 
 function compactMinCss(css) {
-  let out =
-    ':root{--fa-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}' +
-    css
-      .replace(/ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g, 'var(--fa-mono)')
-      .replace(
-        /var\((--fa-(?:correct-(?:rgb|hex)|partial-(?:rgb|text)|in-progress-(?:rgb|text)|error-(?:rgb|hex)|text-(?:muted|locked|geo-meta)|shimmer-[ab]|consent-height)),[^)]+\)/g,
-        'var($1)'
-      )
-      .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, (_, r, g, b, a) => {
-        const h = (n) =>
-          Math.max(0, Math.min(255, Math.round(Number(n))))
-            .toString(16)
-            .padStart(2, '0');
-        const hex = h(r) + h(g) + h(b) + h(parseFloat(a) * 255);
-        return (
-          '#' +
-          (hex[0] === hex[1] && hex[2] === hex[3] && hex[4] === hex[5] && hex[6] === hex[7]
-            ? hex[0] + hex[2] + hex[4] + hex[6]
-            : hex)
-        );
-      });
+  let out = css
+    .replace(
+      /(?<!font-mono:)ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g,
+      'var(--fa-font-mono)'
+    )
+    .replace(
+      /var\((--fa-(?:correct-(?:rgb|hex)|partial-(?:rgb|text)|in-progress-(?:rgb|text)|error-(?:rgb|hex)|text-(?:muted|locked|geo-meta)|shimmer-[ab]|consent-height)),[^)]+\)/g,
+      'var($1)'
+    )
+    .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, rgbaToHex);
   out = out.replace(
     /((?:(?::root|html)\[data-(?:theme|contrast)=[a-z]+\]) [^{},]+(?:,(?:(?::root|html)\[data-(?:theme|contrast)=[a-z]+\]) [^{},]+)+)\{/g,
     (m, sels) => {
@@ -312,11 +335,10 @@ function compactI18nSource(rawSource) {
       }
       return k;
     });
-    const parts = [
-      ...packedKeys,
-      ...keys.map((k) => (T.en[k] === undefined ? '' : T.en[k])),
-      ...keys.map((k) => (T.es[k] === undefined ? '' : T.es[k])),
-    ];
+    const parts = [...packedKeys];
+    for (const k of keys) {
+      parts.push(T.en[k] === undefined ? '' : T.en[k], T.es[k] === undefined ? '' : T.es[k]);
+    }
     const packed = parts
       .join('\t')
       .replace(/\\/g, '\\\\')
@@ -334,8 +356,10 @@ function compactI18nSource(rawSource) {
       `      const u = k.indexOf('_');\n` +
       `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
       `    }\n` +
-      `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
-      `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
+      `    const _e = _p[_n + i * 2];\n` +
+      `    const _s = _p[_n + i * 2 + 1];\n` +
+      `    if (_e) TRANSLATIONS.en[k] = _e;\n` +
+      `    if (_s) TRANSLATIONS.es[k] = _s;\n` +
       `  }`;
   } else {
     const paired = {};
@@ -352,12 +376,56 @@ function compactI18nSource(rawSource) {
   return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 }
 
+function compactLobbySource(rawSource) {
+  const match = rawSource.match(/const FALLBACK_GAMES = \[[\s\S]*?\n {2}\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^const FALLBACK_GAMES = /, '').replace(/;$/, '');
+  const entries = vm.runInNewContext(`(${arrExpr})`);
+  const expectedKeys = [
+    'id',
+    'name',
+    'name_es',
+    'description',
+    'description_es',
+    'link',
+    'link_es',
+    'icon',
+    'accentHex',
+    'launchDate',
+    'cycleDays',
+  ];
+  const canPack =
+    Array.isArray(entries) &&
+    entries.every(
+      (e) =>
+        Object.keys(e).every((k) => expectedKeys.includes(k)) &&
+        e.link === `games/${e.id}.html` &&
+        e.link_es === `es/games/${e.id}.html`
+    );
+  if (!canPack) return rawSource;
+  const rows = entries.map((e) => [
+    e.id,
+    e.name,
+    e.name_es,
+    e.description,
+    e.description_es,
+    e.icon,
+    e.accentHex,
+    e.launchDate,
+    e.cycleDays,
+  ]);
+  const replacement = `const FALLBACK_GAMES = ${JSON.stringify(rows)}.map(([id,name,name_es,description,description_es,icon,accentHex,launchDate,cycleDays])=>({id,name,name_es,description,description_es,link:\`games/\${id}.html\`,link_es:\`es/games/\${id}.html\`,icon,accentHex,launchDate,cycleDays}));`;
+  return rawSource.replace(match[0], replacement);
+}
+
 function buildStandaloneTarget(target) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   let result;
-  if (target.compactI18n) {
-    const compacted = compactI18nSource(fs.readFileSync(entry, 'utf8'));
+  if (target.compactI18n || target.compactLobby) {
+    const raw = fs.readFileSync(entry, 'utf8');
+    const compacted = target.compactI18n ? compactI18nSource(raw) : compactLobbySource(raw);
     result = esbuild.transformSync(compacted, {
       loader: 'js',
       minify: true,
