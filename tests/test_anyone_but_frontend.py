@@ -38,7 +38,7 @@ class TestAnyoneButFrontend(unittest.TestCase):
         )
         self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.engine_js)
         self.assertIn("wrongGuessesCtrl.has(matchCandidate)", self.engine_js)
-        self.assertIn("saved.guessedPlayers.map(normalizePlayerName)", self.engine_js)
+        self.assertIn("restoreGuessedKeys(saved.guessedPlayers)", self.engine_js)
 
         # Ensure wrongGuessesCtrl.has(matchCandidate) runs before livesCtrl.lose()
         has_idx = self.engine_js.find("wrongGuessesCtrl.has(matchCandidate)")
