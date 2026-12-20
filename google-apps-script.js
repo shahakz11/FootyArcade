@@ -1228,7 +1228,7 @@ function normalizeVarPromptFieldForCache_(value) {
  * staying safely below Apps Script's 250-character key limit.
  * Returns null if gameId is empty, puzzleId is absent/zero, or guess is empty.
  */
-function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context) {
+function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, structuredOpts) {
   var cleanGameId =
     typeof gameId === 'string'
       ? gameId
@@ -1255,10 +1255,38 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context) {
   if (!normGuess) {
     return null;
   }
-  var canonicalPromptInput = JSON.stringify([
+  var promptFields = [
     normalizeVarPromptFieldForCache_(theme),
     normalizeVarPromptFieldForCache_(context),
-  ]);
+  ];
+  if (structuredOpts && typeof structuredOpts === 'object') {
+    var hasStructured = false;
+    var sPlayers = Array.isArray(structuredOpts.players) ? structuredOpts.players : [];
+    var sClubs = Array.isArray(structuredOpts.clubs) ? structuredOpts.clubs : [];
+    var sDest = structuredOpts.destination_club
+      ? normalizeVarPromptFieldForCache_(structuredOpts.destination_club)
+      : '';
+    var sYear = structuredOpts.transfer_year
+      ? normalizeVarPromptFieldForCache_(structuredOpts.transfer_year)
+      : '';
+    var sRevealed =
+      typeof structuredOpts.revealedCount === 'number' && structuredOpts.revealedCount > 0
+        ? structuredOpts.revealedCount
+        : 0;
+    if (sPlayers.length > 0 || sClubs.length > 0 || sDest || sYear || sRevealed > 0) {
+      hasStructured = true;
+    }
+    if (hasStructured) {
+      promptFields.push(
+        sPlayers.map(normalizeVarPromptFieldForCache_),
+        sRevealed,
+        sClubs.map(normalizeVarPromptFieldForCache_),
+        sDest,
+        sYear
+      );
+    }
+  }
+  var canonicalPromptInput = JSON.stringify(promptFields);
   var promptHash = computeSha256Hex_(canonicalPromptInput).slice(0, 32);
   return 'var_ruling_v2_' + cleanGameId + '_' + puzzleKey + '_' + normGuess + '_' + promptHash;
 }
@@ -1768,12 +1796,19 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "   * Verify exact transfer direction (FROM guessed club -> TO destination club). If the player did not move FROM that club TO the specified destination club for that step, or if the direction is reversed, set accepted=false. Return exact 'from_club', 'to_club', and 'year'.",
     club_connect:
       "- For 'club_connect':\n" +
-      '   * The context lists ALL currently revealed hint players. The guessed club (' +
+      '   * You MUST verify the guessed club (' +
       guess +
-      ') MUST be a club (or official club alias/name variant) that ALL listed revealed hint players signed for / played senior professional football for during their careers.\n' +
-      "   * If even one listed revealed hint player did NOT sign for or play senior football for '" +
+      ') against ALL 5 required puzzle players listed in the structured player list (NOT just the currently revealed hint players).\n' +
+      '   * The guessed club (' +
       guess +
-      "', or if it cannot be verified with 100% certainty, set accepted=false. Return 'club'.",
+      ') MUST be a club (or official club alias/name variant) that EVERY SINGLE ONE of the 5 puzzle players signed for or played senior professional football for during their careers.\n' +
+      "   * If even ONE of the 5 puzzle players did NOT sign for or play senior football for '" +
+      guess +
+      "', or if all 5 cannot be verified with 100% certainty, you MUST set accepted=false.\n" +
+      "   * ANTI-SPOILER RULE: When setting accepted=false, NEVER name, quote, or hint at any unrevealed/hidden puzzle players in 'reason'. Simply state concisely that not all 5 puzzle players played for '" +
+      guess +
+      "'.\n" +
+      "   * Return 'club' matching the guessed club.",
     anyone_but:
       "- For 'anyone_but':\n" +
       '   * The context specifies the 3 criteria tables and the excluded player. Guessed player (' +
@@ -1807,7 +1842,45 @@ function getVarGameCriteria_(gameId, theme, guess) {
  * Builds the VAR referee prompt scoped strictly to the active gameId while preserving
  * shared anti-hallucination rules and the exact JSON output schema.
  */
-function buildVarPrompt(gameId, theme, guess, context) {
+function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
+  var structuredLines = '';
+  if (structuredOpts && typeof structuredOpts === 'object') {
+    if (Array.isArray(structuredOpts.players) && structuredOpts.players.length > 0) {
+      structuredLines +=
+        '- All Required Puzzle Players (' +
+        structuredOpts.players.length +
+        '): ' +
+        structuredOpts.players.join(', ') +
+        '\n';
+      if (
+        typeof structuredOpts.revealedCount === 'number' &&
+        structuredOpts.revealedCount > 0 &&
+        structuredOpts.revealedCount < structuredOpts.players.length
+      ) {
+        structuredLines +=
+          '- Currently Revealed Hint Players (' +
+          structuredOpts.revealedCount +
+          '): ' +
+          structuredOpts.players.slice(0, structuredOpts.revealedCount).join(', ') +
+          ' (DO NOT mention any other unrevealed players in a rejection reason)\n';
+      }
+    }
+    if (Array.isArray(structuredOpts.clubs) && structuredOpts.clubs.length > 0) {
+      structuredLines +=
+        '- Required Clubs (' +
+        structuredOpts.clubs.length +
+        '): ' +
+        structuredOpts.clubs.join(' | ') +
+        '\n';
+    }
+    if (structuredOpts.destination_club) {
+      structuredLines +=
+        '- Required Destination Club (TO club): ' + structuredOpts.destination_club + '\n';
+    }
+    if (structuredOpts.transfer_year) {
+      structuredLines += '- Transfer Year: ' + structuredOpts.transfer_year + '\n';
+    }
+  }
   return (
     'You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n' +
     "A player guessed '" +
@@ -1825,7 +1898,9 @@ function buildVarPrompt(gameId, theme, guess, context) {
     '\n' +
     '- Extra Context / Cutoff: ' +
     context +
-    '\n\n' +
+    '\n' +
+    structuredLines +
+    '\n' +
     'STRICT FACT-CHECKING RULES (You must be strict, impartial, and skeptical):\n' +
     '1. DEFAULT TO REJECT (accepted=false): Most appeals are invalid guesses. Overturn the pitch ruling (accepted=true) ONLY if you can verify with 100% historical accuracy against official football databases (Transfermarkt, FIFA, UEFA) that the guess meets all requirements.\n' +
     "2. ZERO HALLUCINATION POLICY & PLAYER DISAMBIGUATION: NEVER invent fake transfers, imaginary clubs, unverified transfer fees, or fictitious player records. Verify recent and historical transfers up through 2026. Search specifically for the exact first name and last name of '" +
@@ -2116,10 +2191,43 @@ function handleVarCheck(payload) {
   var guess = sanitizeVarText(payload.guess || '', 150);
   var context = sanitizeVarText(payload.context || '', 600);
   var url = sanitizeVarText(payload.url || '', 500);
+  var payloadPlayers = sanitizeVarStringArray_(payload.players, 10, 120);
+  var payloadRevealedCount =
+    parseInt(
+      payload.revealedCount !== undefined ? payload.revealedCount : payload.revealed_count,
+      10
+    ) || 0;
+  var payloadClubs = sanitizeVarStringArray_(payload.clubs, 10, 120);
+  var payloadDestinationClub = sanitizeVarText(
+    payload.destination_club || payload.destinationClub || '',
+    120
+  );
+  var payloadTransferYear = sanitizeVarText(
+    payload.transfer_year !== undefined && payload.transfer_year !== null
+      ? String(payload.transfer_year)
+      : payload.transferYear !== undefined && payload.transferYear !== null
+        ? String(payload.transferYear)
+        : '',
+    32
+  );
+  var structuredOpts = {
+    players: payloadPlayers,
+    revealedCount: payloadRevealedCount,
+    clubs: payloadClubs,
+    destination_club: payloadDestinationClub,
+    transfer_year: payloadTransferYear,
+  };
 
-  // Deduplicate repeated identical (gameId, puzzleId, guess, theme, context) appeals from
+  // Deduplicate repeated identical (gameId, puzzleId, guess, theme, context, structuredOpts) appeals from
   // CacheService before charging rate-limit budget or upstream Gemini API calls.
-  var rulingCacheKey = buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context);
+  var rulingCacheKey = buildVarRulingCacheKey_(
+    gameId,
+    puzzleId,
+    guess,
+    theme,
+    context,
+    structuredOpts
+  );
   if (rulingCacheKey) {
     var cachedRuling = safeCacheGetJson_(rulingCacheKey);
     if (
@@ -2207,7 +2315,7 @@ function handleVarCheck(payload) {
     errorDetails = 'Missing GEMINI_API_KEY in Script Properties';
   } else {
     try {
-      prompt = buildVarPrompt(gameId, theme, guess, context);
+      prompt = buildVarPrompt(gameId, theme, guess, context, structuredOpts);
 
       // Sequential search-grounded Gemini waterfall across distinct models (ungrounded models disallowed)
       var waterfallSteps = [
@@ -2445,18 +2553,8 @@ function handleVarCheck(payload) {
               'VAR could not verify both the required club and nationality for ' + guess + '.';
           }
         } else if (gameId === 'player_chain') {
-          var requiredClubs = [];
-          var clubsMatch = (context || '').match(/played\s+for\s+([^.]+)/i);
-          if (clubsMatch && clubsMatch[1]) {
-            requiredClubs = clubsMatch[1]
-              .split(/\s*(?:&|,|\band\b)\s*/i)
-              .map(function (c) {
-                return c.trim();
-              })
-              .filter(function (c) {
-                return c.length > 0;
-              });
-          }
+          var requiredClubs =
+            payloadClubs.length > 0 ? payloadClubs : parsePlayerChainClubsFromContext_(context);
           var chainEvidence = [
             varResult.club || '',
             varResult.from_club || '',
@@ -2476,10 +2574,82 @@ function handleVarCheck(payload) {
             varResult.reason =
               'VAR could not verify all required club appearances for ' + guess + '.';
           }
+        } else if (gameId === 'club_connect') {
+          var requiredPlayers =
+            payloadPlayers.length > 0
+              ? payloadPlayers
+              : parseClubConnectPlayersFromContext_(context);
+          var clubVerifiedPlayers =
+            tierOutcome && tierOutcome.parsed && Array.isArray(tierOutcome.parsed.verified_players)
+              ? sanitizeVarStringArray_(tierOutcome.parsed.verified_players, 10, 120)
+              : null;
+          var allFiveVerified = true;
+          if (clubVerifiedPlayers !== null) {
+            var normVerifiedSet = {};
+            for (var vi = 0; vi < clubVerifiedPlayers.length; vi++) {
+              var nv = normalizeVarText_(clubVerifiedPlayers[vi]);
+              if (nv) normVerifiedSet[nv] = true;
+            }
+            for (var pi = 0; pi < requiredPlayers.length; pi++) {
+              var np = normalizeVarText_(requiredPlayers[pi]);
+              if (!np || !normVerifiedSet[np]) {
+                allFiveVerified = false;
+                break;
+              }
+            }
+          }
+          if (requiredPlayers.length < 5) {
+            varResult.accepted = false;
+            varResult.reason = 'VAR requires all 5 puzzle players to verify a Club Connect appeal.';
+          } else if (!varResult.club || !clubMatchesTheme_(varResult.club, guess)) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify that ' + guess + ' matches all 5 puzzle players.';
+          } else if (!allFiveVerified) {
+            varResult.accepted = false;
+            varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
+          }
+        } else if (gameId === 'transfer_destination') {
+          var requiredDestClub =
+            payloadDestinationClub || parseTransferDestinationClubFromContext_(context);
+          var fromMatchesGuess =
+            Boolean(varResult.from_club) && clubMatchesTheme_(varResult.from_club, guess);
+          var toMatchesDest =
+            Boolean(requiredDestClub) &&
+            Boolean(varResult.to_club) &&
+            clubMatchesTheme_(varResult.to_club, requiredDestClub);
+          if (!requiredDestClub || !fromMatchesGuess || !toMatchesDest) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify the transfer from ' +
+              guess +
+              ' to ' +
+              (requiredDestClub || 'the destination club') +
+              '.';
+          }
         } else if (gameId === 'this_and_that') {
           if (!rawParsedReason || rawParsedReason.length < 12) {
             varResult.accepted = false;
             varResult.reason = 'VAR could not verify factual career evidence for both statements.';
+          }
+        }
+      }
+      if (
+        success &&
+        gameId === 'club_connect' &&
+        !varResult.accepted &&
+        !varResult.isError &&
+        payloadPlayers.length > 0 &&
+        payloadRevealedCount > 0 &&
+        payloadRevealedCount < payloadPlayers.length
+      ) {
+        var normReason = normalizeVarText_(varResult.reason || '');
+        var hiddenPlayers = payloadPlayers.slice(payloadRevealedCount);
+        for (var hi = 0; hi < hiddenPlayers.length; hi++) {
+          var normHidden = normalizeVarText_(hiddenPlayers[hi]);
+          if (normHidden && normReason.indexOf(normHidden) !== -1) {
+            varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
+            break;
           }
         }
       }
@@ -2560,7 +2730,10 @@ function handleVarCheck(payload) {
     );
     var resolvedStepNumber =
       parseInt(varResult.step_number || payload.step_number || payload.stepNumber || 0, 10) || 0;
-    if (!resolvedStepNumber && (gameId === 'passport_fc' || gameId === 'player_chain')) {
+    if (
+      !resolvedStepNumber &&
+      (gameId === 'passport_fc' || gameId === 'player_chain' || gameId === 'transfer_destination')
+    ) {
       var ctxStepMatch = String(context || '').match(/step\s*(\d+)/i);
       if (ctxStepMatch) {
         resolvedStepNumber = parseInt(ctxStepMatch[1], 10) || 0;
@@ -3761,16 +3934,152 @@ function parseCutoffGoalsFromContext(contextStr) {
   return 0;
 }
 
+var VAR_NON_DECOMPOSING_LATIN_MAP_ = {
+  ø: 'o',
+  Ø: 'o',
+  ł: 'l',
+  Ł: 'l',
+  ß: 'ss',
+  ẞ: 'ss',
+  đ: 'd',
+  Đ: 'd',
+  ð: 'd',
+  Ð: 'd',
+  ı: 'i',
+  İ: 'i',
+  æ: 'ae',
+  Æ: 'ae',
+  œ: 'oe',
+  Œ: 'oe',
+  þ: 'th',
+  Þ: 'th',
+};
+
 /**
- * Normalizes text for deterministic VAR entity comparison (diacritic-stripped, lowercase, alphanumeric).
+ * Sanitizes an optional array of short strings from a structured VAR payload.
+ */
+function sanitizeVarStringArray_(arr, maxItems, maxItemLen) {
+  if (!Array.isArray(arr)) return [];
+  var out = [];
+  var limit = maxItems || 10;
+  var itemLen = maxItemLen || 120;
+  for (var i = 0; i < arr.length && out.length < limit; i++) {
+    var cleaned = sanitizeVarText(
+      arr[i] !== undefined && arr[i] !== null ? String(arr[i]) : '',
+      itemLen
+    );
+    if (cleaned) {
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+/**
+ * Parses Player Chain required clubs from free-text context when cached clients omit payload.clubs.
+ * Preserves abbreviations with periods (e.g. "E. Frankfurt", "Vit. Guimarães") and known ampersand
+ * club names (e.g. "Brighton & Hove Albion").
+ */
+function parsePlayerChainClubsFromContext_(contextStr) {
+  if (!contextStr || typeof contextStr !== 'string') return [];
+  var clubsMatch = contextStr.match(/played\s+for\s+(.+?)\.?$/i);
+  if (!clubsMatch || !clubsMatch[1]) return [];
+  var rawList = clubsMatch[1].trim();
+  if (!rawList) return [];
+  var protectedAmpersandClubs = [
+    {
+      re: /Brighton\s*&\s*Hove\s+Albion/gi,
+      token: '__AMP_BRIGHTON_HOVE_ALBION__',
+      value: 'Brighton & Hove Albion',
+    },
+    { re: /Brighton\s*&\s*Hove/gi, token: '__AMP_BRIGHTON_HOVE__', value: 'Brighton & Hove' },
+    {
+      re: /Rushden\s*&\s*Diamonds/gi,
+      token: '__AMP_RUSHDEN_DIAMONDS__',
+      value: 'Rushden & Diamonds',
+    },
+    { re: /Tooting\s*&\s*Mitcham/gi, token: '__AMP_TOOTING_MITCHAM__', value: 'Tooting & Mitcham' },
+    { re: /Dagenham\s*&\s*Redbridge/gi, token: '__AMP_DAG_RED__', value: 'Dagenham & Redbridge' },
+    { re: /Dag\s*&\s*Red/gi, token: '__AMP_DAG_RED_SHORT__', value: 'Dag & Red' },
+    { re: /Hayes\s*&\s*Yeading/gi, token: '__AMP_HAYES_YEADING__', value: 'Hayes & Yeading' },
+    {
+      re: /Havant\s*&\s*Water(?:looville)?/gi,
+      token: '__AMP_HAVANT_WATER__',
+      value: 'Havant & Waterlooville',
+    },
+    {
+      re: /Hampton\s*&\s*Rich(?:mond)?/gi,
+      token: '__AMP_HAMPTON_RICH__',
+      value: 'Hampton & Richmond',
+    },
+    { re: /Bowers\s*&\s*Pitsea/gi, token: '__AMP_BOWERS_PITSEA__', value: 'Bowers & Pitsea' },
+  ];
+  var masked = rawList;
+  for (var i = 0; i < protectedAmpersandClubs.length; i++) {
+    masked = masked.replace(protectedAmpersandClubs[i].re, protectedAmpersandClubs[i].token);
+  }
+  return masked
+    .split(/\s*(?:&|,|\band\b)\s*/i)
+    .map(function (part) {
+      var restored = part.trim().replace(/\.+$/, '').trim();
+      for (var j = 0; j < protectedAmpersandClubs.length; j++) {
+        if (restored.indexOf(protectedAmpersandClubs[j].token) !== -1) {
+          restored = restored
+            .split(protectedAmpersandClubs[j].token)
+            .join(protectedAmpersandClubs[j].value);
+        }
+      }
+      return restored;
+    })
+    .filter(function (c) {
+      return c.length > 0;
+    });
+}
+
+/**
+ * Parses Club Connect player names from free-text context for backward compatibility when
+ * cached clients omit payload.players.
+ */
+function parseClubConnectPlayersFromContext_(contextStr) {
+  if (!contextStr || typeof contextStr !== 'string') return [];
+  var m = contextStr.match(/hint\s+players\s*\([^)]*\)\s*:\s*([^.]+)\./i);
+  if (!m || !m[1]) return [];
+  return m[1]
+    .split(',')
+    .map(function (p) {
+      return sanitizeVarText(p, 120);
+    })
+    .filter(function (p) {
+      return p.length > 0;
+    });
+}
+
+/**
+ * Parses Transfer Destination target (TO) club from free-text context when cached clients omit
+ * payload.destination_club.
+ */
+function parseTransferDestinationClubFromContext_(contextStr) {
+  if (!contextStr || typeof contextStr !== 'string') return '';
+  var m =
+    contextStr.match(/transferred\s+TO\s+([^.]+?)\./i) ||
+    contextStr.match(/before\s+joining\s+([^.]+?)\.?$/i);
+  return m && m[1] ? sanitizeVarText(m[1], 120) : '';
+}
+
+/**
+ * Normalizes text for deterministic VAR entity comparison (non-decomposing Latin folded,
+ * diacritic-stripped, lowercase, alphanumeric, matching src/footy-ui/js/normalization.js).
  */
 function normalizeVarText_(str) {
-  var s = String(str || '');
+  var s = String(str || '').replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, function (ch) {
+    return VAR_NON_DECOMPOSING_LATIN_MAP_[ch] || ch;
+  });
   if (typeof s.normalize === 'function') {
     s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
   return s
     .toLowerCase()
+    .replace(/&/g, ' and ')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -3818,6 +4127,13 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   if (normEvidence.indexOf(normClub) !== -1) return true;
   var coreClub = stripClubAffixes_(normClub);
   if (coreClub && coreClub.length >= 3 && normEvidence.indexOf(coreClub) !== -1) {
+    return true;
+  }
+  // Support abbreviated dotted club prefixes such as "E. Frankfurt" -> "Eintracht Frankfurt",
+  // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
+  // "Vit. Guimarães" -> "Vitória Guimarães".
+  var abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep)\s+([a-z]{5,}(?:\s+[a-z]{3,})?)$/);
+  if (abbrevMatch && abbrevMatch[1] && normEvidence.indexOf(abbrevMatch[1]) !== -1) {
     return true;
   }
   return false;

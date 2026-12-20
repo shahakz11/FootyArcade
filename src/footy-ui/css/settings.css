@@ -228,11 +228,6 @@
     border-color: var(--fa-partial-text);
 }
 
-:root[data-contrast="high"] .glass-card span[style*="rgb("],
-:root[data-contrast="high"] .glass-card h4[style*="rgb("] {
-    color: rgb(var(--fa-correct-rgb)) !important;
-}
-
 :root[data-contrast="high"] #btn-more {
     border-color: rgb(var(--fa-positive-border-rgb));
 }
@@ -284,20 +279,8 @@
     box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
 }
 
-:root[data-theme="light"] .glass-card h4 {
-    color: var(--fa-text-strong) !important;
-}
-
-:root[data-theme="light"] .glass-card .material-symbols-outlined.bg-black\/30 {
-    background-color: #0f172a !important;
-}
-
-:root[data-theme="light"] .glass-card span[style*="rgb("] {
-    color: rgb(var(--fa-accent-rgb)) !important;
-}
-
-:root[data-theme="light"] .glass-card .material-symbols-outlined[style*="rgb("] {
-    color: #ffffff !important;
+:root[data-theme="light"] .glass-card h4:not([class*="fa-accent-"]) {
+    color: var(--fa-text-strong);
 }
 
 :root[data-theme="light"] .fa-modal-card {

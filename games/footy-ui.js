@@ -984,7 +984,7 @@
     {
       id: 'more_or_less',
       icon: 'leaderboard',
-      color: '#f43f5e',
+      color: '#fb7185',
       defaultName: 'More or Less',
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
@@ -9614,6 +9614,32 @@
     }
     if (opts.player_id != null && String(opts.player_id).trim() !== '') {
       payload.player_id = String(opts.player_id).trim();
+    }
+    if (Array.isArray(opts.players) && opts.players.length > 0) {
+      const cleanPlayers = opts.players
+        .map((p) => (p != null ? String(p).trim() : ''))
+        .filter(Boolean);
+      if (cleanPlayers.length > 0) {
+        payload.players = cleanPlayers;
+      }
+    }
+    if (opts.revealedCount != null && opts.revealedCount !== '') {
+      const parsedRevealed = parseInt(opts.revealedCount, 10);
+      if (Number.isFinite(parsedRevealed) && parsedRevealed > 0) {
+        payload.revealedCount = parsedRevealed;
+      }
+    }
+    if (Array.isArray(opts.clubs) && opts.clubs.length > 0) {
+      const cleanClubs = opts.clubs.map((c) => (c != null ? String(c).trim() : '')).filter(Boolean);
+      if (cleanClubs.length > 0) {
+        payload.clubs = cleanClubs;
+      }
+    }
+    if (opts.destination_club != null && String(opts.destination_club).trim() !== '') {
+      payload.destination_club = String(opts.destination_club).trim();
+    }
+    if (opts.transfer_year != null && String(opts.transfer_year).trim() !== '') {
+      payload.transfer_year = String(opts.transfer_year).trim();
     }
     if (hasConsent) {
       payload.visitorId = getVisitorId();

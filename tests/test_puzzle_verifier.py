@@ -2640,6 +2640,233 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertFalse(ok_league)
         self.assertIn("League Mode", msg_league)
 
+    def test_apply_approved_override_club_connect_and_transfer_destination(self):
+        """apply_approved_override_to_csv handles club_connect & transfer_destination with validation & rollback."""
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            PuzzleVerifier,
+            VAR_OVERRIDE_ALLOWED_GAMES,
+            apply_approved_override_to_csv,
+        )
+
+        self.assertIn("club_connect", VAR_OVERRIDE_ALLOWED_GAMES)
+        self.assertIn("transfer_destination", VAR_OVERRIDE_ALLOWED_GAMES)
+
+        tmp_dir = tempfile.mkdtemp(prefix="test_club_overrides_")
+        self.addCleanup(lambda: shutil.rmtree(tmp_dir, ignore_errors=True))
+
+        cc_csv = os.path.join(tmp_dir, "daily_transfer_games.csv")
+        td_csv = os.path.join(tmp_dir, "daily_destination_games.csv")
+
+        with open(cc_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=[
+                    "player_name",
+                    "player_id",
+                    "from_club_name",
+                    "to_club_name",
+                    "transfer_fee",
+                    "transfer_date",
+                    "game_day",
+                    "selected_club",
+                ],
+            )
+            w.writeheader()
+            for i in range(5):
+                w.writerow(
+                    {
+                        "player_name": f"Player {i}",
+                        "player_id": str(100 + i),
+                        "from_club_name": "Inter",
+                        "to_club_name": "Genoa",
+                        "transfer_fee": str(10000000 + i * 1000000),
+                        "transfer_date": "2022-07-01",
+                        "game_day": "1",
+                        "selected_club": "Genoa",
+                    }
+                )
+
+        with open(td_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=[
+                    "player_id",
+                    "transfer_date",
+                    "transfer_season",
+                    "from_club_id",
+                    "to_club_id",
+                    "from_club_name",
+                    "to_club_name",
+                    "transfer_fee",
+                    "market_value_in_eur",
+                    "player_name",
+                    "transfer_type",
+                    "date_of_birth",
+                    "country_of_citizenship",
+                    "position",
+                    "age_at_transfer",
+                    "game_day",
+                    "transfer_date_str",
+                ],
+            )
+            w.writeheader()
+            # Row 0 (older -> Step 2), Row 1 (newer -> Step 1)
+            w.writerow(
+                {
+                    "player_id": "433984",
+                    "transfer_date": "2023-07-03",
+                    "transfer_season": "23/24",
+                    "from_club_id": "1090",
+                    "to_club_id": "1025",
+                    "from_club_name": "AZ Alkmaar",
+                    "to_club_name": "Bologna",
+                    "transfer_fee": "10880000.0",
+                    "market_value_in_eur": "4500000.0",
+                    "player_name": "Sam Beukema",
+                    "transfer_type": "Transfer",
+                    "date_of_birth": "1998-11-17",
+                    "country_of_citizenship": "Netherlands",
+                    "position": "Defender",
+                    "age_at_transfer": "24.6",
+                    "game_day": "1",
+                    "transfer_date_str": "2023-07-03",
+                }
+            )
+            w.writerow(
+                {
+                    "player_id": "433984",
+                    "transfer_date": "2025-07-20",
+                    "transfer_season": "25/26",
+                    "from_club_id": "1025",
+                    "to_club_id": "6195",
+                    "from_club_name": "Bologna",
+                    "to_club_name": "Napoli",
+                    "transfer_fee": "31000000.0",
+                    "market_value_in_eur": "28000000.0",
+                    "player_name": "Sam Beukema",
+                    "transfer_type": "Transfer",
+                    "date_of_birth": "1998-11-17",
+                    "country_of_citizenship": "Netherlands",
+                    "position": "Defender",
+                    "age_at_transfer": "26.6",
+                    "game_day": "1",
+                    "transfer_date_str": "2025-07-20",
+                }
+            )
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["club_connect"] = dict(
+            GAME_CSV_SCHEMAS["club_connect"], csv_resolver=lambda _p: cc_csv
+        )
+        patched_schemas["transfer_destination"] = dict(
+            GAME_CSV_SCHEMAS["transfer_destination"], csv_resolver=lambda _p: td_csv
+        )
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=None),
+        ):
+            # 1. Valid club_connect override succeeds
+            ok_cc, msg_cc = apply_approved_override_to_csv(
+                {
+                    "gameId": "club_connect",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Chelsea",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_cc, msg_cc)
+            with open(cc_csv, "r", encoding="utf-8") as f:
+                cc_rows = list(csv.DictReader(f))
+            self.assertEqual(json.loads(cc_rows[0]["accepted_clubs"]), ["Chelsea"])
+
+            # 2. Unknown club rejected for club_connect
+            ok_unk_cc, msg_unk_cc = apply_approved_override_to_csv(
+                {
+                    "gameId": "club_connect",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Totally Fake FC 9999",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_unk_cc)
+            self.assertIn("Unknown club", msg_unk_cc)
+
+            # 3. Valid transfer_destination override writes only Step 1 (newest row = index 1)
+            ok_td, msg_td = apply_approved_override_to_csv(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "step_number": 1,
+                    "player_name": "Arsenal",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_td, msg_td)
+            with open(td_csv, "r", encoding="utf-8") as f:
+                td_rows = list(csv.DictReader(f))
+            self.assertEqual(td_rows[0]["accepted_clubs"], "")
+            self.assertEqual(json.loads(td_rows[1]["accepted_clubs"]), ["Arsenal"])
+
+            # 4. Invalid / out-of-range step_number rejected for transfer_destination
+            ok_bad_step, msg_bad_step = apply_approved_override_to_csv(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "step_number": 9,
+                    "player_name": "Chelsea",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_bad_step)
+            self.assertIn("Invalid step_number", msg_bad_step)
+
+            # 5. Unknown club rejected for transfer_destination
+            ok_unk_td, msg_unk_td = apply_approved_override_to_csv(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "step_number": 2,
+                    "player_name": "Totally Fake FC 9999",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_unk_td)
+            self.assertIn("Unknown club", msg_unk_td)
+
+        # 6. Rollback on deterministic audit error
+        with open(cc_csv, "rb") as f:
+            before_rollback_bytes = f.read()
+
+        def failing_audit(verifier_self, gid, pnum):
+            verifier_self.log_issue(gid, pnum, "ERROR", "Simulated deterministic audit failure")
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", failing_audit),
+        ):
+            ok_rb, msg_rb = apply_approved_override_to_csv(
+                {
+                    "gameId": "club_connect",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Liverpool",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_rb)
+            self.assertIn("rolled back", msg_rb)
+
+        with open(cc_csv, "rb") as f:
+            after_rollback_bytes = f.read()
+        self.assertEqual(before_rollback_bytes, after_rollback_bytes)
+
     def test_build_tier2_tasks_this_and_that_and_step1_rules(self):
         """build_tier2_tasks emits this_and_that_pool and enforces Step 1 inclusion rules."""
         large_pool = [f"Player {i}" for i in range(12)]

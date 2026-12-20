@@ -123,6 +123,21 @@ class TestContrastAccessibility(unittest.TestCase):
         self.assertGreaterEqual(contrast_ratio(muted, background), 4.5)
         self.assertGreaterEqual(contrast_ratio(accent_ab, pill_bar), 4.5)
 
+        # More or Less pairs (#fb7185)
+        accent_mol = hex_to_rgb("#fb7185")
+        mol_lang_pill_bg = _composite_rgba_over_rgb((*accent_mol, 0.20), white_5_over_bg)
+        mol_challenger_badge_bg = composite_rgba("#fb7185", 0.15, "#201f1f")
+        mol_guide_cta_bg = composite_rgba("#fb7185", 0.15, "#131313")
+
+        self.assertGreaterEqual(contrast_ratio(accent_mol, mol_lang_pill_bg), 4.5)
+        self.assertGreaterEqual(
+            contrast_ratio(accent_mol, composite_rgba("#fb7185", 0.20, "#121212")), 4.5
+        )
+        self.assertGreaterEqual(contrast_ratio(accent_mol, mol_challenger_badge_bg), 4.5)
+        self.assertGreaterEqual(contrast_ratio(accent_mol, mol_guide_cta_bg), 4.5)
+        self.assertGreaterEqual(contrast_ratio(accent_mol, pill_bar), 4.5)
+        self.assertGreaterEqual(contrast_ratio(black, accent_mol), 4.5)
+
     def test_this_and_that_template_and_compiled_tokens(self):
         """Verify This & That template and compiled pages use #c084fc and text-on-surface-variant."""
         paths = [
@@ -1774,6 +1789,405 @@ class TestContrastAccessibility(unittest.TestCase):
                     _measure_contrast(".card-revealed", 4.5, "club_connect revealed card text")
 
                     ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
+    def test_semantic_accent_token_palette_wcag_aa(self):
+        """Verify all 12 semantic accent tokens exist and pass WCAG AA in Light and Light High-Contrast modes."""
+        tokens_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "tokens-and-base.css")
+        with open(tokens_path, "r", encoding="utf-8") as f:
+            css = f.read()
+
+        hues = (
+            "cyan",
+            "green",
+            "amber",
+            "lime",
+            "fuchsia",
+            "sky",
+            "orange",
+            "emerald",
+            "purple",
+            "pink",
+            "teal",
+            "rose",
+        )
+
+        def extract_block(selector_prefix: str) -> str:
+            idx = css.find(selector_prefix)
+            self.assertNotEqual(idx, -1, f"Missing CSS block {selector_prefix}")
+            start = css.index("{", idx) + 1
+            end = css.index("}", start)
+            return css[start:end]
+
+        dark_block = extract_block(":root {")
+        light_block = extract_block(':root[data-theme="light"] {')
+        light_hc_block = extract_block(':root[data-theme="light"][data-contrast="high"] {')
+
+        white = hex_to_rgb("#ffffff")
+        surface_low = hex_to_rgb("#f1f4f8")
+
+        for hue in hues:
+            self.assertRegex(
+                dark_block,
+                rf"--fa-accent-{hue}:\s*#[0-9a-fA-F]{{6}};",
+                f"Missing Dark Mode --fa-accent-{hue}",
+            )
+            self.assertIn(f".fa-accent-{hue}", css)
+            self.assertIn(f".fa-accent-badge-{hue}", css)
+
+            for mode_name, block in (
+                ("light", light_block),
+                ("light+high-contrast", light_hc_block),
+            ):
+                m = re.search(rf"--fa-accent-{hue}:\s*(#[0-9a-fA-F]{{6}});", block)
+                self.assertIsNotNone(m, f"Missing {mode_name} --fa-accent-{hue}")
+                hx = m.group(1)
+                rgb = hex_to_rgb(hx)
+                for bg_name, bg_rgb in (
+                    ("#ffffff", white),
+                    ("#f1f4f8", surface_low),
+                    ("badge-on-white", composite_rgba(hx, 0.10, "#ffffff")),
+                    ("badge-on-surface-low", composite_rgba(hx, 0.10, "#f1f4f8")),
+                ):
+                    ratio = contrast_ratio(rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"{mode_name} --fa-accent-{hue} ({hx}) on {bg_name} contrast {ratio:.2f}:1 < 4.5:1",
+                    )
+
+        settings_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "settings.css")
+        with open(settings_path, "r", encoding="utf-8") as f:
+            settings_css = f.read()
+        self.assertNotIn(
+            '.glass-card span[style*="rgb("]',
+            settings_css,
+            "Legacy .glass-card span[style*='rgb('] override should be removed",
+        )
+
+        lobby_path = os.path.join(PROJECT_ROOT, "games", "footy-lobby.js")
+        with open(lobby_path, "r", encoding="utf-8") as f:
+            lobby_js = f.read()
+        self.assertNotIn(
+            "--fa-accent-rgb:${rgb}",
+            lobby_js,
+            "Lobby cards must not shadow :root[data-theme='light'] --fa-accent-rgb",
+        )
+
+    def test_light_mode_discovery_accent_contrast_playwright(self):
+        """Verify Light Mode and Light High-Contrast Mode discovery accents pass WCAG AA across EN/ES routes."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed in this environment")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        audit_js = """
+        () => {
+          function parseColor(str) {
+            if (!str) return [0, 0, 0, 0];
+            const m = str.match(/rgba?\\(([^)]+)\\)/);
+            if (!m) return [0, 0, 0, 0];
+            const parts = m[1].split(/[\\s,/]+/).filter(Boolean).map(Number);
+            return [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts.length >= 4 ? parts[3] : 1];
+          }
+          function blend(fg, bg) {
+            const a = fg[3];
+            return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
+          }
+          function getEffectiveBg(el) {
+            const chain = [];
+            let cur = el;
+            while (cur && cur.nodeType === 1) {
+              const c = parseColor(getComputedStyle(cur).backgroundColor);
+              if (c[3] > 0) chain.unshift(c);
+              cur = cur.parentElement;
+            }
+            let bg = [246, 247, 249, 1];
+            for (const c of chain) bg = blend(c, bg);
+            return bg;
+          }
+          function lum(rgb) {
+            const [r, g, b] = rgb.map((v) => {
+              const s = v / 255;
+              return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          }
+          function ratio(fg, bg) {
+            const l1 = lum(fg), l2 = lum(bg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          }
+          const fails = [];
+          let checked = 0;
+          for (const el of document.querySelectorAll('[class*="fa-accent-"], .fa-new-game-tag')) {
+            const text = (el.innerText || '').trim();
+            if (!text) continue;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+            if (el.classList.contains('material-symbols-outlined') || el.getAttribute('aria-hidden') === 'true') continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            checked++;
+            const fgRaw = parseColor(st.color);
+            const bg = getEffectiveBg(el);
+            const fg = fgRaw[3] < 1 ? blend(fgRaw, bg) : fgRaw;
+            const r = ratio(fg, bg);
+            if (r < 4.5) {
+              fails.push({ text: text.slice(0, 40), color: st.color, ratio: Number(r.toFixed(2)) });
+            }
+          }
+          return { checked, fails };
+        }
+        """
+
+        routes = (
+            "/",
+            "/es/",
+            "/leagues/premier-league/",
+            "/es/ligas/premier-league/",
+            "/guides/",
+            "/es/guias/",
+        )
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for contrast in ("default", "high"):
+                    for w, h in ((390, 844), (1280, 800)):
+                        ctx = browser.new_context(
+                            viewport={"width": w, "height": h},
+                            service_workers="block",
+                        )
+                        ctx.add_init_script(
+                            f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: 'light', contrast: '{contrast}'}}));"
+                            "localStorage.setItem('playmaker_cookie_consent', 'denied');"
+                        )
+                        page = ctx.new_page()
+                        for route in routes:
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                            res = page.evaluate(audit_js)
+                            self.assertGreater(
+                                res["checked"],
+                                0,
+                                f"Expected semantic accent nodes on {route}",
+                            )
+                            self.assertEqual(
+                                res["fails"],
+                                [],
+                                f"Light ({contrast}) {w}x{h} {route} accent contrast failures: {res['fails']}",
+                            )
+                        ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
+    def test_more_or_less_template_compiled_and_registry_accessibility(self):
+        """Verify More or Less uses #fb7185 (251, 113, 133), aria-hidden #lives-container, and focusable #modal-breakdown-list."""
+        paths = [
+            os.path.join(PROJECT_ROOT, "templates", "more_or_less_template.html"),
+            os.path.join(PROJECT_ROOT, "games", "more_or_less.html"),
+            os.path.join(PROJECT_ROOT, "es", "games", "more_or_less.html"),
+        ]
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "engines", "more_or_less.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            mol_engine = f.read()
+        self.assertIn("#fb7185", mol_engine, "Expected #fb7185 in src/engines/more_or_less.js")
+        self.assertNotIn(
+            "#f43f5e", mol_engine, "Legacy #f43f5e found in src/engines/more_or_less.js"
+        )
+
+        for path in paths:
+            rel = os.path.relpath(path, PROJECT_ROOT)
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertNotIn("#f43f5e", content, f"Legacy #f43f5e found in {rel}")
+            self.assertNotIn("244, 63, 94", content, f"Legacy RGB 244, 63, 94 found in {rel}")
+            self.assertIn("251, 113, 133", content, f"Expected RGB 251, 113, 133 in {rel}")
+            self.assertIn("engines/more_or_less.min.js?v=", content, f"Missing engine ref in {rel}")
+
+            lives_match = re.search(r'<div[^>]*id="lives-container"[^>]*>', content)
+            self.assertIsNotNone(lives_match, f"#lives-container missing in {rel}")
+            lives_tag = lives_match.group(0)
+            self.assertIn(
+                'aria-hidden="true"', lives_tag, f"#lives-container must be aria-hidden in {rel}"
+            )
+            self.assertNotIn(
+                "aria-label=", lives_tag, f"Prohibited aria-label on #lives-container in {rel}"
+            )
+
+            breakdown_match = re.search(r'<div[^>]*id="modal-breakdown-list"[^>]*>', content)
+            self.assertIsNotNone(breakdown_match, f"#modal-breakdown-list missing in {rel}")
+            breakdown_tag = breakdown_match.group(0)
+            self.assertIn(
+                'tabindex="0"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing tabindex='0' in {rel}",
+            )
+            self.assertIn(
+                'role="region"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing role='region' in {rel}",
+            )
+            self.assertIn(
+                'aria-labelledby="modal-breakdown-heading"',
+                breakdown_tag,
+                f"#modal-breakdown-list missing aria-labelledby in {rel}",
+            )
+
+        # Registry & guide metadata sync
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        mol = next(g for g in games if g["id"] == "more_or_less")
+        self.assertEqual(mol["accentHex"].lower(), "#fb7185")
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+            ui_js = f.read()
+        self.assertRegex(ui_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            reg_js = f.read()
+        self.assertRegex(reg_js, r"id:\s*'more_or_less'[\s\S]*?color:\s*'#fb7185'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
+        ) as f:
+            lobby_js = f.read()
+        self.assertRegex(lobby_js, r"id:\s*'more_or_less'[\s\S]*?accentHex:\s*'#fb7185'")
+
+    def test_axe_core_more_or_less_accessibility(self):
+        """Run axe-core on EN & ES More or Less in default dark, high-contrast dark, and Game Over modal states, plus verify round focus restoration."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+        if not axe_path:
+            self.skipTest("axe-core bundle not found (set AXE_CORE_PATH to run live axe audit)")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        axe_rules = ["color-contrast", "aria-prohibited-attr", "scrollable-region-focusable"]
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for route in ("/games/more_or_less.html", "/es/games/more_or_less.html"):
+                    for contrast_mode in ("default", "high"):
+                        ctx = browser.new_context(
+                            viewport={"width": 1280, "height": 900},
+                            service_workers="block",
+                            reduced_motion="reduce",
+                        )
+                        ctx.add_init_script(
+                            f"""
+                            localStorage.setItem('playmaker_cookie_consent', 'granted');
+                            localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                            localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{
+                                theme: 'dark', contrast: '{contrast_mode}'
+                            }}));
+                            """
+                        )
+                        page = ctx.new_page()
+                        page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                        page.wait_for_timeout(200)
+                        page.add_script_tag(path=axe_path)
+                        violations = page.evaluate(
+                            """async (rules) => {
+                                const res = await axe.run(document, {
+                                    runOnly: { type: 'rule', values: rules }
+                                });
+                                return res.violations;
+                            }""",
+                            axe_rules,
+                        )
+                        self.assertEqual(
+                            len(violations),
+                            0,
+                            f"axe-core violations on {route} (contrast={contrast_mode}): "
+                            f"{json.dumps(violations, indent=2)}",
+                        )
+
+                        # In default dark mode, also verify keyboard focus restoration and Game Over modal
+                        if contrast_mode == "default":
+                            page.locator("#btn-more").focus()
+                            page.keyboard.press("Enter")
+                            page.wait_for_timeout(350)
+                            active_id = page.evaluate(
+                                "() => document.activeElement && document.activeElement.id"
+                            )
+                            self.assertEqual(
+                                active_id,
+                                "btn-more",
+                                f"{route}: expected focus restored to #btn-more after round 1 reveal",
+                            )
+
+                            for _ in range(12):
+                                modal_hidden = page.evaluate(
+                                    "() => document.getElementById('result-modal')?.classList.contains('hidden')"
+                                )
+                                if not modal_hidden:
+                                    break
+                                btn = page.locator("#btn-more")
+                                if btn.is_enabled():
+                                    btn.click()
+                                page.wait_for_timeout(300)
+
+                            page.wait_for_timeout(250)
+                            modal_violations = page.evaluate(
+                                """async (rules) => {
+                                    const res = await axe.run(document, {
+                                        runOnly: { type: 'rule', values: rules }
+                                    });
+                                    return res.violations;
+                                }""",
+                                axe_rules,
+                            )
+                            self.assertEqual(
+                                len(modal_violations),
+                                0,
+                                f"axe-core Game Over modal violations on {route}: "
+                                f"{json.dumps(modal_violations, indent=2)}",
+                            )
+
+                        ctx.close()
                 browser.close()
         finally:
             httpd.shutdown()

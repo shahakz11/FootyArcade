@@ -650,6 +650,8 @@ FootyUI.bootGamePermalink(
           puzzleNum,
           puzzleId,
           step_number: stepNumber,
+          destination_club: destClub,
+          transfer_year: transferYear,
           theme: activeGameData.player_name,
           context: `Transfer Destination Step ${stepNumber}${transferYear ? ` (${transferYear})` : ''}: ${activeGameData.player_name} transferred TO ${destClub}. Player guessed "${guessedName}" as the previous club (FROM club) immediately before joining ${destClub}.`,
           canVar: true,

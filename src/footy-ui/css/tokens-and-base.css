@@ -99,7 +99,6 @@
     --fa-turf-dot: rgba(57, 255, 20, 0.018);
     --fa-shimmer-a: #1c1b1b;
     --fa-shimmer-b: #2a2a2a;
-
     /* Semantic surfaces, borders & text */
     --fa-surface-bg: #131313;
     --fa-surface-hover-bg: #1a1a1a;
@@ -164,6 +163,35 @@
     --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
     --fa-toast-info-color: #ffd700;
     --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
+
+    /* Semantic accent palette */
+    --fa-accent-badge-bg-alpha: 0.12;
+    --fa-accent-badge-border-alpha: 0.38;
+    --fa-accent-hover-border-alpha: 0.4;
+    --fa-accent-cyan: #00f0ff;
+    --fa-accent-cyan-rgb: 0, 240, 255;
+    --fa-accent-green: #39ff14;
+    --fa-accent-green-rgb: 57, 255, 20;
+    --fa-accent-amber: #f59e0b;
+    --fa-accent-amber-rgb: 245, 158, 11;
+    --fa-accent-lime: #a3e635;
+    --fa-accent-lime-rgb: 163, 230, 53;
+    --fa-accent-fuchsia: #e879f9;
+    --fa-accent-fuchsia-rgb: 232, 121, 249;
+    --fa-accent-sky: #38bdf8;
+    --fa-accent-sky-rgb: 56, 189, 248;
+    --fa-accent-orange: #f97316;
+    --fa-accent-orange-rgb: 249, 115, 22;
+    --fa-accent-emerald: #10b981;
+    --fa-accent-emerald-rgb: 16, 185, 129;
+    --fa-accent-purple: #c084fc;
+    --fa-accent-purple-rgb: 192, 132, 252;
+    --fa-accent-pink: #ff6699;
+    --fa-accent-pink-rgb: 255, 102, 153;
+    --fa-accent-teal: #06b6d4;
+    --fa-accent-teal-rgb: 6, 182, 212;
+    --fa-accent-rose: #fb7185;
+    --fa-accent-rose-rgb: 251, 113, 133;
 }
 
 :root[data-theme="light"] {
@@ -209,7 +237,6 @@
     --fa-turf-dot: rgba(15, 23, 42, 0.045);
     --fa-shimmer-a: #e2e8f0;
     --fa-shimmer-b: #f1f5f9;
-
     /* Semantic surfaces, borders & text */
     --fa-surface-bg: #ffffff;
     --fa-surface-hover-bg: #f8fafc;
@@ -274,6 +301,35 @@
     --fa-cta-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
     --fa-toast-info-color: #92400e;
     --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
+
+    /* Semantic accent palette */
+    --fa-accent-badge-bg-alpha: 0.08;
+    --fa-accent-badge-border-alpha: 0.28;
+    --fa-accent-hover-border-alpha: 0.45;
+    --fa-accent-cyan: #0b647d;
+    --fa-accent-cyan-rgb: 11, 100, 125;
+    --fa-accent-green: #116932;
+    --fa-accent-green-rgb: 17, 105, 50;
+    --fa-accent-amber: #92400e;
+    --fa-accent-amber-rgb: 146, 64, 14;
+    --fa-accent-lime: #3f6212;
+    --fa-accent-lime-rgb: 63, 98, 18;
+    --fa-accent-fuchsia: #a21caf;
+    --fa-accent-fuchsia-rgb: 162, 28, 175;
+    --fa-accent-sky: #0369a1;
+    --fa-accent-sky-rgb: 3, 105, 161;
+    --fa-accent-orange: #aa380a;
+    --fa-accent-orange-rgb: 170, 56, 10;
+    --fa-accent-emerald: #04684b;
+    --fa-accent-emerald-rgb: 4, 104, 75;
+    --fa-accent-purple: #7e22ce;
+    --fa-accent-purple-rgb: 126, 34, 206;
+    --fa-accent-pink: #be185d;
+    --fa-accent-pink-rgb: 190, 24, 93;
+    --fa-accent-teal: #0c6861;
+    --fa-accent-teal-rgb: 12, 104, 97;
+    --fa-accent-rose: #be123c;
+    --fa-accent-rose-rgb: 190, 18, 60;
 }
 
 :root[data-contrast="high"] {
@@ -339,6 +395,33 @@
     --fa-badge-solved-border: rgba(194, 65, 12, 0.45);
     --fa-badge-solved-text: #9a3412;
     --fa-accent-btn-text: #ffffff;
+    --fa-accent-badge-bg-alpha: 0.1;
+    --fa-accent-badge-border-alpha: 0.45;
+    --fa-accent-hover-border-alpha: 0.65;
+    --fa-accent-cyan: #0e4f63;
+    --fa-accent-cyan-rgb: 14, 79, 99;
+    --fa-accent-green: #14532d;
+    --fa-accent-green-rgb: 20, 83, 45;
+    --fa-accent-amber: #78350f;
+    --fa-accent-amber-rgb: 120, 53, 15;
+    --fa-accent-lime: #365314;
+    --fa-accent-lime-rgb: 54, 83, 20;
+    --fa-accent-fuchsia: #86198f;
+    --fa-accent-fuchsia-rgb: 134, 25, 143;
+    --fa-accent-sky: #075985;
+    --fa-accent-sky-rgb: 7, 89, 133;
+    --fa-accent-orange: #9a3412;
+    --fa-accent-orange-rgb: 154, 52, 18;
+    --fa-accent-emerald: #065f46;
+    --fa-accent-emerald-rgb: 6, 95, 70;
+    --fa-accent-purple: #6b21a8;
+    --fa-accent-purple-rgb: 107, 33, 168;
+    --fa-accent-pink: #9d174d;
+    --fa-accent-pink-rgb: 157, 23, 77;
+    --fa-accent-teal: #115e59;
+    --fa-accent-teal-rgb: 17, 94, 89;
+    --fa-accent-rose: #9f1239;
+    --fa-accent-rose-rgb: 159, 18, 57;
 }
 
 html {
@@ -472,3 +555,75 @@ body.fa-consent-open {
         border: 0;
     }
 }
+
+/* ── Theme-Aware Semantic Accent Utility Classes ──────────── */
+.fa-accent-cyan { color: var(--fa-accent-cyan); }
+.fa-accent-green { color: var(--fa-accent-green); }
+.fa-accent-amber { color: var(--fa-accent-amber); }
+.fa-accent-lime { color: var(--fa-accent-lime); }
+.fa-accent-fuchsia { color: var(--fa-accent-fuchsia); }
+.fa-accent-sky { color: var(--fa-accent-sky); }
+.fa-accent-orange { color: var(--fa-accent-orange); }
+.fa-accent-emerald { color: var(--fa-accent-emerald); }
+.fa-accent-purple { color: var(--fa-accent-purple); }
+.fa-accent-pink { color: var(--fa-accent-pink); }
+.fa-accent-teal { color: var(--fa-accent-teal); }
+.fa-accent-rose { color: var(--fa-accent-rose); }
+
+[class*="fa-accent-badge-"] {
+    color: var(--_fa-c);
+    background-color: rgba(var(--_fa-rgb), var(--fa-accent-badge-bg-alpha, 0.12));
+    border-color: rgba(var(--_fa-rgb), var(--fa-accent-badge-border-alpha, 0.38));
+}
+.fa-accent-badge-cyan { --_fa-c: var(--fa-accent-cyan); --_fa-rgb: var(--fa-accent-cyan-rgb); }
+.fa-accent-badge-green { --_fa-c: var(--fa-accent-green); --_fa-rgb: var(--fa-accent-green-rgb); }
+.fa-accent-badge-amber { --_fa-c: var(--fa-accent-amber); --_fa-rgb: var(--fa-accent-amber-rgb); }
+.fa-accent-badge-lime { --_fa-c: var(--fa-accent-lime); --_fa-rgb: var(--fa-accent-lime-rgb); }
+.fa-accent-badge-fuchsia { --_fa-c: var(--fa-accent-fuchsia); --_fa-rgb: var(--fa-accent-fuchsia-rgb); }
+.fa-accent-badge-sky { --_fa-c: var(--fa-accent-sky); --_fa-rgb: var(--fa-accent-sky-rgb); }
+.fa-accent-badge-orange { --_fa-c: var(--fa-accent-orange); --_fa-rgb: var(--fa-accent-orange-rgb); }
+.fa-accent-badge-emerald { --_fa-c: var(--fa-accent-emerald); --_fa-rgb: var(--fa-accent-emerald-rgb); }
+.fa-accent-badge-purple { --_fa-c: var(--fa-accent-purple); --_fa-rgb: var(--fa-accent-purple-rgb); }
+.fa-accent-badge-pink { --_fa-c: var(--fa-accent-pink); --_fa-rgb: var(--fa-accent-pink-rgb); }
+.fa-accent-badge-teal { --_fa-c: var(--fa-accent-teal); --_fa-rgb: var(--fa-accent-teal-rgb); }
+.fa-accent-badge-rose { --_fa-c: var(--fa-accent-rose); --_fa-rgb: var(--fa-accent-rose-rgb); }
+
+.fa-accent-border-cyan { border-color: var(--fa-accent-cyan); }
+.fa-accent-border-green { border-color: var(--fa-accent-green); }
+.fa-accent-border-amber { border-color: var(--fa-accent-amber); }
+.fa-accent-border-lime { border-color: var(--fa-accent-lime); }
+.fa-accent-border-fuchsia { border-color: var(--fa-accent-fuchsia); }
+.fa-accent-border-sky { border-color: var(--fa-accent-sky); }
+.fa-accent-border-orange { border-color: var(--fa-accent-orange); }
+.fa-accent-border-emerald { border-color: var(--fa-accent-emerald); }
+.fa-accent-border-purple { border-color: var(--fa-accent-purple); }
+.fa-accent-border-pink { border-color: var(--fa-accent-pink); }
+.fa-accent-border-teal { border-color: var(--fa-accent-teal); }
+.fa-accent-border-rose { border-color: var(--fa-accent-rose); }
+
+[class*="fa-accent-hover-"]:hover {
+    border-color: rgba(var(--_fa-h), var(--fa-accent-hover-border-alpha, 0.4));
+}
+.fa-accent-hover-cyan { --_fa-h: var(--fa-accent-cyan-rgb); }
+.fa-accent-hover-green { --_fa-h: var(--fa-accent-green-rgb); }
+.fa-accent-hover-amber { --_fa-h: var(--fa-accent-amber-rgb); }
+.fa-accent-hover-lime { --_fa-h: var(--fa-accent-lime-rgb); }
+.fa-accent-hover-fuchsia { --_fa-h: var(--fa-accent-fuchsia-rgb); }
+.fa-accent-hover-sky { --_fa-h: var(--fa-accent-sky-rgb); }
+.fa-accent-hover-orange { --_fa-h: var(--fa-accent-orange-rgb); }
+.fa-accent-hover-emerald { --_fa-h: var(--fa-accent-emerald-rgb); }
+.fa-accent-hover-purple { --_fa-h: var(--fa-accent-purple-rgb); }
+.fa-accent-hover-pink { --_fa-h: var(--fa-accent-pink-rgb); }
+.fa-accent-hover-teal { --_fa-h: var(--fa-accent-teal-rgb); }
+.fa-accent-hover-rose { --_fa-h: var(--fa-accent-rose-rgb); }
+
+/* Lobby card icon preserves dark translucent plate in Dark Mode and uses semantic tinted badge in Light Mode */
+.fa-lobby-card-icon {
+    border-width: 1px;
+    border-style: solid;
+}
+:root:not([data-theme="light"]) .fa-lobby-card-icon {
+    background-color: rgba(0, 0, 0, 0.3);
+    border-color: transparent;
+}
+
