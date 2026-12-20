@@ -195,6 +195,50 @@ def get_live_games(games):
     return [g for g in games if g.get("status") != "coming_soon"]
 
 
+def format_localized_list(items, lang="en"):
+    """Formats a sequence of names into natural English ('A, B, and C') or Spanish ('A, B y C')."""
+    names = [str(item).strip() for item in items if str(item).strip()]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if lang == "es":
+        conj = " e " if names[-1].lower().startswith(("i", "hi")) else " y "
+        if len(names) == 2:
+            return f"{names[0]}{conj}{names[1]}"
+        return f"{', '.join(names[:-1])}{conj}{names[-1]}"
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
+def get_var_mode_lists(games=None, lang="en"):
+    """Returns (var_enabled_names, fixed_answer_names) localized from games.json supportsVar flags."""
+    if games is None:
+        games = _load_default_games()
+    live_games = get_live_games(games)
+    name_key = "name_es" if lang == "es" else "name"
+    var_enabled = []
+    fixed_answer = []
+    for g in live_games:
+        label = g.get(name_key) or g.get("name") or g.get("id", "")
+        if bool(g.get("supportsVar", True)):
+            var_enabled.append(label)
+        else:
+            fixed_answer.append(label)
+    return var_enabled, fixed_answer
+
+
+def is_mode_var_enabled(games, game_id):
+    """Returns whether the given game_id supports automated Check VAR appeals in games.json."""
+    if games is None:
+        games = _load_default_games()
+    for g in get_live_games(games):
+        if g.get("id") == game_id:
+            return bool(g.get("supportsVar", True))
+    return False
+
+
 def format_lives_label(game_cfg, lang="en", uppercase=False):
     """Formats the human-readable lives label from games.json without printing '0 Lives' / '0 Vidas'."""
     is_es = lang == "es"
@@ -568,6 +612,9 @@ def render_llms_full_txt(games):
     )
     mode_count = len(live_games)
 
+    var_modes_en, fixed_modes_en = get_var_mode_lists(live_games, lang="en")
+    var_modes_en_str = format_localized_list(var_modes_en, lang="en")
+    fixed_modes_en_str = format_localized_list(fixed_modes_en, lang="en")
     lines = [
         "# Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)",
         (
@@ -582,12 +629,12 @@ def render_llms_full_txt(games):
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)",
-        "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (`localStorage`).",
+        "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.",
         f"- **Data Freshness:** Unified across all {mode_count} modes to {freshness_en} ({freshness_es}).",
         "- **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.",
         "- **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.",
-        "- **VAR Appeal & Issue Reporting:** Modes with `supportsVar: true` provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes provide an in-game Report Issue button and `/report-bug.html` (`/es/report-bug.html`).",
+        f"- **VAR Appeal & Issue Reporting:** VAR-enabled modes ({var_modes_en_str}) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes ({fixed_modes_en_str}) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).",
         "",
         "## Trust & Utility Pages (EN / ES)",
         f"- **About & Methodology:** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
@@ -1799,8 +1846,65 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None):
     return file_path
 
 
+def sync_game_template(
+    game_cfg, template_path, games=None, seo_metadata=None, date_modified=None, root_dir=None
+):
+    """Syncs GEO:JSONLD, GEO:ARTICLE, and GEO:HOWTO_FAQ blocks inside templates/*_template.html from games.json and seo_metadata.json."""
+    with open(template_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    base_dir = root_dir or _ROOT_DIR
+    gid = game_cfg["id"]
+    resolved_lastmod = (
+        date_modified
+        if date_modified is not None
+        else get_stable_file_lastmod(f"games/{gid}.html", root_dir=base_dir)
+    )
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata(root_dir=base_dir)
+
+    jsonld_script = render_game_jsonld_script(
+        game_cfg,
+        lang="en",
+        indent="    ",
+        games=games,
+        date_modified=resolved_lastmod,
+        seo_metadata=registry,
+    )
+    article_html = render_game_article(game_cfg, lang="en", indent="            ")
+    howto_faq_html = render_game_howto_faq(
+        game_cfg, lang="en", indent="            ", seo_metadata=registry
+    )
+
+    updated, _ = _replace_between_markers(
+        content,
+        "<!-- GEO:JSONLD_START -->",
+        "<!-- GEO:JSONLD_END -->",
+        jsonld_script,
+    )
+    updated, matched_article = _replace_between_markers(
+        updated,
+        "<!-- GEO:ARTICLE_START -->",
+        "<!-- GEO:ARTICLE_END -->",
+        article_html,
+    )
+    updated, matched_faq = _replace_between_markers(
+        updated,
+        "<!-- GEO:HOWTO_FAQ_START -->",
+        "<!-- GEO:HOWTO_FAQ_END -->",
+        howto_faq_html,
+    )
+    if not matched_article or not matched_faq:
+        raise ValueError(
+            f"Missing GEO:ARTICLE or GEO:HOWTO_FAQ markers in template {template_path}"
+        )
+
+    with open(template_path, "w", encoding="utf-8") as f:
+        f.write(updated)
+    return template_path
+
+
 def generate_all_geo_surfaces(games, root_dir, build_date=None):
-    """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, and all 10 EN/ES trust page footers deterministically from games.json."""
+    """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from games.json."""
     llms_path = write_llms_txt(games, root_dir)
     llms_full_path = write_llms_full_txt(games, root_dir)
     en_home = sync_homepage(
@@ -1815,6 +1919,21 @@ def generate_all_geo_surfaces(games, root_dir, build_date=None):
         "en_home": en_home,
         "es_home": es_home,
     }
+    seo_metadata = load_seo_metadata(root_dir=root_dir)
+    for g in get_live_games(games):
+        tpl_file = g.get("templateFile")
+        if not tpl_file:
+            continue
+        tpl_path = os.path.join(root_dir, "templates", tpl_file)
+        if os.path.exists(tpl_path):
+            outputs[f"templates/{tpl_file}"] = sync_game_template(
+                g,
+                tpl_path,
+                games=games,
+                seo_metadata=seo_metadata,
+                date_modified=build_date,
+                root_dir=root_dir,
+            )
     for rel_path, lang in TRUST_FOOTER_PAGES:
         trust_path = os.path.join(root_dir, *rel_path.split("/"))
         if os.path.exists(trust_path):

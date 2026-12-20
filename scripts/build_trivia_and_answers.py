@@ -23,6 +23,7 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
+from scripts.build_geo_surfaces import format_localized_list, get_var_mode_lists
 from scripts.jsonld_graph import (
     ORG_ID,
     WEBSITE_ID,
@@ -1760,6 +1761,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     else:
         mode_list_str = card_names[0] if card_names else ""
 
+    var_modes, fixed_modes = get_var_mode_lists(games=answers_data.get("games"), lang=lang)
+    var_list_str = format_localized_list(var_modes, lang=lang)
+    fixed_list_str = format_localized_list(fixed_modes, lang=lang)
+
     if is_es:
         title = f"Respuestas de Ayer ({yest_str}) y Archivo 7 Días | Playmaker"
         description = (
@@ -1772,8 +1777,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"Los puzzles activos de hoy ({today_str} UTC) están estrictamente excluidos."
         )
         spoiler_banner = (
-            f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC, "
-            f"desfase d1). Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
+            f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC). "
+            f"Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
         )
         # Strictly within 134-167 words
         geo_direct_answer = (
@@ -1791,7 +1796,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         editorial_paragraphs = [
             (
                 "Todos los modos de Playmaker se actualizan de forma sincronizada a las 00:00 UTC cada día. "
-                "Cuando un reto pasa al historial del día anterior (day_offset=1), nuestro compilador automático "
+                "Cuando un reto pasa al historial del día anterior, nuestro compilador automático "
                 "publica su resumen verificado en esta página y habilita el acceso al tablero jugable en la "
                 "tabla inferior de 7 días. De este modo puedes comprobar una respuesta que fallaste ayer sin "
                 "arriesgarte a ver soluciones de los tableros activos de hoy."
@@ -1799,9 +1804,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             (
                 f"Cada cifra de traspaso, lista de máximos goleadores, trayectoria inversa, compañero compartido "
                 f"y alineación titular procede de las bases de datos verificadas de Transfermarkt (actualizadas "
-                f"a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}. Si durante una partida "
-                f"encuentras un traspaso o aparición discutida, utiliza el botón de apelación VAR integrado en "
-                f"cada modo para revisar el registro en tiempo real sin necesidad de crear cuenta."
+                f"a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}. En los {len(var_modes)} "
+                f"modos con VAR activo ({var_list_str}), si durante una partida encuentras un traspaso o aparición "
+                f"discutida puedes pulsar Revisar VAR para revisar el registro en tiempo real sin necesidad de "
+                f"crear cuenta; en los {len(fixed_modes)} modos de respuesta fija ({fixed_list_str}), utiliza el "
+                f"botón Reportar Problema."
             ),
             (
                 f"Revisar las soluciones del día anterior también te ayuda a dominar los patrones de los {mode_count} modos: "
@@ -1815,13 +1822,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "¿Por qué no aparecen las respuestas de los puzzles de hoy en esta página?",
-                "Playmaker protege la experiencia diaria excluyendo estrictamente los retos activos de hoy "
-                "(day_offset=0). Las soluciones se publican automáticamente al día siguiente tras el reinicio "
+                "Playmaker protege la experiencia diaria excluyendo estrictamente los retos activos de hoy. "
+                "Las soluciones se publican automáticamente al día siguiente tras el reinicio "
                 "de las 00:00 UTC.",
             ),
             (
                 "¿Puedo jugar los puzzles de ayer antes de abrir las respuestas?",
-                "Sí. Cada tarjeta incluye un botón directo al tablero jugable de ayer (_d1.html), y la tabla "
+                "Sí. Cada tarjeta incluye un botón directo al tablero jugable de ayer, y la tabla "
                 "de archivo de 7 días te permite jugar cualquier día perdido de la última semana gratis.",
             ),
             (
@@ -1852,7 +1859,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"Today's live boards ({today_str} UTC) are strictly excluded."
         )
         spoiler_banner = (
-            f"SPOILER-SAFE GUARANTEE: This hub covers yesterday's UTC puzzles ({yest_str}, day_offset=1) only. "
+            f"SPOILER-SAFE GUARANTEE: This hub covers yesterday's UTC puzzles ({yest_str}) only. "
             f"Zero answers or hints from today's live puzzles ({today_str} UTC) appear anywhere on this page."
         )
         # Strictly within 134-167 words
@@ -1863,16 +1870,16 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"mode—{mode_list_str}—displaying its puzzle number, UTC date, and prompt header before hiding the "
             f"full Transfermarkt-backed solution inside a closed HTML spoiler toggle. Players who missed "
             f"yesterday's board can launch the playable archive first or scan the compact seven-day archive "
-            f"table linking directly to every d1 through d7 board across all {mode_count} modes. Every puzzle "
-            f"resets simultaneously at 00:00 UTC with verified Transfermarkt records updated to June 2026, "
-            f"official UEFA and FIFA match sheets for {linem_name}, and built-in VAR appeal checks with zero "
-            f"sign-up required."
+            f"table linking directly to every archived board from yesterday through seven days ago across all "
+            f"{mode_count} modes. Every puzzle resets simultaneously at 00:00 UTC with verified Transfermarkt "
+            f"records updated to June 2026, official UEFA and FIFA match sheets for {linem_name}, and built-in "
+            f"VAR appeal checks on VAR-enabled modes with zero sign-up."
         )
         editorial_heading = "HOW PLAYMAKER'S 7-DAY ARCHIVE & SPOILER-SAFE RECAP WORK"
         editorial_paragraphs = [
             (
                 "Every Playmaker daily football game resets simultaneously at 00:00 UTC. Once a board rotates "
-                "into yesterday's slot (day_offset=1), our automated build compiles its verified solution into "
+                "into yesterday's slot, our automated build compiles its verified solution into "
                 "this spoiler-safe recap hub while keeping today's live boards completely untouched. Every "
                 "answer stays collapsed by default so you can inspect only the specific mode you missed."
             ),
@@ -1895,12 +1902,12 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         faqs = [
             (
                 "Why are today's live Playmaker puzzle answers excluded from this page?",
-                "Playmaker enforces a strict spoiler-safe policy: today's day-0 challenges never appear on "
+                "Playmaker enforces a strict spoiler-safe policy: today's live challenges never appear on "
                 "/answers/. Solutions publish automatically at 00:00 UTC the next day once the puzzle rotates.",
             ),
             (
                 "Can I play yesterday's puzzle before revealing the answer?",
-                "Yes. Every mode card includes a direct link to play yesterday's board (_d1.html), and the "
+                "Yes. Every mode card includes a direct link to play yesterday's board, and the "
                 "7-day archive table links straight to every missed challenge from the past seven days.",
             ),
             (

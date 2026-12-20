@@ -9,6 +9,14 @@ actual codebase rules (updated to June 2026).
 
 from __future__ import annotations
 
+import copy
+
+from scripts.build_geo_surfaces import (
+    format_localized_list,
+    get_var_mode_lists,
+    is_mode_var_enabled,
+)
+
 MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
     "more_or_less_strategy": {
         "en": {
@@ -393,12 +401,12 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 },
                 {
                     "num": "03",
-                    "badge": "RULE EDGE CASES & AUTOCOMPLETE",
-                    "title": "Handling Club Naming, Loans, Free Moves, and Fixed-Answer Rules",
+                    "badge": "RULE EDGE CASES & CHECK VAR",
+                    "title": "Handling Club Naming, Loans, Free Moves, and Check VAR Appeals",
                     "paragraphs": [
                         "Keep two key rules straight when playing Transfer Destination. First, the game rules cover official senior transfers, free transfers, and loans recorded on Transfermarkt (updated to June 2026), which differs from Top Transfers where loans are excluded. Always think about whether a player had an intermediate stepping-stone club or senior move between two famous clubs.",
                         "Second, use the autocomplete dropdown carefully for clubs with similar names—for instance, Atlético de Madrid vs. Athletic Club, Real Sociedad vs. Real Betis, or Inter vs. Internacional. Playmaker's autocomplete normalizes diacritics and aliases, so typing a distinctive substring like 'Brugge', 'Alkmaar', or 'Havre' gets you to the exact verified club faster than typing 'FC' or 'Real'.",
-                        "Finally, remember that Transfer Destination is a fixed-answer career puzzle (`supportsVar: false`), so it does not use automated VAR appeals. You start with 5 lives and can play the last 7 days via the back-in-time archive; if you ever encounter a club naming or transfer-history discrepancy, flag it through the in-game Report Issue button or /report-bug.html.",
+                        "Finally, Transfer Destination supports live Check VAR appeals right inside the board. You start with 5 lives and can play the last 7 days via the back-in-time archive; if a disputed club move or club-name alias is rejected, tap Check VAR to audit it against verified Transfermarkt career records.",
                     ],
                     "tip": "Type the city or unique club root ('Norwich', 'Coventry', 'Benfica') instead of generic prefixes like 'FC' or 'AC' to avoid autocomplete slips.",
                 },
@@ -421,8 +429,8 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "The transfer year pins down the exact season and player age, while the Euro fee indicates the selling tier—helping distinguish top-five league sellers from stepping-stone or academy clubs.",
                 ),
                 (
-                    "Why doesn't Transfer Destination have a Check VAR button?",
-                    "Transfer Destination is a fixed-answer career chain where each step maps to one specific prior club. If you spot a data issue, use the in-game Report Issue button or /report-bug.html.",
+                    "Does Transfer Destination support Check VAR appeals?",
+                    "Yes. Transfer Destination includes Playmaker's live Check VAR appeal button so you can contest a rejected club guess or club-name alias against verified Transfermarkt records.",
                 ),
                 (
                     "When does Transfer Destination reset each day?",
@@ -530,12 +538,12 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 },
                 {
                     "num": "03",
-                    "badge": "REGLAS Y AUTOCOMPLETADO",
-                    "title": "Cómo Evitar Fallos de Nombres, Cesiones y Respuestas Fijas",
+                    "badge": "REGLAS, AUTOCOMPLETADO Y REVISAR VAR",
+                    "title": "Cómo Evitar Fallos de Nombres, Cesiones y Usar Revisar VAR",
                     "paragraphs": [
                         "Ten presentes dos reglas importantes al jugar Destino de Fichaje. Primero, el modo contempla traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt (actualizados a junio de 2026), a diferencia de Top Fichajes, donde las cesiones quedan excluidas. Piensa siempre si hubo un paso intermedio entre dos grandes camisetas.",
                         "Segundo, aprovecha el buscador con precisión cuando existan clubes homónimos —por ejemplo, Atlético de Madrid frente a Athletic Club, Real Sociedad frente a Real Betis o Inter frente a Internacional. Escribir la raíz distintiva («Brugge», «Alkmaar», «Havre») es mucho más seguro que escribir prefijos genéricos como «FC» o «Real».",
-                        "Por último, recuerda que Destino de Fichaje es un puzzle de respuesta fija (sin botón de Revisar VAR automático). Dispones de 5 vidas por tablero y de un archivo jugable de 7 días; si detectas cualquier incidencia en un club o fecha, puedes avisarnos con el botón Reportar Problema o en /es/report-bug.html.",
+                        "Por último, Destino de Fichaje incluye apelaciones automáticas con el botón Revisar VAR en vivo. Dispones de 5 vidas por tablero y de un archivo jugable de 7 días; si crees que un club rechazado o un alias sí corresponde a la trayectoria oficial en Transfermarkt, pulsa Revisar VAR para auditarlo al instante.",
                     ],
                     "tip": "Escribe la ciudad o palabra única del club («Norwich», «Coventry», «Benfica») en lugar de prefijos genéricos para evitar errores de selección.",
                 },
@@ -558,8 +566,8 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "El año ubica la temporada exacta y la edad del futbolista, mientras que el importe en euros revela el nivel del club vendedor o si se trató de un club puente.",
                 ),
                 (
-                    "¿Por qué Destino de Fichaje no utiliza apelación VAR automática?",
-                    "Al ser una cadena de respuesta fija donde cada casilla corresponde a un único club anterior, los reportes de datos se gestionan desde Reportar Problema o /es/report-bug.html.",
+                    "¿Destino de Fichaje tiene apelación Revisar VAR en vivo?",
+                    "Sí. Destino de Fichaje integra el botón Revisar VAR para auditar en tiempo real un club rechazado o un alias frente a los historiales verificados de Transfermarkt.",
                 ),
                 (
                     "¿Cuándo se renueva Destino de Fichaje?",
@@ -675,7 +683,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "paragraphs": [
                         "Every lineup in Lin'em Up is cross-checked against Transfermarkt and official UEFA, FIFA, and domestic league match records updated to June 2026. Formations reflect the official tactical sheet recorded for kick-off, even if a team shifted shape in-game (for example, a 4-3-3 that defended as a 4-4-2).",
                         "Because of that, focus on the player's actual squad role in that season rather than getting tripped up if a wide forward is plotted slightly higher or lower on the pitch graphic. A winger listed on the right flank of a 4-4-2 and a right-sided attacker in a 4-2-3-1 occupy the same tactical corridor.",
-                        "Lin'em Up is a fixed-answer lineup puzzle (`supportsVar: false`) with 5 lives per daily board and a 7-day playable archive. If you ever notice a shirt number or formation discrepancy on a historic fixture, flag it via the in-game Report Issue button or /report-bug.html so it can be audited against official match sheets.",
+                        "Lin'em Up is a fixed-answer lineup puzzle without automated Check VAR appeals, giving you 5 lives per daily board and a 7-day playable archive. If you ever notice a shirt number or formation discrepancy on a historic fixture, flag it via the in-game Report Issue button or /report-bug.html so it can be audited against official match sheets.",
                     ],
                     "tip": "If two players could fit a blank slot, check the exact match date: a January transfer or summer departure often eliminates one candidate immediately.",
                 },
@@ -957,7 +965,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "title": "How to Combine Signing-Year Hints With Check VAR Appeals",
                     "paragraphs": [
                         "Top Transfers offers free fee and signing-year hints with no life penalty. Use the signing-year hint strategically on stubborn bottom-half slots (#7–#10): pairing a year like '2018' with a €72.5M–€80.0M fee on Chelsea or Liverpool instantly reminds you of record goalkeepers Kepa Arrizabalaga (€80.0M) and Alisson (€72.5M), who are easily forgotten when players only think of strikers and wingers.",
-                        "Because Top Transfers supports automated VAR appeals (`supportsVar: true`), you can tap Check VAR right inside the board if you believe a rejected guess actually qualifies under Transfermarkt's verified permanent-transfer criteria. The VAR check evaluates diacritic/name aliases and verified fee records in real time, overturning valid appeals without breaking your streak.",
+                        "Because Top Transfers supports live automated VAR appeals, you can tap Check VAR right inside the board if you believe a rejected guess actually qualifies under Transfermarkt's verified permanent-transfer criteria. The VAR check evaluates diacritic/name aliases and verified fee records in real time, overturning valid appeals without breaking your streak.",
                         "Before appealing, do a quick two-second sanity check: did the player arrive on a pure loan, on a free transfer, or for a fee slightly below slot #10? Checking that first makes every Check VAR click crisp and educational.",
                     ],
                     "tip": "Never forget goalkeepers and center-backs on club boards: Kepa (€80.0M), Alisson (€72.5M), Buffon (€52.88M), and Piero Hincapié (€52.0M) all occupy high-value slots.",
@@ -1233,7 +1241,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Every football trivia player has experienced the frustration of typing a valid answer only to have a quiz reject it because of a loan technicality, a currency difference between British pounds (£) and Euros (€), or a missing accent mark. Playmaker addresses that head-on with unified, documented data rules updated to June 2026 across all 12 modes.",
                     "Permanent-fee modes like Top Transfers and Club Connect standardize every fee in Transfermarkt Euros (€) and exclude pure loans (so Kylian Mbappé's €180.0M PSG move counts in 2018 rather than his 2017 loan). Transfer Destination explicitly states that it runs strictly in reverse chronological order. Lin'em Up cross-checks Transfermarkt with official UEFA, FIFA, and domestic league match sheets.",
-                    "Even better, open-ended modes with `supportsVar: true`—including Top Transfers, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, and Anyone But—include a live Check VAR appeal button right inside the game board so you can contest disputed transfers, appearances, or diacritic aliases on the spot. Fixed-answer modes (More or Less, Transfer Destination, Lin'em Up, and Teammates) include an in-game Report Issue workflow linked to /report-bug.html.",
+                    "Even better, VAR-enabled modes—including Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But—include a live Check VAR appeal button right inside the game board so you can contest disputed transfers, appearances, or diacritic aliases on the spot. Fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) include an in-game Report Issue workflow linked to /report-bug.html.",
                 ],
                 "tip": "Bookmark our Transfer Trivia Fact-Check guide whenever a group chat debates Euro vs. pound fees, loan exclusions, or FIFA nationality rules.",
             },
@@ -1370,7 +1378,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "paragraphs": [
                     "Cualquier fan de la trivia futbolera conoce la frustración de enviar una respuesta válida y verla rechazada por una cesión, una diferencia entre libras (£) y euros (€) o una tilde. Playmaker resuelve ese problema con reglas públicas y homogéneas basadas en Transfermarkt actualizadas a junio de 2026.",
                     "En modos de costes como Top Fichajes y Conexión de Clubes todos los importes se expresan en euros (€) y se excluyen cesiones puras (por ejemplo, Kylian Mbappé computa por €180.0M en 2018 y no por su préstamo de 2017). Destino de Fichaje aclara que avanza estrictamente en orden cronológico inverso, y Once Inicial cruza Transfermarkt con actas oficiales de la UEFA, la FIFA y ligas domésticas.",
-                    "Además, los modos abiertos (Top Fichajes, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello y Cualquiera Menos) integran el botón Revisar VAR en vivo para apelar respuestas disputadas al momento. Los modos de respuesta fija (Más o Menos, Destino de Fichaje, Once Inicial y Compañeros) disponen de Reportar Problema y /es/report-bug.html.",
+                    "Además, los modos con VAR activo (Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Pasaporte FC, Esto y Aquello y Cualquiera Menos) integran el botón Revisar VAR en vivo para apelar respuestas disputadas al momento. Los modos de respuesta fija (Jugó Con, Once Inicial, Compañeros y Más o Menos) disponen de Reportar Problema y /es/report-bug.html.",
                 ],
                 "tip": "Consulta nuestra guía de Verificación de Datos de Fichajes cada vez que surja un debate sobre euros vs. libras, cesiones o doble nacionalidad FIFA.",
             },
@@ -1414,3 +1422,116 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         ],
     },
 }
+
+
+def _build_mode_var_paragraph(mode_name: str, supports_var: bool, lang: str) -> str:
+    if lang == "es":
+        if supports_var:
+            return (
+                f"Por último, {mode_name} incluye apelaciones automáticas con el botón Revisar VAR en vivo. "
+                "Dispones de 5 vidas por tablero y de un archivo jugable de 7 días; si crees que una respuesta "
+                "rechazada o un alias sí corresponde a los registros oficiales de Transfermarkt, pulsa Revisar VAR "
+                "para auditarla al instante sin perder tu racha."
+            )
+        return (
+            f"{mode_name} es un modo de respuesta fija sin botón de Revisar VAR automático, con 5 vidas por "
+            "reto diario y 7 días de archivo jugable. Si alguna vez detectas una discrepancia en los datos, "
+            "puedes avisarnos desde el botón Reportar Problema o en /es/report-bug.html."
+        )
+    if supports_var:
+        return (
+            f"Finally, {mode_name} supports live automated Check VAR appeals right inside the board. "
+            "You start with 5 lives and can play the last 7 days via the back-in-time archive; if a disputed "
+            "guess or name alias is rejected, tap Check VAR to audit it against verified Transfermarkt records "
+            "without breaking your streak."
+        )
+    return (
+        f"{mode_name} is a fixed-answer puzzle without automated Check VAR appeals, with 5 lives per daily "
+        "board and a 7-day playable archive. If you ever notice a data discrepancy, flag it via the in-game "
+        "Report Issue button or /report-bug.html so it can be audited against official records."
+    )
+
+
+def _build_mode_var_faq(mode_name: str, supports_var: bool, lang: str) -> tuple[str, str]:
+    if lang == "es":
+        if supports_var:
+            return (
+                f"¿{mode_name} tiene apelación Revisar VAR en vivo?",
+                f"Sí. {mode_name} integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt.",
+            )
+        return (
+            f"¿Por qué {mode_name} no utiliza apelación VAR automática?",
+            f"{mode_name} es un modo de respuesta fija; si detectas un posible error de datos, puedes reportarlo desde Reportar Problema o en /es/report-bug.html.",
+        )
+    if supports_var:
+        return (
+            f"Does {mode_name} support Check VAR appeals?",
+            f"Yes. {mode_name} includes Playmaker's live Check VAR appeal button to audit contested answers and spelling aliases against verified Transfermarkt records.",
+        )
+    return (
+        f"Why doesn't {mode_name} have a Check VAR button?",
+        f"{mode_name} is a fixed-answer mode without automated Check VAR appeals. If you spot a data issue, use the in-game Report Issue button or /report-bug.html.",
+    )
+
+
+def get_mode_strategy_spec(route_key: str, games: list[dict], lang: str) -> dict:
+    """Returns a mode strategy guide spec with VAR guidance derived dynamically from games.json."""
+    spec = copy.deepcopy(MODE_STRATEGY_SPECS[route_key][lang])
+    game_id = spec.get("game_id")
+    if not game_id:
+        return spec
+
+    supports_var = is_mode_var_enabled(games, game_id)
+    game_cfg = next((g for g in games if g.get("id") == game_id), {})
+    mode_name = game_cfg.get("name_es", game_id) if lang == "es" else game_cfg.get("name", game_id)
+
+    # Dynamically sync VAR paragraph and FAQ for modes whose section 03 covers verification
+    if route_key in (
+        "transfer_destination_strategy",
+        "linem_up_strategy",
+        "top_transfers_strategy",
+    ):
+        sections = spec.get("sections", [])
+        if len(sections) >= 3 and sections[2].get("paragraphs"):
+            if route_key == "top_transfers_strategy":
+                # Paragraph index 1 is the VAR paragraph in Top Transfers
+                sections[2]["paragraphs"][1] = _build_mode_var_paragraph(
+                    mode_name, supports_var, lang
+                )
+            else:
+                sections[2]["paragraphs"][-1] = _build_mode_var_paragraph(
+                    mode_name, supports_var, lang
+                )
+        faqs = list(spec.get("faqs", []))
+        for idx, (q, _a) in enumerate(faqs):
+            if "VAR" in q:
+                faqs[idx] = _build_mode_var_faq(mode_name, supports_var, lang)
+                break
+        spec["faqs"] = faqs
+
+    return spec
+
+
+def get_alternatives_guide_spec(games: list[dict], lang: str) -> dict:
+    """Returns the daily alternatives guide spec with VAR-enabled and fixed-answer mode lists derived from games.json."""
+    spec = copy.deepcopy(ALTERNATIVES_GUIDE_SPEC[lang])
+    var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
+    var_list_str = format_localized_list(var_modes, lang=lang)
+    fixed_list_str = format_localized_list(fixed_modes, lang=lang)
+
+    sections = spec.get("sections", [])
+    if len(sections) >= 2 and len(sections[1].get("paragraphs", [])) >= 3:
+        if lang == "es":
+            sections[1]["paragraphs"][2] = (
+                f"Además, los {len(var_modes)} modos con VAR activo ({var_list_str}) integran el botón "
+                f"Revisar VAR en vivo para apelar respuestas disputadas al momento. Los {len(fixed_modes)} modos "
+                f"de respuesta fija ({fixed_list_str}) disponen de Reportar Problema y /es/report-bug.html."
+            )
+        else:
+            sections[1]["paragraphs"][2] = (
+                f"Even better, all {len(var_modes)} VAR-enabled modes—{var_list_str}—include a live Check VAR "
+                f"appeal button right inside the game board so you can contest disputed transfers, appearances, "
+                f"or diacritic aliases on the spot. The {len(fixed_modes)} fixed-answer modes ({fixed_list_str}) "
+                f"include an in-game Report Issue workflow linked to /report-bug.html."
+            )
+    return spec
