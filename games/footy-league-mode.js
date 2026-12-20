@@ -976,6 +976,14 @@
                 ? entry.puzzle_num
                 : idx + 1;
 
+            const prevHref =
+              idx > 0 ? buildPuzzleHref(gameId, parsed.league, idx - 1, manifest) : null;
+            const nextIndex = idx + 1 < total ? idx + 1 : null;
+            const nextHref =
+              nextIndex !== null
+                ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest)
+                : null;
+
             activeState = {
               slug: parsed.league,
               gameId,
@@ -984,11 +992,15 @@
               dailyUrl,
               index: idx,
               total,
+              prevHref,
+              nextIndex,
+              nextHref,
               puzzleNum,
               puzzleId: entry.id || puzzleNum,
               matchId: entry.match_id || '',
               storageGameId: `${gameId}_league_${parsed.league}`,
               manifest,
+              getPackProgress: () => getPackProgress(gameId),
             };
 
             if (typeof window !== 'undefined') {

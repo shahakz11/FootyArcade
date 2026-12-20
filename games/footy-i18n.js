@@ -51,6 +51,7 @@
       copy_failed_toast: 'Could not copy automatically. Copy your result below.',
       manual_copy_prompt: 'Copy your result manually:',
       share_card_permalink: 'YOUR SHARE CARD · #{num} PERMALINK',
+      share_card_league_permalink: '{league} · #{num} PERMALINK',
       puzzle_pill: 'Puzzle #{num}',
 
       // Game Names
@@ -175,6 +176,12 @@
       daily_left_count: '{count} LEFT',
       daily_left_one: '1 LEFT',
       daily_all_done_cta: 'ALL DONE — BACK TO HUB',
+      league_pack_progress_played: '{league} · {completed} / {total} PLAYED',
+      league_pack_progress_label: 'PACK PROGRESS',
+      league_pack_complete: '{league} · PACK COMPLETE',
+      league_play_next: 'PLAY NEXT: {league} #{num}',
+      league_back_to_hub: 'BACK TO {league} HUB',
+      league_play_daily_puzzle: 'PLAY DAILY PUZZLE',
       daily_all_done_badge: 'ALL {total} COMPLETED',
       daily_streak_pill: '{count}-DAY STREAK',
       daily_streak_pill_one: '1-DAY STREAK',
@@ -435,6 +442,9 @@
       td_career_solved_title: 'CAREER SOLVED!',
       td_career_survived_title: 'CAREER SURVIVED!',
       td_season_label: 'Season: {year}',
+      td_from_label: 'FROM',
+      td_to_label: 'TO',
+      td_initial_step_label: 'GUESS DESTINATION FOR STEP 1',
       td_guess_club_before: 'GUESS CLUB BEFORE {club}',
       td_correct_club_msg: '{club} is correct!',
       td_incorrect_club_msg: '{club} is not the previous club. Lost 1 life.',
@@ -504,11 +514,16 @@
       pf_player_not_recognized: 'Player not recognized. Please pick from the dropdown.',
       pf_already_guessed_player: 'You already guessed {player}!',
       pf_incorrect_guess_title: 'INCORRECT GUESS',
+      pf_stamp_collected_title: 'STAMP COLLECTED!',
+      pf_stamp_collected_msg: '{player} played for {club} & {nat}!',
+      pf_incorrect_guess_msg: '{player} did not represent {club} with {nat}. Lost 1 life.',
       pf_var_overruled_msg: 'VAR Overruled: {nat} stamp unlocked with "{player}"!',
       pf_skip_stamp_title: 'SKIP THIS STAMP?',
       pf_skip_stamp_msg: 'Skip this nationality stamp and proceed to the next country?',
       pf_skip_stamp_confirm: 'SKIP STAMP',
       pf_keep_trying: 'KEEP TRYING',
+      pf_stamp_skipped: 'Stamp skipped.',
+      pf_share_step: 'Step {num}',
 
       pw_give_up_msg: 'Are you sure you want to give up? The mystery player will be revealed.',
       pw_matches_together_toast: '💡 {name} played {count} matches together!',
@@ -590,6 +605,7 @@
       copy_failed_toast: 'No se pudo copiar automáticamente. Copia tu resultado abajo.',
       manual_copy_prompt: 'Copia tu resultado manualmente:',
       share_card_permalink: 'TU TARJETA · #{num} ENLACE',
+      share_card_league_permalink: '{league} · #{num} ENLACE',
       puzzle_pill: 'Puzzle #{num}',
 
       // Game Names
@@ -713,6 +729,12 @@
       daily_left_count: '{count} RESTANTES',
       daily_left_one: '1 RESTANTE',
       daily_all_done_cta: 'TODO COMPLETADO — IR AL INICIO',
+      league_pack_progress_played: '{league} · {completed} / {total} JUGADOS',
+      league_pack_progress_label: 'PROGRESO DEL PACK',
+      league_pack_complete: '{league} · PACK COMPLETADO',
+      league_play_next: 'SIGUIENTE: {league} #{num}',
+      league_back_to_hub: 'VOLVER AL HUB DE {league}',
+      league_play_daily_puzzle: 'JUGAR RETO DIARIO',
       daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
       daily_streak_pill: 'RACHA DE {count} DÍAS',
       daily_streak_pill_one: 'RACHA DE 1 DÍA',
@@ -977,6 +999,9 @@
       td_career_solved_title: '¡TRAYECTORIA COMPLETADA!',
       td_career_survived_title: '¡TRAYECTORIA SUPERADA!',
       td_season_label: 'Temporada: {year}',
+      td_from_label: 'DESDE',
+      td_to_label: 'HACIA',
+      td_initial_step_label: 'ADIVINA EL DESTINO DEL PASO 1',
       td_guess_club_before: 'ADIVINA EL CLUB ANTES DE {club}',
       td_correct_club_msg: '{club} es correcto!',
       td_incorrect_club_msg: '{club} no es el club anterior. Pierdes 1 vida.',
@@ -1050,11 +1075,16 @@
       pf_player_not_recognized: 'Jugador no reconocido. Por favor elige de la lista desplegable.',
       pf_already_guessed_player: '¡Ya habías intentado con {player}!',
       pf_incorrect_guess_title: '¡INTENTO INCORRECTO!',
+      pf_stamp_collected_title: '¡SELLO CONSEGUIDO!',
+      pf_stamp_collected_msg: '¡{player} jugó en {club} y representó a {nat}!',
+      pf_incorrect_guess_msg: '{player} no representó a {club} con {nat}. Pierdes 1 vida.',
       pf_var_overruled_msg: 'VAR Corrige: ¡Sello de {nat} desbloqueado con "{player}"!',
       pf_skip_stamp_title: '¿SALTAR ESTE SELLO?',
       pf_skip_stamp_msg: '¿Saltar este sello de nacionalidad y pasar al siguiente país?',
       pf_skip_stamp_confirm: 'SALTAR SELLO',
       pf_keep_trying: 'SEGUIR INTENTANDO',
+      pf_stamp_skipped: 'Sello saltado.',
+      pf_share_step: 'Paso {num}',
 
       pw_give_up_msg: '¿Estás seguro de que quieres rendirte? Se revelará el jugador misterioso.',
       pw_matches_together_toast: '💡 ¡{name} jugó {count} partidos juntos!',
@@ -1168,17 +1198,24 @@
   const COUNTERPART_ROUTES_EN_TO_ES = {
     '/leagues/world-cup/': '/es/ligas/mundial/',
     '/guides/': '/es/guias/',
-    '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
-    '/guides/how-to-play/': '/es/guias/como-jugar/',
-    '/guides/transfer-trivia-fact-check/': '/es/guias/verificacion-datos-fichajes/',
-    '/guides/more-or-less-strategy/': '/es/guias/estrategia-mas-o-menos/',
-    '/guides/transfer-destination-strategy/': '/es/guias/estrategia-destino-de-fichaje/',
-    '/guides/linem-up-strategy/': '/es/guias/estrategia-once-inicial/',
-    '/guides/top-transfers-strategy/': '/es/guias/estrategia-top-fichajes/',
-    '/guides/daily-football-trivia-alternatives/': '/es/guias/alternativas-trivia-futbol-diaria/',
     '/trivia/': '/es/trivia/',
     '/answers/': '/es/respuestas/',
   };
+  (
+    'football-wordle-games;juegos-wordle-futbol\n' +
+    'how-to-play;como-jugar\n' +
+    'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
+    'more-or-less-strategy;estrategia-mas-o-menos\n' +
+    'transfer-destination-strategy;estrategia-destino-de-fichaje\n' +
+    'linem-up-strategy;estrategia-once-inicial\n' +
+    'top-transfers-strategy;estrategia-top-fichajes\n' +
+    'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
+  )
+    .split('\n')
+    .forEach((r) => {
+      const [e, s] = r.split(';');
+      COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
+    });
 
   const COUNTERPART_ROUTES_ES_TO_EN = Object.fromEntries(
     Object.entries(COUNTERPART_ROUTES_EN_TO_ES).map(([enPath, esPath]) => [esPath, enPath])
@@ -1403,11 +1440,67 @@
   const translateNationality = (n, l) => _tx(NATIONALITIES_ES, n, l);
   const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);
 
+  const MATCH_ROUNDS_ES = {};
+  (
+    'group stage;Fase de Grupos\n' +
+    'last 16|round of 16;Octavos de Final\n' +
+    'round of 32;Dieciseisavos de Final\n' +
+    'quarter-finals|quarter-final;Cuartos de Final\n' +
+    'semi-finals|semi-final;Semifinales\n' +
+    'final;Final\n' +
+    'third place|3rd place;Tercer Puesto\n' +
+    'intermediate stage;Ronda Intermedia\n' +
+    'play-offs|playoffs;Play-Offs\n' +
+    'classic;Clásico'
+  )
+    .split('\n')
+    .forEach((r) => {
+      const [k, v] = r.split(';');
+      k.split('|').forEach((n) => {
+        MATCH_ROUNDS_ES[n] = v;
+      });
+    });
+
+  function translateMatchRound(round, lang) {
+    if (!round) return '';
+    const raw = String(round).trim();
+    if ((lang || getLang()) !== 'es') return raw;
+    const m = raw.match(/^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$/i);
+    if (m) return 'Jornada ' + (m[1] || m[2]);
+    const leg = raw.match(/\s+(1st|2nd)\s+leg$/i);
+    const base = leg ? raw.slice(0, leg.index).trim() : raw;
+    const tx = MATCH_ROUNDS_ES[base.toLowerCase()];
+    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : ' (Vuelta)') : '');
+    const g = raw.match(/^group\s+([a-z0-9]+)$/i);
+    return g ? 'Grupo ' + g[1].toUpperCase() : raw;
+  }
+
+  const FORM_MODS_ES = {
+    'double 6': 'doble pivote',
+    diamond: 'Rombo',
+    attacking: 'Ofensivo',
+    defending: 'Defensivo',
+    flat: 'en línea',
+  };
+
+  function translateFormation(formation, lang) {
+    if (!formation) return '';
+    const raw = String(formation).trim();
+    return (lang || getLang()) === 'es'
+      ? raw.replace(
+          /\b(double\s+6|diamond|attacking|defending|flat)\b/gi,
+          (m) => FORM_MODS_ES[m.toLowerCase().replace(/\s+/, ' ')] || m
+        )
+      : raw;
+  }
+
   function renderLanguageSwitcher() {
     const isEs = getLang() === 'es';
-    const mk = (code, active, key, fb) =>
-      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t(key, fb)}" hreflang="${code}">${active ? code.toUpperCase() : `<span lang="${code}">${code.toUpperCase()}</span>`}</a>`;
-    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}</div>`;
+    const mk = (code, active) => {
+      const up = code.toUpperCase();
+      return `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    };
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs)}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs)}</div>`;
   }
 
   function applyTranslations(root) {
@@ -1445,6 +1538,8 @@
     translatePosition,
     translateNationality,
     translateDemonym,
+    translateMatchRound,
+    translateFormation,
     ZONES_ES,
     POSITIONS_ES,
     NATIONALITIES_ES,
