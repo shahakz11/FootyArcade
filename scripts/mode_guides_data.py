@@ -14,7 +14,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
         "en": {
             "route_key": "more_or_less_strategy",
             "game_id": "more_or_less",
-            "accent": "#f43f5e",
+            "accent": "#fb7185",
             "icon": "leaderboard",
             "title": "More or Less Strategy Guide: Football Stat Rules | Playmaker",
             "description": (
@@ -154,7 +154,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
         "es": {
             "route_key": "more_or_less_strategy",
             "game_id": "more_or_less",
-            "accent": "#f43f5e",
+            "accent": "#fb7185",
             "icon": "leaderboard",
             "title": "Guía de Estrategia de Más o Menos: Estadísticas | Playmaker",
             "description": (

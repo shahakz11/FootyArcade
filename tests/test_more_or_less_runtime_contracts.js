@@ -53,16 +53,25 @@ function makeSampleChain() {
   }));
 }
 
-function createMockElement(id = '', tagName = 'div') {
+function createMockElement(id = '', tagName = 'div', focusState = null) {
   const classes = new Set();
   const children = [];
   const attrs = {};
   const listeners = {};
+  let _disabled = false;
   const el = {
     id,
     tagName: tagName.toUpperCase(),
     nodeType: 1,
-    disabled: false,
+    get disabled() {
+      return _disabled;
+    },
+    set disabled(val) {
+      _disabled = Boolean(val);
+      if (_disabled && focusState && focusState.activeElement === el) {
+        focusState.activeElement = focusState.body;
+      }
+    },
     style: {},
     offsetWidth: 100,
     classList: {
@@ -164,7 +173,10 @@ function createMockElement(id = '', tagName = 'div') {
       if (typeof el.onclick === 'function') el.onclick({ target: el, preventDefault: () => {} });
       el.dispatchEvent('click');
     },
-    focus() {},
+    focus() {
+      if (_disabled) return;
+      if (focusState) focusState.activeElement = el;
+    },
     select() {},
     remove() {
       if (el.parentNode && Array.isArray(el.parentNode.children)) {
@@ -208,7 +220,10 @@ function createHarness(opts = {}) {
     return el;
   };
 
-  const body = createMockElement('body', 'body');
+  const focusState = { activeElement: null, body: null };
+  const body = createMockElement('body', 'body', focusState);
+  focusState.body = body;
+  focusState.activeElement = body;
 
   // Build core More or Less DOM elements
   const staticIds = [
@@ -261,10 +276,12 @@ function createHarness(opts = {}) {
     'modal-close-btn',
     'modal-close-btn2',
     'modal-share-btn',
+    'give-up-btn',
+    'how-to-play-btn',
   ];
   for (const id of staticIds) {
     const tag = id.includes('btn') ? 'button' : 'div';
-    register(createMockElement(id, tag));
+    register(createMockElement(id, tag, focusState));
   }
   elementsById.get('inline-summary-card').classList.add('hidden');
 
@@ -342,6 +359,12 @@ function createHarness(opts = {}) {
     referrer: '',
     documentElement: { lang, style: { setProperty: () => {} } },
     body,
+    get activeElement() {
+      return focusState.activeElement;
+    },
+    set activeElement(val) {
+      focusState.activeElement = val;
+    },
     getElementById: (id) => getOrCreateEl(id),
     querySelector: (sel) => {
       if (sel && sel.startsWith('#')) return getOrCreateEl(sel.slice(1));
@@ -349,7 +372,7 @@ function createHarness(opts = {}) {
       return null;
     },
     querySelectorAll: () => [],
-    createElement: (tag) => createMockElement('', tag),
+    createElement: (tag) => createMockElement('', tag, focusState),
     addEventListener: () => {},
     removeEventListener: () => {},
     execCommand: () => true,
@@ -798,6 +821,109 @@ async function runTests() {
       `Legacy restore without outcome should derive partial:\n${envLegacy.clipboardWrites[0]}`
     );
     console.log('  ✓ Legacy restore without saved outcome derives outcome accurately');
+  }
+
+  // 8. Round transition restores keyboard focus to active guess button (#btn-less / #btn-more)
+  //    and defaults to #btn-more when activeElement was null/body, without stealing focus if user
+  //    tabbed elsewhere or when gameOver becomes true.
+  {
+    const env = createHarness({
+      lang: 'en',
+      puzzleNum: 42,
+      isoDate: '2026-12-19T12:00:00Z',
+    });
+    const doc = env.mockWin.document;
+    const btnMore = env.elementsById.get('btn-more');
+    const btnLess = env.elementsById.get('btn-less');
+    const giveUpBtn = env.elementsById.get('give-up-btn');
+
+    // Focus #btn-less and submit Round 1 -> focus drops to body during reveal, restores to #btn-less
+    btnLess.focus();
+    assert.strictEqual(doc.activeElement, btnLess);
+    btnLess.click();
+    assert.strictEqual(btnLess.disabled, true, 'Controls must be disabled during reveal');
+    assert.strictEqual(doc.activeElement, doc.body, 'Disabling focused button drops focus to body');
+    env.flushTimeouts();
+    assert.strictEqual(btnLess.disabled, false, 'Controls must be re-enabled after reveal');
+    assert.strictEqual(
+      doc.activeElement,
+      btnLess,
+      'Focus must be restored to #btn-less after round transition'
+    );
+
+    // Focus #btn-more and submit Round 2 -> restores to #btn-more
+    btnMore.focus();
+    btnMore.click();
+    assert.strictEqual(doc.activeElement, doc.body);
+    env.flushTimeouts();
+    assert.strictEqual(
+      doc.activeElement,
+      btnMore,
+      'Focus must be restored to #btn-more after round transition'
+    );
+
+    // If activeElement was null before reveal completes (e.g. keyboard shortcut), default to #btn-more
+    doc.activeElement = null;
+    btnMore.click();
+    env.flushTimeouts();
+    assert.strictEqual(
+      doc.activeElement,
+      btnMore,
+      'Focus must default to #btn-more when activeElement is null'
+    );
+
+    // Non-stealing: if user moves focus to another control during reveal, do NOT steal focus
+    btnMore.focus();
+    btnMore.click();
+    assert.strictEqual(doc.activeElement, doc.body);
+    giveUpBtn.focus();
+    assert.strictEqual(doc.activeElement, giveUpBtn);
+    env.flushTimeouts();
+    assert.strictEqual(
+      doc.activeElement,
+      giveUpBtn,
+      'Focus must NOT be stolen if user tabbed to another control during reveal'
+    );
+
+    // Game Over: do NOT restore focus to #btn-more or #btn-less when gameOver becomes true
+    const envLoss = createHarness({
+      lang: 'en',
+      puzzleNum: 42,
+      isoDate: '2026-12-19T12:00:00Z',
+    });
+    const lossDoc = envLoss.mockWin.document;
+    const lossMore = envLoss.elementsById.get('btn-more');
+    const lossLess = envLoss.elementsById.get('btn-less');
+    // Lose 4 lives first
+    for (let i = 0; i < 4; i++) {
+      const chain = envLoss.mockWin.DAILY_MOREORLESS_GAME.chain;
+      const isMore = chain[i + 1].stat_value > chain[i].stat_value;
+      const wrongBtn = isMore ? lossLess : lossMore;
+      wrongBtn.focus();
+      wrongBtn.click();
+      envLoss.flushTimeouts();
+    }
+    // 5th wrong guess triggers gameOver -> finishGame -> modal.show()
+    const chain = envLoss.mockWin.DAILY_MOREORLESS_GAME.chain;
+    const isMore5 = chain[5].stat_value > chain[4].stat_value;
+    const finalWrongBtn = isMore5 ? lossLess : lossMore;
+    finalWrongBtn.focus();
+    finalWrongBtn.click();
+    envLoss.flushTimeouts();
+    assert.notStrictEqual(
+      lossDoc.activeElement,
+      lossMore,
+      'Must not restore focus to #btn-more on game over'
+    );
+    assert.notStrictEqual(
+      lossDoc.activeElement,
+      lossLess,
+      'Must not restore focus to #btn-less on game over'
+    );
+
+    console.log(
+      '  ✓ Keyboard focus restores to active guess button across rounds without stealing focus or overriding game-over modal'
+    );
   }
 
   console.log('✅ All More or Less runtime contract tests passed!');

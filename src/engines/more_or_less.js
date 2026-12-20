@@ -1,5 +1,5 @@
 const GAME_ID = 'more_or_less';
-const ACCENT_HEX = '#f43f5e';
+const ACCENT_HEX = '#fb7185';
 const INITIAL_LIVES = 5;
 
 const STAT_I18N_MAP = {
@@ -72,6 +72,7 @@ FootyUI.bootGamePermalink(
     let isRevealing = false;
     let gameOver = false;
     let savedResult = null;
+    let pendingFocusButtonId = null;
     let livesCtrl, modal, storage;
 
     function renderLivesHearts(remaining) {
@@ -388,6 +389,18 @@ FootyUI.bootGamePermalink(
       );
 
       setControlsDisabled(false);
+
+      if (animateSlide && !gameOver) {
+        const focusTargetId = pendingFocusButtonId || 'btn-more';
+        pendingFocusButtonId = null;
+        const activeEl = document.activeElement;
+        if (!activeEl || activeEl === document.body) {
+          const targetBtn = document.getElementById(focusTargetId);
+          if (targetBtn && !targetBtn.disabled && typeof targetBtn.focus === 'function') {
+            targetBtn.focus();
+          }
+        }
+      }
     }
 
     function setControlsDisabled(disabled) {
@@ -402,6 +415,12 @@ FootyUI.bootGamePermalink(
       const anchor = chain[currentRoundIdx];
       const challenger = chain[currentRoundIdx + 1];
       if (!anchor || !challenger) return;
+
+      const activeEl = document.activeElement;
+      pendingFocusButtonId =
+        activeEl && (activeEl.id === 'btn-more' || activeEl.id === 'btn-less')
+          ? activeEl.id
+          : 'btn-more';
 
       isRevealing = true;
       setControlsDisabled(true);
@@ -495,6 +514,7 @@ FootyUI.bootGamePermalink(
 
     function finishGame(survived) {
       gameOver = true;
+      pendingFocusButtonId = null;
       const score = getScore();
       const livesLeft = livesCtrl.get();
       const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';

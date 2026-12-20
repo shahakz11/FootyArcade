@@ -945,7 +945,7 @@
     {
       id: 'more_or_less',
       icon: 'leaderboard',
-      color: '#f43f5e',
+      color: '#fb7185',
       defaultName: 'More or Less',
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
