@@ -220,7 +220,7 @@ function compactMinCss(css) {
     css
       .replace(/ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace/g, 'var(--fa-mono)')
       .replace(
-        /var\((--fa-(?:correct-(?:rgb|hex)|partial-(?:rgb|text)|in-progress-(?:rgb|text)|error-(?:rgb|hex)|text-(?:muted|placeholder|locked|geo-meta)|shimmer-[ab]|consent-height)),[^)]+\)/g,
+        /var\((--fa-(?:correct-(?:rgb|hex)|partial-(?:rgb|text)|in-progress-(?:rgb|text)|error-(?:rgb|hex)|text-(?:muted|locked|geo-meta)|shimmer-[ab]|consent-height)),[^)]+\)/g,
         'var($1)'
       )
       .replace(/rgba\((\d+),(\d+),(\d+),([0-9]*\.?[0-9]+)\)/g, (_, r, g, b, a) => {
