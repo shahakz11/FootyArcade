@@ -340,6 +340,7 @@ FootyUI.bootGamePermalink(
           targetType: 'intersection',
           customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
           backInTimeLinks: bitLinks,
+          ...computeThisAndThatRarity(),
         });
       },
     });
@@ -1058,6 +1059,26 @@ FootyUI.bootGamePermalink(
       showResultModal(isFullWin, outcome, isPartial, isSurrender, stats);
     }
 
+    function computeThisAndThatRarity() {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
+      const picks = [];
+      const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
+      const weightStr = puzzleData && puzzleData.rarity_weights;
+      const buckets = puzzleData && puzzleData.rarity_buckets;
+      names.forEach((name) => {
+        if (guessedPlayers.has(norm(name))) {
+          const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
+          picks.push({ name, weight: w });
+        }
+      });
+      return FootyEngineKit.computeRaritySummary(picks, totalAnswers || names.length);
+    }
+
     function showResultModal(won, outcome, isPartial, isSurrender, stats, isRestore = false) {
       const currentStats = stats || storage.getStats();
       document.getElementById('modal-best').textContent = currentStats.bestStreak || 0;
@@ -1108,6 +1129,7 @@ FootyUI.bootGamePermalink(
         targetType: 'intersection',
         customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
         backInTimeLinks: bitLinks,
+        ...computeThisAndThatRarity(),
       });
     }
 

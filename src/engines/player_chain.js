@@ -322,6 +322,7 @@ FootyUI.bootGamePermalink(
           targetType: 'player',
           extraText: activeGameData.target_player,
           backInTimeLinks: bitLinks,
+          ...computePlayerChainRarity(didInstantWin),
         });
 
         if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
@@ -1179,6 +1180,35 @@ FootyUI.bootGamePermalink(
       }
     }
 
+    function computePlayerChainRarity(isInstantWin) {
+      if (
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.computeRaritySummary !== 'function'
+      ) {
+        return {};
+      }
+      const picks = [];
+      const steps = (activeGameData && activeGameData.steps) || [];
+      const buckets = activeGameData && activeGameData.rarity_buckets;
+      steps.forEach((st, idx) => {
+        const rec = stepRecords[idx];
+        if (rec && (rec.status === 'correct' || rec.status === 'instant_win') && rec.guessed) {
+          const w = FootyEngineKit.lookupPlayerRarityWeight(
+            rec.guessed,
+            st.valid_players,
+            st.rarity_weights,
+            buckets
+          );
+          picks.push({ name: rec.guessed, weight: w });
+        }
+      });
+      return FootyEngineKit.computeRaritySummary(
+        picks,
+        (activeGameData && activeGameData.total_steps) || steps.length,
+        { instantWin: Boolean(isInstantWin) }
+      );
+    }
+
     function getCompletedScore() {
       return stepRecords.filter((r) => r && (r.status === 'correct' || r.status === 'instant_win'))
         .length;
@@ -1282,6 +1312,7 @@ FootyUI.bootGamePermalink(
         targetType: 'player',
         extraText: activeGameData.target_player,
         backInTimeLinks: bitLinks,
+        ...computePlayerChainRarity(didInstantWin),
       });
 
       if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
