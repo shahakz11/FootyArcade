@@ -166,6 +166,24 @@ FootyUI.bootGamePermalink(
       document
         .getElementById('inline-modal-btn')
         .addEventListener('click', () => showEndModal(true));
+      FootyEngineKit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        canGiveUp: () => !isRevealing,
+        messageKey: 'give_up_confirm',
+        messageFallback: 'Are you sure you want to give up? Your current score will be saved.',
+        onConfirm: () => {
+          if (gameOver || isRevealing) return;
+          if (typeof FootyUI.trackGiveUp === 'function') {
+            FootyUI.trackGiveUp({
+              step: currentRoundIdx + 1,
+              lives: livesCtrl.get(),
+              score: getScore(),
+              maxScore: totalRounds,
+            });
+          }
+          finishGame(false);
+        },
+      });
 
       document.addEventListener('keydown', (e) => {
         if (gameOver || isRevealing) return;
@@ -217,6 +235,8 @@ FootyUI.bootGamePermalink(
         kbdHint.textContent = tr('mol_kbd_hint', null, 'Keyboard: ↑ / M for More · ↓ / L for Less');
       const livesLbl = document.getElementById('lives-label');
       if (livesLbl) livesLbl.textContent = `${tr('lives', null, 'Lives')}:`;
+      const giveUpLbl = document.getElementById('give-up-btn-label');
+      if (giveUpLbl) giveUpLbl.textContent = tr('give_up', null, 'Give Up');
       const breakdownHeading = document.getElementById('modal-breakdown-heading');
       if (breakdownHeading)
         breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
