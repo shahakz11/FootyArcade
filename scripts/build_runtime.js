@@ -38,6 +38,24 @@ const FOOTY_UI_JS_MODULES = [
   'index.js',
 ];
 
+// Ordered non-game shell ES modules under src/footy-ui/js/ assembled into
+// games/footy-shell.js and bundled via esbuild into games/footy-shell.min.js.
+const FOOTY_SHELL_JS_MODULES = [
+  'state.js',
+  'core.js',
+  'registry.js',
+  'accessibility.js',
+  'notifications.js',
+  'storage.js',
+  'consent.js',
+  'analytics.js',
+  'feedback.js',
+  'pwa.js',
+  'daily-progress.js',
+  'settings.js',
+  'shell.js',
+];
+
 const ENGINE_GAMES = [
   'anyone_but',
   'club_connect',
@@ -336,6 +354,53 @@ async function buildFootyUiJs() {
   ];
 }
 
+async function buildFootyShellJs() {
+  const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
+  const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
+  const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
+
+  const chunks = [];
+  for (const modName of FOOTY_SHELL_JS_MODULES) {
+    const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    const body = stripModuleSyntax(raw);
+    chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
+  }
+
+  const assembled = [
+    '/*',
+    ' * Generated from src/footy-ui/js/ via `npm run build:runtime` — edit modular sources, not this file.',
+    ' */',
+    '(function () {',
+    "  'use strict';",
+    '',
+    chunks.join('\n\n'),
+    '})();',
+    '',
+  ].join('\n');
+
+  const devContent = await prettier.format(assembled, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+
+  const minResult = await esbuild.build({
+    entryPoints: [path.join(jsDir, 'shell.js')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2022',
+    minify: true,
+    legalComments: 'none',
+    write: false,
+    outfile: minOutfile,
+  });
+  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+
+  return [
+    { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },
+    { relOut: 'games/footy-shell.min.js', absOut: minOutfile, content: minContent },
+  ];
+}
+
 function compactMinifiedCss(minCss) {
   const rootMatch = minCss.match(/:root\{([^}]+)\}/);
   const rootVars = new Set(
@@ -493,7 +558,11 @@ function buildStandaloneTarget(target, bilingualKeys) {
 
 async function main() {
   const checkOnly = process.argv.includes('--check');
-  const outputs = [...(await buildFootyUiJs()), ...buildFootyUiCss()];
+  const outputs = [
+    ...(await buildFootyUiJs()),
+    ...(await buildFootyShellJs()),
+    ...buildFootyUiCss(),
+  ];
 
   const bilingualKeys = getBilingualI18nKeys();
   for (const target of STANDALONE_TARGETS) {

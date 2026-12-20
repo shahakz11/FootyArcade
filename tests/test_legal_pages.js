@@ -351,8 +351,8 @@ for (const [label, html] of [
     `${label} must include BreadcrumbList JSON-LD`
   );
   assert(
-    html.includes('id="contact-form"') && html.includes('footy-ui.min.js'),
-    `${label} must include contact form and load footy-ui.min.js`
+    html.includes('id="contact-form"') && html.includes('footy-shell.min.js'),
+    `${label} must include contact form and load footy-shell.min.js`
   );
   assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
   assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);
@@ -523,8 +523,9 @@ for (const esTarget of [
   );
 }
 assert(
-  fourOhFourHtml.indexOf("'/es/privacy.html'") < fourOhFourHtml.indexOf('/games/footy-ui.min.js'),
-  '404.html Spanish localization must run synchronously before footy-ui.min.js loads'
+  fourOhFourHtml.indexOf("'/es/privacy.html'") <
+    fourOhFourHtml.indexOf('/games/footy-shell.min.js'),
+  '404.html Spanish localization must run synchronously before footy-shell.min.js loads'
 );
 console.log(
   '✓ Test 7 Passed: 404.html and all 12 hubs/guides link to existing localized legal files'

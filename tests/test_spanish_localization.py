@@ -174,7 +174,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("SELECCIONA UN RETO", content)
         self.assertIn("TABLA DE POSICIONES", content)
         self.assertIn("footy-i18n.min.js", content)
-        self.assertIn("footy-ui.min.js", content)
+        self.assertIn("footy-shell.min.js", content)
 
     def test_english_hub_hreflang_tags(self):
         """Verify index.html contains bidirectional hreflang links."""

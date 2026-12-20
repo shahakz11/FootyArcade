@@ -40,6 +40,22 @@ const EXPECTED_JS_MODULES = [
   'index.js',
 ];
 
+const EXPECTED_SHELL_JS_MODULES = [
+  'state.js',
+  'core.js',
+  'registry.js',
+  'accessibility.js',
+  'notifications.js',
+  'storage.js',
+  'consent.js',
+  'analytics.js',
+  'feedback.js',
+  'pwa.js',
+  'daily-progress.js',
+  'settings.js',
+  'shell.js',
+];
+
 const EXPECTED_CSS_PARTIALS = [
   'index.css',
   'tokens-and-base.css',
@@ -140,6 +156,10 @@ for (const mod of EXPECTED_JS_MODULES) {
   const full = path.join(ROOT, 'src', 'footy-ui', 'js', mod);
   assert.ok(fs.existsSync(full), `Missing modular JS source: src/footy-ui/js/${mod}`);
 }
+for (const mod of EXPECTED_SHELL_JS_MODULES) {
+  const full = path.join(ROOT, 'src', 'footy-ui', 'js', mod);
+  assert.ok(fs.existsSync(full), `Missing modular shell JS source: src/footy-ui/js/${mod}`);
+}
 for (const css of EXPECTED_CSS_PARTIALS) {
   const full = path.join(ROOT, 'src', 'footy-ui', 'css', css);
   assert.ok(fs.existsSync(full), `Missing modular CSS partial: src/footy-ui/css/${css}`);
@@ -172,6 +192,22 @@ for (const mod of EXPECTED_JS_MODULES) {
     `games/footy-ui.js missing or out-of-order module marker: ${marker}`
   );
   lastMarkerIdx = idx;
+}
+
+const generatedShellDevJs = fs.readFileSync(path.join(ROOT, 'games', 'footy-shell.js'), 'utf8');
+assert.ok(
+  generatedShellDevJs.includes('Generated from src/footy-ui/js/ via `npm run build:runtime`'),
+  'games/footy-shell.js must include the generated-from-modular-source banner'
+);
+let lastShellMarkerIdx = -1;
+for (const mod of EXPECTED_SHELL_JS_MODULES) {
+  const marker = `// ── Module: src/footy-ui/js/${mod} ──`;
+  const idx = generatedShellDevJs.indexOf(marker);
+  assert.ok(
+    idx > lastShellMarkerIdx,
+    `games/footy-shell.js missing or out-of-order module marker: ${marker}`
+  );
+  lastShellMarkerIdx = idx;
 }
 
 // 2. Verify build_runtime.js --check passes when build devDependencies are installed
@@ -219,6 +255,37 @@ for (const key of devKeys) {
   );
 }
 
+// 4. Verify identical window.FootyUI and window.FootyConsent API surface in shell dev and min bundles
+const shellDevSandbox = loadFootyUiInSandbox('games/footy-shell.js');
+const shellMinSandbox = loadFootyUiInSandbox('games/footy-shell.min.js');
+assert.strictEqual(typeof shellDevSandbox.FootyUI, 'object', 'shell dev FootyUI must be an object');
+assert.strictEqual(typeof shellMinSandbox.FootyUI, 'object', 'shell min FootyUI must be an object');
+assert.strictEqual(
+  typeof shellDevSandbox.FootyConsent,
+  'object',
+  'shell dev FootyConsent must be an object'
+);
+assert.strictEqual(
+  typeof shellMinSandbox.FootyConsent,
+  'object',
+  'shell min FootyConsent must be an object'
+);
+
+const shellDevKeys = Object.keys(shellDevSandbox.FootyUI).sort();
+const shellMinKeys = Object.keys(shellMinSandbox.FootyUI).sort();
+assert.deepStrictEqual(
+  shellMinKeys,
+  shellDevKeys,
+  'games/footy-shell.min.js and games/footy-shell.js must expose the exact same window.FootyUI keys'
+);
+for (const key of shellDevKeys) {
+  assert.strictEqual(
+    typeof shellMinSandbox.FootyUI[key],
+    typeof shellDevSandbox.FootyUI[key],
+    `Type mismatch for shell FootyUI.${key}`
+  );
+}
+
 console.log(
-  `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} JS modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} public API exports).`
+  `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} UI modules, ${EXPECTED_SHELL_JS_MODULES.length} shell modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} UI / ${shellDevKeys.length} shell API exports).`
 );

@@ -166,6 +166,7 @@ IGNORED_METADATA_NAMES: frozenset[str] = frozenset(
 EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
     {
         "footy-ui.js",
+        "footy-shell.js",
         "footy-i18n.js",
         "footy-ui.css",
         "footy-lobby.js",

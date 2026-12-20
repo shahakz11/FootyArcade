@@ -20,6 +20,7 @@ const PRECACHE_ASSETS = [
   './games/tailwind.min.css?v=18',
   './games/footy-ui.min.css?v=18',
   './games/footy-i18n.min.js?v=18',
+  './games/footy-shell.min.js?v=18',
   './games/footy-ui.min.js?v=18',
   './games/footy-lobby.min.js?v=18',
 ];
