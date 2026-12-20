@@ -1453,12 +1453,12 @@
     if ((lang || getLang()) !== 'es') return raw;
     const m = raw.match(/^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$/i);
     if (m) return 'Jornada ' + (m[1] || m[2]);
-    const g = raw.match(/^group\s+([a-z0-9]+)$/i);
-    if (g && g[1].toLowerCase() !== 'stage') return 'Grupo ' + g[1].toUpperCase();
     const leg = raw.match(/\s+(1st|2nd)\s+leg$/i);
     const base = leg ? raw.slice(0, leg.index).trim() : raw;
     const tx = MATCH_ROUNDS_ES[base.toLowerCase()];
-    return tx ? tx + (leg ? (leg[1].toLowerCase() === '1st' ? ' (Ida)' : ' (Vuelta)') : '') : raw;
+    if (tx) return tx + (leg ? (leg[1][0] === '1' ? ' (Ida)' : ' (Vuelta)') : '');
+    const g = raw.match(/^group\s+([a-z0-9]+)$/i);
+    return g ? 'Grupo ' + g[1].toUpperCase() : raw;
   }
 
   const FORM_MODS_ES = {
@@ -1482,9 +1482,11 @@
 
   function renderLanguageSwitcher() {
     const isEs = getLang() === 'es';
-    const mk = (code, active, key, fb) =>
-      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t(key, fb)}" hreflang="${code}">${active ? code.toUpperCase() : `<span lang="${code}">${code.toUpperCase()}</span>`}</a>`;
-    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}</div>`;
+    const mk = (code, active) => {
+      const up = code.toUpperCase();
+      return `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    };
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs)}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs)}</div>`;
   }
 
   function applyTranslations(root) {
