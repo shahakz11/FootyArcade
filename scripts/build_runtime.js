@@ -68,6 +68,7 @@ const STANDALONE_TARGETS = [
     js: true,
     compactFallbackGames: true,
     compactFallbacks: true,
+    charset: 'utf8',
   },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
@@ -335,6 +336,24 @@ async function buildFootyUiJs() {
   ];
 }
 
+function compactMinifiedCss(minCss) {
+  const rootMatch = minCss.match(/:root\{([^}]+)\}/);
+  const rootVars = new Set(
+    rootMatch ? Array.from(rootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g), (m) => m[1]) : []
+  );
+  let out = minCss.replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) =>
+    rootVars.has(v) ? `var(${v})` : m
+  );
+  const parts = out.split(/("[^"]*"|'[^']*')/);
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = parts[i]
+      .replace(/,\s+/g, ',')
+      .replace(/\s+!important/g, '!important')
+      .replace(/(--[a-z0-9-]+):\s+/g, '$1:');
+  }
+  return parts.join('');
+}
+
 function buildFootyUiCss() {
   const entry = path.join(ROOT, 'src', 'footy-ui', 'css', 'index.css');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.css');
@@ -360,10 +379,7 @@ function buildFootyUiCss() {
     outfile: minOutfile,
   });
   const monoStack = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
-  let minContent = minResult.outputFiles[0].text.replace(
-    /var\(([^()]+)\)/g,
-    (_, inner) => `var(${inner.replace(/,\s+/g, ',')})`
-  );
+  let minContent = compactMinifiedCss(minResult.outputFiles[0].text);
   if (minContent.split(monoStack).length > 4) {
     minContent = `:root{--_fm:${monoStack}}` + minContent.replaceAll(monoStack, 'var(--_fm)');
   }
@@ -387,22 +403,19 @@ function compactI18nSource(rawSource) {
   const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)])).sort();
   const canPack = keys.every(
     (k) =>
-      !k.includes('\t') &&
-      !k.startsWith('_') &&
+      /^[a-z0-9_]+$/.test(k) &&
       (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
       (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
   );
   let replacement;
   if (canPack) {
-    let prevSegs = [];
+    let prevKey = '';
     const packedKeys = keys.map((k) => {
-      const segs = k.split('_');
-      let m = 0;
-      while (m < prevSegs.length - 1 && m < segs.length - 1 && prevSegs[m] === segs[m]) {
-        m++;
-      }
-      prevSegs = segs;
-      return m > 0 ? '_'.repeat(m) + segs.slice(m).join('_') : k;
+      let lcp = 0;
+      const maxLen = Math.min(prevKey.length, k.length, 27);
+      while (lcp < maxLen && prevKey[lcp] === k[lcp]) lcp++;
+      prevKey = k;
+      return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
     });
     const parts = [
       ...packedKeys,
@@ -418,13 +431,12 @@ function compactI18nSource(rawSource) {
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
       `  const _n = _p.length / 3;\n` +
-      `  let _s = [];\n` +
+      `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
-      `    let k = _p[i],\n` +
-      `      m = 0;\n` +
-      `    while (k[m] === '_') m++;\n` +
-      `    if (m) k = _s.slice(0, m).join('_') + '_' + k.slice(m);\n` +
-      `    _s = k.split('_');\n` +
+      `    let k = _p[i];\n` +
+      `    const _c = k.charCodeAt(0);\n` +
+      `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
+      `    _pre = k;\n` +
       `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
       `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;

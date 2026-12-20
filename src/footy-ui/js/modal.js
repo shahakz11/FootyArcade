@@ -705,7 +705,14 @@ export function FootyModal(cfg) {
       const comparison =
         activeChallenge && opts.score !== undefined
           ? compareChallengeResults(
-              { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+              {
+                gameId: activeGameId,
+                score: opts.score,
+                maxScore: opts.maxScore,
+                lives: opts.lives,
+                won: Boolean(opts.won),
+                outcome,
+              },
               activeChallenge
             )
           : null;
