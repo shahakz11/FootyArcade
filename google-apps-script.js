@@ -472,6 +472,33 @@ function isInternalReferrer_(referrer) {
   return host === 'playmaker.best' || host === 'www.playmaker.best';
 }
 
+var EVENT_TIMESTAMP_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
+var ISO_UTC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/**
+ * Validates a client-supplied ISO-8601 UTC timestamp against a +/- 24 hour skew window.
+ * Falls back to server ISO timestamp when missing, malformed, rolled-over, or out of window.
+ */
+function resolveEventTimestamp(rawTimestamp, nowDate) {
+  var now = nowDate instanceof Date ? nowDate : new Date();
+  var fallback = now.toISOString();
+  if (typeof rawTimestamp !== 'string' || !ISO_UTC_TIMESTAMP_RE.test(rawTimestamp)) {
+    return fallback;
+  }
+  var parsed = new Date(rawTimestamp);
+  var parsedMs = parsed.getTime();
+  if (isNaN(parsedMs)) {
+    return fallback;
+  }
+  if (parsed.toISOString().slice(0, 19) !== rawTimestamp.slice(0, 19)) {
+    return fallback;
+  }
+  if (Math.abs(parsedMs - now.getTime()) > EVENT_TIMESTAMP_MAX_SKEW_MS) {
+    return fallback;
+  }
+  return parsed.toISOString();
+}
+
 /**
  * Resolves event payload into an array matching the sheet's actual header names dynamically.
  */
@@ -1488,7 +1515,8 @@ function doPost(e) {
     var doc = SpreadsheetApp.getActiveSpreadsheet();
     var sheetName = type === 'feedback' ? 'Feedback' : 'Events';
     var sheet = doc.getSheetByName(sheetName);
-    var timestamp = new Date().toISOString();
+    var now = new Date();
+    var timestamp = now.toISOString();
 
     if (type === 'feedback') {
       if (!sheet) {
@@ -1502,7 +1530,8 @@ function doPost(e) {
         sheet = doc.insertSheet(sheetName);
       }
       var eventHeaders = ensureEventsHeaders(sheet);
-      var eventRow = buildEventsRow(eventHeaders, payload, timestamp);
+      var eventTimestamp = resolveEventTimestamp(payload.timestamp, now);
+      var eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
       sheet.appendRow(sanitizeRow(eventRow));
     }
 

@@ -5,40 +5,29 @@ import { runtimeState } from './state.js';
 import { resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
 
-export const ATTRIBUTION_STORAGE_KEYS = [
-  'fa_url_source',
-  'fa_utm_medium',
-  'fa_utm_campaign',
-  'fa_utm_content',
-  'fa_utm_term',
-];
+export const ATTRIBUTION_STORAGE_KEYS =
+  'fa_url_source,fa_utm_medium,fa_utm_campaign,fa_utm_content,fa_utm_term'.split(',');
+
+const getSessionStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
 
 export function readAttributionStorage(key) {
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      return sessionStorage.getItem(key) || '';
-    }
+    return getSessionStorage()?.getItem(key) || '';
   } catch (e) {}
   return '';
 }
 
 export function writeAttributionStorage(key, value) {
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      if (value) {
-        sessionStorage.setItem(key, value);
-      } else {
-        sessionStorage.removeItem(key);
-      }
-    }
+    const s = getSessionStorage();
+    if (s) value ? s.setItem(key, value) : s.removeItem(key);
   } catch (e) {}
 }
 
 export function clearAttributionStorage() {
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      ATTRIBUTION_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
-    }
+    const s = getSessionStorage();
+    if (s) ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key));
   } catch (e) {}
 }
 
@@ -111,13 +100,10 @@ export function getAttributionContext() {
 
     let explicitUrlSource = rawSource?.trim().toLowerCase() || '';
     if (!explicitUrlSource) {
-      const hit = [
-        ['gclid', 'google_ads'],
-        ['fbclid', 'facebook'],
-        ['ttclid', 'tiktok'],
-        ['twclid', 'twitter'],
-        ['msclkid', 'bing'],
-      ].find(([k]) => params.get(k));
+      const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
+        .split(',')
+        .map((p) => p.split(':'))
+        .find(([k]) => params.get(k));
       if (hit) explicitUrlSource = hit[1];
     }
 
@@ -216,11 +202,7 @@ export function getVisitorId() {
 }
 
 export function getSessionId() {
-  return getOrCreateStorageId(
-    typeof sessionStorage !== 'undefined' ? sessionStorage : null,
-    'footy_session_id',
-    's_'
-  );
+  return getOrCreateStorageId(getSessionStorage(), 'footy_session_id', 's_');
 }
 
 // ── Feedback System ──────────────────────────────────────
@@ -270,15 +252,9 @@ function resolveGuideSlug(pathname) {
   return m && m[1] !== 'index' ? m[1] : '';
 }
 
-const LEAGUE_SLUGS = new Set([
-  'premier-league',
-  'la-liga',
-  'champions-league',
-  'serie-a',
-  'bundesliga',
-  'ligue-1',
-  'world-cup',
-]);
+const LEAGUE_SLUGS = new Set(
+  'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'.split(',')
+);
 
 function normalizeLeagueId(raw) {
   const s = String(raw || '')
@@ -335,16 +311,9 @@ export function getActiveGameMetadata() {
     }
   }
   if (typeof window !== 'undefined') {
-    if (typeof window.PUZZLE_NUMBER !== 'undefined') {
-      puzzleNum = window.PUZZLE_NUMBER;
-    } else if (typeof PUZZLE_NUMBER !== 'undefined') {
-      puzzleNum = PUZZLE_NUMBER;
-    }
-    if (typeof window.PUZZLE_ID !== 'undefined') {
-      puzzleId = window.PUZZLE_ID;
-    } else if (typeof PUZZLE_ID !== 'undefined') {
-      puzzleId = PUZZLE_ID;
-    }
+    puzzleNum =
+      window.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
+    puzzleId = window.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
   }
   if (!puzzleId) {
     puzzleId = puzzleNum;
@@ -386,14 +355,17 @@ const NAVIGATION_EVENTS = new Set(
 );
 const PRE_CONSENT_QUEUE_MAX = 20;
 const preConsentQueue = [];
+let hasQueuedGameStart = false;
 
 export function clearPreConsentEvents() {
   preConsentQueue.length = 0;
+  hasQueuedGameStart = false;
 }
 
 export function flushPreConsentEvents() {
   if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
   const queued = preConsentQueue.splice(0, preConsentQueue.length);
+  hasQueuedGameStart = false;
   for (const item of queued) {
     if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
     if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
@@ -420,18 +392,23 @@ export function detachGameStartListeners() {
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const consent = FootyConsent.getConsent();
   if (consent !== 'granted') {
-    if (
-      consent === null &&
-      eventName !== 'page_view' &&
-      !GAME_START_TRIGGER_EVENTS.has(eventName) &&
-      preConsentQueue.length < PRE_CONSENT_QUEUE_MAX
-    ) {
-      const queuedParams = params && typeof params === 'object' ? { ...params } : {};
+    if (consent === null && eventName !== 'page_view') {
+      const isStart = eventName === 'game_start';
+      if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
+      if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
+        if (!isStart && eventName !== 'game_end') return;
+        const i = preConsentQueue.findIndex(
+          (q) => q.eventName !== 'game_start' && q.eventName !== 'game_end'
+        );
+        if (i < 0) return;
+        preConsentQueue.splice(i, 1);
+      }
       preConsentQueue.push({
         eventName,
-        params: queuedParams,
+        params: params && typeof params === 'object' ? { ...params } : {},
         timestamp: new Date().toISOString(),
       });
+      if (isStart) hasQueuedGameStart = true;
     }
     return;
   }
@@ -469,18 +446,12 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     detachGameStartListeners();
   } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
     const startParams = {};
-    for (const k of [
-      'gameId',
-      'puzzleNum',
-      'puzzleId',
-      'contentPuzzleId',
-      'locale',
-      'isBackInTime',
-      'league_id',
-    ]) {
+    for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id'.split(
+      ','
+    )) {
       if (params[k] !== undefined) startParams[k] = params[k];
     }
-    trackEvent('game_start', startParams);
+    trackEvent('game_start', startParams, queuedTimestamp);
   }
 
   const meta = getActiveGameMetadata();
@@ -598,19 +569,10 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         method: payload.method,
         extra_details: payload.extraDetails,
       };
-      for (const [pk, gk, truthy] of [
-        ['step', 'step'],
-        ['target', 'target'],
-        ['isDuplicate', 'is_duplicate'],
-        ['hintType', 'hint_type'],
-        ['hintText', 'hint_text'],
-        ['utmMedium', 'utm_medium', 1],
-        ['utmCampaign', 'utm_campaign', 1],
-        ['utmContent', 'utm_content', 1],
-        ['utmTerm', 'utm_term', 1],
-        ['shareChannel', 'share_channel', 1],
-        ['shareUrl', 'share_url', 1],
-      ]) {
+      for (const pair of 'step:step,target:target,isDuplicate:is_duplicate,hintType:hint_type,hintText:hint_text,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
+        ','
+      )) {
+        const [pk, gk, truthy] = pair.split(':');
         if (truthy ? payload[pk] : payload[pk] !== undefined) gtagParams[gk] = payload[pk];
       }
       for (const k of EXTRA_EVENT_KEYS) {
@@ -832,7 +794,8 @@ export function detectGameStart(e) {
     !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
 
   if (!isGuessInputKeydown && !isEnabledRevealClick) return;
-  if (FootyConsent.getConsent() !== 'granted') return;
+  const consent = FootyConsent.getConsent();
+  if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
 
   trackEvent('game_start');
   if (runtimeState.hasTrackedGameStart) {
