@@ -420,4 +420,73 @@ test('renders Spanish copy on /es/games/* including % Victoria and Estadísticas
   h.FootyUI.closeStatsModal();
 });
 
+test('scopes stats modal to active league storage, shows league subtitle, and hides UTC countdown', () => {
+  const h = createHarness('/games/top_scorers.html');
+  const today = new Date().toISOString().slice(0, 10);
+  // Seed Daily Mode stats (must NOT leak into League Mode)
+  h.localStorage.setItem(
+    'footy_v2_top_scorers',
+    JSON.stringify({
+      played: 15,
+      won: 10,
+      streak: 5,
+      bestStreak: 8,
+      lastPlayedDate: today,
+      lastPuzzleNum: 42,
+      history: {
+        42: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+      },
+    })
+  );
+  // Seed League Mode stats
+  h.localStorage.setItem(
+    'footy_v2_top_scorers_league_premier-league',
+    JSON.stringify({
+      played: 3,
+      won: 3,
+      streak: 3,
+      bestStreak: 3,
+      lastPlayedDate: today,
+      lastPuzzleNum: 3,
+      history: {
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+      },
+    })
+  );
+
+  h.window.FootyLeagueMode = {
+    active: {
+      slug: 'premier-league',
+      gameId: 'top_scorers',
+      leagueName: 'Premier League',
+      storageGameId: 'top_scorers_league_premier-league',
+    },
+  };
+
+  h.fireDOMContentLoaded();
+  const data = h.FootyUI.computeGameStatsData('top_scorers');
+  assert.strictEqual(data.played, 3, 'must read league-scoped played count, not daily 15');
+  assert.strictEqual(data.won, 3, 'must read league-scoped won count');
+  assert.strictEqual(data.winPct, 100);
+  assert.strictEqual(data.streak, 3);
+
+  h.FootyUI.openStatsModal('top_scorers');
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(
+    modal.innerHTML.includes('Premier League • Statistics'),
+    'subtitle must display active league name'
+  );
+  assert.ok(
+    modal.innerHTML.includes('data-league="premier-league"'),
+    'stats card must carry data-league attribute'
+  );
+  assert.ok(
+    modal.innerHTML.includes('fa-stats-footer hidden'),
+    'UTC daily countdown footer must be hidden in League Mode'
+  );
+  h.FootyUI.closeStatsModal();
+});
+
 console.log(`\nAll ${passed} tests passed!`);

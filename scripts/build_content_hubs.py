@@ -2163,7 +2163,7 @@ def render_header(lang, asset_prefix, en_path, es_path):
     </header>"""
 
 
-def render_footer(lang, asset_prefix):
+def render_footer(lang, asset_prefix, extra_scripts=None):
     is_es = lang == "es"
     if is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
@@ -2237,13 +2237,20 @@ def render_footer(lang, asset_prefix):
         for href, label in hub_links
     )
 
+    extra_script_tags = ""
+    if extra_scripts:
+        extra_script_tags = "\n" + "\n".join(
+            f'    <script src="{asset_prefix}{script}?v={ASSET_VERSION}"></script>'
+            for script in extra_scripts
+        )
+
     return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>{rights}</div>
         <div class="fa-footer-links">{legal}</div>
         <div class="fa-footer-links">{hub_html}</div>
     </footer>
     <script src="{asset_prefix}games/footy-i18n.min.js?v={ASSET_VERSION}"></script>
-    <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>
+    <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
 </body>
 </html>"""
 
@@ -2262,6 +2269,24 @@ def _format_mode_list(names, is_es=False):
 def _load_live_games_fallback():
     with open(os.path.join(_ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
         return [g for g in json.load(f) if g.get("status") != "coming_soon"]
+
+
+def _get_league_pack_total(league_slug, game_id):
+    pack_path = os.path.join(_ROOT_DIR, "games", "league-packs", league_slug, game_id, "index.json")
+    if not os.path.isfile(pack_path):
+        pack_path = os.path.join(_ROOT_DIR, "games", "league-packs", league_slug, f"{game_id}.json")
+    if not os.path.isfile(pack_path):
+        return 0
+    try:
+        with open(pack_path, "r", encoding="utf-8") as f:
+            pack = json.load(f)
+        count = pack.get("count")
+        if isinstance(count, int) and count > 0:
+            return count
+        puzzles = pack.get("puzzles")
+        return len(puzzles) if isinstance(puzzles, list) else 0
+    except Exception:
+        return 0
 
 
 def render_league_hub(cfg, records, lang, games=None, date_modified=None):
@@ -2564,7 +2589,8 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     challenge_cards_html = []
     for c in challenges:
         col = c["color"]
-        challenge_cards_html.append(f"""                <a href="{c["href"]}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+        pack_total = _get_league_pack_total(league_slug, c["id"])
+        challenge_cards_html.append(f"""                <a href="{c["href"]}" data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between mb-5">
                             <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:{col}18;border-color:{col}40;color:{col}">
@@ -2576,7 +2602,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                         <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">{esc(c["desc"])}</p>
                     </div>
                     <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:{col}">
-                        <span>{cta_label}</span>
+                        <span data-lm-cta-label>{cta_label}</span>
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>""")
@@ -2917,12 +2943,14 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         og_type="website",
     )
     header_html = render_header(lang, asset_prefix, cfg["en_path"], cfg["es_path"])
-    footer_html = render_footer(lang, asset_prefix)
+    footer_html = render_footer(
+        lang, asset_prefix, extra_scripts=["games/footy-league-mode.min.js"]
+    )
 
     return f"""{head_html}
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-14">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-14" data-league-hub="true" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}">
         <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
@@ -2938,6 +2966,8 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 {esc(hero_sub)}
             </p>
         </section>
+
+        <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="hidden" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
 
         <section class="space-y-6">
             <div class="flex items-center justify-between border-b border-white/10 pb-3">

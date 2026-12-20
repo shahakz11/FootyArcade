@@ -332,6 +332,235 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         ]
         self.assertEqual(len(day51_issues), 0, f"Unexpected issues in Day 51: {day51_issues}")
 
+    def test_prenormalized_canonical_club_name_parity_on_daily_destination_csv(self):
+        """Verify pre-normalized canonical_club_name matches linear-scan reference across all clubs in daily_destination_games.csv."""
+        import csv
+        from scripts.alias_utils import (
+            CLUB_PREFIX_RE,
+            CLUB_SUFFIX_RE,
+            DUMMY_STATUS_CLUBS,
+            KNOWN_CANONICAL_CLUBS,
+            build_normalized_club_alias_map,
+            canonical_club_name,
+            get_club_alias_map,
+            load_aliases_config,
+            normalize_search_text,
+        )
+
+        def linear_reference(c, alias_map):
+            if not c or not isinstance(c, str):
+                return ""
+            c_clean = c.strip().strip(".").strip('"').strip("'")
+            if not c_clean or c_clean.lower() in DUMMY_STATUS_CLUBS:
+                return ""
+            if alias_map and c_clean in alias_map:
+                return alias_map[c_clean]
+            norm = normalize_search_text(c_clean)
+            if alias_map:
+                for k, v in alias_map.items():
+                    if normalize_search_text(k) == norm:
+                        return v
+            if norm in KNOWN_CANONICAL_CLUBS:
+                return KNOWN_CANONICAL_CLUBS[norm]
+            stripped = CLUB_PREFIX_RE.sub("", c_clean)
+            stripped = CLUB_SUFFIX_RE.sub("", stripped)
+            stripped = CLUB_PREFIX_RE.sub("", stripped)
+            stripped = CLUB_SUFFIX_RE.sub("", stripped).strip().strip(".")
+            if stripped and stripped.lower() not in DUMMY_STATUS_CLUBS:
+                if alias_map and stripped in alias_map:
+                    return alias_map[stripped]
+                stripped_norm = normalize_search_text(stripped)
+                if alias_map:
+                    for k, v in alias_map.items():
+                        if normalize_search_text(k) == stripped_norm:
+                            return v
+                if stripped_norm in KNOWN_CANONICAL_CLUBS:
+                    return KNOWN_CANONICAL_CLUBS[stripped_norm]
+                if stripped.startswith("Al ") and not stripped.startswith("Al-"):
+                    stripped = "Al-" + stripped[3:]
+                return stripped
+            return c_clean
+
+        alias_map = get_club_alias_map(load_aliases_config())
+        normalized_alias_map = build_normalized_club_alias_map(alias_map)
+
+        lookups = 0
+        with open("daily_destination_games.csv", "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                for col in ("from_club_name", "to_club_name"):
+                    club = row.get(col, "")
+                    expected = linear_reference(club, alias_map)
+                    actual_pre = canonical_club_name(
+                        club, alias_map, normalized_alias_map=normalized_alias_map
+                    )
+                    actual_auto = canonical_club_name(club, alias_map)
+                    self.assertEqual(actual_pre, expected, f"Mismatch for {club!r}")
+                    self.assertEqual(actual_auto, expected, f"Auto mismatch for {club!r}")
+                    lookups += 1
+
+        self.assertGreater(lookups, 0)
+
+    def test_normalized_alias_map_preserves_first_key_wins_precedence(self):
+        """Verify build_normalized_club_alias_map and canonical_club_name preserve first-key-wins on normalized collisions."""
+        from scripts.alias_utils import build_normalized_club_alias_map, canonical_club_name
+
+        alias_map = {
+            "Atlético-PR": "First Club",
+            "Atletico PR": "Second Club",
+            "São Paulo": "First Stripped",
+            "Sao Paulo": "Second Stripped",
+        }
+        normalized_map = build_normalized_club_alias_map(alias_map)
+
+        # Direct normalized match (non-exact raw spelling) picks the first key
+        self.assertEqual(
+            canonical_club_name("atletico-pr", alias_map, normalized_alias_map=normalized_map),
+            "First Club",
+        )
+        self.assertEqual(canonical_club_name("atletico-pr", alias_map), "First Club")
+
+        # Exact raw key still wins over normalized collision (matching original lookup order)
+        self.assertEqual(
+            canonical_club_name("Atletico PR", alias_map, normalized_alias_map=normalized_map),
+            "Second Club",
+        )
+
+        # Stripped normalized match also uses first-key-wins
+        self.assertEqual(
+            canonical_club_name("FC sao paulo U19", alias_map, normalized_alias_map=normalized_map),
+            "First Stripped",
+        )
+
+    def test_custom_mutable_alias_map_is_not_stale_cached(self):
+        """Verify mutating a custom alias_map dict in place is immediately reflected by canonical_club_name and clean_career_transfers."""
+        from scripts.alias_utils import canonical_club_name, clean_career_transfers
+
+        custom_aliases = {"Fenerbahçe": "Club Alpha"}
+        self.assertEqual(canonical_club_name("fenerbahce", custom_aliases), "Club Alpha")
+
+        # Mutate the same dict object in place (identical id(custom_aliases))
+        custom_aliases["Fenerbahçe"] = "Club Beta"
+        self.assertEqual(canonical_club_name("fenerbahce", custom_aliases), "Club Beta")
+
+        records = [
+            {
+                "from_club_name": "fenerbahce",
+                "to_club_name": "Lyon",
+                "transfer_date": "2022-07-01",
+                "transfer_fee": 5000000,
+                "transfer_type": "Transfer",
+            }
+        ]
+        cleaned_first = clean_career_transfers(records, custom_aliases)
+        self.assertEqual(cleaned_first[0]["from_club_name"], "Club Beta")
+
+        custom_aliases["Fenerbahçe"] = "Club Gamma"
+        cleaned_second = clean_career_transfers(records, custom_aliases)
+        self.assertEqual(cleaned_second[0]["from_club_name"], "Club Gamma")
+
+    def test_load_transfer_destination_caches_alias_config_and_invalidates(self):
+        """Verify load_transfer_destination parses aliases_config.json once across days and invalidates on clear or file change."""
+        import json
+        from unittest import mock
+        import fetch_daily
+        from scripts.player_catalog_cache import clear_player_catalog_cache
+
+        fetch_daily.clear_csv_loader_cache()
+        clear_player_catalog_cache()
+        try:
+            orig_load_aliases = fetch_daily.load_aliases_config
+            orig_json_load = json.load
+            alias_load_calls = 0
+            alias_json_parses = 0
+
+            def counting_load_aliases(*args, **kwargs):
+                nonlocal alias_load_calls
+                alias_load_calls += 1
+                return orig_load_aliases(*args, **kwargs)
+
+            def counting_json_load(fp, *args, **kwargs):
+                nonlocal alias_json_parses
+                name = getattr(fp, "name", "")
+                if isinstance(name, str) and name.endswith("aliases_config.json"):
+                    alias_json_parses += 1
+                return orig_json_load(fp, *args, **kwargs)
+
+            with (
+                mock.patch.object(
+                    fetch_daily, "load_aliases_config", side_effect=counting_load_aliases
+                ),
+                mock.patch("json.load", side_effect=counting_json_load),
+            ):
+                for day in range(1, 21):
+                    game_data, _ = fetch_daily.load_transfer_destination(day)
+                    self.assertIsNotNone(game_data)
+
+            self.assertEqual(alias_load_calls, 1)
+            self.assertEqual(alias_json_parses, 1)
+
+            # Clearing the CSV loader cache invalidates _CLUB_ALIAS_MAP_CACHE
+            fetch_daily.clear_csv_loader_cache()
+            self.assertEqual(len(fetch_daily._CLUB_ALIAS_MAP_CACHE), 0)
+
+            # File-signature invalidation when aliases_config.json changes on disk
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                cfg_path = os.path.join(tmp_dir, "aliases_config.json")
+                with open(cfg_path, "w", encoding="utf-8") as f:
+                    json.dump(
+                        {
+                            "version": 1,
+                            "clubs": {
+                                "groups": [
+                                    {
+                                        "display_name": "Club One",
+                                        "aliases": ["Custom Alias"],
+                                        "hidden": False,
+                                    }
+                                ],
+                                "hidden_standalone": [],
+                            },
+                            "players": {"groups": [], "hidden": []},
+                        },
+                        f,
+                    )
+
+                with (
+                    mock.patch.object(fetch_daily, "get_config_path", return_value=cfg_path),
+                    mock.patch("scripts.alias_utils.get_config_path", return_value=cfg_path),
+                ):
+                    alias_map_1, norm_map_1 = fetch_daily._get_cached_club_alias_maps()
+                    self.assertEqual(alias_map_1.get("Custom Alias"), "Club One")
+                    self.assertEqual(norm_map_1.get("custom alias"), "Club One")
+
+                    # Atomically replace config with updated alias target
+                    tmp_cfg = cfg_path + ".tmp"
+                    with open(tmp_cfg, "w", encoding="utf-8") as f:
+                        json.dump(
+                            {
+                                "version": 1,
+                                "clubs": {
+                                    "groups": [
+                                        {
+                                            "display_name": "Club Two Updated",
+                                            "aliases": ["Custom Alias"],
+                                            "hidden": False,
+                                        }
+                                    ],
+                                    "hidden_standalone": [],
+                                },
+                                "players": {"groups": [], "hidden": []},
+                            },
+                            f,
+                        )
+                    os.replace(tmp_cfg, cfg_path)
+
+                    alias_map_2, norm_map_2 = fetch_daily._get_cached_club_alias_maps()
+                    self.assertEqual(alias_map_2.get("Custom Alias"), "Club Two Updated")
+                    self.assertEqual(norm_map_2.get("custom alias"), "Club Two Updated")
+        finally:
+            fetch_daily.clear_csv_loader_cache()
+            clear_player_catalog_cache()
+
 
 if __name__ == "__main__":
     unittest.main()

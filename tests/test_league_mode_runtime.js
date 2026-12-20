@@ -663,14 +663,235 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
   }
 
-  console.log('✓ Core league mode runtime tests passed');
+  // 9. Failed league pack fetch renders localized EN/ES error banner instead of silently booting Daily Mode
+  {
+    let fetchAttempt = 0;
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_scorers',
+      count: 1,
+      puzzles: [{ id: 'pl-1', puzzle_num: 1, data: { name: 'PL 2024/25', scorers: [] } }],
+    };
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: async () => {
+        fetchAttempt += 1;
+        if (fetchAttempt === 1) throw new Error('Network down');
+        return { ok: true, json: async () => mockPack };
+      },
+    });
 
-  // 9. Deferred page_view in League Mode (pack load + fetch fallback) and synchronous on daily
+    // Enhance element querySelector/listeners in this test to verify Retry & Daily click handlers
+    const btnListeners = new Map();
+    const origCreate = sandbox.document.createElement.bind(sandbox.document);
+    sandbox.document.createElement = (tag) => {
+      const el = origCreate(tag);
+      el.querySelector = (sel) => {
+        if (sel === '#fa-lm-retry-btn' || sel === '#fa-lm-error-daily') {
+          return {
+            addEventListener(evt, fn) {
+              btnListeners.set(sel, fn);
+            },
+          };
+        }
+        return null;
+      };
+      return el;
+    };
+
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'top_scorers',
+        embeddedData: { name: 'Daily Fallback', scorers: [] },
+        embeddedPuzzleNum: 99,
+      },
+      (ctx) => {
+        started = ctx;
+      }
+    );
+
+    assert.strictEqual(started, null, 'Failed pack fetch must NOT silently boot Daily Mode');
+    const banner = main.children.find((c) => c.id === 'fa-league-error-banner');
+    assert.ok(banner, 'Error recovery banner must be mounted in <main>');
+    assert.strictEqual(banner.getAttribute('role'), 'alert');
+    assert.ok(banner.innerHTML.includes('/leagues/premier-league/'));
+    assert.ok(banner.innerHTML.includes('Retry'));
+    assert.ok(banner.innerHTML.includes('Play Daily Puzzle Instead'));
+
+    // Clicking Retry re-fetches and boots League Mode
+    assert.ok(btnListeners.has('#fa-lm-retry-btn'), 'Retry button handler must be attached');
+    await btnListeners.get('#fa-lm-retry-btn')();
+    // Wait a microtask for retry promise
+    await new Promise((r) => setImmediate(r));
+    assert.ok(started && started.gameData.name === 'PL 2024/25', 'Retry should boot league pack');
+    assert.strictEqual(sandbox.FootyLeagueMode.active.slug, 'premier-league');
+  }
+
+  // 10. Spanish World Cup fetch failure shows Spanish recovery banner and explicit Daily fallback works
+  {
+    const { sandbox, main } = createSandbox({
+      pathname: '/es/games/this_and_that.html',
+      search: '?league=world-cup',
+      lang: 'es',
+      fetchImpl: async () => ({ ok: false, status: 503 }),
+    });
+    const btnListeners = new Map();
+    const origCreate = sandbox.document.createElement.bind(sandbox.document);
+    sandbox.document.createElement = (tag) => {
+      const el = origCreate(tag);
+      el.querySelector = (sel) => {
+        if (sel === '#fa-lm-retry-btn' || sel === '#fa-lm-error-daily') {
+          return {
+            addEventListener(evt, fn) {
+              btnListeners.set(sel, fn);
+            },
+          };
+        }
+        return null;
+      };
+      return el;
+    };
+
+    let started = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'this_and_that',
+        embeddedData: { category: 'daily_fallback' },
+        embeddedPuzzleNum: 55,
+      },
+      (ctx) => {
+        started = ctx;
+      }
+    );
+
+    assert.strictEqual(started, null, 'Spanish pack fetch failure must not silently boot Daily');
+    const banner = main.children.find((c) => c.id === 'fa-league-error-banner');
+    assert.ok(banner, 'Spanish error banner must render');
+    assert.ok(banner.innerHTML.includes('/es/ligas/mundial/'));
+    assert.ok(banner.innerHTML.includes('Reintentar'));
+    assert.ok(banner.innerHTML.includes('Jugar Reto Diario'));
+
+    // Explicit Daily fallback boots Daily Mode
+    btnListeners.get('#fa-lm-error-daily')();
+    assert.ok(started && started.gameData.category === 'daily_fallback');
+    assert.strictEqual(sandbox.FootyLeagueMode.active, null);
+  }
+
+  // 11. Hub progress hydrator hydrates EN and ES league hubs from localStorage
+  {
+    const { sandbox, store } = createSandbox({
+      pathname: '/leagues/premier-league/',
+      search: '',
+      lang: 'en',
+    });
+
+    store['footy_v2_top_scorers_league_premier-league'] = JSON.stringify({
+      played: 3,
+      won: 3,
+      history: {
+        1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' },
+        2: { won: true, score: 10, maxScore: 10, date: '2026-12-19' },
+        3: { won: true, score: 10, maxScore: 10, date: '2026-12-19' },
+      },
+    });
+    store['footy_v2_top_transfers_league_premier-league'] = JSON.stringify({
+      played: 2,
+      won: 2,
+      history: {
+        1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' },
+        2: { won: true, score: 10, maxScore: 10, date: '2026-12-19' },
+      },
+    });
+
+    function makeHubCard(gameId, title, packTotal, color) {
+      const card = makeElement('a');
+      card.setAttribute('href', `/games/${gameId}.html?league=premier-league`);
+      card.setAttribute('data-league-slug', 'premier-league');
+      card.setAttribute('data-game-id', gameId);
+      card.setAttribute('data-pack-total', String(packTotal));
+      card.setAttribute('data-accent-color', color);
+      const inner = makeElement('div');
+      const topRow = makeElement('div');
+      const iconBox = makeElement('div');
+      const tagSpan = makeElement('span');
+      topRow.appendChild(iconBox);
+      topRow.appendChild(tagSpan);
+      const h3 = makeElement('h3');
+      h3.textContent = title;
+      inner.appendChild(topRow);
+      inner.appendChild(h3);
+      const ctaRow = makeElement('div');
+      const ctaSpan = makeElement('span');
+      ctaSpan.textContent = 'PLAY CHALLENGE';
+      ctaRow.appendChild(ctaSpan);
+      card.appendChild(inner);
+      card.appendChild(ctaRow);
+      card.querySelector = (sel) => {
+        if (sel === 'h3') return h3;
+        if (sel === '[data-lm-cta-label]') return ctaSpan;
+        if (sel === '.fa-lm-card-progress') {
+          return card.children.find((c) => c.className === 'fa-lm-card-progress') || null;
+        }
+        if (sel === '.fa-lm-completed-badge') {
+          return topRow.children.find((c) => c.className === 'fa-lm-badge-group') || null;
+        }
+        return null;
+      };
+      return { card, ctaSpan, topRow };
+    }
+
+    const c1 = makeHubCard('top_scorers', 'TOP SCORERS', 14, '#f59e0b');
+    const c2 = makeHubCard('top_transfers', 'TOP TRANSFERS', 2, '#00f0ff');
+    const c3 = makeHubCard('teammates', 'TEAMMATES', 50, '#06b6d4');
+
+    const strip = makeElement('section');
+    strip.id = 'fa-league-hub-progress';
+    strip.classList.add('hidden');
+    strip.setAttribute('data-league-slug', 'premier-league');
+    strip.setAttribute('data-league-name', 'Premier League');
+    sandbox.document.body.appendChild(strip);
+    sandbox.document.querySelectorAll = (sel) => {
+      if (sel.includes('data-league-slug')) return [c1.card, c2.card, c3.card];
+      return [];
+    };
+
+    const summary = sandbox.FootyLeagueMode.hydrateLeagueHub();
+    assert.strictEqual(summary.totalSolved, 5);
+    assert.strictEqual(summary.totalPuzzles, 66);
+    assert.strictEqual(strip.classList.contains('hidden'), false);
+    assert.ok(strip.innerHTML.includes('5 / 66 PUZZLES SOLVED'));
+    assert.ok(strip.innerHTML.includes('CONTINUE: TOP SCORERS #4'));
+    assert.strictEqual(
+      c1.card.getAttribute('href'),
+      '/games/top_scorers.html?league=premier-league&p=4'
+    );
+    assert.strictEqual(c1.ctaSpan.textContent, 'CONTINUE #4');
+    assert.strictEqual(c2.ctaSpan.textContent, 'REPLAY PACK');
+    assert.strictEqual(
+      c2.card.getAttribute('href'),
+      '/games/top_transfers.html?league=premier-league&p=1'
+    );
+    assert.ok(
+      c2.topRow.children.some((ch) => ch.className === 'fa-lm-badge-group'),
+      'Completed pack must receive COMPLETED badge'
+    );
+    assert.strictEqual(c3.ctaSpan.textContent, 'START PACK');
+  }
+
+  // 12. Deferred page_view in League Mode (pack load + explicit daily fallback) and synchronous on daily
   {
     const runBootPageViewTest = async ({ search, packOk }) => {
       const store = { playmaker_cookie_consent: 'granted' };
       const tracked = [];
       const docListeners = {};
+      const btnListeners = new Map();
       const localStorage = {
         getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
         setItem: (k, v) => {
@@ -699,7 +920,16 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
         getElementById: () => null,
         createElement: (tag) => {
           const el = makeElement(tag);
-          el.querySelector = () => makeElement('div');
+          el.querySelector = (sel) => {
+            if (sel === '#fa-lm-retry-btn' || sel === '#fa-lm-error-daily') {
+              return {
+                addEventListener(evt, fn) {
+                  btnListeners.set(sel, fn);
+                },
+              };
+            }
+            return makeElement('div');
+          };
           return el;
         },
       };
@@ -766,7 +996,12 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
         },
         () => {}
       );
-      return { syncPageViews, pageViews: tracked.filter((e) => e.eventName === 'page_view') };
+      return {
+        syncPageViews,
+        main,
+        btnListeners,
+        getPageViews: () => tracked.filter((e) => e.eventName === 'page_view'),
+      };
     };
 
     // Valid league pack: deferred on DOMContentLoaded, then fires once with league puzzle metadata
@@ -776,26 +1011,35 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       0,
       'League Mode must defer synchronous page_view on DOMContentLoaded'
     );
-    assert.strictEqual(validRes.pageViews.length, 1);
-    assert.strictEqual(validRes.pageViews[0].puzzleNum, 1);
-    assert.strictEqual(validRes.pageViews[0].puzzleId, 'pl-2025');
-    assert.strictEqual(validRes.pageViews[0].league_id, 'premier-league');
+    const validPageViews = validRes.getPageViews();
+    assert.strictEqual(validPageViews.length, 1);
+    assert.strictEqual(validPageViews[0].puzzleNum, 1);
+    assert.strictEqual(validPageViews[0].puzzleId, 'pl-2025');
+    assert.strictEqual(validPageViews[0].league_id, 'premier-league');
 
-    // Failed league pack fetch: falls back to daily and emits page_view once with daily metadata
+    // Failed league pack fetch: shows error banner without silent daily page_view; explicit Daily click emits page_view once
     const failRes = await runBootPageViewTest({ search: '?league=premier-league', packOk: false });
     assert.strictEqual(failRes.syncPageViews, 0);
-    assert.strictEqual(failRes.pageViews.length, 1);
-    assert.strictEqual(failRes.pageViews[0].puzzleNum, 99);
-    assert.strictEqual(failRes.pageViews[0].league_id, '');
+    assert.ok(
+      failRes.main.children.find((c) => c.id === 'fa-league-error-banner'),
+      'Failed league pack fetch must render error banner'
+    );
+    assert.strictEqual(failRes.getPageViews().length, 0);
+    failRes.btnListeners.get('#fa-lm-error-daily')();
+    const fallbackPageViews = failRes.getPageViews();
+    assert.strictEqual(fallbackPageViews.length, 1);
+    assert.strictEqual(fallbackPageViews[0].puzzleNum, 99);
+    assert.strictEqual(fallbackPageViews[0].league_id, '');
 
     // Daily route: still fires page_view synchronously on DOMContentLoaded
     const dailyRes = await runBootPageViewTest({ search: '', packOk: true });
     assert.strictEqual(dailyRes.syncPageViews, 1);
-    assert.strictEqual(dailyRes.pageViews.length, 1);
-    assert.strictEqual(dailyRes.pageViews[0].puzzleNum, 99);
+    const dailyPageViews = dailyRes.getPageViews();
+    assert.strictEqual(dailyPageViews.length, 1);
+    assert.strictEqual(dailyPageViews[0].puzzleNum, 99);
   }
 
-  // 10. FootyStorage scope hook isolates stats.js, modal.js game_end, daily-progress.js, and post-game CTAs
+  // 13. FootyStorage scope hook isolates stats.js, modal.js game_end, daily-progress.js, and post-game CTAs
   {
     const today = new Date().toISOString().slice(0, 10);
     const mockPack = {

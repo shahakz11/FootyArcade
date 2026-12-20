@@ -11,6 +11,7 @@ try:
 except ImportError:
     pd = None
 from scripts.alias_utils import (
+    build_normalized_club_alias_map,
     load_aliases_config,
     get_club_alias_map,
     clean_career_transfers,
@@ -1554,6 +1555,7 @@ def main():
     dest_games_list = []
     clubs_in_careers = set()
     needed_dest_days = max(0, num_days - dest_existing_max)
+    normalized_aliases = build_normalized_club_alias_map(aliases)
 
     for pid in candidate_pids:
         if len(dest_games_list) >= needed_dest_days:
@@ -1567,7 +1569,9 @@ def main():
         if normalize_search_text(p_name_val) in used_dest_names:
             continue
         raw_recs = p_transfers.to_dict("records")
-        cleaned_recs = clean_career_transfers(raw_recs, aliases)
+        cleaned_recs = clean_career_transfers(
+            raw_recs, aliases, normalized_alias_map=normalized_aliases
+        )
         if len(cleaned_recs) < 2:
             continue
         # Ensure all clubs have verified coordinates and exist in catalog (for append-only Days 181+)
