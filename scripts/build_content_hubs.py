@@ -2293,6 +2293,141 @@ def _get_league_pack_total(league_slug, game_id):
         return 0
 
 
+def _format_league_pack_badge(game_id, pack_total, is_es=False, is_intl=False):
+    if game_id == "top_scorers":
+        if is_es:
+            return f"{pack_total} TEMPORADA" if pack_total == 1 else f"{pack_total} TEMPORADAS"
+        return f"{pack_total} SEASON" if pack_total == 1 else f"{pack_total} SEASONS"
+    if game_id == "top_transfers":
+        if is_intl:
+            if is_es:
+                return (
+                    f"{pack_total} NACIONALIDAD"
+                    if pack_total == 1
+                    else f"{pack_total} NACIONALIDADES"
+                )
+            return f"{pack_total} NATIONALITY" if pack_total == 1 else f"{pack_total} NATIONALITIES"
+        if is_es:
+            return f"{pack_total} CLUB" if pack_total == 1 else f"{pack_total} CLUBES"
+        return f"{pack_total} CLUB" if pack_total == 1 else f"{pack_total} CLUBS"
+    if game_id == "linem_up":
+        if is_es:
+            return f"{pack_total} PARTIDO" if pack_total == 1 else f"{pack_total} PARTIDOS"
+        return f"{pack_total} MATCH" if pack_total == 1 else f"{pack_total} MATCHES"
+    return f"{pack_total} PUZZLE" if pack_total == 1 else f"{pack_total} PUZZLES"
+
+
+def _build_league_challenge_desc(
+    game_id, game_meta, league_name, award_name, pack_total, is_es=False, is_intl=False
+):
+    if is_intl:
+        intl_descs_es = {
+            "top_transfers": f"Adivina los 10 fichajes récord por selección en {pack_total} nacionalidades FIFA verificadas.",
+            "passport_fc": "Desbloquea 4 sellos progresivos de nacionalidad con estrellas y leyendas mundialistas.",
+            "transfer_destination": "Recorre paso a paso y en orden inverso la carrera de estrellas internacionales.",
+            "this_and_that": "Encuentra futbolistas que cumplan dos criterios combinados de club y selección.",
+            "teammates": "Identifica a 10 compañeros de carrera de campeones del mundo por sus retratos.",
+            "more_or_less": "Predice si las estadísticas de carrera de estrellas mundialistas son mayores o menores.",
+            "player_chain": "Deduce al futbolista internacional misterioso conectando su cadena de clubes.",
+            "played_with": "Adivina a la estrella internacional a partir de sus 5 compañeros más frecuentes.",
+            "anyone_but": "Completa 3 tablas de criterios internacionales evitando a la estrella excluida.",
+        }
+        intl_descs_en = {
+            "top_transfers": f"Name the top 10 record signings across {pack_total} tracked FIFA nationalities.",
+            "passport_fc": "Unlock 4 progressive nationality stamps featuring World Cup stars and legends.",
+            "transfer_destination": "Trace World Cup stars and international career paths club-by-club.",
+            "this_and_that": "Name players matching dual intersections of nationalities and iconic clubs.",
+            "teammates": "Identify 10 career teammates of international stars from portraits and shared clubs.",
+            "more_or_less": "Predict higher or lower career stats across a 10-round chain of World Cup stars.",
+            "player_chain": "Deduce the mystery international star across an expanding career club chain.",
+            "played_with": "Guess the mystery World Cup star from 5 teammates ordered by matches together.",
+            "anyone_but": "Fill 3 international trivia tables while avoiding the excluded superstar.",
+        }
+        desc = (intl_descs_es if is_es else intl_descs_en).get(game_id)
+        if desc:
+            return desc
+    else:
+        dom_descs_es = {
+            "top_scorers": f"Adivina el top 10 de goleadores de {league_name} en {pack_total} temporadas verificadas.",
+            "top_transfers": f"Nombra los fichajes récord de los clubes de {league_name} con datos de Transfermarkt.",
+            "linem_up": f"Reconstruye el once inicial en {pack_total} {'partido histórico' if pack_total == 1 else 'partidos históricos'} de {league_name}.",
+            "transfer_destination": f"Recorre paso a paso la trayectoria de estrellas de {league_name} club por club.",
+            "teammates": f"Identifica a 10 compañeros de carrera de estrellas de {league_name} por sus fotos.",
+            "more_or_less": f"Predice estadísticas de carrera mayores o menores con estrellas de {league_name}.",
+            "passport_fc": f"Adivina futbolistas de {league_name} completando 4 sellos de nacionalidad.",
+            "this_and_that": f"Nombra jugadores que cumplen dos criterios combinados de clubes de {league_name}.",
+            "club_connect": f"Descubre qué club de {league_name} fichó a los 5 jugadores revelados.",
+            "player_chain": f"Deduce al jugador misterioso de {league_name} conectando su cadena de clubes.",
+            "played_with": f"Adivina a la estrella de {league_name} por sus 5 compañeros con más partidos juntos.",
+            "anyone_but": f"Completa 3 tablas de trivia de {league_name} evitando a la estrella excluida.",
+        }
+        dom_descs_en = {
+            "top_scorers": f"Guess the top 10 {league_name} {award_name} leaders across {pack_total} verified seasons.",
+            "top_transfers": f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees.",
+            "linem_up": f"Identify the starting XI from {pack_total} iconic {league_name} {'match' if pack_total == 1 else 'matches'}.",
+            "transfer_destination": f"Trace a {league_name} star's career path from club to club in reverse order.",
+            "teammates": f"Find the {league_name} stars who shared the pitch together across 10 rounds.",
+            "more_or_less": f"Predict higher or lower career stats across a 10-round chain of {league_name} stars.",
+            "passport_fc": f"Complete a {league_name} club passport by unlocking 4 progressive nationality stamps.",
+            "this_and_that": f"Name players matching both {league_name} club and career criteria in head-to-head trivia.",
+            "club_connect": f"Identify the single {league_name} club that signed all 5 revealed players.",
+            "player_chain": f"Deduce the mystery {league_name} star across an expanding chain of career clubs.",
+            "played_with": f"Guess the mystery {league_name} player from 5 teammates ordered by shared appearances.",
+            "anyone_but": f"Fill 3 {league_name} trivia tables while avoiding the excluded superstar.",
+        }
+        desc = (dom_descs_es if is_es else dom_descs_en).get(game_id)
+        if desc:
+            return desc
+
+    if is_es:
+        return game_meta.get("geoSummary_es") or game_meta.get("description_es") or ""
+    return game_meta.get("geoSummary") or game_meta.get("description") or ""
+
+
+def _build_league_hub_challenges(
+    league_slug, league_name, award_name, game_prefix, league_qs, games_by_id, is_es, is_intl
+):
+    from scripts import build_league_packs
+
+    ordered_modes = (
+        build_league_packs.INTERNATIONAL_MODES if is_intl else build_league_packs.DOMESTIC_MODES
+    )
+    challenges = []
+    for game_id in ordered_modes:
+        pack_total = _get_league_pack_total(league_slug, game_id)
+        if pack_total <= 0:
+            continue
+        game_meta = games_by_id.get(game_id, {})
+        raw_name = (
+            game_meta.get("name_es") if is_es else game_meta.get("name")
+        ) or game_id.replace("_", " ").title()
+        icon = game_meta.get("icon") or "sports_soccer"
+        color = game_meta.get("accentHex") or "#39ff14"
+        badge = _format_league_pack_badge(game_id, pack_total, is_es=is_es, is_intl=is_intl)
+        desc = _build_league_challenge_desc(
+            game_id,
+            game_meta,
+            league_name,
+            award_name,
+            pack_total,
+            is_es=is_es,
+            is_intl=is_intl,
+        )
+        challenges.append(
+            {
+                "id": game_id,
+                "href": f"{game_prefix}{game_id}.html{league_qs}",
+                "title": raw_name.upper(),
+                "badge": badge,
+                "pack_total": pack_total,
+                "icon": icon,
+                "color": color,
+                "desc": desc,
+            }
+        )
+    return challenges
+
+
 def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     if games is None:
@@ -2310,8 +2445,6 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         if is_es
         else teammates_game.get("name", "Teammates")
     )
-    teammates_icon = teammates_game.get("icon", "diversity_3")
-    teammates_color = teammates_game.get("accentHex", "#06b6d4")
 
     asset_prefix = "../../../" if is_es else "../../"
     canonical_path = cfg["es_path"] if is_es else cfg["en_path"]
@@ -2357,175 +2490,16 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         "passport_club_count": records.get("passport_club_count", 0),
     }
 
-    if is_intl:
-        challenges = [
-            {
-                "id": "top_transfers",
-                "href": f"{game_prefix}top_transfers.html{league_qs}",
-                "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
-                "badge": f"{records['nationality_count']} NACIONALIDADES"
-                if is_es
-                else f"{records['nationality_count']} NATIONALITIES",
-                "icon": "payments",
-                "color": "#00f0ff",
-                "desc": (
-                    f"Adivina los 10 fichajes más caros por selección en {records['nationality_count']} nacionalidades FIFA verificadas."
-                    if is_es
-                    else f"Name the top 10 record permanent signings across {records['nationality_count']} tracked FIFA nationalities."
-                ),
-            },
-            {
-                "id": "passport_fc",
-                "href": f"{game_prefix}passport_fc.html{league_qs}",
-                "title": "PASAPORTE FC" if is_es else "PASSPORT FC",
-                "badge": f"{records['passport_total_rows']} SELLOS"
-                if is_es
-                else f"{records['passport_total_rows']} STAMPS",
-                "icon": "public",
-                "color": "#a855f7",
-                "desc": (
-                    f"Desbloquea 4 sellos progresivos de nacionalidad (de Fácil a El Unicornio) en {records['passport_club_count']} clubes."
-                    if is_es
-                    else f"Unlock 4 progressive nationality stamps (Easy to The Unicorn) across {records['passport_club_count']} clubs."
-                ),
-            },
-            {
-                "id": "transfer_destination",
-                "href": f"{game_prefix}transfer_destination.html{league_qs}",
-                "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
-                "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
-                "icon": "alt_route",
-                "color": "#39ff14",
-                "desc": (
-                    "Recorre paso a paso y en orden inverso la carrera sénior de estrellas internacionales y campeones del mundo."
-                    if is_es
-                    else "Trace World Cup stars and international career paths club-by-club in reverse chronological order."
-                ),
-            },
-            {
-                "id": "this_and_that",
-                "href": f"{game_prefix}this_and_that.html{league_qs}",
-                "title": "ESTO Y AQUELLO" if is_es else "THIS & THAT",
-                "badge": "CRUCE INTERNACIONAL" if is_es else "CLUB × NATION",
-                "icon": "join_inner",
-                "color": "#f59e0b",
-                "desc": (
-                    "Encuentra futbolistas que cumplan dos criterios combinados de club, liga o nacionalidad internacional."
-                    if is_es
-                    else "Name players matching dual intersections of international nationalities, leagues, and iconic clubs."
-                ),
-            },
-            {
-                "id": "teammates",
-                "href": f"{game_prefix}teammates.html{league_qs}",
-                "title": teammates_name.upper(),
-                "badge": "10 RONDAS" if is_es else "10 ROUNDS",
-                "icon": teammates_icon,
-                "color": teammates_color,
-                "desc": (
-                    "Identifica a 10 compañeros de carrera de estrellas internacionales a partir de sus fotos y clubes compartidos."
-                    if is_es
-                    else "Identify 10 career teammates of international stars from their portraits and shared clubs, easiest to hardest."
-                ),
-            },
-        ]
-    else:
-        match_badge_en = (
-            "EUROPEAN XIs"
-            if records["linem_count"] == 0
-            else (
-                f"{records['linem_count']} MATCH"
-                if records["linem_count"] == 1
-                else f"{records['linem_count']} MATCHES"
-            )
-        )
-        match_badge_es = (
-            "ONCES EUROPEOS"
-            if records["linem_count"] == 0
-            else (
-                f"{records['linem_count']} PARTIDO"
-                if records["linem_count"] == 1
-                else f"{records['linem_count']} PARTIDOS"
-            )
-        )
-        linem_desc_en = (
-            f"Reconstruct 6 hidden starters in iconic European starting XIs featuring {league_name} stars."
-            if records["linem_count"] == 0
-            else f"Reconstruct missing starters from {records['linem_count']} iconic {league_name} starting XI {'match' if records['linem_count'] == 1 else 'matches'}."
-        )
-        linem_desc_es = (
-            f"Reconstruye 6 titulares ocultos en alineaciones históricas europeas con estrellas de {league_name}."
-            if records["linem_count"] == 0
-            else (
-                f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineación histórica de {league_name} y Europa."
-                if records["linem_count"] == 1
-                else f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineaciones históricas de {league_name} y Europa."
-            )
-        )
-
-        challenges = [
-            {
-                "id": "top_scorers",
-                "href": f"{game_prefix}top_scorers.html{league_qs}",
-                "title": "MÁXIMOS GOLEADORES" if is_es else "TOP SCORERS",
-                "badge": award_name.upper(),
-                "icon": "emoji_events",
-                "color": "#f59e0b",
-                "desc": (
-                    f"Adivina el top 10 de goleadores de {league_name} en {records['season_count']} temporadas verificadas."
-                    if is_es
-                    else f"Guess the top 10 {league_name} {award_name} leaders across {records['season_count']} verified seasons."
-                ),
-            },
-            {
-                "id": "top_transfers",
-                "href": f"{game_prefix}top_transfers.html{league_qs}",
-                "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
-                "badge": "RÉCORDS DE CLUB" if is_es else "CLUB RECORDS",
-                "icon": "payments",
-                "color": "#00f0ff",
-                "desc": (
-                    f"Nombra los fichajes permanentes más caros de los clubes históricos de {league_name}."
-                    if is_es
-                    else f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees."
-                ),
-            },
-            {
-                "id": "linem_up",
-                "href": f"{game_prefix}linem_up.html{league_qs}",
-                "title": linem_name.upper(),
-                "badge": match_badge_es if is_es else match_badge_en,
-                "icon": "scoreboard",
-                "color": "#a3e635",
-                "desc": linem_desc_es if is_es else linem_desc_en,
-            },
-            {
-                "id": "transfer_destination",
-                "href": f"{game_prefix}transfer_destination.html{league_qs}",
-                "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
-                "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
-                "icon": "alt_route",
-                "color": "#39ff14",
-                "desc": (
-                    f"Recorre paso a paso y en orden inverso la trayectoria de estrellas de {league_name}."
-                    if is_es
-                    else f"Trace {league_name} star career paths club-by-club in reverse chronological order."
-                ),
-            },
-            {
-                "id": "teammates",
-                "href": f"{game_prefix}teammates.html{league_qs}",
-                "title": teammates_name.upper(),
-                "badge": "10 RONDAS" if is_es else "10 ROUNDS",
-                "icon": teammates_icon,
-                "color": teammates_color,
-                "desc": (
-                    f"Identifica a 10 compañeros de carrera de estrellas de {league_name} por sus fotos y clubes compartidos."
-                    if is_es
-                    else f"Identify 10 career teammates of {league_name} stars from their portraits and shared clubs, easiest to hardest."
-                ),
-            },
-        ]
+    challenges = _build_league_hub_challenges(
+        league_slug=league_slug,
+        league_name=league_name,
+        award_name=award_name,
+        game_prefix=game_prefix,
+        league_qs=league_qs,
+        games_by_id=games_by_id,
+        is_es=is_es,
+        is_intl=is_intl,
+    )
 
     faqs_raw = cfg["faqs_es"] if is_es else cfg["faqs_en"]
     faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in faqs_raw]
@@ -2593,21 +2567,21 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     challenge_cards_html = []
     for c in challenges:
         col = c["color"]
-        pack_total = _get_league_pack_total(league_slug, c["id"])
-        challenge_cards_html.append(f"""                <a href="{c["href"]}" data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+        pack_total = c.get("pack_total") or _get_league_pack_total(league_slug, c["id"])
+        challenge_cards_html.append(f"""                <a href="{c["href"]}" data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:{col}18;border-color:{col}40;color:{col}">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:{col}18;border-color:{col}40;color:{col}">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{c["icon"]}</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:{col}18;border-color:{col}55;color:{col}">{esc(c["badge"])}</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:{col}18;border-color:{col}55;color:{col}">{esc(c["badge"])}</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:{col}">{esc(c["title"])}</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">{esc(c["desc"])}</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:{col}">{esc(c["title"])}</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">{esc(c["desc"])}</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:{col}">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:{col}">
                         <span data-lm-cta-label>{cta_label}</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>""")
 
@@ -2973,12 +2947,12 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
 
         <section id="fa-league-hub-progress" data-league-slug="{esc(league_slug)}" data-league-name="{esc(league_name)}" class="hidden" aria-label="{"Progreso de Liga" if is_es else "League Progress"}"></section>
 
-        <section class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">{esc(modes_pill)}</span>
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">{esc(modes_pill)}</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(challenge_cards_html)}
             </div>
         </section>
