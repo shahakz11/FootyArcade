@@ -2464,8 +2464,7 @@
           } catch (_) {}
           if (
             leagueId &&
-            typeof window !== 'undefined' &&
-            typeof window.FootyLeagueMode?.parseLeagueParams === 'function' &&
+            window.FootyLeagueMode?.parseLeagueParams &&
             !window.FootyLeagueMode.parseLeagueParams(search, path, gameId)
           ) {
             leagueId = '';
@@ -2483,14 +2482,8 @@
     if (permMatch) {
       puzzleNum = parseInt(permMatch[1], 10);
     }
-    const badgeEl = $id('puzzle-badge');
-    if (badgeEl) {
-      const badgeText = badgeEl.textContent || '';
-      const numMatch = badgeText.match(/#(\d+)/);
-      if (numMatch) {
-        puzzleNum = parseInt(numMatch[1], 10);
-      }
-    }
+    const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
+    if (numMatch) puzzleNum = parseInt(numMatch[1], 10);
     if (typeof window !== 'undefined') {
       puzzleNum =
         window.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
@@ -2499,8 +2492,11 @@
     if (!puzzleId) {
       puzzleId = puzzleNum;
     }
+    const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+    const leagueSlug =
+      al?.slug && (!al.gameId || al.gameId === gameId) ? String(al.slug).trim().toLowerCase() : '';
     const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
-    return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId };
+    return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId, leagueSlug };
   }
 
   function getActiveLocale(params = {}) {
