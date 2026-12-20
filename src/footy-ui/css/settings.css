@@ -232,6 +232,31 @@
     background: #0b0d0e;
 }
 
+:root[data-contrast="high"] .glass-card span[style*="rgb("],
+:root[data-contrast="high"] .glass-card h4[style*="rgb("] {
+    color: rgb(var(--fa-correct-rgb, 245, 121, 58)) !important;
+}
+
+:root[data-contrast="high"] #btn-more {
+    border-color: rgb(var(--fa-positive-border-rgb, 245, 121, 58));
+}
+
+:root[data-contrast="high"] #btn-less {
+    border-color: rgb(var(--fa-negative-border-rgb, 56, 189, 248));
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--solved {
+    border-color: rgba(var(--fa-positive-border-rgb, 245, 121, 58), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--revealed {
+    border-color: rgba(var(--fa-negative-border-rgb, 56, 189, 248), 0.85);
+}
+
+:root[data-contrast="high"] .fa-outcome-badge--missed {
+    border-color: rgba(var(--fa-error-rgb, 56, 189, 248), 0.85);
+}
+
 /* ── Light Mode Surface & Component Overrides ────────────── */
 :root[data-theme="light"] header {
     background-color: rgba(255, 255, 255, 0.92) !important;
@@ -364,7 +389,7 @@
     color: rgb(var(--fa-accent-rgb));
 }
 
-:root[data-theme="light"] .fa-daily-strip-seg {
+:root[data-theme="light"] .fa-daily-strip-seg:not(.fa-daily-strip-seg--won):not(.fa-daily-strip-seg--partial):not(.fa-daily-strip-seg--loss):not(.fa-daily-strip-seg--in_progress) {
     background: rgba(15, 23, 42, 0.14);
 }
 
@@ -400,6 +425,7 @@
 :root[data-theme="light"] .fa-daily-strip-share-btn:hover {
     background: rgba(15, 23, 42, 0.1);
     border-color: rgba(15, 23, 42, 0.36);
+    color: #0f172a;
 }
 
 :root[data-theme="light"] .bg-white\/5 {
@@ -442,7 +468,7 @@
 :root[data-theme="light"] .fa-wrong-var-btn {
     background: rgba(var(--fa-error-rgb), 0.12);
     border-color: rgba(var(--fa-error-rgb), 0.35);
-    color: var(--fa-error-hex);
+    color: var(--fa-error-text);
 }
 
 :root[data-theme="light"] .fa-modal-card #modal-gif-container {

@@ -1683,6 +1683,18 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             r">\s*Please select a footballer from the dropdown list\.\s*<",
             ">Por favor selecciona un futbolista de la lista desplegable.<",
         ),
+        (
+            r">\s*GUESS DESTINATION FOR STEP 1\s*<",
+            ">ADIVINA EL DESTINO DEL PASO 1<",
+        ),
+        (
+            r">\s*Loading\.\.\.\s*<",
+            ">Cargando...<",
+        ),
+        (
+            r">\s*FT\s*</span>",
+            ">FIN</span>",
+        ),
     ]
 
     for seg_idx in range(0, len(body_segments), 2):

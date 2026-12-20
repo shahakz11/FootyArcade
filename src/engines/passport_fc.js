@@ -510,7 +510,7 @@ FootyUI.bootGamePermalink(
                     <span class="text-2xl sm:text-3xl">${flag}</span>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="font-headline text-lg sm:text-xl text-on-background uppercase tracking-wide">${st.nationality}</span>
+                            <span class="font-headline text-lg sm:text-xl text-on-background uppercase tracking-wide">${localizeNationality(st.nationality)}</span>
                             <span class="text-[10px] font-mono px-2 py-0.5 rounded-md ${diffPill}">${localizeDifficulty(st.difficulty).toUpperCase()}</span>
                         </div>
                         <span class="text-xs font-mono text-on-surface-variant">${poolText}</span>
@@ -768,8 +768,12 @@ FootyUI.bootGamePermalink(
 
         FootyUI.showFeedback({
           isCorrect: true,
-          title: 'STAMP COLLECTED!',
-          message: `${playerName} played for ${activeGameData.club} & ${currentStep.nationality}!`,
+          title: FootyI18n.t('pf_stamp_collected_title', 'STAMP COLLECTED!'),
+          message: FootyI18n.t('pf_stamp_collected_msg', {
+            player: playerName,
+            club: activeGameData.club,
+            nat: localizeNationality(currentStep.nationality),
+          }),
         });
 
         activeStepIndex++;
@@ -825,7 +829,11 @@ FootyUI.bootGamePermalink(
         FootyUI.showFeedback({
           isCorrect: false,
           title: FootyI18n.t('pf_incorrect_guess_title', 'INCORRECT GUESS'),
-          message: `${playerName} did not represent ${activeGameData.club} with ${currentStep.nationality}. Lost 1 life.`,
+          message: FootyI18n.t('pf_incorrect_guess_msg', {
+            player: playerName,
+            club: activeGameData.club,
+            nat: localizeNationality(currentStep.nationality),
+          }),
           guess: playerName,
           gameId: 'passport_fc',
           puzzleNum: puzzleNum,
@@ -940,8 +948,15 @@ FootyUI.bootGamePermalink(
         isVar: true,
       };
 
+      const localizedVarNat =
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
+          ? FootyI18n.translateNationality(currentStep.nationality)
+          : currentStep.nationality;
       FootyUI.toast(
-        FootyI18n.t('pf_var_overruled_msg', { nat: currentStep.nationality, player: matchedName }),
+        FootyI18n.t('pf_var_overruled_msg', {
+          nat: localizedVarNat,
+          player: matchedName,
+        }),
         'success'
       );
 
@@ -984,7 +999,7 @@ FootyUI.bootGamePermalink(
             guessed: 'Skipped',
             skipped: true,
           };
-          FootyUI.toast('Stamp skipped.', 'info');
+          FootyUI.toast(FootyI18n.t('pf_stamp_skipped', 'Stamp skipped.'), 'info');
           activeStepIndex++;
 
           if (activeStepIndex >= activeGameData.total_steps) {
@@ -1004,10 +1019,15 @@ FootyUI.bootGamePermalink(
       (activeGameData.steps || []).forEach((st, idx) => {
         const rec = stepRecords[idx];
         const flag = getFlag(st.nationality);
+        const stepPrefix =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+            ? FootyI18n.t('pf_share_step', { num: idx + 1 })
+            : `Step ${idx + 1}`;
+        const displayNat = localizeNationality(st.nationality);
         if (rec && rec.won) {
-          grid += `🟩 Step ${idx + 1}: ${flag} ${st.nationality}\n`;
+          grid += `🟩 ${stepPrefix}: ${flag} ${displayNat}\n`;
         } else {
-          grid += `🟥 Step ${idx + 1}: ${flag} ${st.nationality}\n`;
+          grid += `🟥 ${stepPrefix}: ${flag} ${displayNat}\n`;
         }
       });
       return grid.trim();
@@ -1132,6 +1152,14 @@ FootyUI.bootGamePermalink(
       renderLadderUI();
     }
 
+    function localizeNationality(nationality) {
+      if (!nationality) return '';
+      return typeof FootyI18n !== 'undefined' &&
+        typeof FootyI18n.translateNationality === 'function'
+        ? FootyI18n.translateNationality(nationality)
+        : nationality;
+    }
+
     function localizeDifficulty(difficulty) {
       const diffMap = {
         Easy: 'passport_difficulty_easy',
@@ -1176,7 +1204,7 @@ FootyUI.bootGamePermalink(
         const metaWrap = document.createElement('div');
         const natSpan = document.createElement('span');
         natSpan.className = 'font-headline text-lg text-white uppercase tracking-wide';
-        natSpan.textContent = st.nationality || '';
+        natSpan.textContent = localizeNationality(st.nationality);
         const subSpan = document.createElement('span');
         subSpan.className = 'text-[11px] font-mono text-on-surface-variant block';
         const localizedDiff = localizeDifficulty(st.difficulty);

@@ -24,6 +24,7 @@ from scripts.alias_utils import (
     canonicalize_club_key,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
+from scripts.enrich_player_market_values import to_macro_pos
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
@@ -1420,6 +1421,8 @@ def main():
         (~df_dest_merged["from_club_name"].str.contains(youth_patterns, na=False))
         & (~df_dest_merged["to_club_name"].str.contains(youth_patterns, na=False))
     ].copy()
+    if "position" in df_dest_clean.columns:
+        df_dest_clean["position"] = df_dest_clean["position"].fillna("").map(to_macro_pos)
 
     # Filter age >= 17, transfer_fee >= 1M EUR, non-loan moves, and exclude transfers between the same club/aliases
     DEST_MIN_TRANSFER_FEE = 1_000_000
@@ -1621,6 +1624,8 @@ def main():
                 new_dest_df["to_club_name"] = new_dest_df["to_club_name"].fillna("")
                 new_dest_df["transfer_fee"] = new_dest_df["transfer_fee"].fillna(0.0)
                 new_dest_df["market_value_in_eur"] = new_dest_df["market_value_in_eur"].fillna(0.0)
+                if "position" in new_dest_df.columns:
+                    new_dest_df["position"] = new_dest_df["position"].fillna("").map(to_macro_pos)
                 for col in dest_cols:
                     if col not in new_dest_df.columns:
                         new_dest_df[col] = ""
@@ -1633,6 +1638,8 @@ def main():
         dest_games_df["to_club_name"] = dest_games_df["to_club_name"].fillna("")
         dest_games_df["transfer_fee"] = dest_games_df["transfer_fee"].fillna(0.0)
         dest_games_df["market_value_in_eur"] = dest_games_df["market_value_in_eur"].fillna(0.0)
+        if "position" in dest_games_df.columns:
+            dest_games_df["position"] = dest_games_df["position"].fillna("").map(to_macro_pos)
         dest_games_df.to_csv("daily_destination_games.csv", index=False)
     print(
         f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'"

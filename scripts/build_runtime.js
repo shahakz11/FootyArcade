@@ -293,11 +293,20 @@ function getBilingualI18nKeys() {
 
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
-  return rawSource.replace(
+  let out = rawSource.replace(
     /((?:\bFootyI18n\.t|\b_tKey|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
     (match, fn, key, _esQ, enLiteral) =>
       bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
   );
+  out = out.replace(
+    /((?:\bFootyI18n\.t|\b_tKey|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3).)*?\3\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
+  );
+  out = out.replace(
+    /((?:\b_tKey|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3).)*?\3\s*,/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
+  );
+  return out;
 }
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
