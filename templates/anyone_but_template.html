@@ -93,24 +93,69 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
           "@type": "VideoGame",
-          "name": "Anyone But — Daily Football Trivia Game",
-          "description": "Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.",
+          "name": "Inverse Football Trivia Quiz - Anyone But",
+          "description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
           "inLanguage": "en",
           "url": "https://playmaker.best/games/anyone_but.html",
-          "image": "https://playmaker.best/assets/logo.png",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "datePublished": "2026-10-31",
+          "dateModified": "2026-12-19",
           "genre": [
             "Trivia",
             "Sports"
           ],
           "gamePlatform": "Web",
-          "applicationCategory": "Game",
+          "operatingSystem": "Web",
+          "playMode": "SinglePlayer",
+          "applicationCategory": "GameApplication",
           "isAccessibleForFree": true,
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
           "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
           },
           "offers": {
             "@type": "Offer",
@@ -176,7 +221,7 @@
               "name": "How many lives do I get in Anyone But?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once."
+                "text": "Players receive 5 lives in Anyone But. Guessing an ineligible player deducts 1 life, while guessing the excluded star shows a reminder without costing a life, and combo guesses can unlock multiple tables at once."
               }
             },
             {
@@ -424,6 +469,37 @@
 <!-- GEO:ARTICLE_END -->
 
         <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Anyone But Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">3-table crossover matrix with multi-hit combo guesses</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Anyone But
@@ -470,7 +546,7 @@
                             <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
                         </summary>
                         <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once.</p>
+                            <p>Players receive 5 lives in Anyone But. Guessing an ineligible player deducts 1 life, while guessing the excluded star shows a reminder without costing a life, and combo guesses can unlock multiple tables at once.</p>
                         </div>
                     </details>
                     <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">

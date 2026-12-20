@@ -1080,6 +1080,70 @@ class TestPuzzleVerifier(unittest.TestCase):
                 err_msgs,
             )
 
+    def test_audit_master_entities_detects_club_catalog_hygiene_violations(self):
+        corrupt_clubs = [
+            {
+                "club_id": "custom:club:unknown",
+                "name": 'Футбольный клуб "Локомотив" Москва',
+                "market_value": 130950000,
+            },
+            {"club_id": "custom:club:unknown-2", "name": "Unknown", "market_value": 1000},
+            {"club_id": "custom:club:unknown-3", "name": "---", "market_value": 0},
+            {
+                "club_id": "custom:club:a-ademia-ural",
+                "name": "A\u0441ademia Ural",
+                "market_value": 0,
+            },
+            {"club_id": 2863, "name": "América-MG", "market_value": 2005200},
+            {"club_id": "custom:club:america-mg-2", "name": "América (MG)", "market_value": 0},
+            # Distinct Latin-extended clubs that must NOT falsely collide
+            {"club_id": "custom:club:dro", "name": "Dro", "market_value": 0},
+            {"club_id": "custom:club:dross", "name": "Droß", "market_value": 0},
+            {"club_id": "custom:club:ks", "name": "KS", "market_value": 0},
+            {"club_id": "custom:club:lks", "name": "ŁKS", "market_value": 0},
+        ]
+        with patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            return_value=(corrupt_clubs, [], set(), set()),
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_master_entities()
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("placeholder unknown club_id='custom:club:unknown'" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("placeholder unknown club_id='custom:club:unknown-2'" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("punctuation-only or placeholder club name '---'" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("punctuation-only or placeholder club name 'Unknown'" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any(
+                    "mixed Cyrillic/Latin homoglyph" in m and "A\u0441ademia Ural" in m
+                    for m in err_msgs
+                ),
+                err_msgs,
+            )
+            self.assertTrue(
+                any(
+                    "duplicate normalized club name 'america mg'" in m and "América (MG)" in m
+                    for m in err_msgs
+                ),
+                err_msgs,
+            )
+            self.assertFalse(
+                any("Droß" in m or "'dro'" in m or "ŁKS" in m or "'ks'" in m for m in err_msgs),
+                err_msgs,
+            )
+
     def test_this_and_that_missing_appearances_emits_warning_and_strict_error(self):
         fake_engine = MagicMock()
         fake_engine.club_to_entities = {"Arsenal": {1, 2, 3}}

@@ -416,15 +416,15 @@
           ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles)
           : null;
 
-      const prevLabel = es ? 'Ant.' : 'Prev';
-      const nextLabel = es ? 'Sig.' : 'Next';
+      const prevLabel = es ? 'Anterior' : 'Previous';
+      const nextLabel = es ? 'Siguiente' : 'Next';
       const hubLabel = es ? 'Hub Liga' : 'League Hub';
       const dailyLabel = es ? 'Reto Diario' : 'Daily Puzzle';
       const navAria = es ? `Modo Liga: ${state.leagueName}` : `League Mode: ${state.leagueName}`;
       const iconName = state.slug === 'world-cup' ? 'public' : 'emoji_events';
 
       const prevHtml = prevHref
-        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${es ? 'Puzzle anterior de la liga' : 'Previous league puzzle'}"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_left</span><span>${prevLabel}</span></a>`
+        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${es ? 'Anterior puzzle de la liga' : 'Previous league puzzle'}"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_left</span><span>${prevLabel}</span></a>`
         : `<span id="fa-lm-prev" class="fa-lm-btn fa-lm-disabled" aria-disabled="true"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_left</span><span>${prevLabel}</span></span>`;
 
       const nextHtml = nextHref
