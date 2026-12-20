@@ -265,7 +265,6 @@
       mol_stat_international_goals: 'International Goals',
       mol_stat_overall_total_appearances: 'Career Appearances',
       mol_stat_overall_total_goals: 'Career Goals',
-      mol_stat_overall_total_assists: 'Career Assists',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Eligible Players',
@@ -793,7 +792,6 @@
       mol_stat_international_goals: 'Goles Internacionales',
       mol_stat_overall_total_appearances: 'Partidos Totales',
       mol_stat_overall_total_goals: 'Goles Totales',
-      mol_stat_overall_total_assists: 'Asistencias Totales',
 
       // Passport FC Summary Breakdown & Difficulty Tiers
       passport_eligible_players: '{count} Jugadores Válidos',
