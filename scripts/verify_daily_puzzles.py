@@ -5130,6 +5130,75 @@ def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
             return resp.status == 200
 
 
+_REVIEW_PLAYER_ID_MAP = None
+
+
+def _resolve_catalog_player_id(player_name):
+    """Resolves a player display name to its canonical player_id from all_players.json."""
+    global _REVIEW_PLAYER_ID_MAP
+    if _REVIEW_PLAYER_ID_MAP is None:
+        id_map = {}
+        try:
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            catalog_path = os.path.join(repo_root, "all_players.json")
+            if not os.path.exists(catalog_path):
+                catalog_path = "all_players.json"
+            if os.path.exists(catalog_path):
+                with open(catalog_path, "r", encoding="utf-8") as cf:
+                    players = json.load(cf)
+                for p in players:
+                    name = p.get("Name")
+                    pid = p.get("player_id")
+                    if not name or pid is None or str(pid).strip() == "":
+                        continue
+                    key = normalize_str(str(name))
+                    mv = p.get("MarketValue") or p.get("market_value") or 0
+                    try:
+                        mv_val = float(mv)
+                    except (TypeError, ValueError):
+                        mv_val = 0.0
+                    prev = id_map.get(key)
+                    if prev is None or mv_val > prev[1]:
+                        id_map[key] = (pid, mv_val)
+        except Exception:
+            pass
+        _REVIEW_PLAYER_ID_MAP = {k: v[0] for k, v in id_map.items()}
+    return _REVIEW_PLAYER_ID_MAP.get(normalize_str(str(player_name)))
+
+
+def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names):
+    """Keeps a CSV pool ID column (e.g. valid_player_ids) 1:1 aligned with updated names."""
+    if not id_col or id_col not in fieldnames:
+        return
+    try:
+        existing_ids = json.loads(row.get(id_col, "[]") or "[]")
+        if not isinstance(existing_ids, list):
+            existing_ids = []
+    except Exception:
+        existing_ids = []
+
+    name_to_id = {}
+    for idx, old_name in enumerate(old_names or []):
+        if idx < len(existing_ids) and existing_ids[idx] not in (None, ""):
+            name_to_id.setdefault(normalize_str(str(old_name)), existing_ids[idx])
+
+    synced_ids = []
+    for name in new_names:
+        norm_name = normalize_str(str(name))
+        pid = name_to_id.get(norm_name)
+        if pid is None:
+            pid = _resolve_catalog_player_id(name)
+        synced_ids.append(pid)
+    row[id_col] = json.dumps(synced_ids, ensure_ascii=False)
+
+
+_POOL_FIELD_TO_ID_COL = {
+    ("this_and_that", "answer_names"): "valid_player_ids",
+    ("player_chain", "valid_players"): "valid_player_ids",
+    ("anyone_but", "answers"): "answer_player_ids",
+}
+
+
 def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     """
     Validates an approved review item against GAME_CSV_SCHEMAS, applies the update
@@ -5236,6 +5305,9 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
             r[field] = json.dumps(new_list, ensure_ascii=False)
             if count_col and count_col in fieldnames:
                 r[count_col] = str(len(new_list))
+            id_col = _POOL_FIELD_TO_ID_COL.get((gid, field))
+            if id_col:
+                _sync_pool_player_ids(r, fieldnames, id_col, existing_list, new_list)
             updated = True
             if step_filter is None and table_filter is None and not curr:
                 break
@@ -5662,6 +5734,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
+            if gid == "player_chain":
+                _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
 
@@ -5677,6 +5751,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
+            _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
             if "answer_details" in fieldnames and r.get("answer_details"):
