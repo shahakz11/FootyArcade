@@ -1894,6 +1894,17 @@
   // ────────────────────────────────────────────────────────
   // 10. GDPR Cookie Consent & Google Consent Mode v2
   // ────────────────────────────────────────────────────────
+  function updateGtagConsent(status) {
+    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      window.gtag('consent', 'update', {
+        ad_storage: status,
+        ad_user_data: status,
+        ad_personalization: status,
+        analytics_storage: status,
+      });
+    }
+  }
+
   const FootyConsent = {
     STORAGE_KEY: 'playmaker_cookie_consent',
     LEGACY_KEY: 'footy_consent',
@@ -1905,13 +1916,10 @@
           return stored;
         }
         const legacy = localStorage.getItem(this.LEGACY_KEY);
-        if (legacy === 'accepted') {
-          localStorage.setItem(this.STORAGE_KEY, 'granted');
-          return 'granted';
-        }
-        if (legacy === 'declined') {
-          localStorage.setItem(this.STORAGE_KEY, 'denied');
-          return 'denied';
+        if (legacy === 'accepted' || legacy === 'declined') {
+          const mapped = legacy === 'accepted' ? 'granted' : 'denied';
+          localStorage.setItem(this.STORAGE_KEY, mapped);
+          return mapped;
         }
       } catch (e) {}
       return null;
@@ -1937,21 +1945,14 @@
         clearPreConsentEvents();
       }
 
-      if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-        window.gtag('consent', 'update', {
-          ad_storage: normalized,
-          ad_user_data: normalized,
-          ad_personalization: normalized,
-          analytics_storage: normalized,
-        });
-      }
+      updateGtagConsent(normalized);
 
       if (normalized === 'granted' && typeof trackEvent === 'function') {
         if (!runtimeState.hasTrackedPageView) {
           trackEvent('page_view');
         }
-        trackEvent('cookie_consent_decision', { consent_status: normalized });
         flushPreConsentEvents();
+        trackEvent('cookie_consent_decision', { consent_status: normalized });
       }
 
       this.hideBanner();
@@ -2017,9 +2018,9 @@
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-      const isEs = isSpanishLocale();
-      const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
-      const termsPath = isEs ? '/es/terms.html' : '/terms.html';
+      const prefix = isSpanishLocale() ? '/es' : '';
+      const privacyPath = `${prefix}/privacy.html`;
+      const termsPath = `${prefix}/terms.html`;
       const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
       const msg = uiT('cookie_consent_msg', '');
       const privacyText = uiT('cookie_privacy_link', 'Privacy');
@@ -2036,53 +2037,33 @@
         `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
         `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
 
-      if (document.body && typeof document.body.appendChild === 'function') {
-        document.body.appendChild(banner);
-      }
+      document.body?.appendChild?.(banner);
 
       this._syncBannerMetrics(banner);
-      if (typeof banner.addEventListener === 'function') {
-        banner.addEventListener(
-          'animationend',
-          () => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (!this._hideTimer && liveBanner === banner) this._syncBannerMetrics(liveBanner);
-          },
-          { once: true }
-        );
-      }
-      if (typeof window !== 'undefined') {
-        if (typeof window.requestAnimationFrame === 'function') {
-          window.requestAnimationFrame(() => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (liveBanner) this._syncBannerMetrics(liveBanner);
-          });
-        }
-        if (typeof window.addEventListener === 'function') {
-          if (this._resizeHandler && typeof window.removeEventListener === 'function') {
-            window.removeEventListener('resize', this._resizeHandler);
+      const syncLive = () => {
+        const liveBanner = $id('fa-cookie-consent-banner');
+        if (liveBanner) this._syncBannerMetrics(liveBanner);
+      };
+      banner.addEventListener?.(
+        'animationend',
+        () => {
+          if (!this._hideTimer && $id('fa-cookie-consent-banner') === banner) {
+            this._syncBannerMetrics(banner);
           }
-          this._resizeHandler = () => {
-            const liveBanner = $id('fa-cookie-consent-banner');
-            if (liveBanner) this._syncBannerMetrics(liveBanner);
-          };
-          window.addEventListener('resize', this._resizeHandler);
+        },
+        { once: true }
+      );
+      if (typeof window !== 'undefined') {
+        window.requestAnimationFrame?.(syncLive);
+        if (this._resizeHandler) {
+          window.removeEventListener?.('resize', this._resizeHandler);
         }
+        this._resizeHandler = syncLive;
+        window.addEventListener?.('resize', syncLive);
       }
 
-      const acceptBtn = $id('fa-consent-accept');
-      if (acceptBtn) {
-        acceptBtn.addEventListener('click', () => {
-          this.setConsent('granted');
-        });
-      }
-
-      const declineBtn = $id('fa-consent-decline');
-      if (declineBtn) {
-        declineBtn.addEventListener('click', () => {
-          this.setConsent('denied');
-        });
-      }
+      $id('fa-consent-accept')?.addEventListener('click', () => this.setConsent('granted'));
+      $id('fa-consent-decline')?.addEventListener('click', () => this.setConsent('denied'));
 
       this._focusAndScrollBanner(banner, opts);
     },
@@ -2182,78 +2163,52 @@
     if (!consent) {
       FootyConsent.showBanner();
     } else {
-      if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-        window.gtag('consent', 'update', {
-          ad_storage: consent,
-          ad_user_data: consent,
-          ad_personalization: consent,
-          analytics_storage: consent,
-        });
-      }
+      updateGtagConsent(consent);
     }
     FootyConsent.bindSettingsTriggers();
 
     // Error tracking catcher (anonymous exception logging)
     if (typeof window !== 'undefined') {
-      window.addEventListener('error', function (event) {
+      const logErr = (description, fatal) => {
         if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-          window.gtag('event', 'exception', {
-            description: event.message + ' at ' + event.filename + ':' + event.lineno,
-            fatal: true,
-          });
+          window.gtag('event', 'exception', { description, fatal });
         }
-      });
-
-      window.addEventListener('unhandledrejection', function (event) {
-        if (FootyConsent.getConsent() === 'granted' && window.gtag) {
-          window.gtag('event', 'exception', {
-            description:
-              'Unhandled Promise: ' +
-              (event.reason ? event.reason.message || event.reason : 'unknown'),
-            fatal: false,
-          });
-        }
-      });
+      };
+      window.addEventListener('error', (e) =>
+        logErr(`${e.message} at ${e.filename}:${e.lineno}`, true)
+      );
+      window.addEventListener('unhandledrejection', (e) =>
+        logErr(`Unhandled Promise: ${e.reason ? e.reason.message || e.reason : 'unknown'}`, false)
+      );
     }
   }
 
   // ── Module: src/footy-ui/js/analytics.js ──
   // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
 
-  const ATTRIBUTION_STORAGE_KEYS = [
-    'fa_url_source',
-    'fa_utm_medium',
-    'fa_utm_campaign',
-    'fa_utm_content',
-    'fa_utm_term',
-  ];
+  const ATTRIBUTION_STORAGE_KEYS =
+    'fa_url_source,fa_utm_medium,fa_utm_campaign,fa_utm_content,fa_utm_term'.split(',');
+
+  const getSessionStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
 
   function readAttributionStorage(key) {
     try {
-      if (typeof sessionStorage !== 'undefined') {
-        return sessionStorage.getItem(key) || '';
-      }
+      return getSessionStorage()?.getItem(key) || '';
     } catch (e) {}
     return '';
   }
 
   function writeAttributionStorage(key, value) {
     try {
-      if (typeof sessionStorage !== 'undefined') {
-        if (value) {
-          sessionStorage.setItem(key, value);
-        } else {
-          sessionStorage.removeItem(key);
-        }
-      }
+      const s = getSessionStorage();
+      if (s) value ? s.setItem(key, value) : s.removeItem(key);
     } catch (e) {}
   }
 
   function clearAttributionStorage() {
     try {
-      if (typeof sessionStorage !== 'undefined') {
-        ATTRIBUTION_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
-      }
+      const s = getSessionStorage();
+      if (s) ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key));
     } catch (e) {}
   }
 
@@ -2326,13 +2281,10 @@
 
       let explicitUrlSource = rawSource?.trim().toLowerCase() || '';
       if (!explicitUrlSource) {
-        const hit = [
-          ['gclid', 'google_ads'],
-          ['fbclid', 'facebook'],
-          ['ttclid', 'tiktok'],
-          ['twclid', 'twitter'],
-          ['msclkid', 'bing'],
-        ].find(([k]) => params.get(k));
+        const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
+          .split(',')
+          .map((p) => p.split(':'))
+          .find(([k]) => params.get(k));
         if (hit) explicitUrlSource = hit[1];
       }
 
@@ -2431,11 +2383,7 @@
   }
 
   function getSessionId() {
-    return getOrCreateStorageId(
-      typeof sessionStorage !== 'undefined' ? sessionStorage : null,
-      'footy_session_id',
-      's_'
-    );
+    return getOrCreateStorageId(getSessionStorage(), 'footy_session_id', 's_');
   }
 
   // ── Feedback System ──────────────────────────────────────
@@ -2537,16 +2485,9 @@
     const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
     if (numMatch) puzzleNum = parseInt(numMatch[1], 10);
     if (typeof window !== 'undefined') {
-      if (typeof window.PUZZLE_NUMBER !== 'undefined') {
-        puzzleNum = window.PUZZLE_NUMBER;
-      } else if (typeof PUZZLE_NUMBER !== 'undefined') {
-        puzzleNum = PUZZLE_NUMBER;
-      }
-      if (typeof window.PUZZLE_ID !== 'undefined') {
-        puzzleId = window.PUZZLE_ID;
-      } else if (typeof PUZZLE_ID !== 'undefined') {
-        puzzleId = PUZZLE_ID;
-      }
+      puzzleNum =
+        window.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
+      puzzleId = window.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
     }
     if (!puzzleId) {
       puzzleId = puzzleNum;
@@ -2591,14 +2532,17 @@
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const preConsentQueue = [];
+  let hasQueuedGameStart = false;
 
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
+    hasQueuedGameStart = false;
   }
 
   function flushPreConsentEvents() {
     if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
     const queued = preConsentQueue.splice(0, preConsentQueue.length);
+    hasQueuedGameStart = false;
     for (const item of queued) {
       if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
       if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
@@ -2625,18 +2569,23 @@
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
-      if (
-        consent === null &&
-        eventName !== 'page_view' &&
-        !GAME_START_TRIGGER_EVENTS.has(eventName) &&
-        preConsentQueue.length < PRE_CONSENT_QUEUE_MAX
-      ) {
-        const queuedParams = params && typeof params === 'object' ? { ...params } : {};
+      if (consent === null && eventName !== 'page_view') {
+        const isStart = eventName === 'game_start';
+        if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
+        if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
+          if (!isStart && eventName !== 'game_end') return;
+          const i = preConsentQueue.findIndex(
+            (q) => q.eventName !== 'game_start' && q.eventName !== 'game_end'
+          );
+          if (i < 0) return;
+          preConsentQueue.splice(i, 1);
+        }
         preConsentQueue.push({
           eventName,
-          params: queuedParams,
+          params: params && typeof params === 'object' ? { ...params } : {},
           timestamp: new Date().toISOString(),
         });
+        if (isStart) hasQueuedGameStart = true;
       }
       return;
     }
@@ -2674,18 +2623,12 @@
       detachGameStartListeners();
     } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
       const startParams = {};
-      for (const k of [
-        'gameId',
-        'puzzleNum',
-        'puzzleId',
-        'contentPuzzleId',
-        'locale',
-        'isBackInTime',
-        'league_id',
-      ]) {
+      for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id'.split(
+        ','
+      )) {
         if (params[k] !== undefined) startParams[k] = params[k];
       }
-      trackEvent('game_start', startParams);
+      trackEvent('game_start', startParams, queuedTimestamp);
     }
 
     const meta = getActiveGameMetadata();
@@ -2803,19 +2746,10 @@
           method: payload.method,
           extra_details: payload.extraDetails,
         };
-        for (const [pk, gk, truthy] of [
-          ['step', 'step'],
-          ['target', 'target'],
-          ['isDuplicate', 'is_duplicate'],
-          ['hintType', 'hint_type'],
-          ['hintText', 'hint_text'],
-          ['utmMedium', 'utm_medium', 1],
-          ['utmCampaign', 'utm_campaign', 1],
-          ['utmContent', 'utm_content', 1],
-          ['utmTerm', 'utm_term', 1],
-          ['shareChannel', 'share_channel', 1],
-          ['shareUrl', 'share_url', 1],
-        ]) {
+        for (const pair of 'step:step,target:target,isDuplicate:is_duplicate,hintType:hint_type,hintText:hint_text,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
+          ','
+        )) {
+          const [pk, gk, truthy] = pair.split(':');
           if (truthy ? payload[pk] : payload[pk] !== undefined) gtagParams[gk] = payload[pk];
         }
         for (const k of EXTRA_EVENT_KEYS) {
@@ -3041,7 +2975,8 @@
       !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
 
     if (!isGuessInputKeydown && !isEnabledRevealClick) return;
-    if (FootyConsent.getConsent() !== 'granted') return;
+    const consent = FootyConsent.getConsent();
+    if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
 
     trackEvent('game_start');
     if (runtimeState.hasTrackedGameStart) {
