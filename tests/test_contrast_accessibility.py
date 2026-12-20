@@ -1211,7 +1211,12 @@ class TestContrastAccessibility(unittest.TestCase):
         )
         self.assertRegex(
             min_css,
-            r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder,\s*#a3a3a3\)[^}]*opacity:1",
+            r":root\{[^}]*--fa-text-placeholder:\s*#a3a3a3",
+            "games/footy-ui.min.css missing compiled --fa-text-placeholder:#a3a3a3 root token",
+        )
+        self.assertRegex(
+            min_css,
+            r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder(?:,\s*#a3a3a3)?\)[^}]*opacity:1",
             "games/footy-ui.min.css missing compiled .fa-feedback-input::placeholder rule",
         )
 
