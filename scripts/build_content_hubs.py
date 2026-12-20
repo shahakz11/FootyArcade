@@ -4119,7 +4119,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "08",
                 "badge": "COPA LIBERTADORES, COPA AMÉRICA Y LIGA MX",
-                "accent": "#f43f5e",
+                "accent": "#fb7185",
                 "title": "Traspasos puente desde Copa Libertadores y Liga MX que confunden a los jugadores",
                 "myth": "Mito habitual: «Las figuras de Copa América y Liga MX dieron el salto directo a la Premier League sin clubes puente y no figuran en los tableros europeos».",
                 "verdict": (
@@ -4433,7 +4433,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             {
                 "num": "08",
                 "badge": "COPA LIBERTADORES, COPA AMÉRICA & LIGA MX",
-                "accent": "#f43f5e",
+                "accent": "#fb7185",
                 "title": "Copa Libertadores and Liga MX Stepping-Stone Moves That Trip Up Players",
                 "myth": "Common misconception: 'Copa América and Liga MX stars moved straight into Europe's top clubs without stepping-stone transfers.'",
                 "verdict": (
@@ -5056,7 +5056,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "de 10 rondas y las comparaciones cruzadas con 5 vidas."
                 ),
                 "cta": "Leer Estrategia",
-                "accent": "#f43f5e",
+                "accent": "#fb7185",
                 "icon": "leaderboard",
             },
             {
@@ -5180,7 +5180,7 @@ def render_guides_index(games, lang, date_modified=None):
                     "chain, and cross-category matchups with 5 lives."
                 ),
                 "cta": "Read Strategy",
-                "accent": "#f43f5e",
+                "accent": "#fb7185",
                 "icon": "leaderboard",
             },
             {
