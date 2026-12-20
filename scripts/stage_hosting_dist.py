@@ -470,8 +470,22 @@ def _verify_league_packs_dir(
             except (ValueError, json.JSONDecodeError) as exc:
                 errors.append(f"Invalid JSON in staged league pool {rel}: {exc}")
                 continue
-            if not isinstance(pool_payload, list) or len(pool_payload) == 0:
-                errors.append(f"Empty or malformed league pool (expected non-empty array) in {rel}")
+            if isinstance(pool_payload, list):
+                valid_pool = len(pool_payload) > 0
+            elif isinstance(pool_payload, dict):
+                vp = pool_payload.get("valid_players")
+                vp_ids = pool_payload.get("valid_player_ids")
+                valid_pool = (
+                    isinstance(vp, list)
+                    and len(vp) > 0
+                    and (vp_ids is None or isinstance(vp_ids, list))
+                )
+            else:
+                valid_pool = False
+            if not valid_pool:
+                errors.append(
+                    f"Empty or malformed league pool (expected non-empty array or valid_players object) in {rel}"
+                )
                 continue
             available_pools.add(pool_file.stem)
 

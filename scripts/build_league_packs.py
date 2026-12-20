@@ -357,6 +357,7 @@ def _load_top_transfers_packs(
             continue
         transfers = [
             {
+                "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
                 "player_name": (r.get("player_name") or "").strip(),
                 "from_club_name": (r.get("from_club_name") or "").strip(),
                 "to_club_name": (r.get("to_club_name") or "").strip(),
@@ -421,6 +422,7 @@ def _load_top_transfers_packs(
             continue
         transfers = [
             {
+                "player_id": fetch_daily.normalize_entity_id(r.get("player_id")),
                 "player_name": (r.get("player_name") or "").strip(),
                 "from_club_name": (r.get("from_club_name") or "").strip(),
                 "to_club_name": (r.get("to_club_name") or "").strip(),
@@ -870,9 +872,15 @@ def _load_this_and_that_packs(
         seen_sigs.add(sig)
 
         raw_names = json.loads(row.get("answer_names", "[]"))
-        answer_names = fetch_daily._dedupe_canonical_names(raw_names)
+        raw_valid_ids = json.loads(row.get("valid_player_ids", "[]") or "[]")
+        answer_names, valid_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+            raw_names, raw_valid_ids
+        )
         raw_details = json.loads(row.get("answer_details", "[]"))
         answer_details = fetch_daily.dedupe_canonical_records(raw_details, name_key="name")
+        for detail in answer_details:
+            if isinstance(detail, dict) and detail.get("player_id") is not None:
+                detail["player_id"] = fetch_daily.normalize_entity_id(detail.get("player_id"))
         if not answer_names:
             continue
 
@@ -886,6 +894,8 @@ def _load_this_and_that_packs(
             "answer_names": answer_names,
             "answer_details": answer_details,
         }
+        if valid_player_ids:
+            game_data["valid_player_ids"] = valid_player_ids
         all_entries.append((game_data, _extract_this_and_that_clubs(stmt_a, stmt_b)))
 
     results: dict[str, list[dict]] = {}
@@ -1027,23 +1037,27 @@ def _load_player_chain_packs(
 
         steps = []
         for r in rows:
-            valid_players = fetch_daily._dedupe_canonical_names(
-                json.loads(r.get("valid_players", "[]"))
+            raw_vp = json.loads(r.get("valid_players", "[]"))
+            raw_vp_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+            valid_players, valid_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+                raw_vp, raw_vp_ids
             )
-            steps.append(
-                {
-                    "step_number": int(r.get("step_number", 1) or 1),
-                    "new_constraint": (r.get("new_constraint") or "").strip(),
-                    "club": (r.get("club") or "").strip(),
-                    "active_constraints": json.loads(r.get("active_constraints", "[]")),
-                    "active_clubs": json.loads(r.get("active_clubs", "[]")),
-                    "valid_players": valid_players,
-                }
-            )
+            step_obj = {
+                "step_number": int(r.get("step_number", 1) or 1),
+                "new_constraint": (r.get("new_constraint") or "").strip(),
+                "club": (r.get("club") or "").strip(),
+                "active_constraints": json.loads(r.get("active_constraints", "[]")),
+                "active_clubs": json.loads(r.get("active_clubs", "[]")),
+                "valid_players": valid_players,
+            }
+            if valid_player_ids:
+                step_obj["valid_player_ids"] = valid_player_ids
+            steps.append(step_obj)
         if not steps:
             continue
         game_data = {
             "target_player": target_player,
+            "target_player_id": fetch_daily.normalize_entity_id(first.get("target_player_id")),
             "target_nationality": (first.get("target_nationality") or "").strip(),
             "target_position": (first.get("target_position") or "").strip(),
             "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
@@ -1224,15 +1238,20 @@ def _load_anyone_but_packs(
         for r in rows:
             label = (r.get("table_label") or "").strip()
             labels.append(label)
-            answers = fetch_daily._dedupe_canonical_names(json.loads(r.get("answers", "[]")))
-            tables.append(
-                {
-                    "table_number": int(r.get("table_number", 1) or 1),
-                    "label": label,
-                    "answer_count": len(answers),
-                    "answers": answers,
-                }
+            raw_answers = json.loads(r.get("answers", "[]"))
+            raw_answer_ids = json.loads(r.get("answer_player_ids", "[]") or "[]")
+            answers, answer_player_ids = fetch_daily._dedupe_canonical_names_with_ids(
+                raw_answers, raw_answer_ids
             )
+            tbl_obj = {
+                "table_number": int(r.get("table_number", 1) or 1),
+                "label": label,
+                "answer_count": len(answers),
+                "answers": answers,
+            }
+            if answer_player_ids:
+                tbl_obj["answer_player_ids"] = answer_player_ids
+            tables.append(tbl_obj)
         if not tables:
             continue
         clubs = _extract_anyone_but_clubs(labels)
@@ -1295,7 +1314,16 @@ def _externalize_player_chain_puzzles(
         data = entry.get("data") if isinstance(entry, dict) else None
         steps = data.get("steps") if isinstance(data, dict) else None
         if isinstance(steps, list) and steps and isinstance(steps[0].get("valid_players"), list):
-            pool_bytes = _serialize_compact_json(steps[0]["valid_players"])
+            step0_vp = steps[0]["valid_players"]
+            step0_vp_ids = steps[0].get("valid_player_ids")
+            if isinstance(step0_vp_ids, list):
+                pool_payload: object = {
+                    "valid_players": step0_vp,
+                    "valid_player_ids": step0_vp_ids,
+                }
+            else:
+                pool_payload = step0_vp
+            pool_bytes = _serialize_compact_json(pool_payload)
             pool_hash = _short_sha256(pool_bytes)
             pool_id = f"pc_{pool_hash}"
             if pool_id not in pools_by_id:
@@ -1303,7 +1331,9 @@ def _externalize_player_chain_puzzles(
             used_pools[pool_id] = pool_hash
             puzzle_pools.append(pool_id)
 
-            new_step0 = {k: v for k, v in steps[0].items() if k != "valid_players"}
+            new_step0 = {
+                k: v for k, v in steps[0].items() if k not in ("valid_players", "valid_player_ids")
+            }
             new_step0["valid_players_pool"] = {"id": pool_id, "v": pool_hash}
             new_steps = [new_step0, *steps[1:]]
             new_data = {**data, "steps": new_steps}

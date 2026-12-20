@@ -70,6 +70,7 @@ jobs:
             tests/test_player_catalog_cache.py \
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
+            tests/test_player_id_backfill_and_verifier.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \

@@ -327,9 +327,15 @@ async function runTests() {
   const puzzle42 = JSON.parse(JSON.stringify(puzzle42Entry.data));
   if (puzzle42.steps[0].valid_players_pool) {
     const poolId = puzzle42.steps[0].valid_players_pool.id;
-    puzzle42.steps[0].valid_players = JSON.parse(
+    const poolPayload = JSON.parse(
       fs.readFileSync(path.join(ROOT, 'games', 'league-packs', '_pools', `${poolId}.json`), 'utf8')
     );
+    puzzle42.steps[0].valid_players = Array.isArray(poolPayload)
+      ? poolPayload
+      : poolPayload.valid_players;
+    if (!Array.isArray(poolPayload) && Array.isArray(poolPayload.valid_player_ids)) {
+      puzzle42.steps[0].valid_player_ids = poolPayload.valid_player_ids;
+    }
     delete puzzle42.steps[0].valid_players_pool;
   }
   assert(

@@ -553,6 +553,9 @@
                   throw new Error('Invalid player_chain pool payload');
                 }
                 step0.valid_players = validPlayers;
+                if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+                  step0.valid_player_ids = poolData.valid_player_ids;
+                }
                 delete step0.valid_players_pool;
                 return { manifest, idx, total, entry };
               });

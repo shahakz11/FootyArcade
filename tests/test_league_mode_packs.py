@@ -47,8 +47,20 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertTrue(pools_dir.is_dir(), "Missing shared _pools/ directory")
         pool_cache: dict[str, list[str]] = {}
         for pool_file in sorted(pools_dir.glob("*.json")):
-            arr = json.loads(pool_file.read_text(encoding="utf-8"))
-            self.assertIsInstance(arr, list)
+            payload = json.loads(pool_file.read_text(encoding="utf-8"))
+            if isinstance(payload, list):
+                arr = payload
+            else:
+                self.assertIsInstance(payload, dict, f"Malformed pool file: {pool_file}")
+                arr = payload.get("valid_players")
+                self.assertIsInstance(arr, list, f"Missing valid_players in pool: {pool_file}")
+                if "valid_player_ids" in payload:
+                    self.assertIsInstance(
+                        payload["valid_player_ids"],
+                        list,
+                        f"Malformed valid_player_ids in pool: {pool_file}",
+                    )
+                    self.assertEqual(len(payload["valid_player_ids"]), len(arr))
             self.assertGreater(len(arr), 0, f"Empty pool file: {pool_file}")
             pool_cache[pool_file.stem] = arr
         self.assertGreater(len(pool_cache), 0)
@@ -183,6 +195,11 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             step0,
                             f"{slug}/player_chain step[0] must externalize valid_players to _pools/",
                         )
+                        self.assertNotIn(
+                            "valid_player_ids",
+                            step0,
+                            f"{slug}/player_chain step[0] must externalize valid_player_ids to _pools/",
+                        )
                         pool_ref = step0.get("valid_players_pool")
                         self.assertIsInstance(pool_ref, dict)
                         pool_id = pool_ref.get("id")
@@ -249,8 +266,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertLess(total_files, 1000, f"Too many league-packs files: {total_files}")
         self.assertLess(
             total_bytes,
-            int(15.5 * 1_000_000),
-            f"Total games/league-packs/ size ({total_bytes} B) must stay below 15.5 MB",
+            int(17.5 * 1_000_000),
+            f"Total games/league-packs/ size ({total_bytes} B) must stay below 17.5 MB",
         )
 
         fb = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))

@@ -1021,7 +1021,12 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     };
     const fetchedUrls = [];
     const responder = makeChunkedPackResponder(mockPack, {
-      pools: { pc_deadbeef1234: ['Eden Hazard', 'Kevin De Bruyne', 'Frank Lampard'] },
+      pools: {
+        pc_deadbeef1234: {
+          valid_players: ['Eden Hazard', 'Kevin De Bruyne', 'Frank Lampard'],
+          valid_player_ids: ['101', '202', '303'],
+        },
+      },
     });
     const { sandbox } = createSandbox({
       pathname: '/games/player_chain.html',
@@ -1057,6 +1062,7 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       'Kevin De Bruyne',
       'Frank Lampard',
     ]);
+    assert.deepStrictEqual(started.gameData.steps[0].valid_player_ids, ['101', '202', '303']);
     assert.strictEqual(started.gameData.steps[0].valid_players_pool, undefined);
   }
 
