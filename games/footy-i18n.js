@@ -536,6 +536,17 @@
       pw_loss_tomorrow: 'The mystery player was {player}. Better luck tomorrow!',
       pw_deduced_restore: 'You deduced {player}!',
       pw_loss_restore: 'The mystery player was {player}.',
+
+      // Rarity Scoring
+      rarity_score: 'Rarity Score',
+      rarity_rarest_pick: 'Rarest Pick',
+      rarity_tooltip: 'Lower is rarer (1–99 per pick, +100 per missed slot)',
+      rarity_share_line: '💎 Rarity Score: {score} ({tier})',
+      rarity_tier_unicorn: 'Unicorn',
+      rarity_tier_deep_cut: 'Deep Cut',
+      rarity_tier_cult_hero: 'Cult Hero',
+      rarity_tier_crowd_fav: 'Crowd Favorite',
+      rarity_tier_household: 'Household Name',
     },
     es: {
       switch_to: 'English',
@@ -1072,6 +1083,17 @@
       pw_loss_tomorrow: 'El jugador misterioso era {player}. ¡Mejor suerte mañana!',
       pw_deduced_restore: '¡Dedujiste a {player}!',
       pw_loss_restore: 'El jugador misterioso era {player}.',
+
+      // Rarity Scoring
+      rarity_score: 'Puntuación de Rareza',
+      rarity_rarest_pick: 'Elección más rara',
+      rarity_tooltip: 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)',
+      rarity_share_line: '💎 Rareza: {score} ({tier})',
+      rarity_tier_unicorn: 'Unicornio',
+      rarity_tier_deep_cut: 'Joya Oculta',
+      rarity_tier_cult_hero: 'Héroe de Culto',
+      rarity_tier_crowd_fav: 'Favorito',
+      rarity_tier_household: 'Clásico',
     },
   };
 

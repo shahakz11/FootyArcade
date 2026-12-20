@@ -343,6 +343,93 @@ export function FootyModal(cfg) {
       if (el) el.textContent = opts.extraText;
     }
 
+    // Rarity Score Row (open-answer modes only)
+    let rarityRow = $id('modal-rarity-row');
+    if (Number.isFinite(opts.rarityScore) && modalCard) {
+      const mk = (tag, cls, txt, id, parent) => {
+        const n = $el(tag);
+        if (id) n.id = id;
+        if (cls) n.className = cls;
+        if (txt != null) n.textContent = txt;
+        parent?.appendChild(n);
+        return n;
+      };
+      if (!rarityRow) {
+        rarityRow = mk(
+          'div',
+          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
+          null,
+          'modal-rarity-row'
+        );
+        const statsBox = scoreEl?.parentElement?.parentElement;
+        modalCard.insertBefore(
+          rarityRow,
+          statsBox?.parentElement === modalCard ? statsBox.nextSibling : null
+        );
+      }
+      rarityRow.classList.remove('hidden');
+      const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
+      const tierIcon =
+        { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
+          (opts.rarityTierKey || '').slice(12, 14)
+        ] || '💎';
+      rarityRow.title = _tKey(
+        'rarity_tooltip',
+        'Lower is rarer (1–99 per pick, +100 per missed slot)'
+      );
+      rarityRow.textContent = '';
+
+      const topLine = mk(
+        'div',
+        'flex items-center justify-between gap-2 flex-wrap',
+        null,
+        null,
+        rarityRow
+      );
+      const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+      mk(
+        'span',
+        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
+        _tKey('rarity_score', 'Rarity Score'),
+        null,
+        labelWrap
+      );
+      mk(
+        'span',
+        'font-headline text-xl sm:text-2xl text-accent leading-none',
+        `${Math.round(opts.rarityScore)}`,
+        'modal-rarity-score',
+        labelWrap
+      );
+      if (tierText) {
+        mk(
+          'span',
+          'fa-rarity-badge font-mono',
+          `${tierIcon} ${tierText}`,
+          'modal-rarity-tier',
+          topLine
+        );
+      }
+
+      if (opts.rarestPick?.name) {
+        const pickLine = mk(
+          'div',
+          'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
+          null,
+          'modal-rarest-pick',
+          rarityRow
+        );
+        mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
+        mk(
+          'span',
+          'text-white font-semibold',
+          `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+          null,
+          pickLine
+        );
+      }
+    } else rarityRow?.classList?.add('hidden');
+
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
     let gifEl = $id(cfg.gifId || 'modal-gif');

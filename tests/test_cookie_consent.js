@@ -346,18 +346,21 @@ console.log(
   '✓ Test 7 Passed: All daily games across EN and ES inline minified data-footy-consent-init before gtag.js & include footer trigger'
 );
 
-// Test 8: Secondary pages (marketing.html, 404.html) inline minified data-footy-consent-init before gtag.js, footy-ui.min.js, and Cookie Preferences link
+// Test 8: Secondary pages (marketing.html, 404.html) inline minified data-footy-consent-init before gtag.js, footy-shell.min.js, and Cookie Preferences link
 for (const page of ['marketing.html', '404.html']) {
   const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
   assertInlineConsentInit(html, page);
-  assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
+  assert.ok(
+    html.includes('games/footy-shell.min.js'),
+    `${page} must load games/footy-shell.min.js`
+  );
   assert.ok(
     html.includes('data-action="open-cookie-settings"'),
     `${page} must expose Cookie Preferences trigger`
   );
 }
 console.log(
-  '✓ Test 8 Passed: marketing.html and 404.html inline minified data-footy-consent-init, footy-ui.min.js, and Cookie Preferences link'
+  '✓ Test 8 Passed: marketing.html and 404.html inline minified data-footy-consent-init, footy-shell.min.js, and Cookie Preferences link'
 );
 
 // Test 9: Strict consent gate blocks trackEvent, visitor/session IDs, and exception logging before consent and when denied

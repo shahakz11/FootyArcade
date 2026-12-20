@@ -2250,7 +2250,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         <div class="fa-footer-links">{hub_html}</div>
     </footer>
     <script src="{asset_prefix}games/footy-i18n.min.js?v={ASSET_VERSION}"></script>
-    <script src="{asset_prefix}games/footy-ui.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
+    <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
 </body>
 </html>"""
 
