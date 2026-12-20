@@ -216,7 +216,10 @@ function buildFootyUiCss() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = minResult.outputFiles[0].text;
+  const minContent = minResult.outputFiles[0].text.replace(
+    /var\(([^)]+)\)/g,
+    (_, inner) => `var(${inner.replace(/,\s+/g, ',')})`
+  );
 
   return [
     { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },

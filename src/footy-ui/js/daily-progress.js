@@ -97,77 +97,38 @@ export const FootyDailyProgress = (() => {
   }
 
   function startUtcCountdown(onTick, intervalMs = 1000) {
-    if (typeof onTick === 'function') {
-      onTick(formatUtcCountdown());
-    }
-    if (typeof setInterval !== 'function') {
-      return () => {};
-    }
-    const timerId = setInterval(() => {
-      if (typeof onTick === 'function') {
-        onTick(formatUtcCountdown());
-      }
-    }, intervalMs);
-    if (timerId && typeof timerId.unref === 'function') {
-      timerId.unref();
-    }
+    onTick?.(formatUtcCountdown());
+    if (typeof setInterval !== 'function') return () => {};
+    const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
+    timerId?.unref?.();
     let stopped = false;
     return () => {
       if (stopped) return;
       stopped = true;
-      if (typeof clearInterval === 'function') {
-        clearInterval(timerId);
-      }
+      if (typeof clearInterval === 'function') clearInterval(timerId);
     };
   }
 
   function resolveLocale(opts = {}) {
     if (opts.lang === 'es' || opts.locale === 'es') return 'es';
     if (opts.lang === 'en' || opts.locale === 'en') return 'en';
-    const isI18nEs =
-      typeof FootyI18n !== 'undefined' &&
-      typeof FootyI18n.getLang === 'function' &&
-      FootyI18n.getLang() === 'es';
-    const isPathEs =
-      typeof window !== 'undefined' &&
-      window.location &&
-      typeof window.location.pathname === 'string' &&
-      (window.location.pathname === '/es' ||
-        window.location.pathname.startsWith('/es/') ||
-        window.location.pathname.includes('/es/'));
-    return isI18nEs || isPathEs ? 'es' : 'en';
+    return isSpanishLocale() ? 'es' : 'en';
   }
 
   function inferContext(opts = {}) {
     if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-    const pathname =
-      typeof window !== 'undefined' &&
-      window.location &&
-      typeof window.location.pathname === 'string'
-        ? window.location.pathname
-        : '';
+    const pathname = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
     if (pathname.includes('/games/')) return 'game';
-    if (
-      pathname === '/' ||
-      pathname === '/index.html' ||
-      pathname === '/es' ||
-      pathname === '/es/' ||
-      pathname === '/es/index.html'
-    ) {
-      return 'hub';
-    }
-    return 'root';
+    return /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(pathname) ? 'hub' : 'root';
   }
 
   function extractGameFile(gameOrFile) {
     if (!gameOrFile) return '';
-    if (typeof gameOrFile === 'string') {
-      return gameOrFile.replace(/^.*\//, '');
-    }
-    if (gameOrFile.file) return String(gameOrFile.file).replace(/^.*\//, '');
-    if (gameOrFile.link) return String(gameOrFile.link).replace(/^.*\//, '');
-    if (gameOrFile.id) return `${gameOrFile.id}.html`;
-    return '';
+    const raw =
+      typeof gameOrFile === 'string'
+        ? gameOrFile
+        : gameOrFile.file || gameOrFile.link || (gameOrFile.id ? `${gameOrFile.id}.html` : '');
+    return raw ? String(raw).replace(/^.*\//, '') : '';
   }
 
   function resolveGameUrl(gameOrFile, opts = {}) {
@@ -271,7 +232,7 @@ export const FootyDailyProgress = (() => {
 
     const candidates = enriched
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)
-      .map((g) => Object.assign({}, g, { rank: NEXT_PRIORITY[g.status] || 1 }));
+      .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
 
     candidates.sort((a, b) => {
       const newA = a.isNew ? 0 : 1;

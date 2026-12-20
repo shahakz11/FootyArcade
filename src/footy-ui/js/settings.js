@@ -18,10 +18,6 @@ function _normalizePrefs(raw) {
   return { theme, contrast };
 }
 
-function _settingsT(key, fallback) {
-  return _tKey(key, fallback);
-}
-
 function _settingsSvg(size, strokeWidth, innerPaths) {
   return (
     `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
@@ -100,14 +96,14 @@ export function setDisplayPrefs(partial) {
 
 function _syncSettingsSwitchStates(prefs) {
   const current = _normalizePrefs(prefs);
-  const darkSwitch = $id('fa-toggle-dark-theme');
-  if (darkSwitch && typeof darkSwitch.setAttribute === 'function') {
-    darkSwitch.setAttribute('aria-checked', current.theme === 'dark' ? 'true' : 'false');
-  }
-  const hcSwitch = $id('fa-toggle-high-contrast');
-  if (hcSwitch && typeof hcSwitch.setAttribute === 'function') {
-    hcSwitch.setAttribute('aria-checked', current.contrast === 'high' ? 'true' : 'false');
-  }
+  $id('fa-toggle-dark-theme')?.setAttribute?.(
+    'aria-checked',
+    current.theme === 'dark' ? 'true' : 'false'
+  );
+  $id('fa-toggle-high-contrast')?.setAttribute?.(
+    'aria-checked',
+    current.contrast === 'high' ? 'true' : 'false'
+  );
 }
 
 function _ensureSettingsModal() {
@@ -136,113 +132,80 @@ export function openSettingsModal(triggerEl) {
   const modal = _ensureSettingsModal();
   const prefs = getDisplayPrefs();
   const isEs = isSpanishLocale();
+  const esc = escapeStatsHtml;
+  const t = (k, en, es) => _tKey(k, isEs ? es : en);
 
-  const title = _settingsT('settings_title', isEs ? 'Ajustes' : 'Settings');
-  const subtitle = _settingsT(
-    'settings_subtitle',
-    isEs ? 'PREFERENCIAS DE PANTALLA' : 'DISPLAY PREFERENCES'
-  );
-  const closeAria = _settingsT('settings_close_aria', isEs ? 'Cerrar ajustes' : 'Close settings');
-  const darkLabel = _settingsT('settings_dark_theme_label', isEs ? 'Tema Oscuro' : 'Dark Theme');
-  const darkDesc = _settingsT(
-    'settings_dark_theme_desc',
-    isEs
-      ? 'Usa una superficie oscura. Desactívalo para el Modo Claro.'
-      : 'Use a dark stadium surface. Turn off for Light Mode.'
-  );
-  const hcLabel = _settingsT(
-    'settings_high_contrast_label',
-    isEs ? 'Modo Alto Contraste' : 'High Contrast Mode'
-  );
-  const hcDesc = _settingsT(
-    'settings_high_contrast_desc',
-    isEs
-      ? 'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
-      : 'For improved color vision. Uses orange and sky blue for states and shared grids.'
-  );
-
-  const isDark = prefs.theme === 'dark';
-  const isHighContrast = prefs.contrast === 'high';
+  const renderRow = (prefix, toggleId, checked, label, desc) =>
+    `<div class="fa-settings-row"><div class="fa-settings-copy">` +
+    `<span id="fa-setting-${prefix}-label" class="fa-settings-row-label">${esc(label)}</span>` +
+    `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
+    `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
 
   modal.innerHTML =
-    `<div class="fa-settings-card">` +
-    `<div class="fa-settings-header">` +
-    `<div>` +
-    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${escapeStatsHtml(title)}</h2>` +
-    `<p class="fa-settings-subtitle">${escapeStatsHtml(subtitle)}</p>` +
-    `</div>` +
-    `<button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${escapeStatsHtml(closeAria)}">` +
+    `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
+    `<h2 id="fa-settings-modal-title" class="fa-settings-title font-headline">${esc(t('settings_title', 'Settings', 'Ajustes'))}</h2>` +
+    `<p class="fa-settings-subtitle">${esc(t('settings_subtitle', 'DISPLAY PREFERENCES', 'PREFERENCIAS DE PANTALLA'))}</p>` +
+    `</div><button type="button" id="fa-settings-close-btn" class="fa-settings-close-btn" aria-label="${esc(t('settings_close_aria', 'Close settings', 'Cerrar ajustes'))}">` +
     _settingsSvg(20, 2.25, '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') +
-    `</button>` +
-    `</div>` +
-    `<div class="fa-settings-list">` +
-    `<div class="fa-settings-row">` +
-    `<div class="fa-settings-copy">` +
-    `<span id="fa-setting-dark-label" class="fa-settings-row-label">${escapeStatsHtml(darkLabel)}</span>` +
-    `<span id="fa-setting-dark-desc" class="fa-settings-row-desc">${escapeStatsHtml(darkDesc)}</span>` +
-    `</div>` +
-    `<button type="button" id="fa-toggle-dark-theme" class="fa-switch" role="switch" aria-checked="${isDark ? 'true' : 'false'}" aria-labelledby="fa-setting-dark-label" aria-describedby="fa-setting-dark-desc">` +
-    `<span class="fa-switch-thumb" aria-hidden="true"></span>` +
-    `</button>` +
-    `</div>` +
-    `<div class="fa-settings-row">` +
-    `<div class="fa-settings-copy">` +
-    `<span id="fa-setting-hc-label" class="fa-settings-row-label">${escapeStatsHtml(hcLabel)}</span>` +
-    `<span id="fa-setting-hc-desc" class="fa-settings-row-desc">${escapeStatsHtml(hcDesc)}</span>` +
-    `</div>` +
-    `<button type="button" id="fa-toggle-high-contrast" class="fa-switch" role="switch" aria-checked="${isHighContrast ? 'true' : 'false'}" aria-labelledby="fa-setting-hc-label" aria-describedby="fa-setting-hc-desc">` +
-    `<span class="fa-switch-thumb" aria-hidden="true"></span>` +
-    `</button>` +
-    `</div>` +
-    `</div>` +
-    `</div>`;
+    `</button></div><div class="fa-settings-list">` +
+    renderRow(
+      'dark',
+      'fa-toggle-dark-theme',
+      prefs.theme === 'dark',
+      t('settings_dark_theme_label', 'Dark Theme', 'Tema Oscuro'),
+      t(
+        'settings_dark_theme_desc',
+        'Use a dark stadium surface. Turn off for Light Mode.',
+        'Usa una superficie oscura. Desactívalo para el Modo Claro.'
+      )
+    ) +
+    renderRow(
+      'hc',
+      'fa-toggle-high-contrast',
+      prefs.contrast === 'high',
+      t('settings_high_contrast_label', 'High Contrast Mode', 'Modo Alto Contraste'),
+      t(
+        'settings_high_contrast_desc',
+        'For improved color vision. Uses orange and sky blue for states and shared grids.',
+        'Para mejor visión del color. Usa naranja y azul cielo en estados y resultados.'
+      )
+    ) +
+    `</div></div>`;
 
-  const closeBtn = modal.querySelector('#fa-settings-close-btn');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', closeSettingsModal);
-  }
+  modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
-  const darkSwitch = modal.querySelector('#fa-toggle-dark-theme');
-  if (darkSwitch) {
-    darkSwitch.addEventListener('click', () => {
-      const current = getDisplayPrefs();
-      const nextTheme = current.theme === 'dark' ? 'light' : 'dark';
-      setDisplayPrefs({ theme: nextTheme });
-      const msg =
-        nextTheme === 'dark'
-          ? _settingsT(
-              'settings_dark_theme_on_announce',
-              isEs ? 'Tema oscuro activado.' : 'Dark theme enabled.'
-            )
-          : _settingsT(
-              'settings_dark_theme_off_announce',
-              isEs ? 'Modo claro activado.' : 'Light mode enabled.'
-            );
-      FootyAnnouncer.announce(msg, 'polite');
-      trackEvent('display_setting_toggle', { setting: 'theme', value: nextTheme });
+  const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
+    modal.querySelector(id)?.addEventListener('click', () => {
+      const next = getDisplayPrefs()[key] === onVal ? offVal : onVal;
+      setDisplayPrefs({ [key]: next });
+      FootyAnnouncer.announce(t(...(next === onVal ? onMsg : offMsg)), 'polite');
+      trackEvent('display_setting_toggle', { setting: key, value: next });
     });
-  }
-
-  const hcSwitch = modal.querySelector('#fa-toggle-high-contrast');
-  if (hcSwitch) {
-    hcSwitch.addEventListener('click', () => {
-      const current = getDisplayPrefs();
-      const nextContrast = current.contrast === 'high' ? 'default' : 'high';
-      setDisplayPrefs({ contrast: nextContrast });
-      const msg =
-        nextContrast === 'high'
-          ? _settingsT(
-              'settings_high_contrast_on_announce',
-              isEs ? 'Modo de alto contraste activado.' : 'High contrast mode enabled.'
-            )
-          : _settingsT(
-              'settings_high_contrast_off_announce',
-              isEs ? 'Modo de alto contraste desactivado.' : 'High contrast mode disabled.'
-            );
-      FootyAnnouncer.announce(msg, 'polite');
-      trackEvent('display_setting_toggle', { setting: 'contrast', value: nextContrast });
-    });
-  }
+  };
+  bindToggle(
+    '#fa-toggle-dark-theme',
+    'theme',
+    'dark',
+    'light',
+    ['settings_dark_theme_on_announce', 'Dark theme enabled.', 'Tema oscuro activado.'],
+    ['settings_dark_theme_off_announce', 'Light mode enabled.', 'Modo claro activado.']
+  );
+  bindToggle(
+    '#fa-toggle-high-contrast',
+    'contrast',
+    'high',
+    'default',
+    [
+      'settings_high_contrast_on_announce',
+      'High contrast mode enabled.',
+      'Modo de alto contraste activado.',
+    ],
+    [
+      'settings_high_contrast_off_announce',
+      'High contrast mode disabled.',
+      'Modo de alto contraste desactivado.',
+    ]
+  );
 
   modal.classList.remove('hidden');
   FootyDialog.open(modal, {
@@ -255,19 +218,16 @@ export function openSettingsModal(triggerEl) {
 
 function _createSettingsButton() {
   const isEs = isSpanishLocale();
-  const btnAria = _settingsT(
-    'settings_btn_aria',
-    isEs ? 'Ajustes de pantalla' : 'Display settings'
-  );
-  const btnTitle = _settingsT('settings_title', isEs ? 'Ajustes' : 'Settings');
-
   const btn = $el('button');
   btn.id = 'fa-settings-btn';
   btn.type = 'button';
   btn.className =
     'fa-header-settings-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
-  btn.setAttribute('aria-label', btnAria);
-  btn.setAttribute('title', btnTitle);
+  btn.setAttribute(
+    'aria-label',
+    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings')
+  );
+  btn.setAttribute('title', _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'));
   btn.innerHTML = _settingsSvg(
     20,
     2,

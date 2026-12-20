@@ -77,11 +77,13 @@ export function resolveReferrerSource() {
  * Never writes storage when consent is explicitly denied.
  */
 export function getAttributionContext() {
-  if (typeof window === 'undefined' || !window.location) {
-    return { urlSource: '', utmMedium: '', utmCampaign: '' };
-  }
-  if (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied') {
-    return { urlSource: '', utmMedium: '', utmCampaign: '' };
+  const empty = () => ({ urlSource: '', utmMedium: '', utmCampaign: '' });
+  if (
+    typeof window === 'undefined' ||
+    !window.location ||
+    (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied')
+  ) {
+    return empty();
   }
   try {
     const params = new URLSearchParams(window.location.search);
@@ -975,46 +977,34 @@ export function initDelegatedAnalyticsTracking() {
       }
 
       const meta = getActiveGameMetadata();
-      if (meta.gameId === 'answers') {
-        const anchor = findClosestControl(target, 'a[href]');
-        if (!anchor) return;
-        const href = anchor.getAttribute?.('href') || anchor.href || '';
-        const archiveMatch = String(href).match(
-          /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
-        );
-        if (!archiveMatch) return;
-
-        const routeType = archiveMatch[2].toLowerCase();
-        const routeNum = parseInt(archiveMatch[3], 10);
-        const payload = {
-          game_id: archiveMatch[1],
-          extraDetails: 'surface: answers_hub',
-        };
-        if (routeType === 'd') {
-          payload.days_ago = routeNum;
-        } else {
-          payload.puzzle_num = routeNum;
-        }
-        trackEvent('archive_replay_click', payload);
-        return;
-      }
-
-      if (meta.gameId === 'leagues') {
+      if (meta.gameId === 'answers' || meta.gameId === 'leagues') {
         const anchor = findClosestControl(target, 'a[href]');
         if (!anchor) return;
         const href = String(anchor.getAttribute?.('href') || anchor.href || '');
-        const leagueGameMatch = href.match(
-          /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
-        );
-        if (!leagueGameMatch) return;
-        const targetLeague = normalizeLeagueId(leagueGameMatch[2]) || meta.league_id;
-        trackEvent('league_hub_game_click', {
-          from_game: 'leagues',
-          to_game: leagueGameMatch[1],
-          league_id: targetLeague,
-          useBeacon: true,
-          extraDetails: `surface: league_hub | league: ${targetLeague}`,
-        });
+        if (meta.gameId === 'answers') {
+          const m = href.match(
+            /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i
+          );
+          if (!m) return;
+          trackEvent('archive_replay_click', {
+            game_id: m[1],
+            extraDetails: 'surface: answers_hub',
+            [m[2].toLowerCase() === 'd' ? 'days_ago' : 'puzzle_num']: parseInt(m[3], 10),
+          });
+        } else {
+          const m = href.match(
+            /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
+          );
+          if (!m) return;
+          const targetLeague = normalizeLeagueId(m[2]) || meta.league_id;
+          trackEvent('league_hub_game_click', {
+            from_game: 'leagues',
+            to_game: m[1],
+            league_id: targetLeague,
+            useBeacon: true,
+            extraDetails: `surface: league_hub | league: ${targetLeague}`,
+          });
+        }
         return;
       }
 

@@ -206,21 +206,18 @@ export function openStatsModal(explicitGameId, triggerEl) {
           .join('')}</div>`;
 
   const activeLeague =
-    typeof window !== 'undefined' &&
-    window.FootyLeagueMode &&
-    window.FootyLeagueMode.active &&
-    window.FootyLeagueMode.active.gameId === gameId
+    typeof window !== 'undefined' && window.FootyLeagueMode?.active?.gameId === gameId
       ? window.FootyLeagueMode.active
       : null;
-  const modalSubtitle =
-    activeLeague && activeLeague.leagueName
-      ? `${activeLeague.leagueName} • ${statsTitle}`
-      : statsTitle;
+  const modalSubtitle = activeLeague?.leagueName
+    ? `${activeLeague.leagueName} • ${statsTitle}`
+    : statsTitle;
   const showDailyFooter = !activeLeague && data.hasPlayedToday;
   const footerHiddenCls = showDailyFooter ? '' : ' hidden';
   const countdownInitial = showDailyFooter ? formatTimeUntilNextUtcDay() : '00:00:00';
-  const leagueAttr =
-    activeLeague && activeLeague.slug ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"` : '';
+  const leagueAttr = activeLeague?.slug
+    ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"`
+    : '';
 
   let modal = $id('stats-modal');
   if (!modal) {

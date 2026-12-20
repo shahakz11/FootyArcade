@@ -127,8 +127,16 @@ class TestPuzzleVerifier(unittest.TestCase):
         teammates = next(g for g in games if g["id"] == "teammates")
         self.assertEqual(teammates["cycleDays"], 365)
         self.assertEqual(
-            calculate_puzzle_num(0, teammates["launchDate"], cycle_days=365, game_id="teammates"),
-            calculate_puzzle_num(365, teammates["launchDate"], cycle_days=365, game_id="teammates"),
+            calculate_puzzle_num(
+                0, teammates["launchDate"], cycle_days=365, game_id="teammates", schedule_ledger={}
+            ),
+            calculate_puzzle_num(
+                365,
+                teammates["launchDate"],
+                cycle_days=365,
+                game_id="teammates",
+                schedule_ledger={},
+            ),
         )
 
     def test_parse_offsets_arg(self):

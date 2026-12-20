@@ -15,25 +15,18 @@ export function setStorageScopeResolver(fn) {
  * @param {{ dailyOnly?: boolean }} [opts]
  */
 export function FootyStorage(gameId, opts) {
-  const isDailyOnly = Boolean(opts && opts.dailyOnly);
+  const isDailyOnly = Boolean(opts?.dailyOnly);
   const activeLeague =
-    !isDailyOnly &&
-    typeof window !== 'undefined' &&
-    window.FootyLeagueMode &&
-    window.FootyLeagueMode.active;
-  const resolverScopedId =
-    !isDailyOnly && typeof storageScopeResolver === 'function' && storageScopeResolver(gameId);
-  const isNativeLeagueScoped = Boolean(
-    activeLeague && activeLeague.gameId === gameId && activeLeague.slug
-  );
+    !isDailyOnly && typeof window !== 'undefined' && window.FootyLeagueMode?.active;
+  const resolverScopedId = !isDailyOnly && storageScopeResolver?.(gameId);
+  const isNativeLeagueScoped = Boolean(activeLeague?.gameId === gameId && activeLeague.slug);
   const scopedGameId =
     resolverScopedId ||
     (isNativeLeagueScoped
       ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
       : gameId);
   const isLeagueScoped =
-    isNativeLeagueScoped ||
-    (Boolean(scopedGameId) && String(scopedGameId).indexOf('_league_') !== -1);
+    isNativeLeagueScoped || Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
   const KEY = `footy_v2_${scopedGameId}`;
   const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
   let cachedMainRaw = undefined;

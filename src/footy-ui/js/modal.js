@@ -244,6 +244,8 @@ export function FootyModal(cfg) {
 
   this.show = (opts) => {
     opts = opts || {};
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isWin = outcome === 'win';
     const isPartial = outcome === 'partial';
@@ -447,7 +449,6 @@ export function FootyModal(cfg) {
     }
 
     if (emojiPreviewEl) {
-      const isEs = isSpanishLocale();
       const resolvedPuzzleNum =
         typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
           ? opts.puzzleNum
@@ -464,28 +465,24 @@ export function FootyModal(cfg) {
           : isEs
             ? 'Tu Tarjeta para Compartir'
             : 'Your Share Card';
-      const cardTitle = isEs ? 'Clic para compartir resultado' : 'Click to share result';
       const linkGlyph =
         resolvedPuzzleNum > 0
           ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
           : '';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
-      emojiPreviewEl.title = cardTitle;
-      emojiPreviewEl.onclick = () =>
-        share(Object.assign({}, opts, { shareSurface: 'result_modal_emoji_preview' }));
+      emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
+      emojiPreviewEl.onclick = () => share({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
 
     // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
     const shareBtn = $id('modal-share-btn');
     let copyBtn = $id('modal-copy-btn');
     let waBtn = $id('modal-whatsapp-btn');
-    const shareActionRow = shareBtn && shareBtn.parentElement;
+    const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
-      const isEs = isSpanishLocale();
-      const langCode = isEs ? 'es' : 'en';
-      const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, langCode).toUpperCase();
-      const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, langCode);
+      const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, lang).toUpperCase();
+      const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, lang);
       const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
 
       if (shareBtn) {
@@ -526,10 +523,8 @@ export function FootyModal(cfg) {
         closeRow.appendChild?.(closeBtn2);
       }
 
-      if (shareActionRow.classList?.add) {
-        shareActionRow.classList.remove('fa-modal-secondary-actions');
-        shareActionRow.classList.add('fa-modal-share-actions');
-      }
+      shareActionRow.classList?.remove('fa-modal-secondary-actions');
+      shareActionRow.classList?.add('fa-modal-share-actions');
 
       // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
       if (modalCard?.insertBefore && shareActionRow.parentElement === modalCard) {
@@ -548,17 +543,12 @@ export function FootyModal(cfg) {
           nameWrap.id = 'fa-challenge-name-wrap';
           nameWrap.className = 'fa-challenge-name-wrap';
         }
-        const nameLabel = _tKey(
-          'challenge_name_label',
-          isEs ? 'Tu nombre' : 'Your name',
-          {},
-          langCode
-        );
+        const nameLabel = _tKey('challenge_name_label', isEs ? 'Tu nombre' : 'Your name', {}, lang);
         const namePlaceholder = _tKey(
           'challenge_name_placeholder',
           isEs ? 'Opcional (máx. 16)' : 'Optional (max 16)',
           {},
-          langCode
+          lang
         );
         nameWrap.innerHTML =
           `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
@@ -572,9 +562,7 @@ export function FootyModal(cfg) {
           $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
         if (nameInput) {
           nameInput.value = getChallengeName();
-          const syncName = () => {
-            setChallengeName(nameInput.value);
-          };
+          const syncName = () => setChallengeName(nameInput.value);
           nameInput.oninput = syncName;
           nameInput.onchange = syncName;
           nameInput.addEventListener?.('input', syncName);
@@ -599,8 +587,6 @@ export function FootyModal(cfg) {
 
       let h2hEl = $id('fa-modal-h2h');
       if (comparison && modal && modalCard && typeof document.createElement === 'function') {
-        const isEs = isSpanishLocale();
-        const lang = isEs ? 'es' : 'en';
         const safeFriendName = comparison.challengerName
           ? escapeStatsHtml(comparison.challengerName)
           : '';
@@ -697,21 +683,19 @@ export function FootyModal(cfg) {
     if (waBtn) {
       waBtn.onclick = (e) => {
         e.preventDefault();
-        shareWhatsApp(Object.assign({}, opts, { shareSurface: 'result_modal_whatsapp_btn' }));
+        shareWhatsApp({ ...opts, shareSurface: 'result_modal_whatsapp_btn' });
       };
     }
     if (copyBtn) {
       copyBtn.onclick = (e) => {
         e.preventDefault();
-        share(
-          Object.assign({}, opts, { forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
-        );
+        share({ ...opts, forceClipboard: true, shareSurface: 'result_modal_copy_btn' });
       };
     }
     if (shareBtn) {
       shareBtn.onclick = (e) => {
         e.preventDefault();
-        share(Object.assign({}, opts, { shareSurface: 'result_modal_share_btn' }));
+        share({ ...opts, shareSurface: 'result_modal_share_btn' });
       };
     }
 
@@ -720,8 +704,6 @@ export function FootyModal(cfg) {
       clearDailyCountdown();
       if (modal && modalCard && typeof document.createElement === 'function') {
         const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
-        const lang = isSpanishLocale() ? 'es' : 'en';
-        const isEs = lang === 'es';
         const t = (k, p, fb) =>
           _tKey(k, typeof p === 'string' ? p : fb || k, p && typeof p === 'object' ? p : {}, lang);
 
@@ -774,23 +756,20 @@ export function FootyModal(cfg) {
         if (activeLeague) {
           const slug = activeLeague.slug || '';
           const leagueName = escapeStatsHtml(activeLeague.leagueName || slug);
-          const packProg =
-            typeof leagueApi.getPackProgress === 'function'
-              ? leagueApi.getPackProgress(activeGameId)
-              : null;
+          const packProg = leagueApi.getPackProgress?.(activeGameId);
           const total = Math.max(1, Number(packProg?.total || activeLeague.total) || 1);
           let solved = typeof packProg?.solved === 'number' ? packProg.solved : -1;
           if (solved < 0) {
             try {
-              const hist = new FootyStorage(activeGameId).getStats().history || {};
-              solved = Object.keys(hist).filter((k) => !k.startsWith('bit_')).length;
+              solved = Object.keys(new FootyStorage(activeGameId).getStats().history || {}).filter(
+                (k) => !k.startsWith('bit_')
+              ).length;
             } catch (_) {
               solved = 0;
             }
           }
           solved = Math.min(total, Math.max(0, solved));
           const remaining = Math.max(0, total - solved);
-          const allPackDone = solved >= total;
           const progressText = `${solved} / ${total} ${isEs ? 'RESUELTOS' : 'SOLVED'}`;
 
           progressEl.setAttribute?.('data-league', slug);
@@ -806,35 +785,34 @@ export function FootyModal(cfg) {
           const hubUrl = escapeStatsHtml(activeLeague.hubUrl || (isEs ? '/es/' : '/'));
           const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
           const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
-          let nextHref = packProg?.nextHref || activeLeague.nextHref || null;
-          if (!nextHref && !allPackDone && activeGameId && slug) {
-            const nextPage =
-              typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
-                ? activeLeague.index + 2
-                : 1;
-            nextHref = `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${nextPage}`;
-          }
+          const nextHref =
+            packProg?.nextHref ||
+            activeLeague.nextHref ||
+            (remaining && activeGameId && slug
+              ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${
+                  typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
+                    ? activeLeague.index + 2
+                    : 1
+                }`
+              : null);
 
-          if (!allPackDone && nextHref) {
-            const leftLabel = `${remaining} ${isEs ? (remaining === 1 ? 'RESTANTE' : 'RESTANTES') : 'LEFT'}`;
-            ctaWrap.innerHTML =
-              renderCta(
-                'fa-modal-next-league-cta',
-                escapeStatsHtml(nextHref),
-                leagueAttr,
-                isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE',
-                leftLabel
-              ) +
-              `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link"><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
-          } else {
-            ctaWrap.innerHTML = renderCta(
-              'fa-modal-league-hub-cta',
-              hubUrl,
-              leagueAttr,
-              hubLabel,
-              `${solved}/${total}`
-            );
-          }
+          ctaWrap.innerHTML =
+            remaining && nextHref
+              ? renderCta(
+                  'fa-modal-next-league-cta',
+                  escapeStatsHtml(nextHref),
+                  leagueAttr,
+                  isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE',
+                  `${remaining} ${isEs ? (remaining === 1 ? 'RESTANTE' : 'RESTANTES') : 'LEFT'}`
+                ) +
+                `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link"><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`
+              : renderCta(
+                  'fa-modal-league-hub-cta',
+                  hubUrl,
+                  leagueAttr,
+                  hubLabel,
+                  `${solved}/${total}`
+                );
         } else {
           const snapshot = FootyDailyProgress.getSnapshot({
             excludeGameId: activeGameId,
@@ -973,7 +951,6 @@ export function FootyModal(cfg) {
     }
 
     if (!isRestore) {
-      const isEs = isSpanishLocale();
       const parts = [resolvedTitle];
       if (opts.score !== undefined && opts.maxScore !== undefined) {
         parts.push(
