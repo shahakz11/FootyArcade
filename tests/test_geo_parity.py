@@ -1060,6 +1060,13 @@ class TestGeoParity(unittest.TestCase):
             r"\b10-mode\b|\b10\s+daily\b|\b10\s+modes\b|\b10\s+modos\b|\b10\s+juegos\b)",
             re.IGNORECASE,
         )
+        # League hub challenge cards render per-pack puzzle count pill badges (e.g. "10 PUZZLES"
+        # for a league pack containing 10 puzzles); exclude only those badge spans from the
+        # site-wide stale 10-mode prose check.
+        pack_badge_re = re.compile(
+            r'<span[^>]*class="[^"]*rounded-full[^"]*"[^>]*>\s*\d+\s+PUZZLES?\s*</span>',
+            re.IGNORECASE,
+        )
 
         for loc in locs:
             rel = loc.replace(SITE_URL, "", 1).lstrip("/")
@@ -1070,7 +1077,13 @@ class TestGeoParity(unittest.TestCase):
                 html = f.read()
 
             if live_count != 10:
-                m = stale_mode_re.search(html)
+                check_html = (
+                    pack_badge_re.sub("", html)
+                    if (rel.startswith("leagues/") or rel.startswith("es/ligas/"))
+                    and "data-pack-total=" in html
+                    else html
+                )
+                m = stale_mode_re.search(check_html)
                 self.assertIsNone(
                     m,
                     f"{rel} contains stale 10-mode claim: '{m.group(0) if m else ''}' (live_count={live_count})",

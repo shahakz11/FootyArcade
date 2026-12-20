@@ -4364,12 +4364,12 @@ class PuzzleVerifier:
 
         manifest_files = [p for p in pack_files if os.path.basename(p) == "index.json"]
         if os.path.abspath(root_dir) == os.path.abspath(PROJECT_ROOT) and self.strict_league_data:
-            if len(manifest_files) != 74:
+            if len(manifest_files) != 81:
                 self.log_issue(
                     "league_packs",
                     0,
                     "ERROR",
-                    f"Expected 74 league pack manifests (index.json) under games/league-packs/, found {len(manifest_files)}",
+                    f"Expected 81 league pack manifests (index.json) under games/league-packs/, found {len(manifest_files)}",
                 )
 
         id_name_pairs = (
