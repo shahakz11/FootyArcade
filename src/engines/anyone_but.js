@@ -320,7 +320,12 @@ FootyUI.bootGamePermalink(
       // Badge text
       const badge = document.getElementById('puzzle-badge');
       if (badge) {
-        badge.textContent = `PUZZLE #${puzzleNum}${isBackInTime ? ' — PAST' : ''}`;
+        badge.textContent =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+            ? FootyI18n.t(isBackInTime ? 'puzzle_badge_past' : 'puzzle_badge_current', {
+                num: puzzleNum,
+              })
+            : `PUZZLE #${puzzleNum}${isBackInTime ? ' — PAST' : ''}`;
       }
 
       // Game note
@@ -475,7 +480,10 @@ FootyUI.bootGamePermalink(
             nameSpan.textContent = ans;
             const missedSpan = document.createElement('span');
             missedSpan.className = 'text-[10px] uppercase font-bold text-error';
-            missedSpan.textContent = 'Missed';
+            missedSpan.textContent =
+              typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                ? FootyI18n.t('outcome_missed', 'Missed')
+                : 'Missed';
             slotEl.appendChild(nameSpan);
             slotEl.appendChild(missedSpan);
           } else if (isHinted) {
@@ -494,7 +502,10 @@ FootyUI.bootGamePermalink(
 
             const labelSpan = document.createElement('span');
             labelSpan.className = 'text-[10px] uppercase font-bold text-accent';
-            labelSpan.textContent = 'Hint';
+            labelSpan.textContent =
+              typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                ? FootyI18n.t('hint', 'Hint')
+                : 'Hint';
             slotEl.appendChild(hintWrap);
             slotEl.appendChild(labelSpan);
           } else {
