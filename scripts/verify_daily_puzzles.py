@@ -93,7 +93,9 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -106,7 +108,9 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -2033,9 +2037,11 @@ class PuzzleVerifier:
 
         # 2. Audit all_clubs.json
         seen_club_ids = {}
+        seen_club_norms = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
         custom_clubs = []
+        unknown_club_id_re = re.compile(r"^custom:club:unknown(?:-\d+)?$")
 
         for idx, c in enumerate(self.all_clubs):
             if isinstance(c, str):
@@ -2114,8 +2120,52 @@ class PuzzleVerifier:
                 else:
                     seen_club_ids[cid_key] = idx
 
+            if isinstance(cid, str) and unknown_club_id_re.match(cid):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ('{cname}'): placeholder unknown club_id={cid!r}",
+                    "club",
+                    cname,
+                )
+
+            if is_placeholder_or_punctuation_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): punctuation-only or placeholder club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
+            if isinstance(cname, str) and has_mixed_cyrillic_latin(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): mixed Cyrillic/Latin homoglyph in club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            if norm_c:
+                if norm_c in seen_club_norms:
+                    first_idx, first_cid, first_name = seen_club_norms[norm_c]
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): duplicate normalized "
+                        f"club name '{norm_c}' (collides with [{first_idx}] '{first_name}', club_id={first_cid!r})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_norms[norm_c] = (idx, cid, cname)
             if is_numeric_entity_id(cid):
                 if norm_c:
                     numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
@@ -4092,6 +4142,17 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"{label}: negative peak_market_value={peak_mv}",
                                 )
+                            if "image_url" in prof:
+                                from more_or_less_generator import is_valid_portrait_url
+
+                                img_url = str(prof.get("image_url") or "").strip()
+                                if not is_valid_portrait_url(img_url):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label} ({pname_raw}): missing, placeholder, or unverified portrait image_url={img_url!r}",
+                                    )
                             club_sec = prof.get("club")
                             if not isinstance(club_sec, dict):
                                 self.log_issue(
@@ -4613,6 +4674,7 @@ class PuzzleVerifier:
             STAT_META_BY_KEY,
             _normalize_name_key,
             generate_more_or_less_puzzle,
+            is_valid_portrait_url,
             load_eligible_profiles,
         )
 
@@ -4673,6 +4735,14 @@ class PuzzleVerifier:
                     puzzle_num,
                     "ERROR",
                     f"Node {idx} ({node_name}) has missing or invalid nationality {node_nat!r}",
+                )
+            node_img = str(node.get("image_url") or "").strip()
+            if not is_valid_portrait_url(node_img):
+                self.log_issue(
+                    "more_or_less",
+                    puzzle_num,
+                    "ERROR",
+                    f"Node {idx} ({node_name}, player_id={pid_key}) has missing, placeholder, or unverified portrait image_url={node_img!r}",
                 )
             if (
                 _normalize_name_key(node_name) in self._mol_homonym_names

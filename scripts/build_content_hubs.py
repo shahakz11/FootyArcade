@@ -44,7 +44,11 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
-from scripts.build_geo_surfaces import format_lives_label
+from scripts.build_geo_surfaces import (
+    format_lives_label,
+    format_localized_list,
+    get_var_mode_lists,
+)
 from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
@@ -3568,6 +3572,9 @@ def render_how_to_play_guide(games, lang, date_modified=None):
         else GUIDE_ROUTES["guides_index"]["en_path"]
     )
     game_prefix = "/es/games/" if is_es else "/games/"
+    var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
+    var_list_str = format_localized_list(var_modes, lang=lang)
+    fixed_list_str = format_localized_list(fixed_modes, lang=lang)
 
     if is_es:
         title = f"Cómo Jugar a Playmaker: Reglas de {mode_count} Modos | Playmaker"
@@ -3589,15 +3596,17 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             f"quedarte sin vidas ({club_connect_lives} vidas en Conexión de Clubes, {top_scorers_lives} en Máximos Goleadores, "
             f"5 en los {five_life_count} modos estándar y {teammates_lives_lbl.lower()} en {teammates_name}). "
             "Todos los juegos son gratuitos, sin registro, se reinician a las 00:00 "
-            "UTC e incluyen archivo de 7 días y botón de apelación al VAR."
+            f"UTC e incluyen archivo de 7 días, además de apelación Revisar VAR en los {len(var_modes)} modos con VAR activo."
         )
         var_heading = "Sistema VAR, Archivo de 7 Días y Rachas Locales"
         var_body = (
             "Cada partido en Playmaker se respalda con datos de Transfermarkt actualizados a junio de "
-            f"2026 (y actas oficiales de la UEFA y la FIFA en {linem_name}). Si un fallo te parece "
-            "discutible, pulsa el botón Revisar VAR para que el motor automatizado verifique tu "
-            "respuesta sin salir de la partida. Además, todas las rachas se guardan de forma privada "
-            "en el navegador y puedes usar el selector de archivo para completar los 7 días anteriores."
+            f"2026 (y actas oficiales de la UEFA y la FIFA en {linem_name}). En los {len(var_modes)} modos con VAR "
+            f"activo ({var_list_str}), si un fallo te parece discutible puedes pulsar Revisar VAR para que el motor "
+            f"automatizado verifique tu respuesta sin salir de la partida. Los {len(fixed_modes)} modos de respuesta "
+            f"fija ({fixed_list_str}) no utilizan apelación VAR automática y ofrecen el botón Reportar Problema en "
+            "el tablero. Además, todas las rachas se guardan de forma privada en el navegador y puedes usar el "
+            "selector de archivo para completar los 7 días anteriores."
         )
         faqs = [
             (
@@ -3606,7 +3615,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             ),
             (
                 "¿Cómo funciona la apelación al VAR en Playmaker?",
-                "Cuando una respuesta se marca como incorrecta, puedes pulsar Revisar VAR para verificar el traspaso o partido en tiempo real. Si el VAR te da la razón, el acierto se valida.",
+                f"En los {len(var_modes)} modos con VAR activo ({var_list_str}), cuando una respuesta se marca como incorrecta puedes pulsar Revisar VAR para verificar el traspaso o partido en tiempo real; si el VAR te da la razón, el acierto se valida. Los {len(fixed_modes)} modos de respuesta fija ({fixed_list_str}) usan el botón Reportar Problema en lugar de VAR automático.",
             ),
             (
                 "¿Qué pasa si me pierdo un día de retos?",
@@ -3638,17 +3647,19 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             "names into the autocomplete search box, and solve the board before your lives run out "
             f"({club_connect_lives} lives in Club Connect, {top_scorers_lives} lives in Top Scorers, 5 lives across {five_life_count} modes, "
             f"plus {teammates_lives_lbl.lower()} in {teammates_name}). "
-            "Every puzzle is free with zero sign-up, resets at 00:00 UTC, and includes a 7-day archive "
-            "plus real-time VAR appeals."
+            "Every puzzle is free with zero sign-up, resets at 00:00 UTC, and includes a 7-day archive, "
+            f"plus real-time Check VAR appeals across all {len(var_modes)} VAR-enabled modes."
         )
         var_heading = "VAR Appeals, 7-Day Archive & Local Streak Tracking"
         var_body = (
             "Every Playmaker board is grounded in verified Transfermarkt records updated to June 2026 "
-            f"(plus official UEFA, FIFA, and domestic league match sheets for {linem_name}). Whenever you "
-            "think a disputed transfer or appearance should count, click Check VAR to trigger a live "
-            "review directly inside the match. Your played count, wins, and streaks are stored locally "
-            "in your browser with zero sign-up, and the 7-day back-in-time selector lets you catch up "
-            "on any missed daily puzzle."
+            f"(plus official UEFA, FIFA, and domestic league match sheets for {linem_name}). Across the "
+            f"{len(var_modes)} VAR-enabled modes ({var_list_str}), whenever you think a disputed transfer or "
+            "appearance should count, click Check VAR to trigger a live review directly inside the match. "
+            f"The {len(fixed_modes)} fixed-answer modes ({fixed_list_str}) do not use automated VAR appeals "
+            "and provide an in-game Report Issue button instead. Your played count, wins, and streaks are "
+            "stored locally in your browser with zero sign-up, and the 7-day back-in-time selector lets you "
+            "catch up on any missed daily puzzle."
         )
         faqs = [
             (
@@ -3657,7 +3668,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             ),
             (
                 "How does the VAR appeal system work?",
-                "After a wrong guess, click Check VAR to submit a real-time appeal. If the automated VAR review confirms the player meets the official criteria, the decision is overturned.",
+                f"In Playmaker's {len(var_modes)} VAR-enabled modes ({var_list_str}), click Check VAR after a wrong guess to submit a real-time appeal; if the automated review confirms the player meets the official criteria, the decision is overturned. Fixed-answer modes ({fixed_list_str}) use the in-game Report Issue button instead.",
             ),
             (
                 "Do loan moves count in Top Transfers or Transfer Destination?",
@@ -3867,6 +3878,9 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         else GUIDE_ROUTES["guides_index"]["en_path"]
     )
     game_prefix = "/es/games/" if is_es else "/games/"
+    var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
+    var_list_str = format_localized_list(var_modes, lang=lang)
+    fixed_list_str = format_localized_list(fixed_modes, lang=lang)
 
     if is_es:
         title = "Verificación de Datos de Fichajes Transfermarkt | Playmaker"
@@ -4037,8 +4051,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "cada bolsa. Ese rigor es lo que hace posibles los sellos de nivel El "
                     "Unicornio (bolsa de 1 jugador): por ejemplo, en nuestros datos verificados, "
                     "Eiður Guðjohnsen es el único futbolista de Islandia en el Barcelona "
-                    "(pool_size=1) y Alexis Sánchez es el único chileno verificado del Arsenal "
-                    "(pool_size=1), mientras que en niveles Fácil abundan bolsas amplias como "
+                    "(bolsa de 1 jugador) y Alexis Sánchez es el único chileno verificado del Arsenal "
+                    "(bolsa de 1 jugador), mientras que en niveles Fácil abundan bolsas amplias como "
                     "Francia en el Barcelona (14 jugadores), Inglaterra en el Arsenal (71 "
                     "jugadores) o Argentina en la Juventus (12 jugadores)."
                 ),
@@ -4094,17 +4108,19 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "title": "Casos límite de apelación VAR, empates de goleadores y alineaciones en Once Inicial",
                 "myth": "Mito habitual: «Si el buscador rechaza a un jugador con tilde o un traspaso reciente, no hay forma de comprobarlo».",
                 "verdict": (
-                    "Hecho verificado: Cada tablero diario de Playmaker incorpora un botón "
-                    "Revisar VAR en tiempo real para auditar fallos discutidos sin salir de la "
-                    "partida. El motor VAR contrasta alias ortográficos, traspasos permanentes "
-                    "frente a cesiones, registros de apariciones compartidas en Jugó Con y "
-                    f"{teammates_name} ({teammates_lives_lbl.lower()}), empates exactos de "
-                    "goleadores por temporada en Máximos Goleadores (temporadas 2012/13 a "
-                    f"2024/25) y actas oficiales de UEFA y FIFA para los titulares de {linem_name}. "
-                    "Si una respuesta cumple los criterios verificados del modo, el VAR revoca el "
-                    "fallo al instante y protege tu racha."
+                    f"Hecho verificado: Los {len(var_modes)} modos con VAR activo de Playmaker "
+                    f"({var_list_str}) incorporan un botón Revisar VAR en tiempo real para auditar "
+                    "fallos discutidos sin salir de la partida. El motor VAR contrasta alias "
+                    "ortográficos, traspasos permanentes frente a cesiones, trayectorias inversas "
+                    "y empates exactos de goleadores por temporada en Máximos Goleadores "
+                    "(temporadas 2012/13 a 2024/25). Si una respuesta cumple los criterios "
+                    "verificados del modo, el VAR revoca el fallo al instante y protege tu racha. "
+                    f"Por su parte, los {len(fixed_modes)} modos de respuesta fija "
+                    f"({fixed_list_str}, incluido {teammates_name} con {teammates_lives_lbl.lower()} "
+                    f"y las actas oficiales de UEFA y FIFA en {linem_name}) no usan VAR automático "
+                    "y ofrecen el botón Reportar Problema o /es/report-bug.html."
                 ),
-                "tip": "Antes de apelar al VAR, verifica si el modo excluye cesiones (Top Fichajes) o exige partidos oficiales compartidos (Jugó Con).",
+                "tip": "Antes de apelar al VAR, verifica que el modo cuente con Revisar VAR y revisa sus reglas clave (por ejemplo, que Top Fichajes excluye cesiones).",
             },
             {
                 "num": "07",
@@ -4173,7 +4189,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 f"¿Qué fuente oficial respalda las alineaciones de {linem_name} y los reclamos al VAR?",
-                f"Las alineaciones históricas de {linem_name} cruzan Transfermarkt con actas oficiales de UEFA, FIFA y ligas domésticas, y el botón Revisar VAR audita en vivo cualquier respuesta discutida.",
+                f"Las alineaciones históricas de {linem_name} cruzan Transfermarkt con actas oficiales de UEFA, FIFA y ligas domésticas y usan Reportar Problema al ser un modo de respuesta fija, mientras que Revisar VAR audita en vivo respuestas discutidas en los {len(var_modes)} modos con VAR activo ({var_list_str}).",
             ),
         ]
         explore_h2 = "EXPLORA HUBS DE LIGAS, RESPUESTAS Y GUÍAS"
@@ -4350,8 +4366,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     "they represent or primary listed citizenship—so every stamp pool size is "
                     "deterministic and unambiguous. That strict mapping creates genuine 1-player "
                     "Unicorns in Tier 4: in our verified CSV, Eiður Guðjohnsen is Barcelona's "
-                    "sole verified Iceland stamp (pool_size=1) and Alexis Sánchez is Arsenal's "
-                    "sole verified Chile stamp (pool_size=1), contrasting with deep Easy-tier "
+                    "sole verified Iceland stamp (1-player pool) and Alexis Sánchez is Arsenal's "
+                    "sole verified Chile stamp (1-player pool), contrasting with deep Easy-tier "
                     "pools such as France at Barcelona (14 players), England at Arsenal (71 "
                     "players), and Argentina at Juventus (12 players)."
                 ),
@@ -4407,16 +4423,19 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 "title": "VAR Appeal Edge Cases, Golden Boot Ties & Official Match Sheets in Lin'em Up",
                 "myth": "Common misconception: 'If autocomplete misses a diacritic or a disputed appearance is marked wrong, there is no way to contest it.'",
                 "verdict": (
-                    "Verified fact: Every daily Playmaker board includes a live Check VAR appeal "
-                    "button that audits disputed guesses directly inside the game. The automated "
-                    "VAR check evaluates spelling/accent aliases, permanent vs. loan eligibility, "
-                    f"shared-match totals in Played With and {teammates_name} "
-                    f"({teammates_lives_lbl.lower()}), exact single-season Top Scorers ties "
-                    "(2012/13 through 2024/25), and official UEFA/FIFA match sheets for "
-                    f"{linem_name}. Whenever a contested guess meets the verified criteria for "
-                    "that mode, VAR overturns the call immediately and protects your daily streak."
+                    f"Verified fact: Playmaker's {len(var_modes)} VAR-enabled modes "
+                    f"({var_list_str}) include a live Check VAR appeal button that audits disputed "
+                    "guesses directly inside the game. The automated VAR check evaluates "
+                    "spelling/accent aliases, permanent vs. loan eligibility, reverse career "
+                    "transfers, and exact single-season Top Scorers ties (2012/13 through "
+                    "2024/25). Whenever a contested guess meets the verified criteria for that "
+                    "mode, VAR overturns the call immediately and protects your daily streak. "
+                    f"Playmaker's {len(fixed_modes)} fixed-answer modes ({fixed_list_str}—"
+                    f"including {teammates_name} with {teammates_lives_lbl.lower()} and official "
+                    f"UEFA/FIFA match sheets in {linem_name}) do not use automated VAR appeals "
+                    "and instead provide the in-game Report Issue button and /report-bug.html."
                 ),
-                "tip": "Before clicking Check VAR, double-check whether the mode excludes loans (Top Transfers) or counts official matches together (Played With).",
+                "tip": "Before clicking Check VAR, double-check that the mode supports live VAR appeals and review its core rule (for example, Top Transfers excludes loans).",
             },
             {
                 "num": "07",
@@ -4484,7 +4503,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
             ),
             (
                 f"What official sources back {linem_name} lineups and Check VAR appeals?",
-                f"{linem_name} cross-checks Transfermarkt with official UEFA, FIFA, and domestic league match sheets, while Check VAR audits contested guesses in real time inside every mode.",
+                f"{linem_name} cross-checks Transfermarkt with official UEFA, FIFA, and domestic league match sheets and uses Report Issue as a fixed-answer mode, while live Check VAR audits contested guesses across Playmaker's {len(var_modes)} VAR-enabled modes ({var_list_str}).",
             ),
         ]
         explore_h2 = "EXPLORE LEAGUE HUBS, ANSWERS & GUIDES"
@@ -4930,18 +4949,18 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
 
 
 def render_mode_strategy_guide(route_key, games, lang, date_modified=None):
-    from scripts.mode_guides_data import MODE_STRATEGY_SPECS
+    from scripts.mode_guides_data import get_mode_strategy_spec
 
-    spec = MODE_STRATEGY_SPECS[route_key][lang]
+    spec = get_mode_strategy_spec(route_key, games, lang)
     return _render_structured_guide_page(
         spec, games, lang=lang, date_modified=date_modified, is_alternatives=False
     )
 
 
 def render_alternatives_guide(games, lang, date_modified=None):
-    from scripts.mode_guides_data import ALTERNATIVES_GUIDE_SPEC
+    from scripts.mode_guides_data import get_alternatives_guide_spec
 
-    spec = ALTERNATIVES_GUIDE_SPEC[lang]
+    spec = get_alternatives_guide_spec(games, lang)
     return _render_structured_guide_page(
         spec, games, lang=lang, date_modified=date_modified, is_alternatives=True
     )

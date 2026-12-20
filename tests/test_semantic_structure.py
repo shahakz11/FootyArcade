@@ -310,7 +310,9 @@ class TestSemanticStructure(unittest.TestCase):
         for rel_path, expected_ths in ALL_TABLE_PAGES.items():
             with self.subTest(page=rel_path):
                 info = inspect_file(rel_path)
-                is_compiled_game = rel_path.startswith(("games/", "es/games/"))
+                is_game_page_or_template = rel_path.startswith(
+                    ("games/", "es/games/", "templates/")
+                )
                 primary_tables = [
                     t for t in info.tables if t["aria-labelledby"].strip() != "quick-facts-heading"
                 ]
@@ -324,7 +326,7 @@ class TestSemanticStructure(unittest.TestCase):
                 )
                 self.assertEqual(
                     len(quick_facts_tables),
-                    1 if is_compiled_game else 0,
+                    1 if is_game_page_or_template else 0,
                     f"{rel_path} unexpected quick-facts table count: {len(quick_facts_tables)}",
                 )
 
