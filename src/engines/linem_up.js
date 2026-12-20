@@ -342,8 +342,14 @@ FootyUI.bootGamePermalink(
       }
 
       const roundBadge = document.getElementById('match-round-badge');
-      if (roundBadge)
-        roundBadge.textContent = (puzzleData.round || puzzleData.season || 'Classic').toUpperCase();
+      if (roundBadge) {
+        const rawRound = puzzleData.round || puzzleData.season || 'Classic';
+        const localizedRound =
+          typeof FootyI18n !== 'undefined' && FootyI18n.translateMatchRound
+            ? FootyI18n.translateMatchRound(rawRound)
+            : rawRound;
+        roundBadge.textContent = localizedRound.toUpperCase();
+      }
 
       const matchDate = document.getElementById('match-date');
       if (matchDate) {
@@ -374,7 +380,13 @@ FootyUI.bootGamePermalink(
       if (homeScore) homeScore.textContent = puzzleData.home_club_score ?? 0;
 
       const homeForm = document.getElementById('home-formation-badge');
-      if (homeForm) homeForm.textContent = puzzleData.home_club_formation || '4-3-3';
+      if (homeForm) {
+        const rawHomeForm = puzzleData.home_club_formation || '4-3-3';
+        homeForm.textContent =
+          typeof FootyI18n !== 'undefined' && FootyI18n.translateFormation
+            ? FootyI18n.translateFormation(rawHomeForm)
+            : rawHomeForm;
+      }
 
       // Club 2 details
       const awayName = document.getElementById('away-club-name');
@@ -393,7 +405,13 @@ FootyUI.bootGamePermalink(
       if (awayScore) awayScore.textContent = puzzleData.away_club_score ?? 0;
 
       const awayForm = document.getElementById('away-formation-badge');
-      if (awayForm) awayForm.textContent = puzzleData.away_club_formation || '4-3-3';
+      if (awayForm) {
+        const rawAwayForm = puzzleData.away_club_formation || '4-3-3';
+        awayForm.textContent =
+          typeof FootyI18n !== 'undefined' && FootyI18n.translateFormation
+            ? FootyI18n.translateFormation(rawAwayForm)
+            : rawAwayForm;
+      }
 
       // Boards Headers
       const homeBoardTitle = document.getElementById('home-board-title');
