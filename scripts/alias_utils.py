@@ -1654,3 +1654,291 @@ def clean_career_transfers(records, alias_map=None, normalized_alias_map=None):
         filtered.append(rec)
 
     return filtered
+
+
+_CANONICAL_PLAYER_RESOLVER_CACHE = {}
+
+
+def _default_repo_root():
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+
+class CanonicalPlayerResolver:
+    """
+    Deterministic player_id -> canonical Name resolver backed by all_players.json
+    and data/aliases_config.json.
+
+    Resolution order:
+      1. Exact player_id match against all_players.json (always authoritative).
+      2. Alias-aware fallback only when no player_id is available or present in all_players.json.
+    """
+
+    def __init__(self, all_players=None, aliases_config=None, root_dir=None):
+        self.root_dir = os.path.abspath(root_dir) if root_dir else _default_repo_root()
+        if all_players is None:
+            ap_path = os.path.join(self.root_dir, "all_players.json")
+            if os.path.exists(ap_path):
+                with open(ap_path, "r", encoding="utf-8") as f:
+                    all_players = json.load(f)
+            else:
+                all_players = []
+        if aliases_config is None:
+            aliases_config = load_aliases_config(self.root_dir)
+
+        self.id_to_name = {}
+        self.id_to_record = {}
+        self.exact_name_to_records = {}
+        self.norm_name_to_records = {}
+        self.alias_to_records = {}
+        self.id_to_norm_aliases = {}
+        self.config_alias_map = {}
+        self.config_group_norms = {}
+
+        # Index configured player alias groups
+        for group in (aliases_config or {}).get("players", {}).get("groups", []):
+            dn = INVISIBLE_CHARS_RE.sub("", str(group.get("display_name") or "")).strip()
+            if not dn:
+                continue
+            members = [dn] + [
+                INVISIBLE_CHARS_RE.sub("", str(a or "")).strip()
+                for a in (group.get("aliases") or [])
+                if str(a or "").strip()
+            ]
+            norm_members = {normalize_search_text(m) for m in members if normalize_search_text(m)}
+            for nm in norm_members:
+                self.config_alias_map[nm] = dn
+                self.config_group_norms.setdefault(nm, set()).update(norm_members)
+
+        # Index all_players.json
+        for rec in all_players or []:
+            if not isinstance(rec, dict):
+                continue
+            name = INVISIBLE_CHARS_RE.sub("", str(rec.get("Name") or "")).strip()
+            if not name:
+                continue
+            pid = normalize_entity_id(rec.get("player_id"))
+            pid_key = str(pid) if pid is not None else None
+            if pid_key is not None and pid_key not in self.id_to_name:
+                self.id_to_name[pid_key] = name
+                self.id_to_record[pid_key] = rec
+
+            self.exact_name_to_records.setdefault(name, []).append(rec)
+            norm_name = normalize_search_text(name)
+            if norm_name:
+                self.norm_name_to_records.setdefault(norm_name, []).append(rec)
+
+            norm_tokens = {norm_name} if norm_name else set()
+            for alias in rec.get("Aliases") or []:
+                a_clean = INVISIBLE_CHARS_RE.sub("", str(alias or "")).strip()
+                a_norm = normalize_search_text(a_clean)
+                if a_norm:
+                    norm_tokens.add(a_norm)
+                    self.alias_to_records.setdefault(a_norm, []).append(rec)
+
+            if norm_name and norm_name in self.config_group_norms:
+                for cfg_norm in self.config_group_norms[norm_name]:
+                    norm_tokens.add(cfg_norm)
+                    if cfg_norm != norm_name:
+                        self.alias_to_records.setdefault(cfg_norm, []).append(rec)
+
+            if pid_key is not None:
+                self.id_to_norm_aliases.setdefault(pid_key, set()).update(norm_tokens)
+
+        def _rec_sort_key(r):
+            try:
+                mv = float(r.get("MarketValue") or 0.0)
+            except Exception:
+                mv = 0.0
+            rpid = normalize_entity_id(r.get("player_id"))
+            return (mv, 1 if is_numeric_entity_id(rpid) else 0, str(rpid or ""))
+
+        for bucket in (
+            self.exact_name_to_records,
+            self.norm_name_to_records,
+            self.alias_to_records,
+        ):
+            for k in bucket:
+                bucket[k].sort(key=_rec_sort_key, reverse=True)
+
+    @staticmethod
+    def _clean_name(name):
+        if not name:
+            return ""
+        return INVISIBLE_CHARS_RE.sub("", str(name)).strip()
+
+    @staticmethod
+    def _rec_mv(rec):
+        try:
+            return float(rec.get("MarketValue") or 0.0)
+        except Exception:
+            return 0.0
+
+    def canonical_name_for_id(self, player_id):
+        """Return the exact canonical Name in all_players.json for player_id, or None."""
+        pid = normalize_entity_id(player_id)
+        if pid is None:
+            return None
+        return self.id_to_name.get(str(pid))
+
+    def get_record_by_id(self, player_id):
+        """Return the raw all_players.json record for player_id, or None."""
+        pid = normalize_entity_id(player_id)
+        if pid is None:
+            return None
+        return self.id_to_record.get(str(pid))
+
+    def _pick_best_record(self, raw_name, nationality=None):
+        clean = self._clean_name(raw_name)
+        if not clean:
+            return None
+        norm = normalize_search_text(clean)
+        canon_nat = normalize_nationality(nationality) if nationality else ""
+
+        def _filter_nat(recs):
+            if not canon_nat:
+                return recs
+            return [
+                r
+                for r in recs
+                if normalize_nationality(str(r.get("Nationality") or "")) == canon_nat
+            ]
+
+        exact_recs = _filter_nat(self.exact_name_to_records.get(clean, []))
+        norm_recs = _filter_nat(self.norm_name_to_records.get(norm, []))
+        alias_recs = _filter_nat(self.alias_to_records.get(norm, []))
+
+        # If exact match exists with positive market value (or no prominent alias match exists), use it.
+        if exact_recs:
+            top_exact = exact_recs[0]
+            if (
+                alias_recs
+                and self._rec_mv(top_exact) <= 0
+                and self._rec_mv(alias_recs[0]) >= 1_000_000
+            ):
+                return alias_recs[0]
+            return top_exact
+
+        if norm_recs:
+            top_norm = norm_recs[0]
+            if (
+                alias_recs
+                and self._rec_mv(top_norm) <= 0
+                and self._rec_mv(alias_recs[0]) >= 1_000_000
+            ):
+                return alias_recs[0]
+            return top_norm
+
+        if alias_recs:
+            return alias_recs[0]
+
+        # Check aliases_config.json player group display_name
+        cfg_dn = self.config_alias_map.get(norm)
+        if cfg_dn:
+            cfg_recs = _filter_nat(self.exact_name_to_records.get(cfg_dn, []))
+            if cfg_recs:
+                return cfg_recs[0]
+            cfg_norm_recs = _filter_nat(
+                self.norm_name_to_records.get(normalize_search_text(cfg_dn), [])
+            )
+            if cfg_norm_recs:
+                return cfg_norm_recs[0]
+
+        return None
+
+    def resolve_name(self, player_id=None, name=None, nationality=None):
+        """
+        Resolve a player to their exact canonical Name in all_players.json.
+        Always resolves by player_id first; falls back to alias-aware name lookup
+        only when player_id is absent or not in all_players.json.
+        """
+        by_id = self.canonical_name_for_id(player_id)
+        if by_id is not None:
+            return by_id
+
+        clean = self._clean_name(name)
+        if not clean:
+            return ""
+
+        rec = self._pick_best_record(clean, nationality=nationality)
+        if rec is not None:
+            return self._clean_name(rec.get("Name") or clean)
+
+        # If nationality-scoped lookup missed, fall back to unscoped lookup only when name is not exact
+        if nationality:
+            rec_any = self._pick_best_record(clean, nationality=None)
+            if rec_any is not None and not self.exact_name_to_records.get(clean):
+                return self._clean_name(rec_any.get("Name") or clean)
+
+        return clean
+
+    def resolve_player_id(self, player_id=None, name=None, nationality=None):
+        """Resolve a player to their normalized player_id in all_players.json, or None."""
+        pid = normalize_entity_id(player_id)
+        if pid is not None and str(pid) in self.id_to_record:
+            return pid
+        rec = self._pick_best_record(name, nationality=nationality)
+        if rec is not None:
+            return normalize_entity_id(rec.get("player_id"))
+        return pid
+
+    def get_alias_group_norms(self, player_id=None, name=None):
+        """Return the set of normalized name/alias tokens associated with this player."""
+        norms = set()
+        pid = normalize_entity_id(player_id)
+        if pid is not None and str(pid) in self.id_to_norm_aliases:
+            norms.update(self.id_to_norm_aliases[str(pid)])
+        clean = self._clean_name(name)
+        if clean:
+            n = normalize_search_text(clean)
+            if n:
+                norms.add(n)
+                if n in self.config_group_norms:
+                    norms.update(self.config_group_norms[n])
+                if pid is None:
+                    rec = self._pick_best_record(clean)
+                    if rec is not None:
+                        rpid = normalize_entity_id(rec.get("player_id"))
+                        if rpid is not None and str(rpid) in self.id_to_norm_aliases:
+                            norms.update(self.id_to_norm_aliases[str(rpid)])
+        return norms
+
+    def canonical_identity_key(self, player_id=None, name=None, nationality=None):
+        """Return a deterministic deduplication key (prefers canonical player_id, then alias group)."""
+        resolved_pid = self.resolve_player_id(
+            player_id=player_id, name=name, nationality=nationality
+        )
+        if resolved_pid is not None and str(resolved_pid) in self.id_to_record:
+            return f"id:{resolved_pid}"
+        clean = self._clean_name(name)
+        norm = normalize_search_text(clean)
+        if norm in self.config_alias_map:
+            return f"alias:{normalize_search_text(self.config_alias_map[norm])}"
+        return f"name:{norm}"
+
+    def is_same_player(self, pid_a=None, name_a=None, pid_b=None, name_b=None):
+        """Return True if two player references denote the same player by ID or alias group."""
+        na_pid = normalize_entity_id(pid_a)
+        nb_pid = normalize_entity_id(pid_b)
+        if na_pid is not None and nb_pid is not None:
+            if str(na_pid) == str(nb_pid):
+                return True
+        norms_a = self.get_alias_group_norms(player_id=na_pid, name=name_a)
+        norms_b = self.get_alias_group_norms(player_id=nb_pid, name=name_b)
+        if norms_a and norms_b and (norms_a & norms_b):
+            return True
+        return False
+
+
+def get_canonical_player_resolver(root_dir=None, *, force_reload=False):
+    """Load and cache CanonicalPlayerResolver once per repository root."""
+    key = os.path.abspath(root_dir) if root_dir else _default_repo_root()
+    if force_reload or key not in _CANONICAL_PLAYER_RESOLVER_CACHE:
+        _CANONICAL_PLAYER_RESOLVER_CACHE[key] = CanonicalPlayerResolver(root_dir=key)
+    return _CANONICAL_PLAYER_RESOLVER_CACHE[key]
+
+
+def resolve_canonical_player_name(player_id=None, name=None, nationality=None, root_dir=None):
+    """Convenience wrapper around get_canonical_player_resolver().resolve_name()."""
+    return get_canonical_player_resolver(root_dir=root_dir).resolve_name(
+        player_id=player_id, name=name, nationality=nationality
+    )

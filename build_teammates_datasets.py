@@ -23,6 +23,7 @@ try:
 except ImportError:
     pd = None
 
+from scripts.alias_utils import get_canonical_player_resolver
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
@@ -404,6 +405,8 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"{csv_path} not found")
 
+    resolver = get_canonical_player_resolver(root_dir=os.path.dirname(os.path.abspath(csv_path)))
+
     with open(csv_path, "rb") as fb:
         lineterminator = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
 
@@ -414,7 +417,14 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
 
     updated_top = 0
     updated_nested = 0
+    updated_names = 0
     for row in rows:
+        raw_name = (row.get("name") or "").strip()
+        canon_name = resolver.resolve_name(player_id=row.get("player_id"), name=raw_name)
+        if canon_name and canon_name != raw_name:
+            row["name"] = canon_name
+            updated_names += 1
+
         raw_top = row.get("nationality", "")
         canon_top = normalize_nationality(raw_top)
         if canon_top != raw_top:
@@ -424,6 +434,13 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
         tms = json.loads(row.get("teammates") or "[]")
         tm_changed = False
         for tm in tms:
+            raw_tname = (tm.get("name") or "").strip()
+            canon_tname = resolver.resolve_name(player_id=tm.get("player_id"), name=raw_tname)
+            if canon_tname and canon_tname != raw_tname:
+                tm["name"] = canon_tname
+                updated_names += 1
+                tm_changed = True
+
             raw_tnat = tm.get("nationality", "")
             canon_tnat = normalize_nationality(raw_tnat)
             if canon_tnat != raw_tnat:
@@ -439,7 +456,8 @@ def canonicalize_existing_puzzles(csv_path: str | None = None):
         writer.writerows(rows)
 
     print(
-        f"Canonicalized {updated_top} top-level and {updated_nested} nested nationalities in {csv_path}"
+        f"Canonicalized {updated_names} player names, {updated_top} top-level and "
+        f"{updated_nested} nested nationalities in {csv_path}"
     )
     return rows
 

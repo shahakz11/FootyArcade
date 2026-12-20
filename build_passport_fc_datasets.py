@@ -28,6 +28,7 @@ except ImportError:
 from build_player_chain_datasets import clean_club_name
 from scripts.alias_utils import (
     filter_and_canonicalize_players,
+    get_canonical_player_resolver,
     load_aliases_config,
     normalize_search_text,
 )
@@ -889,9 +890,16 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
         player_prominence,
     ) = _load_canonical_all_players_index(base_dir)
 
+    resolver = get_canonical_player_resolver(root_dir=base_dir)
+
     def _resolve_for_nationality(name, nat):
         if not name or not nat:
             return None
+        pid = resolver.resolve_player_id(name=name, nationality=nat)
+        if pid is not None:
+            rec = resolver.get_record_by_id(pid)
+            if rec and clean_nation_name(rec.get("Nationality", "")) == nat:
+                return resolver.canonical_name_for_id(pid) or name
         # Exact match in all_players.json with matching nationality
         if name in exact_name_nats and nat in exact_name_nats[name]:
             return name
@@ -914,7 +922,7 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
         row["nationality"] = nat
         vp = json.loads(row["valid_players"])
         new_vp = []
-        seen = set()
+        seen_keys = set()
         for x in vp:
             rx = _resolve_for_nationality(x, nat)
             if rx is None:
@@ -922,13 +930,22 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
                 continue
             if rx != x:
                 replaced += 1
-            if rx not in seen:
-                seen.add(rx)
+            ident_key = resolver.canonical_identity_key(name=rx, nationality=nat)
+            if ident_key not in seen_keys:
+                seen_keys.add(ident_key)
                 new_vp.append(rx)
         new_vp = sorted(
             new_vp, key=lambda x: player_prominence.get(normalize_name(x).lower(), 0), reverse=True
         )
-        new_sp = new_vp[:3]
+        new_sp = []
+        seen_sp_keys = set()
+        for sx in new_vp:
+            sk = resolver.canonical_identity_key(name=sx, nationality=nat)
+            if sk not in seen_sp_keys:
+                seen_sp_keys.add(sk)
+                new_sp.append(sx)
+            if len(new_sp) >= 3:
+                break
         row["valid_players"] = json.dumps(new_vp, ensure_ascii=False)
         row["sample_players"] = json.dumps(new_sp, ensure_ascii=False)
         row["pool_size"] = str(len(new_vp))

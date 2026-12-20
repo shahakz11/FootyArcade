@@ -1,5 +1,5 @@
 {
-  "Rafael Alcântara": {
+  "Rafinha": {
     "nationality": "Brazil",
     "position": "Midfield",
     "clubs": [
@@ -12,22 +12,6 @@
     ],
     "player_id": 129473,
     "wikidata_qid": "Q455611"
-  },
-  "Rafinha": {
-    "nationality": "Brazil",
-    "position": "Defender",
-    "clubs": [
-      "Coritiba",
-      "Schalke",
-      "Genoa",
-      "Bayern Munich",
-      "Flamengo",
-      "Olympiacos",
-      "Grêmio",
-      "São Paulo"
-    ],
-    "player_id": 33947,
-    "wikidata_qid": "Q174926"
   },
   "Diego Lugano": {
     "nationality": "Uruguay",
@@ -1083,7 +1067,7 @@
     "player_id": 44501,
     "wikidata_qid": "Q38136"
   },
-  "Dani Carvajal": {
+  "Daniel Carvajal": {
     "nationality": "Spain",
     "position": "Defender",
     "clubs": [
@@ -1279,7 +1263,7 @@
     "player_id": 35664,
     "wikidata_qid": "Q83488"
   },
-  "Angel Di Maria": {
+  "Ángel Di María": {
     "nationality": "Argentina",
     "position": "Attack",
     "clubs": [
@@ -1755,7 +1739,7 @@
     "player_id": 68290,
     "wikidata_qid": "Q142794"
   },
-  "Ivan Rakitić": {
+  "Ivan Rakitic": {
     "nationality": "Croatia",
     "position": "Midfield",
     "clubs": [
@@ -2500,7 +2484,7 @@
     "player_id": 7520,
     "wikidata_qid": "Q192122"
   },
-  "Dejan Stanković": {
+  "Dejan Stankovic": {
     "nationality": "Serbia",
     "position": "Midfield",
     "clubs": [
@@ -2881,7 +2865,7 @@
     "player_id": "custom:player:michel-platini-france-midfield",
     "wikidata_qid": "Q4261"
   },
-  "Pavel Nedvěd": {
+  "Pavel Nedved": {
     "nationality": "Czech Republic",
     "position": "Midfield",
     "clubs": [
@@ -2999,7 +2983,7 @@
     "player_id": 206050,
     "wikidata_qid": "Q166317"
   },
-  "Mario Mandžukić": {
+  "Mario Mandzukic": {
     "nationality": "Croatia",
     "position": "Attack",
     "clubs": [
@@ -3180,7 +3164,7 @@
     "player_id": 5961,
     "wikidata_qid": "Q250093"
   },
-  "Edin Džeko": {
+  "Edin Dzeko": {
     "nationality": "Bosnia and Herzegovina",
     "position": "Attack",
     "clubs": [
@@ -3408,7 +3392,7 @@
     "player_id": 3177,
     "wikidata_qid": "Q9354"
   },
-  "Marek Hamšík": {
+  "Marek Hamsik": {
     "nationality": "Slovakia",
     "position": "Midfield",
     "clubs": [
@@ -3830,7 +3814,7 @@
     "player_id": 3235,
     "wikidata_qid": "Q483417"
   },
-  "Nemanja Vidić": {
+  "Nemanja Vidic": {
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
@@ -4118,7 +4102,7 @@
     "player_id": 3924,
     "wikidata_qid": "Q48892"
   },
-  "Petr Čech": {
+  "Petr Cech": {
     "nationality": "Czech Republic",
     "position": "Goalkeeper",
     "clubs": [
@@ -4161,7 +4145,7 @@
     "player_id": 9828,
     "wikidata_qid": "Q570811"
   },
-  "Branislav Ivanović": {
+  "Branislav Ivanovic": {
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
@@ -4966,7 +4950,7 @@
     "player_id": 38253,
     "wikidata_qid": "Q151269"
   },
-  "Mario Gomez": {
+  "Mario Gómez": {
     "nationality": "Germany",
     "position": "Attack",
     "clubs": [
@@ -5065,7 +5049,7 @@
     "player_id": "custom:player:karl-heinz-riedle-germany-attack",
     "wikidata_qid": "Q159951"
   },
-  "Tomáš Rosický": {
+  "Tomas Rosicky": {
     "nationality": "Czech Republic",
     "position": "Midfield",
     "clubs": [
@@ -5144,7 +5128,7 @@
     "player_id": 39728,
     "wikidata_qid": "Q110053"
   },
-  "Neven Subotić": {
+  "Neven Subotic": {
     "nationality": "Serbia",
     "position": "Defender",
     "clubs": [
@@ -5168,7 +5152,7 @@
     "player_id": 35208,
     "wikidata_qid": "Q153416"
   },
-  "Łukasz Piszczek": {
+  "Lukasz Piszczek": {
     "nationality": "Poland",
     "position": "Defender",
     "clubs": [
@@ -5204,7 +5188,7 @@
     "player_id": 53622,
     "wikidata_qid": "Q161089"
   },
-  "Nuri Şahin": {
+  "Nuri Sahin": {
     "nationality": "Turkey",
     "position": "Midfield",
     "clubs": [
@@ -5398,7 +5382,7 @@
     "player_id": 516,
     "wikidata_qid": "Q160363"
   },
-  "Ivan Klasnić": {
+  "Ivan Klasnic": {
     "nationality": "Croatia",
     "position": "Attack",
     "clubs": [
@@ -5436,7 +5420,7 @@
     "player_id": 6710,
     "wikidata_qid": "Q70550"
   },
-  "Ivica Olić": {
+  "Ivica Olic": {
     "nationality": "Croatia",
     "position": "Attack",
     "clubs": [
@@ -5453,7 +5437,7 @@
     "player_id": 7427,
     "wikidata_qid": "Q150484"
   },
-  "Mladen Petrić": {
+  "Mladen Petric": {
     "nationality": "Croatia",
     "position": "Attack",
     "clubs": [
@@ -6334,7 +6318,7 @@
     "player_id": 12563,
     "wikidata_qid": "Q238163"
   },
-  "Martin Škrtel": {
+  "Martin Skrtel": {
     "nationality": "Slovakia",
     "position": "Defender",
     "clubs": [
@@ -6364,7 +6348,7 @@
     "player_id": "custom:player:karel-poborsky-czech-republic-midfield",
     "wikidata_qid": "Q224033"
   },
-  "Milan Baroš": {
+  "Milan Baros": {
     "nationality": "Czech Republic",
     "position": "Attack",
     "clubs": [
@@ -6381,7 +6365,7 @@
     "player_id": 3216,
     "wikidata_qid": "Q180581"
   },
-  "Vladimír Šmicer": {
+  "Vladimir Smicer": {
     "nationality": "Czech Republic",
     "position": "Midfield",
     "clubs": [
@@ -6538,7 +6522,7 @@
     "player_id": "custom:player:enzo-francescoli-uruguay-attack",
     "wikidata_qid": "Q210083"
   },
-  "Javier Hernández": {
+  "Chicharito": {
     "nationality": "Mexico",
     "position": "Attack",
     "clubs": [

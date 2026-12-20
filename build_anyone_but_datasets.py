@@ -43,6 +43,7 @@ sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.alias_utils import (
+    get_canonical_player_resolver,
     normalize_entity_id,
     normalize_search_text,
 )
@@ -579,10 +580,12 @@ class PlayerIndex:
             except Exception:
                 pass
 
+        self.resolver = get_canonical_player_resolver(root_dir=ROOT_DIR)
+
         # Single-entity lookup: entity_id -> clubs, and canonical name -> single best entity_id
         self.name_to_eids = defaultdict(list)
         for eid, raw_n in entity_name.items():
-            cn = _clean_display_name(raw_n)
+            cn = self.resolver.resolve_name(player_id=eid, name=_clean_display_name(raw_n))
             if cn:
                 self.name_to_eids[normalize_search_text(cn)].append(eid)
 
@@ -593,7 +596,10 @@ class PlayerIndex:
                 matched = set()
                 for eid in eids:
                     rec = self.by_id.get(str(eid))
-                    ename = _clean_display_name(rec["name"] if rec else entity_name.get(eid, ""))
+                    raw_ename = _clean_display_name(
+                        rec["name"] if rec else entity_name.get(eid, "")
+                    )
+                    ename = self.resolver.resolve_name(player_id=eid, name=raw_ename)
                     if not ename or ename not in self.eligible_answers:
                         continue
                     mv = (
@@ -610,9 +616,14 @@ class PlayerIndex:
         self._id_goals_by_nat = defaultdict(list)
         sample_val = next(iter(player_goals.values()), None) if player_goals else None
         if isinstance(sample_val, dict):
-            for rec in player_goals.values():
+            for rec_pid, rec in player_goals.items():
                 nat = normalize_nationality(rec.get("nationality", ""))
-                name = _clean_display_name(rec.get("name", ""))
+                raw_name = _clean_display_name(rec.get("name", ""))
+                name = self.resolver.resolve_name(
+                    player_id=rec.get("player_id", rec_pid),
+                    name=raw_name,
+                    nationality=nat,
+                )
                 goals = int(rec.get("goals", 0) or 0)
                 if not nat or not name or goals <= 0:
                     continue
@@ -661,15 +672,55 @@ class PlayerIndex:
                 return self.entity_clubs[str(eid)]
         return self.p_clubs.get(name, set())
 
-    def crit_nat_club(self, nat, club, xname):
+    def canonicalize_and_filter_answers(
+        self, raw_answers, excluded_name, excluded_pid=None, nationality=None
+    ):
+        """Resolve answers by player_id/alias, exclude featured star by ID & alias group, and dedupe by ID."""
+        excl_pid = self.resolve_canonical_entity_id(excluded_name, existing_pid=excluded_pid)
+        excl_norm = normalize_player_name(excluded_name)
+        seen_keys = set()
+        resolved_names = []
+        for item in raw_answers:
+            if isinstance(item, tuple) and len(item) == 2:
+                raw_pid, raw_name = item
+            else:
+                raw_pid, raw_name = None, item
+            clean_raw = _clean_display_name(raw_name)
+            if not clean_raw and raw_pid is None:
+                continue
+            ans_pid = self.resolver.resolve_player_id(
+                player_id=raw_pid, name=clean_raw, nationality=nationality
+            )
+            canon_name = self.resolver.resolve_name(
+                player_id=ans_pid, name=clean_raw, nationality=nationality
+            )
+            if not canon_name:
+                continue
+            if normalize_player_name(canon_name) == excl_norm or self.resolver.is_same_player(
+                pid_a=ans_pid, name_a=canon_name, pid_b=excl_pid, name_b=excluded_name
+            ):
+                continue
+            ident_key = self.resolver.canonical_identity_key(
+                player_id=ans_pid, name=canon_name, nationality=nationality
+            )
+            if ident_key in seen_keys:
+                continue
+            seen_keys.add(ident_key)
+            resolved_names.append(canon_name)
+        return sorted(dedupe_canonical_names(resolved_names))
+
+    def crit_nat_club(self, nat, club, xname, excluded_pid=None):
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} who played for {club}"
-        xnorm = normalize_player_name(xname)
         eids = self.club_entities.get(club, set())
         raw_ans = []
         for e in eids:
-            ename = _clean_display_name(self.entity_name.get(e, ""))
-            if not ename or normalize_player_name(ename) == xnorm:
+            ename = self.resolver.resolve_name(
+                player_id=e,
+                name=_clean_display_name(self.entity_name.get(e, "")),
+                nationality=canon_nat,
+            )
+            if not ename:
                 continue
             # Prefer exact entity_id / player_id nationality over raw name lookup
             rec = self.by_id.get(str(e))
@@ -678,42 +729,42 @@ class PlayerIndex:
                     (normalize_search_text(ename), canon_nat)
                 )
             if rec and normalize_nationality(rec.get("nationality", "")) == canon_nat:
-                raw_ans.append(_clean_display_name(rec["name"]))
-        return label, set(dedupe_canonical_names(raw_ans))
+                raw_ans.append((rec.get("player_id", e), _clean_display_name(rec["name"])))
+        return label, set(
+            self.canonicalize_and_filter_answers(
+                raw_ans, xname, excluded_pid=excluded_pid, nationality=canon_nat
+            )
+        )
 
-    def crit_club_club(self, ca, cb, xname):
+    def crit_club_club(self, ca, cb, xname, excluded_pid=None):
         label = f"Played for BOTH {ca} & {cb}"
-        xnorm = normalize_player_name(xname)
         both_eids = self.club_entities.get(ca, set()) & self.club_entities.get(cb, set())
-        raw_ans = [
-            _clean_display_name(self.entity_name[e])
-            for e in both_eids
-            if normalize_player_name(self.entity_name[e]) != xnorm
-        ]
-        return label, set(dedupe_canonical_names(raw_ans))
+        raw_ans = [(e, _clean_display_name(self.entity_name[e])) for e in both_eids]
+        return label, set(
+            self.canonicalize_and_filter_answers(raw_ans, xname, excluded_pid=excluded_pid)
+        )
 
-    def crit_club_value(self, club, thresh, xname):
+    def crit_club_value(self, club, thresh, xname, excluded_pid=None):
         label = f"Played for {club} (peak market value ≥ €{thresh // 1_000_000}M)"
-        xnorm = normalize_player_name(xname)
-        raw_ans = [
-            name
-            for name in self.club_thresh_players.get((club, thresh), set())
-            if normalize_player_name(name) != xnorm
-        ]
-        return label, set(dedupe_canonical_names(raw_ans))
+        raw_ans = list(self.club_thresh_players.get((club, thresh), set()))
+        return label, set(
+            self.canonicalize_and_filter_answers(raw_ans, xname, excluded_pid=excluded_pid)
+        )
 
-    def crit_nat_goals(self, nat, thresh, xname):
+    def crit_nat_goals(self, nat, thresh, xname, excluded_pid=None):
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} with {thresh}+ career goals"
-        xnorm = normalize_player_name(xname)
         if (canon_nat, thresh) in self.nat_goals_players:
             candidates = self.nat_goals_players[(canon_nat, thresh)]
         else:
             candidates = {
                 name for name, g in self._id_goals_by_nat.get(canon_nat, []) if g >= thresh
             }
-        raw_ans = [name for name in candidates if normalize_player_name(name) != xnorm]
-        return label, set(dedupe_canonical_names(raw_ans))
+        return label, set(
+            self.canonicalize_and_filter_answers(
+                candidates, xname, excluded_pid=excluded_pid, nationality=canon_nat
+            )
+        )
 
 
 # ── Puzzle generation ────────────────────────────────────────────────────
@@ -1014,8 +1065,16 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
 
         for r in day_rows:
             lbl = r["table_label"]
-            excluded = r["excluded_player"]
+            raw_excl_pid = r.get("excluded_player_id")
+            excl_pid = index.resolve_canonical_entity_id(
+                r["excluded_player"], existing_pid=raw_excl_pid
+            )
+            excluded = index.resolver.resolve_name(player_id=excl_pid, name=r["excluded_player"])
+            r["excluded_player"] = excluded
+            if excl_pid is not None:
+                r["excluded_player_id"] = str(excl_pid)
             cur_ans = set(json.loads(r["answers"]))
+            row_nat = None
 
             m_cc = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
             m_nc = re.match(r"^(.+?)\s+who played for\s+(.+)$", lbl)
@@ -1026,20 +1085,24 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 adj = m_ng.group(1).strip()
                 n = int(m_ng.group(2))
                 nat = get_nation_from_demonym(adj)
+                row_nat = nat
                 if nat:
-                    lbl, combined = index.crit_nat_goals(nat, n, excluded)
+                    lbl, combined = index.crit_nat_goals(nat, n, excluded, excluded_pid=excl_pid)
                 else:
                     combined = set()
             elif m_nc:
                 adj = m_nc.group(1).strip()
                 club = clean_club_name(m_nc.group(2).strip())
                 nat = get_nation_from_demonym(adj)
+                row_nat = nat
                 if nat:
-                    _, valid = index.crit_nat_club(nat, club, excluded)
+                    _, valid = index.crit_nat_club(nat, club, excluded, excluded_pid=excl_pid)
                     # Retain only cur_ans entries verified for this nationality (drops leaked homonyms)
                     kept_cur = set()
                     for a in cur_ans:
-                        clean_a = _clean_display_name(a)
+                        clean_a = index.resolver.resolve_name(
+                            name=_clean_display_name(a), nationality=nat
+                        )
                         if clean_a in valid:
                             kept_cur.add(clean_a)
                         elif clean_a in players and players[clean_a].get("nationality") == nat:
@@ -1055,7 +1118,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             elif m_cc:
                 ca = clean_club_name(m_cc.group(1).strip())
                 cb = clean_club_name(m_cc.group(2).strip())
-                _, valid = index.crit_club_club(ca, cb, excluded)
+                _, valid = index.crit_club_club(ca, cb, excluded, excluded_pid=excl_pid)
                 combined = set(cur_ans) | valid
             else:
                 combined = set(cur_ans)
@@ -1075,12 +1138,9 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                         ]
                     )
 
-            # Strictly exclude the puzzle's featured star (by normalized name) and deduplicate variants
-            excluded_norm = normalize_player_name(excluded)
-            deduped = sorted(
-                name
-                for name in dedupe_canonical_names(combined)
-                if normalize_player_name(name) != excluded_norm
+            # Strictly resolve by player_id, exclude by ID & alias group, and deduplicate by player_id
+            deduped = index.canonicalize_and_filter_answers(
+                combined, excluded, excluded_pid=excl_pid, nationality=row_nat
             )
 
             processed.append(
@@ -1238,6 +1298,9 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             )
             if resolved_ex_id is not None:
                 r["excluded_player_id"] = str(resolved_ex_id)
+                r["excluded_player"] = index.resolver.resolve_name(
+                    player_id=resolved_ex_id, name=r["excluded_player"]
+                )
             r["table_label"] = item["label"]
             r["answers"] = json.dumps(sorted_ans, ensure_ascii=False)
             r["answer_count"] = str(len(sorted_ans))
@@ -1379,11 +1442,104 @@ def append_expand_dataset(
 # ── Main ─────────────────────────────────────────────────────────────────
 
 
+def canonicalize_existing_puzzles(csv_path="daily_anyone_but_games.csv"):
+    """
+    Offline canonicalization pass for daily_anyone_but_games.csv:
+    - Resolves excluded_player by excluded_player_id against all_players.json
+    - Resolves every answer to its exact canonical Name in all_players.json
+    - Strips excluded-player leaks by player_id and alias group
+    - Deduplicates table answers by canonical player_id and alias group
+    - Preserves all scheduled game_day assignments and table_label criteria
+    """
+    if not os.path.exists(csv_path):
+        raise FileNotFoundError(f"{csv_path} not found")
+
+    resolver = get_canonical_player_resolver(root_dir=os.path.dirname(os.path.abspath(csv_path)))
+    with open(csv_path, "rb") as fb:
+        lt = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
+
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or FIELDS
+        rows = list(reader)
+
+    updated_excluded = 0
+    updated_answers = 0
+    removed_leaks = 0
+    removed_dupes = 0
+
+    for r in rows:
+        raw_ex_name = (r.get("excluded_player") or "").strip()
+        ex_pid = resolver.resolve_player_id(player_id=r.get("excluded_player_id"), name=raw_ex_name)
+        canon_ex_name = resolver.resolve_name(player_id=ex_pid, name=raw_ex_name)
+        if canon_ex_name and canon_ex_name != raw_ex_name:
+            r["excluded_player"] = canon_ex_name
+            updated_excluded += 1
+        if ex_pid is not None:
+            r["excluded_player_id"] = str(ex_pid)
+
+        lbl = (r.get("table_label") or "").strip()
+        row_nat = None
+        m_nc = re.match(r"^(.+?)\s+who played for\s+(.+)$", lbl)
+        m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
+        if m_nc:
+            row_nat = get_nation_from_demonym(m_nc.group(1).strip())
+        elif m_ng:
+            row_nat = get_nation_from_demonym(m_ng.group(1).strip())
+
+        orig_ans = json.loads(r.get("answers") or "[]")
+        ex_norm = normalize_player_name(canon_ex_name or raw_ex_name)
+        seen_keys = set()
+        new_ans = []
+        for raw_a in orig_ans:
+            clean_a = _clean_display_name(raw_a)
+            if not clean_a:
+                continue
+            ans_pid = resolver.resolve_player_id(name=clean_a, nationality=row_nat)
+            canon_a = resolver.resolve_name(player_id=ans_pid, name=clean_a, nationality=row_nat)
+            if not canon_a:
+                continue
+            if normalize_player_name(canon_a) == ex_norm or resolver.is_same_player(
+                pid_a=ans_pid, name_a=canon_a, pid_b=ex_pid, name_b=canon_ex_name
+            ):
+                removed_leaks += 1
+                continue
+            ident_key = resolver.canonical_identity_key(
+                player_id=ans_pid, name=canon_a, nationality=row_nat
+            )
+            if ident_key in seen_keys:
+                removed_dupes += 1
+                continue
+            seen_keys.add(ident_key)
+            if canon_a != raw_a:
+                updated_answers += 1
+            new_ans.append(canon_a)
+
+        deduped = sorted(dedupe_canonical_names(new_ans))
+        r["answers"] = json.dumps(deduped, ensure_ascii=False)
+        r["answer_count"] = str(len(deduped))
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator=lt)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(
+        f"Canonicalized {csv_path}: {updated_excluded} excluded names, "
+        f"{updated_answers} answer names, {removed_leaks} excluded leaks removed, "
+        f"{removed_dupes} duplicate slots removed"
+    )
+    return rows
+
+
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     os.chdir(base_dir)
 
     csv_path = os.path.join(base_dir, "daily_anyone_but_games.csv")
+    if "--canonicalize-existing" in sys.argv:
+        canonicalize_existing_puzzles(csv_path)
+        return
     if "--append-expand" in sys.argv:
         append_expand_dataset(csv_path, target_days=TARGET_PUZZLES, preserve_days=180)
         return

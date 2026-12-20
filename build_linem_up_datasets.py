@@ -19,12 +19,23 @@ Outputs:
 """
 
 import os
+import csv
 import json
 import argparse
 from datetime import datetime
 from collections import defaultdict
-import pandas as pd
-from scripts.alias_utils import filter_and_canonicalize_players, load_aliases_config, normalize_text
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+from scripts.alias_utils import (
+    filter_and_canonicalize_players,
+    get_canonical_player_resolver,
+    load_aliases_config,
+    normalize_text,
+)
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
@@ -179,14 +190,16 @@ def build_player_catalog():
     return player_meta, ap_lookup
 
 
-def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date):
+def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date, resolver=None):
+    if resolver is None:
+        resolver = get_canonical_player_resolver(root_dir=BASE_DIR)
     enriched = []
     for _, p in club_starters.iterrows():
         pid = int(p["player_id"])
         pm = player_meta.get(pid, {})
         pname = p["player_name"]
         norm_name = normalize_str(pname)
-        ap = ap_lookup.get(norm_name, {})
+        ap = resolver.get_record_by_id(pid) or ap_lookup.get(norm_name, {})
         if not ap and pm.get("name"):
             ap = ap_lookup.get(normalize_str(pm.get("name", "")), {})
 
@@ -206,8 +219,11 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
 
         zone = categorize_position(p["position"])
 
-        # Use verified autocomplete name when available
-        ac_name = ap.get("Name", pname) if ap else pname
+        # Use verified autocomplete name resolved by player_id first when available
+        ac_name = resolver.resolve_name(
+            player_id=pid,
+            name=ap.get("Name", pname) if ap else pname,
+        )
 
         enriched.append(
             {
@@ -760,8 +776,98 @@ def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=18
         print(f"Saved JSON to {json_path}")
 
 
+def canonicalize_existing_puzzles(
+    json_path=None,
+    csv_path=None,
+    root_dir=BASE_DIR,
+):
+    """Canonicalize autocomplete_name and hidden player names by player_id offline."""
+    if json_path is None:
+        json_path = os.path.join(root_dir, "data", "daily_linem_up_games.json")
+    if csv_path is None:
+        csv_path = os.path.join(root_dir, "daily_linem_up_games.csv")
+
+    resolver = get_canonical_player_resolver(root_dir=root_dir)
+    updated_slots = 0
+
+    def _canon_lineup(lineup):
+        nonlocal updated_slots
+        changed = False
+        for entry in lineup:
+            if not isinstance(entry, dict):
+                continue
+            pid = entry.get("player_id")
+            canon = resolver.canonical_name_for_id(pid)
+            if canon and entry.get("autocomplete_name") != canon:
+                entry["autocomplete_name"] = canon
+                entry["in_autocomplete"] = True
+                updated_slots += 1
+                changed = True
+        return changed
+
+    if os.path.exists(json_path):
+        with open(json_path, "r", encoding="utf-8") as f:
+            records = json.load(f)
+        for rec in records:
+            for side_key, hidden_key in (
+                ("home_lineup", "home_hidden_players"),
+                ("away_lineup", "away_hidden_players"),
+            ):
+                lineup = rec.get(side_key, [])
+                if _canon_lineup(lineup):
+                    rec[hidden_key] = [p["autocomplete_name"] for p in lineup if p.get("is_hidden")]
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(records, f, indent=2, ensure_ascii=False)
+
+    csv_updated = 0
+    if os.path.exists(csv_path):
+        with open(csv_path, "rb") as fb:
+            lt = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
+        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames
+            rows = list(reader)
+        for row in rows:
+            for side_key, hidden_key in (
+                ("home_lineup", "home_hidden_players"),
+                ("away_lineup", "away_hidden_players"),
+            ):
+                lineup = json.loads(row.get(side_key) or "[]")
+                row_changed = False
+                for entry in lineup:
+                    if not isinstance(entry, dict):
+                        continue
+                    canon = resolver.canonical_name_for_id(entry.get("player_id"))
+                    if canon and entry.get("autocomplete_name") != canon:
+                        entry["autocomplete_name"] = canon
+                        entry["in_autocomplete"] = True
+                        csv_updated += 1
+                        row_changed = True
+                if row_changed:
+                    row[side_key] = json.dumps(lineup, ensure_ascii=False)
+                    row[hidden_key] = json.dumps(
+                        [p["autocomplete_name"] for p in lineup if p.get("is_hidden")],
+                        ensure_ascii=False,
+                    )
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator=lt)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    print(
+        f"Canonicalized {updated_slots} JSON slots and {csv_updated} CSV slots "
+        f"in {json_path} / {csv_path}"
+    )
+    return updated_slots
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build or append-expand Lin'em Up dataset")
+    parser.add_argument(
+        "--canonicalize-existing",
+        action="store_true",
+        help="Canonicalize autocomplete_name slots by player_id in existing Lin'em Up JSON/CSV offline",
+    )
     parser.add_argument(
         "--target-days",
         type=int,
@@ -775,4 +881,7 @@ if __name__ == "__main__":
         help="Preserve existing Days 1..N verbatim (default: 180)",
     )
     args = parser.parse_args()
-    generate_linem_up_dataset(target_days=args.target_days, preserve_days=args.preserve_days)
+    if args.canonicalize_existing:
+        canonicalize_existing_puzzles()
+    else:
+        generate_linem_up_dataset(target_days=args.target_days, preserve_days=args.preserve_days)

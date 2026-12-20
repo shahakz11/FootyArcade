@@ -359,7 +359,7 @@ async function testPlayedWithDay100() {
   };
 
   assert.strictEqual(day100Data.mystery_id, 435338);
-  assert.strictEqual(day100Data.mystery_player, 'Gabriel');
+  assert.strictEqual(day100Data.mystery_player, 'Gabriel Magalhães');
 
   const gabrielMagalhaes = findPlayerById(435338);
   const wrongGabriel = findPlayerById(79242);
