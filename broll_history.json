@@ -20,5 +20,16 @@
     ],
     "last_used": "2026-12-19T19:03:32.311741",
     "last_game": "passport_fc"
+  },
+  "clip_jordi.mp4": {
+    "use_count": 1,
+    "history": [
+      {
+        "date": "2026-12-20T16:03:26.349031",
+        "game": "played_with"
+      }
+    ],
+    "last_used": "2026-12-20T16:03:26.349031",
+    "last_game": "played_with"
   }
 }

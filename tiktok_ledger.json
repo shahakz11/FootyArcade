@@ -68,5 +68,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-20_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-20",
+    "publish_id": "v_inbox_file~v2.7721386703038007317",
+    "target_name": "Amine Adli",
+    "posted_at": "2026-12-20T14:04:47.097194+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
