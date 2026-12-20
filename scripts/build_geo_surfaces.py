@@ -1323,19 +1323,42 @@ def render_homepage_jsonld_script(games, lang="en", indent="    ", date_modified
     return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
 
 
+ACCENT_HEX_TO_HUE = {
+    "#00f0ff": "cyan",
+    "#39ff14": "green",
+    "#f59e0b": "amber",
+    "#a3e635": "lime",
+    "#e879f9": "fuchsia",
+    "#38bdf8": "sky",
+    "#f97316": "orange",
+    "#10b981": "emerald",
+    "#c084fc": "purple",
+    "#a855f7": "purple",
+    "#ff6699": "pink",
+    "#ec4899": "pink",
+    "#06b6d4": "teal",
+    "#f43f5e": "rose",
+    "#fb7185": "rose",
+}
+
+
+def accent_hue_from_hex(accent_hex):
+    return ACCENT_HEX_TO_HUE.get((accent_hex or "").strip().lower(), "green")
+
+
 def render_homepage_noscript_cards(games, lang="en", indent="                "):
     live_games = get_live_games(games)
     is_es = lang == "es"
     lines = ["<noscript>", '    <div class="col-span-2 space-y-4">']
     for g in live_games:
         gid = g["id"]
-        accent = g.get("accentHex", "#39ff14")
+        hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         name = (g["name_es"] if is_es else g["name"]).upper()
         desc = g["description_es"] if is_es else g["description"]
         lines.extend(
             [
-                f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block hover:border-[{accent}]/30 transition-colors">',
-                f'            <h4 class="font-headline text-2xl uppercase italic" style="color:{accent}">{_escape_text(name)}</h4>',
+                f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block fa-accent-hover-{hue} transition-colors">',
+                f'            <h4 class="font-headline text-2xl uppercase italic fa-accent-{hue}">{_escape_text(name)}</h4>',
                 f'            <p class="text-on-surface-variant text-sm mt-2">{_escape_text(desc)}</p>',
                 "        </a>",
             ]
@@ -1364,7 +1387,7 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
     rows = []
     for g in live_games:
         gid = g["id"]
-        accent = g.get("accentHex", "#39ff14")
+        hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         name = g["name_es"] if is_es else g["name"]
         if is_es:
             obj = g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", "")
@@ -1376,7 +1399,7 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         rows.extend(
             [
                 "                <tr>",
-                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
+                f'                    <td class="py-2.5 pr-2 sm:py-3 sm:pr-4 font-bold fa-accent-{hue}"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4">{_escape_text(obj)}</td>',
                 f'                    <td class="py-2.5 px-2 sm:py-3 sm:px-4 text-center font-bold text-on-background whitespace-nowrap">{_escape_text(lives_str)}</td>',
                 f'                    <td class="py-2.5 pl-2 sm:py-3 sm:pl-4">{_escape_text(fmt)}</td>',
@@ -1603,7 +1626,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     card_lines = []
     for g in live_games:
         gid = g["id"]
-        accent = g.get("accentHex", "#39ff14")
+        hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         icon = g.get("icon", "sports_soccer")
         title = g["name_es"] if is_es else g["name"]
         tagline = (
@@ -1614,12 +1637,12 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
         card_lines.extend(
             [
                 f'        <a href="{gid}.html" class="fa-suggestion-card" data-game-id="{gid}">',
-                f'            <div class="fa-suggestion-icon-wrap" style="color: {accent}">',
+                f'            <div class="fa-suggestion-icon-wrap fa-accent-{hue}">',
                 f'                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">{_escape_text(icon)}</span>',
                 "            </div>",
                 '            <div class="fa-suggestion-content">',
                 '                <div class="fa-suggestion-title-row">',
-                f'                    <span class="fa-suggestion-title" style="color: {accent}">{_escape_text(title)}</span>',
+                f'                    <span class="fa-suggestion-title fa-accent-{hue}">{_escape_text(title)}</span>',
                 "                </div>",
                 f'                <p class="fa-suggestion-tagline">{_escape_text(tagline)}</p>',
                 "            </div>",

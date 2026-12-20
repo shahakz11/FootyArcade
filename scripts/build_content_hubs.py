@@ -45,6 +45,7 @@ if _ROOT_DIR not in sys.path:
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
 from scripts.build_geo_surfaces import (
+    accent_hue_from_hex,
     format_lives_label,
     format_localized_list,
     get_var_mode_lists,
@@ -2567,19 +2568,20 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     challenge_cards_html = []
     for c in challenges:
         col = c["color"]
+        hue = accent_hue_from_hex(col)
         pack_total = c.get("pack_total") or _get_league_pack_total(league_slug, c["id"])
         challenge_cards_html.append(f"""                <a href="{c["href"]}" data-league-slug="{esc(league_slug)}" data-game-id="{esc(c["id"])}" data-pack-total="{pack_total}" data-accent-color="{esc(col)}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
                         <div class="flex items-start justify-between gap-2 mb-4">
-                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0" style="background:{col}18;border-color:{col}40;color:{col}">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-{hue}">
                                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{c["icon"]}</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider" style="background:{col}18;border-color:{col}55;color:{col}">{esc(c["badge"])}</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-{hue}">{esc(c["badge"])}</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5" style="color:{col}">{esc(c["title"])}</h3>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-{hue}">{esc(c["title"])}</h3>
                         <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">{esc(c["desc"])}</p>
                     </div>
-                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase" style="color:{col}">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-{hue}">
                         <span data-lm-cta-label>{cta_label}</span>
                         <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
@@ -2594,7 +2596,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                             <td class="py-3 px-4 text-on-background">{esc(tr["player_name"])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(tr["from_club"])} → {esc(tr["to_club"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{esc(tr["year"])}</td>
-                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-[#00f0ff]">{esc(tr["fee_str"])}</td>
+                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold fa-accent-cyan">{esc(tr["fee_str"])}</td>
                         </tr>""")
 
         passport_rows_html = []
@@ -2680,7 +2682,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="world-cup-champion-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(intl_transfers_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(intl_transfers_pill)}</span>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(intl_transfers_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(champ_transfers_table_html, "world-cup-champion-transfers-heading")}
             <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(intl_transfers_note)}</p>
@@ -2711,7 +2713,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                             <td class="py-3 px-4 text-on-background">{esc(tr["player_name"])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(tr["from_club"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{esc(tr["year"])}</td>
-                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-[#00f0ff]">{esc(tr["fee_str"])}</td>
+                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold fa-accent-cyan">{esc(tr["fee_str"])}</td>
                         </tr>""")
 
         linem_section_html = ""
@@ -2724,10 +2726,10 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                     if match_gid
                     else f"{game_prefix}linem_up.html?league={league_slug}"
                 )
-                match_cards_html.append(f"""                    <a href="{match_href}" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                match_cards_html.append(f"""                    <a href="{match_href}" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>{esc(m.get("date", ""))}</span>
-                            <span class="text-[#a3e635]">{esc(m.get("round", ""))}</span>
+                            <span class="fa-accent-lime">{esc(m.get("round", ""))}</span>
                         </div>
                         <div class="font-title font-bold text-sm text-on-background">{esc(m.get("clash_name", ""))}</div>
                         <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
@@ -2753,7 +2755,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
-                <a href="{game_prefix}linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
+                <a href="{game_prefix}linem_up.html" class="font-mono text-xs fa-accent-lime hover:underline uppercase tracking-wider">{esc(f"Jugar {linem_name}" if is_es else f"Play {linem_name}")}</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 {chr(10).join(match_cards_html)}
@@ -2831,7 +2833,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="league-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
             </div>
 {render_scrollable_table_wrapper(transfers_table_html, "league-transfers-heading")}
         </section>{linem_section_html}"""
@@ -2865,25 +2867,25 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         )
     if is_es:
         cross_links_html.append(
-            '<a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">'
-            '<span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span>'
-            '<span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+            '<a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">'
+            '<span class="font-headline text-lg italic uppercase fa-accent-cyan">Juegos Wordle de Fútbol</span>'
+            '<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
         cross_links_html.append(
-            '<a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">'
-            f'<span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los {mode_count} Modos</span>'
-            '<span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+            '<a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-amber transition-colors">'
+            f'<span class="font-headline text-lg italic uppercase fa-accent-amber">Cómo Jugar los {mode_count} Modos</span>'
+            '<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
     else:
         cross_links_html.append(
-            '<a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">'
-            '<span class="font-headline text-lg italic uppercase text-[#00f0ff]">Football Wordle Guide</span>'
-            '<span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+            '<a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">'
+            '<span class="font-headline text-lg italic uppercase fa-accent-cyan">Football Wordle Guide</span>'
+            '<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
         cross_links_html.append(
-            '<a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">'
-            f'<span class="font-headline text-lg italic uppercase text-[#f59e0b]">How to Play All {mode_count} Modes</span>'
-            '<span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+            '<a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-amber transition-colors">'
+            f'<span class="font-headline text-lg italic uppercase fa-accent-amber">How to Play All {mode_count} Modes</span>'
+            '<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
 
     hero_h1 = (
@@ -3351,15 +3353,15 @@ def render_wordle_guide(games, lang, date_modified=None):
         name = g["name_es"] if is_es else g["name"]
         obj = g["geoSummary_es"] if is_es else g["geoSummary"]
         fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
-        accent = g.get("accentHex", "#39ff14")
+        hue = accent_hue_from_hex(g.get("accentHex", "#39ff14"))
         lives_txt = esc(format_lives_label(g, lang=lang))
         play_txt = "Jugar" if is_es else "Play"
         rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-bold" style="color:{accent}"><a href="{game_prefix}{gid}.html" class="hover:underline">{esc(name)}</a></td>
+                            <td class="py-3 pr-4 font-bold fa-accent-{hue}"><a href="{game_prefix}{gid}.html" class="hover:underline">{esc(name)}</a></td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(obj)}</td>
                             <td class="py-3 px-4 text-center font-mono text-xs text-on-background">{lives_txt}</td>
                             <td class="py-3 px-4 text-on-surface-variant text-xs">{esc(fmt)}</td>
-                            <td class="py-3 pl-4 text-right"><a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-mono text-[11px] uppercase border transition-colors" style="border-color:{accent}66;color:{accent};background:{accent}15">{play_txt}</a></td>
+                            <td class="py-3 pl-4 text-right"><a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-mono text-[11px] uppercase border transition-colors fa-accent-badge-{hue}">{play_txt}</a></td>
                         </tr>""")
 
     editorial_html = "\n".join(
@@ -3473,7 +3475,7 @@ def render_wordle_guide(games, lang, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="wordle-format-comparison-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(comparison_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase">{esc(comparison_pill)}</span>
+                <span class="font-mono text-xs fa-accent-cyan uppercase">{esc(comparison_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(comparison_table_html, "wordle-format-comparison-heading")}
         </section>
@@ -3501,9 +3503,9 @@ def render_wordle_guide(games, lang, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA HUBS DE LIGAS Y REGLAS" if is_es else "EXPLORE LEAGUE HUBS & RULES"}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {league_links}
-                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-[#f59e0b]">{esc(companion_lbl)}</span>
-                    <span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-amber transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(companion_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
         </section>
@@ -3715,18 +3717,19 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             for s in steps
         )
 
+        hue = accent_hue_from_hex(accent)
         mode_cards_html.append(f"""            <article id="mode-{gid}" class="glass-card rounded-2xl p-6 border border-white/10 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:{accent}18;border-color:{accent}45;color:{accent}">
+                        <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-{hue}">
                             <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{icon}</span>
                         </div>
                         <div>
                             <span class="block font-mono text-[11px] text-on-surface-variant uppercase">#{idx:02d} · {lives_txt}</span>
-                            <h2 class="font-headline text-2xl italic uppercase" style="color:{accent}">{esc(name)}</h2>
+                            <h2 class="font-headline text-2xl italic uppercase fa-accent-{hue}">{esc(name)}</h2>
                         </div>
                     </div>
-                    <a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs uppercase tracking-wider border transition-colors" style="border-color:{accent}66;color:{accent};background:{accent}15">
+                    <a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs uppercase tracking-wider border transition-colors fa-accent-badge-{hue}">
                         <span>{esc(play_txt)}</span>
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </a>
@@ -3734,7 +3737,7 @@ def render_how_to_play_guide(games, lang, date_modified=None):
                 <p class="font-body text-base text-on-background leading-relaxed">{esc(summary)}</p>
                 <ol class="list-decimal list-inside space-y-1.5">{steps_html}</ol>
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
-                    <strong style="color:{accent}">{tip_lbl}</strong> {esc(tip)}
+                    <strong class="fa-accent-{hue}">{tip_lbl}</strong> {esc(tip)}
                 </p>
             </article>""")
 
@@ -3814,9 +3817,9 @@ def render_how_to_play_guide(games, lang, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA HUBS DE LIGAS Y GUÍAS" if is_es else "EXPLORE LEAGUE HUBS & GUIDES"}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {league_links}
-                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-[#00f0ff]">{esc(companion_lbl)}</span>
-                    <span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(companion_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
         </section>
@@ -4534,7 +4537,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(pl)}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(mv)}</td>
-                            <td class="py-3 px-4 font-mono font-bold text-[#00f0ff] whitespace-nowrap">{esc(fe)}</td>
+                            <td class="py-3 px-4 font-mono font-bold fa-accent-cyan whitespace-nowrap">{esc(fe)}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{esc(rl)}</td>
                         </tr>"""
         for pl, mv, fe, rl in ref_rows
@@ -4558,14 +4561,14 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
     case_cards_html = "\n".join(
         f"""            <article id="fact-check-{c["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:{c["accent"]}">#{c["num"]} · {esc(c["badge"])}</span>
-                    <span class="material-symbols-outlined text-[20px]" style="color:{c["accent"]}" aria-hidden="true">shield</span>
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(c["accent"])}">#{c["num"]} · {esc(c["badge"])}</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-{accent_hue_from_hex(c["accent"])}" aria-hidden="true">shield</span>
                 </div>
                 <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(c["title"])}</h2>
-                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4" style="border-color:{c["accent"]}">{esc(c["myth"])}</p>
+                <p class="font-body text-sm sm:text-base text-on-surface-variant italic border-l-2 pl-4 fa-accent-border-{accent_hue_from_hex(c["accent"])}">{esc(c["myth"])}</p>
                 <p class="font-body text-base text-on-background leading-relaxed">{esc(c["verdict"])}</p>
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
-                    <strong style="color:{c["accent"]}">{tip_lbl}</strong> {esc(c["tip"])}
+                    <strong class="fa-accent-{accent_hue_from_hex(c["accent"])}">{tip_lbl}</strong> {esc(c["tip"])}
                 </p>
             </article>"""
         for c in case_files
@@ -4574,10 +4577,10 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get("accentHex", "#39ff14")}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
                     </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get("accentHex", "#39ff14")}" aria-hidden="true">arrow_forward</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
                 </a>"""
         for g in games
     )
@@ -4598,8 +4601,8 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
     )
     companion_html = "".join(
         f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase" style="color:{col}">{esc(lbl)}</span>'
-        f'<span class="material-symbols-outlined text-[18px]" style="color:{col}" aria-hidden="true">arrow_forward</span></a>'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{esc(lbl)}</span>'
+        f'<span class="material-symbols-outlined text-[18px] fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span></a>'
         for href, lbl, col in companion_links
     )
 
@@ -4641,7 +4644,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="fact-check-reference-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(table_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(table_pill)}</span>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(table_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(ref_table_html, "fact-check-reference-table-heading")}
         </section>
@@ -4697,6 +4700,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
     game_prefix = "/es/games/" if is_es else "/games/"
 
     accent = spec["accent"]
+    accent_hue = accent_hue_from_hex(accent)
     cta_href = spec["cta_href"] if is_alternatives else f"{game_prefix}{spec['game_id']}.html"
     h1_html = (
         f'{esc(spec["h1_prefix"])} <span class="text-primary-container neon-text-glow">'
@@ -4750,7 +4754,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
         f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(r[0])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(r[1])}</td>
-                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap" style="color:{accent}">{esc(r[2])}</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-{accent_hue}">{esc(r[2])}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{esc(r[3])}</td>
                         </tr>"""
         for r in spec["table_rows"]
@@ -4776,13 +4780,13 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
         section_cards.append(
             f"""            <article id="section-{sec["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                    <span class="font-mono text-xs uppercase tracking-widest font-bold" style="color:{accent}">#{sec["num"]} · {esc(sec["badge"])}</span>
-                    <span class="material-symbols-outlined text-[20px]" style="color:{accent}" aria-hidden="true">{spec["icon"]}</span>
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-{accent_hue}">#{sec["num"]} · {esc(sec["badge"])}</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-{accent_hue}" aria-hidden="true">{spec["icon"]}</span>
                 </div>
                 <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(sec["title"])}</h2>
 {paras_html}
                 <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
-                    <strong style="color:{accent}">{tip_lbl}</strong> {esc(sec["tip"])}
+                    <strong class="fa-accent-{accent_hue}">{tip_lbl}</strong> {esc(sec["tip"])}
                 </p>
             </article>"""
         )
@@ -4791,10 +4795,10 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get("accentHex", "#39ff14")}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
                     </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get("accentHex", "#39ff14")}" aria-hidden="true">arrow_forward</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
                 </a>"""
         for g in games
     )
@@ -4838,8 +4842,8 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
     companion_links = [c for c in companion_links if c[0] != canonical_path]
     companion_html = "".join(
         f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase" style="color:{col}">{esc(lbl)}</span>'
-        f'<span class="material-symbols-outlined text-[18px]" style="color:{col}" aria-hidden="true">arrow_forward</span></a>'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{esc(lbl)}</span>'
+        f'<span class="material-symbols-outlined text-[18px] fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span></a>'
         for href, lbl, col in companion_links
     )
 
@@ -4872,7 +4876,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(spec["subtitle"])}</p>
             <div class="pt-1">
-                <a href="{cta_href}" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10" style="background:{accent}1a;border-color:{accent}66;color:{accent}">
+                <a href="{cta_href}" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-{accent_hue}">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{spec["icon"]}</span>
                     <span>{esc(spec["cta_label"])}</span>
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
@@ -4888,7 +4892,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
                 <h2 id="{esc_attr(spec["table_id"])}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(spec["table_h2"])}</h2>
-                <span class="font-mono text-xs uppercase tracking-wider" style="color:{accent}">{esc(spec["table_pill"])}</span>
+                <span class="font-mono text-xs uppercase tracking-wider fa-accent-{accent_hue}">{esc(spec["table_pill"])}</span>
             </div>
 {render_scrollable_table_wrapper(table_html, spec["table_id"])}
         </section>
@@ -5288,15 +5292,15 @@ def render_guides_index(games, lang, date_modified=None):
         f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-6 group">
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-3">
-                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold" style="color:{item["accent"]}">{esc(item["badge"])}</span>
-                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background:{item["accent"]}18;border-color:{item["accent"]}45;color:{item["accent"]}">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">{esc(item["badge"])}</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-{accent_hue_from_hex(item["accent"])}">
                             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item["icon"]}</span>
                         </span>
                     </div>
                     <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{esc(item["title"])}</h2>
                     <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{esc(item["desc"])}</p>
                 </div>
-                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold" style="color:{item["accent"]}">
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">
                     <span>{esc(item["cta"])}</span>
                     <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </div>
@@ -5307,10 +5311,10 @@ def render_guides_index(games, lang, date_modified=None):
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
-                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get("accentHex", "#39ff14")}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
                     </div>
-                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get("accentHex", "#39ff14")}" aria-hidden="true">arrow_forward</span>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
                 </a>"""
         for g in games
     )
@@ -5365,13 +5369,13 @@ def render_guides_index(games, lang, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(hubs_heading)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {league_links}
-                <a href="{trivia_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#c084fc]/40 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-[#c084fc]">{esc(trivia_lbl)}</span>
-                    <span class="material-symbols-outlined text-[#c084fc] text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="{trivia_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-purple transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{esc(trivia_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
-                <a href="{answers_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#10b981]/40 transition-colors">
-                    <span class="font-headline text-lg italic uppercase text-[#10b981]">{esc(answers_lbl)}</span>
-                    <span class="material-symbols-outlined text-[#10b981] text-[18px]" aria-hidden="true">arrow_forward</span>
+                <a href="{answers_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-emerald transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-emerald">{esc(answers_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
         </section>

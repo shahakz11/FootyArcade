@@ -1639,6 +1639,207 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_semantic_accent_token_palette_wcag_aa(self):
+        """Verify all 12 semantic accent tokens exist and pass WCAG AA in Light and Light High-Contrast modes."""
+        tokens_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "tokens-and-base.css")
+        with open(tokens_path, "r", encoding="utf-8") as f:
+            css = f.read()
+
+        hues = (
+            "cyan",
+            "green",
+            "amber",
+            "lime",
+            "fuchsia",
+            "sky",
+            "orange",
+            "emerald",
+            "purple",
+            "pink",
+            "teal",
+            "rose",
+        )
+
+        def extract_block(selector_prefix: str) -> str:
+            idx = css.find(selector_prefix)
+            self.assertNotEqual(idx, -1, f"Missing CSS block {selector_prefix}")
+            start = css.index("{", idx) + 1
+            end = css.index("}", start)
+            return css[start:end]
+
+        dark_block = extract_block(":root {")
+        light_block = extract_block(':root[data-theme="light"] {')
+        light_hc_block = extract_block(':root[data-theme="light"][data-contrast="high"] {')
+
+        white = hex_to_rgb("#ffffff")
+        surface_low = hex_to_rgb("#f1f4f8")
+
+        for hue in hues:
+            self.assertRegex(
+                dark_block,
+                rf"--fa-accent-{hue}:\s*#[0-9a-fA-F]{{6}};",
+                f"Missing Dark Mode --fa-accent-{hue}",
+            )
+            self.assertIn(f".fa-accent-{hue}", css)
+            self.assertIn(f".fa-accent-badge-{hue}", css)
+
+            for mode_name, block in (
+                ("light", light_block),
+                ("light+high-contrast", light_hc_block),
+            ):
+                m = re.search(rf"--fa-accent-{hue}:\s*(#[0-9a-fA-F]{{6}});", block)
+                self.assertIsNotNone(m, f"Missing {mode_name} --fa-accent-{hue}")
+                hx = m.group(1)
+                rgb = hex_to_rgb(hx)
+                for bg_name, bg_rgb in (
+                    ("#ffffff", white),
+                    ("#f1f4f8", surface_low),
+                    ("badge-on-white", composite_rgba(hx, 0.10, "#ffffff")),
+                    ("badge-on-surface-low", composite_rgba(hx, 0.10, "#f1f4f8")),
+                ):
+                    ratio = contrast_ratio(rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"{mode_name} --fa-accent-{hue} ({hx}) on {bg_name} contrast {ratio:.2f}:1 < 4.5:1",
+                    )
+
+        settings_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "settings.css")
+        with open(settings_path, "r", encoding="utf-8") as f:
+            settings_css = f.read()
+        self.assertNotIn(
+            '.glass-card span[style*="rgb("]',
+            settings_css,
+            "Legacy .glass-card span[style*='rgb('] override should be removed",
+        )
+
+        lobby_path = os.path.join(PROJECT_ROOT, "games", "footy-lobby.js")
+        with open(lobby_path, "r", encoding="utf-8") as f:
+            lobby_js = f.read()
+        self.assertNotIn(
+            "--fa-accent-rgb:${rgb}",
+            lobby_js,
+            "Lobby cards must not shadow :root[data-theme='light'] --fa-accent-rgb",
+        )
+
+    def test_light_mode_discovery_accent_contrast_playwright(self):
+        """Verify Light Mode and Light High-Contrast Mode discovery accents pass WCAG AA across EN/ES routes."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed in this environment")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        audit_js = """
+        () => {
+          function parseColor(str) {
+            if (!str) return [0, 0, 0, 0];
+            const m = str.match(/rgba?\\(([^)]+)\\)/);
+            if (!m) return [0, 0, 0, 0];
+            const parts = m[1].split(/[\\s,/]+/).filter(Boolean).map(Number);
+            return [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts.length >= 4 ? parts[3] : 1];
+          }
+          function blend(fg, bg) {
+            const a = fg[3];
+            return [fg[0] * a + bg[0] * (1 - a), fg[1] * a + bg[1] * (1 - a), fg[2] * a + bg[2] * (1 - a), 1];
+          }
+          function getEffectiveBg(el) {
+            const chain = [];
+            let cur = el;
+            while (cur && cur.nodeType === 1) {
+              const c = parseColor(getComputedStyle(cur).backgroundColor);
+              if (c[3] > 0) chain.unshift(c);
+              cur = cur.parentElement;
+            }
+            let bg = [246, 247, 249, 1];
+            for (const c of chain) bg = blend(c, bg);
+            return bg;
+          }
+          function lum(rgb) {
+            const [r, g, b] = rgb.map((v) => {
+              const s = v / 255;
+              return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          }
+          function ratio(fg, bg) {
+            const l1 = lum(fg), l2 = lum(bg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          }
+          const fails = [];
+          let checked = 0;
+          for (const el of document.querySelectorAll('[class*="fa-accent-"], .fa-new-game-tag')) {
+            const text = (el.innerText || '').trim();
+            if (!text) continue;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+            if (el.classList.contains('material-symbols-outlined') || el.getAttribute('aria-hidden') === 'true') continue;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) continue;
+            checked++;
+            const fgRaw = parseColor(st.color);
+            const bg = getEffectiveBg(el);
+            const fg = fgRaw[3] < 1 ? blend(fgRaw, bg) : fgRaw;
+            const r = ratio(fg, bg);
+            if (r < 4.5) {
+              fails.push({ text: text.slice(0, 40), color: st.color, ratio: Number(r.toFixed(2)) });
+            }
+          }
+          return { checked, fails };
+        }
+        """
+
+        routes = (
+            "/",
+            "/es/",
+            "/leagues/premier-league/",
+            "/es/ligas/premier-league/",
+            "/guides/",
+            "/es/guias/",
+        )
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for contrast in ("default", "high"):
+                    for w, h in ((390, 844), (1280, 800)):
+                        ctx = browser.new_context(
+                            viewport={"width": w, "height": h},
+                            service_workers="block",
+                        )
+                        ctx.add_init_script(
+                            f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: 'light', contrast: '{contrast}'}}));"
+                            "localStorage.setItem('playmaker_cookie_consent', 'denied');"
+                        )
+                        page = ctx.new_page()
+                        for route in routes:
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                            res = page.evaluate(audit_js)
+                            self.assertGreater(
+                                res["checked"],
+                                0,
+                                f"Expected semantic accent nodes on {route}",
+                            )
+                            self.assertEqual(
+                                res["fails"],
+                                [],
+                                f"Light ({contrast}) {w}x{h} {route} accent contrast failures: {res['fails']}",
+                            )
+                        ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
     def test_more_or_less_template_compiled_and_registry_accessibility(self):
         """Verify More or Less uses #fb7185 (251, 113, 133), aria-hidden #lives-container, and focusable #modal-breakdown-list."""
         paths = [
