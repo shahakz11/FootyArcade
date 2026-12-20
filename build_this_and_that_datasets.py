@@ -862,14 +862,15 @@ class ThisAndThatEngine:
                 if pid is not None
                 else self.player_info.get(name, {})
             )
-            details.append(
-                {
-                    "name": name,
-                    "nationality": normalize_nationality(p.get("Nationality", "")),
-                    "position": p.get("Position", ""),
-                    "market_value": p.get("MarketValue", 0),
-                }
-            )
+            rec = {
+                "name": name,
+                "nationality": normalize_nationality(p.get("Nationality", "")),
+                "position": p.get("Position", ""),
+                "market_value": p.get("MarketValue", 0),
+            }
+            if pid is not None:
+                rec["player_id"] = pid
+            details.append(rec)
         return details
 
     # ─────────────────────────────────────────────────────────
@@ -1147,6 +1148,9 @@ def write_csv(puzzles, output_path):
                     "answer_details": json.dumps(details, ensure_ascii=False),
                 }
             )
+    from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+    backfill_this_and_that_csv_player_ids(output_path)
     print(f"\n✅ Written {len(puzzles)} puzzles → {output_path}")
 
 
@@ -1318,6 +1322,9 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
+    from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+    backfill_this_and_that_csv_player_ids(csv_path)
     print(f"✅ Refreshed {updated} metadata/nationality entries in {csv_path}")
 
 
@@ -1456,8 +1463,11 @@ def main():
 
         with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
             f.write(raw_prefix)
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
             writer.writerows(new_rows)
+        from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+        backfill_this_and_that_csv_player_ids(OUTPUT_CSV)
         print(
             f"\n✅ Appended {len(new_rows)} puzzles (total {existing_max_day + len(new_rows)} days, preserved 1..{existing_max_day}) → {OUTPUT_CSV}"
         )
@@ -1515,6 +1525,9 @@ def main():
                     ),
                 }
             )
+    from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+    backfill_this_and_that_csv_player_ids(OUTPUT_CSV)
     print(f"\n✅ Written {len(puzzles)} puzzles → {OUTPUT_CSV}")
 
     verify_output(OUTPUT_CSV)
