@@ -36,7 +36,7 @@
     background: rgba(255, 77, 77, 0.18);
     border: 1px solid rgba(255, 77, 77, 0.45);
     color: #ffd6d6;
-    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-family: var(--fa-font-display);
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.05em;

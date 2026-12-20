@@ -184,12 +184,11 @@ function getBilingualI18nKeys() {
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
   return rawSource.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
     (match, fn, key, _esQ, enLiteral) =>
       bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
   );
 }
-
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -231,8 +230,8 @@ async function buildFootyUiJs() {
     format: 'iife',
     target: 'es2022',
     minify: true,
-    legalComments: 'none',
     charset: 'utf8',
+    legalComments: 'none',
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
@@ -294,7 +293,10 @@ function buildFootyUiCss() {
     outfile: minOutfile,
   });
   const monoStack = 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace';
-  let minContent = minResult.outputFiles[0].text;
+  let minContent = minResult.outputFiles[0].text.replace(
+    /var\(([^()]+)\)/g,
+    (_, inner) => `var(${inner.replace(/,\s+/g, ',')})`
+  );
   if (minContent.split(monoStack).length > 4) {
     minContent = `:root{--_fm:${monoStack}}` + minContent.replaceAll(monoStack, 'var(--_fm)');
   }

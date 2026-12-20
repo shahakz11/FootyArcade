@@ -227,8 +227,11 @@ FootyUI.bootGamePermalink(
           }
           saveCurrentProgress();
           FootyUI.trackHint({
+            hintType: 'matches_together',
+            hintText: `${step.teammate_name || ''}: ${step.appearances_together || 0}`,
             step: idx + 1,
             target: activeGameData.mystery_player || '',
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           });
           FootyUI.toast(
             FootyI18n.t('pw_matches_together_toast', {
@@ -508,6 +511,9 @@ FootyUI.bootGamePermalink(
           FootyUI.trackSkip({
             step: nextClue + 1,
             puzzleNum,
+            target: activeGameData ? activeGameData.mystery_player : '',
+            score: 0,
+            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           });
           FootyUI.toast(FootyI18n.t('pw_clue_revealed_toast', { num: nextClue + 1 }), 'info');
         },
