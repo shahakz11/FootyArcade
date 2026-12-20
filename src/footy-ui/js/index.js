@@ -105,6 +105,7 @@ import {
   dismissChallengeBanner,
   renderChallengeBanner,
   initChallenge,
+  isPendingLeagueLoad,
 } from './challenge.js';
 import {
   share,
@@ -252,17 +253,7 @@ function initFootyUIRuntime(global) {
     initDisplaySettings();
     initChallenge();
     autoInitSuggestions();
-    const isPendingLeaguePage =
-      typeof window !== 'undefined' &&
-      typeof window.FootyLeagueMode?.parseLeagueParams === 'function' &&
-      Boolean(
-        window.FootyLeagueMode.parseLeagueParams(
-          window.location?.search,
-          window.location?.pathname,
-          getActiveGameMetadata().gameId
-        )
-      );
-    if (!isPendingLeaguePage) {
+    if (!isPendingLeagueLoad(getActiveGameMetadata().gameId)) {
       trackEvent('page_view');
     }
   };
