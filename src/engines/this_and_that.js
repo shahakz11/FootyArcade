@@ -479,20 +479,20 @@ FootyUI.bootGamePermalink(
                 <div id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant uppercase italic tracking-wide">
                     ${typeof FootyI18n !== 'undefined' ? FootyI18n.t('this_and_that_locked_player', 'Locked Player') : 'Locked Player'}
                 </div>
-                <div id="card-meta-${i}" class="text-[11px] font-mono text-on-surface-variant/60 hidden">
+                <div id="card-meta-${i}" class="text-[11px] font-mono text-on-surface-variant hidden">
                     ...
                 </div>
             </div>
         </div>
         <div class="flex items-center gap-2">
-            <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="text-accent/60 hover:text-accent hover:bg-accent/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${hintTitle}" aria-label="${hintAria}">
+            <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="text-accent hover:bg-accent/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${hintTitle}" aria-label="${hintAria}">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">lightbulb</span>
             </button>
-            <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="text-accent/60 hover:text-error hover:bg-error/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${revealTitle}" aria-label="${revealAria}">
+            <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="text-accent hover:text-error hover:bg-error/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${revealTitle}" aria-label="${revealAria}">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
             </button>
             <div id="card-status-${i}">
-                <span class="material-symbols-outlined text-white/20 text-xl" aria-hidden="true">lock</span>
+                <span class="material-symbols-outlined text-on-surface-variant text-xl" aria-hidden="true">lock</span>
             </div>
         </div>
     `;
