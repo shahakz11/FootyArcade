@@ -72,6 +72,7 @@ from fetch_daily import (
     load_anyone_but,
     load_linem_up,
     _dedupe_canonical_names,
+    _get_club_catalog_index,
 )
 from scripts.nationality_utils import (
     normalize_nationality,
@@ -2644,6 +2645,19 @@ class PuzzleVerifier:
                             "club",
                             cname,
                         )
+            for acc_club in tr.get("accepted_clubs") or []:
+                if not acc_club:
+                    continue
+                self.ensure_club_exists(acc_club, "transfer_destination", puzzle_num)
+                if not self.is_selectable_club_match(acc_club):
+                    self.log_issue(
+                        "transfer_destination",
+                        puzzle_num,
+                        "ERROR",
+                        f"Transfer accepted_clubs entry '{acc_club}' cannot match any selectable club in all_clubs.json",
+                        "club",
+                        acc_club,
+                    )
             summary_lines.append(
                 f"- Career Transfer: From '{fc}' to '{tc}' | Year/Date: {dt} | Fee: €{fee:,.0f}"
             )
@@ -2906,6 +2920,19 @@ class PuzzleVerifier:
             self.log_issue("club_connect", puzzle_num, "ERROR", "Empty answer club")
         else:
             self.ensure_club_exists(club, "club_connect", puzzle_num)
+        for acc_club in game_data.get("accepted_clubs") or []:
+            if not acc_club:
+                continue
+            self.ensure_club_exists(acc_club, "club_connect", puzzle_num)
+            if not self.is_selectable_club_match(acc_club):
+                self.log_issue(
+                    "club_connect",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club Connect accepted_clubs entry '{acc_club}' cannot match any selectable club in all_clubs.json",
+                    "club",
+                    acc_club,
+                )
 
         if len(players) < 5:
             self.log_issue(
@@ -5561,6 +5588,7 @@ GAME_CSV_SCHEMAS = {
             "transfer_type",
             "country_of_citizenship",
             "position",
+            "accepted_clubs",
         },
         "pool_fields": {},
     },
@@ -5584,6 +5612,7 @@ GAME_CSV_SCHEMAS = {
             "from_club_name",
             "transfer_fee",
             "transfer_date",
+            "accepted_clubs",
         },
         "pool_fields": {},
     },
@@ -6028,7 +6057,23 @@ VAR_OVERRIDE_ALLOWED_GAMES = {
     "player_chain",
     "this_and_that",
     "anyone_but",
+    "club_connect",
+    "transfer_destination",
 }
+
+
+def _resolve_verified_club_name(raw_club_name):
+    """Validates a club name against all_clubs.json and returns its canonical name, or None."""
+    cleaned = str(raw_club_name or "").strip()
+    if not cleaned:
+        return None
+    by_norm, by_canon = _get_club_catalog_index()
+    hit = by_norm.get(normalize_str(cleaned))
+    if not hit:
+        hit = by_canon.get(canonicalize_club_key(cleaned))
+    if hit and isinstance(hit, dict) and hit.get("name"):
+        return str(hit["name"]).strip()
+    return None
 
 
 def _parse_positive_int(val):
@@ -6163,6 +6208,12 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         )
 
     player_name = str(item.get("player_name") or "").strip()
+    if not player_name and gid == "club_connect":
+        player_name = str(
+            item.get("club") or item.get("to_club") or item.get("from_club") or ""
+        ).strip()
+    elif not player_name and gid == "transfer_destination":
+        player_name = str(item.get("from_club") or item.get("club") or "").strip()
     if not player_name:
         return False, f"Empty player_name for [{gid} #{pnum}]"
 
@@ -6412,6 +6463,75 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
+
+    elif gid == "club_connect":
+        canonical_club = _resolve_verified_club_name(player_name)
+        if not canonical_club:
+            return (
+                False,
+                f"Unknown club '{player_name}' not found in all_clubs.json for [{gid} #{pnum}]",
+            )
+        if "accepted_clubs" not in fieldnames:
+            fieldnames = list(fieldnames) + ["accepted_clubs"]
+        norm_canon = normalize_str(canonical_club)
+        for idx in day_indices:
+            r = rows[idx]
+            raw_acc = str(r.get("accepted_clubs") or "").strip()
+            if raw_acc:
+                try:
+                    existing_clubs = json.loads(raw_acc)
+                    if not isinstance(existing_clubs, list):
+                        return False, f"Malformed accepted_clubs list in [{gid} #{pnum}]"
+                except Exception:
+                    return False, f"Malformed JSON in accepted_clubs for [{gid} #{pnum}]"
+            else:
+                existing_clubs = []
+            already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
+            if not already_has:
+                existing_clubs.append(canonical_club)
+            r["accepted_clubs"] = json.dumps(existing_clubs, ensure_ascii=False)
+
+    elif gid == "transfer_destination":
+        step_num = _parse_positive_int(item.get("step_number") or item.get("stepNumber"))
+        if step_num is None:
+            return False, f"Missing required step_number for [{gid} #{pnum}] '{player_name}'"
+        if step_num > len(day_indices):
+            return (
+                False,
+                f"Invalid step_number {step_num} for [{gid} #{pnum}] (only {len(day_indices)} transfer step(s))",
+            )
+        canonical_club = _resolve_verified_club_name(player_name)
+        if not canonical_club:
+            return (
+                False,
+                f"Unknown club '{player_name}' not found in all_clubs.json for [{gid} #{pnum}]",
+            )
+        # load_transfer_destination reverses chronological CSV rows so Step 1 is the most recent transfer
+        target_idx = day_indices[len(day_indices) - step_num]
+        r = rows[target_idx]
+        if "accepted_clubs" not in fieldnames:
+            fieldnames = list(fieldnames) + ["accepted_clubs"]
+        raw_acc = str(r.get("accepted_clubs") or "").strip()
+        if raw_acc:
+            try:
+                existing_clubs = json.loads(raw_acc)
+                if not isinstance(existing_clubs, list):
+                    return (
+                        False,
+                        f"Malformed accepted_clubs list in [{gid} #{pnum}] step {step_num}",
+                    )
+            except Exception:
+                return (
+                    False,
+                    f"Malformed JSON in accepted_clubs for [{gid} #{pnum}] step {step_num}",
+                )
+        else:
+            existing_clubs = []
+        norm_canon = normalize_str(canonical_club)
+        already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
+        if not already_has:
+            existing_clubs.append(canonical_club)
+        r["accepted_clubs"] = json.dumps(existing_clubs, ensure_ascii=False)
 
     # Atomically write updated CSV, then re-validate deterministically
     _atomic_write_csv(csv_path, fieldnames, rows)

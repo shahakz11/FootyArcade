@@ -1051,8 +1051,9 @@ function testClubModesVarAndPolicyAlignment() {
 
   const ccCriteria = sandbox.getVarGameCriteria_('club_connect', 'Club Connect', 'Ajax Amsterdam');
   assert(
-    ccCriteria.includes('ALL listed revealed hint players'),
-    'club_connect criteria must verify ALL revealed hint players'
+    ccCriteria.includes('ALL 5 required puzzle players') &&
+      ccCriteria.includes('ANTI-SPOILER RULE'),
+    'club_connect criteria must verify ALL 5 puzzle players and forbid spoiling hidden players'
   );
 
   const varSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'var.js'), 'utf8');
@@ -1060,13 +1061,23 @@ function testClubModesVarAndPolicyAlignment() {
     varSrc.includes("'club_connect'") && varSrc.includes("'transfer_destination'"),
     'src/footy-ui/js/var.js isVarSupportedGame must include club_connect and transfer_destination'
   );
+  assert(
+    varSrc.includes('payload.players') &&
+      varSrc.includes('payload.revealedCount') &&
+      varSrc.includes('payload.clubs') &&
+      varSrc.includes('payload.destination_club') &&
+      varSrc.includes('payload.transfer_year'),
+    'src/footy-ui/js/var.js startVarReview must forward structured VAR payload fields'
+  );
 
   const ccSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engines', 'club_connect.js'), 'utf8');
   assert(
     ccSrc.includes('canVar: true') &&
       ccSrc.includes('onVarAccepted:') &&
-      ccSrc.includes('syncPuzzleOverrides'),
-    'src/engines/club_connect.js must wire live VAR and syncPuzzleOverrides'
+      ccSrc.includes('syncPuzzleOverrides') &&
+      ccSrc.includes('players: allPuzzlePlayers') &&
+      ccSrc.includes('revealedCount: cardsAtGuess'),
+    'src/engines/club_connect.js must wire live VAR, syncPuzzleOverrides, and structured players/revealedCount'
   );
 
   const tdSrc = fs.readFileSync(
@@ -1076,8 +1087,16 @@ function testClubModesVarAndPolicyAlignment() {
   assert(
     tdSrc.includes('canVar: true') &&
       tdSrc.includes('onVarAccepted:') &&
-      tdSrc.includes('syncPuzzleOverrides'),
-    'src/engines/transfer_destination.js must wire live VAR and syncPuzzleOverrides'
+      tdSrc.includes('syncPuzzleOverrides') &&
+      tdSrc.includes('destination_club: destClub') &&
+      tdSrc.includes('transfer_year: transferYear'),
+    'src/engines/transfer_destination.js must wire live VAR, syncPuzzleOverrides, and destination_club/transfer_year'
+  );
+
+  const pcSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engines', 'player_chain.js'), 'utf8');
+  assert(
+    pcSrc.includes('clubs: Array.isArray(currStep.active_clubs)'),
+    'src/engines/player_chain.js must forward structured clubs array'
   );
 
   const tmSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engines', 'teammates.js'), 'utf8');
@@ -1091,6 +1110,353 @@ function testClubModesVarAndPolicyAlignment() {
   );
 }
 
+function testClubConnectAndTransferDestinationGuards() {
+  const fivePlayers = [
+    'Andrea Pinamonti',
+    'Stefano Sturaro',
+    'Mateo Retegui',
+    'Manolo Portanova',
+    'Mattia Destro',
+  ];
+
+  // 1. club_connect: Turn-1 appeal with < 5 players fails closed
+  assertRejectedCleanly(
+    'club_connect fewer than 5 players',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 21,
+        theme: 'Club Connect',
+        guess: 'Inter',
+        players: ['Andrea Pinamonti'],
+        revealedCount: 1,
+        context:
+          'Revealed hint players (1): Andrea Pinamonti. Verify whether ALL listed hint players signed for "Inter".',
+      },
+      {
+        accepted: true,
+        club: 'Inter',
+        reason: 'Andrea Pinamonti played for Inter.',
+      }
+    )
+  );
+
+  // 2. club_connect: empty club field fails closed
+  assertRejectedCleanly(
+    'club_connect empty club',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 22,
+        theme: 'Club Connect',
+        guess: 'Genoa',
+        players: fivePlayers,
+        revealedCount: 1,
+        context: 'Revealed hint players (1/5): Andrea Pinamonti.',
+      },
+      {
+        accepted: true,
+        club: '',
+        reason: 'All 5 players played for Genoa.',
+      }
+    )
+  );
+
+  // 3. club_connect: mismatched club fails closed
+  assertRejectedCleanly(
+    'club_connect mismatched club',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 23,
+        theme: 'Club Connect',
+        guess: 'Juventus',
+        players: fivePlayers,
+        revealedCount: 1,
+        context: 'Revealed hint players (1/5): Andrea Pinamonti.',
+      },
+      {
+        accepted: true,
+        club: 'Genoa',
+        reason: 'All 5 players played for Genoa.',
+      }
+    )
+  );
+
+  // 4. club_connect: rejection reason mentioning an unrevealed player gets scrubbed
+  {
+    const res = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 24,
+        theme: 'Club Connect',
+        guess: 'Inter',
+        players: fivePlayers,
+        revealedCount: 1,
+        context: 'Revealed hint players (1/5): Andrea Pinamonti.',
+      },
+      {
+        accepted: false,
+        club: '',
+        reason: 'Mateo Retegui never played for Inter.',
+      }
+    );
+    assertRejectedCleanly('club_connect unrevealed spoiler scrub', res);
+    assert(
+      !res.response.reason.includes('Mateo Retegui'),
+      `Expected unrevealed player name to be scrubbed from rejection reason, got: ${res.response.reason}`
+    );
+  }
+
+  // 5. club_connect: valid all-5-player match passes and stages Pending
+  {
+    const { response, sheets } = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 25,
+        theme: 'Club Connect',
+        guess: 'Genoa',
+        players: fivePlayers,
+        revealedCount: 2,
+        context: 'Revealed hint players (2/5): Andrea Pinamonti, Stefano Sturaro.',
+      },
+      {
+        accepted: true,
+        club: 'Genoa CFC',
+        reason: 'All 5 players signed for Genoa.',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'Valid club_connect appeal should pass');
+    assert.strictEqual(sheets['Puzzle Overrides']._rows.length, 2);
+    assert.strictEqual(sheets['Puzzle Overrides']._rows[1][11], 'Pending');
+  }
+
+  // 6. transfer_destination: mismatched from_club, mismatched to_club, and reversed direction fail closed
+  assertRejectedCleanly(
+    'transfer_destination mismatched from_club',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 31,
+        step_number: 1,
+        destination_club: 'Napoli',
+        transfer_year: '2025',
+        theme: 'Sam Beukema',
+        guess: 'AZ Alkmaar',
+        context:
+          'Transfer Destination Step 1 (2025): Sam Beukema transferred TO Napoli. Player guessed "AZ Alkmaar" as the previous club (FROM club) immediately before joining Napoli.',
+      },
+      {
+        accepted: true,
+        from_club: 'Bologna',
+        to_club: 'Napoli',
+        year: '2025',
+        reason: 'Sam Beukema joined Napoli from Bologna in 2025.',
+      }
+    )
+  );
+
+  assertRejectedCleanly(
+    'transfer_destination reversed direction',
+    invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 32,
+        step_number: 1,
+        destination_club: 'Napoli',
+        transfer_year: '2025',
+        theme: 'Sam Beukema',
+        guess: 'Bologna',
+        context:
+          'Transfer Destination Step 1 (2025): Sam Beukema transferred TO Napoli. Player guessed "Bologna" as the previous club (FROM club) immediately before joining Napoli.',
+      },
+      {
+        accepted: true,
+        from_club: 'Napoli',
+        to_club: 'Bologna',
+        year: '2025',
+        reason: 'Reversed transfer.',
+      }
+    )
+  );
+
+  // 7. transfer_destination: valid appeal passes and extracts step_number from context fallback
+  {
+    const { response, sheets } = invokeVarCheck(
+      {
+        gameId: 'transfer_destination',
+        puzzleNum: 33,
+        destination_club: 'Napoli',
+        transfer_year: '2025',
+        theme: 'Sam Beukema',
+        guess: 'Bologna',
+        context:
+          'Transfer Destination Step 2 (2025): Sam Beukema transferred TO Napoli. Player guessed "Bologna" as the previous club (FROM club) immediately before joining Napoli.',
+      },
+      {
+        accepted: true,
+        from_club: 'Bologna FC',
+        to_club: 'SSC Napoli',
+        year: '2025',
+        reason: 'Sam Beukema transferred from Bologna to Napoli in 2025.',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'Valid transfer_destination appeal should pass');
+    const ovHeaders = sheets['Puzzle Overrides']._rows[0];
+    const stepIdx = ovHeaders.indexOf('Step Number');
+    assert(stepIdx >= 0, 'Step Number column must exist in Puzzle Overrides');
+    assert.strictEqual(
+      sheets['Puzzle Overrides']._rows[1][stepIdx],
+      2,
+      'transfer_destination step_number fallback must extract Step 2 from context'
+    );
+  }
+
+  console.log(
+    '  ✓ club_connect and transfer_destination fail-closed guards, anti-spoiler scrub, and step fallback verified'
+  );
+}
+
+function testPlayerChainStructuredAndFallbackParsing() {
+  // 1. Brighton & Hove Albion via structured clubs array passes when valid
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 41,
+        step_number: 2,
+        clubs: ['Brighton & Hove Albion', 'Chelsea'],
+        theme: 'Target Player: Moises Caicedo',
+        guess: 'Marc Cucurella',
+        context:
+          'Player Chain Step 2. Constraint: Must have played for Brighton & Hove Albion & Chelsea.',
+      },
+      {
+        accepted: true,
+        club: 'Brighton & Hove Albion',
+        reason: 'Marc Cucurella played for Brighton & Hove Albion and Chelsea.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Brighton & Hove Albion structured appeal should pass'
+    );
+  }
+
+  // 2. Brighton & Hove Albion via legacy context fallback (omitting payload.clubs) passes when valid
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 42,
+        step_number: 2,
+        theme: 'Target Player: Moises Caicedo',
+        guess: 'Marc Cucurella',
+        context:
+          'Player Chain Step 2. Constraint: Must have played for Brighton & Hove Albion & Chelsea.',
+      },
+      {
+        accepted: true,
+        club: 'Brighton & Hove Albion',
+        reason: 'Marc Cucurella played for Brighton & Hove Albion and Chelsea.',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Brighton & Hove Albion fallback context appeal should pass'
+    );
+  }
+
+  // 3. Dotted club E. Frankfurt passes when valid (matching Eintracht Frankfurt) and fails when hallucinated
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 43,
+        step_number: 2,
+        clubs: ['E. Frankfurt', 'Real Madrid'],
+        theme: 'Target Player: Luka Jovic',
+        guess: 'Luka Jovic',
+        context:
+          'Player Chain Step 2. Constraint: Must have played for E. Frankfurt & Real Madrid.',
+      },
+      {
+        accepted: true,
+        club: 'Eintracht Frankfurt',
+        reason: 'Luka Jovic played for Eintracht Frankfurt and Real Madrid.',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'E. Frankfurt valid appeal should pass');
+  }
+
+  assertRejectedCleanly(
+    'player_chain E. Frankfurt hallucinated reason',
+    invokeVarCheck(
+      {
+        gameId: 'player_chain',
+        puzzleNum: 44,
+        step_number: 2,
+        theme: 'Target Player: Luka Jovic',
+        guess: 'Fake Player',
+        context:
+          'Player Chain Step 2. Constraint: Must have played for E. Frankfurt & Real Madrid.',
+      },
+      {
+        accepted: true,
+        club: 'Real Madrid',
+        reason: 'Played for Real Madrid and Espanyol in Spain.',
+      }
+    )
+  );
+
+  console.log(
+    '  ✓ player_chain structured clubs & fallback parser handle Brighton & Hove Albion and E. Frankfurt accurately'
+  );
+}
+
+function testNormalizeVarTextLatinFoldingParity() {
+  const { sandbox } = loadGasSandbox({});
+  const normSrc = fs
+    .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'normalization.js'), 'utf8')
+    .replace(/^export\s+/gm, '');
+  const clientSandbox = {};
+  vm.createContext(clientSandbox);
+  vm.runInContext(`${normSrc}\nthis.normalizeStr = normalizeStr;`, clientSandbox, {
+    filename: 'src/footy-ui/js/normalization.js',
+  });
+  const clientNormalize = clientSandbox.normalizeStr;
+
+  const samples = [
+    'Martin Ødegaard',
+    'SønderjyskE',
+    'Łukasz Piszczek',
+    'Michał Probierz',
+    'Pascal Groß',
+    'Luka Đorđević',
+    'İlkay Gündoğan',
+    'Çaykur Rizespor',
+    'Kılıç',
+    'Ævar',
+    'Cœur',
+    'Þórður',
+    'Brighton & Hove Albion',
+    'Vit. Guimarães',
+  ];
+
+  for (const s of samples) {
+    assert.strictEqual(
+      sandbox.normalizeVarText_(s),
+      clientNormalize(s),
+      `normalizeVarText_ mismatch for "${s}"`
+    );
+  }
+  console.log(
+    '  ✓ normalizeVarText_ folds ø, ł, ß, đ, ı, æ, œ, þ identically to src/footy-ui/js/normalization.js'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -1099,6 +1465,9 @@ function runAll() {
   testClientFourNonTop10Engines();
   testVarUiClientRejection();
   testClubModesVarAndPolicyAlignment();
+  testClubConnectAndTransferDestinationGuards();
+  testPlayerChainStructuredAndFallbackParsing();
+  testNormalizeVarTextLatinFoldingParity();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

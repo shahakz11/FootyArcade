@@ -19,7 +19,11 @@ FootyUI.bootGamePermalink(
   },
   ({ gameData: activeGameData, puzzleNum, puzzleId: bootPuzzleId, isBackInTime, dayOffset }) => {
     const puzzleId = bootPuzzleId !== undefined ? bootPuzzleId : puzzleNum;
-    const acceptedClubOverrides = [];
+    const acceptedClubOverrides = Array.isArray(activeGameData?.accepted_clubs)
+      ? activeGameData.accepted_clubs
+          .map((c) => (c != null ? String(c).trim() : ''))
+          .filter(Boolean)
+      : [];
     const rawClubs =
       typeof ALL_CLUBS !== 'undefined' && ALL_CLUBS.length > 0
         ? ALL_CLUBS
@@ -516,10 +520,10 @@ FootyUI.bootGamePermalink(
       } else {
         // ❌ Wrong — lose a life and reveal next card
         const cardsAtGuess = Math.max(1, revealedCount);
-        const revealedPlayers = (activeGameData.players || [])
-          .slice(0, cardsAtGuess)
+        const allPuzzlePlayers = (activeGameData.players || [])
           .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
           .filter(Boolean);
+        const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
         const isFinalLife = livesCtrl.get() <= 1;
         const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
 
@@ -555,7 +559,9 @@ FootyUI.bootGamePermalink(
           puzzleNum,
           puzzleId,
           theme: 'Club Connect',
-          context: `Revealed hint players (${revealedPlayers.length}): ${revealedPlayers.join(', ')}. Verify whether ALL listed hint players signed for or played senior football for "${guessedName}".`,
+          players: allPuzzlePlayers,
+          revealedCount: cardsAtGuess,
+          context: `Revealed hint players (${revealedPlayers.length}/${allPuzzlePlayers.length || totalPlayers}): ${revealedPlayers.join(', ')}. Verify whether ALL ${allPuzzlePlayers.length || totalPlayers} puzzle players signed for or played senior football for "${guessedName}".`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(guessedName, cardsAtGuess, res),
           onVarRejected: () => {
