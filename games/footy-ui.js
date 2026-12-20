@@ -4035,7 +4035,7 @@
 
   /**
    * @param {string} gameId — e.g. "top_transfers"
-   * @param {{ dailyOnly?: boolean }} [opts]
+   * @param {{ dailyOnly?: boolean, persistentPack?: boolean }} [opts]
    */
   function FootyStorage(gameId, opts) {
     const isDailyOnly = Boolean(opts?.dailyOnly);
@@ -4050,6 +4050,8 @@
         : gameId);
     const isLeagueScoped =
       isNativeLeagueScoped || Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
+    const isPersistentPack =
+      opts && 'persistentPack' in opts ? Boolean(opts.persistentPack) : isLeagueScoped;
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
     let cachedMainRaw = undefined;
@@ -4068,14 +4070,18 @@
     }
 
     function cloneMainData(d) {
+      return { ...d, history: { ...d.history } };
+    }
+
+    function normalizeMain(p = {}) {
       return {
-        played: d.played,
-        won: d.won,
-        streak: d.streak,
-        bestStreak: d.bestStreak,
-        lastPlayedDate: d.lastPlayedDate,
-        lastPuzzleNum: d.lastPuzzleNum,
-        history: Object.assign({}, d.history),
+        played: p.played || 0,
+        won: p.won || 0,
+        streak: p.streak || 0,
+        bestStreak: p.bestStreak || 0,
+        lastPlayedDate: p.lastPlayedDate || null,
+        lastPuzzleNum: p.lastPuzzleNum ?? null,
+        history: { ...p.history },
       };
     }
 
@@ -4086,16 +4092,7 @@
           return cloneMainData(cachedMainData);
         }
         if (raw) {
-          const parsed = JSON.parse(raw);
-          const normalized = {
-            played: parsed.played || 0,
-            won: parsed.won || 0,
-            streak: parsed.streak || 0,
-            bestStreak: parsed.bestStreak || 0,
-            lastPlayedDate: parsed.lastPlayedDate || null,
-            lastPuzzleNum: parsed.lastPuzzleNum !== undefined ? parsed.lastPuzzleNum : null,
-            history: parsed.history ? Object.assign({}, parsed.history) : {},
-          };
+          const normalized = normalizeMain(JSON.parse(raw));
           cachedMainRaw = raw;
           cachedMainData = normalized;
           return cloneMainData(normalized);
@@ -4105,15 +4102,7 @@
       } catch (_) {
         invalidateMainCache();
       }
-      return {
-        played: 0,
-        won: 0,
-        streak: 0,
-        bestStreak: 0,
-        lastPlayedDate: null,
-        lastPuzzleNum: null,
-        history: {},
-      };
+      return normalizeMain();
     }
 
     function save(data) {
@@ -4185,13 +4174,13 @@
      * Returns null if either input is missing or malformed.
      */
     function utcDayDiff(fromDateStr, toDateStr) {
-      if (typeof fromDateStr !== 'string' || typeof toDateStr !== 'string') return null;
-      const fromMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromDateStr);
-      const toMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toDateStr);
-      if (!fromMatch || !toMatch) return null;
-      const fromMs = Date.UTC(Number(fromMatch[1]), Number(fromMatch[2]) - 1, Number(fromMatch[3]));
-      const toMs = Date.UTC(Number(toMatch[1]), Number(toMatch[2]) - 1, Number(toMatch[3]));
-      return Math.round((toMs - fromMs) / 86400000);
+      const parse = (s) => {
+        const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+      };
+      const fromMs = parse(fromDateStr);
+      const toMs = parse(toDateStr);
+      return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
     }
 
     /** Returns active streak or 0 if lastPlayedDate is older than yesterday in UTC */
@@ -4207,15 +4196,7 @@
     /** Returns true if the user has already completed today's puzzle */
     this.hasPlayedToday = () => {
       const d = load();
-      const today = todayStr();
-      if (d.lastPlayedDate === today) return true;
-      for (const k in d.history || {}) {
-        if (isArchiveKey(k)) continue;
-        if (d.history[k] && d.history[k].date === today) {
-          return true;
-        }
-      }
-      return false;
+      return d.lastPlayedDate === todayStr() || Boolean(resolveTodayResult(d));
     };
 
     function resolveTodayResult(d) {
@@ -4236,6 +4217,26 @@
       return null;
     }
 
+    function writeRawInProgress(payload) {
+      invalidateInProgressCache();
+      try {
+        const serialized = payload ? JSON.stringify(payload) : null;
+        if (serialized) localStorage.setItem(INPROGRESS_KEY, serialized);
+        else localStorage.removeItem(INPROGRESS_KEY);
+        cachedInProgressRaw = serialized;
+        cachedInProgressData = payload || null;
+      } catch (_) {
+        invalidateInProgressCache();
+      }
+    }
+
+    function getActiveInProgress() {
+      const data = isPersistentPack
+        ? Object.values(loadInProgressMap(false)).find((e) => e?.state)
+        : loadInProgressData();
+      return data?.state && (isPersistentPack || data.date === todayStr()) ? data : null;
+    }
+
     function resolveTodayStatus(d) {
       const res = resolveTodayResult(d);
       if (res) {
@@ -4248,11 +4249,10 @@
           outcome,
         };
       }
-      const data = loadInProgressData();
-      if (data && data.date === todayStr() && data.state) {
-        return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
-      }
-      return { status: 'unplayed' };
+      const data = getActiveInProgress();
+      return data
+        ? { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum }
+        : { status: 'unplayed' };
     }
 
     /** Returns today's completed result if present */
@@ -4269,7 +4269,7 @@
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !archiveMode && !isLeagueScoped && res.date !== todayStr()) {
+      if (res && !archiveMode && !isPersistentPack && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -4295,44 +4295,55 @@
 
     const ARCHIVE_INPROGRESS_MAX_AGE_DAYS = 14;
     const ARCHIVE_INPROGRESS_MAX_ENTRIES = 10;
-    let lastArchiveWriteTs = 0;
+    const PACK_INPROGRESS_MAX_ENTRIES = 50;
+    let lastMapWriteTs = 0;
 
-    function getArchiveInProgressKey() {
-      return `footy_v2_${scopedGameId}_inprogress_bit`;
-    }
-
-    function loadArchiveInProgressMap() {
+    function loadInProgressMap(archiveMode) {
       try {
-        const raw = localStorage.getItem(getArchiveInProgressKey());
-        if (!raw) return {};
-        const parsed = JSON.parse(raw);
+        const parsed = archiveMode
+          ? JSON.parse(localStorage.getItem(`${INPROGRESS_KEY}_bit`) || 'null')
+          : loadInProgressData();
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-        return parsed;
+        if (!archiveMode && parsed.puzzleNum != null && parsed.state) {
+          return {
+            [String(parsed.puzzleNum)]: {
+              puzzleNum: Number(parsed.puzzleNum),
+              date: parsed.date || todayStr(),
+              updatedAt: Date.parse(parsed.date) || 0,
+              state: parsed.state,
+            },
+          };
+        }
+        return { ...parsed };
       } catch (_) {
         return {};
       }
     }
 
-    function saveArchiveInProgressMap(map) {
+    function saveInProgressMap(map, archiveMode) {
+      const nonEmpty = map && Object.keys(map).length ? map : null;
+      if (!archiveMode) {
+        writeRawInProgress(nonEmpty);
+        return;
+      }
       try {
-        const key = getArchiveInProgressKey();
-        const keys = map && typeof map === 'object' ? Object.keys(map) : [];
-        if (keys.length === 0) {
-          localStorage.removeItem(key);
-        } else {
-          localStorage.setItem(key, JSON.stringify(map));
-        }
+        const key = `${INPROGRESS_KEY}_bit`;
+        if (nonEmpty) localStorage.setItem(key, JSON.stringify(nonEmpty));
+        else localStorage.removeItem(key);
       } catch (_) {}
     }
 
-    function pruneArchiveInProgressMap(map) {
+    function pruneInProgressMap(map, archiveMode) {
       const today = todayStr();
+      const maxEntries = archiveMode ? ARCHIVE_INPROGRESS_MAX_ENTRIES : PACK_INPROGRESS_MAX_ENTRIES;
       const validEntries = [];
       for (const k of Object.keys(map || {})) {
         const entry = map[k];
         if (!entry || typeof entry !== 'object' || !entry.state) continue;
-        const daysOld = utcDayDiff(entry.date, today);
-        if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
+        if (archiveMode) {
+          const daysOld = utcDayDiff(entry.date, today);
+          if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
+        }
         const sortTs =
           typeof entry.updatedAt === 'number' && !Number.isNaN(entry.updatedAt)
             ? entry.updatedAt
@@ -4341,9 +4352,8 @@
       }
       validEntries.sort((a, b) => b.sortTs - a.sortTs);
       const pruned = {};
-      const limit = Math.min(validEntries.length, ARCHIVE_INPROGRESS_MAX_ENTRIES);
-      for (let i = 0; i < limit; i++) {
-        pruned[validEntries[i].key] = validEntries[i].entry;
+      for (const item of validEntries.slice(0, maxEntries)) {
+        pruned[item.key] = item.entry;
       }
       return pruned;
     }
@@ -4351,114 +4361,84 @@
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return;
-        const map = loadArchiveInProgressMap();
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return;
+        const map = loadInProgressMap(archiveMode);
         const key = String(puzzleNum);
         if (Object.prototype.hasOwnProperty.call(map, key)) {
           delete map[key];
-          saveArchiveInProgressMap(map);
+          saveInProgressMap(map, archiveMode);
         }
         return;
       }
-      invalidateInProgressCache();
-      try {
-        localStorage.removeItem(INPROGRESS_KEY);
-        cachedInProgressRaw = null;
-        cachedInProgressData = null;
-      } catch (_) {
-        invalidateInProgressCache();
-      }
+      writeRawInProgress(null);
     };
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return;
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return;
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return;
         try {
-          const map = loadArchiveInProgressMap();
-          const nowTs = Math.max(Date.now(), lastArchiveWriteTs + 1);
-          lastArchiveWriteTs = nowTs;
+          const map = loadInProgressMap(archiveMode);
+          const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
+          lastMapWriteTs = nowTs;
           map[String(puzzleNum)] = {
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
-            state: state,
+            state,
           };
-          saveArchiveInProgressMap(pruneArchiveInProgressMap(map));
+          saveInProgressMap(pruneInProgressMap(map, archiveMode), archiveMode);
         } catch (_) {}
         return;
       }
-      invalidateInProgressCache();
-      try {
-        const payload = {
-          puzzleNum: Number(puzzleNum),
-          date: todayStr(),
-          state: state,
-        };
-        const serialized = JSON.stringify(payload);
-        localStorage.setItem(INPROGRESS_KEY, serialized);
-        cachedInProgressRaw = serialized;
-        cachedInProgressData = payload;
-      } catch (_) {
-        invalidateInProgressCache();
-      }
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, archiveMode)) return null;
-      if (archiveMode) {
-        if (puzzleNum === undefined || puzzleNum === null) return null;
-        try {
-          const map = loadArchiveInProgressMap();
-          const key = String(puzzleNum);
-          const entry = map[key];
-          if (!entry || typeof entry !== 'object') return null;
+      if (archiveMode || isPersistentPack) {
+        if (puzzleNum == null) return null;
+        const map = loadInProgressMap(archiveMode);
+        const key = String(puzzleNum);
+        const entry = map[key];
+        if (!entry || typeof entry !== 'object') return null;
+        if (archiveMode) {
           const daysOld = utcDayDiff(entry.date, todayStr());
           if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) {
             delete map[key];
-            saveArchiveInProgressMap(map);
+            saveInProgressMap(map, true);
             return null;
           }
-          return entry.state || null;
-        } catch (_) {
-          return null;
         }
+        return entry.state || null;
       }
-      try {
-        const data = loadInProgressData();
-        if (!data) return null;
-        if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
-          // Stale or different day / different puzzle -> clean up to prevent spoilers
-          this.clearInProgress();
-          return null;
-        }
-        return data.state || null;
-      } catch (_) {
+      const data = loadInProgressData();
+      if (!data) return null;
+      if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
+        // Stale or different day / different puzzle -> clean up to prevent spoilers
+        this.clearInProgress();
         return null;
       }
+      return data.state || null;
     };
 
     /** Returns true if there is an active mid-game in-progress session for today */
-    this.hasInProgressToday = () => {
-      if (this.hasPlayedToday()) return false;
-      const data = loadInProgressData();
-      return Boolean(data && data.date === todayStr() && data.state);
-    };
+    this.hasInProgressToday = () => !this.hasPlayedToday() && Boolean(getActiveInProgress());
 
     /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
     this.getTodayStatus = () => resolveTodayStatus(load());
 
+    const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
+
     /** Returns today's status and full stats in a single storage read pass */
     this.getLobbyState = () => {
       const d = load();
-      const todayStatus = resolveTodayStatus(d);
-      const stats = Object.assign({}, d, { streak: getActiveStreak(d) });
-      return { todayStatus, stats };
+      return { todayStatus: resolveTodayStatus(d), stats: withActiveStreak(d) };
     };
 
     /** Record a completed game result */
@@ -4477,15 +4457,15 @@
       const today = todayStr();
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (archiveMode || isLeagueScoped || existing.date === today)) {
-        return Object.assign({}, d, { streak: getActiveStreak(d) });
+      if (existing && (archiveMode || isPersistentPack || existing.date === today)) {
+        return withActiveStreak(d);
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
       if (!archiveMode) {
         const dayDiff = utcDayDiff(d.lastPlayedDate, today);
-        const isConsecutiveDay = dayDiff === 1 || (isLeagueScoped && dayDiff === 0);
+        const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
         d.played++;
         if (won) {
           d.won++;
@@ -4503,19 +4483,13 @@
       // Always record in history (even back-in-time, separately keyed)
       const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
       d.history[histKey] =
-        extra && typeof extra === 'object' && !Array.isArray(extra)
-          ? Object.assign({}, extra, base)
-          : base;
+        extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...extra, ...base } : base;
       save(d);
-      return Object.assign({}, d, { streak: getActiveStreak(d) });
+      return withActiveStreak(d);
     };
 
     /** Get full stats object */
-    this.getStats = () => {
-      const d = load();
-      d.streak = getActiveStreak(d);
-      return d;
-    };
+    this.getStats = () => withActiveStreak(load());
 
     /** Get streak from stored data */
     this.getStreak = () => getActiveStreak(load());
