@@ -5198,7 +5198,7 @@
     'game_end',
   ]);
   const NAVIGATION_EVENTS = new Set(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
     )
   );
@@ -8737,7 +8737,32 @@
           ? 'Trivia de Fútbol'
           : 'Daily Football Quiz');
 
-    const titleFor = (en, es) => `⚽ Playmaker: ${isEs ? es || en : en} #${puzzleNum}`;
+    let resolvedSharePath = '';
+    if (opts.url) {
+      try {
+        resolvedSharePath = new URL(opts.url, 'https://playmaker.best').pathname;
+      } catch (_) {
+        resolvedSharePath = String(opts.url).split('?')[0].split('#')[0];
+      }
+    } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
+      resolvedSharePath = window.location.pathname;
+    }
+    const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedSharePath);
+    const rawActiveLeague =
+      typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
+        ? window.FootyLeagueMode.active
+        : null;
+    const activeLeagueName =
+      rawActiveLeague?.slug &&
+      rawActiveLeague?.leagueName &&
+      !isArchiveRoute &&
+      (!rawActiveLeague.gameId || !gameId || rawActiveLeague.gameId === gameId)
+        ? String(rawActiveLeague.leagueName).trim()
+        : '';
+    const leaguePrefix = activeLeagueName ? `${activeLeagueName} · ` : '';
+
+    const titleFor = (en, es) =>
+      `⚽ Playmaker: ${leaguePrefix}${isEs ? es || en : en} #${puzzleNum}`;
     const livesTag = ` · ❤️ ${lives} ${isEs ? 'vidas' : 'left'}`;
     const ratio = `${score}/${maxScore}`;
     const statusFor = (winText, partialText, lossText) =>
@@ -10674,18 +10699,44 @@
         }
       }
 
+      const currentPath =
+        typeof window !== 'undefined' && window.location && window.location.pathname
+          ? window.location.pathname
+          : '';
+      const isArchivePath = /_(?:p|d)\d+\.html$/i.test(currentPath);
+      const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
+      const activeLeague =
+        !isArchivePath &&
+        leagueApi?.active &&
+        (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
+          ? leagueApi.active
+          : null;
+
       const resolvedPuzzleNum =
         typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       if (emojiPreviewEl) {
+        const safeLeagueName = activeLeague?.leagueName
+          ? escapeStatsHtml(String(activeLeague.leagueName).trim())
+          : '';
         const cardLabel =
           resolvedPuzzleNum > 0
-            ? _tKey(
-                'share_card_permalink',
-                isEs
-                  ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
-                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`,
-                { num: resolvedPuzzleNum }
-              )
+            ? safeLeagueName
+              ? _tKey(
+                  'share_card_league_permalink',
+                  isEs
+                    ? `${safeLeagueName} · #${resolvedPuzzleNum} ENLACE`
+                    : `${safeLeagueName} · #${resolvedPuzzleNum} PERMALINK`,
+                  { league: safeLeagueName, num: resolvedPuzzleNum },
+                  lang
+                )
+              : _tKey(
+                  'share_card_permalink',
+                  isEs
+                    ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
+                    : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`,
+                  { num: resolvedPuzzleNum },
+                  lang
+                )
             : isEs
               ? 'Tu Tarjeta para Compartir'
               : 'Your Share Card';
@@ -10987,17 +11038,14 @@
           const renderCta = (id, href, attr, title, pill) =>
             `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
 
-          const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
-          const activeLeague =
-            leagueApi?.active &&
-            (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
-              ? leagueApi.active
-              : null;
-
           if (activeLeague) {
             const slug = activeLeague.slug || '';
-            const leagueName = escapeStatsHtml(activeLeague.leagueName || slug);
-            const p = leagueApi.getPackProgress?.(activeGameId) || {};
+            const rawLeagueName = String(activeLeague.leagueName || slug).trim();
+            const leagueName = escapeStatsHtml(rawLeagueName);
+            const p =
+              (typeof activeLeague.getPackProgress === 'function'
+                ? activeLeague.getPackProgress()
+                : leagueApi?.getPackProgress?.(activeGameId)) || {};
             const total = Math.max(1, +(p.total || activeLeague.total) || 1);
             const solved = Math.min(
               total,
@@ -11010,46 +11058,152 @@
                     ).length
               )
             );
-            const remaining = total - solved;
-            const progressText = `${solved} / ${total} ${isEs ? 'RESUELTOS' : 'SOLVED'}`;
+            const remaining = Math.max(0, total - solved);
+            const isPackComplete = Boolean(p.allCompleted) || remaining === 0;
+            const progressText = isPackComplete
+              ? t(
+                  'league_pack_complete',
+                  { league: leagueName, completed: solved, total },
+                  isEs ? `${leagueName} · PACK COMPLETADO` : `${leagueName} · PACK COMPLETE`
+                )
+              : t(
+                  'league_pack_progress_played',
+                  { league: leagueName, completed: solved, total },
+                  isEs
+                    ? `${leagueName} · ${solved} / ${total} JUGADOS`
+                    : `${leagueName} · ${solved} / ${total} PLAYED`
+                );
+            const progressRightLabel = isPackComplete
+              ? `${solved} / ${total}`
+              : t('league_pack_progress_label', isEs ? 'PROGRESO DEL PACK' : 'PACK PROGRESS');
 
             progressEl.setAttribute?.('data-league', slug);
             progressEl.innerHTML = renderBar(
               progressText,
-              leagueName,
-              `${leagueName} ${progressText}`,
+              progressRightLabel,
+              progressText,
               total,
               solved,
               Math.round((solved / total) * 100)
             );
 
             const hubUrl = escapeStatsHtml(activeLeague.hubUrl || (isEs ? '/es/' : '/'));
-            const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
+            const dailyUrl = escapeStatsHtml(
+              activeLeague.dailyUrl || (activeGameId ? `${activeGameId}.html` : isEs ? '/es/' : '/')
+            );
+            const hubLabel = t(
+              'league_back_to_hub',
+              { league: leagueName },
+              isEs ? `VOLVER AL HUB DE ${leagueName}` : `BACK TO ${leagueName} HUB`
+            );
+            const dailyLabel = t(
+              'league_play_daily_puzzle',
+              isEs ? 'JUGAR RETO DIARIO' : 'PLAY DAILY PUZZLE'
+            );
             const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
             const nextHref =
-              p.nextHref ||
-              activeLeague.nextHref ||
-              (remaining && activeGameId && slug
-                ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 1 < total ? activeLeague.index + 2 : 1}`
-                : null);
+              p.nextHref !== undefined
+                ? p.nextHref
+                : activeLeague.nextHref !== undefined
+                  ? activeLeague.nextHref
+                  : remaining && activeGameId && slug && activeLeague.index + 1 < total
+                    ? `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${activeLeague.index + 2}`
+                    : null;
+            const hrefPageMatch =
+              typeof nextHref === 'string' ? nextHref.match(/[?&]p=(\d+)/i) : null;
+            const nextNum =
+              typeof p.nextIndex === 'number' && p.nextIndex >= 0
+                ? p.nextIndex + 1
+                : hrefPageMatch
+                  ? parseInt(hrefPageMatch[1], 10)
+                  : typeof activeLeague.nextIndex === 'number' && activeLeague.nextIndex >= 0
+                    ? activeLeague.nextIndex + 1
+                    : typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
+                      ? activeLeague.index + 2
+                      : null;
 
-            ctaWrap.innerHTML =
-              remaining && nextHref
-                ? renderCta(
-                    'fa-modal-next-league-cta',
-                    escapeStatsHtml(nextHref),
-                    leagueAttr,
-                    isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE',
-                    `${remaining} ${isEs ? (remaining === 1 ? 'RESTANTE' : 'RESTANTES') : 'LEFT'}`
-                  ) +
-                  `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link"><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`
-                : renderCta(
-                    'fa-modal-league-hub-cta',
-                    hubUrl,
-                    leagueAttr,
-                    hubLabel,
-                    `${solved}/${total}`
+            if (!isPackComplete && remaining && nextHref) {
+              const playNextTitle = nextNum
+                ? t(
+                    'league_play_next',
+                    { league: leagueName, num: nextNum },
+                    isEs
+                      ? `SIGUIENTE: ${leagueName} #${nextNum}`
+                      : `PLAY NEXT: ${leagueName} #${nextNum}`
+                  )
+                : t(
+                    'play_next_game',
+                    { game: leagueName },
+                    isEs ? `SIGUIENTE: ${leagueName}` : `PLAY NEXT: ${leagueName}`
                   );
+              const leftText =
+                remaining === 1
+                  ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+                  : t(
+                      'daily_left_count',
+                      { count: remaining },
+                      isEs ? `${remaining} RESTANTES` : `${remaining} LEFT`
+                    );
+
+              ctaWrap.innerHTML =
+                renderCta(
+                  'fa-modal-next-league-cta',
+                  escapeStatsHtml(nextHref),
+                  leagueAttr,
+                  playNextTitle,
+                  leftText
+                ) +
+                `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
+
+              const nextLeagueCtaEl =
+                ctaWrap.querySelector?.('#fa-modal-next-league-cta') ||
+                $id('fa-modal-next-league-cta');
+              nextLeagueCtaEl?.addEventListener?.('click', () => {
+                trackEvent('league_next_puzzle_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: activeGameId || 'unknown',
+                  league_id: slug,
+                  locale: lang,
+                  extraDetails: `surface: end_modal | next_puzzle: ${nextNum || ''} | pack_completed: ${solved}/${total}`,
+                });
+              });
+
+              const leagueHubLinkEl =
+                ctaWrap.querySelector?.('#fa-modal-league-hub-link') ||
+                $id('fa-modal-league-hub-link');
+              leagueHubLinkEl?.addEventListener?.('click', () => {
+                trackEvent('league_hub_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: 'leagues',
+                  league_id: slug,
+                  locale: lang,
+                  extraDetails: `surface: end_modal_secondary | pack_completed: ${solved}/${total}`,
+                });
+              });
+            } else {
+              ctaWrap.innerHTML =
+                renderCta(
+                  'fa-modal-league-hub-cta',
+                  hubUrl,
+                  leagueAttr,
+                  hubLabel,
+                  `${solved}/${total}`
+                ) +
+                `<a id="fa-modal-league-daily-link" href="${dailyUrl}" class="fa-modal-league-hub-link" ${leagueAttr}><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">sports_soccer</span><span>${dailyLabel}</span></a>`;
+
+              const leagueHubCtaEl =
+                ctaWrap.querySelector?.('#fa-modal-league-hub-cta') ||
+                $id('fa-modal-league-hub-cta');
+              leagueHubCtaEl?.addEventListener?.('click', () => {
+                trackEvent('league_hub_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: 'leagues',
+                  league_id: slug,
+                  locale: lang,
+                  extraDetails: `surface: end_modal | pack_completed: ${solved}/${total}`,
+                });
+              });
+            }
           } else {
             const snapshot = FootyDailyProgress.getSnapshot({
               excludeGameId: activeGameId,

@@ -51,6 +51,7 @@
       copy_failed_toast: 'Could not copy automatically. Copy your result below.',
       manual_copy_prompt: 'Copy your result manually:',
       share_card_permalink: 'YOUR SHARE CARD · #{num} PERMALINK',
+      share_card_league_permalink: '{league} · #{num} PERMALINK',
       puzzle_pill: 'Puzzle #{num}',
 
       // Game Names
@@ -175,6 +176,12 @@
       daily_left_count: '{count} LEFT',
       daily_left_one: '1 LEFT',
       daily_all_done_cta: 'ALL DONE — BACK TO HUB',
+      league_pack_progress_played: '{league} · {completed} / {total} PLAYED',
+      league_pack_progress_label: 'PACK PROGRESS',
+      league_pack_complete: '{league} · PACK COMPLETE',
+      league_play_next: 'PLAY NEXT: {league} #{num}',
+      league_back_to_hub: 'BACK TO {league} HUB',
+      league_play_daily_puzzle: 'PLAY DAILY PUZZLE',
       daily_all_done_badge: 'ALL {total} COMPLETED',
       daily_streak_pill: '{count}-DAY STREAK',
       daily_streak_pill_one: '1-DAY STREAK',
@@ -598,6 +605,7 @@
       copy_failed_toast: 'No se pudo copiar automáticamente. Copia tu resultado abajo.',
       manual_copy_prompt: 'Copia tu resultado manualmente:',
       share_card_permalink: 'TU TARJETA · #{num} ENLACE',
+      share_card_league_permalink: '{league} · #{num} ENLACE',
       puzzle_pill: 'Puzzle #{num}',
 
       // Game Names
@@ -721,6 +729,12 @@
       daily_left_count: '{count} RESTANTES',
       daily_left_one: '1 RESTANTE',
       daily_all_done_cta: 'TODO COMPLETADO — IR AL INICIO',
+      league_pack_progress_played: '{league} · {completed} / {total} JUGADOS',
+      league_pack_progress_label: 'PROGRESO DEL PACK',
+      league_pack_complete: '{league} · PACK COMPLETADO',
+      league_play_next: 'SIGUIENTE: {league} #{num}',
+      league_back_to_hub: 'VOLVER AL HUB DE {league}',
+      league_play_daily_puzzle: 'JUGAR RETO DIARIO',
       daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
       daily_streak_pill: 'RACHA DE {count} DÍAS',
       daily_streak_pill_one: 'RACHA DE 1 DÍA',

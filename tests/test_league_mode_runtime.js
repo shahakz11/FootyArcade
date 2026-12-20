@@ -351,6 +351,19 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       sandbox.FootyLeagueMode.getStorageScope('top_scorers'),
       '_league_premier-league'
     );
+    assert.strictEqual(sandbox.FootyLeagueMode.active.prevHref, null);
+    assert.strictEqual(sandbox.FootyLeagueMode.active.nextIndex, 1);
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.active.nextHref,
+      'top_scorers.html?league=premier-league&p=2'
+    );
+    assert.strictEqual(typeof sandbox.FootyLeagueMode.active.getPackProgress, 'function');
+    const plProgress = sandbox.FootyLeagueMode.active.getPackProgress();
+    assert.strictEqual(plProgress.solved, 1);
+    assert.strictEqual(plProgress.total, 2);
+    assert.strictEqual(plProgress.remaining, 1);
+    assert.strictEqual(plProgress.nextIndex, 1);
+    assert.strictEqual(plProgress.nextHref, 'top_scorers.html?league=premier-league&p=2');
 
     // Daily storage must be completely untouched, while league storage holds the new result
     const dailyParsed = JSON.parse(store.footy_v2_top_scorers);
@@ -615,6 +628,12 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
     assert.strictEqual(started.gameData.game_id, 3838015);
     assert.strictEqual(started.gameData.clash_name, 'Arsenal vs Man City');
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.active.prevHref,
+      'linem_up.html?league=premier-league&match=111'
+    );
+    assert.strictEqual(sandbox.FootyLeagueMode.active.nextHref, null);
+    assert.strictEqual(sandbox.FootyLeagueMode.active.nextIndex, null);
     const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
     assert.ok(bar.innerHTML.includes('2 / 2'));
     assert.ok(bar.innerHTML.includes('linem_up.html?league=premier-league&amp;match=111'));
@@ -679,6 +698,20 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
       pathname: '/es/games/anyone_but.html',
       lang: 'es',
       data: { excluded_player: 'Lionel Messi', total_tables: 3, tables: [] },
+    },
+    {
+      gameId: 'more_or_less',
+      slug: 'premier-league',
+      pathname: '/games/more_or_less.html',
+      lang: 'en',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
+    },
+    {
+      gameId: 'more_or_less',
+      slug: 'world-cup',
+      pathname: '/es/games/more_or_less.html',
+      lang: 'es',
+      data: { game_day: 1, total_rounds: 10, chain: [] },
     },
   ]) {
     const mockPack = {
@@ -1228,13 +1261,13 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
     assert.strictEqual(gameEndEvt.league_id, 'world-cup');
 
-    // FootyDailyProgress filters to World Cup's 8 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
+    // FootyDailyProgress filters to World Cup's 9 supported modes, appends ?league=world-cup, and routes hub to /es/ligas/mundial/
     const snap = sandbox.FootyUI.FootyDailyProgress.getSnapshot({
       excludeGameId: 'top_transfers',
       context: 'game',
       lang: 'es',
     });
-    assert.strictEqual(snap.total, 8, 'World Cup snapshot must include only its 8 supported games');
+    assert.strictEqual(snap.total, 9, 'World Cup snapshot must include only its 9 supported games');
     assert.strictEqual(
       snap.completed,
       1,
@@ -1330,6 +1363,15 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     );
     assert.strictEqual(started.gameData.game_id, 1011);
     assert.strictEqual(started.puzzleNum, 12);
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.active.prevHref,
+      'linem_up.html?league=champions-league&match=1010'
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.active.nextHref,
+      'linem_up.html?league=champions-league&match=1012'
+    );
+    assert.strictEqual(sandbox.FootyLeagueMode.active.nextIndex, 12);
     const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
     assert.ok(bar.innerHTML.includes('12 / 15'));
     assert.ok(bar.innerHTML.includes('linem_up.html?league=champions-league&amp;match=1010'));
