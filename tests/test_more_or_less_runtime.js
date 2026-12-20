@@ -1,0 +1,480 @@
+'use strict';
+
+/**
+ * Zero-dependency runtime tests for src/engines/more_or_less.js:
+ * - Inline share button delegates to FootyUI.share with canonical #c= challenge link & _pN permalink (EN & ES)
+ * - showEndModal passes non-zero lives, customEmojiGrid, and backInTimeLinks (empty when isBackInTime=true)
+ * - #give-up-btn opens FootyUI.confirm, tracks FootyUI.trackGiveUp, ends the run as a loss,
+ *   and is ignored when gameOver or isRevealing is true
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const FOOTY_I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+const FOOTY_PERMALINK_CODE = fs.readFileSync(
+  path.join(ROOT, 'games', 'footy-permalink.js'),
+  'utf8'
+);
+const ENGINE_KIT_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8');
+const MORE_OR_LESS_CODE = fs.readFileSync(
+  path.join(ROOT, 'src', 'engines', 'more_or_less.js'),
+  'utf8'
+);
+
+function makeElement(id = '', tagName = 'div') {
+  const classes = new Set();
+  const attrs = new Map();
+  const listeners = {};
+  const children = [];
+  const el = {
+    id,
+    tagName: tagName.toUpperCase(),
+    style: {},
+    disabled: false,
+    textContent: '',
+    innerHTML: '',
+    alt: '',
+    src: '',
+    offsetWidth: 100,
+    parentNode: null,
+    get parentElement() {
+      return el.parentNode;
+    },
+    children,
+    get firstElementChild() {
+      return children[0] || null;
+    },
+    classList: {
+      add: (...cls) => cls.forEach((c) => classes.add(c)),
+      remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+      contains: (c) => classes.has(c),
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
+    set className(s) {
+      classes.clear();
+      String(s || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'id') el.id = String(v);
+    },
+    getAttribute(k) {
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    appendChild(child) {
+      child.parentNode = el;
+      children.push(child);
+      return child;
+    },
+    insertBefore(child) {
+      child.parentNode = el;
+      children.push(child);
+      return child;
+    },
+    remove() {},
+    querySelector: (sel) =>
+      sel && sel.startsWith('#fa-feedback-') ? makeElement(sel.slice(1)) : null,
+    querySelectorAll: () => [],
+    addEventListener(ev, fn) {
+      if (!listeners[ev]) listeners[ev] = [];
+      listeners[ev].push(fn);
+    },
+    removeEventListener() {},
+    click() {
+      if (el.disabled) return;
+      (listeners.click || []).forEach((fn) => fn({ target: el, preventDefault() {} }));
+    },
+  };
+  return el;
+}
+
+function runMoreOrLessEnv({
+  lang = 'en',
+  puzzleNum = 5,
+  isBackInTime = false,
+  dayOffset = 0,
+  maxBackDays = 7,
+} = {}) {
+  const url =
+    lang === 'es'
+      ? 'https://playmaker.best/es/games/more_or_less.html'
+      : 'https://playmaker.best/games/more_or_less.html';
+  const parsed = new URL(url);
+
+  const ids = [
+    'lives-container',
+    'lives-counter',
+    'fa-heart-icon',
+    'btn-more',
+    'btn-less',
+    'inline-share-btn',
+    'inline-modal-btn',
+    'give-up-btn',
+    'give-up-btn-label',
+    'how-to-play-modal',
+    'result-modal',
+    'puzzle-badge',
+    'game-title-heading',
+    'game-subtitle-heading',
+    'anchor-role-badge',
+    'challenger-role-badge',
+    'btn-more-label',
+    'btn-less-label',
+    'kbd-hint',
+    'lives-label',
+    'modal-breakdown-heading',
+    'round-progress-bar',
+    'round-counter-label',
+    'score-counter-label',
+    'arena-section',
+    'inline-summary-card',
+    'inline-score-display',
+    'inline-breakdown-list',
+    'anchor-card',
+    'challenger-card',
+    'anchor-name',
+    'anchor-meta',
+    'anchor-flag',
+    'anchor-stat-label',
+    'anchor-stat-value',
+    'anchor-img',
+    'anchor-img-fallback',
+    'challenger-name',
+    'challenger-meta',
+    'challenger-flag',
+    'challenger-stat-label',
+    'challenger-stat-value',
+    'challenger-img',
+    'challenger-img-fallback',
+    'comparison-prompt',
+    'modal-best',
+    'modal-breakdown-list',
+    'bit-wrapper',
+    'back-in-time-container',
+  ];
+
+  const byId = {};
+  ids.forEach((id) => {
+    byId[id] = makeElement(id, id.includes('btn') ? 'button' : 'div');
+  });
+  byId['how-to-play-modal'].classList.add('hidden');
+  byId['result-modal'].classList.add('hidden');
+  const modalCard = makeElement('modal-card', 'div');
+  modalCard.classList.add('fa-modal-card');
+  byId['result-modal'].appendChild(modalCard);
+  byId['bit-wrapper'].classList.add('hidden');
+  byId['bit-wrapper'].appendChild(byId['back-in-time-container']);
+  modalCard.appendChild(byId['bit-wrapper']);
+
+  const docListeners = {};
+  const document = {
+    readyState: 'complete',
+    referrer: '',
+    documentElement: { lang, style: { setProperty() {} } },
+    head: makeElement('head', 'head'),
+    body: makeElement('body', 'body'),
+    getElementById: (id) => byId[id] || null,
+    createElement: (tag) => makeElement('', tag),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener(ev, fn) {
+      if (!docListeners[ev]) docListeners[ev] = [];
+      docListeners[ev].push(fn);
+    },
+    removeEventListener() {},
+  };
+
+  const localStore = { footy_lang: lang };
+  const sessionStore = {};
+  const clipboardWrites = [];
+  const timers = [];
+
+  const sampleChain = [
+    {
+      player_id: 1,
+      name: 'Player A',
+      nationality: 'Spain',
+      flag: '🇪🇸',
+      position: 'Midfield',
+      image_url: '',
+      stat_key: 'club.goals',
+      stat_value: 50,
+    },
+    {
+      player_id: 2,
+      name: 'Player B',
+      nationality: 'France',
+      flag: '🇫🇷',
+      position: 'Attack',
+      image_url: '',
+      stat_key: 'international.caps',
+      stat_value: 80,
+    },
+    {
+      player_id: 3,
+      name: 'Player C',
+      nationality: 'Brazil',
+      flag: '🇧🇷',
+      position: 'Attack',
+      image_url: '',
+      stat_key: 'overall.total_goals',
+      stat_value: 30,
+    },
+  ];
+
+  const sandbox = {
+    console,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    Date,
+    Math,
+    JSON,
+    Promise,
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return timers.length;
+    },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    document,
+    location: {
+      href: url,
+      origin: parsed.origin,
+      hostname: parsed.hostname,
+      pathname: parsed.pathname,
+      search: parsed.search,
+      hash: parsed.hash,
+    },
+    localStorage: {
+      getItem: (k) => (k in localStore ? localStore[k] : null),
+      setItem: (k, v) => {
+        localStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete localStore[k];
+      },
+    },
+    sessionStorage: {
+      getItem: (k) => (k in sessionStore ? sessionStore[k] : null),
+      setItem: (k, v) => {
+        sessionStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete sessionStore[k];
+      },
+    },
+    navigator: {
+      language: lang === 'es' ? 'es-ES' : 'en-US',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+      clipboard: {
+        writeText: (txt) => {
+          clipboardWrites.push(txt);
+          return Promise.resolve();
+        },
+      },
+    },
+    matchMedia: () => ({ matches: true }),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    history: { replaceState: () => {} },
+    fetch: () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) }),
+    DAILY_MOREORLESS_GAME: { game_day: puzzleNum, total_rounds: 2, chain: sampleChain },
+    PUZZLE_NUMBER: puzzleNum,
+    PUZZLE_ID: puzzleNum,
+    IS_BACK_IN_TIME: isBackInTime,
+    MAX_BACK_DAYS: maxBackDays,
+    DAY_OFFSET: dayOffset,
+    GAME_NOTE: '',
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+
+  vm.createContext(sandbox);
+  vm.runInContext(FOOTY_I18N_CODE, sandbox, { filename: 'footy-i18n.js' });
+  vm.runInContext(FOOTY_UI_CODE, sandbox, { filename: 'footy-ui.js' });
+  vm.runInContext(FOOTY_PERMALINK_CODE, sandbox, { filename: 'footy-permalink.js' });
+  vm.runInContext(ENGINE_KIT_CODE, sandbox, { filename: 'footy-engine-kit.js' });
+
+  // Spy on modal.show, FootyUI.share, FootyUI.confirm, FootyUI.trackGiveUp
+  const modalShowCalls = [];
+  const shareCalls = [];
+  const confirmCalls = [];
+  const giveUpTracks = [];
+
+  const origShare = sandbox.FootyUI.share;
+  sandbox.FootyUI.share = (opts) => {
+    shareCalls.push(opts);
+    return origShare(opts);
+  };
+  sandbox.FootyUI.confirm = (opts) => {
+    confirmCalls.push(opts);
+  };
+  sandbox.FootyUI.trackGiveUp = (opts) => {
+    giveUpTracks.push(opts);
+  };
+  sandbox.FootyUI.initDayNavigation = () => {};
+  sandbox.FootyUI.initGameNote = () => {};
+
+  const OrigModal = sandbox.FootyUI.FootyModal;
+  sandbox.FootyUI.FootyModal = function SpyModal(cfg) {
+    const inst = new OrigModal(cfg);
+    const origShow = inst.show.bind(inst);
+    inst.show = (opts) => {
+      modalShowCalls.push(opts);
+      return origShow(opts);
+    };
+    return inst;
+  };
+
+  vm.runInContext(MORE_OR_LESS_CODE, sandbox, { filename: 'more_or_less.js' });
+
+  const flushTimers = () => {
+    while (timers.length) {
+      const fn = timers.shift();
+      fn();
+    }
+  };
+
+  return {
+    sandbox,
+    byId,
+    clipboardWrites,
+    modalShowCalls,
+    shareCalls,
+    confirmCalls,
+    giveUpTracks,
+    flushTimers,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Complete game -> showEndModal includes lives, customEmojiGrid, backInTimeLinks
+//    and inline share calls FootyUI.share with #c= challenge link and _pN permalink
+// ---------------------------------------------------------------------------
+{
+  const env = runMoreOrLessEnv({ lang: 'en', puzzleNum: 5, isBackInTime: false });
+  assert.strictEqual(env.byId['give-up-btn-label'].textContent, 'Give Up');
+
+  // Round 1: 80 > 50 (correct: more)
+  env.byId['btn-more'].click();
+  // Clicking #give-up-btn while isRevealing is true must be ignored
+  env.byId['give-up-btn'].click();
+  assert.strictEqual(
+    env.confirmCalls.length,
+    0,
+    '#give-up-btn must be ignored while isRevealing is true'
+  );
+  env.flushTimers();
+
+  // Round 2: 30 < 80 (wrong: more -> loses 1 life, ends with 4 lives left)
+  env.byId['btn-more'].click();
+  env.flushTimers();
+
+  assert.strictEqual(env.modalShowCalls.length, 1, 'showEndModal must invoke modal.show');
+  const modalOpts = env.modalShowCalls[0];
+  assert.strictEqual(modalOpts.lives, 4, 'showEndModal must pass remaining non-zero lives');
+  assert.strictEqual(
+    modalOpts.customEmojiGrid,
+    '🟩\n🟥',
+    'showEndModal must pass customEmojiGrid built from roundResults'
+  );
+  assert.ok(
+    Array.isArray(modalOpts.backInTimeLinks) && modalOpts.backInTimeLinks.length === 4,
+    'showEndModal must pass non-empty backInTimeLinks for puzzle #5'
+  );
+  assert.strictEqual(
+    modalOpts.backInTimeLinks[0].href,
+    'more_or_less_p4.html',
+    'First back-in-time link must point to puzzle #4'
+  );
+  const canonicalShareText = env.sandbox.FootyUI.buildShareText(modalOpts);
+  assert.ok(
+    canonicalShareText.includes('more_or_less_p5.html'),
+    'Canonical shareText must include _p5 archive permalink'
+  );
+  assert.ok(
+    canonicalShareText.includes('#c='),
+    'Canonical shareText must include encoded challenge link (#c=)'
+  );
+  assert.ok(
+    canonicalShareText.includes('❤️ 4'),
+    'Canonical shareText must include remaining lives'
+  );
+
+  // Inline share button calls FootyUI.share (not nonexistent FootyUI.FootyShare)
+  env.byId['inline-share-btn'].click();
+  assert.strictEqual(env.shareCalls.length, 1, 'inline-share-btn must call FootyUI.share');
+  assert.strictEqual(env.shareCalls[0].lives, 4);
+  assert.strictEqual(env.shareCalls[0].customEmojiGrid, '🟩\n🟥');
+  assert.strictEqual(env.clipboardWrites.length, 1);
+  assert.ok(
+    env.clipboardWrites[0].includes('more_or_less_p5.html') &&
+      env.clipboardWrites[0].includes('#c='),
+    'Inline share clipboard text must contain canonical permalink and challenge payload'
+  );
+
+  // Clicking #give-up-btn after gameOver must be ignored
+  env.byId['give-up-btn'].click();
+  assert.strictEqual(env.confirmCalls.length, 0, '#give-up-btn must be ignored after gameOver');
+
+  console.log('✓ 1. More or Less modal options, canonical share, and revealing/gameOver guards');
+}
+
+// ---------------------------------------------------------------------------
+// 2. Back-in-time mode keeps backInTimeLinks empty and Spanish uses /es/ + Rendirse
+// ---------------------------------------------------------------------------
+{
+  const envEs = runMoreOrLessEnv({ lang: 'es', puzzleNum: 5, isBackInTime: true, dayOffset: 2 });
+  assert.strictEqual(envEs.byId['give-up-btn-label'].textContent, 'Rendirse');
+
+  // Click #give-up-btn during active play
+  envEs.byId['give-up-btn'].click();
+  assert.strictEqual(envEs.confirmCalls.length, 1, '#give-up-btn must open FootyUI.confirm');
+  envEs.confirmCalls[0].onConfirm();
+
+  assert.strictEqual(
+    envEs.giveUpTracks.length,
+    1,
+    'Confirming give-up must track FootyUI.trackGiveUp'
+  );
+  assert.strictEqual(
+    envEs.modalShowCalls.length,
+    1,
+    'Confirming give-up must finish game and open modal'
+  );
+  const modalOpts = envEs.modalShowCalls[0];
+  assert.strictEqual(modalOpts.won, false, 'Give-up must record loss');
+  assert.strictEqual(modalOpts.outcome, 'loss');
+  assert.strictEqual(modalOpts.lives, 5, 'Give-up preserves current remaining lives in modal opts');
+  assert.strictEqual(
+    modalOpts.backInTimeLinks.length,
+    0,
+    'backInTimeLinks must stay empty when isBackInTime is true'
+  );
+  const esShareText = envEs.sandbox.FootyUI.buildShareText(modalOpts);
+  assert.ok(
+    esShareText.includes('/es/games/more_or_less_p5.html'),
+    'Spanish shareText must use /es/games/more_or_less_p5.html permalink'
+  );
+  assert.ok(esShareText.includes('#c='), 'Spanish shareText must include encoded challenge link');
+
+  console.log(
+    '✓ 2. More or Less give-up flow, back-in-time empty links, and Spanish /es/ share URL'
+  );
+}
+
+console.log('ALL MORE OR LESS RUNTIME TESTS PASSED!');

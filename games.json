@@ -1061,14 +1061,14 @@
     "templateFile": "more_or_less_template.html",
     "dataVariable": "DAILY_MOREORLESS_GAME",
     "storageKey": "footy_v2_more_or_less",
-    "note": "Verified club, international, and career count stats sourced from Transfermarkt records (updated to June 2026).",
+    "note": "Verified senior club, international, and career count stats sourced from Transfermarkt & Wikidata CC0 (updated to September 2025).",
     "name_es": "Más o Menos",
     "title_es": "Quiz de Fútbol Mayor o Menor - Más o Menos | Playmaker",
     "description_es": "Juega al quiz diario de fútbol Mayor o Menor: compara estadísticas verificadas en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.",
     "link_es": "es/games/more_or_less.html",
-    "note_es": "Estadísticas oficiales de clubes, selección y carrera basadas en registros de Transfermarkt (actualizado a junio de 2026).",
-    "freshnessDate": "June 2026",
-    "freshnessDate_es": "junio de 2026",
+    "note_es": "Estadísticas oficiales de clubes, selección y carrera basadas en registros de Transfermarkt y Wikidata CC0 (actualizado a septiembre de 2025).",
+    "freshnessDate": "September 2025",
+    "freshnessDate_es": "septiembre de 2025",
     "dataSource": "Transfermarkt verified career club, international, and overall count statistics",
     "dataSource_es": "Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera",
     "geoSummary": "Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.",
@@ -1114,7 +1114,7 @@
       },
       {
         "question": "Which career stats appear in More or Less?",
-        "answer": "More or Less compares verified integer count metrics from Transfermarkt updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career totals."
+        "answer": "More or Less compares verified senior integer count metrics from Transfermarkt and Wikidata CC0 updated to September 2025: club goals, appearances, and assists, international caps and goals, and overall career appearances and goals."
       }
     ],
     "faqs_es": [
@@ -1128,13 +1128,13 @@
       },
       {
         "question": "¿Qué estadísticas aparecen en Más o Menos?",
-        "answer": "Más o Menos compara métricas verificadas en Transfermarkt hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y totales de carrera."
+        "answer": "Más o Menos compara métricas oficiales verificadas en Transfermarkt y Wikidata CC0 hasta septiembre de 2025: goles, partidos y asistencias en clubes, partidos y goles internacionales, y partidos y goles totales de carrera."
       }
     ],
     "articleBody": "More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 reveals the Anchor player's active stat alongside a Challenger player with a different comparable count metric hidden. Predict More or Less using clicks or arrow keys before losing 5 lives. Every consecutive matchup pairs distinct players, distinct stat categories, and unequal values for one clear answer. After each reveal, the Challenger slides into the Anchor slot against a new player and stat. Fresh chains reset daily at 00:00 UTC with a 7-day archive.",
     "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de fútbol de Playmaker. Cada reto ofrece una cadena deslizante determinista de 10 rondas con perfiles verificados de Transfermarkt. La Ronda 1 revela la estadística del jugador base frente a un retador con otra métrica oculta. Predice Más o Menos con clic o flechas antes de perder tus 5 vidas. Cada duelo enfrenta a jugadores distintos, estadísticas diferentes y valores desiguales. Tras cada revelación, el retador pasa al puesto base frente a un nuevo futbolista. Los retos se reinician cada día a las 00:00 UTC con 7 días de archivo.",
-    "databaseCoverage": "Verified senior club appearances, goals, assists, international caps and goals, and career totals sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt, actualizados a junio de 2026.",
+    "databaseCoverage": "Verified senior club appearances, goals, assists, international caps and goals, and career appearances and goals sourced from Transfermarkt & Wikidata CC0, updated to September 2025.",
+    "databaseCoverage_es": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt y Wikidata CC0, actualizados a septiembre de 2025.",
     "rulesSummary": "Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.",
     "rulesSummary_es": "Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas de Mayor o Menor y predice Más o Menos con 5 vidas.",
     "rulesFormat": "10-round sliding stat comparison chain across distinct players and count metrics with 5 lives",
