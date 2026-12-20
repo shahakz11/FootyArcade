@@ -127,6 +127,7 @@ class TestStageHostingDist(unittest.TestCase):
             # Confirm minified runtime bundles are staged and unminified sources are excluded
             for min_name in (
                 "footy-ui.min.js",
+                "footy-shell.min.js",
                 "footy-i18n.min.js",
                 "footy-lobby.min.js",
                 "footy-top10-engine.min.js",
@@ -137,6 +138,7 @@ class TestStageHostingDist(unittest.TestCase):
                 )
             for src_name in (
                 "footy-ui.js",
+                "footy-shell.js",
                 "footy-i18n.js",
                 "footy-lobby.js",
                 "footy-top10-engine.js",
