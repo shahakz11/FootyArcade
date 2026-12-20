@@ -925,7 +925,7 @@
           },
           {
             "question": "How many lives do I get in Anyone But?",
-            "answer": "Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once."
+            "answer": "Players receive 5 lives in Anyone But. Guessing an ineligible player deducts 1 life, while guessing the excluded star shows a reminder without costing a life, and combo guesses can unlock multiple tables at once."
           },
           {
             "question": "Where does Anyone But verify player eligibility?",
@@ -979,7 +979,7 @@
           },
           {
             "question": "¿Cuántas vidas tengo en Cualquiera Menos?",
-            "answer": "Dispones de 5 vidas en Cualquiera Menos. Un jugador no válido o la estrella excluida resta una vida, mientras los combos desbloquean varias tablas."
+            "answer": "Dispones de 5 vidas en Cualquiera Menos. Un jugador no válido resta 1 vida, mientras que elegir a la estrella excluida muestra un aviso sin restar vidas y los combos desbloquean varias tablas a la vez."
           },
           {
             "question": "¿Qué fuente verifica las respuestas en Cualquiera Menos?",
