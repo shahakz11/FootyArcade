@@ -8394,20 +8394,20 @@
       return null;
     }
     const gameId = String(playerResult.gameId || challenge.gameId || '');
-    let diff;
+    let diff = pScore - cScore || pLives - cLives;
     if (LOWER_IS_BETTER_GAMES.has(gameId)) {
-      const winRank = (res) => {
-        if (res.outcome === 'win' || res.outcome === 'w') return 1;
-        if (res.outcome === 'loss' || res.outcome === 'l') return 0;
-        if (typeof res.won === 'boolean') return res.won ? 1 : 0;
-        return null;
-      };
-      const pWin = winRank(playerResult);
-      const cWin = winRank(challenge);
-      const winDiff = pWin !== null && cWin !== null ? pWin - cWin : 0;
-      diff = winDiff || cScore - pScore || pLives - cLives;
-    } else {
-      diff = pScore - cScore || pLives - cLives;
+      const rank = (r) =>
+        r.outcome === 'win' || r.outcome === 'w'
+          ? 1
+          : r.outcome === 'loss' || r.outcome === 'l'
+            ? 0
+            : typeof r.won === 'boolean'
+              ? +r.won
+              : null;
+      const pWin = rank(playerResult);
+      const cWin = rank(challenge);
+      diff =
+        (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
     }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
@@ -9826,6 +9826,7 @@
     }
 
     const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+    let hasTrackedVarDecision = false;
     trackEvent('var_appeal', {
       ...baseTrack,
       extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
@@ -9857,11 +9858,6 @@
             reason: varT('var_invalid_response', 'VAR error.'),
           };
         }
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: data.accepted === true,
-          extraDetails: `accepted: ${data.accepted} | reason: ${data.reason || ''} | stat: ${data.stat || ''}`,
-        });
         renderDecision(data);
       })
       .catch((err) => {
@@ -9869,19 +9865,17 @@
         console.error('VAR:', err);
         clearInterval(msgInterval);
         const isTimeout = err?.name === 'AbortError';
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: false,
-          extraDetails: isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server',
-        });
-        renderDecision({
-          accepted: false,
-          isError: true,
-          reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
-        });
+        renderDecision(
+          {
+            accepted: false,
+            isError: true,
+            reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
+          },
+          isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server'
+        );
       });
 
-    function renderDecision(result) {
+    function renderDecision(result, overrideExtraDetails) {
       const q = (s) => modalCard.querySelector(s);
       const titleEl = q('#var-modal-title');
       const badgeEl = q('#var-modal-badge');
@@ -9957,6 +9951,21 @@
           clientAccepted = false;
           rejectedByClient = true;
         }
+      }
+
+      if (!hasTrackedVarDecision) {
+        hasTrackedVarDecision = true;
+        const decisionDetails =
+          overrideExtraDetails ||
+          `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
+            (rejectedByClient
+              ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+              : '');
+        trackEvent('var_decision', {
+          ...baseTrack,
+          isCorrect: clientAccepted,
+          extraDetails: decisionDetails,
+        });
       }
 
       if (clientAccepted) {
@@ -10612,12 +10621,37 @@
       }
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
+        let activeGameId = '';
         let storageStats = null;
         try {
-          const activeGameId = opts.gameId || getActiveGameMetadata().gameId;
+          activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
           if (activeGameId && activeGameId !== 'lobby') {
             storageStats = new FootyStorage(activeGameId).getStats();
           }
+        } catch (_) {}
+        let totalPlayed = 0;
+        let activeCounted = false;
+        if (Array.isArray(GAMES_REGISTRY)) {
+          for (const g of GAMES_REGISTRY) {
+            if (!g || g.status === 'coming_soon') continue;
+            try {
+              const isActive = g.id === activeGameId;
+              const st =
+                isActive && storageStats ? storageStats : new FootyStorage(g.id).getStats();
+              totalPlayed += Number(st?.played) || 0;
+              if (isActive) activeCounted = true;
+            } catch (_) {}
+          }
+        }
+        if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+        let dailyCompleted;
+        try {
+          const snap = FootyDailyProgress.getSnapshot({
+            excludeGameId: activeGameId,
+            context: 'game',
+            lang: isSpanishLocale() ? 'es' : 'en',
+          });
+          if (typeof snap?.completed === 'number') dailyCompleted = snap.completed;
         } catch (_) {}
         const streakValue =
           opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
@@ -10625,7 +10659,7 @@
             : storageStats && typeof storageStats.streak === 'number'
               ? storageStats.streak
               : 0;
-        const isReturningPlayer = Boolean(storageStats && Number(storageStats.played) > 1);
+        const isReturningPlayer = totalPlayed > 1;
         trackEvent('game_end', {
           won: opts.won,
           outcome: outcome,
@@ -10633,6 +10667,7 @@
           maxScore: opts.maxScore,
           lives: opts.lives,
           streak: streakValue,
+          daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
           extraDetails: opts.title,
         });
@@ -10946,8 +10981,6 @@
             ? opts.puzzleNum
             : meta.puzzleNum;
         const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
-        const resolvedOutcome =
-          opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
         const comparison =
           activeChallenge && opts.score !== undefined
             ? compareChallengeResults(
@@ -10957,7 +10990,7 @@
                   maxScore: opts.maxScore,
                   lives: opts.lives,
                   won: Boolean(opts.won),
-                  outcome: resolvedOutcome,
+                  outcome,
                 },
                 activeChallenge
               )

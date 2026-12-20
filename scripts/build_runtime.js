@@ -125,6 +125,32 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function compactGamesRegistrySource(rawSource) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const entries = vm.runInNewContext(`(${arrExpr})`);
+  const expectedKeys = [
+    'id',
+    'icon',
+    'color',
+    'defaultName',
+    'defaultTagline',
+    'launchDate',
+    'cycleDays',
+  ];
+  const canPack =
+    Array.isArray(entries) &&
+    entries.every((e) => Object.keys(e).every((k) => expectedKeys.includes(k)));
+  if (!canPack) return rawSource;
+  const rows = entries.map((e) => expectedKeys.map((k) => e[k]));
+  const replacement = [
+    `export const GAMES_REGISTRY = ${JSON.stringify(rows)}.map(([id,icon,color,defaultName,defaultTagline,launchDate,cycleDays])=>({id,icon,color,defaultName,defaultTagline,launchDate,cycleDays}));`,
+  ].join('\n');
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -165,8 +191,8 @@ async function buildFootyUiJs() {
     format: 'iife',
     target: 'es2022',
     minify: true,
-    legalComments: 'none',
     charset: 'utf8',
+    legalComments: 'none',
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
@@ -176,6 +202,10 @@ async function buildFootyUiJs() {
         setup(build) {
           build.onLoad({ filter: /[/\\]normalization\.js$/ }, (args) => ({
             contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactGamesRegistrySource(fs.readFileSync(args.path, 'utf8')),
             loader: 'js',
           }));
         },
@@ -190,6 +220,24 @@ async function buildFootyUiJs() {
     { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
     { relOut: 'games/footy-ui.min.js', absOut: minOutfile, content: minContent },
   ];
+}
+
+function compactMinifiedCss(minCss) {
+  const rootMatch = minCss.match(/:root\{([^}]+)\}/);
+  const rootVars = new Set(
+    rootMatch ? Array.from(rootMatch[1].matchAll(/(--fa-[a-z0-9-]+):/g), (m) => m[1]) : []
+  );
+  let out = minCss.replace(/var\((--fa-[a-z0-9-]+),[^()]+\)/g, (m, v) =>
+    rootVars.has(v) ? `var(${v})` : m
+  );
+  const parts = out.split(/("[^"]*"|'[^']*')/);
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = parts[i]
+      .replace(/,\s+/g, ',')
+      .replace(/\s+!important/g, '!important')
+      .replace(/(--[a-z0-9-]+):\s+/g, '$1:');
+  }
+  return parts.join('');
 }
 
 function buildFootyUiCss() {
@@ -216,7 +264,7 @@ function buildFootyUiCss() {
     write: false,
     outfile: minOutfile,
   });
-  const minContent = minResult.outputFiles[0].text;
+  const minContent = compactMinifiedCss(minResult.outputFiles[0].text);
 
   return [
     { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },

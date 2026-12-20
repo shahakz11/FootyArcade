@@ -160,20 +160,19 @@ export function compareChallengeResults(playerResult, challenge) {
     return null;
   }
   const gameId = String(playerResult.gameId || challenge.gameId || '');
-  let diff;
+  let diff = pScore - cScore || pLives - cLives;
   if (LOWER_IS_BETTER_GAMES.has(gameId)) {
-    const winRank = (res) => {
-      if (res.outcome === 'win' || res.outcome === 'w') return 1;
-      if (res.outcome === 'loss' || res.outcome === 'l') return 0;
-      if (typeof res.won === 'boolean') return res.won ? 1 : 0;
-      return null;
-    };
-    const pWin = winRank(playerResult);
-    const cWin = winRank(challenge);
-    const winDiff = pWin !== null && cWin !== null ? pWin - cWin : 0;
-    diff = winDiff || cScore - pScore || pLives - cLives;
-  } else {
-    diff = pScore - cScore || pLives - cLives;
+    const rank = (r) =>
+      r.outcome === 'win' || r.outcome === 'w'
+        ? 1
+        : r.outcome === 'loss' || r.outcome === 'l'
+          ? 0
+          : typeof r.won === 'boolean'
+            ? +r.won
+            : null;
+    const pWin = rank(playerResult);
+    const cWin = rank(challenge);
+    diff = (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
   }
   const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
