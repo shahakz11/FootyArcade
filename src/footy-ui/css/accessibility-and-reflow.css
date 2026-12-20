@@ -4,14 +4,14 @@ footer {
 }
 
 .fa-geo-meta {
-    background-color: #131313;
-    color: var(--fa-text-geo-meta, #a3a3a3);
+    background-color: rgb(var(--fa-surface-rgb));
+    color: var(--fa-text-geo-meta);
 }
 
 .fa-locked-surface {
-    background-color: #131313;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: var(--fa-text-locked, #a3a3a3);
+    background-color: rgb(var(--fa-surface-rgb)) !important;
+    border-color: rgba(var(--fa-on-bg-rgb), 0.1) !important;
+    color: var(--fa-text-locked);
 }
 
 .fa-locked-text {

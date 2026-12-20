@@ -1053,7 +1053,7 @@
     "description": "Play our daily football Higher or Lower stats quiz — compare verified career stats across a 10-round sliding chain and predict More or Less with 5 lives.",
     "link": "games/more_or_less.html",
     "icon": "leaderboard",
-    "accentHex": "#f43f5e",
+    "accentHex": "#fb7185",
     "initialLives": 5,
     "maxBackDays": 7,
     "cycleDays": 365,

@@ -1338,6 +1338,7 @@ ACCENT_HEX_TO_HUE = {
     "#ec4899": "pink",
     "#06b6d4": "teal",
     "#f43f5e": "rose",
+    "#fb7185": "rose",
 }
 
 

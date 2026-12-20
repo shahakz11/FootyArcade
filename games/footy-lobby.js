@@ -216,7 +216,7 @@
       link: 'games/more_or_less.html',
       link_es: 'es/games/more_or_less.html',
       icon: 'leaderboard',
-      accentHex: '#f43f5e',
+      accentHex: '#fb7185',
       initialLives: 5,
       launchDate: '2026-12-19',
       cycleDays: 365,
@@ -1013,6 +1013,7 @@
         '#ec4899': 'pink',
         '#06b6d4': 'teal',
         '#f43f5e': 'rose',
+        '#fb7185': 'rose',
       };
       const resolveAccentHue = (hex) => ACCENT_HEX_TO_HUE[(hex || '').toLowerCase()] || 'green';
 
