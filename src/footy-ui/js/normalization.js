@@ -215,7 +215,12 @@ export function normalizeStr(str) {
       c === 45 ||
       c === 46 ||
       c === 95 ||
-      c === 39
+      c === 39 ||
+      c === 47 ||
+      c === 40 ||
+      c === 41 ||
+      c === 0x2019 ||
+      c === 0x00b4
     ) {
       if (!prevSpace) {
         out += ' ';

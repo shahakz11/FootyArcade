@@ -93,7 +93,9 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -106,7 +108,9 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         has_invisible_format_chars,
+        has_mixed_cyrillic_latin,
         is_numeric_entity_id,
+        is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
@@ -2156,9 +2160,11 @@ class PuzzleVerifier:
 
         # 2. Audit all_clubs.json
         seen_club_ids = {}
+        seen_club_norms = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
         custom_clubs = []
+        unknown_club_id_re = re.compile(r"^custom:club:unknown(?:-\d+)?$")
 
         for idx, c in enumerate(self.all_clubs):
             if isinstance(c, str):
@@ -2237,8 +2243,52 @@ class PuzzleVerifier:
                 else:
                     seen_club_ids[cid_key] = idx
 
+            if isinstance(cid, str) and unknown_club_id_re.match(cid):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ('{cname}'): placeholder unknown club_id={cid!r}",
+                    "club",
+                    cname,
+                )
+
+            if is_placeholder_or_punctuation_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): punctuation-only or placeholder club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
+            if isinstance(cname, str) and has_mixed_cyrillic_latin(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): mixed Cyrillic/Latin homoglyph in club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            if norm_c:
+                if norm_c in seen_club_norms:
+                    first_idx, first_cid, first_name = seen_club_norms[norm_c]
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): duplicate normalized "
+                        f"club name '{norm_c}' (collides with [{first_idx}] '{first_name}', club_id={first_cid!r})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_norms[norm_c] = (idx, cid, cname)
             if is_numeric_entity_id(cid):
                 if norm_c:
                     numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))

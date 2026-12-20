@@ -206,7 +206,8 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(by_key[("jesus corona", "Mexico", "gk")]["Position"], "Goalkeeper")
 
         # (All) wildcard collapsed into a single entry
-        self.assertIn(("pele (all)", "", ""), by_key)
+        self.assertIn(("pele all", "", ""), by_key)
+        self.assertEqual(by_key[("pele all", "", "")]["Name"], "Pelé (All)")
 
     def test_exported_player_shards_deduped_and_sorted(self):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")

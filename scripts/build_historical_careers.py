@@ -772,7 +772,6 @@ BASE_CAREERS = {
             "Santos",
             "Real Madrid",
             "Manchester City",
-            "Santos",
             "AC Milan",
             "Guangzhou Evergrande",
             "Atlético Mineiro",
