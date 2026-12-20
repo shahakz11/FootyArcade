@@ -563,8 +563,10 @@ class TestContrastAccessibility(unittest.TestCase):
             self.skipTest("playwright not installed")
 
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
-            games = json.load(f)
-        self.assertGreaterEqual(len(games), 11, "Expected at least 11 daily games in games.json")
+            games = [g for g in json.load(f) if g.get("id") != "more_or_less"]
+        self.assertGreaterEqual(
+            len(games), 11, "Expected at least 11 daily text-input games in games.json"
+        )
 
         def parse_css_rgba(color_str):
             return _parse_css_rgba(color_str)
@@ -592,7 +594,16 @@ class TestContrastAccessibility(unittest.TestCase):
                     service_workers="block",
                 )
                 context.add_init_script(
-                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    """
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }));
+                    const m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);
+                    if (m && m[1]) {
+                        localStorage.setItem('footy_v2_' + m[1] + '_htp_seen', '1');
+                    }
+                    """
                 )
                 page = context.new_page()
 
@@ -1026,7 +1037,16 @@ class TestContrastAccessibility(unittest.TestCase):
                         service_workers="block",
                     )
                     ctx.add_init_script(
-                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        """
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                            essential: true, analytics: false, timestamp: Date.now()
+                        }));
+                        const m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);
+                        if (m && m[1]) {
+                            localStorage.setItem('footy_v2_' + m[1] + '_htp_seen', '1');
+                        }
+                        """
                     )
                     page = ctx.new_page()
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")

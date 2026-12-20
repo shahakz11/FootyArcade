@@ -185,7 +185,16 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                 browser = p.chromium.launch(headless=True)
                 context = browser.new_context(viewport={"width": 1280, "height": 800})
                 context.add_init_script(
-                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    """
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }));
+                    const m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);
+                    if (m && m[1]) {
+                        localStorage.setItem('footy_v2_' + m[1] + '_htp_seen', '1');
+                    }
+                    """
                 )
                 page = context.new_page()
 

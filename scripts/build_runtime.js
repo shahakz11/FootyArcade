@@ -62,7 +62,7 @@ const STANDALONE_TARGETS = [
     compactI18n: true,
     charset: 'utf8',
   },
-  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
+  { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true, charset: 'utf8' },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
@@ -166,6 +166,7 @@ async function buildFootyUiJs() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    charset: 'utf8',
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
@@ -236,24 +237,19 @@ function compactI18nSource(rawSource) {
   const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)])).sort();
   const canPack = keys.every(
     (k) =>
-      !k.includes('\t') &&
-      !k.startsWith('_') &&
+      /^[a-z0-9_]+$/.test(k) &&
       (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
       (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
   );
   let replacement;
   if (canPack) {
-    let prevPrefix = '';
+    let prevKey = '';
     const packedKeys = keys.map((k) => {
-      const idx = k.indexOf('_');
-      if (idx > 0) {
-        const prefix = k.slice(0, idx);
-        if (prefix === prevPrefix) return `_${k.slice(idx + 1)}`;
-        prevPrefix = prefix;
-      } else {
-        prevPrefix = '';
-      }
-      return k;
+      let lcp = 0;
+      const maxLen = Math.min(prevKey.length, k.length, 27);
+      while (lcp < maxLen && prevKey[lcp] === k[lcp]) lcp++;
+      prevKey = k;
+      return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
     });
     const parts = [
       ...packedKeys,
@@ -272,11 +268,9 @@ function compactI18nSource(rawSource) {
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
       `    let k = _p[i];\n` +
-      `    if (k[0] === '_') k = _pre + k;\n` +
-      `    else {\n` +
-      `      const u = k.indexOf('_');\n` +
-      `      _pre = u > 0 ? k.slice(0, u) : '';\n` +
-      `    }\n` +
+      `    const _c = k.charCodeAt(0);\n` +
+      `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
+      `    _pre = k;\n` +
       `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
       `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
       `  }`;
