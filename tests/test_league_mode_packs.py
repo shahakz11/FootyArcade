@@ -38,7 +38,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             all_puzzles.extend(chunk["puzzles"])
         return manifest, all_puzzles
 
-    def test_all_74_league_packs_exist_and_contain_verified_league_puzzles(self):
+    def test_all_81_league_packs_exist_and_contain_verified_league_puzzles(self):
         configs = build_content_hubs.LEAGUE_CONFIGS
         self.assertEqual(len(configs), 7)
 
@@ -74,7 +74,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 if is_intl
                 else build_league_packs.DOMESTIC_MODES
             )
-            self.assertEqual(len(modes), 8 if is_intl else 11)
+            self.assertEqual(len(modes), 9 if is_intl else 12)
 
             # Ensure no legacy monolithic {mode}.json files remain
             legacy_files = list((PACKS_ROOT / slug).glob("*.json"))
@@ -239,8 +239,32 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             champ_set,
                             f"world-cup/teammates has non-champion nation: {data['main_player'].get('nationality')}",
                         )
+                elif mode == "more_or_less":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_MORE_OR_LESS_PUZZLES_PER_LEAGUE,
+                    )
+                    for entry in puzzles:
+                        data = entry["data"]
+                        chain = data.get("chain", [])
+                        self.assertEqual(len(chain), data.get("total_rounds", 10) + 1)
+                        seen_pids = set()
+                        for idx, node in enumerate(chain):
+                            pid_str = str(node.get("player_id"))
+                            self.assertNotIn(pid_str, seen_pids)
+                            seen_pids.add(pid_str)
+                            if is_intl:
+                                self.assertIn(
+                                    node.get("nationality"),
+                                    champ_set,
+                                    f"world-cup/more_or_less has non-champion nation: {node.get('nationality')}",
+                                )
+                            if idx > 0:
+                                prev = chain[idx - 1]
+                                self.assertNotEqual(prev.get("stat_key"), node.get("stat_key"))
+                                self.assertNotEqual(prev.get("stat_value"), node.get("stat_value"))
 
-        self.assertEqual(pack_count, 74)
+        self.assertEqual(pack_count, 81)
 
     def test_league_pack_chunk_size_total_budget_and_firebase_cache_headers(self):
         total_bytes = 0
@@ -314,7 +338,9 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 self.assertTrue(hub_path.is_file(), f"Missing hub page: {hub_path}")
                 html = hub_path.read_text(encoding="utf-8")
 
-                # Every challenge card must link to ?league={slug}
+                # Every challenge card must link to ?league={slug} and zero built packs may be orphaned
+                expected_mode_count = 9 if is_intl else 12
+                self.assertEqual(len(modes), expected_mode_count)
                 for mode in modes:
                     expected_href = f'href="{game_prefix}{mode}.html?league={slug}"'
                     self.assertIn(
@@ -322,8 +348,27 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         html,
                         f"{hub_path} ({lang}) missing league-filtered challenge link {expected_href}",
                     )
+                expected_pill = (
+                    f"{expected_mode_count} MODOS INSTANTÁNEOS"
+                    if lang == "es"
+                    else f"{expected_mode_count} INSTANT-PLAY MODES"
+                )
+                self.assertIn(
+                    expected_pill,
+                    html,
+                    f"{hub_path} ({lang}) missing mode count pill {expected_pill!r}",
+                )
+                rendered_card_modes = re.findall(
+                    rf'data-league-slug="{re.escape(slug)}"\s+data-game-id="([a-z0-9_]+)"',
+                    html,
+                )
+                self.assertEqual(
+                    rendered_card_modes,
+                    list(modes),
+                    f"{hub_path} ({lang}) rendered card modes do not match built league packs",
+                )
 
-                # JSON-LD ItemList must match the updated ?league={slug} URLs
+                # JSON-LD ItemList must match all rendered ?league={slug} cards
                 ld_match = re.search(
                     r'<script type="application/ld\+json">(.*?)</script>', html, flags=re.S
                 )
@@ -332,8 +377,9 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 graph = ld_data.get("@graph", [])
                 item_lists = [n for n in graph if n.get("@type") == "ItemList"]
                 self.assertEqual(len(item_lists), 1)
+                self.assertEqual(item_lists[0].get("numberOfItems"), expected_mode_count)
                 ld_urls = [el["url"] for el in item_lists[0].get("itemListElement", [])]
-                self.assertEqual(len(ld_urls), 5)
+                self.assertEqual(len(ld_urls), expected_mode_count)
                 for url in ld_urls:
                     self.assertTrue(
                         url.endswith(f"?league={slug}"),
@@ -362,7 +408,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
     def test_game_canonical_urls_remain_bare_and_load_league_mode_helper(self):
         hub_modes = build_league_packs.DOMESTIC_MODES
-        self.assertEqual(len(hub_modes), 11)
+        self.assertEqual(len(hub_modes), 12)
         for mode in hub_modes:
             for rel_path, expected_canonical in (
                 (f"games/{mode}.html", f"https://playmaker.best/games/{mode}.html"),
@@ -380,10 +426,21 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"{rel_path} missing footy-league-mode.min.js script",
                 )
 
-    def test_all_74_league_packs_match_fresh_builder_output(self):
+        # Verify games/footy-league-mode.js mode lists match built league packs
+        lm_js = (REPO_ROOT / "games" / "footy-league-mode.js").read_text(encoding="utf-8")
+        dom_match = re.search(r"DOMESTIC_LEAGUE_MODES\s*=\s*\[(.*?)\];", lm_js, flags=re.S)
+        wc_match = re.search(r"'world-cup'\s*:\s*\[(.*?)\]", lm_js, flags=re.S)
+        self.assertIsNotNone(dom_match)
+        self.assertIsNotNone(wc_match)
+        js_domestic = re.findall(r"'([a-z0-9_]+)'", dom_match.group(1))
+        js_world_cup = re.findall(r"'([a-z0-9_]+)'", wc_match.group(1))
+        self.assertEqual(js_domestic, list(build_league_packs.DOMESTIC_MODES))
+        self.assertEqual(js_world_cup, list(build_league_packs.INTERNATIONAL_MODES))
+
+    def test_all_81_league_packs_match_fresh_builder_output(self):
         fresh_files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
         manifest_keys = [k for k in fresh_files if k.endswith("/index.json")]
-        self.assertEqual(len(manifest_keys), 74)
+        self.assertEqual(len(manifest_keys), 81)
 
         committed_files = {
             p.relative_to(PACKS_ROOT).as_posix(): p.read_bytes()
@@ -406,7 +463,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             "Run `python3 scripts/build_league_packs.py` to regenerate.",
         )
 
-    def test_all_74_league_packs_have_zero_player_id_catalog_mismatches(self):
+    def test_all_81_league_packs_have_zero_player_id_catalog_mismatches(self):
         from scripts.alias_utils import get_canonical_player_resolver, normalize_entity_id
 
         resolver = get_canonical_player_resolver(str(REPO_ROOT))
@@ -449,7 +506,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         pack_files = sorted(PACKS_ROOT.rglob("*.json"))
         manifest_files = [p for p in pack_files if p.name == "index.json"]
-        self.assertEqual(len(manifest_files), 74)
+        self.assertEqual(len(manifest_files), 81)
         for pack_path in pack_files:
             rel_path = str(pack_path.relative_to(REPO_ROOT))
             payload = json.loads(pack_path.read_text(encoding="utf-8"))

@@ -131,7 +131,7 @@
           "@type": "ItemList",
           "@id": "https://playmaker.best/es/ligas/la-liga/#itemlist",
           "name": "Retos de Trivia de La Liga",
-          "numberOfItems": 5,
+          "numberOfItems": 12,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -162,6 +162,48 @@
               "position": 5,
               "name": "COMPAÑEROS",
               "url": "https://playmaker.best/es/games/teammates.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 6,
+              "name": "MÁS O MENOS",
+              "url": "https://playmaker.best/es/games/more_or_less.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 7,
+              "name": "PASAPORTE FC",
+              "url": "https://playmaker.best/es/games/passport_fc.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 8,
+              "name": "ESTO Y AQUELLO",
+              "url": "https://playmaker.best/es/games/this_and_that.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 9,
+              "name": "CONEXIÓN DE CLUBES",
+              "url": "https://playmaker.best/es/games/club_connect.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 10,
+              "name": "CADENA DE JUGADORES",
+              "url": "https://playmaker.best/es/games/player_chain.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 11,
+              "name": "JUGÓ CON",
+              "url": "https://playmaker.best/es/games/played_with.html?league=la-liga"
+            },
+            {
+              "@type": "ListItem",
+              "position": 12,
+              "name": "CUALQUIERA MENOS",
+              "url": "https://playmaker.best/es/games/anyone_but.html?league=la-liga"
             }
           ]
         },
@@ -276,90 +318,202 @@
 
         <section id="fa-league-hub-progress" data-league-slug="la-liga" data-league-name="La Liga" class="hidden" aria-label="Progreso de Liga"></section>
 
-        <section class="space-y-6">
-            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <section class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DE LA LIGA HOY</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 MODOS INSTANTÁNEOS</span>
+                <span class="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent/90 shrink-0">12 MODOS INSTANTÁNEOS</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <a href="/es/games/top_scorers.html?league=la-liga" data-league-slug="la-liga" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <a href="/es/games/top_scorers.html?league=la-liga" data-league-slug="la-liga" data-game-id="top_scorers" data-pack-total="14" data-accent-color="#f59e0b" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-amber">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">emoji_events</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-amber">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sports_soccer</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider fa-accent-badge-amber">TROFEO PICHICHI</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-amber">14 TEMPORADAS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2 fa-accent-amber">MÁXIMOS GOLEADORES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Adivina el top 10 de goleadores de La Liga en 14 temporadas verificadas.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-amber">MÁXIMOS GOLEADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina el top 10 de goleadores de La Liga en 14 temporadas verificadas.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase fa-accent-amber">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-amber">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/top_transfers.html?league=la-liga" data-league-slug="la-liga" data-game-id="top_transfers" data-pack-total="13" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/top_transfers.html?league=la-liga" data-league-slug="la-liga" data-game-id="top_transfers" data-pack-total="13" data-accent-color="#00f0ff" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-cyan">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">payments</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-cyan">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">payments</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider fa-accent-badge-cyan">RÉCORDS DE CLUB</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-cyan">13 CLUBES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2 fa-accent-cyan">TOP FICHAJES</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Nombra los fichajes permanentes más caros de los clubes históricos de La Liga.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-cyan">TOP FICHAJES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Nombra los fichajes récord de los clubes de La Liga con datos de Transfermarkt.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase fa-accent-cyan">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-cyan">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/linem_up.html?league=la-liga" data-league-slug="la-liga" data-game-id="linem_up" data-pack-total="43" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/linem_up.html?league=la-liga" data-league-slug="la-liga" data-game-id="linem_up" data-pack-total="43" data-accent-color="#a3e635" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-lime">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">scoreboard</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-lime">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">scoreboard</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider fa-accent-badge-lime">43 PARTIDOS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-lime">43 PARTIDOS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2 fa-accent-lime">ONCE INICIAL</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Reconstruye 6 titulares ocultos en 43 alineaciones históricas de La Liga y Europa.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-lime">ONCE INICIAL</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Reconstruye el once inicial en 43 partidos históricos de La Liga.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase fa-accent-lime">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-lime">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/transfer_destination.html?league=la-liga" data-league-slug="la-liga" data-game-id="transfer_destination" data-pack-total="111" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/transfer_destination.html?league=la-liga" data-league-slug="la-liga" data-game-id="transfer_destination" data-pack-total="111" data-accent-color="#39ff14" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-green">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">alt_route</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-green">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">alt_route</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider fa-accent-badge-green">TRAYECTORIA</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-green">111 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2 fa-accent-green">DESTINO DE FICHAJE</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Recorre paso a paso y en orden inverso la trayectoria de estrellas de La Liga.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-green">DESTINO DE FICHAJE</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Recorre paso a paso la trayectoria de estrellas de La Liga club por club.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase fa-accent-green">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-green">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
-                <a href="/es/games/teammates.html?league=la-liga" data-league-slug="la-liga" data-game-id="teammates" data-pack-total="130" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                <a href="/es/games/teammates.html?league=la-liga" data-league-slug="la-liga" data-game-id="teammates" data-pack-total="130" data-accent-color="#06b6d4" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
                     <div>
-                        <div class="flex items-start justify-between mb-5">
-                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border fa-accent-badge-teal">
-                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-teal">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_3</span>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider fa-accent-badge-teal">10 RONDAS</span>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-teal">130 PUZZLES</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2 fa-accent-teal">COMPAÑEROS</h3>
-                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identifica a 10 compañeros de carrera de estrellas de La Liga por sus fotos y clubes compartidos.</p>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-teal">COMPAÑEROS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Identifica a 10 compañeros de carrera de estrellas de La Liga por sus fotos.</p>
                     </div>
-                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase fa-accent-teal">
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-teal">
                         <span data-lm-cta-label>JUGAR RETO</span>
-                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/more_or_less.html?league=la-liga" data-league-slug="la-liga" data-game-id="more_or_less" data-pack-total="30" data-accent-color="#f43f5e" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-rose">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-rose">30 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-rose">MÁS O MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Predice estadísticas de carrera mayores o menores con estrellas de La Liga.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-rose">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/passport_fc.html?league=la-liga" data-league-slug="la-liga" data-game-id="passport_fc" data-pack-total="64" data-accent-color="#10b981" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-emerald">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">public</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-emerald">64 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-emerald">PASAPORTE FC</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina futbolistas de La Liga completando 4 sellos de nacionalidad.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-emerald">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/this_and_that.html?league=la-liga" data-league-slug="la-liga" data-game-id="this_and_that" data-pack-total="52" data-accent-color="#c084fc" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-purple">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">join_inner</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-purple">52 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-purple">ESTO Y AQUELLO</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Nombra jugadores que cumplen dos criterios combinados de clubes de La Liga.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-purple">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/club_connect.html?league=la-liga" data-league-slug="la-liga" data-game-id="club_connect" data-pack-total="13" data-accent-color="#e879f9" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-fuchsia">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-fuchsia">13 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-fuchsia">CONEXIÓN DE CLUBES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Descubre qué club de La Liga fichó a los 5 jugadores revelados.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-fuchsia">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/player_chain.html?league=la-liga" data-league-slug="la-liga" data-game-id="player_chain" data-pack-total="45" data-accent-color="#38bdf8" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-sky">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">link</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-sky">45 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-sky">CADENA DE JUGADORES</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Deduce al jugador misterioso de La Liga conectando su cadena de clubes.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-sky">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/played_with.html?league=la-liga" data-league-slug="la-liga" data-game-id="played_with" data-pack-total="79" data-accent-color="#f97316" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-orange">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">group</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-orange">79 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-orange">JUGÓ CON</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Adivina a la estrella de La Liga por sus 5 compañeros con más partidos juntos.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-orange">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/anyone_but.html?league=la-liga" data-league-slug="la-liga" data-game-id="anyone_but" data-pack-total="135" data-accent-color="#ff6699" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-xl p-5 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-4">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 fa-accent-badge-pink">
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_off</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] font-semibold uppercase tracking-wider fa-accent-badge-pink">135 PUZZLES</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-1.5 fa-accent-pink">CUALQUIERA MENOS</h3>
+                        <p class="font-body text-xs sm:text-sm text-on-surface-variant mb-4 leading-relaxed line-clamp-2">Completa 3 tablas de trivia de La Liga evitando a la estrella excluida.</p>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex items-center justify-between font-mono text-[11px] font-semibold tracking-wider uppercase fa-accent-pink">
+                        <span data-lm-cta-label>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
                 </a>
             </div>
