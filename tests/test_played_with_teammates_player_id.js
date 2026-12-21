@@ -135,7 +135,7 @@ function makeMockElement(id) {
 
 function extractMainScript(html) {
   const extMatch = html.match(
-    /<script\s+[^>]*src=["'][^"']*engines\/([a-z0-9_-]+)\.min\.js(?:\?[^"']*)?["'][^>]*><\/script>/i
+    /<script\b[^>]*\bsrc=["'][^"']*engines\/([a-z0-9_-]+)\.min\.js(?:\?[^"']*)?["'][^>]*><\/script>/i
   );
   if (extMatch) {
     const engineCode = fs.readFileSync(

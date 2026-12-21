@@ -2860,6 +2860,258 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
+  // 31. Head route prefetcher allowlist parity & wrappedBootGamePermalink handoff (no duplicate fetches)
+  {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+    const { sandbox: paritySb } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '',
+    });
+    const leagueModes = paritySb.FootyLeagueMode.LEAGUE_MODES;
+    const allSlugs = Object.keys(leagueModes);
+    const allGameIds = Array.from(new Set(allSlugs.flatMap((slug) => leagueModes[slug])));
+    for (const slug of allSlugs) {
+      for (const gid of allGameIds) {
+        const expectedSupported = leagueModes[slug].includes(gid);
+        const fetched = [];
+        const { sandbox: sb } = createSandbox({
+          pathname: `/games/${gid}.html`,
+          search: `?league=${slug}`,
+          fetchImpl: async (url) => {
+            fetched.push(url);
+            return { ok: false, status: 404 };
+          },
+        });
+        vm.runInContext(PREFETCH_CODE, sb);
+        if (expectedSupported) {
+          assert.ok(
+            sb.__faRoutePrefetch && sb.__faRoutePrefetch.type === 'league',
+            `Prefetcher must support ${slug}/${gid}`
+          );
+          assert.strictEqual(fetched.length, 1);
+        } else {
+          assert.strictEqual(
+            sb.__faRoutePrefetch,
+            undefined,
+            `Prefetcher must reject unsupported ${slug}/${gid}`
+          );
+          assert.strictEqual(fetched.length, 0);
+        }
+      }
+    }
+
+    // Full handoff: manifest + chunk + pool fetched in head, zero duplicate fetches in wrappedBootGamePermalink
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'player_chain',
+      count: 1,
+      pools: { pc_testpool: 'poolhash1' },
+      puzzle_pools: ['pc_testpool'],
+      puzzles: [
+        {
+          id: 'pl-pc-1',
+          puzzle_num: 1,
+          data: {
+            target_player: 'Wayne Rooney',
+            steps: [{ step_number: 1, valid_players_pool: { id: 'pc_testpool', v: 'poolhash1' } }],
+          },
+        },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack, {
+      pools: {
+        pc_testpool: {
+          valid_players: ['Wayne Rooney', 'Alan Shearer'],
+          valid_player_ids: ['3332', '3110'],
+        },
+      },
+    });
+    const fetchLog = [];
+    const { sandbox } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '?league=premier-league',
+      fetchImpl: async (url) => {
+        fetchLog.push(url);
+        return responder(url);
+      },
+    });
+    // Provide link[href*="footy-ui.min.css?v=19"] matching FootyCatalog version
+    const origQS = sandbox.document.querySelector;
+    sandbox.document.querySelector = (sel) => {
+      if (String(sel).includes('footy-ui.min.css')) {
+        return { getAttribute: () => '../games/footy-ui.min.css?v=19' };
+      }
+      return origQS ? origQS.call(sandbox.document, sel) : null;
+    };
+    sandbox.document.scripts = [
+      {
+        getAttribute: (a) => (a === 'src' ? '../games/footy-ui.min.js?v=19' : null),
+        src: '../games/footy-ui.min.js?v=19',
+      },
+    ];
+
+    vm.runInContext(PREFETCH_CODE, sandbox);
+    assert.ok(sandbox.__faRoutePrefetch && sandbox.__faRoutePrefetch.type === 'league');
+    // Allow manifest -> chunk+pool microtask chain to fire
+    await sandbox.__faRoutePrefetch.manifestPromise;
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      fetchLog.length,
+      3,
+      'Head prefetcher should fetch index.json, chunk c0.json, and pool JSON'
+    );
+
+    let booted = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: {}, embeddedPuzzleNum: 1 },
+      (cfg) => {
+        booted = cfg;
+      }
+    );
+    assert.strictEqual(
+      fetchLog.length,
+      3,
+      'wrappedBootGamePermalink must consume prefetched manifest/chunk/pool with zero duplicate fetches'
+    );
+    assert.strictEqual(
+      sandbox.__faRoutePrefetch,
+      null,
+      'Consumed window.__faRoutePrefetch must be cleared'
+    );
+    assert.strictEqual(booted.gameData.target_player, 'Wayne Rooney');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(booted.gameData.steps[0].valid_players)), [
+      'Wayne Rooney',
+      'Alan Shearer',
+    ]);
+  }
+
+  // 32. _bootFootyUI skips initChallenge & autoInitSuggestions on pending league load and invokes them on fallback
+  {
+    const docListeners = {};
+    const store = {};
+    const suggestionsEl = makeElement('div');
+    suggestionsEl.id = 'fa-game-suggestions';
+    suggestionsEl.setAttribute('data-current-game', 'player_chain');
+    const bodyEl = makeElement('body');
+    bodyEl.appendChild(suggestionsEl);
+
+    const sb = {
+      console,
+      URLSearchParams,
+      URL,
+      setTimeout,
+      clearTimeout,
+      navigator: { userAgent: 'Mozilla/5.0' },
+      location: {
+        pathname: '/games/player_chain.html',
+        search: '?league=premier-league',
+        hash: '',
+        href: 'https://playmaker.best/games/player_chain.html?league=premier-league',
+        hostname: 'playmaker.best',
+      },
+      history: { state: null, replaceState() {} },
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => {
+          store[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete store[k];
+        },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem() {},
+        removeItem() {},
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      document: {
+        readyState: 'loading',
+        title: 'Player Chain | Playmaker',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        head: makeElement('head'),
+        body: bodyEl,
+        scripts: [],
+        addEventListener(ev, fn) {
+          if (!docListeners[ev]) docListeners[ev] = [];
+          docListeners[ev].push(fn);
+        },
+        getElementById(id) {
+          if (id === 'fa-game-suggestions') return suggestionsEl;
+          if (String(id).startsWith('fa-feedback')) return makeElement('form');
+          return null;
+        },
+        querySelector() {
+          return null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+        createElement: makeElement,
+      },
+    };
+    sb.window = sb;
+    vm.createContext(sb);
+    vm.runInContext(STORAGE_CODE, sb);
+    vm.runInContext(PERMALINK_CODE, sb);
+    vm.runInContext(LEAGUE_MODE_CODE, sb);
+
+    let challengeCalls = 0;
+    let suggestionsCalls = 0;
+    const origInitChallenge = sb.FootyUI.initChallenge;
+    const origInitSuggestions = sb.FootyUI.initGameSuggestions;
+    sb.FootyUI.initChallenge = (...args) => {
+      challengeCalls++;
+      return origInitChallenge.apply(sb.FootyUI, args);
+    };
+    sb.FootyUI.initGameSuggestions = (...args) => {
+      suggestionsCalls++;
+      return origInitSuggestions.apply(sb.FootyUI, args);
+    };
+
+    // Fire DOMContentLoaded while league load is pending -> _bootFootyUI must skip daily challenge & suggestions
+    sb.document.readyState = 'interactive';
+    (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+    assert.strictEqual(
+      suggestionsEl.innerHTML,
+      '',
+      '_bootFootyUI must skip autoInitSuggestions while league load is pending'
+    );
+    assert.strictEqual(
+      challengeCalls,
+      0,
+      '_bootFootyUI must skip initChallenge while league load is pending'
+    );
+
+    // Fallback to daily when fetch is unavailable -> must invoke initChallenge and initGameSuggestions
+    let dailyStarted = false;
+    sb.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: { target_player: 'Daily' }, embeddedPuzzleNum: 1 },
+      () => {
+        dailyStarted = true;
+      }
+    );
+    assert.strictEqual(dailyStarted, true);
+    assert.strictEqual(
+      challengeCalls,
+      1,
+      'fallbackToDaily must invoke FootyUI.initChallenge when league pack falls back to daily'
+    );
+    assert.strictEqual(
+      suggestionsCalls,
+      1,
+      'fallbackToDaily must invoke FootyUI.initGameSuggestions when league pack falls back to daily'
+    );
+  }
+
   // 34. Engine startFn() sync exception removes #fa-league-mode-bar, resets active state,
   //     propagates the error, and does NOT render #fa-league-error-banner
   {
