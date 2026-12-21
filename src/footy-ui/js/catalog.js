@@ -1,5 +1,6 @@
 // On-demand sharded player & club catalog loader
 import { normalizeStr, canonicalizeCountry, isClubMatch, isPlayerMatch } from './normalization.js';
+import { runtimeState } from './state.js';
 
 // ────────────────────────────────────────────────────────
 // 0.5. FootyCatalog — Prefix-sharded async catalog client
@@ -25,7 +26,7 @@ export const FootyCatalog = (function () {
   const manifestInflight = { players: null, clubs: null };
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
   const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
-  const FOOTY_UI_PATH_RE = /\/footy-ui(?:\.min)?\.js$/;
+  const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
   const initialScriptSrc =
     typeof document !== 'undefined' &&
     document.currentScript &&
@@ -57,6 +58,10 @@ export const FootyCatalog = (function () {
             }
           }
         }
+      }
+      if (!scriptSrc) {
+        const metaUrl = runtimeState.entryScriptUrl || import.meta.url || '';
+        if (metaUrl) scriptSrc = metaUrl;
       }
       if (scriptSrc) {
         const qIdx = scriptSrc.indexOf('?');
