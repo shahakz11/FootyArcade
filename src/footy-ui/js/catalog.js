@@ -19,8 +19,9 @@ export const FootyCatalog = (function () {
       split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
     };
   }
+  const embeddedPlayersManifest = createManifest(EMBEDDED_PLAYERS_MANIFEST);
   const manifestCache = {
-    players: createManifest(EMBEDDED_PLAYERS_MANIFEST),
+    players: embeddedPlayersManifest,
     clubs: null,
   };
   const manifestInflight = { players: null, clubs: null };
@@ -135,6 +136,13 @@ export const FootyCatalog = (function () {
     }
     const c4 = tok.charAt(3);
     return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+  }
+
+  function isSplitPrefix(entityType, query) {
+    if (normType(entityType) !== 'players') return false;
+    const m = manifestCache.players || embeddedPlayersManifest;
+    const p = m && getShardPrefix(query, m);
+    return Boolean(p && (m.split2.has(p) || m.split3.has(p)));
   }
 
   function makeEntitySlug(text) {
@@ -307,17 +315,16 @@ export const FootyCatalog = (function () {
     const normTarget = normalizeStr(rawName);
     if (!normTarget) return null;
     const matchFn = entityType === 'clubs' ? isClubMatch : isPlayerMatch;
-    for (let i = 0; i < list.length; i++) {
-      const item = list[i];
-      if (!item) continue;
-      const label = typeof item === 'object' ? item.Name || item.name || '' : String(item);
-      if (normalizeStr(label) === normTarget) return item;
-    }
-    for (let i = 0; i < list.length; i++) {
-      const item = list[i];
-      if (item && matchFn(item, rawName)) return item;
-    }
-    return null;
+    return (
+      list.find(
+        (it) =>
+          it &&
+          normalizeStr(typeof it === 'object' ? it.Name || it.name || '' : String(it)) ===
+            normTarget
+      ) ||
+      list.find((it) => it && matchFn(it, rawName)) ||
+      null
+    );
   }
 
   function findCached(entityType, rawName) {
@@ -360,6 +367,7 @@ export const FootyCatalog = (function () {
 
   return {
     getShardPrefix,
+    isSplitPrefix,
     loadManifest,
     resolveShardPrefix,
     loadQueryResult,

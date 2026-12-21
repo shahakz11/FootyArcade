@@ -157,7 +157,7 @@ async function runTests() {
   // 2. Typing accented/alias and 2-char cold queries uses embedded manifest with zero _manifest.json or _seed.json fetches
   pInput.value = 'Pele';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const peleItems = playerDropdown.getCurrentItems();
   assert(peleItems.length > 0, 'Pele query should return results');
   assert(
@@ -185,7 +185,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'me';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const meItems = playerDropdown.getCurrentItems();
   assert(
     meItems.length > 0 && meItems.some((p) => /Messi/i.test(p.Name)),
@@ -221,7 +221,7 @@ async function runTests() {
   });
   cInput.value = 'Barca';
   cInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const barcaItems = clubDropdown.getCurrentItems();
   assert(barcaItems.length > 0, 'Barca query should return results');
   assert.strictEqual(
@@ -244,11 +244,11 @@ async function runTests() {
   artificialDelayMs = 90;
   pInput.value = 'me';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 35));
+  await new Promise((r) => setTimeout(r, 175));
   artificialDelayMs = 5;
   pInput.value = 'haaland';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 260));
   const latestItems = playerDropdown.getCurrentItems();
   assert(
     latestItems.length > 0 && latestItems[0].Name === 'Erling Haaland',
@@ -274,7 +274,7 @@ async function runTests() {
   offlineMode = true;
   pInput.value = 'Custom Offline';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 210));
   const offlineLocal = playerDropdown.getCurrentItems();
   assert(
     offlineLocal.length > 0 && offlineLocal[0].Name === 'Custom Offline Answer',
@@ -344,7 +344,7 @@ async function runTests() {
   offlineMode = true;
   pInput.value = 'Zidane';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert.strictEqual(
     playerDropdown.hasFetchError(),
     true,
@@ -444,7 +444,7 @@ async function runTests() {
   offlineMode = true;
   pInput.value = 'Custom Offline';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert.strictEqual(
     playerDropdown.hasFetchError(),
     true,
@@ -532,7 +532,7 @@ async function runTests() {
   for (const q of ['Yildiz', 'yildiz', 'Yıldız']) {
     pInput.value = q;
     pInput.dispatchEvent({ type: 'input' });
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 210));
     const items = playerDropdown.getCurrentItems();
     assert(
       items.some((p) => p.Name === 'Kenan Yıldız'),
@@ -555,7 +555,7 @@ async function runTests() {
   ]) {
     pInput.value = q;
     pInput.dispatchEvent({ type: 'input' });
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((r) => setTimeout(r, 210));
     const items = playerDropdown.getCurrentItems();
     assert(
       items.some((p) => p.Name === expectedName),
@@ -573,7 +573,7 @@ async function runTests() {
   // 13. Goalkeeper vs outfield homonyms with same name and nationality remain distinct in search results
   pInput.value = 'Jesus Corona';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const coronaItems = playerDropdown
     .getCurrentItems()
     .filter((p) => p.Name === 'Jesús Corona' && p.Nationality === 'Mexico');
@@ -591,7 +591,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'ma';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 270));
   assert(
     fetchCalls.some((u) => u.includes('/players/_manifest.json?v=13')),
     'After clearCache(), hot 2-char query should fall back to fetching _manifest.json'
@@ -617,7 +617,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'mar';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 270));
   assert(
     !fetchCalls.some((u) => u.includes('_manifest.json')),
     '_manifest.json must be cached for the session'
@@ -638,7 +638,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'marc';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert(
     fetchCalls.some((u) => u.includes('/players/marc.json?v=13')),
     '4-char drill-down should load marc.json'
@@ -651,7 +651,7 @@ async function runTests() {
   fetchCalls = [];
   pInput.value = 'maradona';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert(
     fetchCalls.some((u) => u.includes('/players/mara.json?v=13')),
     'maradona should load mara.json'
@@ -729,7 +729,7 @@ async function runTests() {
   offlineMode = true;
   pInput.value = 'Marco Reus';
   pInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert.strictEqual(
     playerDropdown.hasFetchError(),
     true,
@@ -765,7 +765,7 @@ async function runTests() {
 
   dInput.value = 'Marcelo';
   dInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const marceloItems = disambigDropdown
     .getCurrentItems()
     .filter((p) => p.Name === 'Marcelo' && p.Nationality === 'Brazil' && p.Position === 'Defender');
@@ -807,7 +807,7 @@ async function runTests() {
 
   dInput.value = 'Burak Yilmaz';
   dInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const burakItems = disambigDropdown
     .getCurrentItems()
     .filter(
@@ -829,7 +829,7 @@ async function runTests() {
   // Non-colliding player must NOT carry a Disambiguator or extra badge segment
   dInput.value = 'Lionel Messi';
   dInput.dispatchEvent({ type: 'input' });
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   const messiItems = disambigDropdown.getCurrentItems();
   assert(
     messiItems.length > 0 && messiItems[0].Name === 'Lionel Messi',
@@ -851,6 +851,133 @@ async function runTests() {
   assert(dList, 'Dropdown container exists');
   console.log(
     '✓ Test 17 passed: Colliding homonyms (Marcelo, Burak Yilmaz) rank canonical stars #1 with distinct disambiguator badges while non-colliding players stay compact'
+  );
+
+  // 18. Single-character player input triggers 0 fetches (no _seed.json) and keeps dropdown closed
+  FootyUI.FootyCatalog.clearCache();
+  fetchCalls = [];
+  playerDropdown.reset();
+  pInput.value = 'm';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert.strictEqual(
+    fetchCalls.length,
+    0,
+    `1-char player query must trigger 0 fetches, got ${JSON.stringify(fetchCalls)}`
+  );
+  assert.strictEqual(
+    pList.classList.contains('hidden'),
+    true,
+    'Dropdown must remain closed for 1-char player query'
+  );
+  assert.strictEqual(
+    pInput.getAttribute('aria-expanded'),
+    'false',
+    'aria-expanded must remain false for 1-char player query'
+  );
+  console.log('✓ Test 18 passed: 1-char player input triggers 0 fetches and keeps dropdown closed');
+
+  // 19. FootyCatalog.isSplitPrefix classifies split2/split3 vs terminal prefixes without network I/O,
+  //     and typing "andres" and "maradona" at 140 ms intervals fetches only andr.json and mara.json
+  fetchCalls = [];
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('players', 'an'),
+    true,
+    '"an" must be classified as a split2 prefix'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('players', 'and'),
+    true,
+    '"and" must be classified as a split3 prefix'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('players', 'andr'),
+    false,
+    '"andr" must be classified as a terminal prefix'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('players', 'me'),
+    false,
+    '"me" must be classified as a terminal prefix'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.isSplitPrefix('clubs', 'ma'),
+    false,
+    'Club prefixes must not be classified as split prefixes'
+  );
+  assert.strictEqual(fetchCalls.length, 0, 'isSplitPrefix must perform zero network I/O');
+
+  for (const [typed, expectedFile, expectedMatchRe] of [
+    ['andres', '/players/andr.json?v=13', /Andr[eé]s/i],
+    ['maradona', '/players/mara.json?v=13', /Maradona/i],
+  ]) {
+    // Warm manifest once as in initial page load (embedded manifest) then clear only shard fetches
+    await FootyUI.FootyCatalog.loadManifest('players');
+    fetchCalls = [];
+    playerDropdown.reset();
+    for (let i = 1; i <= typed.length; i++) {
+      pInput.value = typed.slice(0, i);
+      pInput.dispatchEvent({ type: 'input' });
+      await new Promise((r) => setTimeout(r, 140));
+    }
+    await new Promise((r) => setTimeout(r, 260));
+    assert.strictEqual(
+      fetchCalls.length,
+      1,
+      `Typing "${typed}" at 140 ms intervals must trigger exactly 1 fetch, got ${JSON.stringify(fetchCalls)}`
+    );
+    assert(
+      fetchCalls[0].includes(expectedFile),
+      `Expected only ${expectedFile} for "${typed}", got ${JSON.stringify(fetchCalls)}`
+    );
+    assert(
+      !fetchCalls.some((u) => u.includes('_seed.json')),
+      `Typing "${typed}" must never fetch _seed.json`
+    );
+    assert(
+      playerDropdown.getCurrentItems().some((p) => expectedMatchRe.test(p.Name)),
+      `Typing "${typed}" must render matching player results`
+    );
+  }
+  console.log(
+    '✓ Test 19 passed: Typing "andres" and "maradona" at 140 ms intervals fetches only andr.json and mara.json'
+  );
+
+  // 20. Cached prefix re-queries render within 40 ms without waiting for uncached debounce
+  fetchCalls = [];
+  pInput.value = 'marad';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 40));
+  assert.strictEqual(fetchCalls.length, 0, 'Cached prefix re-query must perform 0 network fetches');
+  assert(
+    playerDropdown.getCurrentItems().some((p) => /Maradona/i.test(p.Name)),
+    'Cached prefix re-query "marad" must render within 40 ms'
+  );
+  console.log('✓ Test 20 passed: Cached prefix re-query renders within 40 ms');
+
+  // 21. Large player shard (>500 items, fr.json = 1,994 items) completes idle indexing and refreshes open dropdown
+  fetchCalls = [];
+  pInput.value = 'frank';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 260));
+  assert(
+    fetchCalls.some((u) => u.includes('/players/fr.json?v=13')),
+    'Query "frank" should load fr.json'
+  );
+  // Wait for any background idle indexing chunks to finish and refresh the open list
+  await new Promise((r) => setTimeout(r, 120));
+  const frankItems = playerDropdown.getCurrentItems();
+  assert(
+    frankItems.some((p) => /Frank Lampard/i.test(p.Name)),
+    `Expected Frank Lampard after fr.json indexing, got ${frankItems.map((p) => p.Name).join(', ')}`
+  );
+  assert.strictEqual(
+    pList.classList.contains('hidden'),
+    false,
+    'Dropdown must remain open after fr.json idle indexing completes'
+  );
+  console.log(
+    '✓ Test 21 passed: Large shard fr.json indexes cleanly and keeps dropdown results intact'
   );
 
   console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');

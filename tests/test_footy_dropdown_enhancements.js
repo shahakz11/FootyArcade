@@ -875,7 +875,7 @@ async function runTests() {
   global.document.documentElement.lang = 'en';
   homonymInput.value = 'Rodri';
   homonymInput._dispatch('input');
-  await wait(120);
+  await wait(220);
 
   const enRow0 = homonymListbox.children[0];
   const enRow1 = homonymListbox.children[1];
@@ -901,7 +901,7 @@ async function runTests() {
   global.document.documentElement.lang = 'es';
   homonymInput.value = 'Rodri';
   homonymInput._dispatch('input');
-  await wait(120);
+  await wait(220);
 
   const esRow0Badges = homonymListbox.children[0].children.filter((c) =>
     c.classList.contains('fa-row-badge')
