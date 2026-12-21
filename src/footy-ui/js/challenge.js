@@ -20,6 +20,7 @@ const MAX_CHALLENGE_NAME_LEN = 16;
 const MAX_ENCODED_LEN = 200;
 const MAX_REASONABLE_SCORE = 100;
 const MAX_REASONABLE_LIVES = 20;
+const MAX_REASONABLE_RARITY = 10000;
 const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
 const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -108,6 +109,8 @@ const isValidStats = (s, m, l) =>
   l >= 0 &&
   l <= MAX_REASONABLE_LIVES;
 
+const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
+
 export function encodeChallengePayload(payload) {
   if (!payload || typeof payload !== 'object') return '';
   const maxScore = Number(payload.maxScore);
@@ -120,6 +123,10 @@ export function encodeChallengePayload(payload) {
   const compact = { v: CHALLENGE_SCHEMA_VERSION, s: score, m: maxScore, l: lives, o };
   const name = sanitizeChallengeName(payload.name);
   if (name) compact.n = name;
+  if (payload.rarityScore != null && payload.rarityScore !== '') {
+    const r = Number(payload.rarityScore);
+    if (isValidRarity(r)) compact.r = r;
+  }
   try {
     return toBase64Url(JSON.stringify(compact));
   } catch (_) {
@@ -143,12 +150,13 @@ export function decodeChallengePayload(encoded) {
     parsed.v === CHALLENGE_SCHEMA_VERSION &&
     isValidStats(parsed.s, parsed.m, parsed.l) &&
     (parsed.n === undefined || typeof parsed.n === 'string') &&
+    (parsed.r === undefined || isValidRarity(parsed.r)) &&
     typeof parsed.o === 'string'
       ? CODE_TO_OUTCOME[parsed.o]
       : null;
   if (!outcome) return null;
 
-  return {
+  const decoded = {
     version: CHALLENGE_SCHEMA_VERSION,
     score: parsed.s,
     maxScore: parsed.m,
@@ -156,6 +164,8 @@ export function decodeChallengePayload(encoded) {
     outcome,
     name: parsed.n ? sanitizeChallengeName(parsed.n) : '',
   };
+  if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
+  return decoded;
 }
 
 export function compareChallengeResults(playerResult, challenge) {
@@ -188,9 +198,22 @@ export function compareChallengeResults(playerResult, challenge) {
     const cWin = rank(challenge);
     diff = (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
   }
+  const pRarity =
+    playerResult.rarityScore != null && Number.isFinite(Number(playerResult.rarityScore))
+      ? Number(playerResult.rarityScore)
+      : null;
+  const cRarity =
+    challenge.rarityScore != null && Number.isFinite(Number(challenge.rarityScore))
+      ? Number(challenge.rarityScore)
+      : null;
+  let tieBreaker = null;
+  if (diff === 0 && pRarity !== null && cRarity !== null && pRarity !== cRarity) {
+    diff = cRarity - pRarity;
+    tieBreaker = 'rarity';
+  }
   const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
-  return {
+  const res = {
     verdict,
     playerScore: pScore,
     playerLives: pLives,
@@ -199,6 +222,10 @@ export function compareChallengeResults(playerResult, challenge) {
     maxScore: challenge.maxScore,
     challengerName: challenge.name || '',
   };
+  if (pRarity !== null) res.playerRarity = pRarity;
+  if (cRarity !== null) res.challengerRarity = cRarity;
+  if (tieBreaker) res.tieBreaker = tieBreaker;
+  return res;
 }
 
 const normSlug = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
@@ -403,7 +430,9 @@ export function initChallenge() {
     const isSameAsStored =
       existing &&
       normSlug(existing.leagueSlug) === leagueSlug &&
-      'score,maxScore,lives,outcome,name'.split(',').every((f) => existing[f] === decoded[f]);
+      'score,maxScore,lives,outcome,name,rarityScore'
+        .split(',')
+        .every((f) => existing[f] === decoded[f]);
     const record = Object.assign(decoded, {
       gameId: meta.gameId,
       puzzleNum: meta.puzzleNum,
