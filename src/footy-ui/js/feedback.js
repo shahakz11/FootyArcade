@@ -211,7 +211,7 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const setFeedbackStatus = (msg, isInfo) => {
+  const showFeedbackError = (msg, isInfo) => {
     if (errorMsgEl) errorMsgEl.textContent = msg;
     if (errorBox) {
       errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
@@ -220,10 +220,6 @@ export function initFeedbackSystem() {
     }
     if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
   };
-
-  const clearFeedbackError = () => setFeedbackStatus('', false);
-  const showFeedbackError = (msg) => setFeedbackStatus(msg, false);
-  const showFeedbackNotice = (msg) => setFeedbackStatus(msg, true);
 
   const syncContextUI = (prefillOpts) => {
     const meta = getActiveGameMetadata();
@@ -271,14 +267,10 @@ export function initFeedbackSystem() {
       reportBugLinkEl.setAttribute('href', qs ? `${reportBugPath}?${qs}` : reportBugPath);
     }
 
-    if (categoryEl) {
-      const desiredCategory =
-        prefill.category || (isGamePage ? 'Wrong / Missing Answer' : 'Bug Report');
-      const hasOption = Array.from(categoryEl.options).some((opt) => opt.value === desiredCategory);
-      if (hasOption) {
-        categoryEl.value = desiredCategory;
-      }
-    }
+    selectIfValid(
+      categoryEl,
+      prefill.category || (isGamePage ? 'Wrong / Missing Answer' : 'Bug Report')
+    );
 
     if (messageEl && typeof prefill.message === 'string' && prefill.message.trim()) {
       messageEl.value = prefill.message;
@@ -290,7 +282,7 @@ export function initFeedbackSystem() {
     modal.classList.add('hidden');
     FootyDialog.close(modal);
   };
-  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  closeBtn?.addEventListener('click', closeModal);
 
   // Open modal helper
   const openFeedbackModal = (prefillOrTrigger) => {
@@ -298,7 +290,7 @@ export function initFeedbackSystem() {
       prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
         ? { triggerEl: prefillOrTrigger }
         : prefillOrTrigger || {};
-    clearFeedbackError();
+    showFeedbackError('', false);
     syncContextUI(prefill);
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
@@ -317,19 +309,15 @@ export function initFeedbackSystem() {
 
   document.querySelectorAll('[data-action="open-feedback"]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      if (e && e.preventDefault) e.preventDefault();
-      const btnPrefill = { triggerEl: btn };
+      e?.preventDefault?.();
       const attrCat = btn.getAttribute('data-feedback-category');
-      if (attrCat) btnPrefill.category = attrCat;
-      openFeedbackModal(btnPrefill);
+      openFeedbackModal(attrCat ? { triggerEl: btn, category: attrCat } : { triggerEl: btn });
     });
   });
 
   // Close on background click
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      closeModal();
-    }
+    if (e.target === modal) closeModal();
   });
 
   // Submit form
@@ -347,7 +335,7 @@ export function initFeedbackSystem() {
       guess = '',
     } = activeFeedbackContext;
 
-    clearFeedbackError();
+    showFeedbackError('', false);
     submitBtn.disabled = true;
     if (retryBtn) retryBtn.disabled = true;
     submitBtn.textContent = submittingLabel;
@@ -364,11 +352,11 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result?.skipped) {
-        showFeedbackNotice(getFeedbackPreviewNotice(isEs));
+        showFeedbackError(getFeedbackPreviewNotice(isEs), true);
         return;
       }
 
-      clearFeedbackError();
+      showFeedbackError('', false);
       toast(isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.', 'success');
       trackEvent('feedback_submit', { extraDetails: category });
       if (messageEl) messageEl.value = '';
@@ -376,10 +364,12 @@ export function initFeedbackSystem() {
       closeModal();
     } catch (err) {
       console.error('Feedback:', err);
-      const fallbackError = isEs
-        ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
-        : 'Could not send feedback. Your message was preserved — please try again.';
-      showFeedbackError(fallbackError);
+      showFeedbackError(
+        isEs
+          ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
+          : 'Could not send feedback. Your message was preserved — please try again.',
+        false
+      );
       toast(
         isEs
           ? 'Error al enviar comentarios. Por favor intenta de nuevo.'
@@ -398,7 +388,7 @@ export function initFeedbackSystem() {
     submitFeedback();
   });
 
-  if (retryBtn) retryBtn.addEventListener('click', submitFeedback);
+  retryBtn?.addEventListener('click', submitFeedback);
 }
 
 function bindSupportFormOnce(id) {
@@ -444,35 +434,27 @@ export function initContactForm() {
   if (!form) return;
 
   const isEs = isSpanishLocale();
-  const categoryEl = $id('contact-category');
-  const emailEl = $id('contact-email');
-  const messageEl = $id('contact-message');
-  const statusEl = $id('contact-status');
-  const submitBtn = $id('contact-submit');
+  const [categoryEl, emailEl, messageEl, statusEl, submitBtn] = [
+    'category',
+    'email',
+    'message',
+    'status',
+    'submit',
+  ].map((s) => $id(`contact-${s}`));
 
   const params = getLocationSearchParams();
   const qGame = params.get('game') || '';
   const qPuzzle = params.get('puzzle') || '';
   selectIfValid(categoryEl, params.get('category') || '');
 
+  const okCls = ['text-accent', 'border-accent/40', 'bg-accent/10'];
+  const errCls = ['text-red-400', 'border-red-400/40', 'bg-red-500/10'];
   const showStatus = (msg, isError) => {
     if (!statusEl) return;
     statusEl.textContent = msg;
     if (statusEl.classList) {
-      statusEl.classList.remove(
-        'hidden',
-        'text-accent',
-        'border-accent/40',
-        'bg-accent/10',
-        'text-red-400',
-        'border-red-400/40',
-        'bg-red-500/10'
-      );
-      if (isError) {
-        statusEl.classList.add('text-red-400', 'border-red-400/40', 'bg-red-500/10');
-      } else {
-        statusEl.classList.add('text-accent', 'border-accent/40', 'bg-accent/10');
-      }
+      statusEl.classList.remove('hidden', ...okCls, ...errCls);
+      statusEl.classList.add(...(isError ? errCls : okCls));
     }
   };
 
@@ -491,7 +473,7 @@ export function initContactForm() {
     const message = String(messageEl?.value || '').trim();
     if (!message) {
       showStatus(emptyMsg, true);
-      if (messageEl && typeof messageEl.focus === 'function') messageEl.focus();
+      messageEl?.focus?.();
       return;
     }
     if (submitBtn) submitBtn.disabled = true;
@@ -503,11 +485,7 @@ export function initContactForm() {
       puzzleNum: qPuzzle ? parseInt(qPuzzle, 10) || qPuzzle : '',
     };
     const submitFn = resolveSubmitFeedbackFn();
-    const sendPromise = submitFn
-      ? submitFn(payload)
-      : Promise.resolve({ ok: true, simulated: true });
-
-    sendPromise
+    (submitFn ? submitFn(payload) : Promise.resolve({ ok: true, simulated: true }))
       .then(() => {
         showStatus(successMsg, false);
         const trackParams = { extraDetails: payload.category };
@@ -516,9 +494,7 @@ export function initContactForm() {
         trackEvent('feedback_submit', trackParams);
         if (messageEl) messageEl.value = '';
       })
-      .catch(() => {
-        showStatus(errorMsg, true);
-      })
+      .catch(() => showStatus(errorMsg, true))
       .finally(() => {
         if (submitBtn) submitBtn.disabled = false;
       });
@@ -532,31 +508,29 @@ export function initReportBugForm() {
   const isEs = isSpanishLocale();
   const t = _tKey;
   const params = getLocationSearchParams();
-  const gameEl = $id('rb-game');
-  const puzzleEl = $id('rb-puzzle');
-  const categoryEl = $id('rb-category');
-  const guessEl = $id('rb-guess');
-  const messageEl = $id('rb-message');
-  const emailEl = $id('rb-email');
-  const pillEl = $id('rb-context-pill');
-  const statusEl = $id('rb-status');
-  const submitBtn = $id('rb-submit');
+  const [gameEl, puzzleEl, categoryEl, guessEl, messageEl, emailEl, pillEl, statusEl, submitBtn] = [
+    'game',
+    'puzzle',
+    'category',
+    'guess',
+    'message',
+    'email',
+    'context-pill',
+    'status',
+    'submit',
+  ].map((s) => $id(`rb-${s}`));
 
-  const qGame = (params.get('game') || params.get('gameId') || '').trim();
-  const qPuzzle = (params.get('puzzle') || params.get('puzzleNum') || '').trim();
-  const qPuzzleId = (params.get('puzzleId') || '').trim();
-  const qGuess = (params.get('guess') || '').trim();
-  const qCategory = (params.get('category') || '').trim();
-  const isBackInTime = params.get('backInTime') === '1' || params.get('backInTime') === 'true';
+  const gp = (k) => (params.get(k) || '').trim();
+  const qGame = gp('game') || gp('gameId');
+  const qPuzzle = gp('puzzle') || gp('puzzleNum');
+  const qPuzzleId = gp('puzzleId');
+  const qGuess = gp('guess');
+  const isBackInTime = /^(?:1|true)$/.test(gp('backInTime'));
 
   selectIfValid(gameEl, qGame);
-  if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) {
-    puzzleEl.value = qPuzzle;
-  }
-  if (qGuess && guessEl) {
-    guessEl.value = qGuess;
-  }
-  selectIfValid(categoryEl, qCategory);
+  if (qPuzzle && puzzleEl && /^\d+$/.test(qPuzzle)) puzzleEl.value = qPuzzle;
+  if (qGuess && guessEl) guessEl.value = qGuess;
+  selectIfValid(categoryEl, gp('category'));
 
   const archiveBadge = t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive');
   const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
@@ -576,19 +550,16 @@ export function initReportBugForm() {
     const pnum = String(puzzleEl?.value || '').trim();
     const guess = String(guessEl?.value || '').trim();
     if (gid && gid !== 'lobby') {
-      const label =
-        gameEl.options && gameEl.options[gameEl.selectedIndex]
-          ? gameEl.options[gameEl.selectedIndex].textContent
-          : gid;
+      const label = gameEl.options?.[gameEl.selectedIndex]?.textContent || gid;
       const parts = [label];
       if (pnum) parts.push(`Puzzle #${pnum}`);
       if (isBackInTime) parts.push(archiveBadge);
       if (guess) parts.push(`${guessLabel}: ${guess}`);
       pillEl.textContent = parts.join(' · ');
-      if (pillEl.classList) pillEl.classList.remove('hidden');
+      pillEl.classList?.remove('hidden');
     } else {
       pillEl.textContent = '';
-      if (pillEl.classList) pillEl.classList.add('hidden');
+      pillEl.classList?.add('hidden');
     }
   };
 
@@ -600,9 +571,11 @@ export function initReportBugForm() {
   const showStatus = (text, ok) => {
     if (!statusEl) return;
     statusEl.textContent = text;
-    statusEl.className = ok
-      ? 'rounded-xl p-3 text-xs font-mono bg-accent/10 border border-accent/40 text-accent'
-      : 'rounded-xl p-3 text-xs font-mono bg-red-500/10 border border-red-500/40 text-red-300';
+    statusEl.className = `rounded-xl p-3 text-xs font-mono border ${
+      ok
+        ? 'bg-accent/10 border-accent/40 text-accent'
+        : 'bg-red-500/10 border-red-500/40 text-red-300'
+    }`;
   };
 
   form.addEventListener('submit', async (e) => {
@@ -624,19 +597,19 @@ export function initReportBugForm() {
         category: categoryEl ? categoryEl.value : 'Bug Report',
         message: messageEl ? messageEl.value : '',
         email: emailEl ? emailEl.value : '',
-        gameId: (gameEl && gameEl.value) || 'lobby',
+        gameId: gameEl?.value || 'lobby',
         puzzleNum: parsedPuzzle,
         puzzleId: parsedPuzzleId,
         isBackInTime,
         guess: String(guessEl?.value || '').trim(),
       });
-      if (res && res.skipped) {
+      if (res?.skipped) {
         showStatus(previewNotice, true);
       } else {
         showStatus(successMsg, true);
         trackEvent('feedback_submit', {
           extraDetails: categoryEl ? categoryEl.value : 'Bug Report',
-          gameId: (gameEl && gameEl.value) || 'report_bug',
+          gameId: gameEl?.value || 'report_bug',
           puzzleNum: parsedPuzzle,
           puzzleId: parsedPuzzleId,
           isBackInTime,

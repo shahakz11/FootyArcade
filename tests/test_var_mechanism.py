@@ -292,6 +292,242 @@ class TestVarMechanism(unittest.TestCase):
                 f"Missing versioned engines/top_transfers.min.js include in {fpath}",
             )
 
+    def test_resolve_catalog_player_id_indexes_aliases(self):
+        """Verify _resolve_catalog_player_id resolves player_id from Aliases in all_players.json."""
+        from scripts import verify_daily_puzzles as vdp
+
+        vdp._REVIEW_PLAYER_ID_MAP = None
+        # Ronaldo has Name='Ronaldo', Aliases=['Ronaldo Nazário'], player_id=3140
+        self.assertEqual(vdp._resolve_catalog_player_id("Ronaldo Nazário"), 3140)
+        self.assertEqual(vdp._resolve_catalog_player_id("Ronaldo Nazario"), 3140)
+        # Luis Figo has Name='Luis Figo', Aliases=['Luís Figo'], player_id=3446
+        self.assertEqual(vdp._resolve_catalog_player_id("Luís Figo"), 3446)
+
+    def test_apply_approved_override_populates_player_id_for_top_scorers_and_this_and_that(self):
+        """Verify apply_approved_override_to_csv falls back to catalog player_id for top_scorers and populates player_id in this_and_that answer_details."""
+        import csv
+        import json
+        import tempfile
+        from unittest import mock
+
+        from scripts import verify_daily_puzzles as vdp
+
+        vdp._REVIEW_PLAYER_ID_MAP = None
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 1. top_scorers CSV with empty override player_id -> catalog fallback resolves alias
+            scorers_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
+            with open(scorers_csv, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "selected_target",
+                        "player_name",
+                        "club_name",
+                        "goals",
+                        "appearances",
+                        "nationality",
+                        "player_id",
+                    ],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": "1",
+                        "selected_target": "La Liga",
+                        "player_name": "Luis Figo",
+                        "club_name": "Real Madrid",
+                        "goals": "10",
+                        "appearances": "30",
+                        "nationality": "Portugal",
+                        "player_id": "3446",
+                    }
+                )
+
+            # 2. this_and_that CSV -> answer_details and valid_player_ids include resolved player_id
+            tat_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+            with open(tat_csv, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "statement_a",
+                        "statement_b",
+                        "statement_a_es",
+                        "statement_b_es",
+                        "answer_names",
+                        "valid_player_ids",
+                        "total_answers",
+                        "answer_details",
+                    ],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": "1",
+                        "statement_a": "Played for Barcelona",
+                        "statement_b": "Played for Real Madrid",
+                        "statement_a_es": "Jugó en el Barcelona",
+                        "statement_b_es": "Jugó en el Real Madrid",
+                        "answer_names": json.dumps(["Luis Figo"]),
+                        "valid_player_ids": json.dumps([3446]),
+                        "total_answers": "1",
+                        "answer_details": json.dumps(
+                            [
+                                {
+                                    "name": "Luis Figo",
+                                    "player_id": 3446,
+                                    "nationality": "Portugal",
+                                    "position": "Attack",
+                                }
+                            ]
+                        ),
+                    }
+                )
+
+            orig_scorers_resolver = vdp.GAME_CSV_SCHEMAS["top_scorers"]["csv_resolver"]
+            orig_tat_resolver = vdp.GAME_CSV_SCHEMAS["this_and_that"]["csv_resolver"]
+            try:
+                vdp.GAME_CSV_SCHEMAS["top_scorers"]["csv_resolver"] = lambda _pnum: scorers_csv
+                vdp.GAME_CSV_SCHEMAS["this_and_that"]["csv_resolver"] = lambda _pnum: tat_csv
+
+                with mock.patch.object(
+                    vdp.PuzzleVerifier, "run_deterministic_audit", return_value=(None, None, None)
+                ):
+                    ok_ts, msg_ts = vdp.apply_approved_override_to_csv(
+                        {
+                            "gameId": "top_scorers",
+                            "puzzleId": "1",
+                            "puzzleNum": 1,
+                            "player_name": "Ronaldo Nazário",
+                            "goals": 25,
+                            "club": "Real Madrid",
+                            "nationality": "Brazil",
+                            "player_id": "",
+                        },
+                        recompile=False,
+                    )
+                    self.assertTrue(ok_ts, msg_ts)
+
+                    with open(scorers_csv, "r", encoding="utf-8") as f:
+                        ts_rows = list(csv.DictReader(f))
+                    self.assertEqual(ts_rows[0]["player_name"], "Ronaldo Nazário")
+                    self.assertEqual(ts_rows[0]["player_id"], "3140")
+
+                    ok_tat, msg_tat = vdp.apply_approved_override_to_csv(
+                        {
+                            "gameId": "this_and_that",
+                            "puzzleId": "1",
+                            "puzzleNum": 1,
+                            "player_name": "Ronaldo Nazário",
+                            "nationality": "Brazil",
+                            "player_id": "",
+                        },
+                        recompile=False,
+                    )
+                    self.assertTrue(ok_tat, msg_tat)
+
+                    with open(tat_csv, "r", encoding="utf-8") as f:
+                        tat_rows = list(csv.DictReader(f))
+                    details = json.loads(tat_rows[0]["answer_details"])
+                    valid_ids = json.loads(tat_rows[0]["valid_player_ids"])
+                    self.assertEqual(valid_ids, [3446, 3140])
+                    added_detail = [d for d in details if d.get("name") == "Ronaldo Nazário"][0]
+                    self.assertEqual(added_detail.get("player_id"), 3140)
+            finally:
+                vdp.GAME_CSV_SCHEMAS["top_scorers"]["csv_resolver"] = orig_scorers_resolver
+                vdp.GAME_CSV_SCHEMAS["this_and_that"]["csv_resolver"] = orig_tat_resolver
+
+    def test_sync_overrides_only_deferred_manifest_and_post_merge_marking(self):
+        """Verify sync_approved_overrides supports mark_applied=False + manifest output, and mark_overrides_applied_from_manifest stamps Applied Date later."""
+        import json
+        import tempfile
+        from unittest import mock
+
+        from scripts import verify_daily_puzzles as vdp
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self._raw = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        approved_payload = {
+            "status": "success",
+            "approved": [
+                {
+                    "rowIndex": 7,
+                    "gameId": "this_and_that",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "player_name": "Ronaldo Nazário",
+                    "appliedDate": "",
+                }
+            ],
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manifest_path = os.path.join(tmpdir, "applied.json")
+            with (
+                mock.patch.object(vdp, "get_admin_api_token", return_value="test-token"),
+                mock.patch.object(
+                    vdp.urllib.request, "urlopen", return_value=_FakeResp(approved_payload)
+                ),
+                mock.patch.object(
+                    vdp,
+                    "apply_approved_override_to_csv",
+                    return_value=(True, "Applied override"),
+                ),
+                mock.patch.object(vdp, "mark_override_applied", return_value=True) as mock_mark,
+            ):
+                applied_count = vdp.sync_approved_overrides(
+                    recompile=False, mark_applied=False, manifest_path=manifest_path
+                )
+                self.assertEqual(applied_count, 1)
+                mock_mark.assert_not_called()
+
+                with open(manifest_path, "r", encoding="utf-8") as mf:
+                    manifest = json.load(mf)
+                self.assertEqual(len(manifest), 1)
+                self.assertEqual(manifest[0]["rowIndex"], 7)
+                self.assertEqual(manifest[0]["gameId"], "this_and_that")
+
+                marked, failed = vdp.mark_overrides_applied_from_manifest(manifest_path)
+                self.assertEqual((marked, failed), (1, 0))
+                mock_mark.assert_called_once_with(
+                    7,
+                    "this_and_that",
+                    "1",
+                    puzzle_num=1,
+                    player_name="Ronaldo Nazário",
+                )
+
+    def test_sync_approved_overrides_workflow_structure(self):
+        """Verify scheduled override sync workflow runs --sync-overrides-only, validates with verify_ci.py, and only stamps Applied Date after PR merge."""
+        wf_path = os.path.join(REPO_ROOT, ".github", "workflows", "sync_approved_overrides.yml")
+        self.assertTrue(os.path.exists(wf_path), "sync_approved_overrides.yml must exist")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("schedule:", content)
+        self.assertIn("--sync-overrides-only", content)
+        self.assertIn("--defer-mark-applied", content)
+        self.assertIn("scripts/verify_ci.py", content)
+        self.assertIn("gh pr create", content)
+        self.assertIn("github.event.pull_request.merged == true", content)
+        self.assertIn("--mark-applied-from-manifest", content)
+
+        # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
+        with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), "r", encoding="utf-8") as f:
+            self.assertIn('"--no-fix"', f.read())
+
 
 if __name__ == "__main__":
     unittest.main()
