@@ -87,7 +87,47 @@ SPECIAL_BADGE_MAP = {
 }
 
 
-def resolve_criteria_info(statement):
+NATION_ES_NAMES = {
+    "England": "Inglaterra",
+    "France": "Francia",
+    "Argentina": "Argentina",
+    "Portugal": "Portugal",
+    "Brazil": "Brasil",
+    "Germany": "Alemania",
+    "Spain": "España",
+    "Italy": "Italia",
+    "Netherlands": "Países Bajos",
+    "Belgium": "Bélgica",
+    "Uruguay": "Uruguay",
+    "Nigeria": "Nigeria",
+    "Switzerland": "Suiza",
+    "Ireland": "Irlanda",
+    "Sweden": "Suecia",
+    "Mexico": "México",
+    "Norway": "Noruega",
+    "Poland": "Polonia",
+    "Colombia": "Colombia",
+    "Chile": "Chile",
+    "Denmark": "Dinamarca",
+    "Serbia": "Serbia",
+    "Wales": "Gales",
+    "Croatia": "Croacia",
+    "Scotland": "Escocia",
+    "Morocco": "Marruecos",
+    "Ivory Coast": "Costa de Marfil",
+    "United States": "Estados Unidos",
+    "South Korea": "Corea del Sur",
+    "Japan": "Japón",
+}
+
+
+def _normalize_lang(lang="en"):
+    return "es" if str(lang or "").strip().lower() == "es" else "en"
+
+
+def resolve_criteria_info(statement, lang="en"):
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
     s = statement.strip()
     badges_dir = os.path.join(BASE_DIR, "assets", "badges")
     available_badges = set(os.listdir(badges_dir)) if os.path.exists(badges_dir) else set()
@@ -117,7 +157,7 @@ def resolve_criteria_info(statement):
         badge_path = os.path.join(badges_dir, badge_file) if badge_file else None
         return {
             "type": "club",
-            "sub": "PLAYED FOR",
+            "sub": "JUGÓ EN" if is_es else "PLAYED FOR",
             "main": club,
             "badge_path": badge_path,
             "emoji": None,
@@ -125,10 +165,11 @@ def resolve_criteria_info(statement):
     elif s.startswith("Represented ") and "internationally" in s:
         nat = s.replace("Represented ", "").replace(" internationally", "").strip()
         flag = FLAG_EMOJIS.get(nat, "🌍")
+        display_nat = NATION_ES_NAMES.get(nat, nat) if is_es else nat
         return {
             "type": "nation",
-            "sub": "REPRESENTED",
-            "main": nat,
+            "sub": "SELECCIÓN" if is_es else "REPRESENTED",
+            "main": display_nat,
             "badge_path": None,
             "emoji": flag,
         }
@@ -136,7 +177,7 @@ def resolve_criteria_info(statement):
         trophy = s.replace("Won the ", "").strip()
         return {
             "type": "trophy",
-            "sub": "WON THE",
+            "sub": "GANÓ" if is_es else "WON THE",
             "main": trophy,
             "badge_path": None,
             "emoji": "🏆",
@@ -145,12 +186,18 @@ def resolve_criteria_info(statement):
         league = s.replace("Played in ", "").replace("the ", "").strip()
         return {
             "type": "league",
-            "sub": "PLAYED IN",
+            "sub": "JUGÓ EN" if is_es else "PLAYED IN",
             "main": league,
             "badge_path": None,
             "emoji": "⚽",
         }
-    return {"type": "custom", "sub": "CRITERIA", "main": s, "badge_path": None, "emoji": "⭐"}
+    return {
+        "type": "custom",
+        "sub": "CRITERIO" if is_es else "CRITERIA",
+        "main": s,
+        "badge_path": None,
+        "emoji": "⭐",
+    }
 
 
 def img_to_base64(path):
@@ -234,7 +281,9 @@ DEFAULT_SOUND_EVENTS = [
 ]
 
 
-async def render_video(game_day=2, output_mp4=None):
+async def render_video(game_day=2, output_mp4=None, lang="en"):
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
     puzzle = select_puzzle_row(df, game_day)
 
@@ -246,14 +295,16 @@ async def render_video(game_day=2, output_mp4=None):
     player_count = len(players)
     layouts = get_slot_layouts(player_count)
 
-    print(f"🎬 Rendering Video for Day {game_day}: {stmt_a} & {stmt_b} ({player_count} players)")
+    print(
+        f"🎬 Rendering Video for Day {game_day} [{norm_lang.upper()}]: {stmt_a} & {stmt_b} ({player_count} players)"
+    )
 
     sil_b64 = img_to_base64(
         os.path.join(BASE_DIR, "assets", "players", "fifa_mystery_silhouette_cropped.png")
     )
 
-    crit_a = resolve_criteria_info(stmt_a)
-    crit_b = resolve_criteria_info(stmt_b)
+    crit_a = resolve_criteria_info(stmt_a, lang=norm_lang)
+    crit_b = resolve_criteria_info(stmt_b, lang=norm_lang)
 
     if crit_a["badge_path"] and os.path.exists(crit_a["badge_path"]):
         badge_a_b64 = img_to_base64(crit_a["badge_path"])
@@ -276,7 +327,10 @@ async def render_video(game_day=2, output_mp4=None):
         nat = p.get("nationality", "Unknown")
         flag = FLAG_EMOJIS.get(nat, "🌍")
         pos = p.get("position", "Attack")
-        pos_short = "FWD" if pos == "Attack" else ("MID" if pos == "Midfield" else "DEF")
+        if is_es:
+            pos_short = "DEL" if pos == "Attack" else ("MED" if pos == "Midfield" else "DEF")
+        else:
+            pos_short = "FWD" if pos == "Attack" else ("MID" if pos == "Midfield" else "DEF")
 
         prepared_players.append(
             {
@@ -299,6 +353,26 @@ async def render_video(game_day=2, output_mp4=None):
         with open(os.path.join(BASE_DIR, "tight_header_stadium.html")) as f:
             html = f.read()
 
+        html = html.replace("{html_lang}", norm_lang)
+        html = html.replace(
+            "{header_prompt}",
+            "¿NOMBRAS A LOS JUGADORES QUE CUMPLEN AMBAS?"
+            if is_es
+            else "CAN YOU NAME THE PLAYERS WHO MATCH BOTH?",
+        )
+        html = html.replace("{connector_and}", "Y" if is_es else "&")
+        html = html.replace(
+            "{footer_cta_text}",
+            "💬 DEJA LOS NOMBRES EN LOS COMENTARIOS 👇"
+            if is_es
+            else "💬 DROP THE NAMES IN THE COMMENTS 👇",
+        )
+        html = html.replace(
+            "{playmaker_pill_btn}",
+            "JUEGA EL RETO COMPLETO EN PLAYMAKER.BEST/ES ⚽"
+            if is_es
+            else "PLAY FULL PUZZLE AT PLAYMAKER.BEST ⚽",
+        )
         html = html.replace("{card_icon_a}", card_icon_a)
         html = html.replace("{card_icon_b}", card_icon_b)
         html = html.replace("{crit_sub_a}", crit_a["sub"])
@@ -425,7 +499,8 @@ async def render_video(game_day=2, output_mp4=None):
         print("🔊 Synthesizing audio track...")
         build_audio_track(sound_events, DURATION_SEC, raw_audio)
 
-        final_out = output_mp4 or f"output_this_and_that_day_{game_day}.mp4"
+        lang_suffix = "_es" if is_es else ""
+        final_out = output_mp4 or f"output_this_and_that_day_{game_day}{lang_suffix}.mp4"
         print(f"🎬 Muxing audio into {final_out}...")
         mux_audio_to_video(raw_video, raw_audio, final_out)
         print(f"🎉 Complete! Final video rendered at: {final_out}")
@@ -439,6 +514,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", type=int, default=2)
     parser.add_argument("--output", type=str, default="test_animated_this_and_that_tight.mp4")
+    parser.add_argument("--lang", type=str, default="en", choices=["en", "es"])
     args = parser.parse_args()
 
-    asyncio.run(render_video(game_day=args.day, output_mp4=args.output))
+    asyncio.run(render_video(game_day=args.day, output_mp4=args.output, lang=args.lang))

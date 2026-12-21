@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{html_lang}">
 <head>
 <meta charset="UTF-8">
 <title>3D Stadium - Header Directly Above Grass</title>
@@ -434,7 +434,7 @@
 
   <!-- TV Broadcast Header: Floating RIGHT ABOVE THE FOOTBALL FIELD -->
   <div class="broadcast-header">
-    <div class="header-prompt">CAN YOU NAME THE PLAYERS WHO MATCH BOTH?</div>
+    <div class="header-prompt">{header_prompt}</div>
             <div class="match-criteria">
       <div class="crit-card crit-a">
         {card_icon_a}
@@ -443,7 +443,7 @@
           <div class="crit-text-main" id="crit-name-a">{crit_main_a}</div>
         </div>
       </div>
-      <div class="connector-and">&</div>
+      <div class="connector-and">{connector_and}</div>
       <div class="crit-card crit-b">
         {card_icon_b}
         <div>
@@ -456,8 +456,8 @@
 
   <!-- Footer CTA -->
   <div class="broadcast-footer">
-    <div class="footer-cta-text">💬 DROP THE NAMES IN THE COMMENTS 👇</div>
-    <div class="playmaker-pill-btn">PLAY FULL PUZZLE AT PLAYMAKER.BEST ⚽</div>
+    <div class="footer-cta-text">{footer_cta_text}</div>
+    <div class="playmaker-pill-btn">{playmaker_pill_btn}</div>
   </div>
 
 </body>

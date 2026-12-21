@@ -1029,7 +1029,9 @@ async def process_all_games(
                         "output_shorts",
                         f"this_and_that_day_{game_day}_{today_str}{lang_suffix}.mp4",
                     )
-                    video_path = await render_video(game_day=game_day, output_mp4=video_out)
+                    video_path = await render_video(
+                        game_day=game_day, output_mp4=video_out, lang=norm_lang
+                    )
 
                 elif game_id == "linem_up":
                     with open(
@@ -1155,6 +1157,7 @@ async def process_all_games(
                             output=video_out,
                             hardware_accel=True,
                             overwrite=True,
+                            lang=norm_lang,
                         )
                         if rc == 0 and os.path.exists(video_out):
                             video_path = video_out
@@ -1205,7 +1208,12 @@ async def process_all_games(
                             custom_yt_title = f"Name ONE player for {ugc_data['entity_1']} & {ugc_data['entity_2']} (No one else will say) ⚽️ #Shorts"
                 else:
                     render_res = await record_short_video(
-                        game_id=game_id, day_offset=0, fast_mode=fast_mode, port=port, force=force
+                        game_id=game_id,
+                        day_offset=0,
+                        fast_mode=fast_mode,
+                        port=port,
+                        force=force,
+                        lang=norm_lang,
                     )
                     if isinstance(render_res, tuple):
                         video_path, target_name = render_res
@@ -1452,7 +1460,7 @@ async def process_all_games(
                         game_id=game_id,
                         target_name=target_name,
                         matchday_context=matchday_context,
-                        tt_caption=clean_tiktok_caption(custom_ig_caption),
+                        tt_caption=clean_tiktok_caption(custom_ig_caption, lang=norm_lang),
                         lang=norm_lang,
                     )["tt_caption"]
                 elif build_tiktok_caption:
@@ -1490,6 +1498,7 @@ async def process_all_games(
                         caption=tt_caption,
                         privacy_level="PUBLIC_TO_EVERYONE",
                         poll_status=True,
+                        lang=norm_lang,
                     )
                     if mark_tt_as_posted:
                         mark_tt_as_posted(

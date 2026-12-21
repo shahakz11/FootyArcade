@@ -12,6 +12,7 @@ interface ComparisonCardProps {
   criterion?: string;
   localFrame: number;
   decisionOffsetFrames?: number;
+  lang?: 'en' | 'es';
 }
 
 export const ComparisonCard: React.FC<ComparisonCardProps> = ({
@@ -23,6 +24,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   criterion,
   localFrame,
   decisionOffsetFrames,
+  lang = 'en',
 }) => {
   const { fps } = useVideoConfig();
   const [failedPortraitSrc, setFailedPortraitSrc] = React.useState<string | null>(null);
@@ -197,7 +199,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
           }}
         >
           <span>✓</span>
-          <span>WINNER</span>
+          <span>{lang === 'es' ? 'GANADOR' : 'WINNER'}</span>
         </div>
       )}
 

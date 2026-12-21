@@ -28,7 +28,7 @@ DEFAULT_TTS_CONCURRENCY = 4
 DEFAULT_TTS_TIMEOUT_SEC = 20.0
 DEFAULT_FFMPEG_TIMEOUT_SEC = 15.0
 
-PRONUNCIATION_REPLACEMENTS = (
+PRONUNCIATION_REPLACEMENTS_EN = (
     (r"\bplaymaker\.best\b", "Playmaker dot best", re.IGNORECASE),
     (r"\bFC\b", "F C", 0),
     (r"\bUCL\b", "Champions League", 0),
@@ -44,6 +44,24 @@ PRONUNCIATION_REPLACEMENTS = (
     (r"\bXI\b", "eleven", 0),
 )
 
+PRONUNCIATION_REPLACEMENTS_ES = (
+    (r"\bplaymaker\.best\b", "Playmaker punto best", re.IGNORECASE),
+    (r"\bFC\b", "efe ce", 0),
+    (r"\bUCL\b", "Champions League", 0),
+    (r"\bPL\b", "Premier League", 0),
+    (r"\bCR7\b", "Cristiano Ronaldo", 0),
+    (r"\bPSG\b", "Paris Saint-Germain", 0),
+    (r"\bRB\b", "erre be", 0),
+    (r"\bAC\b", "a ce", 0),
+    (r"\bAS\b", "a ese", 0),
+    (r"\bVfB\b", "V f B", 0),
+    (r"\bTSG\b", "T S G", 0),
+    (r"\bSC\b", "ese ce", 0),
+    (r"\bXI\b", "once", 0),
+)
+
+PRONUNCIATION_REPLACEMENTS = PRONUNCIATION_REPLACEMENTS_EN
+
 
 def get_voice_for_lang(lang="en", voice=None):
     """Resolves the edge-tts voice for the given language unless an explicit voice override is set."""
@@ -57,8 +75,11 @@ def _clean_text_for_speech(text, lang="en"):
     """Sanitizes text for clean pronunciation by the TTS engine."""
     normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     t = str(text or "").strip()
+    replacements = (
+        PRONUNCIATION_REPLACEMENTS_ES if normalized_lang == "es" else PRONUNCIATION_REPLACEMENTS_EN
+    )
     # Expand domain name and common football club / squad abbreviations
-    for pattern, replacement, flags in PRONUNCIATION_REPLACEMENTS:
+    for pattern, replacement, flags in replacements:
         t = re.sub(pattern, replacement, t, flags=flags)
     if normalized_lang == "es":
         t = re.sub(r"#(\d+)", r"número \1", t)

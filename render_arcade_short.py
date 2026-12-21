@@ -155,6 +155,10 @@ def draw_player_silhouette(size=(220, 240)):
     return im
 
 
+def _normalize_lang(lang="en"):
+    return "es" if str(lang or "").strip().lower() == "es" else "en"
+
+
 def render_transfer_card(
     from_club,
     to_club,
@@ -165,10 +169,12 @@ def render_transfer_card(
     mystery_countdown=None,
     card_width=CARD_WIDTH,
     card_height=170,
+    lang="en",
 ):
     """
     Renders an individual glassmorphism transfer card with official club crests.
     """
+    is_es = _normalize_lang(lang) == "es"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -222,14 +228,19 @@ def render_transfer_card(
     font_player = get_font(34, bold=True, role="ui")
     if is_mystery:
         if mystery_countdown is not None and mystery_countdown > 0:
-            status_text = f"⏱️ GUESS IN {int(math.ceil(mystery_countdown))}s..."
+            status_text = (
+                f"⏱️ ADIVINA EN {int(math.ceil(mystery_countdown))}s..."
+                if is_es
+                else f"⏱️ GUESS IN {int(math.ceil(mystery_countdown))}s..."
+            )
             status_color = (255, 215, 0, 255)
         else:
-            status_text = "❓ WHO IS NUMBER ONE? ❓"
+            status_text = "❓ ¿QUIÉN ES EL NÚMERO UNO? ❓" if is_es else "❓ WHO IS NUMBER ONE? ❓"
             status_color = rgba(PITCH_NEON_RGB, 255)
         draw.text((center_x, 132), status_text, fill=status_color, font=font_player, anchor="mm")
     else:
-        name_str = f"✔ {player_name.upper()}" if player_name else "✔ VERIFIED"
+        default_verified = "✔ VERIFICADO" if is_es else "✔ VERIFIED"
+        name_str = f"✔ {player_name.upper()}" if player_name else default_verified
         draw.text(
             (center_x, 132), name_str, fill=rgba(PITCH_NEON_RGB, 255), font=font_player, anchor="mm"
         )
@@ -238,9 +249,10 @@ def render_transfer_card(
 
 
 def _build_mystery_spotlight_card_base(
-    from_club, to_club, fee_str, card_width=CARD_WIDTH, card_height=400
+    from_club, to_club, fee_str, card_width=CARD_WIDTH, card_height=400, lang="en"
 ):
     """Pre-renders the static portion of the Mystery Centerpiece Card."""
+    is_es = _normalize_lang(lang) == "es"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -262,7 +274,7 @@ def _build_mystery_spotlight_card_base(
     font_head = get_font(28, bold=True, role="ui")
     draw.text(
         (card_width // 2, 37),
-        "🏆 #1 RECORD SIGNING",
+        "🏆 #1 FICHAJE RÉCORD" if is_es else "🏆 #1 RECORD SIGNING",
         fill=rgba(PITCH_BLACK_RGB, 255),
         font=font_head,
         anchor="mm",
@@ -309,7 +321,7 @@ def _build_mystery_spotlight_card_base(
     font_teaser = get_font(30, bold=True, role="headline")
     draw.text(
         (center_x, 366),
-        "CAN YOU NAME HIM BEFORE TIME OUT?",
+        "¿LO NOMBRAS ANTES DEL TIEMPO?" if is_es else "CAN YOU NAME HIM BEFORE TIME OUT?",
         fill=rgba(TEXT_CRISP_RGB, 255),
         font=font_teaser,
         anchor="mm",
@@ -326,6 +338,7 @@ def render_mystery_spotlight_card(
     card_width=CARD_WIDTH,
     card_height=400,
     base_card=None,
+    lang="en",
 ):
     """
     Renders the dramatic large Mystery Centerpiece Card with player silhouette,
@@ -335,7 +348,7 @@ def render_mystery_spotlight_card(
         card = base_card.copy()
     else:
         card = _build_mystery_spotlight_card_base(
-            from_club, to_club, fee_str, card_width=card_width, card_height=card_height
+            from_club, to_club, fee_str, card_width=card_width, card_height=card_height, lang=lang
         )
 
     # Dynamic Arc countdown
@@ -379,10 +392,12 @@ def render_career_step_card(
     mystery_countdown=None,
     card_width=CARD_WIDTH,
     card_height=165,
+    lang="en",
 ):
     """
     Renders a backwards career path card for Transfer Destination.
     """
+    is_es = _normalize_lang(lang) == "es"
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -396,7 +411,11 @@ def render_career_step_card(
     font_step = get_font(22, bold=True, role="ui")
     draw.rounded_rectangle([18, 12, 124, 48], radius=10, fill=rgba(PITCH_NEON_RGB, 240))
     draw.text(
-        (71, 30), f"STEP {step_num}", fill=rgba(PITCH_BLACK_RGB, 255), font=font_step, anchor="mm"
+        (71, 30),
+        f"PASO {step_num}" if is_es else f"STEP {step_num}",
+        fill=rgba(PITCH_BLACK_RGB, 255),
+        font=font_step,
+        anchor="mm",
     )
 
     # Badges
@@ -417,7 +436,7 @@ def render_career_step_card(
     font_sub = get_font(22, bold=False, role="data")
     draw.text(
         (center_x, 58),
-        "TRANSFERRED FROM",
+        "TRASPASADO DESDE" if is_es else "TRANSFERRED FROM",
         fill=rgba(MUTED_SLATE_RGB, 255),
         font=font_sub,
         anchor="mm",
@@ -437,7 +456,7 @@ def render_career_step_card(
         font_label = get_font(28, bold=True, role="ui")
         draw.text(
             (center_x, 128),
-            "MYSTERY ORIGIN CLUB",
+            "CLUB DE ORIGEN OCULTO" if is_es else "MYSTERY ORIGIN CLUB",
             fill=rgba(PITCH_NEON_RGB, 255),
             font=font_label,
             anchor="mm",
@@ -499,8 +518,9 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
     return header
 
 
-def render_bottom_cta():
+def render_bottom_cta(lang="en"):
     """Renders the bottom high-contrast Pitch Neon CTA banner (clears y <= 1520 & x <= 920)."""
+    is_es = _normalize_lang(lang) == "es"
     cta = Image.new("RGBA", (WIDTH, CTA_HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cta)
 
@@ -518,7 +538,7 @@ def render_bottom_cta():
     font_cta = get_font(40, bold=True, role="headline")
     draw.text(
         (cx, 64),
-        "👇 COMMENT YOUR ANSWER",
+        "👇 COMENTA TU RESPUESTA" if is_es else "👇 COMMENT YOUR ANSWER",
         fill=rgba(PITCH_NEON_RGB, 255),
         font=font_cta,
         anchor="mm",
@@ -527,7 +547,11 @@ def render_bottom_cta():
     # Website link strictly above CTA_HEIGHT bottom
     font_url = get_font(28, bold=True, role="ui")
     draw.text(
-        (cx, 152), "playmaker.best", fill=rgba(TEXT_CRISP_RGB, 245), font=font_url, anchor="mm"
+        (cx, 152),
+        "playmaker.best/es" if is_es else "playmaker.best",
+        fill=rgba(TEXT_CRISP_RGB, 245),
+        font=font_url,
+        anchor="mm",
     )
 
     return cta
@@ -663,29 +687,36 @@ def build_arcade_timeline(
     return cue_timeline, sfx_timeline, resolved_schedule, total_duration
 
 
-async def render_arcade_video(game_id="top_transfers", output_path=None, force=False):
+async def render_arcade_video(game_id="top_transfers", output_path=None, force=False, lang="en"):
     """
     Synthesizes the complete 1080x1920 MP4 video for game_id using direct canvas rendering.
     """
-    print(f"🎬 Initializing Arcade Video Synthesis for '{game_id}'...")
+    norm_lang = _normalize_lang(lang)
+    is_es = norm_lang == "es"
+    print(f"🎬 Initializing Arcade Video Synthesis for '{game_id}' [{norm_lang.upper()}]...")
     payload = load_game_payload(game_id)
     target_name = payload["target_name"]
     date_str = datetime.date.today().strftime("%Y-%m-%d")
 
     if not output_path:
         sanitized = re.sub(r"[^\w\-]", "", target_name.replace(" ", "_"))
-        output_path = os.path.join(BASE_DIR, f"output_arcade_{game_id}_{sanitized}_{date_str}.mp4")
+        lang_suffix = "_es" if is_es else ""
+        output_path = os.path.join(
+            BASE_DIR, f"output_arcade_{game_id}_{sanitized}_{date_str}{lang_suffix}.mp4"
+        )
 
     if not force and os.path.exists(output_path) and os.path.getsize(output_path) > 1000000:
         print(f"⚡ Video already exists: {output_path}. Skipping.")
         return output_path
 
     # 1. Synthesize Audio & Commentary
-    voice_script = get_game_voice_script(game_id, target_name=target_name, extra_data=payload)
+    voice_script = get_game_voice_script(
+        game_id, target_name=target_name, extra_data=payload, lang=norm_lang
+    )
 
     with tempfile.TemporaryDirectory(prefix=f"arcade_{game_id}_") as temp_dir:
         print("🎙️ Pre-synthesizing voice cues...")
-        cues = await pre_synthesize_voice_script(voice_script, temp_dir)
+        cues = await pre_synthesize_voice_script(voice_script, temp_dir, lang=norm_lang)
         for k, v in cues.items():
             print(f'   [{k}]: "{v["text"]}" ({v["duration"]:.2f}s)')
 
@@ -707,12 +738,22 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
 
         # Pre-render static base templates
         bg_base = create_stadium_background(WIDTH, HEIGHT)
-        header_base = render_top_header(
-            f"CAN YOU GUESS {target_name}'S RECORD TRANSFERS?"
-            if game_id == "top_transfers"
-            else f"GUESS {target_name}'S CAREER BACKWARDS!"
-        )
-        cta_base = render_bottom_cta()
+        if is_es:
+            header_title = (
+                f"¿ADIVINAS LOS FICHAJES RÉCORD DE {target_name}?"
+                if game_id == "top_transfers"
+                else f"¡ADIVINA LA CARRERA DE {target_name} AL REVÉS!"
+            )
+            header_subtitle = "🔥 ¡SOLO EL 1% LO RESUELVE!"
+        else:
+            header_title = (
+                f"CAN YOU GUESS {target_name}'S RECORD TRANSFERS?"
+                if game_id == "top_transfers"
+                else f"GUESS {target_name}'S CAREER BACKWARDS!"
+            )
+            header_subtitle = "🔥 ONLY 1% CAN SOLVE THIS!"
+        header_base = render_top_header(header_title, subtitle_text=header_subtitle)
+        cta_base = render_bottom_cta(lang=norm_lang)
 
         transfers = payload["transfers"]
 
@@ -731,6 +772,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     fee_str=format_fee(t5.get("transfer_fee", 0)),
                     player_name=t5.get("player_name", ""),
                     rank=5,
+                    lang=norm_lang,
                 )
             if len(transfers) > 1:
                 t2 = transfers[1]
@@ -740,6 +782,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     fee_str=format_fee(t2.get("transfer_fee", 0)),
                     player_name=t2.get("player_name", ""),
                     rank=2,
+                    lang=norm_lang,
                 )
         else:  # transfer_destination
             if len(transfers) > 0:
@@ -749,6 +792,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     from_club=s1.get("from_club_name", "Previous Club"),
                     to_club=s1.get("to_club_name", "Current Club"),
                     fee_str=format_fee(s1.get("transfer_fee", 0)),
+                    lang=norm_lang,
                 )
             if len(transfers) > 1:
                 s1_from = transfers[0].get("from_club_name", "Club")
@@ -758,6 +802,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     from_club=s2.get("from_club_name", "Earlier Club"),
                     to_club=s2.get("to_club_name", s1_from),
                     fee_str=format_fee(s2.get("transfer_fee", 0)),
+                    lang=norm_lang,
                 )
 
         # Pre-render static mystery spotlight card base once outside the frame loop
@@ -780,12 +825,13 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                 mystery_fee_str = (
                     format_fee(s_mystery.get("transfer_fee", 0))
                     if s_mystery.get("transfer_fee")
-                    else "YOUTH / ACADEMY"
+                    else ("CANTERA / JUVENIL" if is_es else "YOUTH / ACADEMY")
                 )
             static_mystery_base = _build_mystery_spotlight_card_base(
                 from_club=mystery_from_club,
                 to_club=mystery_to_club,
                 fee_str=mystery_fee_str,
+                lang=norm_lang,
             )
 
         caption_cache = {}
@@ -901,6 +947,7 @@ if __name__ == "__main__":
         "--game", default="top_transfers", choices=["top_transfers", "transfer_destination"]
     )
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--lang", default="en", choices=["en", "es"])
     args = parser.parse_args()
 
-    asyncio.run(render_arcade_video(game_id=args.game, force=args.force))
+    asyncio.run(render_arcade_video(game_id=args.game, force=args.force, lang=args.lang))
