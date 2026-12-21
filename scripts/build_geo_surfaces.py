@@ -38,7 +38,6 @@ from scripts.jsonld_graph import (
     get_daily_cadence_time,
     get_dataset_cutoff,
     get_editorial_review_date,
-    get_stable_file_lastmod,
     resolve_date_modified,
     resolve_manifest_lastmod,
 )
@@ -282,7 +281,11 @@ def _replace_between_markers(content, start_marker, end_marker, replacement):
     if not pattern.search(content):
         return content, False
     updated = pattern.sub(
-        lambda m: f"{m.group(1)}\n{replacement}\n{m.group(2)}",
+        lambda m: (
+            f"{m.group(1)}\n{replacement}\n{m.group(2)}"
+            if replacement
+            else f"{m.group(1)}\n{m.group(2)}"
+        ),
         content,
         count=1,
     )
@@ -2009,37 +2012,23 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
 def sync_game_template(
     game_cfg, template_path, games=None, seo_metadata=None, date_modified=None, root_dir=None
 ):
-    """Syncs GEO:JSONLD, GEO:ARTICLE, and GEO:HOWTO_FAQ blocks inside templates/*_template.html from games.json and seo_metadata.json."""
+    """Syncs GEO:ARTICLE and GEO:HOWTO_FAQ blocks inside templates/*_template.html from games.json and seo_metadata.json while keeping GEO:JSONLD markers empty."""
     with open(template_path, "r", encoding="utf-8") as f:
         content = f.read()
 
     base_dir = root_dir or _ROOT_DIR
-    gid = game_cfg["id"]
-    resolved_lastmod = (
-        date_modified
-        if date_modified is not None
-        else get_stable_file_lastmod(f"games/{gid}.html", root_dir=base_dir)
-    )
     registry = seo_metadata if seo_metadata is not None else load_seo_metadata(root_dir=base_dir)
 
-    jsonld_script = render_game_jsonld_script(
-        game_cfg,
-        lang="en",
-        indent="    ",
-        games=games,
-        date_modified=resolved_lastmod,
-        seo_metadata=registry,
-    )
     article_html = render_game_article(game_cfg, lang="en", indent="            ")
     howto_faq_html = render_game_howto_faq(
         game_cfg, lang="en", indent="            ", seo_metadata=registry
     )
 
-    updated, _ = _replace_between_markers(
+    updated, matched_jsonld = _replace_between_markers(
         content,
         "<!-- GEO:JSONLD_START -->",
         "<!-- GEO:JSONLD_END -->",
-        jsonld_script,
+        "",
     )
     updated, matched_article = _replace_between_markers(
         updated,
@@ -2053,9 +2042,9 @@ def sync_game_template(
         "<!-- GEO:HOWTO_FAQ_END -->",
         howto_faq_html,
     )
-    if not matched_article or not matched_faq:
+    if not matched_jsonld or not matched_article or not matched_faq:
         raise ValueError(
-            f"Missing GEO:ARTICLE or GEO:HOWTO_FAQ markers in template {template_path}"
+            f"Missing GEO:JSONLD, GEO:ARTICLE, or GEO:HOWTO_FAQ markers in template {template_path}"
         )
 
     with open(template_path, "w", encoding="utf-8") as f:
