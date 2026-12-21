@@ -1142,6 +1142,1044 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             ],
         },
     },
+    "club_connect_strategy": {
+        "en": {
+            "route_key": "club_connect_strategy",
+            "game_id": "club_connect",
+            "accent": "#e879f9",
+            "icon": "hub",
+            "title": "Club Connect Strategy Guide: Guess the Club Quiz | Playmaker",
+            "description": (
+                "Master Playmaker's Club Connect quiz: decode 5 Transfermarkt signings from "
+                "bargain to record fee, use card hints smartly, and protect your 3 lives."
+            ),
+            "h1_prefix": "CLUB CONNECT",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to identify the mystery buying club from 5 ascending permanent Transfermarkt "
+                "signings using arrival years, selling-club hints, and 3-life discipline."
+            ),
+            "crumb_label": "Club Connect Strategy",
+            "cta_label": "Play Today's Club Connect",
+            "summary_label": "HOW CLUB CONNECT WORKS IN PLAYMAKER",
+            "summary_body": (
+                "Club Connect is Playmaker's daily reverse-deduction transfer puzzle. Every day at "
+                "00:00 UTC, one mystery buying club is anchored to five verified permanent "
+                "Transfermarkt signings (updated to June 2026), ordered strictly from the cheapest "
+                "of the five arrivals on Card #1 up to the most expensive signing on Card #5. You "
+                "start with Card #1 flipped and 3 lives: each wrong club guess costs 1 life and "
+                "automatically reveals the next signing, while optional card hints uncover the "
+                "selling club and exact Euro (€) fee. Winning on Card #1 or Card #2 comes down to "
+                "treating each player as a league, era, and budget fingerprint."
+            ),
+            "table_id": "club-connect-benchmarks-table-heading",
+            "table_h2": "VERIFIED TRANSFERMARKT BUYING-CLUB SIGNING SIGNATURES",
+            "table_pill": "5 ASCENDING SIGNINGS · 3 LIVES · JUNE 2026",
+            "table_headers": [
+                "Buying Club",
+                "Verified Permanent Arrivals",
+                "Peak Fee (€)",
+                "Club Connect Deduction Cue",
+            ],
+            "table_rows": [
+                (
+                    "Liverpool",
+                    "Alexander Isak (€145.0M, 2025) · Florian Wirtz (€125.0M, 2025) · Hugo Ekitiké (€95.0M, 2025)",
+                    "€145.0M",
+                    "Bundle of 2025 Bundesliga/Premier League marquee fees plus 2018–2023 signings like Alisson (€72.5M) and Szoboszlai (€70.0M).",
+                ),
+                (
+                    "Chelsea",
+                    "Enzo Fernández (€121.0M, 2023) · Moisés Caicedo (€116.0M, 2023) · Romelu Lukaku (€113.0M, 2021)",
+                    "€121.0M",
+                    "Multiple €100M+ arrivals clustered in 2021–2023 plus Kepa Arrizabalaga (€80.0M, 2018) from Athletic Club.",
+                ),
+                (
+                    "Real Madrid",
+                    "Jude Bellingham (€127.0M, 2023) · Eden Hazard (€120.8M, 2019) · Gareth Bale (€101.0M, 2013)",
+                    "€127.0M",
+                    "Decade-spanning Galáctico fees across 2013, 2019, and 2023 from Premier League and Bundesliga sellers.",
+                ),
+                (
+                    "Barcelona",
+                    "Ousmane Dembélé (€148.0M, 2017) · Philippe Coutinho (€135.0M, 2018) · Antoine Griezmann (€120.0M, 2019)",
+                    "€148.0M",
+                    "Three consecutive €120M+ summers (2017–2019) immediately following Neymar's €222.0M exit to PSG.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "ASCENDING FEE ARCHITECTURE",
+                    "title": "Read Card #1 as a League and Era Filter, Not a Blind Guess",
+                    "paragraphs": [
+                        "Because Club Connect gives you only 3 lives, firing a rushed guess on Card #1 is the fastest way to burn your safety net. Every board orders its five featured footballers from the lowest permanent transfer fee on Card #1 up to the headline record arrival on Card #5. That ascending structure tells you two things immediately: Card #1 is often a rotation starter, a goalkeeper, or a pre-inflation transfer whose fee sits well below the club's marquee ceiling, while Cards #4 and #5 narrow the field to a handful of elite spenders.",
+                        "Before typing any club name, trace the revealed player's permanent senior transfers in your head. Remember that Club Connect uses the same Transfermarkt permanent-transfer ledger as Top Transfers (updated to June 2026), meaning temporary loan destinations never qualify as the mystery club. If Card #1 is Luis Díaz (€49.0M from Porto in January 2022) or Naby Keïta (€60.0M from Leipzig in 2018), ask which club bought permanently from that exact selling club in that exact transfer window.",
+                        "When you already know a player moved twice for major fees—such as Romelu Lukaku (Chelsea, Everton, Manchester United, Inter, Napoli)—do not guess randomly between those five clubs on Card #1. Tap the card lightbulb hint first to see the selling club and exact Euro (€) fee, which instantly pins the transfer to one unmistakable buying club.",
+                    ],
+                    "tip": "Use the card lightbulb hint before risking Life #1 whenever a player made two or more permanent moves above €20M.",
+                },
+                {
+                    "num": "02",
+                    "badge": "CARD HINTS & CROSS-CLUB TRIANGULATION",
+                    "title": "Combine Selling-Club Clues, Transfer Windows, and Budget Ceilings",
+                    "paragraphs": [
+                        "The selling-club and Euro-fee hint on each revealed card is your highest-leverage tool in Club Connect. Seeing 'From Benfica · €121.0M' or 'From Brighton · €116.0M' eliminates every rival club immediately, even if you could not recall whether a player's second move was a loan or a permanent deal. Even on mid-tier European clubs, domestic feeder pipelines—such as Portuguese clubs selling to Premier League sides, or Bundesliga clubs selling to Bayern Munich and Liverpool—narrow 130+ possible answer clubs down to two or three realistic buyers.",
+                        "Pay close attention to the transfer year shown alongside the fee. Clubs go through distinct spending cycles: Barcelona's post-2017 spree (Dembélé €148.0M, Coutinho €135.0M, Griezmann €120.0M), Chelsea's 2023 rebuild (Enzo Fernández €121.0M, Moisés Caicedo €116.0M), and Liverpool's 2025 overhaul (Alexander Isak €145.0M, Florian Wirtz €125.0M, Hugo Ekitiké €95.0M) each leave unmistakable chronological fingerprints.",
+                        "If you do miss on Card #1 and unlock Card #2, stop and intersect both players' permanent buying clubs before submitting again. Very few clubs worldwide share two specific permanent signings in the same price bracket—intersecting Card #1 and Card #2 solves the vast majority of daily and League Mode boards with 2 lives to spare.",
+                    ],
+                    "tip": "Never guess a club that cannot afford the ascending fee curve: if Card #1 already costs €45M+, the mystery club is almost certainly a Champions League regular or Saudi Pro League spender.",
+                },
+                {
+                    "num": "03",
+                    "badge": "LEAGUE PACKS & VERIFICATION",
+                    "title": "Sharpen Pattern Recognition in Curated League Mode Packs",
+                    "paragraphs": [
+                        "Club Connect is one of Playmaker's flagship League Mode experiences, with curated competition packs for the Premier League (23 puzzles), La Liga (13 puzzles), and UEFA Champions League (38 puzzles) hosted directly on dedicated self-canonical pages. Practicing inside a single league lets you memorize club-specific fee ladders—like Tottenham, Arsenal, Newcastle United, Atlético Madrid, and Real Sociedad—without mixing up domestic tiers.",
+                        "Because Club Connect tracks permanent fees strictly in Euros (€) from Transfermarkt updated to June 2026, watch out for British pound (£) media headlines that make Premier League arrivals sound cheaper in numerical terms than their Euro equivalents. Always compare the Euro figure on the card hint against the buying club's known Euro record.",
+                        "Club Connect supports Playmaker's live Check VAR appeal workflow so you can contest club aliases or edge-case formatting directly on the board while keeping your daily streak and League Mode progress cleanly separated.",
+                    ],
+                    "tip": "Play the Premier League, La Liga, and Champions League Club Connect packs to drill club transfer ladders without touching your daily streak.",
+                },
+            ],
+            "faqs": [
+                (
+                    "How many lives and player clues do you get in Club Connect?",
+                    "You start with 3 lives and 1 revealed player clue (the cheapest of the 5 featured signings). Each wrong guess deducts 1 life and automatically flips the next player clue in ascending transfer-fee order.",
+                ),
+                (
+                    "Do loan signings count in Club Connect?",
+                    "No. Club Connect uses verified permanent Transfermarkt signings updated to June 2026 and excludes temporary loan spells.",
+                ),
+                (
+                    "What do the lightbulb hints on each Club Connect card reveal?",
+                    "Clicking the lightbulb hint on any revealed player card uncovers the selling club they arrived from and the verified permanent transfer fee in Euros (€).",
+                ),
+                (
+                    "Does Club Connect support Check VAR appeals?",
+                    "Yes. Club Connect includes Playmaker's live Check VAR appeal button to audit contested club aliases against verified Transfermarkt records.",
+                ),
+                (
+                    "Can I play Club Connect filtered by Premier League, La Liga, or Champions League?",
+                    "Yes. Playmaker hosts dedicated playable League Mode pages for Premier League (23 puzzles), La Liga (13 puzzles), and Champions League (38 puzzles) with separate progress tracking.",
+                ),
+                (
+                    "When does daily Club Connect reset?",
+                    "Daily Club Connect resets at 00:00 UTC every day alongside all 12 Playmaker modes and includes a 7-day back-in-time archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "club_connect_strategy",
+            "game_id": "club_connect",
+            "accent": "#e879f9",
+            "icon": "hub",
+            "title": "Guía de Estrategia de Conexión de Clubes | Playmaker",
+            "description": (
+                "Domina Conexión de Clubes en Playmaker: descifra 5 fichajes y traspasos en "
+                "Transfermarkt, aprovecha las pistas de carta y protege tus 3 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "CONEXIÓN DE CLUBES",
+            "subtitle": (
+                "Cómo identificar el club comprador misterioso a partir de 5 fichajes y traspasos "
+                "permanentes en Transfermarkt usando pistas de club vendedor y tus 3 vidas."
+            ),
+            "crumb_label": "Estrategia de Conexión de Clubes",
+            "cta_label": "Jugar Conexión de Clubes Hoy",
+            "summary_label": "CÓMO FUNCIONA CONEXIÓN DE CLUBES EN PLAYMAKER",
+            "summary_body": (
+                "Conexión de Clubes es el puzzle diario de deducción inversa de Playmaker. Cada "
+                "día a las 00:00 UTC, un club comprador misterioso se vincula a cinco fichajes y "
+                "traspasos permanentes verificados en Transfermarkt (actualizados a junio de 2026), "
+                "ordenados de menor a mayor importe desde la Carta #1 hasta la Carta #5. Empiezas "
+                "con la primera carta volteada y 3 vidas: cada fallo resta 1 vida y revela el "
+                "siguiente fichaje, mientras las pistas de bombilla descubren el club de origen y "
+                "la tarifa exacta en euros (€). Acertar en la Carta #1 o #2 consiste en leer la "
+                "liga, la época y el perfil presupuestario del plantel."
+            ),
+            "table_id": "club-connect-benchmarks-table-heading",
+            "table_h2": "HUELLAS VERIFICADAS DE CLUBES COMPRADORES EN TRANSFERMARKT",
+            "table_pill": "5 FICHAJES ASCENDENTES · 3 VIDAS · JUNIO 2026",
+            "table_headers": [
+                "Club Comprador",
+                "Traspasos Permanentes Verificados",
+                "Récord (€)",
+                "Pista Táctica en Conexión de Clubes",
+            ],
+            "table_rows": [
+                (
+                    "Liverpool",
+                    "Alexander Isak (€145.0M, 2025) · Florian Wirtz (€125.0M, 2025) · Hugo Ekitiké (€95.0M, 2025)",
+                    "€145.0M",
+                    "Bloque récord de 2025 junto a llegadas previas como el arquero/portero Alisson (€72.5M) y Szoboszlai (€70.0M).",
+                ),
+                (
+                    "Chelsea",
+                    "Enzo Fernández (€121.0M, 2023) · Moisés Caicedo (€116.0M, 2023) · Romelu Lukaku (€113.0M, 2021)",
+                    "€121.0M",
+                    "Varios traspasos por encima de €100M entre 2021 y 2023 más Kepa Arrizabalaga (€80.0M, 2018).",
+                ),
+                (
+                    "Real Madrid",
+                    "Jude Bellingham (€127.0M, 2023) · Eden Hazard (€120.8M, 2019) · Gareth Bale (€101.0M, 2013)",
+                    "€127.0M",
+                    "Fichajes galácticos repartidos en 2013, 2019 y 2023 procedentes de Premier League y Bundesliga.",
+                ),
+                (
+                    "Barcelona",
+                    "Ousmane Dembélé (€148.0M, 2017) · Philippe Coutinho (€135.0M, 2018) · Antoine Griezmann (€120.0M, 2019)",
+                    "€120M–€148M",
+                    "Tres veranos consecutivos por encima de €120M (2017–2019) justo tras la salida de Neymar al PSG.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "ESCALERA ASCENDENTE DE IMPORTES",
+                    "title": "Usa la Carta #1 como Filtro de Liga y Época Antes de Arriesgar",
+                    "paragraphs": [
+                        "Como Conexión de Clubes solo concede 3 vidas, enviar una respuesta apresurada en la Carta #1 es el error más costoso del modo. El tablero ordena siempre a los cinco futbolistas desde el fichaje más económico en la Carta #1 hasta el traspaso más caro en la Carta #5. Esa escalera ascendente te da una lectura inmediata: la Carta #1 suele ser un titular de rotación, un arquero o portero clave, o una incorporación previa a la inflación reciente, mientras las Cartas #4 y #5 reducen el universo a unos pocos gigantes.",
+                        "Antes de escribir un club, repasa únicamente los traspasos permanentes sénior del jugador. Conexión de Clubes comparte la base permanente de Transfermarkt con Top Fichajes (actualizada a junio de 2026), por lo que las cesiones simples nunca cuentan como club comprador. Si aparece Luis Díaz (€49.0M desde el Porto en enero de 2022) o Naby Keïta (€60.0M desde Leipzig en 2018), pregúntate qué plantilla cerró esa compra definitiva en esa ventana exacta.",
+                        "Si el futbolista protagonizó varios traspasos grandes —como Romelu Lukaku por Chelsea, Everton, Manchester United, Inter y Napoli—, no elijas al azar en la Carta #1. Activa primero la pista de bombilla de la tarjeta para ver el club vendedor y el importe exacto en euros (€), lo que identifica al comprador al instante.",
+                    ],
+                    "tip": "Abre la pista de bombilla antes de gastar tu primera vida siempre que el futbolista haya sumado dos o más traspasos permanentes por encima de €20M.",
+                },
+                {
+                    "num": "02",
+                    "badge": "PISTAS DE CARTA Y TRIANGULACIÓN",
+                    "title": "Cruza Club Vendedor, Ventana de Mercado y Techo Presupuestario",
+                    "paragraphs": [
+                        "La pista de club vendedor e importe en euros (€) es la herramienta más potente de Conexión de Clubes. Leer «Desde Benfica · €121.0M» o «Desde Brighton · €116.0M» descarta a todos los rivales de golpe, incluso si dudabas sobre si un movimiento previo fue cesión o compra definitiva. También revela rutas habituales de mercado —como Benfica y Porto hacia la Premier League, o Bundesliga hacia Bayern y Liverpool— que reducen más de 130 clubes posibles a dos o tres candidatos reales.",
+                        "Fíjate en el año de cada traspaso. Los ciclos de inversión dejan firmas clarísimas en cada plantel: la oleada del Barcelona entre 2017 y 2019 (Dembélé €148.0M, Coutinho €135.0M, Griezmann €120.0M), la reconstrucción del Chelsea en 2023 (Enzo Fernández €121.0M, Moisés Caicedo €116.0M) y el salto del Liverpool en 2025 (Alexander Isak €145.0M, Florian Wirtz €125.0M, Hugo Ekitiké €95.0M).",
+                        "Si fallas en la Carta #1 y se voltea la Carta #2, detente a cruzar los clubes compradores permanentes de ambos jugadores antes de responder de nuevo. Casi ningún club del mundo comparte dos fichajes concretos en el mismo rango de precio, por lo que la intersección de dos cartas resuelve la gran mayoría de tableros con 2 vidas intactas.",
+                    ],
+                    "tip": "Descarta clubes sin capacidad económica para la curva de precios: si la Carta #1 ya supera los €45M, el club misterioso casi siempre compite en Champions League o Arabia Saudí.",
+                },
+                {
+                    "num": "03",
+                    "badge": "PACKS DE LIGA Y VERIFICACIÓN",
+                    "title": "Entrena Escaleras de Fichajes en los Packs de Liga Dedicados",
+                    "paragraphs": [
+                        "Conexión de Clubes cuenta con páginas jugables dedicadas en Modo Liga para Premier League (23 puzzles), La Liga (13 puzzles) y Champions League (38 puzzles). Practicar dentro de una sola competición te ayuda a memorizar las escaleras de fichajes y traspasos de clubes como Arsenal, Tottenham, Atlético de Madrid o Sevilla sin mezclar ligas.",
+                        "Todos los importes de Conexión de Clubes están estandarizados en euros (€) según Transfermarkt a junio de 2026. No confundas cifras en libras esterlinas (£) de la prensa inglesa con los euros oficiales que aparecen en las pistas de tarjeta.",
+                        "Conexión de Clubes integra el botón Revisar VAR para auditar alias de clubes en tiempo real, y guarda el progreso de cada pack de liga por separado sin afectar tu racha diaria.",
+                    ],
+                    "tip": "Alterna entre los packs de Premier League, La Liga y Champions League para dominar los fichajes de cada plantel sin tocar tu racha diaria.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Cuántas vidas y pistas de jugadores tienes en Conexión de Clubes?",
+                    "Empiezas con 3 vidas y 1 carta revelada (el fichaje más barato de los 5). Cada fallo resta 1 vida y voltea automáticamente el siguiente jugador en orden ascendente de importe.",
+                ),
+                (
+                    "¿Cuentan las cesiones en Conexión de Clubes?",
+                    "No. Conexión de Clubes utiliza exclusivamente fichajes y traspasos permanentes verificados en Transfermarkt hasta junio de 2026 y excluye cesiones temporales.",
+                ),
+                (
+                    "¿Qué revelan las pistas de bombilla en cada tarjeta?",
+                    "Al pulsar la bombilla en cualquier carta revelada descubres el club vendedor de origen y el importe permanente verificado en euros (€).",
+                ),
+                (
+                    "¿Conexión de Clubes tiene apelación Revisar VAR en vivo?",
+                    "Sí. Conexión de Clubes integra el botón Revisar VAR para auditar en tiempo real alias de clubes frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Puedo jugar Conexión de Clubes filtrado por Premier League, La Liga o Champions League?",
+                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (23 puzzles), La Liga (13 puzzles) y Champions League (38 puzzles) con progreso independiente.",
+                ),
+                (
+                    "¿Cuándo se reinicia Conexión de Clubes diario?",
+                    "Cada día a las 00:00 UTC junto a los 12 modos de Playmaker, con un archivo jugable de los últimos 7 días.",
+                ),
+            ],
+        },
+    },
+    "player_chain_strategy": {
+        "en": {
+            "route_key": "player_chain_strategy",
+            "game_id": "player_chain",
+            "accent": "#38bdf8",
+            "icon": "link",
+            "title": "Player Chain Strategy Guide: Career Path Tactics | Playmaker",
+            "description": (
+                "Beat Playmaker's daily Player Chain career puzzle: use safe bridge players "
+                "across club chains, unlock nationality clues, and land instant wins."
+            ),
+            "h1_prefix": "PLAYER CHAIN",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to deduce the Mystery Player of the Day across expanding club chains using "
+                "high-percentage bridge footballers, attribute clues, and instant-win timing."
+            ),
+            "crumb_label": "Player Chain Strategy",
+            "cta_label": "Play Today's Player Chain",
+            "summary_label": "HOW PLAYER CHAIN WORKS IN PLAYMAKER",
+            "summary_body": (
+                "Player Chain is Playmaker's daily expanding career-path deduction game. Every day "
+                "at 00:00 UTC, one Mystery Player of the Day is hidden behind a 3-to-4-club chain "
+                "verified from Transfermarkt senior career records (updated to June 2026). Step 1 "
+                "reveals one club; each time you name any valid footballer who played for all "
+                "currently active clubs in the chain, you advance to the next club constraint and "
+                "shrink the candidate pool. Even better, if you submit the exact Mystery Player "
+                "at any step—even Step 1—you trigger an Instant Win before your 5 lives run out."
+            ),
+            "table_id": "player-chain-examples-table-heading",
+            "table_h2": "VERIFIED TRANSFERMARKT PLAYER CHAIN EXAMPLES & BRIDGE PATHS",
+            "table_pill": "3–4 CLUB STEPS · INSTANT WIN · 5 LIVES",
+            "table_headers": [
+                "Verified Mystery Player",
+                "Expanding Club Chain",
+                "Profile",
+                "Smart Bridge-Player Strategy",
+            ],
+            "table_rows": [
+                (
+                    "Ronaldo",
+                    "Real Madrid → Inter → Barcelona → AC Milan",
+                    "Brazil · Attack",
+                    "Step 2 (Real Madrid + Inter) accepts safe bridges like Esteban Cambiasso or Wesley Sneijder; Step 3 (+ Barcelona) collapses the pool to Ronaldo and Samuel Eto'o.",
+                ),
+                (
+                    "Michael Owen",
+                    "Newcastle United → Stoke City → Real Madrid → Liverpool",
+                    "England · Attack",
+                    "Step 2 (Newcastle + Stoke) accepts bridges like Joselu or Jonathan Woodgate; adding Real Madrid locks directly onto Owen.",
+                ),
+                (
+                    "Michy Batshuayi",
+                    "Chelsea → Marseille → Borussia Dortmund → Valencia",
+                    "Belgium · Attack",
+                    "Step 2 (Chelsea + Marseille) allows César Azpilicueta or Didier Drogba; Step 3 (+ Dortmund) pinpoints Batshuayi.",
+                ),
+                (
+                    "Bremer",
+                    "Juventus → Atlético-MG → Torino",
+                    "Brazil · Defender",
+                    "A 3-step chain where pairing Juventus with a South American club (Atlético-MG) immediately signals a Brazilian Serie A crossover.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "BRIDGE-PLAYER DISCIPLINE",
+                    "title": "Use High-Confidence Bridge Players on Steps 1 and 2 to Unlock Free Information",
+                    "paragraphs": [
+                        "The biggest rookie mistake in Player Chain is trying to guess the Mystery Player blindly on Step 1 when only one club (for example, Real Madrid or Chelsea) is visible. A giant club has hundreds of valid alumni in Playmaker's Transfermarkt catalog, so a wild Step 1 guess rarely lands an instant win and never buys you extra clues if it misses. Instead, treat Step 1 and Step 2 as low-risk information-gathering turns.",
+                        "Submit a rock-solid, unmistakable bridge player who satisfies every club currently on screen. For example, on Day 1's verified chain (Real Madrid → Inter → Barcelona → AC Milan), Step 1 accepts any verified Real Madrid player, while Step 2 (Real Madrid + Inter) accepts iconic bridges such as Clarence Seedorf, Esteban Cambiasso, Achraf Hakimi, or Christian Panucci. Clearing Step 2 safely reveals Club #3 (Barcelona), which instantly collapses the valid pool down to just two forwards: Ronaldo and Samuel Eto'o.",
+                        "Never repeat a player you already used in an earlier step—each step requires a fresh valid name—and keep your favorite multi-club journeymen in reserve for Steps 2 and 3 when two major leagues intersect (such as Premier League + Bundesliga or La Liga + Serie A).",
+                    ],
+                    "tip": "Memorize 5 versatile multi-club bridges (like Zlatan Ibrahimović, Nicolas Anelka, Álvaro Morata, Samuel Eto'o, and João Cancelo) to breeze through 2-club intersections.",
+                },
+                {
+                    "num": "02",
+                    "badge": "INSTANT-WIN TIMING & CLUE READING",
+                    "title": "Know When to Pivot from Bridge Play to the Mystery Player Instant Win",
+                    "paragraphs": [
+                        "Every step you clear does more than add a club: Player Chain also unlocks progressive clues about the Mystery Player's nationality and position, and you can tap the hint button if you get stuck on a tricky 3-club intersection. Once you see three clubs plus a nationality or position—such as Chelsea + Marseille + Borussia Dortmund (Belgium, Attack) or Newcastle United + Stoke City + Real Madrid (England, Attack)—stop hunting for another bridge player and fire the Mystery Player directly.",
+                        "Watch out for cross-confederation clubs in Step 2 or Step 3. When a South American club like Atlético-MG or River Plate appears alongside Juventus or Chelsea, it almost always points to a specific Brazilian, Argentine, or Uruguayan international rather than a European journeyman. Similarly, Portuguese stepping-stone clubs like Sporting CP or Estoril paired with Premier League sides (West Ham United, Southampton) narrow the search to a very small pool of recent transfers.",
+                        "Remember that Player Chain validates against senior club appearances and transfers recorded on Transfermarkt (updated to June 2026). Youth-only academy spells without senior appearances are excluded, so always pick bridge players who actually logged senior minutes for every active club in the chain.",
+                    ],
+                    "tip": "As soon as a 3-club combination feels unique to one footballer, submit that player immediately—even if you are only on Step 2 or Step 3—for an Instant Win.",
+                },
+                {
+                    "num": "03",
+                    "badge": "VAR APPEALS & ABBREVIATED CLUB NAMES",
+                    "title": "Handle Short Club Labels and Disputed Senior Spells with Check VAR",
+                    "paragraphs": [
+                        "Playmaker's Player Chain dataset occasionally displays compact Transfermarkt club names such as 'E. Frankfurt' or 'Atlético-MG'. Always read the exact club badge and constraint text carefully so you do not confuse similarly named clubs (for example, Atlético Madrid vs. Atlético-MG, or Inter vs. Internacional).",
+                        "Because you start with 5 lives, you have room to recover from one misremembered loan or spelling slip, but never waste lives repeating the same ambiguous hunch. Check whether a player's stint at the newest club was a senior appearance rather than an unused bench spell.",
+                        "Player Chain supports Playmaker's live Check VAR appeal button so you can contest a legitimate senior club bridge directly on the board without losing your daily streak.",
+                    ],
+                    "tip": "If you are certain a bridge player played senior matches for all active clubs but the catalog rejects them, tap Check VAR instead of burning a second life.",
+                },
+            ],
+            "faqs": [
+                (
+                    "How do you score an Instant Win in Player Chain?",
+                    "If you submit the exact Mystery Player of the Day at any step in the chain—even before reaching the final club—you win immediately.",
+                ),
+                (
+                    "Can I reuse the same bridge player on two different steps of Player Chain?",
+                    "No. Each step requires a distinct footballer who played senior matches for every club currently active in the chain.",
+                ),
+                (
+                    "How many lives and steps are in a daily Player Chain puzzle?",
+                    "You start with 5 lives, and daily chains typically span 3 to 4 verified senior career clubs from Transfermarkt (updated to June 2026).",
+                ),
+                (
+                    "Does Player Chain support Check VAR appeals?",
+                    "Yes. Player Chain includes Playmaker's live Check VAR appeal button to audit contested senior club bridges against verified Transfermarkt records.",
+                ),
+                (
+                    "Do youth academy spells without senior appearances count in Player Chain?",
+                    "No. Player Chain is grounded in verified senior club careers on Transfermarkt, so academy-only spells do not satisfy a club constraint.",
+                ),
+                (
+                    "When does daily Player Chain reset?",
+                    "Player Chain resets daily at 00:00 UTC alongside all 12 Playmaker modes and includes a 7-day back-in-time archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "player_chain_strategy",
+            "game_id": "player_chain",
+            "accent": "#38bdf8",
+            "icon": "link",
+            "title": "Guía de Estrategia de Cadena de Jugadores | Playmaker",
+            "description": (
+                "Supera Cadena de Jugadores en Playmaker: conecta clubes con jugadores puente "
+                "seguros, desbloquea pistas de plantel y logra la victoria directa."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "CADENA DE JUGADORES",
+            "subtitle": (
+                "Cómo deducir al Jugador Misterioso del Día en cadenas crecientes de clubes "
+                "combinando futbolistas puente seguros, pistas de posición y victoria instantánea."
+            ),
+            "crumb_label": "Estrategia de Cadena de Jugadores",
+            "cta_label": "Jugar Cadena de Jugadores Hoy",
+            "summary_label": "CÓMO FUNCIONA CADENA DE JUGADORES EN PLAYMAKER",
+            "summary_body": (
+                "Cadena de Jugadores es el puzzle diario de trayectoria progresiva de Playmaker. "
+                "Cada día a las 00:00 UTC, un Jugador Misterioso del Día se oculta tras una cadena "
+                "de 3 a 4 clubes verificados en Transfermarkt (actualizados a junio de 2026). El "
+                "Paso 1 muestra un club inicial; cada vez que nombras a un futbolista válido que "
+                "vistió la camiseta de todos los clubes activos en la cadena, desbloqueas el "
+                "siguiente club y reduces el universo de candidatos. Además, si aciertas al Jugador "
+                "Misterioso exacto en cualquier paso, logras una Victoria Directa al instante."
+            ),
+            "table_id": "player-chain-examples-table-heading",
+            "table_h2": "EJEMPLOS VERIFICADOS DE CADENA DE JUGADORES EN TRANSFERMARKT",
+            "table_pill": "3–4 CLUBES · VICTORIA DIRECTA · 5 VIDAS",
+            "table_headers": [
+                "Jugador Misterioso",
+                "Cadena Creciente de Clubes",
+                "Perfil",
+                "Táctica de Jugador Puente",
+            ],
+            "table_rows": [
+                (
+                    "Ronaldo",
+                    "Real Madrid → Inter → Barcelona → AC Milan",
+                    "Brasil · Ataque",
+                    "El Paso 2 (Real Madrid + Inter) admite puentes seguros como Esteban Cambiasso o Wesley Sneijder; al añadir Barcelona solo quedan Ronaldo y Samuel Eto'o.",
+                ),
+                (
+                    "Michael Owen",
+                    "Newcastle United → Stoke City → Real Madrid → Liverpool",
+                    "Inglaterra · Ataque",
+                    "El Paso 2 (Newcastle + Stoke) permite puentes como Joselu o Jonathan Woodgate; al sumarse Real Madrid se define Owen.",
+                ),
+                (
+                    "Michy Batshuayi",
+                    "Chelsea → Marseille → Borussia Dortmund → Valencia",
+                    "Bélgica · Ataque",
+                    "El Paso 2 (Chelsea + Marsella) acepta a Azpilicueta o Drogba; el Paso 3 (+ Dortmund) apunta directo a Batshuayi.",
+                ),
+                (
+                    "Bremer",
+                    "Juventus → Atlético-MG → Torino",
+                    "Brasil · Defensa",
+                    "Cadena de 3 pasos donde cruzar Juventus con Atlético-MG delata al instante un perfil brasileño de Serie A.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "DISCIPLINA DE JUGADORES PUENTE",
+                    "title": "Usa Futbolistas Puente Seguros en los Pasos 1 y 2 para Ganar Información",
+                    "paragraphs": [
+                        "El error más frecuente en Cadena de Jugadores es disparar a ciegas por el Jugador Misterioso en el Paso 1 cuando solo hay un club visible (por ejemplo, Real Madrid o Chelsea). Un gigante europeo tiene cientos de exfutbolistas en el catálogo de Transfermarkt, así que un tiro a ciegas rara vez acierta y consume una de tus 5 vidas sin aportar información nueva. Trata los Pasos 1 y 2 como turnos de exploración de bajo riesgo.",
+                        "Envía un jugador puente indiscutible que haya integrado el plantel sénior de todos los clubes activos en pantalla. Por ejemplo, en la cadena verificada del Día 1 (Real Madrid → Inter → Barcelona → AC Milan), el Paso 2 (Real Madrid + Inter) admite nombres segurísimos como Esteban Cambiasso, Clarence Seedorf, Achraf Hakimi o Christian Panucci. Superar ese paso desbloquea el Barcelona y reduce la bolsa válida a solo dos atacantes: Ronaldo y Samuel Eto'o.",
+                        "Recuerda que no puedes repetir un futbolista ya usado en un paso anterior. Guarda tus comodines trotamundos favoritos para los Pasos 2 y 3, cuando se cruzan dos grandes ligas como Premier League + Bundesliga o La Liga + Serie A.",
+                    ],
+                    "tip": "Ten siempre en mente 5 futbolistas puente versátiles (como Zlatan Ibrahimović, Álvaro Morata, Samuel Eto'o, Ángel Di María y João Cancelo) para resolver cruces de 2 clubes sin gastar vidas.",
+                },
+                {
+                    "num": "02",
+                    "badge": "MOMENTO DE VICTORIA DIRECTA",
+                    "title": "Detecta Cuándo Pasar del Puente al Disparo por el Jugador Misterioso",
+                    "paragraphs": [
+                        "Cada paso superado no solo añade un club: Cadena de Jugadores también desbloquea pistas progresivas de nacionalidad y posición del Jugador Misterioso, y ofrece un botón de pista cuando un cruce de tres camisetas se complica. En cuanto veas tres clubes más una nacionalidad o posición —como Chelsea + Marseille + Borussia Dortmund (Bélgica, Ataque) o Newcastle United + Stoke City + Real Madrid (Inglaterra, Ataque)— deja de buscar puentes y envía al Jugador Misterioso directamente.",
+                        "Presta atención especial a clubes sudamericanos o puentes portugueses en el Paso 2 o 3. Cuando aparece un club como Atlético-MG junto a Juventus, casi siempre señala a un internacional brasileño, argentino o uruguayo. Del mismo modo, clubes como Sporting CP o Estoril combinados con West Ham United o Southampton apuntan a traspasos recientes muy concretos.",
+                        "Ten presente que Cadena de Jugadores valida trayectorias sénior verificadas en Transfermarkt hasta junio de 2026: las etapas exclusivamente juveniles o de filial sin partidos en el primer plantel no cuentan.",
+                    ],
+                    "tip": "En cuanto la combinación de 3 clubes señale a un único futbolista, lánzalo sin esperar al último paso para llevarte la Victoria Directa.",
+                },
+                {
+                    "num": "03",
+                    "badge": "APELACIÓN VAR Y NOMBRES ABREVIADOS",
+                    "title": "Lee con Cuidado los Clubes Abreviados y Usa Revisar VAR en Casos Dudosos",
+                    "paragraphs": [
+                        "En el archivo de Cadena de Jugadores algunos clubes conservan su forma corta de Transfermarkt, como «E. Frankfurt» o «Atlético-MG». Revisa siempre el texto exacto de la restricción para no confundir clubes homónimos (por ejemplo, Atlético de Madrid frente a Atlético-MG, o Inter de Milán frente a Internacional).",
+                        "Con 5 vidas iniciales tienes margen para corregir un lapsus, pero nunca repitas una corazonada dudosa sin comprobar si el futbolista disputó partidos oficiales sénior con esa camiseta.",
+                        "Cadena de Jugadores integra el botón Revisar VAR para auditar en vivo cualquier puente sénior legítimo que no haya sido reconocido de entrada.",
+                    ],
+                    "tip": "Si estás seguro de que un jugador puente disputó partidos oficiales en todos los clubes activos y el sistema lo marca como fallo, usa Revisar VAR antes de perder otra vida.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Cómo se consigue la Victoria Directa en Cadena de Jugadores?",
+                    "Si escribes el nombre exacto del Jugador Misterioso del Día en cualquier paso de la cadena —incluso antes del último club—, ganas la partida al instante.",
+                ),
+                (
+                    "¿Puedo repetir el mismo jugador puente en dos pasos distintos?",
+                    "No. Cada paso exige un futbolista diferente que haya jugado a nivel sénior en todos los clubes activos de la cadena.",
+                ),
+                (
+                    "¿Cuántas vidas y pasos tiene Cadena de Jugadores cada día?",
+                    "Empiezas con 5 vidas y la cadena diaria suele abarcar entre 3 y 4 clubes sénior verificados en Transfermarkt (actualizados a junio de 2026).",
+                ),
+                (
+                    "¿Cadena de Jugadores tiene apelación Revisar VAR en vivo?",
+                    "Sí. Cadena de Jugadores integra el botón Revisar VAR para auditar en tiempo real puentes sénior disputados frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Cuentan las etapas en categorías juveniles sin debut en el primer plantel?",
+                    "No. Cadena de Jugadores se basa en trayectorias oficiales sénior de Transfermarkt, por lo que los pasos solo juveniles no cumplen el requisito.",
+                ),
+                (
+                    "¿Cuándo se renueva Cadena de Jugadores?",
+                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, incluyendo un archivo jugable de 7 días.",
+                ),
+            ],
+        },
+    },
+    "teammates_strategy": {
+        "en": {
+            "route_key": "teammates_strategy",
+            "game_id": "teammates",
+            "accent": "#06b6d4",
+            "icon": "diversity_3",
+            "title": "Teammates Strategy Guide: 10-Round Portrait Quiz | Playmaker",
+            "description": (
+                "Master Playmaker's daily Teammates portrait quiz: read market-value difficulty "
+                "curves, shared-club hints, and squad eras across all 10 rounds."
+            ),
+            "h1_prefix": "TEAMMATES",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to score 10/10 in Playmaker's daily teammate portrait challenge by mapping "
+                "the featured star's squad eras, market-value tiers, and shared-club hints."
+            ),
+            "crumb_label": "Teammates Strategy",
+            "cta_label": "Play Today's Teammates",
+            "summary_label": "HOW TEAMMATES WORKS IN PLAYMAKER",
+            "summary_body": (
+                "Teammates is Playmaker's daily 10-round portrait recognition challenge with "
+                "unlimited lives (3 guesses per round). Every day at 00:00 UTC, one featured "
+                "football star is paired with 10 verified career teammates drawn from Transfermarkt "
+                "squad records updated to June 2026. Rounds are sorted strictly from easiest to "
+                "hardest by each teammate's peak Transfermarkt market value—starting with €140M–€200M "
+                "superstars on Round 1 and tightening down to €10M–€15M squad rotation players by "
+                "Round 10. Reading the featured star's exact club timeline is the fastest way to "
+                "sweep all 10 portraits."
+            ),
+            "table_id": "teammates-curve-table-heading",
+            "table_h2": "VERIFIED TRANSFERMARKT TEAMMATES DIFFICULTY CURVE (ROUND 1 VS ROUND 10)",
+            "table_pill": "10 ROUNDS · PEAK VALUE ORDER · UNLIMITED LIVES",
+            "table_headers": [
+                "Featured Star",
+                "Round 1 (Easiest · Peak Value)",
+                "Round 10 (Hardest · Peak Value)",
+                "Squad-Era Deduction Cue",
+            ],
+            "table_rows": [
+                (
+                    "Khvicha Kvaratskhelia",
+                    "Vitinha (€140M)",
+                    "Rafa Marín (€12M)",
+                    "Spans Napoli (2022–2025) and PSG (2025–2026): Round 1 hits PSG stars while Round 10 dips into Napoli squad defenders.",
+                ),
+                (
+                    "Frenkie de Jong",
+                    "Lamine Yamal (€200M)",
+                    "Mateo Cassierra (€11M)",
+                    "Early rounds pull Barcelona headliners; late rounds rewind to his 2016–2019 Ajax era.",
+                ),
+                (
+                    "Moise Kean",
+                    "Kylian Mbappé (€200M)",
+                    "Stefano Sturaro (€12M)",
+                    "Crosses PSG, Juventus, Everton, and Fiorentina—shared-club hints separate his PSG loan from early Juve squads.",
+                ),
+                (
+                    "Ousmane Dembélé",
+                    "Kylian Mbappé (€200M)",
+                    "Munir El Haddadi (€12M)",
+                    "Combines PSG, Barcelona, Dortmund, and Rennes—late rounds often surface early Barcelona or Dortmund squad mates.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "SQUAD-ERA MAPPING",
+                    "title": "Build a Mental Club Timeline of Today's Featured Star Before Round 1",
+                    "paragraphs": [
+                        "Before you even look closely at the first portrait, take five seconds to list the featured star's senior clubs in chronological order. For example, if today's star is Frenkie de Jong, your mental map is Willem II → Ajax → Barcelona (plus the Netherlands). If it is Moise Kean, your map is Juventus → Hellas Verona → Everton → Paris Saint-Germain → Fiorentina (plus Italy).",
+                        "Because every teammate on the 10-round ladder shared a real senior dressing room with the featured star in Transfermarkt's verified database (updated to June 2026), that mental timeline immediately turns an open-ended 'guess this face' test into a tight multiple-choice scan of three or four squads.",
+                        "Pay attention to the visual cues inside each Transfermarkt portrait: kit collar colors, age of the photo, and facial hair often confirm whether you are looking at a 2024–2026 PSG/Barcelona regular or a 2017–2019 Ajax/Juventus teammate.",
+                    ],
+                    "tip": "Say the featured star's last 3 clubs out loud before Round 1—80% of all 10 portraits come from those exact dressing rooms.",
+                },
+                {
+                    "num": "02",
+                    "badge": "PEAK MARKET-VALUE CURVE",
+                    "title": "Use the Round Number to Narrow Each Portrait's Prestige Tier",
+                    "paragraphs": [
+                        "Teammates orders its 10 portraits strictly from highest to lowest peak Transfermarkt market value. Rounds 1 through 3 almost always feature global superstars valued between €70M and €200M—such as Kylian Mbappé (€200M), Lamine Yamal (€200M), or Vitinha (€140M). If you think a Round 1 portrait looks like a fringe backup defender, pause and think bigger: the round slot itself guarantees an elite-tier teammate.",
+                        "Rounds 4 through 6 sit in the established starter tier (typically €30M–€70M peak value): regular full-backs, holding midfielders, and starting goalkeepers who shared multiple seasons with the featured star. Sweeping Rounds 1–6 cleanly without hints sets up a stress-free finish.",
+                        "Rounds 7 through 10 are where 10/10 runs are won. Here peak market values drop into the €10M–€25M range—squad rotation players, backup keepers, and early-career teammates like Rafa Marín (€12M), Mateo Cassierra (€11M), Stefano Sturaro (€12M), or Munir El Haddadi (€12M). Slow down on these final four rounds and use every available clue.",
+                    ],
+                    "tip": "Never guess a €100M superstar on Round 9 or 10—and never guess a backup squad player on Round 1. Let the round number calibrate your recall.",
+                },
+                {
+                    "num": "03",
+                    "badge": "HINT TIMING & FIXED-ANSWER VERIFICATION",
+                    "title": "Deploy Shared-Club and Nationality Hints on Rounds 7–10",
+                    "paragraphs": [
+                        "Because Teammates gives you 3 guesses per round across all 10 rounds (unlimited overall lives—you never get locked out of finishing the board), you should never waste hints on Rounds 1–4 when the portrait alone is recognizable. Save your shared-club, position, and nationality hints for Rounds 7–10 where two squad mates can look remarkably similar.",
+                        "The shared-club hint is especially decisive for stars who moved frequently. Seeing that Moise Kean's Round 10 teammate shared Juventus (not PSG or Everton) immediately narrows the search to 2016–2019 Bianconeri midfielders like Stefano Sturaro. Combining shared club + nationality + position almost always isolates one exact player in the autocomplete dropdown.",
+                        "Teammates is a fixed-answer mode without automated Check VAR appeals; if you ever spot a portrait or squad mismatch, use the in-game Report Issue button or /report-bug.html.",
+                    ],
+                    "tip": "On Rounds 7–10, pair the shared-club hint with the nationality flag to filter down to 2–3 real squad mates before submitting your first guess.",
+                },
+            ],
+            "faqs": [
+                (
+                    "How are the 10 rounds ordered in Teammates?",
+                    "The 10 teammates are ordered strictly from easiest to hardest based on each player's peak Transfermarkt market value—from marquee stars in Round 1 down to €10M–€20M squad mates in Round 10.",
+                ),
+                (
+                    "How many lives do you have in Teammates?",
+                    "Teammates has unlimited overall lives (3 guesses per round across all 10 rounds), so you always get to play through all 10 portraits.",
+                ),
+                (
+                    "What hints are available in Teammates?",
+                    "You can reveal the shared club(s) with today's featured star, the teammate's position, and their nationality to crack tougher late-round portraits.",
+                ),
+                (
+                    "Why doesn't Teammates have a Check VAR button?",
+                    "Teammates is a fixed-answer mode without automated Check VAR appeals. If you spot a data issue, use the in-game Report Issue button or /report-bug.html.",
+                ),
+                (
+                    "Where do the portraits and shared-club records come from?",
+                    "All teammate pairings, shared clubs, and peak market values are verified from Transfermarkt records updated to June 2026.",
+                ),
+                (
+                    "When does daily Teammates reset?",
+                    "Teammates resets daily at 00:00 UTC alongside all 12 Playmaker modes and includes a playable 7-day back-in-time archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "teammates_strategy",
+            "game_id": "teammates",
+            "accent": "#06b6d4",
+            "icon": "diversity_3",
+            "title": "Guía de Estrategia de Compañeros: 10 Rondas | Playmaker",
+            "description": (
+                "Domina Compañeros en Playmaker: identifica 10 futbolistas por retrato y "
+                "camiseta, lee la curva de valor de mercado y usa pistas de clubes compartidos."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "COMPAÑEROS",
+            "subtitle": (
+                "Cómo lograr el 10/10 en el reto diario de retratos de Playmaker leyendo la "
+                "trayectoria de la estrella del día, la curva de valor y las pistas de plantel."
+            ),
+            "crumb_label": "Estrategia de Compañeros",
+            "cta_label": "Jugar Compañeros Hoy",
+            "summary_label": "CÓMO FUNCIONA COMPAÑEROS EN PLAYMAKER",
+            "summary_body": (
+                "Compañeros es el reto diario de 10 rondas de reconocimiento facial de Playmaker "
+                "con vidas ilimitadas (3 intentos por ronda). Cada día a las 00:00 UTC, una "
+                "estrella destacada se empareja con 10 compañeros de carrera verificados en "
+                "Transfermarkt (actualizados a junio de 2026). Las rondas se ordenan estrictamente "
+                "de más fácil a más difícil según el valor de mercado máximo de cada futbolista: "
+                "desde figuras de €140M–€200M en la Ronda 1 hasta jugadores de rotación de "
+                "€10M–€15M en la Ronda 10. Trazar los clubes de la estrella del día es la vía "
+                "más rápida hacia el pleno."
+            ),
+            "table_id": "teammates-curve-table-heading",
+            "table_h2": "CURVA VERIFICADA DE DIFICULTAD EN COMPAÑEROS (RONDA 1 VS RONDA 10)",
+            "table_pill": "10 RONDAS · VALOR MÁXIMO · SIN LÍMITE DE VIDAS",
+            "table_headers": [
+                "Estrella del Día",
+                "Ronda 1 (Más Fácil · Valor Máx.)",
+                "Ronda 10 (Más Difícil · Valor Máx.)",
+                "Lectura de Plantel y Época",
+            ],
+            "table_rows": [
+                (
+                    "Khvicha Kvaratskhelia",
+                    "Vitinha (€140M)",
+                    "Rafa Marín (€12M)",
+                    "Combina Napoli (2022–2025) y PSG (2025–2026): la Ronda 1 abre con figuras del PSG y la Ronda 10 baja a defensores de rotación del Napoli.",
+                ),
+                (
+                    "Frenkie de Jong",
+                    "Lamine Yamal (€200M)",
+                    "Mateo Cassierra (€11M)",
+                    "Las primeras rondas sacan estrellas del Barcelona; las últimas retroceden a su etapa en el Ajax (2016–2019).",
+                ),
+                (
+                    "Moise Kean",
+                    "Kylian Mbappé (€200M)",
+                    "Stefano Sturaro (€12M)",
+                    "Cruza PSG, Juventus, Everton y Fiorentina: la pista de club compartido separa su paso por París de la Juve.",
+                ),
+                (
+                    "Ousmane Dembélé",
+                    "Kylian Mbappé (€200M)",
+                    "Munir El Haddadi (€12M)",
+                    "Abarca PSG, Barcelona, Dortmund y Rennes: las rondas finales rescatan compañeros tempranos de Barcelona o Dortmund.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "MAPA DE PLANTELES",
+                    "title": "Traza Mentalmente la Línea de Clubes de la Estrella Antes de la Ronda 1",
+                    "paragraphs": [
+                        "Antes de analizar el primer retrato, dedica cinco segundos a enumerar los clubes sénior de la estrella del día en orden cronológico. Si aparece Frenkie de Jong, tu mapa es Willem II → Ajax → Barcelona (y Países Bajos). Si toca Moise Kean, tu mapa cubre Juventus → Hellas Verona → Everton → Paris Saint-Germain → Fiorentina (e Italia).",
+                        "Como los 10 retratos compartieron vestuario oficial con la estrella en la base verificada de Transfermarkt (actualizada a junio de 2026), ese mapa mental convierte un test abierto de caras en una búsqueda cerrada dentro de tres o cuatro planteles concretos.",
+                        "Observa también los detalles de la foto: el cuello de la camiseta, la iluminación y la edad aparente suelen delatar si el compañero pertenece a una plantilla reciente de 2025–2026 o a una etapa anterior de 2017–2019.",
+                    ],
+                    "tip": "Repasa los últimos 3 clubes de la estrella antes de la Ronda 1: alrededor del 80% de los 10 retratos salen de esos vestuarios.",
+                },
+                {
+                    "num": "02",
+                    "badge": "CURVA DE VALOR DE MERCADO",
+                    "title": "Usa el Número de Ronda para Calibrar el Nivel del Futbolista",
+                    "paragraphs": [
+                        "Compañeros ordena las 10 rondas estrictamente de mayor a menor valor de mercado máximo en Transfermarkt. Las Rondas 1 a 3 presentan casi siempre cracks mundiales de entre €70M y €200M —como Kylian Mbappé (€200M), Lamine Yamal (€200M) o Vitinha (€140M). Si un rostro de Ronda 1 te recuerda a un suplente poco conocido, detente: el propio número de ronda garantiza una estrella consolidada.",
+                        "Las Rondas 4 a 6 reúnen a titulares habituales de €30M a €70M: laterales, mediocentros, extremos y arqueros o porteros indiscutibles que compartieron varias temporadas con la figura del día.",
+                        "Las Rondas 7 a 10 deciden el 10/10 perfecto. Allí el valor máximo baja al rango de €10M–€25M: piezas de rotación, arqueros suplentes y compañeros de los primeros años como Rafa Marín (€12M), Mateo Cassierra (€11M), Stefano Sturaro (€12M) o Munir El Haddadi (€12M).",
+                    ],
+                    "tip": "Nunca pruebes una superestrella de €100M en la Ronda 9 o 10, ni un jugador de rotación en la Ronda 1: deja que la ronda acote el escalón.",
+                },
+                {
+                    "num": "03",
+                    "badge": "GESTIÓN DE PISTAS Y VERIFICACIÓN",
+                    "title": "Reserva las Pistas de Club Compartido y Nacionalidad para las Rondas 7 a 10",
+                    "paragraphs": [
+                        "Compañeros ofrece 3 intentos por ronda y vidas generales ilimitadas para que siempre puedas completar los 10 retratos. Por eso conviene reservar las pistas de club compartido, posición y nacionalidad para las Rondas 7 a 10, donde los rostros de rotación resultan mucho más exigentes.",
+                        "La pista de club compartido es oro puro cuando la estrella jugó en cuatro o cinco ligas. Saber que el compañero de la Ronda 10 de Moise Kean coincidió con él en la Juventus (y no en el PSG ni en el Everton) apunta de inmediato a la plantilla bianconera de 2016–2019 y facilita recordar a Stefano Sturaro.",
+                        "Compañeros es un modo de respuesta fija sin apelación VAR automática; si detectas algún error de foto o club, repórtalo desde Reportar Problema o en /es/report-bug.html.",
+                    ],
+                    "tip": "En las Rondas 7–10 combina club compartido + nacionalidad + posición antes de gastar tu primer intento.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Cómo se ordenan las 10 rondas en Compañeros?",
+                    "Las 10 rondas se ordenan estrictamente de más fácil a más difícil según el valor de mercado máximo de cada futbolista en Transfermarkt, desde estrellas en la Ronda 1 hasta jugadores de rotación en la Ronda 10.",
+                ),
+                (
+                    "¿Cuántas vidas tienes en Compañeros?",
+                    "Compañeros tiene vidas generales ilimitadas (3 intentos por ronda en las 10 rondas), por lo que siempre completas todo el tablero.",
+                ),
+                (
+                    "¿Qué pistas ofrece Compañeros?",
+                    "Puedes revelar el club o clubes compartidos con la estrella del día, la posición y la nacionalidad para resolver las rondas finales.",
+                ),
+                (
+                    "¿Por qué Compañeros no utiliza apelación VAR automática?",
+                    "Compañeros es un modo de respuesta fija; si detectas un posible error de datos, puedes reportarlo desde Reportar Problema o en /es/report-bug.html.",
+                ),
+                (
+                    "¿De dónde proceden los retratos y los clubes compartidos?",
+                    "Todos los emparejamientos, clubes compartidos y valores máximos proceden de registros verificados de Transfermarkt actualizados a junio de 2026.",
+                ),
+                (
+                    "¿Cuándo se renueva Compañeros diario?",
+                    "Cada día a las 00:00 UTC junto a los 12 modos de Playmaker, con un archivo jugable de 7 días.",
+                ),
+            ],
+        },
+    },
+    "top_scorers_strategy": {
+        "en": {
+            "route_key": "top_scorers_strategy",
+            "game_id": "top_scorers",
+            "accent": "#f59e0b",
+            "icon": "military_tech",
+            "title": "Top Scorers Strategy Guide: Golden Boot Tactics | Playmaker",
+            "description": (
+                "Crack Playmaker's daily Top Scorers quiz across 2012/13–2024/25 UEFA leagues: "
+                "sweep Golden Boot winners, penalty-takers, and 6-life hints."
+            ),
+            "h1_prefix": "TOP SCORERS",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to clear all 10 single-season scoring slots across Europe's Big 5 leagues "
+                "and the UEFA Champions League using penalty-taker patterns and 6-life pacing."
+            ),
+            "crumb_label": "Top Scorers Strategy",
+            "cta_label": "Play Today's Top Scorers",
+            "summary_label": "HOW TOP SCORERS WORKS IN PLAYMAKER",
+            "summary_body": (
+                "Top Scorers is Playmaker's daily single-season leaderboard challenge. Every day "
+                "at 00:00 UTC, you are assigned one verified competition and season from "
+                "Transfermarkt's 2012/13 through 2024/25 archive (updated to June 2026)—spanning "
+                "the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions "
+                "League. Your mission is to name all 10 leading goalscorers from that single "
+                "campaign before losing your 6 lives. Sweeping ranks #1–#4 is only half the "
+                "battle; winning consistently depends on spotting mid-table talismans and "
+                "club penalty-takers sitting in ranks #6–#10."
+            ),
+            "table_id": "top-scorers-benchmarks-table-heading",
+            "table_h2": "VERIFIED TRANSFERMARKT SINGLE-SEASON SCORING BENCHMARKS (2012/13–2024/25)",
+            "table_pill": "TOP 10 BOARD · 6 LIVES · 6 UEFA COMPETITIONS",
+            "table_headers": [
+                "Competition",
+                "Verified Peak Season Leader",
+                "Goals (Apps)",
+                "Top-10 Board Deduction Cue",
+            ],
+            "table_rows": [
+                (
+                    "La Liga",
+                    "Cristiano Ronaldo · Real Madrid (2014/15)",
+                    "48 (35)",
+                    "2012/13–2018/19 boards revolve around Real Madrid/Barcelona trios plus Valencia, Sevilla, and Athletic Club #9s.",
+                ),
+                (
+                    "Bundesliga",
+                    "Robert Lewandowski · Bayern Munich (2020/21)",
+                    "41 (29)",
+                    "High-scoring 18-team league where Dortmund, Leipzig, and Frankfurt strikers routinely fill slots #4–#10.",
+                ),
+                (
+                    "Ligue 1",
+                    "Zlatan Ibrahimović · PSG (2015/16)",
+                    "38 (31)",
+                    "PSG forwards dominate #1–#3, while Lyon, Marseille, Monaco, and Lille penalty-takers pack #5–#10.",
+                ),
+                (
+                    "Premier League",
+                    "Erling Haaland · Manchester City (2022/23)",
+                    "36 (35)",
+                    "Wide forwards (Salah, Son, Mané) and mid-table talismans (Vardy, Watkins, Toney) decide slots #6–#10.",
+                ),
+                (
+                    "Serie A",
+                    "Ciro Immobile · Lazio (2019/20)",
+                    "36 (37)",
+                    "Veteran Italian strikers (Quagliarella, Immobile, Di Natale) and Argentine forwards (Icardi, Dybala, Lautaro) dominate.",
+                ),
+                (
+                    "UEFA Champions League",
+                    "Cristiano Ronaldo · Real Madrid (2013/14)",
+                    "17 (11)",
+                    "Short knockout tournament where 6–8 goals can reach #6–#10—check group-stage hat-trick scorers too.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "TOP-DOWN SWEEP DISCIPLINE",
+                    "title": "Lock In Ranks #1–#5 First, Then Hunt Penalty-Takers for Ranks #6–#10",
+                    "paragraphs": [
+                        "With 6 lives and 10 slots to fill, your opening five guesses should be pure high-confidence anchors. Start with the Golden Boot / Pichichi / Capocannoniere winner of that season, followed by the primary #9 and main inverted winger of the top three clubs in that campaign. In a verified board like Serie A 2017/18, Ciro Immobile (29 goals, Lazio) and Mauro Icardi (29 goals, Inter) immediately lock #1 and #2, followed by Paulo Dybala (22, Juventus) and Dries Mertens (18, Napoli).",
+                        "Once slots #1 through #5 are filled, notice the goal count beside each remaining hidden row. In Europe's domestic leagues, slots #8–#10 typically sit between 12 and 17 goals. That is the exact zone of mid-table penalty-takers and veteran club icons—players like Fabio Quagliarella (19 goals for Sampdoria in 2017/18), Jamie Vardy, Iago Aspas, or Wissam Ben Yedder who played 34–38 matches and took every spot-kick.",
+                        "In UEFA Champions League boards, adjust your mental threshold sharply downward: because teams play far fewer matches, a player who scored 6 or 7 goals in the group stage and Round of 16 frequently lands in slots #7–#10 even if their club exited before the semifinals.",
+                    ],
+                    "tip": "Scan the goal totals next to empty rows: a 13–15 goal slot in a domestic league is almost always a club's primary penalty-taker or a striker on a 5th–10th place team.",
+                },
+                {
+                    "num": "02",
+                    "badge": "CLUB & NATIONALITY HINT STRATEGY",
+                    "title": "Pair Revealed Club Badges with Nationality Hints Before Risking Life #4",
+                    "paragraphs": [
+                        "Top Scorers displays each slot's goal count and lets you reveal targeted hints—such as club and nationality—when you hit a wall on ranks #7–#10. Never burn three consecutive guesses guessing random strikers from the league champions when a single hint tells you the #9 finisher played for Lazio, Villarreal, or Eintracht Frankfurt.",
+                        "Combining the season year + club + nationality narrows almost every mystery row to a single unmistakable player. If you see '2017/18 · Sampdoria · Italy · 19 goals', Fabio Quagliarella clicks instantly; if you see a 2022/23 Premier League slot with Brentford and England, Ivan Toney stands out immediately.",
+                        "Remember that Top Scorers counts official league (or Champions League) goals from that exact single season only—never domestic cup goals or career totals. A striker who scored 25 goals in all competitions might have only 11 in the league and miss the top 10.",
+                    ],
+                    "tip": "Save your last 2 lives by using nationality or club hints on any row below 15 goals where two different clubs could have produced a 14-goal forward.",
+                },
+                {
+                    "num": "03",
+                    "badge": "LEAGUE PACKS & VAR VERIFICATION",
+                    "title": "Drill Single-Competition Seasons and Use Check VAR for Tie-Break Edge Cases",
+                    "paragraphs": [
+                        "Playmaker offers dedicated playable Top Scorers League Mode pages for the Premier League (14 puzzles), La Liga (14 puzzles), and UEFA Champions League (14 puzzles). Playing one competition back-to-back lets you track how attacking cores evolved season by season from 2012/13 through 2024/25.",
+                        "Watch out for goal ties at the #10 cutoff: Transfermarkt ranks tied goalscorers using appearances and minutes, which means two players on 14 goals can sit right on the #10/#11 boundary. If you submit a player who tied the #10 goal total in that exact season, Check VAR is built to audit that record.",
+                        "Top Scorers supports Playmaker's live Check VAR appeal button so you can verify tied goal totals or accented spellings directly on the board without losing your daily streak.",
+                    ],
+                    "tip": "If you name a striker who tied the #10 goal count in that exact competition season and the board rejects them, tap Check VAR to audit the tie-break.",
+                },
+            ],
+            "faqs": [
+                (
+                    "Which seasons and competitions are covered in Top Scorers?",
+                    "Top Scorers covers verified single-season leaderboards from 2012/13 through 2024/25 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions League (updated to June 2026).",
+                ),
+                (
+                    "How many lives do you get in Top Scorers?",
+                    "You start with 6 lives to name all 10 top goalscorers from that single competition season.",
+                ),
+                (
+                    "Do cup goals or European goals count on domestic Top Scorers boards?",
+                    "No. Domestic league boards count official league goals from that single season only, while Champions League boards count UEFA Champions League goals only.",
+                ),
+                (
+                    "Does Top Scorers support Check VAR appeals?",
+                    "Yes. Top Scorers includes Playmaker's live Check VAR appeal button to audit contested goal ties and spelling aliases against verified Transfermarkt records.",
+                ),
+                (
+                    "Can I play Top Scorers filtered by Premier League, La Liga, or Champions League?",
+                    "Yes. Playmaker hosts dedicated playable League Mode pages for Premier League (14 puzzles), La Liga (14 puzzles), and Champions League (14 puzzles) with isolated progress.",
+                ),
+                (
+                    "When does daily Top Scorers reset?",
+                    "Top Scorers resets daily at 00:00 UTC alongside all 12 Playmaker modes and includes a 7-day back-in-time archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "top_scorers_strategy",
+            "game_id": "top_scorers",
+            "accent": "#f59e0b",
+            "icon": "military_tech",
+            "title": "Guía de Estrategia de Máximos Goleadores | Playmaker",
+            "description": (
+                "Completa Máximos Goleadores en Playmaker (2012/13–2024/25): domina Botas de "
+                "Oro, lanzadores de penales, pistas de nacionalidad y tus 6 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "MÁXIMOS GOLEADORES",
+            "subtitle": (
+                "Cómo completar las 10 plazas de goleadores por temporada en las 5 grandes ligas "
+                "y la Champions League usando lanzadores de penales y tus 6 vidas."
+            ),
+            "crumb_label": "Estrategia de Máximos Goleadores",
+            "cta_label": "Jugar Máximos Goleadores Hoy",
+            "summary_label": "CÓMO FUNCIONA MÁXIMOS GOLEADORES EN PLAYMAKER",
+            "summary_body": (
+                "Máximos Goleadores es el reto diario de clasificación por temporada de Playmaker. "
+                "Cada día a las 00:00 UTC recibes una competición y temporada verificada del "
+                "archivo de Transfermarkt (2012/13 a 2024/25, actualizado a junio de 2026) entre "
+                "Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y UEFA Champions League. "
+                "Tu objetivo es acertar a los 10 máximos artilleros de esa campaña antes de "
+                "agotar tus 6 vidas. Resolver del #1 al #4 es solo el comienzo: el tablero se "
+                "decide recordando a los delanteros de media tabla y lanzadores de penales en los "
+                "puestos #6 al #10."
+            ),
+            "table_id": "top-scorers-benchmarks-table-heading",
+            "table_h2": "RÉCORDS VERIFICADOS POR TEMPORADA EN TRANSFERMARKT (2012/13–2024/25)",
+            "table_pill": "TOP 10 POR TEMPORADA · 6 VIDAS · 6 COMPETICIONES",
+            "table_headers": [
+                "Competición",
+                "Líder Verificado en Una Temporada",
+                "Goles (PJ)",
+                "Clave Táctica para el Top 10",
+            ],
+            "table_rows": [
+                (
+                    "La Liga",
+                    "Cristiano Ronaldo · Real Madrid (2014/15)",
+                    "48 (35)",
+                    "Entre 2012/13 y 2018/19 mandan los tridentes de Madrid y Barça junto a los «9» de Valencia, Sevilla y Athletic.",
+                ),
+                (
+                    "Bundesliga",
+                    "Robert Lewandowski · Bayern Munich (2020/21)",
+                    "41 (29)",
+                    "Liga de alto promedio goleador donde los atacantes de Dortmund, Leipzig y Frankfurt llenan los puestos #4–#10.",
+                ),
+                (
+                    "Ligue 1",
+                    "Zlatan Ibrahimović · PSG (2015/16)",
+                    "38 (31)",
+                    "El PSG domina el podio mientras los lanzadores de penales de Lyon, Marsella, Mónaco y Lille ocupan #5–#10.",
+                ),
+                (
+                    "Premier League",
+                    "Erling Haaland · Manchester City (2022/23)",
+                    "36 (35)",
+                    "Extremos goleadores (Salah, Son, Mané) y referentes de media tabla (Vardy, Watkins, Toney) deciden #6–#10.",
+                ),
+                (
+                    "Serie A",
+                    "Ciro Immobile · Lazio (2019/20)",
+                    "36 (37)",
+                    "Brillan veteranos italianos (Quagliarella, Immobile) y delanteros argentinos (Icardi, Dybala, Lautaro).",
+                ),
+                (
+                    "UEFA Champions League",
+                    "Cristiano Ronaldo · Real Madrid (2013/14)",
+                    "17 (11)",
+                    "Torneo corto donde 6 a 8 goles bastan para entrar en #6–#10: recuerda goleadores de fase de grupos.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "BARRIDO DE ARRIBA A ABAJO",
+                    "title": "Asegura los Puestos #1–#5 Primero y Busca Lanzadores de Penales en #6–#10",
+                    "paragraphs": [
+                        "Con 6 vidas para 10 casillas, tus primeros cinco intentos deben ser respuestas seguras. Empieza por el ganador de la Bota de Oro, Pichichi o Capocannoniere de esa campaña, seguido por el delantero centro con dorsal 9 y el extremo goleador de los tres primeros equipos de la tabla. En una campaña verificada como Serie A 2017/18, Ciro Immobile (29 goles, Lazio) y Mauro Icardi (29 goles, Inter) despejan #1 y #2, seguidos por Paulo Dybala (22, Juventus) y Dries Mertens (18, Napoli).",
+                        "Una vez cubiertos los cinco primeros puestos, observa la cifra de goles junto a las filas ocultas. En las ligas domésticas, las plazas #8 a #10 suelen moverse entre 12 y 17 goles: el territorio exacto de los referentes de media tabla y ejecutores de penales que disputaron 34 a 38 fechas, como Fabio Quagliarella (19 goles con Sampdoria en 2017/18), Jamie Vardy, Iago Aspas o Wissam Ben Yedder.",
+                        "En los tableros de Champions League ajusta tu escala mental hacia abajo: al jugarse menos partidos, un atacante con 6 o 7 tantos en fase de grupos y octavos suele colarse en los puestos #7–#10 aunque su plantel haya caído antes de semifinales.",
+                    ],
+                    "tip": "Lee siempre el número de goles de cada casilla vacía: una fila de 13–15 tantos en liga suele pertenecer al lanzador de penales de un equipo de media tabla.",
+                },
+                {
+                    "num": "02",
+                    "badge": "PISTAS DE CLUB Y NACIONALIDAD",
+                    "title": "Combina Club y Bandera Antes de Arriesgar tu Cuarta Vida",
+                    "paragraphs": [
+                        "Máximos Goleadores te muestra los goles exactos de cada posición y permite destapar pistas clave —como club y nacionalidad— cuando te trabas en los puestos #7–#10. Nunca malgastes tres vidas probando delanteros al azar del campeón cuando una sola pista te confirma que el #9 vistió la camiseta de Lazio, Villarreal o Sampdoria.",
+                        "Cruzar temporada + club + nacionalidad reduce casi cualquier fila oculta a un solo nombre inconfundible. Al ver «2017/18 · Sampdoria · Italia · 19 goles», Fabio Quagliarella surge al instante; en la Premier League 2022/23, Brentford + Inglaterra apunta directo a Ivan Toney.",
+                        "Recuerda que el modo contabiliza únicamente goles oficiales de esa liga (o de la Champions League) en esa temporada exacta, sin sumar copas domésticas ni goles con selección.",
+                    ],
+                    "tip": "Protege tus últimas 2 vidas activando pistas de club o nacionalidad en cualquier fila por debajo de 15 goles.",
+                },
+                {
+                    "num": "03",
+                    "badge": "PACKS DE LIGA Y VERIFICACIÓN VAR",
+                    "title": "Entrena Temporadas por Competición y Usa Revisar VAR en Empates de Goles",
+                    "paragraphs": [
+                        "Playmaker ofrece páginas jugables dedicadas de Máximos Goleadores en Modo Liga para Premier League (14 puzzles), La Liga (14 puzzles) y Champions League (14 puzzles). Recorrer una misma competición temporada tras temporada te ayuda a fijar la evolución de los planteles desde 2012/13 hasta 2024/25.",
+                        "Presta atención a los empates en el corte del puesto #10: Transfermarkt desempata por partidos disputados y minutos, por lo que dos atacantes con los mismos goles pueden quedar en la frontera entre #10 y #11. Si envías a un futbolista empatado en goles con el décimo puesto, el motor de Revisar VAR está preparado para auditarlo.",
+                        "Máximos Goleadores integra el botón Revisar VAR para comprobar empates de goles y tildes en vivo sin afectar tu racha diaria.",
+                    ],
+                    "tip": "Si nombras a un goleador que igualó la cifra del puesto #10 en esa campaña exacta y el tablero lo rechaza, pulsa Revisar VAR para auditar el desempate.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Qué temporadas y ligas cubre Máximos Goleadores?",
+                    "Cubre tablas verificadas por temporada de 2012/13 a 2024/25 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y UEFA Champions League (actualizadas a junio de 2026).",
+                ),
+                (
+                    "¿Cuántas vidas tienes en Máximos Goleadores?",
+                    "Empiezas con 6 vidas para acertar a los 10 máximos artilleros de esa temporada y competición.",
+                ),
+                (
+                    "¿Cuentan los goles de copas nacionales o europeas en tableros de liga?",
+                    "No. Los tableros de liga contabilizan únicamente goles oficiales de esa liga en esa temporada, y los de Champions League solo goles de Champions.",
+                ),
+                (
+                    "¿Máximos Goleadores tiene apelación Revisar VAR en vivo?",
+                    "Sí. Máximos Goleadores integra el botón Revisar VAR para auditar en tiempo real empates de goles y alias frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Puedo jugar Máximos Goleadores filtrado por Premier League, La Liga o Champions League?",
+                    "Sí. Playmaker ofrece páginas jugables dedicadas para Premier League (14 puzzles), La Liga (14 puzzles) y Champions League (14 puzzles) con progreso independiente.",
+                ),
+                (
+                    "¿Cuándo se renueva Máximos Goleadores diario?",
+                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, con archivo jugable de los últimos 7 días.",
+                ),
+            ],
+        },
+    },
 }
 
 
@@ -1490,6 +2528,10 @@ def get_mode_strategy_spec(route_key: str, games: list[dict], lang: str) -> dict
         "transfer_destination_strategy",
         "linem_up_strategy",
         "top_transfers_strategy",
+        "club_connect_strategy",
+        "player_chain_strategy",
+        "teammates_strategy",
+        "top_scorers_strategy",
     ):
         sections = spec.get("sections", [])
         if len(sections) >= 3 and sections[2].get("paragraphs"):

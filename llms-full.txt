@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (104 canonical EN/ES URLs; zero archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
 - **Data Freshness:** Unified across all 12 modes to June 2026 (junio de 2026).
@@ -32,7 +32,7 @@
 
 ## Editorial Guides, Strategy Playbooks, Trivia & Answers (EN / ES)
 
-- **Guides Index / Índice de Guías:** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ — Directory of all 8 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.
+- **Guides Index / Índice de Guías:** https://playmaker.best/guides/ | https://playmaker.best/es/guias/ — Directory of all 12 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.
 - **Best Daily Football Wordle Games / Juegos Wordle de Fútbol:** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/ — Objective comparison of 6 daily football Wordle formats (Career Path, Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, Inverse Trivia) across all 12 Playmaker modes.
 - **How to Play All 12 Modes / Cómo Jugar los 12 Modos:** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/ — Complete rules manual covering lives labels, hint mechanics, 00:00 UTC resets, 7-day archive, and VAR appeals across all 12 daily modes.
 - **Transfer Trivia Fact-Check / Verificación de Datos de Fichajes:** https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/ — Transfermarkt-grounded myth-buster covering Euro (€) vs. GBP (£) fees, loan exclusions, Passport FC primary FIFA nationalities, goalkeeper (arquero) records, and Copa América, Copa Libertadores, and Liga MX transfer benchmarks.
@@ -40,9 +40,28 @@
 - **Transfer Destination Strategy Guide / Estrategia de Destino de Fichaje:** https://playmaker.best/guides/transfer-destination-strategy/ | https://playmaker.best/es/guias/estrategia-destino-de-fichaje/ — Step-by-step reverse-chronological career tracing tactics, Euro fee and year decoding, stepping-stone club identification, and worked Transfermarkt examples.
 - **Lin'em Up Strategy Guide / Estrategia de Once Inicial:** https://playmaker.best/guides/linem-up-strategy/ | https://playmaker.best/es/guias/estrategia-once-inicial/ — Missing-XI solving system across 360 verified historic matches using formation geometry, shirt numbers, nationality hints, dual-team guess checks, and UEFA/FIFA match sheets.
 - **Top Transfers Strategy Guide / Estrategia de Top Fichajes:** https://playmaker.best/guides/top-transfers-strategy/ | https://playmaker.best/es/guias/estrategia-top-fichajes/ — Club and 50-nation record transfer strategy covering permanent-only fee rules, loan-to-permanent year timing, Euro normalization, Latin American national records, and live VAR appeals.
+- **Club Connect Strategy Guide / Estrategia de Conexión de Clubes:** https://playmaker.best/guides/club-connect-strategy/ | https://playmaker.best/es/guias/estrategia-conexion-de-clubes/ — 3-life buying-club deduction playbook covering ascending Euro (€) transfer fee sequencing, card hints, permanent-only rules, and Transfermarkt case studies.
+- **Player Chain Strategy Guide / Estrategia de Cadena de Jugadores:** https://playmaker.best/guides/player-chain-strategy/ | https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/ — Bridge-player chain strategy for unlocking nationality and position hints, timing instant-win Mystery Player guesses, and avoiding club-overlap traps.
+- **Teammates Strategy Guide / Estrategia de Compañeros:** https://playmaker.best/guides/teammates-strategy/ | https://playmaker.best/es/guias/estrategia-companeros/ — Unlimited-guess portrait and shared-club deduction guide for recognizing all 10 career teammates ordered from easiest to hardest.
+- **Top Scorers Strategy Guide / Estrategia de Máximos Goleadores:** https://playmaker.best/guides/top-scorers-strategy/ | https://playmaker.best/es/guias/estrategia-maximos-goleadores/ — 6-life single-season scoring leaderboard guide covering Golden Boot, Pichichi, and UCL campaigns from 2012/13 through 2024/25 with nationality hints and VAR tie checks.
 - **Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria:** https://playmaker.best/guides/daily-football-trivia-alternatives/ | https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/ — Honest switcher and comparison guide explaining Playmaker's 12 free instant-play modes, zero-sign-up browser architecture, bilingual EN/ES parity, 7-day archive, Transfermarkt grounding, and VAR appeals.
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & 7-Day Archive / Respuestas de Ayer:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.
+
+## Curated Playable League x Mode Pages (12 Bilingual Pairs)
+
+- **Premier League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/premier-league/club-connect/ | https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/
+- **Premier League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/premier-league/top-transfers/ | https://playmaker.best/es/ligas/premier-league/top-fichajes/
+- **Premier League Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/premier-league/top-scorers/ | https://playmaker.best/es/ligas/premier-league/maximos-goleadores/
+- **Premier League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/premier-league/linem-up/ | https://playmaker.best/es/ligas/premier-league/once-inicial/
+- **La Liga Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/la-liga/club-connect/ | https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/
+- **La Liga Top Transfers / Top Fichajes:** https://playmaker.best/leagues/la-liga/top-transfers/ | https://playmaker.best/es/ligas/la-liga/top-fichajes/
+- **La Liga Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/la-liga/top-scorers/ | https://playmaker.best/es/ligas/la-liga/maximos-goleadores/
+- **La Liga Lin'em Up / Once Inicial:** https://playmaker.best/leagues/la-liga/linem-up/ | https://playmaker.best/es/ligas/la-liga/once-inicial/
+- **Champions League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/champions-league/club-connect/ | https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/
+- **Champions League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/champions-league/top-transfers/ | https://playmaker.best/es/ligas/champions-league/top-fichajes/
+- **Champions League Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/champions-league/top-scorers/ | https://playmaker.best/es/ligas/champions-league/maximos-goleadores/
+- **Champions League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/champions-league/linem-up/ | https://playmaker.best/es/ligas/champions-league/once-inicial/
 
 ## Complete English Game Catalog (12 Live Modes)
 
@@ -92,6 +111,7 @@
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
 - **Database Coverage:** Verified top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, UEFA Europa League, and post-2012 club-era leaderboards (2012/13–2025/26), sourced from Transfermarkt and updated to June 2026.
 - **Verification:** Automated Check VAR appeals enabled
+- **Dedicated Strategy Guide:** https://playmaker.best/guides/top-scorers-strategy/
 - **Overview:** Top Scorers is a daily football and soccer top scorers quiz by Playmaker celebrating Europe's most prolific strikers and golden boot races. Built as a daily Wordle-style leaderboard challenge, each puzzle highlights a top 10 table from 2012/13 to 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League, or post-2012 club-era scoring charts. Players name qualifying footballers to fill every slot before losing 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.
 - **How to Play:**
   1. **Check Today's Scoring Category:** Review the featured 2012/13 to 2025/26 leaderboard from Europe's top five domestic leagues, UEFA competitions, or a post-2012 club-era table.
@@ -110,6 +130,7 @@
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
 - **Database Coverage:** Verified senior domestic and international club signings sourced from Transfermarkt, updated to June 2026.
 - **Verification:** Automated Check VAR appeals enabled
+- **Dedicated Strategy Guide:** https://playmaker.best/guides/club-connect-strategy/
 - **Overview:** Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.
 - **How to Play:**
   1. **Study the First Revealed Signing:** Begin with the first revealed footballer card, starting from the lowest transfer fee among the five signings.
@@ -128,6 +149,7 @@
 - **Data Source & Freshness:** Transfermarkt (updated to June 2026)
 - **Database Coverage:** Verified senior club career and transfer histories sourced from Transfermarkt, updated to June 2026.
 - **Verification:** Automated Check VAR appeals enabled
+- **Dedicated Strategy Guide:** https://playmaker.best/guides/player-chain-strategy/
 - **Overview:** Player Chain is a daily football and soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.
 - **How to Play:**
   1. **Match the Active Club Chain:** Name any footballer who played for every club currently shown in the expanding career chain.
@@ -237,6 +259,7 @@
 - **Data Source & Freshness:** Transfermarkt player portraits, peak market values, and competitive co-appearances (updated to June 2026)
 - **Database Coverage:** Verified Transfermarkt player portraits, peak market valuations, and competitive co-appearance records, updated to June 2026.
 - **Verification:** Fixed-answer mode (use Report Issue / /report-bug.html)
+- **Dedicated Strategy Guide:** https://playmaker.best/guides/teammates-strategy/
 - **Overview:** Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the footballer's name using fast autocomplete, or skip when stumped. Need a clue? Tap the Hint button to reveal the shared club or clubs where both players appeared together, along with their co-appearance count and playing position. Complete all 10 rounds to view your round-by-round breakdown and share your daily emoji grid. A new puzzle unlocks daily at 00:00 UTC with a 7-day archive.
 - **How to Play:**
   1. **Check Today's Featured Star:** Review the featured footballer in the header and prepare for 10 rounds ordered from highest to lowest peak market value.
@@ -314,6 +337,7 @@
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
 - **Cobertura de Datos:** Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.
 - **Verificación:** Apelaciones automáticas de Revisar VAR activas
+- **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-maximos-goleadores/
 - **Resumen:** Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos en Europa. Cada reto diario presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League o rankings de clubes desde 2012. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.
 - **Cómo Jugar:**
   1. **Revisa la categoría goleadora:** Consulta la tabla goleadora destacada (2012/13 a 2025/26) de una de las cinco grandes ligas europeas, competiciones UEFA o un club desde 2012.
@@ -332,6 +356,7 @@
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
 - **Cobertura de Datos:** Fichajes oficiales nacionales e internacionales verificados en Transfermarkt, actualizados a junio de 2026.
 - **Verificación:** Apelaciones automáticas de Revisar VAR activas
+- **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-conexion-de-clubes/
 - **Resumen:** Conexión de Clubes es un puzzle diario de fútbol de Playmaker: ¿Qué Club Fichó a los 5 Jugadores? Cada reto diario muestra cinco cartas de fichajes ordenadas desde el traspaso más barato hasta la contratación estrella. Un futbolista aparece revelado desde el inicio como primera pista. Envía el nombre del club antes de agotar tus 3 vidas; cada error resta una vida y destapa la siguiente carta con detalles de coste, año y posición. Basado en historiales verificados de Transfermarkt, el juego se actualiza diariamente a las 00:00 UTC con rachas locales y 7 días de archivo jugable.
 - **Cómo Jugar:**
   1. **Analiza el primer fichaje revelado:** Comienza con la primera carta visible, correspondiente al traspaso más económico de los cinco jugadores.
@@ -350,6 +375,7 @@
 - **Fuente y Actualización:** Transfermarkt (actualizado a junio de 2026)
 - **Cobertura de Datos:** Historiales oficiales de clubes y traspasos sénior verificados en Transfermarkt, actualizados a junio de 2026.
 - **Verificación:** Apelaciones automáticas de Revisar VAR activas
+- **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/
 - **Resumen:** Cadena de Jugadores es un puzzle diario de trayectorias de Playmaker donde los aficionados deducen al Jugador Misterioso del Día a través de una cadena creciente de clubes. Partiendo de un club inicial, avanzas paso a paso nombrando futbolistas que jugaron en todos los clubes mostrados. Cada acierto desbloquea el siguiente club junto con pistas opcionales de nacionalidad y posición. Dispones de 5 vidas para completar la escalera o lograr una victoria directa si identificas al jugador antes del final. Basado en historiales verificados de Transfermarkt, el juego se reinicia a las 00:00 UTC con 7 días de archivo.
 - **Cómo Jugar:**
   1. **Cumple la cadena de clubes:** Nombra a cualquier futbolista que haya jugado en todos los clubes visibles de la cadena progresiva.
@@ -459,6 +485,7 @@
 - **Fuente y Actualización:** Transfermarkt: retratos de jugadores, valores máximos de mercado y partidos juntos (actualizado a junio de 2026)
 - **Cobertura de Datos:** Retratos de jugadores, valoraciones máximas de mercado y registros de partidos competitivos juntos verificados en Transfermarkt, actualizados a junio de 2026.
 - **Verificación:** Modo de respuesta fija (usa Reportar Problema o /es/report-bug.html)
+- **Guía de Estrategia Dedicada:** https://playmaker.best/es/guias/estrategia-companeros/
 - **Resumen:** Compañeros es un reto diario de 10 rondas de retratos de fútbol de Playmaker. Cada día destaca a una estrella de las cinco grandes ligas europeas y a 10 compañeros verificados de su carrera, ordenados de mayor a menor valor de mercado máximo desde la Ronda 1 (más fácil) hasta la Ronda 10 (más difícil). Examina cada foto de Transfermarkt, escribe el nombre del futbolista con autocompletado rápido o salta la ronda si te atascas. Usa el botón de pista para revelar los clubes compartidos, los partidos juntos y la posición. Un nuevo puzzle diario se desbloquea a las 00:00 UTC con 7 días de archivo jugable.
 - **Cómo Jugar:**
   1. **Observa a la estrella del día:** Revisa al futbolista destacado en la cabecera y prepárate para 10 rondas ordenadas de mayor a menor valor de mercado máximo.

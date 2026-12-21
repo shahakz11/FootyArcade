@@ -142,6 +142,24 @@
     return false;
   }
 
+  function getStaticLeagueSlug() {
+    if (typeof document === 'undefined') return '';
+    let raw = '';
+    if (document.body && typeof document.body.getAttribute === 'function') {
+      raw = document.body.getAttribute('data-league-slug') || '';
+    }
+    if (!raw && typeof document.querySelector === 'function') {
+      const el = document.querySelector('[data-league-slug]');
+      if (el && typeof el.getAttribute === 'function') {
+        raw = el.getAttribute('data-league-slug') || '';
+      }
+    }
+    const slug = String(raw || '')
+      .trim()
+      .toLowerCase();
+    return slug && Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug) ? slug : '';
+  }
+
   function parseLeagueParams(search, pathname, gameId) {
     const path =
       typeof pathname === 'string'
@@ -158,34 +176,52 @@
         : typeof window !== 'undefined' && window.location && window.location.search
           ? window.location.search
           : '';
-    if (!rawSearch || rawSearch.indexOf('league=') === -1) return null;
 
-    let params;
-    try {
-      params = new URLSearchParams(rawSearch);
-    } catch (_) {
-      return null;
+    let params = null;
+    if (rawSearch) {
+      try {
+        params = new URLSearchParams(rawSearch);
+      } catch (_) {
+        params = null;
+      }
     }
-    const slug = (params.get('league') || '').trim().toLowerCase();
+
+    const querySlug = params ? (params.get('league') || '').trim().toLowerCase() : '';
+    const allowStaticFallback = !(typeof pathname === 'string' && /\/games\//i.test(pathname));
+    const staticSlug = !querySlug && allowStaticFallback ? getStaticLeagueSlug() : '';
+    const slug = querySlug || staticSlug;
     if (!slug || !Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) return null;
     if (gameId && LEAGUE_MODES[slug].indexOf(gameId) === -1) return null;
 
-    const match = (params.get('match') || '').trim();
-    const rawPage = params.get('p') || params.get('idx') || '1';
+    const match = params ? (params.get('match') || '').trim() : '';
+    const rawPage = params ? params.get('p') || params.get('idx') || '1' : '1';
     const parsedPage = parseInt(rawPage, 10);
     const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-    return { league: slug, match, page };
+    return { league: slug, match, page, isStatic: Boolean(!querySlug && staticSlug) };
   }
 
   function resolveLeaguePacksBase() {
     let base = '../games/league-packs';
     try {
+      const assetPrefix =
+        typeof document !== 'undefined' &&
+        document.body &&
+        typeof document.body.getAttribute === 'function'
+          ? document.body.getAttribute('data-asset-prefix') || ''
+          : '';
+      if (assetPrefix) {
+        return `${assetPrefix}games/league-packs`;
+      }
       const pathname =
         typeof window !== 'undefined' && window.location && window.location.pathname
           ? window.location.pathname
           : '';
-      if (pathname.includes('/es/games/')) {
+      if (pathname.includes('/es/ligas/')) {
+        base = '../../../../games/league-packs';
+      } else if (pathname.includes('/leagues/')) {
+        base = '../../../games/league-packs';
+      } else if (pathname.includes('/es/games/')) {
         base = '../../games/league-packs';
       } else {
         const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
@@ -264,6 +300,7 @@
   }
 
   function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles) {
+    const isStatic = getStaticLeagueSlug() === slug;
     if (gameId === 'linem_up' && manifestOrPuzzles) {
       let mid = '';
       if (Array.isArray(manifestOrPuzzles)) {
@@ -277,10 +314,14 @@
         mid = rawMid !== undefined && rawMid !== null ? String(rawMid) : '';
       }
       if (mid) {
-        return `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}`;
+        return isStatic
+          ? `?match=${encodeURIComponent(mid)}`
+          : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}`;
       }
     }
-    return `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}`;
+    return isStatic
+      ? `?p=${index + 1}`
+      : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}`;
   }
 
   function escapeHtml(str) {
@@ -656,12 +697,13 @@
       totalPuzzles += packTotal;
 
       const rawHref = card.getAttribute('data-base-href') || card.getAttribute('href') || '';
-      const baseHref = rawHref.replace(/&p=\d+$/i, '');
+      const baseHref = rawHref.replace(/[?&]p=\d+$/i, '');
       card.setAttribute('data-base-href', baseHref);
+      const sep = baseHref.includes('?') ? '&' : '?';
       const targetHref = isCompleted
-        ? `${baseHref}&p=1`
+        ? `${baseHref}${sep}p=1`
         : solved > 0
-          ? `${baseHref}&p=${nextNum}`
+          ? `${baseHref}${sep}p=${nextNum}`
           : baseHref;
       card.setAttribute('href', targetHref);
       card.setAttribute('data-solved-count', String(solved));
@@ -971,7 +1013,11 @@
             const es = isSpanish();
             const leagueName = (es ? manifest.name_es : manifest.name_en) || parsed.league;
             const hubUrl = (es ? manifest.hub_es : manifest.hub_en) || (es ? '/es/' : '/');
-            const dailyUrl = `${gameId}.html`;
+            const dailyUrl = parsed.isStatic
+              ? es
+                ? `/es/games/${gameId}.html`
+                : `/games/${gameId}.html`
+              : `${gameId}.html`;
             const puzzleNum =
               typeof entry.puzzle_num === 'number' && entry.puzzle_num > 0
                 ? entry.puzzle_num

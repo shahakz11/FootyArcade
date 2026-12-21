@@ -650,7 +650,23 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/transfer-destination-strategy/",
             "https://playmaker.best/guides/linem-up-strategy/",
             "https://playmaker.best/guides/top-transfers-strategy/",
+            "https://playmaker.best/guides/club-connect-strategy/",
+            "https://playmaker.best/guides/player-chain-strategy/",
+            "https://playmaker.best/guides/teammates-strategy/",
+            "https://playmaker.best/guides/top-scorers-strategy/",
             "https://playmaker.best/guides/daily-football-trivia-alternatives/",
+            "https://playmaker.best/leagues/premier-league/club-connect/",
+            "https://playmaker.best/leagues/premier-league/top-transfers/",
+            "https://playmaker.best/leagues/premier-league/top-scorers/",
+            "https://playmaker.best/leagues/premier-league/linem-up/",
+            "https://playmaker.best/leagues/la-liga/club-connect/",
+            "https://playmaker.best/leagues/la-liga/top-transfers/",
+            "https://playmaker.best/leagues/la-liga/top-scorers/",
+            "https://playmaker.best/leagues/la-liga/linem-up/",
+            "https://playmaker.best/leagues/champions-league/club-connect/",
+            "https://playmaker.best/leagues/champions-league/top-transfers/",
+            "https://playmaker.best/leagues/champions-league/top-scorers/",
+            "https://playmaker.best/leagues/champions-league/linem-up/",
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
         ]
@@ -670,7 +686,23 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/estrategia-destino-de-fichaje/",
             "https://playmaker.best/es/guias/estrategia-once-inicial/",
             "https://playmaker.best/es/guias/estrategia-top-fichajes/",
+            "https://playmaker.best/es/guias/estrategia-conexion-de-clubes/",
+            "https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/",
+            "https://playmaker.best/es/guias/estrategia-companeros/",
+            "https://playmaker.best/es/guias/estrategia-maximos-goleadores/",
             "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
+            "https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/premier-league/top-fichajes/",
+            "https://playmaker.best/es/ligas/premier-league/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/premier-league/once-inicial/",
+            "https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/la-liga/top-fichajes/",
+            "https://playmaker.best/es/ligas/la-liga/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/la-liga/once-inicial/",
+            "https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/champions-league/top-fichajes/",
+            "https://playmaker.best/es/ligas/champions-league/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/champions-league/once-inicial/",
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
         ]
@@ -1038,7 +1070,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 72, f"Expected 72 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes),
+            104,
+            f"Expected 104 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1471,7 +1505,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 72)
+        self.assertEqual(len(url_nodes), 104)
 
         locs = []
         for node in url_nodes:

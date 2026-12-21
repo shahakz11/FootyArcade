@@ -145,6 +145,13 @@ export const FootyDailyProgress = (() => {
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
     if (context === 'game') {
+      const path =
+        typeof window !== 'undefined' && window.location && window.location.pathname
+          ? window.location.pathname
+          : '';
+      if (/^\/(?:es\/ligas|leagues)\//i.test(path)) {
+        return `${lang === 'es' ? `/es/games/${file}` : `/games/${file}`}${suffix}`;
+      }
       return `${file}${suffix}`;
     }
     if (context === 'hub') {
