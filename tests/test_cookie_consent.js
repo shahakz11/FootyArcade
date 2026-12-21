@@ -1065,7 +1065,7 @@ console.log(
       'Repeated setConsent("granted") must not replay already-flushed events'
     );
 
-    // 14b: Queue is strictly bounded to 20 entries in RAM
+    // 14b: Queue is strictly bounded to 20 entries in RAM (including load-time page_view)
     const capEnv = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/top_transfers.html',
     });
@@ -1074,12 +1074,19 @@ console.log(
     }
     assert.strictEqual(capEnv.fetchCalls.length, 0);
     capEnv.FootyUI.FootyConsent.setConsent('granted');
-    const replayedCustom = capEnv.fetchCalls
-      .map((c) => c.body && c.body.eventName)
-      .filter((name) => name && name.startsWith('custom_pre_consent_'));
-    assert.strictEqual(replayedCustom.length, 20, 'Pre-consent queue must cap at 20 entries');
+    const flushedCapEvents = capEnv.fetchCalls.slice(0, -1).map((c) => c.body && c.body.eventName);
+    const replayedCustom = flushedCapEvents.filter(
+      (name) => name && name.startsWith('custom_pre_consent_')
+    );
+    assert.strictEqual(
+      flushedCapEvents.length,
+      20,
+      'Pre-consent queue must cap at 20 entries including queued page_view'
+    );
+    assert.strictEqual(flushedCapEvents[0], 'page_view', 'Queued page_view must flush first');
+    assert.strictEqual(replayedCustom.length, 19);
     assert.strictEqual(replayedCustom[0], 'custom_pre_consent_1');
-    assert.strictEqual(replayedCustom[19], 'custom_pre_consent_20');
+    assert.strictEqual(replayedCustom[18], 'custom_pre_consent_19');
 
     // 14c: setConsent('denied') clears queue so later setConsent('granted') does not replay pre-denial events
     const denyEnv = createConsentAttributionEnv({
@@ -1105,7 +1112,7 @@ console.log(
       'Events queued before denial or emitted while denied must never replay on later grant'
     );
 
-    // 14d: Full pre-consent gameplay funnel buffers game_start (deduplicated) + all core gameplay events + game_end with original timestamps
+    // 14d: Full pre-consent gameplay funnel buffers page_view + game_start (deduplicated) + all core gameplay events + game_end with original timestamps
     const baseMs = Date.parse('2026-04-15T10:00:00.000Z');
     const playEnv = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/anyone_but.html',
@@ -1133,7 +1140,9 @@ console.log(
       },
     });
 
-    // Repeated keydowns and reveal clicks before consent must queue game_start only once with first timestamp
+    // Repeated keydowns, reveal clicks, and page_view calls before consent must deduplicate
+    playEnv.setNowMs(baseMs + 500);
+    playEnv.FootyUI.trackEvent('page_view');
     playEnv.setNowMs(baseMs + 1000);
     playEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
     playEnv.setNowMs(baseMs + 2000);
@@ -1176,7 +1185,7 @@ console.log(
       'Pre-consent gameplay must not write to sessionStorage'
     );
 
-    // Grant consent 60s later -> flush in capture order with original timestamps, then cookie_consent_decision
+    // Grant consent 60s later -> flush in capture order with original timestamps (page_view at load time), then cookie_consent_decision
     playEnv.setNowMs(baseMs + 60000);
     playEnv.FootyUI.FootyConsent.setConsent('granted');
     assert.deepStrictEqual(
@@ -1193,6 +1202,11 @@ console.log(
         'cookie_consent_decision',
       ],
       'Grant must emit page_view, flushed gameplay funnel in capture order, then cookie_consent_decision'
+    );
+    assert.strictEqual(
+      playEnv.fetchCalls[0].body.timestamp,
+      new Date(baseMs).toISOString(),
+      'Flushed page_view must carry its original load-time timestamp earlier than gameplay events'
     );
     assert.strictEqual(playEnv.fetchCalls[1].body.timestamp, new Date(baseMs + 1000).toISOString());
     assert.strictEqual(playEnv.fetchCalls[2].body.timestamp, new Date(baseMs + 5000).toISOString());
@@ -1218,7 +1232,7 @@ console.log(
       new Date(baseMs + 60000).toISOString()
     );
 
-    // 14e: Synthesized game_start forwards queuedTimestamp of triggering gameplay event
+    // 14e: Synthesized game_start forwards queuedTimestamp of triggering gameplay event while page_view keeps load timestamp
     const synthEnv = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/passport_fc.html',
       initialNowMs: baseMs,
@@ -1230,6 +1244,11 @@ console.log(
     assert.deepStrictEqual(
       synthEnv.fetchCalls.map((c) => c.body.eventName),
       ['page_view', 'game_start', 'guess', 'cookie_consent_decision']
+    );
+    assert.strictEqual(
+      synthEnv.fetchCalls[0].body.timestamp,
+      new Date(baseMs).toISOString(),
+      'page_view must keep its original load timestamp before synthesized game_start'
     );
     assert.strictEqual(
       synthEnv.fetchCalls[1].body.timestamp,
@@ -1245,7 +1264,7 @@ console.log(
       new Date(baseMs + 45000).toISOString()
     );
 
-    // 14f: Queue overflow (>20 pre-consent events) keeps length at 20 and preserves both game_start and game_end
+    // 14f: Queue overflow (>20 pre-consent events) keeps length at 20 and preserves page_view, game_start, and game_end
     const overflowEnv = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/top_transfers.html',
       initialNowMs: baseMs,
@@ -1262,7 +1281,7 @@ console.log(
 
     overflowEnv.setNowMs(baseMs + 40000);
     overflowEnv.FootyUI.FootyConsent.setConsent('granted');
-    const flushedEvents = overflowEnv.fetchCalls.slice(1, -1); // exclude page_view and cookie_consent_decision
+    const flushedEvents = overflowEnv.fetchCalls.slice(0, -1); // exclude cookie_consent_decision
     assert.strictEqual(
       flushedEvents.length,
       20,
@@ -1270,13 +1289,18 @@ console.log(
     );
     assert.strictEqual(
       flushedEvents[0].body.eventName,
+      'page_view',
+      'page_view must be protected from overflow eviction'
+    );
+    assert.strictEqual(
+      flushedEvents[1].body.eventName,
       'game_start',
       'game_start must be protected from overflow eviction'
     );
     assert.strictEqual(
       flushedEvents[19].body.eventName,
       'game_end',
-      'game_end must be preserved by evicting oldest non-lifecycle entry'
+      'game_end must be preserved by evicting oldest non-protected entry'
     );
     assert.strictEqual(
       flushedEvents[19].body.timestamp,
@@ -1284,11 +1308,12 @@ console.log(
       'Preserved game_end must keep its original capture timestamp'
     );
 
-    // 14g: setConsent('denied') clears queued gameplay events and resets RAM game_start guard
+    // 14g: setConsent('denied') clears queued gameplay events and page_view and resets RAM guards
     const denyGameplayEnv = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/anyone_but.html',
       initialNowMs: baseMs,
     });
+    denyGameplayEnv.setNowMs(baseMs + 1000);
     denyGameplayEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
     denyGameplayEnv.FootyUI.trackGuess({ guess: 'Modric', isCorrect: true });
     denyGameplayEnv.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 5, maxScore: 5 });
@@ -1296,11 +1321,17 @@ console.log(
     assert.strictEqual(denyGameplayEnv.fetchCalls.length, 0);
     assert.strictEqual(denyGameplayEnv.gtagCalls.filter((c) => c[0] === 'event').length, 0);
 
+    denyGameplayEnv.setNowMs(baseMs + 90000);
     denyGameplayEnv.FootyUI.FootyConsent.setConsent('granted');
     assert.deepStrictEqual(
       denyGameplayEnv.fetchCalls.map((c) => c.body.eventName),
       ['page_view', 'cookie_consent_decision'],
-      'Pre-denial gameplay events must never replay on later grant'
+      'Pre-denial page_view and gameplay events must never replay on later grant'
+    );
+    assert.strictEqual(
+      denyGameplayEnv.fetchCalls[0].body.timestamp,
+      new Date(baseMs + 90000).toISOString(),
+      'Fresh page_view after denial+grant must carry the grant timestamp, not the cleared pre-denial timestamp'
     );
     // Because clearPreConsentEvents reset hasQueuedGameStart and listeners stayed attached, new interaction fires game_start
     denyGameplayEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
@@ -1310,8 +1341,54 @@ console.log(
       'After denial cleared RAM guard and consent was later granted, new interaction must fire game_start'
     );
 
+    // 14h: Priority eviction preserves all protected funnel & conversion events at 20-entry capacity
+    const priorityEnv = createConsentAttributionEnv({
+      url: 'https://playmaker.best/games/top_scorers.html',
+      initialNowMs: baseMs,
+    });
+    priorityEnv.setNowMs(baseMs + 500);
+    priorityEnv.FootyUI.trackEvent('challenge_link_opened', { gameId: 'top_scorers' });
+    priorityEnv.setNowMs(baseMs + 1000);
+    priorityEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
+    for (let i = 1; i <= 25; i += 1) {
+      priorityEnv.setNowMs(baseMs + 1000 + i * 1000);
+      priorityEnv.FootyUI.trackGuess({ guess: `Scorer ${i}`, isCorrect: i <= 10 });
+    }
+    priorityEnv.setNowMs(baseMs + 30000);
+    priorityEnv.FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 10, maxScore: 10 });
+    priorityEnv.setNowMs(baseMs + 31000);
+    priorityEnv.FootyUI.trackEvent('challenge_completed', { challenge_result: 'win' });
+    priorityEnv.setNowMs(baseMs + 32000);
+    priorityEnv.FootyUI.trackEvent('share', { method: 'copy', share_surface: 'end_modal' });
+    assert.strictEqual(priorityEnv.fetchCalls.length, 0);
+
+    priorityEnv.setNowMs(baseMs + 50000);
+    priorityEnv.FootyUI.FootyConsent.setConsent('granted');
+    const priorityFlushed = priorityEnv.fetchCalls.slice(0, -1); // exclude cookie_consent_decision
+    const priorityNames = priorityFlushed.map((c) => c.body.eventName);
+    assert.strictEqual(
+      priorityFlushed.length,
+      20,
+      'Queue must remain capped at 20 entries after priority evictions'
+    );
+    assert.strictEqual(priorityNames[0], 'page_view');
+    assert.strictEqual(priorityNames[1], 'challenge_link_opened');
+    assert.strictEqual(priorityNames[2], 'game_start');
+    assert.strictEqual(priorityNames[17], 'game_end');
+    assert.strictEqual(priorityNames[18], 'challenge_completed');
+    assert.strictEqual(priorityNames[19], 'share');
+    // Middle 14 entries must be surviving guesses (Scorer 4..17; Scorer 1..3 evicted by game_end, challenge_completed, share)
+    const survivingGuesses = priorityFlushed.slice(3, 17).map((c) => c.body.guess);
+    assert.strictEqual(survivingGuesses.length, 14);
+    assert.strictEqual(survivingGuesses[0], 'Scorer 4');
+    assert.strictEqual(survivingGuesses[13], 'Scorer 17');
+    assert.strictEqual(priorityFlushed[0].body.timestamp, new Date(baseMs).toISOString());
+    assert.strictEqual(priorityFlushed[17].body.timestamp, new Date(baseMs + 30000).toISOString());
+    assert.strictEqual(priorityFlushed[18].body.timestamp, new Date(baseMs + 31000).toISOString());
+    assert.strictEqual(priorityFlushed[19].body.timestamp, new Date(baseMs + 32000).toISOString());
+
     console.log(
-      '✓ Test 14 Passed: RAM-only pre-consent queue buffers gameplay funnel with timestamps, enforces 20-entry cap while preserving game_start/game_end, flushes before consent decision, and clears on deny'
+      '✓ Test 14 Passed: RAM-only pre-consent queue buffers page_view + gameplay funnel with timestamps, enforces 20-entry cap with priority eviction, flushes before consent decision, and clears on deny'
     );
   }
 

@@ -1218,6 +1218,7 @@ def main():
         "daily_nationality_transfer_games.csv", preserve_max_day=preserve_days
     )
     last_nat_day = {}
+    nat_even_counts = {n: 0 for n in shuffled_nationalities}
     if not existing_nat_df.empty:
         for _, r in (
             existing_nat_df[["game_day", "selected_nationality"]].drop_duplicates().iterrows()
@@ -1226,19 +1227,39 @@ def main():
             d_val = int(r["game_day"])
             if d_val > last_nat_day.get(n_name, -999):
                 last_nat_day[n_name] = d_val
+            if d_val % 2 == 0:
+                nat_even_counts[n_name] = nat_even_counts.get(n_name, 0) + 1
 
     all_game_data_nationality = []
+    n_nats = len(shuffled_nationalities)
 
     for day_idx in range(nat_existing_max, num_days):
         day_num = day_idx + 1
         if nat_existing_max > 0:
+            min_even = min(nat_even_counts.get(n, 0) for n in shuffled_nationalities)
             selected_nationality = min(
                 shuffled_nationalities,
-                key=lambda n: (last_nat_day.get(n, -999), shuffled_nationalities.index(n)),
+                key=lambda n: (
+                    last_nat_day.get(n, -999)
+                    + (2 if (day_num % 2 == 0 and nat_even_counts.get(n, 0) > min_even) else 0),
+                    shuffled_nationalities.index(n),
+                ),
             )
             last_nat_day[selected_nationality] = day_num
+            if day_num % 2 == 0:
+                nat_even_counts[selected_nationality] = (
+                    nat_even_counts.get(selected_nationality, 0) + 1
+                )
         else:
-            selected_nationality = shuffled_nationalities[day_idx % len(shuffled_nationalities)]
+            cycle_idx = day_idx // n_nats
+            pos_in_cycle = day_idx % n_nats
+            # When the nationality pool size is even, swap adjacent pairs on odd cycles
+            # so every nationality alternates between odd and even game_day slots.
+            if n_nats % 2 == 0 and cycle_idx % 2 == 1:
+                swapped = pos_in_cycle ^ 1
+                if swapped < n_nats:
+                    pos_in_cycle = swapped
+            selected_nationality = shuffled_nationalities[pos_in_cycle]
         nationality_transfers = df_merged_for_nationality[
             (df_merged_for_nationality["nationality_name"] == selected_nationality)
             & (df_merged_for_nationality["transfer_fee"] > TRANSFER_FEE_THRESHOLD)

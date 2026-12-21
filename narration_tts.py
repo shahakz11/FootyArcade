@@ -17,6 +17,11 @@ import imageio_ffmpeg
 
 SAMPLE_RATE = 44100
 DEFAULT_VOICE = "en-GB-RyanNeural"  # Energetic British sports commentator tone
+SPANISH_VOICE = "es-ES-AlvaroNeural"  # Energetic Spanish sports commentator tone
+VOICE_BY_LANG = {
+    "en": DEFAULT_VOICE,
+    "es": SPANISH_VOICE,
+}
 DEFAULT_RATE = "+28%"
 DEFAULT_MIN_CUE_GAP_SEC = 0.15
 DEFAULT_TTS_CONCURRENCY = 4
@@ -40,13 +45,25 @@ PRONUNCIATION_REPLACEMENTS = (
 )
 
 
-def _clean_text_for_speech(text):
+def get_voice_for_lang(lang="en", voice=None):
+    """Resolves the edge-tts voice for the given language unless an explicit voice override is set."""
+    if voice:
+        return voice
+    normalized = "es" if str(lang or "").strip().lower() == "es" else "en"
+    return VOICE_BY_LANG.get(normalized, DEFAULT_VOICE)
+
+
+def _clean_text_for_speech(text, lang="en"):
     """Sanitizes text for clean pronunciation by the TTS engine."""
+    normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     t = str(text or "").strip()
     # Expand domain name and common football club / squad abbreviations
     for pattern, replacement, flags in PRONUNCIATION_REPLACEMENTS:
         t = re.sub(pattern, replacement, t, flags=flags)
-    t = re.sub(r"#(\d+)", r"number \1", t)
+    if normalized_lang == "es":
+        t = re.sub(r"#(\d+)", r"número \1", t)
+    else:
+        t = re.sub(r"#(\d+)", r"number \1", t)
     t = re.sub(r"\s+", " ", t).strip()
     return t
 
@@ -54,8 +71,9 @@ def _clean_text_for_speech(text):
 async def synthesize_text_to_wav(
     text,
     output_wav_path,
-    voice=DEFAULT_VOICE,
+    voice=None,
     rate=DEFAULT_RATE,
+    lang="en",
     tts_timeout=DEFAULT_TTS_TIMEOUT_SEC,
     ffmpeg_timeout=DEFAULT_FFMPEG_TIMEOUT_SEC,
 ):
@@ -63,7 +81,8 @@ async def synthesize_text_to_wav(
     Synthesizes a short text line to a 44.1kHz mono WAV file using edge-tts and FFmpeg.
     Returns output_wav_path on success, or None on failure or timeout.
     """
-    cleaned = _clean_text_for_speech(text)
+    resolved_voice = get_voice_for_lang(lang=lang, voice=voice)
+    cleaned = _clean_text_for_speech(text, lang=lang)
     if not cleaned:
         return None
 
@@ -75,7 +94,7 @@ async def synthesize_text_to_wav(
 
     temp_mp3 = output_wav_path + ".tmp.mp3"
     try:
-        communicate = edge_tts.Communicate(cleaned, voice=voice, rate=rate)
+        communicate = edge_tts.Communicate(cleaned, voice=resolved_voice, rate=rate)
         await asyncio.wait_for(communicate.save(temp_mp3), timeout=tts_timeout)
 
         if not os.path.exists(temp_mp3) or os.path.getsize(temp_mp3) < 100:
@@ -112,30 +131,255 @@ async def synthesize_text_to_wav(
                 pass
 
 
-def format_fee_spoken(fee):
+def format_fee_spoken(fee, lang="en"):
     """Formats numeric transfer fees into natural spoken phrases."""
+    normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     try:
         f = float(fee)
         if math.isnan(f) or math.isinf(f):
-            return "record fee"
+            return "fichaje récord" if normalized_lang == "es" else "record fee"
         if f <= 0:
-            return "free"
+            return "gratis" if normalized_lang == "es" else "free"
         if f <= 500_000:
             k = max(1, round(f / 1000.0))
-            return f"{k} thousand"
+            return f"{k} mil" if normalized_lang == "es" else f"{k} thousand"
         m = max(1, round(f / 1_000_000.0))
+        if normalized_lang == "es":
+            return "1 millón" if m == 1 else f"{m} millones"
         return f"{m} million"
     except Exception:
-        return "record fee"
+        return "fichaje récord" if normalized_lang == "es" else "record fee"
 
 
-def get_game_voice_script(game_id, target_name="", extra_data=None):
+def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
     """
     Generates a structured commentary script tailored to today's specific puzzle data.
     Concise phrases (<= 16 words) designed for non-overlapping, spoiler-free staging.
     """
     extra_data = extra_data or {}
     clean_target = str(target_name or "").strip()
+    normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+
+    if normalized_lang == "es":
+        if game_id == "top_transfers":
+            transfers = extra_data.get("transfers", [])
+            t1_fee = (
+                format_fee_spoken(transfers[0].get("transfer_fee"), lang="es")
+                if len(transfers) > 0
+                else "fichaje récord"
+            )
+            t2_from = (
+                transfers[1].get("from_club_name", "otro club")
+                if len(transfers) > 1
+                else "otro club"
+            )
+            t2_fee = (
+                format_fee_spoken(transfers[1].get("transfer_fee"), lang="es")
+                if len(transfers) > 1
+                else "una fortuna"
+            )
+            p2_name = (
+                transfers[1].get("player_name", "esta estrella")
+                if len(transfers) > 1
+                else "esta estrella"
+            )
+            t5_from = (
+                transfers[4].get("from_club_name", "otro club")
+                if len(transfers) > 4
+                else "otro club"
+            )
+            t5_fee = (
+                format_fee_spoken(transfers[4].get("transfer_fee"), lang="es")
+                if len(transfers) > 4
+                else "un gran fichaje"
+            )
+            p5_name = (
+                transfers[4].get("player_name", "este crack")
+                if len(transfers) > 4
+                else "este crack"
+            )
+            return {
+                "intro": f"¿Adivinas los fichajes récord de {clean_target or 'este club'}? ¡Solo cracks saben el número uno!",
+                "guess_5": f"Número cinco: llegó desde {t5_from} por {t5_fee}. ¿Quién es?",
+                "guess_5_reveal": f"¡Es {p5_name}!",
+                "guess_2": f"Número dos: llegó desde {t2_from} por {t2_fee}. ¿Quién es?",
+                "guess_2_reveal": f"¡Es {p2_name}!",
+                "cliffhanger": f"¡Ahora el grande! Número uno por {t1_fee}. ¿Quién es? ¡Adivina ya!",
+                "outro": "¡Deja tu respuesta en los comentarios y juega en playmaker.best!",
+            }
+        elif game_id == "top_scorers":
+            scorers = extra_data.get("scorers", [])
+            s1_goals = scorers[0].get("goals", "récord") if len(scorers) > 0 else "récord"
+            s2 = scorers[1] if len(scorers) > 1 else {}
+            s5 = scorers[4] if len(scorers) > 4 else {}
+            return {
+                "intro": f"¡Máximos goleadores de {clean_target or 'este equipo'}! ¡Nómbralos!",
+                "guess_5": f"¡Número cinco! {s5.get('goals', 14)} goles en {s5.get('club_name', 'su club')}!",
+                "guess_2": f"¡Número dos! {s2.get('goals', 15)} goles en {s2.get('club_name', 'su club')}!",
+                "cliffhanger": f"¿Quién es el número uno con {s1_goals} goles? ¡Comenta antes del bucle!",
+            }
+        elif game_id == "transfer_destination":
+            transfers = extra_data.get("transfers", [])
+            step1_to = (
+                transfers[0].get("to_club_name", "su club actual")
+                if len(transfers) > 0
+                else "su club actual"
+            )
+            step1_from = (
+                transfers[0].get("from_club_name", "su club anterior")
+                if len(transfers) > 0
+                else "su club anterior"
+            )
+            step2_from = (
+                transfers[1].get("from_club_name", "su club previo")
+                if len(transfers) > 1
+                else "otro club"
+            )
+            target_player = clean_target or "esta leyenda misteriosa"
+            return {
+                "intro": f"¡Adivina la carrera de {target_player} hacia atrás! ¡Demuestra cuánto sabes de fútbol!",
+                "step_1": f"Jugó en {step1_to}. ¿De qué club llegó?",
+                "step_1_reveal": f"¡Antes de eso, {step1_from}!",
+                "step_2": "¡Un paso más atrás! ¿En qué club estuvo antes?",
+                "step_2_reveal": f"¡Antes de eso, {step2_from}!",
+                "cliffhanger": "¿Y en qué club empezó su carrera? ¡Comenta antes del bucle!",
+                "outro": "¡Deja el club misterioso en los comentarios y juega en playmaker.best!",
+            }
+        elif game_id == "club_connect":
+            players = extra_data.get("players", [])
+            p1 = players[0] if len(players) > 0 else "esta estrella"
+            p2 = players[1] if len(players) > 1 else "esta estrella"
+            return {
+                "intro": "¿Qué club conecta a estas estrellas?",
+                "clue_1": f"¡Primera pista! ¡{p1} jugó aquí!",
+                "clue_2": f"¡Segunda pista! ¡{p2} también jugó aquí!",
+                "cliffhanger": "¿Qué club los une? ¡Comenta antes de que se repita!",
+            }
+        elif game_id == "player_chain":
+            steps = extra_data.get("steps", [])
+            s1_club = steps[0].get("club", "este club") if steps else "este club"
+            s2_clubs = (
+                " y ".join(steps[1].get("active_clubs", [])) if len(steps) > 1 else "estos clubes"
+            )
+            return {
+                "intro": "¡Resuelve la Cadena de Jugadores de hoy!",
+                "step_1": f"¡Compañero en {s1_club}!",
+                "step_2": f"¡Conectando {s2_clubs}!",
+                "cliffhanger": "¿Quién es el jugador misterioso? ¡Comenta ya!",
+            }
+        elif game_id == "passport_fc":
+            steps = extra_data.get("steps", [])
+            n1 = steps[0].get("nationality", "primera nación") if steps else "primera nación"
+            n2 = (
+                steps[1].get("nationality", "segunda nación")
+                if len(steps) > 1
+                else "segunda nación"
+            )
+            return {
+                "intro": f"¡Completa el pasaporte de {clean_target or 'este club'}!",
+                "step_1": f"¡Nombra una estrella de {n1} en {clean_target}!",
+                "step_2": f"¡Nombra una estrella de {n2} en este club!",
+                "cliffhanger": "¡Nombra los que faltan en los comentarios!",
+            }
+        elif game_id == "anyone_but":
+            excluded = (
+                clean_target
+                or str(extra_data.get("excluded_player", "")).strip()
+                or "esta estrella"
+            )
+            categories = extra_data.get("categories", [])
+            cat1 = (
+                categories[0].get("title", "primera tabla")
+                if categories and isinstance(categories[0], dict)
+                else (str(categories[0]) if categories else "primera tabla")
+            )
+            cat2 = (
+                categories[1].get("title", "segunda tabla")
+                if len(categories) > 1 and isinstance(categories[1], dict)
+                else (str(categories[1]) if len(categories) > 1 else "segunda tabla")
+            )
+            return {
+                "intro": f"¡Cualquiera menos {excluded}! ¿Puedes llenar las tres tablas?",
+                "clue_1": f"Primera tabla: {cat1}. ¡No elijas a {excluded}!",
+                "clue_2": f"Siguiente: {cat2}. ¡Busca un crack que sirva!",
+                "cliffhanger": "¿Quién barre las tres tablas? ¡Comenta ya!",
+                "outro": "¡Deja tu mejor combo en comentarios y juega en playmaker.best!",
+            }
+        elif game_id == "linem_up":
+            match_title = (
+                clean_target
+                or str(extra_data.get("match_title") or extra_data.get("fixture") or "").strip()
+                or "este partidazo"
+            )
+            home_team = str(extra_data.get("home_team", "")).strip() or "el equipo local"
+            away_team = str(extra_data.get("away_team", "")).strip() or "el equipo visitante"
+            return {
+                "intro": f"¡Alinéalos! ¡Nombra los titulares ocultos de {match_title}!",
+                "clue_1": f"Faltan tres titulares en {home_team}. ¿Quién salió en el once?",
+                "clue_2": f"Ahora el once de {away_team}. ¿Quién fue titular?",
+                "cliffhanger": "¿Puedes completar ambos onces? ¡Comenta antes del bucle!",
+                "outro": "¡Deja los titulares en los comentarios y juega en playmaker.best!",
+            }
+        elif game_id == "played_with":
+            teammates = extra_data.get("teammates", [])
+            if teammates and isinstance(teammates[0], dict):
+                tm1 = teammates[0].get("name") or teammates[0].get(
+                    "teammate_name", "este compañero"
+                )
+            elif teammates:
+                tm1 = str(teammates[0])
+            else:
+                tm1 = "este compañero"
+            if len(teammates) > 1 and isinstance(teammates[1], dict):
+                tm2 = teammates[1].get("name") or teammates[1].get("teammate_name", "otra estrella")
+            elif len(teammates) > 1:
+                tm2 = str(teammates[1])
+            else:
+                tm2 = "otra estrella"
+            return {
+                "intro": "¡Jugó Con! ¡Adivina al futbolista misterioso por sus compañeros!",
+                "clue_1": f"Primera pista: compartió vestuario con {tm1}!",
+                "clue_2": f"¡Más cerca! También jugó junto a {tm2}!",
+                "cliffhanger": "¿Quién jugó con los cinco? ¡Deja tu respuesta en los comentarios!",
+                "outro": "¡Comenta el jugador misterioso y juega en playmaker.best!",
+            }
+        elif game_id == "teammates":
+            main_player = extra_data.get("main_player")
+            star = (
+                clean_target
+                or (main_player.get("name", "") if isinstance(main_player, dict) else "")
+                or "la estrella de hoy"
+            )
+            teammates = extra_data.get("teammates", [])
+            shared_clubs = (
+                teammates[0].get("shared_clubs", [])
+                if teammates and isinstance(teammates[0], dict)
+                else []
+            )
+            club_hint = shared_clubs[0] if shared_clubs else "un gran club"
+            return {
+                "intro": f"¡Adivina los compañeros de {star} por su retrato!",
+                "clue_1": f"¡Ronda uno! ¡Compartieron vestuario en {club_hint}!",
+                "clue_2": "¡Mira la foto! ¡Cada ronda es más difícil!",
+                "cliffhanger": f"¿Adivinas los diez compañeros de {star}? ¡Comenta ya!",
+                "outro": "¡Comenta tu puntuación y juega cada día en playmaker.best!",
+            }
+        elif game_id == "this_and_that":
+            stmt_a = str(extra_data.get("statement_a", "")).strip() or "club uno"
+            stmt_b = str(extra_data.get("statement_b", "")).strip() or "club dos"
+            headline = clean_target or f"{stmt_a} y {stmt_b}"
+            return {
+                "intro": f"¡Esto y Aquello! ¡Nombra jugadores que cumplan {headline}!",
+                "clue_1": f"Condición uno: {stmt_a}. ¿Quién se te ocurre?",
+                "clue_2": f"Condición dos: {stmt_b}. ¡Deben cumplir ambas!",
+                "cliffhanger": "¿Quién cumple las dos? ¡Deja tu respuesta en los comentarios!",
+                "outro": "¡Comenta todos los cracks que sepas y juega en playmaker.best!",
+            }
+        else:
+            return {
+                "intro": "¡Quiz Diario de Fútbol! ¡Adivina la respuesta!",
+                "cliffhanger": "¡Deja tu respuesta en los comentarios antes del bucle!",
+            }
 
     if game_id == "top_transfers":
         transfers = extra_data.get("transfers", [])
@@ -435,9 +679,10 @@ def schedule_cue_placements(cue_items, min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC):
 async def pre_synthesize_voice_script(
     script_dict,
     temp_dir,
-    voice=DEFAULT_VOICE,
+    voice=None,
     rate=DEFAULT_RATE,
     max_concurrency=DEFAULT_TTS_CONCURRENCY,
+    lang="en",
 ):
     """
     Concurrently synthesizes each cue in script_dict to temp_dir with bounded concurrency
@@ -447,12 +692,17 @@ async def pre_synthesize_voice_script(
     if not items:
         return {}
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    resolved_voice = get_voice_for_lang(lang=norm_lang, voice=voice)
+    synth_kwargs = {"voice": resolved_voice, "rate": rate}
+    if norm_lang != "en":
+        synth_kwargs["lang"] = norm_lang
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
 
     async def _synth_cue(key, text):
         async with semaphore:
             out_wav = os.path.join(temp_dir, f"cue_{key}.wav")
-            res = await synthesize_text_to_wav(text, out_wav, voice=voice, rate=rate)
+            res = await synthesize_text_to_wav(text, out_wav, **synth_kwargs)
             if res and os.path.exists(res):
                 try:
                     sr, data = wavfile.read(res)
@@ -567,11 +817,12 @@ async def generate_narration_audio_track(
     voice_events,
     total_duration,
     output_wav_path,
-    voice=DEFAULT_VOICE,
+    voice=None,
     rate=DEFAULT_RATE,
     min_gap_sec=DEFAULT_MIN_CUE_GAP_SEC,
     max_concurrency=DEFAULT_TTS_CONCURRENCY,
     return_timeline=False,
+    lang="en",
 ):
     """
     Given a list of (cue_text, timestamp_sec), concurrently synthesizes each cue and places it
@@ -590,6 +841,11 @@ async def generate_narration_audio_track(
     if not valid_events:
         return (None, []) if return_timeline else None
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    resolved_voice = get_voice_for_lang(lang=norm_lang, voice=voice)
+    synth_kwargs = {"voice": resolved_voice, "rate": rate}
+    if norm_lang != "en":
+        synth_kwargs["lang"] = norm_lang
     semaphore = asyncio.Semaphore(max(1, int(max_concurrency)))
 
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -597,7 +853,7 @@ async def generate_narration_audio_track(
         async def _synth_event(idx, cue_text, time_sec):
             async with semaphore:
                 clip_wav = os.path.join(temp_dir, f"clip_{idx}.wav")
-                res_path = await synthesize_text_to_wav(cue_text, clip_wav, voice=voice, rate=rate)
+                res_path = await synthesize_text_to_wav(cue_text, clip_wav, **synth_kwargs)
                 if res_path and os.path.exists(res_path):
                     return (res_path, time_sec)
                 return None

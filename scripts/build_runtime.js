@@ -294,17 +294,25 @@ function getBilingualI18nKeys() {
 function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   if (!bilingualKeys || bilingualKeys.size === 0) return rawSource;
   let out = rawSource.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*((['"`])(?:\\.|(?!\5).)*?\5)/gs,
     (match, fn, key, _esQ, enLiteral) =>
       bilingualKeys.has(key) ? `${fn}('${key}', ${enLiteral}` : match
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
-    /((?:\b_tKey|\buiT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
+  );
+  out = out.replace(
+    /((?:\bFootyI18n\.t|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(\{[^}]*\})\s*,\s*(['"`])(?:\\.|(?!\4).)*?\4\s*\)/gs,
+    (match, fn, key, params) => (bilingualKeys.has(key) ? `${fn}('${key}',${params})` : match)
+  );
+  out = out.replace(
+    /(\bt)\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,\s*(['"`])(?:\\.|(?!\4)[^`$])*\4\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   return out;
 }
@@ -418,17 +426,35 @@ async function buildFootyShellJs() {
     parser: 'babel',
   });
 
+  const bilingualKeys = getBilingualI18nKeys();
   const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'shell.js')],
     bundle: true,
     format: 'iife',
     target: 'es2022',
     minify: true,
+    charset: 'utf8',
     legalComments: 'none',
+    plugins: [
+      {
+        name: 'compact-shell-i18n-fallbacks',
+        setup(build) {
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
+            contents: compactRedundantI18nFallbacks(
+              fs.readFileSync(args.path, 'utf8'),
+              bilingualKeys
+            ),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+  const minContent = compactMinJsInlineStyles(
+    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
+  );
 
   return [
     { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },

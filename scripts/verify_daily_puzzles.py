@@ -5927,7 +5927,7 @@ _REVIEW_PLAYER_ID_MAP = None
 
 
 def _resolve_catalog_player_id(player_name):
-    """Resolves a player display name to its canonical player_id from all_players.json."""
+    """Resolves a player display name or alias to its canonical player_id from all_players.json."""
     global _REVIEW_PLAYER_ID_MAP
     if _REVIEW_PLAYER_ID_MAP is None:
         id_map = {}
@@ -5944,22 +5944,48 @@ def _resolve_catalog_player_id(player_name):
                     pid = p.get("player_id")
                     if not name or pid is None or str(pid).strip() == "":
                         continue
-                    key = normalize_str(str(name))
                     mv = p.get("MarketValue") or p.get("market_value") or 0
                     try:
                         mv_val = float(mv)
                     except (TypeError, ValueError):
                         mv_val = 0.0
-                    prev = id_map.get(key)
-                    if prev is None or mv_val > prev[1]:
-                        id_map[key] = (pid, mv_val)
+
+                    # Index primary Name with higher priority (1) than Aliases (0)
+                    key = normalize_str(str(name))
+                    if key:
+                        prev = id_map.get(key)
+                        score = (1, mv_val)
+                        if prev is None or score > prev[1]:
+                            id_map[key] = (pid, score)
+
+                    aliases = p.get("Aliases") or []
+                    if isinstance(aliases, list):
+                        for alias in aliases:
+                            if not alias or not isinstance(alias, str):
+                                continue
+                            alias_key = normalize_str(alias)
+                            if not alias_key:
+                                continue
+                            prev = id_map.get(alias_key)
+                            score = (0, mv_val)
+                            if prev is None or score > prev[1]:
+                                id_map[alias_key] = (pid, score)
         except Exception:
             pass
         _REVIEW_PLAYER_ID_MAP = {k: v[0] for k, v in id_map.items()}
     return _REVIEW_PLAYER_ID_MAP.get(normalize_str(str(player_name)))
 
 
-def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names):
+def _resolve_override_player_id(item, player_name):
+    """Returns canonical player_id from an override item or falls back to catalog lookup."""
+    raw_pid = item.get("player_id")
+    if raw_pid is not None and str(raw_pid).strip() != "":
+        raw_str = str(raw_pid).strip()
+        return int(raw_str) if raw_str.isdigit() else raw_str
+    return _resolve_catalog_player_id(player_name)
+
+
+def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None):
     """Keeps a CSV pool ID column (e.g. valid_player_ids) 1:1 aligned with updated names."""
     if not id_col or id_col not in fieldnames:
         return
@@ -5974,6 +6000,10 @@ def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names):
     for idx, old_name in enumerate(old_names or []):
         if idx < len(existing_ids) and existing_ids[idx] not in (None, ""):
             name_to_id.setdefault(normalize_str(str(old_name)), existing_ids[idx])
+    if isinstance(extra_name_to_id, dict):
+        for norm_k, pid_v in extra_name_to_id.items():
+            if norm_k and pid_v not in (None, ""):
+                name_to_id.setdefault(norm_k, pid_v)
 
     synced_ids = []
     for name in new_names:
@@ -6469,6 +6499,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 new_row["to_club_name"] = (
                     str(item.get("to_club") or item.get("club") or "").strip() or "Unknown"
                 )
+            if "player_id" in fieldnames:
+                resolved_pid = _resolve_override_player_id(item, player_name)
+                new_row["player_id"] = "" if resolved_pid is None else str(resolved_pid).strip()
 
             combined = day_rows + [new_row]
             combined.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0), reverse=True)
@@ -6517,7 +6550,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             if "nationality" in fieldnames:
                 new_row["nationality"] = str(item.get("nationality") or "").strip()
             if "player_id" in fieldnames:
-                new_row["player_id"] = str(item.get("player_id") or "").strip()
+                resolved_pid = _resolve_override_player_id(item, player_name)
+                new_row["player_id"] = "" if resolved_pid is None else str(resolved_pid).strip()
 
             combined = day_rows + [new_row]
             combined.sort(key=lambda r: int(r.get("goals", 0) or 0), reverse=True)
@@ -6566,7 +6600,16 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
-            _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
+            resolved_pid = _resolve_override_player_id(item, player_name)
+            extra_id_map = {norm_target: resolved_pid} if resolved_pid is not None else None
+            _sync_pool_player_ids(
+                r,
+                fieldnames,
+                "valid_player_ids",
+                existing_list,
+                new_list,
+                extra_name_to_id=extra_id_map,
+            )
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
             if "answer_details" in fieldnames and r.get("answer_details"):
@@ -6579,18 +6622,19 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                             for d in details
                         )
                         if not has_detail:
-                            details.append(
-                                {
-                                    "name": player_name,
-                                    "nationality": str(item.get("nationality") or "").strip(),
-                                    "position": "",
-                                    "market_value": 0,
-                                    "detail_a": r.get("statement_a", ""),
-                                    "detail_b": r.get("statement_b", ""),
-                                    "detail_a_es": r.get("statement_a_es", ""),
-                                    "detail_b_es": r.get("statement_b_es", ""),
-                                }
-                            )
+                            detail_entry = {
+                                "name": player_name,
+                                "nationality": str(item.get("nationality") or "").strip(),
+                                "position": "",
+                                "market_value": 0,
+                                "detail_a": r.get("statement_a", ""),
+                                "detail_b": r.get("statement_b", ""),
+                                "detail_a_es": r.get("statement_a_es", ""),
+                                "detail_b_es": r.get("statement_b_es", ""),
+                            }
+                            if resolved_pid is not None:
+                                detail_entry["player_id"] = resolved_pid
+                            details.append(detail_entry)
                             r["answer_details"] = json.dumps(details, ensure_ascii=False)
                 except Exception:
                     pass
@@ -6725,19 +6769,88 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
     return True, f"Applied override '{player_name}' to {csv_path} [{gid} #{pnum}]"
 
 
-def sync_approved_overrides(recompile=True):
+def _write_applied_manifest(manifest_path, applied_items):
+    if not manifest_path:
+        return
+    manifest_dir = os.path.dirname(os.path.abspath(manifest_path))
+    if manifest_dir and not os.path.exists(manifest_dir):
+        os.makedirs(manifest_dir, exist_ok=True)
+    _atomic_write_bytes(
+        manifest_path,
+        json.dumps(applied_items, indent=2, ensure_ascii=False).encode("utf-8"),
+    )
+
+
+def mark_overrides_applied_from_manifest(manifest_path):
+    """
+    Reads a JSON manifest of applied Puzzle Overrides rows and stamps Applied Date
+    in Google Sheets via mark_override_applied(). Returns (marked_count, failed_count).
+    """
+    if not manifest_path or not os.path.exists(manifest_path):
+        print(f"  [Google Sheets] Manifest file not found: {manifest_path}")
+        return 0, 0
+    with open(manifest_path, "r", encoding="utf-8") as mf:
+        entries = json.load(mf)
+    if not isinstance(entries, list) or not entries:
+        print("  [Google Sheets] Manifest contains no overrides to mark as applied.")
+        return 0, 0
+
+    marked = 0
+    failed = 0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        row_index = entry.get("rowIndex")
+        gid = str(entry.get("gameId") or "").strip()
+        puzzle_id = str(entry.get("puzzleId") or entry.get("puzzleNum") or "").strip()
+        pnum = entry.get("puzzleNum")
+        player_name = str(entry.get("player_name") or "").strip()
+        if row_index is None or not gid:
+            failed += 1
+            continue
+        try:
+            ok = mark_override_applied(
+                row_index,
+                gid,
+                puzzle_id,
+                puzzle_num=pnum,
+                player_name=player_name,
+            )
+            if ok:
+                print(
+                    f"  ✓ Marked Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}'"
+                )
+                marked += 1
+            else:
+                print(
+                    f"  ✗ Failed to mark Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}'"
+                )
+                failed += 1
+        except Exception as err:
+            print(
+                f"  ✗ Error marking Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}': {err}"
+            )
+            failed += 1
+    return marked, failed
+
+
+def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=None):
     """
     Queries Google Sheet ('Puzzle Overrides') for human-approved VAR overrides that have not
     yet been applied. Applies approved daily overrides atomically to daily_*.csv, runs
-    deterministic re-validation, recompiles HTML via compile_game, and marks Applied Date.
+    deterministic re-validation, recompiles HTML via compile_game, and optionally marks
+    Applied Date (set mark_applied=False when opening a PR so Applied Date is stamped
+    only after merge).
     Non-numeric League Mode puzzleId rows are skipped cleanly so they remain served by GAS.
     """
+    applied_items = []
     try:
         admin_token = get_admin_api_token()
         if not admin_token:
             print(
                 "  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved overrides sync."
             )
+            _write_applied_manifest(manifest_path, applied_items)
             return 0
         req_payload = json.dumps(
             {
@@ -6756,9 +6869,11 @@ def sync_approved_overrides(recompile=True):
                 print(
                     f"  [Google Sheets] Note: Could not fetch approved overrides: {data.get('message', 'unexpected status')}"
                 )
+                _write_applied_manifest(manifest_path, applied_items)
                 return 0
             approved = data.get("approved", [])
             if not approved:
+                _write_applied_manifest(manifest_path, applied_items)
                 return 0
 
             games_by_id = {}
@@ -6798,12 +6913,21 @@ def sync_approved_overrides(recompile=True):
                     print(f"  ✗ Rejected approved override [{gid} #{pnum}] '{player_name}': {msg}")
                     continue
 
-                if row_index is not None:
+                manifest_entry = {
+                    "rowIndex": row_index,
+                    "gameId": gid,
+                    "puzzleId": str(item.get("puzzleId") or pnum),
+                    "puzzleNum": pnum,
+                    "player_name": player_name,
+                }
+                applied_items.append(manifest_entry)
+
+                if mark_applied and row_index is not None:
                     try:
                         mark_override_applied(
                             row_index,
                             gid,
-                            str(item.get("puzzleId") or pnum),
+                            manifest_entry["puzzleId"],
                             puzzle_num=pnum,
                             player_name=player_name,
                         )
@@ -6814,9 +6938,11 @@ def sync_approved_overrides(recompile=True):
                 print(f"  ✓ {msg}")
                 applied_count += 1
 
+            _write_applied_manifest(manifest_path, applied_items)
             return applied_count
     except Exception as e:
         print(f"  [Google Sheets] Note: Could not fetch approved overrides: {e}")
+        _write_applied_manifest(manifest_path, applied_items)
         return 0
 
 
@@ -7212,12 +7338,54 @@ def main():
         help="Run only the nationality taxonomy & flag integrity check across all datasets.",
     )
     parser.add_argument(
+        "--sync-overrides-only",
+        action="store_true",
+        default=False,
+        help="Run only approved Puzzle Overrides sync independently of --fix.",
+    )
+    parser.add_argument(
+        "--defer-mark-applied",
+        action="store_true",
+        default=False,
+        help="Do not stamp Applied Date in Google Sheets during --sync-overrides-only (for PR-based sync).",
+    )
+    parser.add_argument(
+        "--applied-manifest",
+        type=str,
+        default="",
+        help="Optional path to write a JSON manifest of applied override rows during --sync-overrides-only.",
+    )
+    parser.add_argument(
+        "--mark-applied-from-manifest",
+        type=str,
+        default="",
+        help="Stamp Applied Date in Google Sheets for all rows listed in the given JSON manifest and exit.",
+    )
+    parser.add_argument(
         "--exit-zero",
         action="store_true",
         default=False,
         help="Always exit with status code 0 even if issues are flagged.",
     )
     args = parser.parse_args()
+
+    if args.mark_applied_from_manifest:
+        print(f"📝 Marking overrides applied from manifest: {args.mark_applied_from_manifest}")
+        marked, failed = mark_overrides_applied_from_manifest(args.mark_applied_from_manifest)
+        print(f"  Summary: {marked} marked applied, {failed} failed.")
+        if failed > 0 and not args.exit_zero:
+            sys.exit(1)
+        return
+
+    if args.sync_overrides_only:
+        print("🔄 Running standalone approved Puzzle Overrides sync...")
+        applied = sync_approved_overrides(
+            recompile=not args.dry_run,
+            mark_applied=not args.defer_mark_applied,
+            manifest_path=args.applied_manifest or None,
+        )
+        print(f"✅ Approved overrides sync complete: {applied} override(s) applied.")
+        return
 
     if args.taxonomy_only:
         print("🔍 Running build-time nationality taxonomy & flag check...")

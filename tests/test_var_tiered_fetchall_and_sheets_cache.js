@@ -769,8 +769,8 @@ function runTests() {
     });
     assert.strictEqual(coldRes.accepted, true);
     assert.strictEqual(mockCache.ttls.get('sheet_headers_v1_var_reviews'), 21600);
-    assert.strictEqual(mockCache.ttls.get('sheet_headers_v1_puzzle_overrides'), 21600);
-    assert.strictEqual(mockCache.ttls.get('override_keys_v1'), 21600);
+    assert.strictEqual(mockCache.ttls.get('sheet_headers_v2_puzzle_overrides'), 21600);
+    assert.strictEqual(mockCache.ttls.get('override_keys_v1'), 300);
 
     // Warm accepted appeal #2 (new player): MUST perform 0 Sheets read RPCs before appending!
     varSheet.stats._readsSinceLastAppend = 0;
