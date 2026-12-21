@@ -94,12 +94,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Prev</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
+<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Next</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -136,7 +136,7 @@ Fill the transfers table below for the given club or nationality. Use the search
 <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
 </button>
-<button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
+<button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
 </button>
 </div>
@@ -614,10 +614,10 @@ CLOSE
 </div>
 
 <script src="../games/footy-i18n.en.min.js?v=19"></script>
-<script src="../games/footy-ui.min.js?v=19"></script>
-<script src="../games/footy-permalink.min.js?v=19"></script>
-<script src="../games/footy-league-mode.min.js?v=19"></script>
-<script src="../games/footy-top10-engine.min.js?v=19"></script>
+<script type="module" src="../games/footy-ui.min.js?v=19"></script>
+<script defer src="../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=19"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Athletic Club", "transfers": [{"player_id": 158863, "player_name": "Iñigo Martínez", "from_club_name": "Real Sociedad", "to_club_name": "Athletic Club", "transfer_fee": "32000000.0", "transfer_date": "2018-01-30"}, {"player_id": 61812, "player_name": "Yuri Berchiche", "from_club_name": "Paris Saint-Germain", "to_club_name": "Athletic Club", "transfer_fee": "24750000.0", "transfer_date": "2018-07-02"}, {"player_id": 671649, "player_name": "Álvaro Djaló", "from_club_name": "Braga", "to_club_name": "Athletic Club", "transfer_fee": "15000000.0", "transfer_date": "2024-07-01"}, {"player_id": 488626, "player_name": "Jesús Areso", "from_club_name": "Osasuna", "to_club_name": "Athletic Club", "transfer_fee": "12000000.0", "transfer_date": "2025-07-22"}, {"player_id": 338425, "player_name": "Álex Berenguer", "from_club_name": "Torino", "to_club_name": "Athletic Club", "transfer_fee": "11130000.0", "transfer_date": "2020-10-02"}, {"player_id": 176553, "player_name": "Aymeric Laporte", "from_club_name": "Al-Nassr", "to_club_name": "Athletic Club", "transfer_fee": "10000000.0", "transfer_date": "2025-09-01"}, {"player_id": 34601, "player_name": "Raúl García", "from_club_name": "Atletico Madrid", "to_club_name": "Athletic Club", "transfer_fee": "10000000.0", "transfer_date": "2015-08-30"}, {"player_id": 40888, "player_name": "Beñat Etxebarria", "from_club_name": "Real Betis", "to_club_name": "Athletic Club", "transfer_fee": "8000000.0", "transfer_date": "2013-07-01"}, {"player_id": 99343, "player_name": "Ander Herrera", "from_club_name": "Real Zaragoza", "to_club_name": "Athletic Club", "transfer_fee": "7500000.0", "transfer_date": "2011-07-01"}, {"player_id": 44017, "player_name": "Javi Martínez", "from_club_name": "Osasuna", "to_club_name": "Athletic Club", "transfer_fee": "6000000.0", "transfer_date": "2006-07-01"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -628,6 +628,6 @@ CLOSE
         const DAY_OFFSET       = 3;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../games/engines/top_transfers.min.js?v=19"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=19"></script>
 </body>
 </html>

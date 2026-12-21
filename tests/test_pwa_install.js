@@ -288,10 +288,56 @@ function createPwaSandbox(options = {}) {
   };
 }
 
+const { pathToFileURL } = require('url');
+
 function runBundle(relPath, options = {}) {
   const ctx = createPwaSandbox(options);
   const code = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
   vm.runInNewContext(code, ctx.sandbox, { filename: relPath });
+  return ctx;
+}
+
+let esmImportNonce = 0;
+
+async function runEsmBundle(relPath, options = {}) {
+  const ctx = createPwaSandbox(options);
+  const keys = [
+    'window',
+    'self',
+    'document',
+    'navigator',
+    'localStorage',
+    'sessionStorage',
+    'location',
+    'history',
+    'matchMedia',
+    'addEventListener',
+    'removeEventListener',
+    'setTimeout',
+    'clearTimeout',
+    'fetch',
+  ];
+  const saved = new Map();
+  for (const k of keys) {
+    saved.set(k, Object.getOwnPropertyDescriptor(globalThis, k));
+    Object.defineProperty(globalThis, k, {
+      value: ctx.sandbox[k],
+      configurable: true,
+      writable: true,
+    });
+  }
+  try {
+    const fileUrl = `${pathToFileURL(path.join(ROOT, relPath)).href}?t=${++esmImportNonce}`;
+    await import(fileUrl);
+  } finally {
+    for (const [k, desc] of saved.entries()) {
+      if (desc) {
+        Object.defineProperty(globalThis, k, desc);
+      } else {
+        delete globalThis[k];
+      }
+    }
+  }
   return ctx;
 }
 
@@ -303,7 +349,10 @@ async function runTests() {
     'games/footy-shell.js',
     'games/footy-shell.min.js',
   ]) {
-    const ctx = runBundle(bundle, { readyState: 'complete' });
+    const ctx =
+      bundle === 'games/footy-ui.min.js'
+        ? await runEsmBundle(bundle, { readyState: 'complete' })
+        : runBundle(bundle, { readyState: 'complete' });
     assert.deepStrictEqual(
       ctx.swRegistrations,
       ['/sw.js'],

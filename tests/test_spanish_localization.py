@@ -2363,6 +2363,237 @@ class TestSpanishLocalization(unittest.TestCase):
         )
         self.assertIn("OK", res.stdout)
 
+    def test_spanish_all_12_modes_modals_and_htp_no_english_leaks(self):
+        """Assert zero English leaks in end-game modals and How-To-Play rules across all 12 Spanish modes."""
+        es_games_dir = os.path.join(self.root_dir, "es", "games")
+        all_html = sorted(f for f in os.listdir(es_games_dir) if f.endswith(".html"))
+        self.assertTrue(all_html, "Expected compiled es/games/*.html files")
+
+        # Verify all 12 daily modes exist
+        daily_modes = [
+            "anyone_but.html",
+            "club_connect.html",
+            "linem_up.html",
+            "more_or_less.html",
+            "passport_fc.html",
+            "played_with.html",
+            "player_chain.html",
+            "teammates.html",
+            "this_and_that.html",
+            "top_scorers.html",
+            "top_transfers.html",
+            "transfer_destination.html",
+        ]
+        for mode_file in daily_modes:
+            self.assertIn(mode_file, all_html, f"Missing compiled Spanish mode: {mode_file}")
+
+        forbidden_modal_patterns = [
+            r"4\.\s*Lives\s*&amp;\s*Penalties:",
+            r"You start with 3 lives\.",
+            r"4\.\s*Per-Round Hints:",
+            r"to reveal the teammate's country and flag",
+            r">\s*Guessed In\s*<",
+            r">\s*ANCHOR CLUB\s*<",
+            r">\s*Found\s*</span>",
+            r">\s*FINAL SCORE\s*<",
+        ]
+
+        for fname in all_html:
+            path = os.path.join(es_games_dir, fname)
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
+            for pat in forbidden_modal_patterns:
+                self.assertNotRegex(
+                    non_script,
+                    pat,
+                    f"{fname} leaked untranslated English pattern {pat!r}",
+                )
+
+            if fname.startswith("club_connect"):
+                self.assertIn(
+                    "4. Vidas y Penalizaciones:</strong> Empiezas con 3 vidas.",
+                    non_script,
+                    f"{fname} missing translated Club Connect Rule 4",
+                )
+                self.assertIn(">Adivinado en<", non_script, f"{fname} missing 'Adivinado en'")
+            elif fname.startswith("teammates"):
+                self.assertIn(
+                    "4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em>",
+                    non_script,
+                    f"{fname} missing translated Teammates Rule 4",
+                )
+            elif fname.startswith("passport_fc"):
+                self.assertIn(">CLUB ANCLA<", non_script, f"{fname} missing 'CLUB ANCLA'")
+            elif fname.startswith("linem_up"):
+                self.assertIn(">Encontrados</span>", non_script, f"{fname} missing 'Encontrados'")
+
+    def test_played_with_metadata_localization_live_and_restored(self):
+        """Verify played_with.js localizes nationality and position in both live and restored end-game paths."""
+        pw_path = os.path.join(self.root_dir, "src", "engines", "played_with.js")
+        with open(pw_path, "r", encoding="utf-8") as fh:
+            src = fh.read()
+
+        self.assertNotIn(
+            "${pNat} · ${pPos}",
+            src,
+            "played_with.js must not interpolate raw pNat/pPos in metadata strings",
+        )
+        self.assertEqual(
+            src.count("`${natVal} · ${posVal} · ${peakStr}`"),
+            4,
+            "Expected localized natVal/posVal metadata in both hero and modal for live + restored paths",
+        )
+
+        node_script = """
+        const fs = require('fs');
+        const assert = require('assert');
+        eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));
+
+        const formatMeta = (pNat, pPos, pVal, lang) => {
+          FootyI18n.setLang(lang);
+          const natVal = FootyI18n.translateNationality(pNat);
+          const posVal = FootyI18n.translatePosition(pPos);
+          const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+          return `${natVal} · ${posVal} · ${peakStr}`;
+        };
+
+        assert.strictEqual(
+          formatMeta('Brazil', 'Defender', 40000000, 'es'),
+          'Brasil · Defensa · Máx: €40M'
+        );
+        assert.strictEqual(
+          formatMeta('Portugal', 'Midfield', 100000000, 'es'),
+          'Portugal · Centrocampista · Máx: €100M'
+        );
+        assert.strictEqual(
+          formatMeta('Brazil', 'Defender', 40000000, 'en'),
+          'Brazil · Defender · Peak: €40M'
+        );
+        console.log('OK');
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"Played With metadata test failed: {res.stderr}")
+        self.assertIn("OK", res.stdout)
+
+    def test_python_translate_match_round_parity_with_js(self):
+        """Verify Python translate_match_round matches FootyI18n.translateMatchRound across all round formats."""
+        from scripts.build_content_hubs import translate_match_round
+
+        samples = [
+            "1. Matchday",
+            "33. Matchday",
+            "Matchday 12",
+            "Group A",
+            "Group Stage",
+            "Last 16 1st Leg",
+            "last 16 2nd leg",
+            "Round of 16",
+            "Round of 32",
+            "Quarter-Finals",
+            "Quarter-Finals 1st leg",
+            "Quarter-Finals 2nd Leg",
+            "Semi-Finals 1st Leg",
+            "Semi-Finals 2nd Leg",
+            "Final",
+            "3rd Place",
+            "intermediate stage 1st leg",
+            "Play-Offs",
+            "Classic",
+            "",
+        ]
+        node_script = (
+            "const fs = require('fs');\n"
+            "eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));\n"
+            f"const samples = {json.dumps(samples)};\n"
+            "const out = {};\n"
+            "for (const s of samples) {\n"
+            "  out[s] = {\n"
+            "    es: FootyI18n.translateMatchRound(s, 'es'),\n"
+            "    en: FootyI18n.translateMatchRound(s, 'en'),\n"
+            "  };\n"
+            "}\n"
+            "console.log(JSON.stringify(out));\n"
+        )
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(res.returncode, 0, f"JS translateMatchRound failed: {res.stderr}")
+        js_results = json.loads(res.stdout)
+        for sample in samples:
+            self.assertEqual(
+                translate_match_round(sample, "es"),
+                js_results[sample]["es"],
+                f"ES mismatch for round {sample!r}",
+            )
+            self.assertEqual(
+                translate_match_round(sample, "en"),
+                js_results[sample]["en"],
+                f"EN mismatch for round {sample!r}",
+            )
+
+    def test_spanish_league_hubs_and_trivia_no_english_match_rounds(self):
+        """Verify es/ligas/*/index.html and es/trivia/index.html render Spanish match-round labels with zero English leaks."""
+        ligas_dir = os.path.join(self.root_dir, "es", "ligas")
+        hub_files = []
+        for entry in sorted(os.listdir(ligas_dir)):
+            idx = os.path.join(ligas_dir, entry, "index.html")
+            if os.path.isfile(idx):
+                hub_files.append(idx)
+        self.assertTrue(hub_files, "Expected compiled es/ligas/*/index.html files")
+
+        english_round_patterns = [
+            r"\b\d+\.\s*Matchday\b",
+            r"\bMatchday\s*\d+\b",
+            r"\b1st\s+[Ll]eg\b",
+            r"\b2nd\s+[Ll]eg\b",
+            r"\bSemi-Finals?\b",
+            r"\bQuarter-Finals?\b",
+            r"\bLast\s+16\b",
+            r"\bGroup\s+Stage\b",
+        ]
+
+        for path in hub_files:
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            non_script = "".join(fetch_daily._split_script_segments(content)[0::2])
+            rel = os.path.relpath(path, self.root_dir)
+            for pat in english_round_patterns:
+                self.assertNotRegex(
+                    non_script,
+                    pat,
+                    f"{rel} leaked untranslated English match-round pattern {pat!r}",
+                )
+
+        # Spot-check expected Spanish labels in Premier League & Champions League hubs
+        with open(
+            os.path.join(ligas_dir, "premier-league", "index.html"), "r", encoding="utf-8"
+        ) as fh:
+            pl_html = fh.read()
+        self.assertIn("Jornada 33", pl_html)
+
+        with open(
+            os.path.join(ligas_dir, "champions-league", "index.html"), "r", encoding="utf-8"
+        ) as fh:
+            ucl_html = fh.read()
+        self.assertIn("Semifinales (Ida)", ucl_html)
+        self.assertIn("Cuartos de Final (Vuelta)", ucl_html)
+        self.assertIn("Octavos de Final (Vuelta)", ucl_html)
+
+        # Check Spanish trivia hub as well
+        trivia_es_path = os.path.join(self.root_dir, "es", "trivia", "index.html")
+        with open(trivia_es_path, "r", encoding="utf-8") as fh:
+            trivia_es_html = fh.read()
+        trivia_non_script = "".join(fetch_daily._split_script_segments(trivia_es_html)[0::2])
+        for pat in english_round_patterns:
+            self.assertNotRegex(
+                trivia_non_script,
+                pat,
+                f"es/trivia/index.html leaked untranslated English match-round pattern {pat!r}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

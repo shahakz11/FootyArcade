@@ -94,12 +94,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP FICHAJES</span> <span class="fa-h1-mod">· Quiz de Fichajes de Fútbol</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
+<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Ant.</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
+<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -136,7 +136,7 @@ Completa la tabla de fichajes para el club o nacionalidad indicada. Usa el busca
 <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Vida
 </button>
-<button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
+<button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Rendirse
 </button>
 </div>
@@ -609,10 +609,10 @@ Guía de Estrategia de Top Fichajes
 </div>
 
 <script src="../../games/footy-i18n.es.min.js?v=19"></script>
-<script src="../../games/footy-ui.min.js?v=19"></script>
-<script src="../../games/footy-permalink.min.js?v=19"></script>
-<script src="../../games/footy-league-mode.min.js?v=19"></script>
-<script src="../../games/footy-top10-engine.min.js?v=19"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=19"></script>
+<script defer src="../../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=19"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "River Plate", "transfers": [{"player_id": 857948, "player_name": "Kevin Castaño", "from_club_name": "Krasnodar", "to_club_name": "River Plate", "transfer_fee": "12600000.0", "transfer_date": "2025-03-12"}, {"player_id": 397458, "player_name": "Nicolás de la Cruz", "from_club_name": "Liverpool", "to_club_name": "River Plate", "transfer_fee": "12500000.0", "transfer_date": "2017-08-15"}, {"player_id": 59596, "player_name": "Lucas Pratto", "from_club_name": "São Paulo", "to_club_name": "River Plate", "transfer_fee": "11500000.0", "transfer_date": "2018-01-08"}, {"player_id": 657220, "player_name": "Rodrigo Villagra", "from_club_name": "CA Talleres", "to_club_name": "River Plate", "transfer_fee": "11000000.0", "transfer_date": "2024-02-03"}, {"player_id": 456623, "player_name": "Esequiel Barco", "from_club_name": "Atlanta", "to_club_name": "River Plate", "transfer_fee": "10000000.0", "transfer_date": "2024-01-01"}, {"player_id": 294853, "player_name": "Sebastián Driussi", "from_club_name": "Austin", "to_club_name": "River Plate", "transfer_fee": "9750000.0", "transfer_date": "2025-01-17"}, {"player_id": 442231, "player_name": "Maximiliano Salas", "from_club_name": "Racing", "to_club_name": "River Plate", "transfer_fee": "8000000.0", "transfer_date": "2025-07-11"}, {"player_id": 642758, "player_name": "Aníbal Moreno", "from_club_name": "Palmeiras", "to_club_name": "River Plate", "transfer_fee": "7000000.0", "transfer_date": "2026-01-14"}, {"player_id": 373373, "player_name": "Lucas Martínez Quarta", "from_club_name": "Fiorentina", "to_club_name": "River Plate", "transfer_fee": "7000000.0", "transfer_date": "2025-01-15"}, {"player_id": 211397, "player_name": "Miguel Borja", "from_club_name": "Junior FC", "to_club_name": "River Plate", "transfer_fee": "6700000.0", "transfer_date": "2022-07-12"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -624,6 +624,6 @@ Guía de Estrategia de Top Fichajes
         const DAY_OFFSET       = 6;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../../games/engines/top_transfers.min.js?v=19"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=19"></script>
 </body>
 </html>
