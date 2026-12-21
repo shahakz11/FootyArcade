@@ -42,6 +42,7 @@ from scripts.brand_tokens import (
     SAFE_LEFT,
     SAFE_RIGHT,
     TEXT_CRISP_RGBA,
+    is_rect_in_safe_zone,
     rgba,
 )
 
@@ -251,6 +252,177 @@ def wrap_caption_text(
         return kept
 
     return lines
+
+
+def fit_text_to_box(
+    text: str,
+    max_width: int,
+    *,
+    max_size: int = 62,
+    min_size: int = 24,
+    step: int = 2,
+    max_lines: int = 2,
+    max_height: int | None = None,
+    line_spacing: int = 8,
+    bold: bool = True,
+    role: str | None = None,
+    family: str | None = None,
+    base_dir: str | None = None,
+    stroke_width: int = 0,
+    shadow_offset: int = 0,
+    center_x: float | None = None,
+    center_y: float | None = None,
+    enforce_right_rail: bool = True,
+) -> dict[str, Any]:
+    """
+    Wraps text up to `max_lines` and steps down font size from `max_size` to `min_size`
+    until the measured bounding box fits within `max_width` (optional `max_height`) and,
+    when `center_x`/`center_y` are provided, `is_rect_in_safe_zone(...)`.
+
+    Avoids ellipsis truncation unless the text still exceeds `max_lines` at `min_size`.
+    """
+    clean = " ".join(str(text or "").split())
+    start_size = max(1, int(max_size))
+    end_size = max(1, min(start_size, int(min_size)))
+    step_size = max(1, int(step))
+    extra_shadow = max(0, int(shadow_offset) - int(stroke_width)) if shadow_offset > 0 else 0
+    effective_max_w = max(40, int(max_width) - extra_shadow)
+
+    if not clean:
+        font = get_font(start_size, bold=bold, base_dir=base_dir, role=role, family=family)
+        return {
+            "lines": [],
+            "font": font,
+            "font_size": start_size,
+            "width": 0,
+            "height": 0,
+            "line_heights": [],
+            "line_spacing": line_spacing,
+            "bbox": None,
+            "in_safe_zone": True,
+        }
+
+    sizes = list(range(start_size, end_size - 1, -step_size))
+    if not sizes or sizes[-1] != end_size:
+        sizes.append(end_size)
+
+    def _evaluate(
+        fs: int,
+        lines: list[str],
+        font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    ) -> dict[str, Any]:
+        metrics = [_measure_text_bbox(font, ln, stroke_width=stroke_width) for ln in lines]
+        text_w = max((m[0] for m in metrics), default=0)
+        line_hs = [m[1] for m in metrics]
+        total_h = sum(line_hs) + line_spacing * max(0, len(lines) - 1)
+        bbox: tuple[float, float, float, float] | None = None
+        in_safe = text_w <= effective_max_w
+        if center_x is not None and center_y is not None:
+            x0 = center_x - text_w / 2.0
+            x1 = center_x + text_w / 2.0 + extra_shadow
+            y0 = center_y - total_h / 2.0
+            y1 = center_y + total_h / 2.0 + extra_shadow
+            bbox = (x0, y0, x1, y1)
+            in_safe = is_rect_in_safe_zone(x0, y0, x1, y1, enforce_right_rail=enforce_right_rail)
+        return {
+            "lines": lines,
+            "font": font,
+            "font_size": fs,
+            "width": text_w,
+            "height": total_h,
+            "line_heights": line_hs,
+            "line_spacing": line_spacing,
+            "bbox": bbox,
+            "in_safe_zone": in_safe,
+        }
+
+    for fs in sizes:
+        font = get_font(fs, bold=bold, base_dir=base_dir, role=role, family=family)
+        # Wrap without truncation first so we step down font size instead of truncating early
+        lines = wrap_caption_text(
+            clean, font, effective_max_w, max_lines=0, stroke_width=stroke_width
+        )
+        if max_lines > 0 and len(lines) > max_lines:
+            continue
+        result = _evaluate(fs, lines, font)
+        fits_w = result["width"] <= effective_max_w
+        fits_h = max_height is None or (result["height"] + extra_shadow) <= max_height
+        if fits_w and fits_h and result["in_safe_zone"]:
+            return result
+
+    # Fallback at min_size: allow wrap_caption_text to truncate with ellipsis if > max_lines
+    min_font = get_font(end_size, bold=bold, base_dir=base_dir, role=role, family=family)
+    fallback_lines = wrap_caption_text(
+        clean, min_font, effective_max_w, max_lines=max_lines, stroke_width=stroke_width
+    )
+    return _evaluate(end_size, fallback_lines, min_font)
+
+
+def draw_fitted_text(
+    draw: ImageDraw.ImageDraw,
+    fitted: dict[str, Any],
+    position: tuple[float, float],
+    *,
+    fill_color: tuple[int, ...] = (255, 255, 255, 255),
+    stroke_color: tuple[int, ...] = (0, 0, 0, 240),
+    stroke_width: int = 0,
+    shadow_offset: int | None = None,
+    shadow_color: tuple[int, ...] = (0, 0, 0, 160),
+    with_outline_and_shadow: bool = True,
+) -> tuple[float, float, float, float]:
+    """
+    Draws a multi-line text block produced by `fit_text_to_box` centered on `position`.
+    Returns the rendered (x0, y0, x1, y1) bounding box.
+    """
+    cx, cy = position
+    lines: list[str] = fitted.get("lines") or []
+    if not lines:
+        return (cx, cy, cx, cy)
+
+    font = fitted["font"]
+    line_heights: list[int] = fitted["line_heights"]
+    line_spacing: int = fitted.get("line_spacing", 8)
+    total_h: int = fitted["height"]
+    text_w: int = fitted["width"]
+
+    cur_y = cy - total_h / 2.0
+    for ln, lh in zip(lines, line_heights):
+        line_cy = cur_y + lh / 2.0
+        if with_outline_and_shadow:
+            draw_text_with_outline_and_shadow(
+                draw,
+                (cx, line_cy),
+                ln,
+                font=font,
+                fill_color=fill_color,
+                stroke_color=stroke_color,
+                stroke_width=stroke_width,
+                anchor="mm",
+                shadow_offset=shadow_offset,
+                shadow_color=shadow_color,
+            )
+        else:
+            draw.text(
+                (cx, line_cy),
+                ln,
+                fill=fill_color,
+                font=font,
+                anchor="mm",
+            )
+        cur_y += lh + line_spacing
+
+    eff_shadow = (
+        (stroke_width + 4 if shadow_offset is None else shadow_offset)
+        if with_outline_and_shadow
+        else 0
+    )
+    extra_shadow = max(0, eff_shadow - stroke_width)
+    return (
+        cx - text_w / 2.0,
+        cy - total_h / 2.0,
+        cx + text_w / 2.0 + extra_shadow,
+        cy + total_h / 2.0 + extra_shadow,
+    )
 
 
 def get_active_caption_text(

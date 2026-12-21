@@ -323,6 +323,336 @@ class TestShortFormSafeZoneAndBrand(unittest.TestCase):
         self.assertTrue("top: 124px" in source or "top: 120px" in source)
         self.assertTrue(PITCH_NEON in source or "PITCH_NEON" in source)
 
+    def test_all_1080_daily_puzzles_fit_ugc_and_arcade_safe_zones(self):
+        import csv
+        import json
+        import sys
+
+        csv.field_size_limit(sys.maxsize)
+
+        import render_arcade_short as arcade
+        import render_ugc_short as ugc
+        from scripts.render_helpers import fit_text_to_box
+
+        safe_cx = (SAFE_LEFT + SAFE_RIGHT) // 2
+        ugc_max_w = (SAFE_RIGHT - SAFE_LEFT) - 24
+
+        # 1. All 360 daily Player Chain puzzles (Step 2, EN + ES)
+        pc_days_checked = 0
+        worst_pc_sample = None
+        worst_pc_len = -1
+        with open(REPO_ROOT / "daily_player_chain_games.csv", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                if int(row["step_number"]) != 2:
+                    continue
+                pc_days_checked += 1
+                clubs = json.loads(row["active_clubs"])
+                valid_players = json.loads(row["valid_players"])
+                e1 = clubs[0]
+                e2 = clubs[1] if len(clubs) > 1 else clubs[0]
+                is_country = len(clubs) > 1 and e2 in ugc.COUNTRY_FLAGS
+                longest_seed = max(valid_players, key=len) if valid_players else ""
+                if len(f"{e1} & {e2}") > worst_pc_len:
+                    worst_pc_len = len(f"{e1} & {e2}")
+                    worst_pc_sample = {
+                        "mode": "player_chain",
+                        "is_country": is_country,
+                        "entity_1": e1,
+                        "entity_2": e2,
+                        "seed_player": longest_seed,
+                    }
+
+                for lang in ("en", "es"):
+                    if is_country:
+                        prompts = [
+                            (
+                                f"Nombra UN jugador de {e2}"
+                                if lang == "es"
+                                else f"Name ONE {e2} player",
+                                50 if lang == "es" else 54,
+                                "ui",
+                                5,
+                                650,
+                            ),
+                            (
+                                f"que jugó en {e1}" if lang == "es" else f"who played for {e1}",
+                                58 if lang == "es" else 62,
+                                "headline",
+                                6,
+                                765,
+                            ),
+                        ]
+                    else:
+                        prompts = [
+                            (
+                                f"{e1} y {e2}" if lang == "es" else f"{e1} & {e2}",
+                                58 if lang == "es" else 62,
+                                "headline",
+                                6,
+                                835,
+                            ),
+                        ]
+                    seed_line = (
+                        f"Empiezo yo... {longest_seed}"
+                        if lang == "es"
+                        else f"I'll start... {longest_seed}"
+                    )
+                    prompts.append((seed_line, 50 if lang == "es" else 54, "ui", 5, 1140))
+
+                    for txt, max_sz, role, sw, cy in prompts:
+                        fitted = fit_text_to_box(
+                            txt,
+                            ugc_max_w,
+                            max_size=max_sz,
+                            min_size=26,
+                            max_lines=2,
+                            role=role,
+                            stroke_width=sw,
+                            shadow_offset=sw + 4,
+                            center_x=safe_cx,
+                            center_y=cy,
+                            enforce_right_rail=True,
+                        )
+                        self.assertTrue(
+                            fitted["in_safe_zone"],
+                            f"Player Chain day {row['game_day']} ({lang}) breached safe zone: {txt!r} bbox={fitted['bbox']}",
+                        )
+                        self.assertIsNotNone(fitted["bbox"])
+                        self.assertGreaterEqual(fitted["bbox"][0], SAFE_LEFT)
+                        self.assertLessEqual(fitted["bbox"][2], SAFE_RIGHT)
+                        self.assertLessEqual(fitted["bbox"][2], FRAME_WIDTH)
+
+        self.assertGreaterEqual(pc_days_checked, 360)
+
+        # Render worst-case Player Chain overlay (including day 213) and verify pixels
+        for day_sample in (
+            worst_pc_sample,
+            ugc.extract_puzzle_data("player_chain", day=213, custom_seed="Matheus Cunha"),
+        ):
+            for lang in ("en", "es"):
+                ov = ugc.build_ugc_static_overlay(day_sample, lang=lang)
+                alpha = np.asarray(ov)[:, :, 3]
+                ys, xs = np.where(alpha > 80)
+                self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
+                self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
+                self.assertGreaterEqual(int(ys.min()), SAFE_TOP)
+                self.assertLessEqual(int(ys.max()), SAFE_BOTTOM)
+
+        # 2. All 360 daily Passport FC puzzles (Step 2, EN + ES)
+        pf_days_checked = 0
+        worst_pf_sample = None
+        worst_pf_len = -1
+        with open(REPO_ROOT / "daily_passport_fc_games.csv", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                if int(row["step_number"]) != 2:
+                    continue
+                pf_days_checked += 1
+                club = row["club"]
+                nat = row["nationality"]
+                valid_players = json.loads(row["valid_players"])
+                longest_seed = max(valid_players, key=len) if valid_players else ""
+                if len(club) + len(nat) > worst_pf_len:
+                    worst_pf_len = len(club) + len(nat)
+                    worst_pf_sample = {
+                        "mode": "passport_fc",
+                        "entity_1": club,
+                        "entity_2": nat,
+                        "seed_player": longest_seed,
+                    }
+
+                for lang in ("en", "es"):
+                    prompts = [
+                        (
+                            f"Nombra UN jugador de {nat}"
+                            if lang == "es"
+                            else f"Name ONE {nat} player",
+                            50 if lang == "es" else 54,
+                            "ui",
+                            5,
+                            650,
+                        ),
+                        (
+                            f"que jugó en {club}" if lang == "es" else f"who played for {club}",
+                            58 if lang == "es" else 62,
+                            "headline",
+                            6,
+                            765,
+                        ),
+                        (
+                            f"Empiezo yo... {longest_seed}"
+                            if lang == "es"
+                            else f"I'll start... {longest_seed}",
+                            50 if lang == "es" else 54,
+                            "ui",
+                            5,
+                            1110,
+                        ),
+                    ]
+                    for txt, max_sz, role, sw, cy in prompts:
+                        fitted = fit_text_to_box(
+                            txt,
+                            ugc_max_w,
+                            max_size=max_sz,
+                            min_size=26,
+                            max_lines=2,
+                            role=role,
+                            stroke_width=sw,
+                            shadow_offset=sw + 4,
+                            center_x=safe_cx,
+                            center_y=cy,
+                            enforce_right_rail=True,
+                        )
+                        self.assertTrue(
+                            fitted["in_safe_zone"],
+                            f"Passport FC day {row['game_day']} ({lang}) breached safe zone: {txt!r} bbox={fitted['bbox']}",
+                        )
+                        self.assertGreaterEqual(fitted["bbox"][0], SAFE_LEFT)
+                        self.assertLessEqual(fitted["bbox"][2], SAFE_RIGHT)
+
+        self.assertGreaterEqual(pf_days_checked, 360)
+        for lang in ("en", "es"):
+            ov = ugc.build_ugc_static_overlay(worst_pf_sample, lang=lang)
+            alpha = np.asarray(ov)[:, :, 3]
+            ys, xs = np.where(alpha > 80)
+            self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
+            self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
+            self.assertGreaterEqual(int(ys.min()), SAFE_TOP)
+            self.assertLessEqual(int(ys.max()), SAFE_BOTTOM)
+
+        # 3. All 360 daily Top Transfers puzzles (EN + ES arcade headers)
+        tt_days_checked = 0
+        seen_tt_days: set[int] = set()
+        bx0, by0, bx1 = SAFE_LEFT, 12, FRAME_WIDTH - SAFE_LEFT
+        title_max_w = (bx1 - 32) - (bx0 + 32)
+        title_top = by0 + 10
+        title_bottom = 132 - 10
+        title_max_h = title_bottom - title_top
+        title_cy = (title_top + title_bottom) / 2.0
+        with open(REPO_ROOT / "daily_transfer_games.csv", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                day_num = int(row["game_day"])
+                if day_num in seen_tt_days:
+                    continue
+                seen_tt_days.add(day_num)
+                tt_days_checked += 1
+                club = row["selected_club"]
+                for lang, title in (
+                    ("en", f"CAN YOU GUESS {club}'S RECORD TRANSFERS?"),
+                    ("es", f"¿ADIVINAS LOS FICHAJES RÉCORD DE {club}?"),
+                ):
+                    fitted = fit_text_to_box(
+                        title.upper(),
+                        title_max_w,
+                        max_size=48,
+                        min_size=32,
+                        max_lines=2,
+                        max_height=title_max_h,
+                        line_spacing=6,
+                        bold=True,
+                        role="headline",
+                        center_x=FRAME_WIDTH / 2.0,
+                        center_y=arcade.HEADER_Y + title_cy,
+                        enforce_right_rail=False,
+                    )
+                    self.assertTrue(
+                        fitted["in_safe_zone"],
+                        f"Top Transfers day {day_num} ({lang}) breached safe zone: {title!r} bbox={fitted['bbox']}",
+                    )
+                    self.assertLessEqual(len(fitted["lines"]), 2)
+                    self.assertGreaterEqual(fitted["bbox"][0], bx0 + 32 - 1)
+                    self.assertLessEqual(fitted["bbox"][2], bx1 - 32 + 1)
+                    self.assertLessEqual(fitted["height"], title_max_h)
+
+        self.assertGreaterEqual(tt_days_checked, 360)
+
+        # Pixel verification for worst-case Borussia Mönchengladbach header
+        gladbach_hdr = arcade.render_top_header(
+            "CAN YOU GUESS BORUSSIA MÖNCHENGLADBACH'S RECORD TRANSFERS?"
+        )
+        arr = np.asarray(gladbach_hdr)
+        # Bright crisp title pixels (RGB > 180) must stay inside padded banner and above subtitle pill (y < 132)
+        white_mask = (arr[:, :, 0] > 180) & (arr[:, :, 1] > 180) & (arr[:, :, 2] > 180)
+        wys, wxs = np.where(white_mask)
+        self.assertGreater(len(wxs), 0)
+        self.assertGreaterEqual(int(wxs.min()), bx0 + 24)
+        self.assertLessEqual(int(wxs.max()), bx1 - 24)
+        self.assertLess(int(wys.max()), 132, "Wrapped arcade header title overlapped subtitle pill")
+
+    def test_record_real_ui_short_css_offsets_and_caption_defaults(self):
+        import record_real_ui_short as ui_short
+        from scripts.render_helpers import render_caption_overlay
+
+        offsets = ui_short.compute_ui_safe_css_offsets()
+        scale_x = FRAME_WIDTH / ui_short.VIEWPORT_WIDTH
+        scale_y = FRAME_HEIGHT / ui_short.VIEWPORT_HEIGHT
+
+        self.assertGreaterEqual(offsets["body_padding_top_px"], 120)
+        self.assertGreaterEqual(offsets["body_padding_top_px"] * scale_y, SAFE_TOP)
+        self.assertGreaterEqual(offsets["timer_top_px"] * scale_y, SAFE_TOP)
+        self.assertGreaterEqual(offsets["timer_right_px"], 72)
+        self.assertLessEqual(
+            (ui_short.VIEWPORT_WIDTH - offsets["timer_right_px"]) * scale_x, SAFE_RIGHT
+        )
+        self.assertLessEqual(
+            (ui_short.VIEWPORT_HEIGHT - offsets["cta_bottom_px"]) * scale_y, SAFE_BOTTOM
+        )
+
+        source = (REPO_ROOT / "record_real_ui_short.py").read_text(encoding="utf-8")
+        self.assertNotIn("safe_x=(70, 1010)", source)
+        self.assertNotIn("safe_y=(1465, 1650)", source)
+
+        cap = render_caption_overlay(
+            "Can you name all five top scorers before the countdown hits zero?",
+            width=FRAME_WIDTH,
+            height=FRAME_HEIGHT,
+        )
+        alpha = np.asarray(cap)[:, :, 3]
+        ys, xs = np.where(alpha > 20)
+        self.assertGreaterEqual(int(xs.min()), DEFAULT_CAPTION_SAFE_X[0])
+        self.assertLessEqual(int(xs.max()), DEFAULT_CAPTION_SAFE_X[1])
+        self.assertGreaterEqual(int(ys.min()), DEFAULT_CAPTION_SAFE_Y[0])
+        self.assertLessEqual(int(ys.max()), DEFAULT_CAPTION_SAFE_Y[1])
+        self.assertTrue(
+            is_rect_in_safe_zone(int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+        )
+
+    def test_remotion_intro_modal_and_comparison_card_safe_zone_geometry(self):
+        comp_src = (REPO_ROOT / "video_engine" / "src" / "LineMUpComposition.tsx").read_text(
+            encoding="utf-8"
+        )
+        card_src = (
+            REPO_ROOT / "video_engine" / "src" / "components" / "ComparisonCard.tsx"
+        ).read_text(encoding="utf-8")
+
+        # Intro modal must align with SAFE_ZONE.SAFE_LEFT..SAFE_RIGHT, matching outro modal
+        self.assertNotIn("left: 60,", comp_src)
+        self.assertNotIn("width: 960,", comp_src)
+        self.assertGreaterEqual(comp_src.count("left: SAFE_ZONE.SAFE_LEFT"), 3)
+        self.assertGreaterEqual(
+            comp_src.count("width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT"), 3
+        )
+
+        # ComparisonCard must anchor scaling inward and stay within SAFE_LEFT..SAFE_RIGHT at 1.05x
+        self.assertIn("side === 'left' ? 'center left' : 'center right'", card_src)
+        width_match = re.search(r"COMPARISON_CARD_WIDTH\s*=\s*(\d+)", card_src)
+        scale_match = re.search(r"WINNER_SCALE\s*=\s*([0-9.]+)", card_src)
+        self.assertIsNotNone(width_match)
+        self.assertIsNotNone(scale_match)
+        card_w = int(width_match.group(1))
+        winner_scale = float(scale_match.group(1))
+
+        # Left card anchored at center left (x0 = SAFE_LEFT); right card anchored at center right (x1 = SAFE_RIGHT)
+        left_x0 = SAFE_LEFT
+        left_x1 = SAFE_LEFT + card_w * winner_scale
+        right_x1 = SAFE_RIGHT
+        right_x0 = SAFE_RIGHT - card_w * winner_scale
+        self.assertGreaterEqual(left_x0, SAFE_LEFT)
+        self.assertLessEqual(right_x1, SAFE_RIGHT)
+        # Winner + loser must not collide across the container width
+        self.assertLess(card_w * winner_scale + card_w * 0.94, SAFE_RIGHT - SAFE_LEFT)
+        self.assertLessEqual(left_x1, SAFE_RIGHT)
+        self.assertGreaterEqual(right_x0, SAFE_LEFT)
+
 
 if __name__ == "__main__":
     unittest.main()
