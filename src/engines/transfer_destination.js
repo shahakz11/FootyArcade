@@ -60,44 +60,18 @@ FootyUI.bootGamePermalink(
     let activeStep = 0;
     let score = 0;
     let gameOver = false;
-    let pendingLossTimer = null;
-    let suppressAutoDead = false;
     let revealedSteps = new Set();
-
-    function clearPendingLoss() {
-      if (pendingLossTimer) {
-        clearTimeout(pendingLossTimer);
-        pendingLossTimer = null;
-      }
-    }
-
-    function canOfferVarForGuess(guessName) {
-      const state =
-        typeof FootyUI.getVarState === 'function' ? FootyUI.getVarState() : FootyUI.varState;
-      if (!guessName || !state) return false;
-      const norm = FootyUI.normalizeStr(guessName);
-      return (
-        state.tokens > 0 &&
-        state.successfulUses < state.maxSuccess &&
-        !state.checkedPlayers.has(norm)
-      );
-    }
-
-    function schedulePendingLoss(delayMs = 5800) {
-      clearPendingLoss();
-      pendingLossTimer = setTimeout(() => {
-        pendingLossTimer = null;
-        if (gameOver || !livesCtrl || !livesCtrl.isDead()) return;
-        if (document.querySelector('.fa-var-modal-backdrop')) {
-          schedulePendingLoss(1000);
-          return;
-        }
-        endGame(false);
-      }, delayMs);
-    }
 
     // ── FootyUI components ─────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
 
     const persistence = FootyEngineKit.createPersistenceLifecycle({
       storage: () => storage,
@@ -209,7 +183,9 @@ FootyUI.bootGamePermalink(
           initial: INITIAL_LIVES,
           isGameOver: () => gameOver,
           onDead: () => {
-            if (!suppressAutoDead && !gameOver) endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {
@@ -618,8 +594,6 @@ FootyUI.bootGamePermalink(
         const stepNumber = guessStepIdx + 1;
         const transferYear = (activeTransfer.transfer_date || '').split('-')[0] || '';
         const destClub = activeTransfer.to_club_name || '';
-        const isFinalLife = livesCtrl.get() <= 1;
-        const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
 
         wrongGuesses.add(guessedName);
         const remainingLives = Math.max(0, livesCtrl.get() - 1);
@@ -632,13 +606,18 @@ FootyUI.bootGamePermalink(
           score: score,
           maxScore: activeGameData.transfers.length,
         });
-        suppressAutoDead = varAvailableOnFinalLife;
-        livesCtrl.lose();
-        suppressAutoDead = false;
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: guessedName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
         if (!livesCtrl.isDead()) {
           saveCurrentProgress();
-        } else if (varAvailableOnFinalLife) {
-          schedulePendingLoss(5800);
         }
 
         FootyUI.showFeedback({
@@ -657,8 +636,8 @@ FootyUI.bootGamePermalink(
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(guessedName, guessStepIdx, res),
           onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead()) {
-              schedulePendingLoss(1000);
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
             }
           },
         });
@@ -669,36 +648,46 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(guessedClub, stepIdx, res) {
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        livesCtrl.add(1, 'var');
+        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+          wrongGuesses.delete(guessedClub);
+        }
+        wrongGuesses.clear();
+        score++;
+        activeStep++;
+        const progEl = document.getElementById('progress-counter');
+        if (progEl) progEl.textContent = score;
+
+        const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
+        if (doneContent) {
+          doneContent.classList.add('correct-glow');
+          setTimeout(() => doneContent.classList.remove('correct-glow'), 1500);
+        }
+
+        updateStepState();
+        checkWinLoss();
+        saveCurrentProgress();
+        return true;
+      };
+
       if (
-        gameOver ||
-        stepIdx !== activeStep ||
-        !res ||
-        typeof res !== 'object' ||
-        res.accepted === false
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
       ) {
-        return false;
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          expectedStep: stepIdx,
+          getCurrentStep: () => activeStep,
+          res,
+          onApprove: applyApproval,
+        });
       }
-      clearPendingLoss();
-      livesCtrl.add(1, 'var');
-      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(guessedClub);
-      }
-      wrongGuesses.clear();
-      score++;
-      activeStep++;
-      const progEl = document.getElementById('progress-counter');
-      if (progEl) progEl.textContent = score;
-
-      const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
-      if (doneContent) {
-        doneContent.classList.add('correct-glow');
-        setTimeout(() => doneContent.classList.remove('correct-glow'), 1500);
-      }
-
-      updateStepState();
-      checkWinLoss();
-      saveCurrentProgress();
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      if (stepIdx !== activeStep) return false;
+      return applyApproval();
     }
 
     function checkWinLoss() {
@@ -712,7 +701,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
-      clearPendingLoss();
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
 
       // Reveal all remaining steps

@@ -51,6 +51,88 @@ function canAppealGuessWithVar(normGuess) {
   );
 }
 
+export function createVarLifecycleController(cfg = {}) {
+  const isFn = (v) => typeof v === 'function';
+  const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
+  const defMs = toMs(cfg.defaultDelayMs, 5800);
+  let timer = null;
+  let suppress = false;
+  let lastLc = null;
+  let lastEnd = null;
+  const isOver = (o) => {
+    const f = o !== undefined ? o : cfg.isGameOver;
+    return !!(isFn(f) ? f() : f);
+  };
+  const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
+  const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+  const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+  const clearPendingLoss = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const schedulePendingLoss = (ms = defMs, ov = {}) => {
+    clearPendingLoss();
+    timer = setTimeout(
+      () => {
+        timer = null;
+        if (isOver(ov.isGameOver)) return;
+        if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+        if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+          schedulePendingLoss(1000, ov);
+          return;
+        }
+        getEnd(ov.onEndGame)?.();
+      },
+      toMs(ms, defMs)
+    );
+  };
+  const handleLifeLoss = ({
+    livesCtrl,
+    guessName,
+    onEndGame,
+    delayMs = defMs,
+    amount = 1,
+  } = {}) => {
+    const lc = getLc(livesCtrl);
+    if (lc) lastLc = lc;
+    if (isFn(onEndGame)) lastEnd = onEndGame;
+    if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
+    const isFinalLife = lc.get ? lc.get() <= amount : false;
+    const varAvailable = isFinalLife && canOfferVar(guessName);
+    suppress = varAvailable;
+    try {
+      lc.lose(amount);
+    } finally {
+      suppress = false;
+    }
+    const isDead = !!lc.isDead?.();
+    if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+    return { isFinalLife, varAvailable, isDead };
+  };
+  const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
+    if (isOver(isGameOver)) return false;
+    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+      return false;
+    }
+    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+      return false;
+    const out = isFn(onApprove) ? onApprove(res) : true;
+    if (out === false) return false;
+    clearPendingLoss();
+    return out === undefined ? true : !!out;
+  };
+  return {
+    canOfferVar,
+    handleLifeLoss,
+    schedulePendingLoss,
+    clearPendingLoss,
+    guardApproval,
+    isAutoDeadSuppressed: () => suppress,
+  };
+}
+
 function refreshAllWrongGuessVarButtons() {
   activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
 }
@@ -236,17 +318,19 @@ export function startVarReview(opts) {
   const modalCard = $el('div');
   modalCard.className = 'fa-var-modal-card';
   const varT = uiT;
+  const M7 = "font-family:'Space Grotesk',monospace;font-weight:700;text-transform:uppercase;";
+  const FX = 'display:flex;align-items:center;';
 
   modalCard.innerHTML =
-    `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
-    `<div style="display:flex;align-items:center;gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
-    `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', '')}</span></div>` +
+    `<div style="${FX}justify-content:space-between;margin-bottom:12px;">` +
+    `<div style="${FX}gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
+    `<span style="${M7}font-size:0.75rem;color:#39ff14;letter-spacing:0.08em;">${varT('var_official_review', '')}</span></div>` +
     `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
     `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
     `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
     `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
     `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
-    `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
+    `<div id="var-gif-spinner" style="${FX}flex-direction:column;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
     `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
     `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
     `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
@@ -440,7 +524,7 @@ export function startVarReview(opts) {
         `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
       );
       if (icon) {
-        const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
+        const row = mk('div', `${FX}gap:6px;margin-bottom:6px;`);
         row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
         row.appendChild(
           mk(
@@ -454,7 +538,7 @@ export function startVarReview(opts) {
         box.appendChild(
           mk(
             'div',
-            `font-family:'Space Grotesk',monospace;color:${color};font-weight:700;font-size:0.75rem;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;`,
+            `${M7}color:${color};font-size:0.75rem;letter-spacing:0.05em;margin-bottom:6px;`,
             heading
           )
         );
@@ -468,11 +552,7 @@ export function startVarReview(opts) {
       );
       if (note) {
         box.appendChild(
-          mk(
-            'div',
-            "font-family:'Space Grotesk',monospace;font-size:0.68rem;font-weight:700;color:#39ff14;letter-spacing:0.05em;text-transform:uppercase;",
-            note
-          )
+          mk('div', `${M7}font-size:0.68rem;color:#39ff14;letter-spacing:0.05em;`, note)
         );
       }
       statusTextEl.appendChild(box);
@@ -570,8 +650,8 @@ export function startVarReview(opts) {
       if (monitorEl) {
         monitorEl.innerHTML =
           `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', '')}</span></div>` +
-          `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
-          `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', '')}</span></div>`;
+          `<div style="${FX}flex-direction:column;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);${FX}justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
+          `<span style="${M7}font-size:0.65rem;letter-spacing:0.12em;color:#737373;">${varT('var_signal_interrupted', '')}</span></div>`;
       }
       const errorHeading = varT(
         isRateLimited ? 'var_rate_limit_heading' : 'var_technical_error',
