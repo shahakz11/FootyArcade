@@ -1705,6 +1705,9 @@ def match_comment_to_pool(comment_text, valid_players, pool_type=None):
 
 def get_youtube_service():
     """Builds authenticated YouTube Data API client."""
+    if not os.path.exists(YT_TOKEN_JSON_FILE) and not os.path.exists(YT_TOKEN_PICKLE_FILE):
+        return None
+
     from google.oauth2.credentials import Credentials
     import googleapiclient.discovery
 
@@ -1735,8 +1738,17 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
     """Scans recent YouTube video comment threads and posts auto-replies."""
     youtube = get_youtube_service()
     if not youtube:
-        print("⚠️ YouTube credentials not found or unauthenticated. Skipping YouTube auto-replies.")
-        return
+        msg = "YouTube credentials not found or unauthenticated."
+        print(f"❌ {msg} Cannot run YouTube auto-replies.")
+        return {
+            "platform": "youtube",
+            "ok": False,
+            "error_type": "missing_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
 
     ledger = load_ledger(YT_LEDGER_FILE)
     all_pools = get_all_active_daily_answer_pools()
@@ -1747,7 +1759,15 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         channel_title = ch_resp["items"][0]["snippet"]["title"]
     except Exception as e:
         print(f"❌ YouTube channel lookup failed: {e}")
-        return
+        return {
+            "platform": "youtube",
+            "ok": False,
+            "error_type": "channel_lookup_failed",
+            "error": str(e),
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
 
     print(f"\n📺 Scanning YouTube comments on channel '{channel_title}'...")
 
@@ -1770,7 +1790,15 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         except Exception as e:
             if not threads:
                 print(f"❌ Failed to fetch YouTube comment threads: {e}")
-                return
+                return {
+                    "platform": "youtube",
+                    "ok": False,
+                    "error_type": "initial_fetch_failed",
+                    "error": str(e),
+                    "checked": 0,
+                    "matched": 0,
+                    "replied": 0,
+                }
             print(f"⚠️ Failed to fetch YouTube comment threads (page {pages_fetched + 1}): {e}")
             break
 
@@ -1937,6 +1965,15 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
     print(f"Correct Answers:    {total_matched}")
     print(f"Replies Sent:       {total_replied} {'(Dry-run mode)' if dry_run else ''}")
     print("---------------------------------------\n")
+    return {
+        "platform": "youtube",
+        "ok": True,
+        "error_type": None,
+        "error": None,
+        "checked": total_checked,
+        "matched": total_matched,
+        "replied": total_replied,
+    }
 
 
 # ── Instagram Engine ──────────────────────────────────────────────────────────
@@ -2019,14 +2056,49 @@ def resolve_instagram_username(config, access_token, ig_user_id=None):
 def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
     """Scans recent Instagram Reels and posts auto-replies."""
     if not os.path.exists(IG_CONFIG_FILE):
-        print("⚠️ private/instagram_config.json not found. Skipping Instagram.")
-        return
+        msg = "private/instagram_config.json not found."
+        print(f"❌ {msg} Cannot run Instagram auto-replies.")
+        return {
+            "platform": "instagram",
+            "ok": False,
+            "error_type": "missing_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
 
-    with open(IG_CONFIG_FILE, "r", encoding="utf-8") as f:
-        config = json.load(f)
+    try:
+        with open(IG_CONFIG_FILE, "r", encoding="utf-8") as f:
+            config = json.load(f)
+    except Exception as e:
+        msg = f"Failed to parse private/instagram_config.json: {e}"
+        print(f"❌ {msg}")
+        return {
+            "platform": "instagram",
+            "ok": False,
+            "error_type": "invalid_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
 
-    access_token = config["access_token"]
-    ig_user_id = config.get("ig_user_id")
+    access_token = config.get("access_token") if isinstance(config, dict) else None
+    ig_user_id = config.get("ig_user_id") if isinstance(config, dict) else None
+    if not access_token or not ig_user_id:
+        msg = "private/instagram_config.json is missing required access_token or ig_user_id."
+        print(f"❌ {msg}")
+        return {
+            "platform": "instagram",
+            "ok": False,
+            "error_type": "invalid_credentials",
+            "error": msg,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
+
     if my_username is None:
         my_username = resolve_instagram_username(config, access_token, ig_user_id)
     elif isinstance(my_username, str):
@@ -2054,8 +2126,17 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
         with urllib.request.urlopen(req, timeout=10) as resp:
             media_items = json.loads(resp.read().decode("utf-8")).get("data", [])
     except Exception as e:
-        print(f"❌ Failed to fetch Instagram media list: {e}")
-        return
+        err_text = str(e).replace(str(access_token), "[REDACTED]")
+        print(f"❌ Failed to fetch Instagram media list: {err_text}")
+        return {
+            "platform": "instagram",
+            "ok": False,
+            "error_type": "initial_fetch_failed",
+            "error": err_text,
+            "checked": 0,
+            "matched": 0,
+            "replied": 0,
+        }
 
     total_checked = 0
     total_matched = 0
@@ -2209,19 +2290,37 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
     print(f"Correct Answers:    {total_matched}")
     print(f"Replies Sent:       {total_replied} {'(Dry-run mode)' if dry_run else ''}")
     print("-----------------------------------------\n")
+    return {
+        "platform": "instagram",
+        "ok": True,
+        "error_type": None,
+        "error": None,
+        "checked": total_checked,
+        "matched": total_matched,
+        "replied": total_replied,
+    }
 
 
 # ── Main Entrypoint ───────────────────────────────────────────────────────────
 
 
 def run_all_replies(dry_run=False, limit=20, platform="all"):
+    results = {}
     if platform in ("all", "youtube"):
-        run_youtube_auto_replies(dry_run=dry_run, limit=limit)
+        results["youtube"] = run_youtube_auto_replies(dry_run=dry_run, limit=limit)
     if platform in ("all", "instagram"):
-        run_instagram_auto_replies(dry_run=dry_run, limit=limit)
+        results["instagram"] = run_instagram_auto_replies(dry_run=dry_run, limit=limit)
+    return results
 
 
-def main():
+def has_fatal_auto_reply_errors(results):
+    """Returns True if any requested platform result indicates a fatal credential or API error."""
+    if not results:
+        return True
+    return any(not (isinstance(res, dict) and res.get("ok") is True) for res in results.values())
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Playmaker Multi-Platform Comment Auto-Reply Engine (YouTube & Instagram)"
     )
@@ -2242,7 +2341,7 @@ def main():
         default=300,
         help="Interval in seconds between scans in daemon mode (default 300s / 5m)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     platform = "all"
     if args.youtube and not args.instagram:
@@ -2256,12 +2355,28 @@ def main():
         )
         while True:
             try:
-                run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+                results = run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+                if has_fatal_auto_reply_errors(results):
+                    failed = [
+                        f"{name} ({(res or {}).get('error_type', 'unknown')})"
+                        for name, res in results.items()
+                        if not (isinstance(res, dict) and res.get("ok") is True)
+                    ]
+                    print(f"⚠️ Daemon cycle encountered errors for: {', '.join(failed)}")
             except Exception as e:
                 print(f"⚠️ Error during scan cycle: {e}")
             time.sleep(args.interval)
     else:
-        run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+        results = run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+        if has_fatal_auto_reply_errors(results):
+            failed = [
+                f"{name}: {(res or {}).get('error_type', 'unknown')}"
+                for name, res in results.items()
+                if not (isinstance(res, dict) and res.get("ok") is True)
+            ]
+            print(f"❌ Auto-reply run failed ({', '.join(failed)}).", file=sys.stderr)
+            sys.exit(1)
+        return results
 
 
 if __name__ == "__main__":
