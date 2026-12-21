@@ -920,7 +920,7 @@ class TestSpanishLocalization(unittest.TestCase):
             is_back_in_time=False,
         )
         self.assertIn(
-            "<title>Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
+            "<title>Football Grid Trivia Quiz - This &amp; That | Playmaker</title>",
             en_daily,
         )
         en_archive = fetch_daily.render_head_metadata_and_jsonld(
@@ -932,15 +932,15 @@ class TestSpanishLocalization(unittest.TestCase):
             is_back_in_time=True,
         )
         self.assertIn(
-            "<title>Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
+            "<title>Archive #42 | Football Grid Trivia Quiz - This &amp; That | Playmaker</title>",
             en_archive,
         )
         self.assertIn(
-            'property="og:title" content="Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker"',
+            'property="og:title" content="Archive #42 | Football Grid Trivia Quiz - This &amp; That | Playmaker"',
             en_archive,
         )
         self.assertIn(
-            'content="Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker" name="twitter:title"',
+            'content="Archive #42 | Football Grid Trivia Quiz - This &amp; That | Playmaker" name="twitter:title"',
             en_archive,
         )
 
@@ -1547,10 +1547,10 @@ class TestSpanishLocalization(unittest.TestCase):
             sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False
         )
         title, meta, _ = self._parse_head_meta_tags(result)
-        self.assertEqual(title, "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker")
+        self.assertEqual(title, "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker")
         self.assertEqual(
             meta.get("description"),
-            "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+            "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
         )
         self.assertNotIn("Every correct guess", meta.get("description", ""))
         self.assertIn(

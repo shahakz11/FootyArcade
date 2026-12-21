@@ -534,7 +534,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 120, f"Expected 120 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 128, f"Expected 128 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -1808,6 +1808,120 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                     "plantel",
                 ):
                     self.assertIn(vocab, html.lower(), f"{rel_path} missing Spanish term: {vocab}")
+
+    def test_complete_12_of_12_mode_strategy_guides_and_head_terms(self):
+        """Verify all 4 new bilingual strategy guides (completing 12/12), head terms, and game cross-links."""
+        new_guide_pairs = [
+            (
+                "this_and_that",
+                "guides/this-and-that-strategy/index.html",
+                "es/guias/estrategia-esto-y-aquello/index.html",
+                ("football grid", "immaculate grid"),
+                ("cuadrícula de fútbol",),
+            ),
+            (
+                "played_with",
+                "guides/played-with-strategy/index.html",
+                "es/guias/estrategia-jugo-con/index.html",
+                ("guess the football player",),
+                ("adivina el jugador",),
+            ),
+            (
+                "passport_fc",
+                "guides/passport-fc-strategy/index.html",
+                "es/guias/estrategia-pasaporte-fc/index.html",
+                ("passport fc",),
+                ("pasaporte fc",),
+            ),
+            (
+                "anyone_but",
+                "guides/anyone-but-strategy/index.html",
+                "es/guias/estrategia-cualquiera-menos/index.html",
+                ("anyone but",),
+                ("cualquiera menos",),
+            ),
+        ]
+        en_guides_idx = (REPO_ROOT / "guides" / "index.html").read_text(encoding="utf-8")
+        es_guides_idx = (REPO_ROOT / "es" / "guias" / "index.html").read_text(encoding="utf-8")
+
+        for gid, en_rel, es_rel, en_terms, es_terms in new_guide_pairs:
+            en_slug = "/" + en_rel.replace("index.html", "")
+            es_slug = "/" + es_rel.replace("index.html", "")
+            en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
+            es_html = (REPO_ROOT / es_rel).read_text(encoding="utf-8")
+
+            for term in en_terms:
+                self.assertIn(term, en_html.lower(), f"{en_rel} missing head term: {term}")
+            for term in es_terms:
+                self.assertIn(term, es_html.lower(), f"{es_rel} missing head term: {term}")
+
+            self.assertIn(en_slug, en_guides_idx, f"/guides/ missing link to {en_slug}")
+            self.assertIn(es_slug, es_guides_idx, f"/es/guias/ missing link to {es_slug}")
+
+            # Mode pages must cross-link to their respective strategy guide below the fold
+            en_game_html = (REPO_ROOT / "games" / f"{gid}.html").read_text(encoding="utf-8")
+            es_game_html = (REPO_ROOT / "es" / "games" / f"{gid}.html").read_text(encoding="utf-8")
+            self.assertIn(
+                en_slug, en_game_html, f"games/{gid}.html missing strategy link {en_slug}"
+            )
+            self.assertIn(
+                es_slug, es_game_html, f"es/games/{gid}.html missing strategy link {es_slug}"
+            )
+
+        # Head-term alignment on this_and_that, played_with, and player_chain game pages
+        self.assertIn(
+            "football grid",
+            (REPO_ROOT / "games" / "this_and_that.html").read_text(encoding="utf-8").lower(),
+        )
+        self.assertIn(
+            "cuadrícula de fútbol",
+            (REPO_ROOT / "es" / "games" / "this_and_that.html").read_text(encoding="utf-8").lower(),
+        )
+        for gid in ("played_with", "player_chain"):
+            self.assertIn(
+                "guess the football player",
+                (REPO_ROOT / "games" / f"{gid}.html").read_text(encoding="utf-8").lower(),
+            )
+            self.assertIn(
+                "adivina el jugador",
+                (REPO_ROOT / "es" / "games" / f"{gid}.html").read_text(encoding="utf-8").lower(),
+            )
+
+    def test_competitor_matrix_today_answers_policy_and_llms_sitemap_parity(self):
+        """Verify 5 named competitors on EN/ES alternatives guides, spoiler-safe today-answers block, and dynamic llms-full.txt count."""
+        competitors = (
+            "playfootball.games",
+            "futbol-11.com",
+            "unicornergame.lol",
+            "dailyfootballgames.com",
+            "topbins.games",
+        )
+        for rel_path in (
+            "guides/daily-football-trivia-alternatives/index.html",
+            "es/guias/alternativas-trivia-futbol-diaria/index.html",
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('id="competitor-comparison-matrix-heading"', html)
+            for domain in competitors:
+                self.assertIn(domain, html, f"{rel_path} missing competitor {domain}")
+
+        en_ans = (REPO_ROOT / "answers" / "index.html").read_text(encoding="utf-8")
+        es_ans = (REPO_ROOT / "es" / "respuestas" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="today-answers-policy"', en_ans)
+        self.assertIn("daily answers today", en_ans.lower())
+        self.assertIn('id="today-answers-policy"', es_ans)
+        self.assertIn("respuestas de hoy", es_ans.lower())
+
+        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        root = ET.fromstring(sitemap_xml)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sitemap_count = len(root.findall("sm:url/sm:loc", ns))
+        llms_full = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertIn(
+            f"{sitemap_count} canonical EN/ES URLs",
+            llms_full,
+            "llms-full.txt sitemap URL count must match live sitemap.xml count",
+        )
 
 
 if __name__ == "__main__":

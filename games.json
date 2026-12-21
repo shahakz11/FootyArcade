@@ -396,7 +396,7 @@
     "storageKey": "footy_v2_player_chain",
     "note": "Transfer and career data updated to June 2026.",
     "name_es": "Cadena de Jugadores",
-    "title_es": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
+    "title_es": "Adivina el Jugador por Clubes - Cadena | Playmaker",
     "description_es": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten la cadena de clubes.",
     "link_es": "es/games/player_chain.html",
     "note_es": "Datos de trayectoria y fichajes actualizados a junio de 2026.",
@@ -439,7 +439,7 @@
     "faqs": [
       {
         "question": "What is Player Chain?",
-        "answer": "Player Chain is a daily career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming players who match an expanding chain of career clubs."
+        "answer": "Player Chain is a daily Guess the Football Player career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming footballers who match an expanding chain of career clubs."
       },
       {
         "question": "How many lives do I get in Player Chain?",
@@ -453,7 +453,7 @@
     "faqs_es": [
       {
         "question": "¿Qué es Cadena de Jugadores?",
-        "answer": "Cadena de Jugadores es un puzzle diario de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
+        "answer": "Cadena de Jugadores es un puzzle diario Adivina el Jugador de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
       },
       {
         "question": "¿Cuántas vidas tengo en Cadena de Jugadores?",
@@ -464,8 +464,8 @@
         "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Player Chain is a daily football and soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Cadena de Jugadores es un puzzle diario de trayectorias de Playmaker donde los aficionados deducen al Jugador Misterioso del Día a través de una cadena creciente de clubes. Partiendo de un club inicial, avanzas paso a paso nombrando futbolistas que jugaron en todos los clubes mostrados. Cada acierto desbloquea el siguiente club junto con pistas opcionales de nacionalidad y posición. Dispones de 5 vidas para completar la escalera o lograr una victoria directa si identificas al jugador antes del final. Basado en historiales verificados de Transfermarkt, el juego se reinicia a las 00:00 UTC con 7 días de archivo.",
+    "articleBody": "Player Chain is a daily Guess the Football Player and football & soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Cadena de Jugadores es un puzzle diario Adivina el Jugador de trayectorias de Playmaker donde los aficionados deducen al Jugador Misterioso del Día a través de una cadena creciente de clubes. Partiendo de un club inicial, avanzas paso a paso nombrando futbolistas que jugaron en todos los clubes mostrados. Cada acierto desbloquea el siguiente club junto con pistas opcionales de nacionalidad y posición. Dispones de 5 vidas para completar la escalera o lograr una victoria directa si identificas al jugador antes del final. Basado en historiales verificados de Transfermarkt, el juego se reinicia a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Verified senior club career and transfer histories sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Historiales oficiales de clubes y traspasos sénior verificados en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs.",
@@ -491,7 +491,7 @@
     "storageKey": "footy_v2_played_with",
     "note": "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).",
     "name_es": "Jugó Con",
-    "title_es": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
+    "title_es": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
     "description_es": "5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!",
     "link_es": "es/games/played_with.html",
     "note_es": "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).",
@@ -534,7 +534,7 @@
     "faqs": [
       {
         "question": "What is Played With?",
-        "answer": "Played With is a daily football teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together."
+        "answer": "Played With is a daily Guess the Football Player teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together."
       },
       {
         "question": "How many lives do I get in Played With?",
@@ -548,7 +548,7 @@
     "faqs_es": [
       {
         "question": "¿Qué es Jugó Con?",
-        "answer": "Jugó Con es un reto diario de Playmaker donde se revelan cinco compañeros del jugador misterioso ordenados del 20.º al #1 con más partidos oficiales juntos."
+        "answer": "Jugó Con es un reto diario Adivina el Jugador de Playmaker donde se revelan cinco compañeros del futbolista misterioso ordenados del 20.º al #1 con más partidos oficiales juntos."
       },
       {
         "question": "¿Cuántas vidas tengo en Jugó Con?",
@@ -559,8 +559,8 @@
         "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Played With is a daily football and soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Jugó Con es un reto diario de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales juntos en clubes desde 2012: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos en clubes desde 2012 de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con 7 días de archivo.",
+    "articleBody": "Played With is a daily Guess the Football Player and football & soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Jugó Con es un reto diario Adivina el Jugador de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales juntos en clubes desde 2012: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos en clubes desde 2012 de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas verificados en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared.",
@@ -681,7 +681,7 @@
     "launchDate": "2026-11-02",
     "cycleDays": 360,
     "name_es": "Esto y Aquello",
-    "title_es": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
+    "title_es": "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker",
     "description_es": "Nombra todos los jugadores que cumplen AMBAS condiciones simultáneamente.",
     "link_es": "es/games/this_and_that.html",
     "note_es": "Datos actualizados a junio de 2026.",
@@ -724,7 +724,7 @@
     "faqs": [
       {
         "question": "What is This & That?",
-        "answer": "This & That is a daily football intersection trivia game by Playmaker where you name every player who satisfies two career statements at once."
+        "answer": "This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once."
       },
       {
         "question": "How many lives do I get in This & That?",
@@ -738,7 +738,7 @@
     "faqs_es": [
       {
         "question": "¿Qué es Esto y Aquello?",
-        "answer": "Esto y Aquello es un quiz diario de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones a la vez."
+        "answer": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez."
       },
       {
         "question": "¿Cuántas vidas tengo en Esto y Aquello?",
@@ -749,8 +749,8 @@
         "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
       }
     ],
-    "articleBody": "This & That is a daily football and soccer trivia grid quiz by Playmaker where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
-    "articleBody_es": "Esto y Aquello es un desafío diario de trivia de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios simultáneamente. Los tableros incluyen pasos por dos clubes, club y nacionalidad, etapas en MLS y Liga Pro Saudí, y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Selecciona nombres válidos en el buscador para completar el tablero antes de perder tus 5 vidas. Nuevos retos diarios a las 00:00 UTC con rachas y 7 días de archivo.",
+    "articleBody": "This & That is Playmaker's daily Football Grid and football & soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
+    "articleBody_es": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios simultáneamente. Los tableros incluyen pasos por dos clubes, club y nacionalidad, etapas en MLS y Liga Pro Saudí, y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Selecciona nombres válidos en el buscador para completar el tablero antes de perder tus 5 vidas. Nuevos retos diarios a las 00:00 UTC con rachas y 7 días de archivo.",
     "databaseCoverage": "Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL & World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.",
     "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
     "rulesSummary": "Name all footballers who satisfy two overlapping career criteria simultaneously.",

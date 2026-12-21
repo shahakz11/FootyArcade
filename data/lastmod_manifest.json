@@ -18,7 +18,7 @@
       "lastmod": "2026-12-21"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
-      "sha256": "a3a8202a161475c089185906b82bf7eef7c6989d3f1dd6846f946ff927f6f6cd",
+      "sha256": "56c8d4f7f26f13a23d80fec240f01cb959bdbddfd59825b1deccd8b24c4729b4",
       "lastmod": "2026-12-21"
     },
     "es/guias/como-jugar/index.html": {
@@ -37,8 +37,20 @@
       "sha256": "428022a2415619d99dd16e89524101e5b13aeb7f951491fc129be05735e9d17c",
       "lastmod": "2026-12-21"
     },
+    "es/guias/estrategia-cualquiera-menos/index.html": {
+      "sha256": "b6250fb4757195bbe76a4b58e8071467a1a3f280c5bc4b78428808e8b1c4501e",
+      "lastmod": "2026-12-21"
+    },
     "es/guias/estrategia-destino-de-fichaje/index.html": {
       "sha256": "933057253d10ec14593448f301a92034c9699500e6b90e8de7ab8ff2e6de0bfb",
+      "lastmod": "2026-12-21"
+    },
+    "es/guias/estrategia-esto-y-aquello/index.html": {
+      "sha256": "f7218f6189d8f2711cd756f775bf270091b439d6af0eee240fe7d12edc67c56b",
+      "lastmod": "2026-12-21"
+    },
+    "es/guias/estrategia-jugo-con/index.html": {
+      "sha256": "70f4dc7a74d51b229f820389139d990d9e704a1599bf6bb39ddd8f05260a1a9e",
       "lastmod": "2026-12-21"
     },
     "es/guias/estrategia-mas-o-menos/index.html": {
@@ -53,12 +65,16 @@
       "sha256": "92e806ca0b44bcb32d354f879ae946a5858b7f77461ccb206e24317e69aed414",
       "lastmod": "2026-12-21"
     },
+    "es/guias/estrategia-pasaporte-fc/index.html": {
+      "sha256": "0697d70c45ec17c03c5e335c605952593beb9ad0a45e8197d50ae63b50dea137",
+      "lastmod": "2026-12-21"
+    },
     "es/guias/estrategia-top-fichajes/index.html": {
       "sha256": "e7e76b4b50744634df21e1854a72efd03836b152c12772556712321adea38c84",
       "lastmod": "2026-12-21"
     },
     "es/guias/index.html": {
-      "sha256": "19ce3e1732d38b04477ae28b9c863a9d580ccf3d85bbd9e72b9c7ca1bf230b30",
+      "sha256": "c10b3ef41df1d88dc3cd43ae077b8c4c14175c50b1f47791f9daa91ad6e58aa7",
       "lastmod": "2026-12-21"
     },
     "es/guias/juegos-wordle-futbol/index.html": {
@@ -165,12 +181,16 @@
       "sha256": "ffebbc1ffa7ecd400c237cc2841dc8b9538bad3dab6b0cbf1b93a1f007493ef5",
       "lastmod": "2026-12-21"
     },
+    "guides/anyone-but-strategy/index.html": {
+      "sha256": "d18b7b63733a86b1bb30a7c8296c274b41117da2bd91d962bdb43791be458a1b",
+      "lastmod": "2026-12-21"
+    },
     "guides/club-connect-strategy/index.html": {
       "sha256": "4827ff2af19c683fef28aa12635cd6220f48f76ea9cb070a28a3d45d7c6521aa",
       "lastmod": "2026-12-21"
     },
     "guides/daily-football-trivia-alternatives/index.html": {
-      "sha256": "745b5bf19f1c83755763c67c1c3e773df579dca17bbcdf87b9fb35eceb2b084d",
+      "sha256": "f88bce82d7eff8a7347b7520fd1316af37069e1dfe1366ec72983beffa0fb080",
       "lastmod": "2026-12-21"
     },
     "guides/football-wordle-games/index.html": {
@@ -182,7 +202,7 @@
       "lastmod": "2026-12-21"
     },
     "guides/index.html": {
-      "sha256": "9a42a2e3f2279ac09c47113702a78d5cb0834b19255f79e3af30aeeb907cc8bc",
+      "sha256": "1a94e201e4091766e0bcf67471e71d6d0c80ed97c60e63c00a0fdb0380769206",
       "lastmod": "2026-12-21"
     },
     "guides/linem-up-strategy/index.html": {
@@ -193,12 +213,24 @@
       "sha256": "9fbc8bed71e83b9f1172762692442fbfc0d00cc14afa7ebf25a4b679c29a1aa4",
       "lastmod": "2026-12-21"
     },
+    "guides/passport-fc-strategy/index.html": {
+      "sha256": "fa9a74af495fc057fcee2036a7ba022a658f0ac6874695841cc9c4af5442a4a4",
+      "lastmod": "2026-12-21"
+    },
+    "guides/played-with-strategy/index.html": {
+      "sha256": "290cd206ddd4bde49f95da865fbd377954c5b7a7cf8e492f87ebfc3aecf2813b",
+      "lastmod": "2026-12-21"
+    },
     "guides/player-chain-strategy/index.html": {
       "sha256": "4633cf1010b647b260b31ff522e84b4c0f2b6382547237e0133b9ed0e7ae2e36",
       "lastmod": "2026-12-21"
     },
     "guides/teammates-strategy/index.html": {
       "sha256": "a3869c29f27322f614179e0d29884f3dda621df5288292eafb7cee834dc20e69",
+      "lastmod": "2026-12-21"
+    },
+    "guides/this-and-that-strategy/index.html": {
+      "sha256": "2bd00ecfc741cc7219dc6716988d91ac009a759e854377590767a39e7dfc01fc",
       "lastmod": "2026-12-21"
     },
     "guides/top-scorers-strategy/index.html": {

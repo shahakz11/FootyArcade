@@ -74,7 +74,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/ligas/champions-league/top-fichajes/index.html",
     "es/ligas/champions-league/maximos-goleadores/index.html",
     "es/ligas/champions-league/once-inicial/index.html",
-    # 26 Evergreen Guides (13 EN + 13 ES)
+    # 34 Evergreen Guides (17 EN + 17 ES)
     "guides/index.html",
     "guides/football-wordle-games/index.html",
     "guides/how-to-play/index.html",
@@ -87,6 +87,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "guides/player-chain-strategy/index.html",
     "guides/teammates-strategy/index.html",
     "guides/top-scorers-strategy/index.html",
+    "guides/this-and-that-strategy/index.html",
+    "guides/played-with-strategy/index.html",
+    "guides/passport-fc-strategy/index.html",
+    "guides/anyone-but-strategy/index.html",
     "guides/daily-football-trivia-alternatives/index.html",
     "es/guias/index.html",
     "es/guias/juegos-wordle-futbol/index.html",
@@ -100,6 +104,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/guias/estrategia-cadena-de-jugadores/index.html",
     "es/guias/estrategia-companeros/index.html",
     "es/guias/estrategia-maximos-goleadores/index.html",
+    "es/guias/estrategia-esto-y-aquello/index.html",
+    "es/guias/estrategia-jugo-con/index.html",
+    "es/guias/estrategia-pasaporte-fc/index.html",
+    "es/guias/estrategia-cualquiera-menos/index.html",
     "es/guias/alternativas-trivia-futbol-diaria/index.html",
     # 2 Trivia Hubs (EN + ES)
     "trivia/index.html",

@@ -410,6 +410,10 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Player Chain / Cadena de Jugadores Strategy Guide (EN / ES):** {SITE_URL}/guides/player-chain-strategy/ | {SITE_URL}/es/guias/estrategia-cadena-de-jugadores/",
         f"- **Teammates / Compañeros Strategy Guide (EN / ES):** {SITE_URL}/guides/teammates-strategy/ | {SITE_URL}/es/guias/estrategia-companeros/",
         f"- **Top Scorers / Máximos Goleadores Strategy Guide (EN / ES):** {SITE_URL}/guides/top-scorers-strategy/ | {SITE_URL}/es/guias/estrategia-maximos-goleadores/",
+        f"- **This & That (Football Grid) / Esto y Aquello Strategy Guide (EN / ES):** {SITE_URL}/guides/this-and-that-strategy/ | {SITE_URL}/es/guias/estrategia-esto-y-aquello/",
+        f"- **Played With (Guess the Player) / Jugó Con Strategy Guide (EN / ES):** {SITE_URL}/guides/played-with-strategy/ | {SITE_URL}/es/guias/estrategia-jugo-con/",
+        f"- **Passport FC / Pasaporte FC Strategy Guide (EN / ES):** {SITE_URL}/guides/passport-fc-strategy/ | {SITE_URL}/es/guias/estrategia-pasaporte-fc/",
+        f"- **Anyone But / Cualquiera Menos Strategy Guide (EN / ES):** {SITE_URL}/guides/anyone-but-strategy/ | {SITE_URL}/es/guias/estrategia-cualquiera-menos/",
         f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
         f"- **Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} EN / {len(CURATED_LEAGUE_MODE_ROUTES)} ES):** {curated_league_mode_urls}",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
@@ -656,6 +660,86 @@ MODE_STRATEGY_GUIDE_LINKS = {
             "cta": "Leer Guía Completa de Máximos Goleadores",
         },
     },
+    "this_and_that": {
+        "en": {
+            "href": "/guides/this-and-that-strategy/",
+            "heading": "This & That (Football Grid) Strategy Guide",
+            "summary": (
+                "Master Playmaker's dual-criteria football grid with 5 lives, club and "
+                "nation overlaps, position hints, and live Check VAR appeals."
+            ),
+            "cta": "Read Full This & That Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-esto-y-aquello/",
+            "heading": "Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)",
+            "summary": (
+                "Domina la cuadrícula de fútbol de doble criterio con 5 vidas, cruces de "
+                "clubes y selecciones, pistas de posición y Revisar VAR."
+            ),
+            "cta": "Leer Guía Completa de Esto y Aquello",
+        },
+    },
+    "played_with": {
+        "en": {
+            "href": "/guides/played-with-strategy/",
+            "heading": "Played With (Guess the Player) Strategy Guide",
+            "summary": (
+                "Guess the mystery football player from 5 ranked teammates (20th to 1st) "
+                "by cross-referencing shared club eras and international squads."
+            ),
+            "cta": "Read Full Played With Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-jugo-con/",
+            "heading": "Guía de Estrategia de Jugó Con (Adivina el Jugador)",
+            "summary": (
+                "Adivina el jugador misterioso a partir de 5 compañeros frecuentes "
+                "(del 20.º al 1.º) cruzando épocas, clubes y selecciones con 5 vidas."
+            ),
+            "cta": "Leer Guía Completa de Jugó Con",
+        },
+    },
+    "passport_fc": {
+        "en": {
+            "href": "/guides/passport-fc-strategy/",
+            "heading": "Passport FC Strategy Guide",
+            "summary": (
+                "Climb all 4 FIFA nationality tiers to The Unicorn (1-player nation) "
+                "using primary-passport rules, position hints, and live Check VAR."
+            ),
+            "cta": "Read Full Passport FC Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-pasaporte-fc/",
+            "heading": "Guía de Estrategia de Pasaporte FC",
+            "summary": (
+                "Supera los 4 niveles de nacionalidad FIFA hasta El Unicornio (1 jugador) "
+                "con reglas de pasaporte primario, pistas de posición y Revisar VAR."
+            ),
+            "cta": "Leer Guía Completa de Pasaporte FC",
+        },
+    },
+    "anyone_but": {
+        "en": {
+            "href": "/guides/anyone-but-strategy/",
+            "heading": "Anyone But Strategy Guide",
+            "summary": (
+                "Clear all 3 inverse trivia tables with 5 lives by dodging the excluded "
+                "superstar and spotting multi-table combo players with Check VAR."
+            ),
+            "cta": "Read Full Anyone But Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-cualquiera-menos/",
+            "heading": "Guía de Estrategia de Cualquiera Menos",
+            "summary": (
+                "Resuelve la trivia inversa de 3 tablas con 5 vidas evitando a la "
+                "estrella excluida y usando combos multi-tabla y Revisar VAR."
+            ),
+            "cta": "Leer Guía Completa de Cualquiera Menos",
+        },
+    },
 }
 
 
@@ -716,7 +800,7 @@ LLMS_FULL_GUIDES = [
         "Guides Index / Índice de Guías",
         "/guides/",
         "/es/guias/",
-        "Directory of all 12 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
+        "Directory of all 16 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
     ),
     (
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
@@ -785,10 +869,34 @@ LLMS_FULL_GUIDES = [
         "6-life single-season scoring leaderboard guide covering Golden Boot, Pichichi, and UCL campaigns from 2012/13 through 2024/25 with nationality hints and VAR tie checks.",
     ),
     (
+        "This & That Strategy Guide (Football Grid) / Estrategia de Esto y Aquello (Cuadrícula de Fútbol)",
+        "/guides/this-and-that-strategy/",
+        "/es/guias/estrategia-esto-y-aquello/",
+        "Dual-criteria football grid strategy for solving club-plus-club and club-plus-nation intersections with 5 lives, position hints, and Check VAR appeals.",
+    ),
+    (
+        "Played With Strategy Guide (Guess the Player) / Estrategia de Jugó Con (Adivina el Jugador)",
+        "/guides/played-with-strategy/",
+        "/es/guias/estrategia-jugo-con/",
+        "5-card ranked teammate deduction guide for guessing the mystery football player from their 20th to 1st most frequent career teammates.",
+    ),
+    (
+        "Passport FC Strategy Guide / Estrategia de Pasaporte FC",
+        "/guides/passport-fc-strategy/",
+        "/es/guias/estrategia-pasaporte-fc/",
+        "4-tier FIFA primary nationality guide for climbing from high-population nations to The Unicorn (1-player nation) across 1,440 verified rows with Check VAR.",
+    ),
+    (
+        "Anyone But Strategy Guide / Estrategia de Cualquiera Menos",
+        "/guides/anyone-but-strategy/",
+        "/es/guias/estrategia-cualquiera-menos/",
+        "Inverse football trivia playbook for clearing 3 concurrent criteria tables without naming the excluded superstar, using multi-table combo players and Check VAR.",
+    ),
+    (
         "Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria",
         "/guides/daily-football-trivia-alternatives/",
         "/es/guias/alternativas-trivia-futbol-diaria/",
-        "Honest switcher and comparison guide explaining Playmaker's 12 free instant-play modes, zero-sign-up browser architecture, bilingual EN/ES parity, 7-day archive, Transfermarkt grounding, and VAR appeals.",
+        "Neutral comparison guide benchmarking Playmaker against playfootball.games, futbol-11.com, unicornergame.lol, dailyfootballgames.com, and topbins.games across active modes, EN/ES parity, zero-sign-up play, and Transfermarkt VAR provenance.",
     ),
     (
         "Football Trivia Bank / Banco de Preguntas de Trivia",
