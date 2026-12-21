@@ -4237,6 +4237,16 @@ async function runSupportFormTests() {
       sb.FootyI18n = sb.window.FootyI18n;
       vm.runInContext(FOOTY_UI_CODE, ctx);
 
+      sb.window.FootyUI.trackGuess({
+        gameId: 'club_connect',
+        puzzleNum: 10,
+        puzzleId: 1010,
+        guess: 'Arsenal',
+        isCorrect: false,
+        lives: 0,
+      });
+      events.length = 0;
+
       sb.window.FootyUI.startVarReview({
         gameId: 'club_connect',
         puzzleNum: 10,
@@ -4244,15 +4254,18 @@ async function runSupportFormTests() {
         guess: 'Arsenal',
         theme: 'Club Connect',
         context: 'test',
-        onVarAccepted,
+        onVarAccepted:
+          typeof onVarAccepted === 'function'
+            ? (res) => onVarAccepted(res, sb.window.FootyUI)
+            : onVarAccepted,
       });
       await new Promise((r) => setImmediate(r));
       await new Promise((r) => setImmediate(r));
-      return events.filter((e) => e.eventName === 'var_decision');
+      return events;
     }
 
-    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true
-    const rejectedDecisions = await runVarCase({
+    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true, 0 var_error
+    const rejectedEvents = await runVarCase({
       fetchBehavior: () =>
         Promise.resolve({
           ok: true,
@@ -4261,28 +4274,61 @@ async function runSupportFormTests() {
         }),
       onVarAccepted: () => false,
     });
+    const rejectedDecisions = rejectedEvents.filter((e) => e.eventName === 'var_decision');
     assert.strictEqual(rejectedDecisions.length, 1, 'Client-rejected VAR must emit 1 var_decision');
+    assert.strictEqual(
+      rejectedEvents.filter((e) => e.eventName === 'var_error').length,
+      0,
+      'Client-rejected VAR must not emit var_error'
+    );
     assert.strictEqual(rejectedDecisions[0].isCorrect, false);
     assert.ok(
       rejectedDecisions[0].extraDetails.includes('client_rejected: true'),
       `Expected client_rejected context, got: ${rejectedDecisions[0].extraDetails}`
     );
 
-    // 2. Server accepts, client callback accepts -> isCorrect: true
-    const acceptedDecisions = await runVarCase({
+    // 2. Server accepts, client callback triggers extra_life + game_end -> var_decision precedes both
+    const acceptedEvents = await runVarCase({
       fetchBehavior: () =>
         Promise.resolve({
           ok: true,
           text: () =>
             Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
         }),
+      onVarAccepted: (_res, ui) => {
+        const lives = new ui.FootyLives({ initial: 0 });
+        lives.add(1, 'var');
+        ui.trackGameEnd({ won: true, outcome: 'win', score: 3, maxScore: 5 });
+        return true;
+      },
+    });
+    assert.deepStrictEqual(
+      acceptedEvents.map((e) => e.eventName),
+      ['var_appeal', 'var_decision', 'extra_life', 'game_end'],
+      `Accepted VAR must emit var_decision before extra_life and game_end, got: ${JSON.stringify(acceptedEvents.map((e) => e.eventName))}`
+    );
+    const acceptedDecision = acceptedEvents.find((e) => e.eventName === 'var_decision');
+    assert.strictEqual(acceptedDecision.isCorrect, true);
+
+    // 3. Server rejects -> single var_decision with isCorrect: false, 0 var_error
+    const serverRejectedEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: false, reason: 'Did not play for club' })),
+        }),
       onVarAccepted: () => true,
     });
-    assert.strictEqual(acceptedDecisions.length, 1, 'Accepted VAR must emit 1 var_decision');
-    assert.strictEqual(acceptedDecisions[0].isCorrect, true);
+    const serverRejectedDecisions = serverRejectedEvents.filter(
+      (e) => e.eventName === 'var_decision'
+    );
+    assert.strictEqual(serverRejectedDecisions.length, 1);
+    assert.strictEqual(serverRejectedDecisions[0].isCorrect, false);
+    assert.strictEqual(serverRejectedEvents.filter((e) => e.eventName === 'var_error').length, 0);
 
-    // 3. Network timeout -> single var_decision with error: timeout
-    const timeoutDecisions = await runVarCase({
+    // 4. Network timeout -> single var_error with error: timeout, 0 var_decision
+    const timeoutEvents = await runVarCase({
       fetchBehavior: () => {
         const err = new Error('Aborted');
         err.name = 'AbortError';
@@ -4290,12 +4336,76 @@ async function runSupportFormTests() {
       },
       onVarAccepted: () => true,
     });
-    assert.strictEqual(timeoutDecisions.length, 1, 'Timeout VAR must emit exactly 1 var_decision');
-    assert.strictEqual(timeoutDecisions[0].isCorrect, false);
-    assert.ok(timeoutDecisions[0].extraDetails.includes('error: timeout'));
+    assert.strictEqual(
+      timeoutEvents.filter((e) => e.eventName === 'var_decision').length,
+      0,
+      'Timeout VAR must not emit var_decision'
+    );
+    const timeoutErrors = timeoutEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(timeoutErrors.length, 1, 'Timeout VAR must emit exactly 1 var_error');
+    assert.strictEqual(timeoutErrors[0].isCorrect, undefined);
+    assert.ok(timeoutErrors[0].extraDetails.includes('error: timeout'));
+
+    // 5. Network failure -> single var_error with connection error, 0 var_decision
+    const netFailEvents = await runVarCase({
+      fetchBehavior: () => Promise.reject(new TypeError('Failed to fetch')),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(netFailEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const netFailErrors = netFailEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(netFailErrors.length, 1, 'Network error VAR must emit exactly 1 var_error');
+    assert.strictEqual(netFailErrors[0].isCorrect, undefined);
+    assert.ok(netFailErrors[0].extraDetails.includes('error: unable to reach VAR review server'));
+
+    // 6. Invalid JSON -> single var_error with error: invalid_json, 0 var_decision
+    const invalidJsonEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve('<html>502 Bad Gateway</html>'),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(invalidJsonEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const invalidJsonErrors = invalidJsonEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(
+      invalidJsonErrors.length,
+      1,
+      'Invalid JSON VAR response must emit exactly 1 var_error'
+    );
+    assert.strictEqual(invalidJsonErrors[0].isCorrect, undefined);
+    assert.ok(invalidJsonErrors[0].extraDetails.includes('error: invalid_json'));
+
+    // 7. Rate-limited response -> single var_error with error: rate_limited, 0 var_decision
+    const rateLimitedEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                accepted: false,
+                rateLimited: true,
+                rateLimitScope: 'window',
+                retryAfterSec: 45,
+                reason: 'Too many VAR appeals',
+              })
+            ),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(rateLimitedEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const rateLimitedErrors = rateLimitedEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(
+      rateLimitedErrors.length,
+      1,
+      'Rate-limited VAR response must emit exactly 1 var_error'
+    );
+    assert.strictEqual(rateLimitedErrors[0].isCorrect, undefined);
+    assert.ok(rateLimitedErrors[0].extraDetails.includes('error: rate_limited'));
 
     console.log(
-      '  ✓ Test 18 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+      '  ✓ Test 18 Passed: var_decision precedes extra_life/game_end on approval, preserves client rejection context, and emits var_error on technical failures'
     );
   }
 

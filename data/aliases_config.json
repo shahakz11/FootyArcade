@@ -14,7 +14,15 @@
         "aliases": [
           "Nott'm Forest",
           "Nottm Forest",
-          "Nottingham"
+          "Nottingham",
+          "Forest"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Eintracht Frankfurt",
+        "aliases": [
+          "E. Frankfurt"
         ],
         "hidden": false
       },
