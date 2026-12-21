@@ -725,7 +725,13 @@ FootyUI.bootGamePermalink(
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
 
       const input = document.getElementById('guess-input');
       const rawVal = input.value.trim();
@@ -927,6 +933,7 @@ FootyUI.bootGamePermalink(
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
           theme: `Anchor Club: ${activeGameData.club}`,
           context: `Passport FC Step ${currentStep.step_number} (${currentStep.nationality}). Constraint: Represented ${activeGameData.club} and ${currentStep.nationality}.`,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matchedPlayer, res, guessStepIdx),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
@@ -1080,7 +1087,13 @@ FootyUI.bootGamePermalink(
     }
 
     function skipCurrentStep() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
 
       FootyUI.confirm({
         title: FootyI18n.t('pf_skip_stamp_title', 'SKIP THIS STAMP?'),

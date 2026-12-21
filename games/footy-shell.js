@@ -8,6 +8,7 @@
   // Shared mutable runtime state across FootyUI modules
   const runtimeState = {
     lastEndGameOpts: null,
+    activeLivesController: null,
     hasTrackedPageView: false,
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,

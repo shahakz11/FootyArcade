@@ -508,7 +508,13 @@
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
       const raw = input.value.trim();
@@ -693,6 +699,7 @@
           puzzleId: puzzleId,
           theme: activeGameData.name || '',
           context: varContext,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matched, res),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {

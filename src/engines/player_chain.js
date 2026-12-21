@@ -980,7 +980,13 @@ FootyUI.bootGamePermalink(
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
 
       const input = document.getElementById('guess-input');
       const errEl = document.getElementById('error-message');
@@ -1181,6 +1187,7 @@ FootyUI.bootGamePermalink(
           clubs: Array.isArray(currStep.active_clubs) ? currStep.active_clubs.slice() : [],
           theme: `Target Player: ${activeGameData.target_player}`,
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(matchedEntry, res, guessStepIdx),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
@@ -1278,7 +1285,13 @@ FootyUI.bootGamePermalink(
     }
 
     function skipCurrentStep() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
 
       const currStep = activeGameData.steps[activeStepIndex];
       FootyUI.trackSkip({
