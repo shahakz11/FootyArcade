@@ -3389,6 +3389,8 @@
       if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
     };
 
+    const showFeedbackError = (msg) => setFeedbackStatus(msg, false);
+
     const syncContextUI = (prefillOpts) => {
       const meta = getActiveGameMetadata();
       const prefill = prefillOpts && typeof prefillOpts === 'object' ? prefillOpts : {};
@@ -3535,11 +3537,10 @@
         closeModal();
       } catch (err) {
         console.error('Feedback:', err);
-        setFeedbackStatus(
+        showFeedbackError(
           isEs
             ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
-            : 'Could not send feedback. Your message was preserved — please try again.',
-          false
+            : 'Could not send feedback. Your message was preserved — please try again.'
         );
         toast(
           isEs
