@@ -22,6 +22,11 @@ export default [
       'gas/Code.js',
     ],
   },
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+  },
   js.configs.recommended,
   {
     name: 'footy-ui-modules',

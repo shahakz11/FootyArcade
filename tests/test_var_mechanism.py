@@ -77,15 +77,27 @@ class TestVarMechanism(unittest.TestCase):
             "api.groq.com", content, "Groq API calls must be removed from google-apps-script.js"
         )
 
-        # Check Gemini search grounded models
-        self.assertIn(
-            "gemini-2.5-flash", content, "Missing gemini-2.5-flash in google-apps-script.js"
-        )
-        self.assertIn(
+        # Check Gemini search grounded models in priority order
+        expected_models = [
+            "gemini-4-hydrogen",
+            "gemini-helium",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3-flash-preview",
             "gemini-2.5-flash-lite",
-            content,
-            "Missing gemini-2.5-flash-lite in google-apps-script.js",
-        )
+        ]
+        last_idx = -1
+        for model_id in expected_models:
+            self.assertIn(model_id, content, f"Missing {model_id} in google-apps-script.js")
+            idx = content.find(f"model: '{model_id}'")
+            self.assertGreater(
+                idx,
+                last_idx,
+                f"Expected {model_id} in waterfallSteps priority order in google-apps-script.js",
+            )
+            last_idx = idx
         self.assertIn("googleSearch", content, "Missing googleSearch tool in google-apps-script.js")
 
         # Ensure retired Gemini and ungrounded Groq models are not present

@@ -223,7 +223,10 @@ global.document = {
     if (!docListeners[evt]) docListeners[evt] = [];
     docListeners[evt].push(handler);
   },
-  removeEventListener: () => {},
+  removeEventListener: (evt, handler) => {
+    if (!docListeners[evt]) return;
+    docListeners[evt] = docListeners[evt].filter((h) => h !== handler);
+  },
 };
 
 const rootDir = path.join(__dirname, '..');
@@ -922,6 +925,255 @@ async function runTests() {
   global.document.documentElement.lang = 'en';
   console.log(
     '✓ Test 9 passed: ID-aware homonym used state, dual-badge rows, and localized formatPlayerBadge (EN & ES)'
+  );
+
+  // ── Test 10: rAF scroll coalescing, zero redundant style writes, closeList/destroy cancellation, and sync fallback ──
+  list.classList.add('hidden');
+  homonymList.classList.add('hidden');
+  const rafRow = createMockElement('raf-row', 'div');
+  rafRow._setRect({ top: 200, bottom: 244, left: 16, right: 374, width: 358, height: 44 });
+  const rafWrap = createMockElement('raf-wrap', 'div');
+  rafWrap._setRect({ top: 200, bottom: 244, left: 16, right: 290, width: 274, height: 44 });
+  const rafInput = createMockElement('raf-input', 'input');
+  rafInput._setRect({ top: 200, bottom: 244, left: 16, right: 290, width: 274, height: 44 });
+  const rafList = createMockElement('raf-list', 'div');
+  rafList.classList.add('hidden');
+  rafRow.parentElement = body;
+  rafWrap.parentElement = rafRow;
+  rafList.parentElement = rafWrap;
+  body.appendChild(rafRow);
+  rafRow.appendChild(rafWrap);
+  rafWrap.appendChild(rafInput);
+  rafWrap.appendChild(rafList);
+
+  let rafStyleWrites = 0;
+  let rafStyleUnchangedWrites = 0;
+  const rafStyleBacking = {
+    left: '',
+    right: '',
+    width: '',
+    top: '',
+    bottom: '',
+    marginTop: '',
+    marginBottom: '',
+    maxHeight: '',
+  };
+  rafList.style = new Proxy(rafStyleBacking, {
+    get(target, prop) {
+      return target[prop];
+    },
+    set(target, prop, value) {
+      rafStyleWrites++;
+      if (target[prop] === value) rafStyleUnchangedWrites++;
+      target[prop] = value;
+      return true;
+    },
+  });
+
+  let rafInputGbrCalls = 0;
+  const origRafInputGbr = rafInput.getBoundingClientRect;
+  rafInput.getBoundingClientRect = () => {
+    rafInputGbrCalls++;
+    return origRafInputGbr();
+  };
+
+  let nextRafId = 1;
+  const queuedRafs = new Map();
+  const cancelledRafIds = [];
+  global.window.requestAnimationFrame = (cb) => {
+    const id = nextRafId++;
+    queuedRafs.set(id, cb);
+    return id;
+  };
+  global.window.cancelAnimationFrame = (id) => {
+    cancelledRafIds.push(id);
+    queuedRafs.delete(id);
+  };
+  const flushRafs = () => {
+    const entries = Array.from(queuedRafs.entries());
+    queuedRafs.clear();
+    entries.forEach(([, cb]) => cb(16));
+  };
+
+  const vvResizeBefore = (vvListeners.resize || []).length;
+  const vvScrollBefore = (vvListeners.scroll || []).length;
+  const winScrollBefore = (winListeners.scroll || []).length;
+  const docClickBefore = (docListeners.click || []).length;
+
+  const rafDropdown = new FootyUI.FootyDropdown({
+    inputId: 'raf-input',
+    listId: 'raf-list',
+    data: [{ name: 'Lionel Messi' }, { name: 'Luka Modric' }],
+    labelFn: (p) => p.name,
+    onSelect: () => {},
+  });
+
+  // Open list via input
+  rafInput.value = 'L';
+  rafInput._dispatch('input');
+  await wait(120);
+  assert.strictEqual(rafList.classList.contains('hidden'), false, 'rAF test list must be open');
+
+  // Reset counters after initial render positioning
+  rafInputGbrCalls = 0;
+  rafStyleWrites = 0;
+  rafStyleUnchangedWrites = 0;
+  cancelledRafIds.length = 0;
+
+  // Multiple scroll + resize events within a single frame coalesce to 1 rAF and 1 positionList call
+  mockVisualViewport._dispatch('scroll');
+  global.window._dispatch('scroll');
+  mockVisualViewport._dispatch('scroll');
+  mockVisualViewport._dispatch('resize');
+  assert.strictEqual(
+    queuedRafs.size,
+    1,
+    'Concurrent visualViewport scroll, window scroll, and resize must coalesce to 1 queued rAF'
+  );
+  assert.strictEqual(
+    rafInputGbrCalls,
+    0,
+    'positionList must not read layout synchronously before the animation frame fires'
+  );
+
+  flushRafs();
+  assert.strictEqual(
+    rafInputGbrCalls,
+    1,
+    'Flushing the coalesced frame must invoke positionList exactly once'
+  );
+  assert.strictEqual(
+    rafStyleWrites,
+    0,
+    'Unchanged geometry across scroll frames must perform 0 inline style writes'
+  );
+  assert.strictEqual(rafStyleUnchangedWrites, 0, 'Must perform 0 unchanged inline style writes');
+
+  // When only maxHeight changes (e.g. keyboard shrinks viewport), only maxHeight is written
+  mockVisualViewport.height = 360;
+  mockVisualViewport._dispatch('scroll');
+  global.window._dispatch('scroll');
+  flushRafs();
+  assert.strictEqual(
+    rafStyleWrites,
+    1,
+    'Only changed inline style properties (maxHeight) must be written'
+  );
+  assert.strictEqual(rafStyleUnchangedWrites, 0, 'Unchanged properties must remain untouched');
+  assert.strictEqual(rafList.style.maxHeight, '100px');
+
+  // Direct positionList() call cancels any pending rAF
+  mockVisualViewport.height = 844;
+  mockVisualViewport._dispatch('scroll');
+  assert.strictEqual(queuedRafs.size, 1, 'Scroll should queue 1 rAF before direct positionList');
+  const pendingBeforeDirect = Array.from(queuedRafs.keys())[0];
+  rafInputGbrCalls = 0;
+  rafDropdown.positionList();
+  assert.strictEqual(
+    cancelledRafIds.includes(pendingBeforeDirect),
+    true,
+    'Direct positionList() must cancel pending rAF'
+  );
+  assert.strictEqual(
+    queuedRafs.size,
+    0,
+    'Pending rAF queue must be empty after direct positionList'
+  );
+  assert.strictEqual(rafInputGbrCalls, 1, 'Direct positionList() must remain synchronous');
+  flushRafs();
+  assert.strictEqual(rafInputGbrCalls, 1, 'No stale rAF should run after direct positionList()');
+
+  // closeList cancels pending rAF so hidden lists never read layout
+  mockVisualViewport._dispatch('scroll');
+  assert.strictEqual(queuedRafs.size, 1, 'Scroll should queue 1 rAF before close');
+  const pendingBeforeClose = Array.from(queuedRafs.keys())[0];
+  rafInputGbrCalls = 0;
+  rafInput._dispatch('keydown', { key: 'Escape', preventDefault: () => {} });
+  assert.strictEqual(rafList.classList.contains('hidden'), true, 'Escape must close the list');
+  assert.strictEqual(
+    cancelledRafIds.includes(pendingBeforeClose),
+    true,
+    'closeList must cancel pending rAF'
+  );
+  flushRafs();
+  assert.strictEqual(rafInputGbrCalls, 0, 'Cancelled rAF must not read layout after closeList');
+
+  // Re-open, queue a scroll rAF + debounced input, then destroy()
+  rafInput.value = 'Mes';
+  rafInput._dispatch('input');
+  await wait(120);
+  mockVisualViewport._dispatch('scroll');
+  const pendingBeforeDestroy = Array.from(queuedRafs.keys())[0];
+  rafInput.value = 'Mod';
+  rafInput._dispatch('input');
+  rafDropdown.destroy();
+
+  assert.strictEqual(rafList.classList.contains('hidden'), true, 'destroy() must close list');
+  assert.strictEqual(
+    cancelledRafIds.includes(pendingBeforeDestroy),
+    true,
+    'destroy() must cancel pending rAF'
+  );
+  assert.strictEqual(
+    (vvListeners.resize || []).length,
+    vvResizeBefore,
+    'destroy() must remove visualViewport resize listener'
+  );
+  assert.strictEqual(
+    (vvListeners.scroll || []).length,
+    vvScrollBefore,
+    'destroy() must remove visualViewport scroll listener'
+  );
+  assert.strictEqual(
+    (winListeners.scroll || []).length,
+    winScrollBefore,
+    'destroy() must remove window scroll listener'
+  );
+  assert.strictEqual(
+    (docListeners.click || []).length,
+    docClickBefore,
+    'destroy() must remove document click listener'
+  );
+  await wait(120);
+  assert.strictEqual(
+    rafList.classList.contains('hidden'),
+    true,
+    'destroy() must clear debounceTimer so pending input does not reopen list'
+  );
+
+  // Synchronous fallback when requestAnimationFrame / cancelAnimationFrame are absent
+  delete global.window.requestAnimationFrame;
+  delete global.window.cancelAnimationFrame;
+
+  const fallbackInput = createMockElement('fallback-input', 'input');
+  fallbackInput._setRect({ top: 200, bottom: 244, left: 16, right: 374, width: 358, height: 44 });
+  const fallbackList = createMockElement('fallback-list', 'div');
+  fallbackList.classList.add('hidden');
+  body.appendChild(fallbackInput);
+  body.appendChild(fallbackList);
+
+  const fallbackDropdown = new FootyUI.FootyDropdown({
+    inputId: 'fallback-input',
+    listId: 'fallback-list',
+    data: [{ name: 'Lionel Messi' }],
+    labelFn: (p) => p.name,
+    onSelect: () => {},
+  });
+  fallbackInput.value = 'Mes';
+  fallbackInput._dispatch('input');
+  await wait(120);
+  mockVisualViewport.height = 380;
+  global.window._dispatch('scroll');
+  assert.strictEqual(
+    fallbackList.style.maxHeight,
+    '120px',
+    'Without requestAnimationFrame, scroll must fall back to synchronous positionList()'
+  );
+  fallbackDropdown.destroy();
+  mockVisualViewport.height = 844;
+
+  console.log(
+    '✓ Test 10 passed: rAF scroll coalescing, zero redundant style writes, closeList/destroy teardown, and sync fallback'
   );
 
   console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
