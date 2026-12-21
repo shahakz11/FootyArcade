@@ -317,7 +317,10 @@ FootyUI.bootGamePermalink(
                   score: result.score,
                   total: activeGameData.total_steps,
                 })
-              : FootyI18n.t('pc_loss_modal_msg', { player: activeGameData.target_player }),
+              : FootyI18n.t(
+                  isActiveLeagueMode() ? 'pc_loss_modal_msg_league' : 'pc_loss_modal_msg',
+                  { player: activeGameData.target_player }
+                ),
           score: result.score,
           maxScore: activeGameData.total_steps,
           lives: livesCtrl.get(),
@@ -1264,6 +1267,19 @@ FootyUI.bootGamePermalink(
       );
     }
 
+    function isActiveLeagueMode() {
+      const pathname =
+        typeof window !== 'undefined' && window.location && window.location.pathname
+          ? window.location.pathname
+          : '';
+      if (/_(?:p|d)\d+\.html$/i.test(pathname)) return false;
+      const active =
+        typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
+          ? window.FootyLeagueMode.active
+          : null;
+      return Boolean(active && active.slug && (!active.gameId || active.gameId === GAME_ID));
+    }
+
     function getCompletedScore() {
       return stepRecords.filter((r) => r && (r.status === 'correct' || r.status === 'instant_win'))
         .length;
@@ -1337,7 +1353,10 @@ FootyUI.bootGamePermalink(
         });
       } else if (!isFullWin) {
         modalTitle = FootyI18n.t('top10_game_over_title', 'GAME OVER');
-        modalMsg = FootyI18n.t('pc_loss_modal_msg', { player: activeGameData.target_player });
+        modalMsg = FootyI18n.t(
+          isActiveLeagueMode() ? 'pc_loss_modal_msg_league' : 'pc_loss_modal_msg',
+          { player: activeGameData.target_player }
+        );
       }
 
       const emojis = stepRecords
