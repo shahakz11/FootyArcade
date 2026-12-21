@@ -1449,6 +1449,18 @@ class TestPuzzleVerifier(unittest.TestCase):
         from scripts.verify_daily_puzzles import _atomic_write_csv as real_atomic_write
 
         v = PuzzleVerifier(fix_mode=True, dry_run=False)
+        v.all_players.extend(
+            [
+                {
+                    "Name": f"Verified Player Step {s}",
+                    "player_id": 999000 + s,
+                    "Nationality": "France",
+                    "Position": "Midfield",
+                    "MarketValue": 50_000_000,
+                }
+                for s in (2, 3, 4)
+            ]
+        )
         with (
             patch(
                 "scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai
@@ -1541,6 +1553,14 @@ class TestPuzzleVerifier(unittest.TestCase):
             }
 
         v = PuzzleVerifier(fix_mode=True, dry_run=True)
+        v.all_players.extend(
+            [
+                {"Name": "New-player_chain-2", "player_id": 999102, "MarketValue": 50_000_000},
+                {"Name": "New-player_chain-3", "player_id": 999103, "MarketValue": 50_000_000},
+                {"Name": "New-anyone_but-1", "player_id": 999201, "MarketValue": 50_000_000},
+                {"Name": "New-anyone_but-2", "player_id": 999202, "MarketValue": 50_000_000},
+            ]
+        )
         with (
             patch("scripts.verify_daily_puzzles.cross_examine_fact_with_ai", side_effect=fake_fact),
             patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool),
@@ -3432,6 +3452,627 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 any("138927" in i["message"] and "Daniel Carvajal" in i["message"] for i in errors),
                 f"Expected league_packs player_id mismatch ERROR for 138927, got: {errors}",
             )
+
+    def test_audit_teammates_summary_and_metadata_include_all_teammates(self):
+        """audit_teammates must include all 10 teammate names, shared clubs, and matches_together in summary_str and metadata."""
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        question, summary_str, meta = v.audit_teammates(1)
+        self.assertIsNotNone(question)
+        self.assertEqual(meta.get("type"), "teammates")
+        teammates = meta.get("teammates")
+        self.assertIsInstance(teammates, list)
+        self.assertEqual(len(teammates), 10)
+        for t in teammates:
+            self.assertTrue(t["name"])
+            self.assertTrue(t["shared_clubs"])
+            self.assertGreater(t["matches_together"], 0)
+            self.assertIn(t["name"], summary_str)
+            for club in t["shared_clubs"]:
+                self.assertIn(club, summary_str)
+            self.assertIn(str(t["matches_together"]), summary_str)
+        # Keep prompt payload concise for free-tier token budgets
+        self.assertLess(len(summary_str), 2000)
+
+    def test_audit_more_or_less_summary_and_metadata_include_chain_stats(self):
+        """audit_more_or_less must include each chain node's player name, stat_key, and stat_value in summary_str and metadata."""
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        question, summary_str, meta = v.audit_more_or_less(1)
+        self.assertIsNotNone(question)
+        self.assertEqual(meta.get("type"), "more_or_less")
+        chain = meta.get("chain")
+        self.assertIsInstance(chain, list)
+        self.assertGreaterEqual(len(chain), 2)
+        for node in chain:
+            self.assertTrue(node["name"])
+            self.assertTrue(node["stat_key"])
+            self.assertIsNotNone(node["stat_value"])
+            self.assertIn(node["name"], summary_str)
+            self.assertIn(str(node["stat_key"]), summary_str)
+            self.assertIn(str(node["stat_value"]), summary_str)
+        self.assertLess(len(summary_str), 2000)
+
+    def test_cross_examine_pool_with_ai_confirmed_discrepancy_and_suggested_corrections(self):
+        """cross_examine_pool_with_ai sets confirmed_discrepancy=True and populates structured suggested_corrections when missing_added is non-empty."""
+
+        def fake_call_ai_confirmed(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Existing Player", "Joe Cole"],
+                    "model_used": "gemini-2.5-flash",
+                }
+            return {
+                "verified": True,
+                "reason": "Played senior matches for both clubs.",
+                "model_used": "gemini-2.5-flash-lite",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_call_ai_confirmed):
+            res = cross_examine_pool_with_ai(
+                "anyone_but",
+                12,
+                2,
+                "Played for Chelsea (excluding Lampard)",
+                ["Existing Player"],
+                catalog_lookup={},
+            )
+
+        self.assertEqual(res["status"], "success")
+        self.assertTrue(res["confirmed_discrepancy"])
+        self.assertEqual(res["missing_added"], ["Joe Cole"])
+        corrections = res.get("suggested_corrections") or []
+        self.assertEqual(len(corrections), 1)
+        self.assertIn("Table 2", corrections[0]["field"])
+        self.assertEqual(corrections[0]["correct"], "Joe Cole")
+        self.assertIn("Played senior matches", corrections[0]["reason"])
+
+        # When Model 2 rejects all candidates, confirmed_discrepancy must be False
+        def fake_call_ai_rejected(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Existing Player", "Wrong Candidate"],
+                    "model_used": "gemini-2.5-flash",
+                }
+            return {
+                "verified": False,
+                "reason": "Never played senior match.",
+                "model_used": "gemini-2.5-flash-lite",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_call_ai_rejected):
+            res_empty = cross_examine_pool_with_ai(
+                "player_chain",
+                12,
+                3,
+                "Played for Arsenal & Chelsea",
+                ["Existing Player"],
+                catalog_lookup={},
+            )
+        self.assertFalse(res_empty["confirmed_discrepancy"])
+        self.assertEqual(res_empty["missing_added"], [])
+        self.assertEqual(res_empty["suggested_corrections"], [])
+
+    def test_cross_examine_pool_with_ai_alias_deduplication_before_model2(self):
+        """Model 1 candidates matching an existing player's alias in all_players.json must be filtered out before Model 2 runs."""
+        from scripts.verify_daily_puzzles import _build_player_catalog_lookup
+
+        catalog_lookup = _build_player_catalog_lookup(
+            [
+                {
+                    "Name": "Ángel Di María",
+                    "Aliases": ["Fideo", "Angel Di Maria"],
+                    "player_id": 45320,
+                    "MarketValue": 65_000_000,
+                },
+                {
+                    "Name": "Joe Cole",
+                    "Aliases": [],
+                    "player_id": 3876,
+                    "MarketValue": 35_000_000,
+                },
+            ]
+        )
+
+        model2_prompts = []
+
+        def fake_call_ai(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Fideo", "Joe Cole"],
+                    "model_used": "gemini-2.5-flash",
+                }
+            model2_prompts.append(usr_p)
+            return {
+                "verified": True,
+                "reason": "Confirmed",
+                "model_used": "gemini-2.5-flash-lite",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=fake_call_ai):
+            res = cross_examine_pool_with_ai(
+                "player_chain",
+                5,
+                2,
+                "Played for PSG & Benfica",
+                ["Ángel Di María"],
+                catalog_lookup=catalog_lookup,
+            )
+
+        # Model 2 must ONLY be called for Joe Cole, NEVER for Fideo (alias of existing Ángel Di María)
+        self.assertEqual(len(model2_prompts), 1)
+        self.assertIn("Joe Cole", model2_prompts[0])
+        self.assertNotIn("Fideo", model2_prompts[0])
+        self.assertEqual(res["missing_added"], ["Joe Cole"])
+        self.assertTrue(res["confirmed_discrepancy"])
+
+    def test_execute_tier2_tasks_whitelist_excluded_star_and_non_catalog_review(self):
+        """
+        execute_tier2_tasks must:
+        - standardize game_id and puzzle_num on ai_checks for all 4 pool modes
+        - filter out excluded_star (and its aliases) for anyone_but
+        - route non-catalog candidates to Puzzle Review instead of appending ID-less players to all_players
+        """
+        game_meta = {
+            "player_chain": (
+                11,
+                "Q1",
+                "S1",
+                {
+                    "type": "player_chain",
+                    "target": "Cesc Fabregas",
+                    "steps": [
+                        {
+                            "step_number": 2,
+                            "active_clubs": ["Arsenal", "Barcelona"],
+                            "valid_players": ["Thierry Henry"],
+                        }
+                    ],
+                },
+            ),
+            "passport_fc": (
+                12,
+                "Q2",
+                "S2",
+                {
+                    "type": "passport_fc",
+                    "club": "Benfica",
+                    "steps": [
+                        {
+                            "step_number": 2,
+                            "nationality": "Argentina",
+                            "valid_players": ["Nicolás Otamendi"],
+                        }
+                    ],
+                },
+            ),
+            "anyone_but": (
+                13,
+                "Q3",
+                "S3",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Cristiano Ronaldo",
+                    "tables": [
+                        {
+                            "table_number": 1,
+                            "label": "Played for Real Madrid",
+                            "answers": ["Karim Benzema"],
+                        }
+                    ],
+                },
+            ),
+            "this_and_that": (
+                14,
+                "Q4",
+                "S4",
+                {
+                    "type": "this_and_that",
+                    "statement_a": "Won the UCL",
+                    "statement_b": "Played for Chelsea",
+                    "answers": ["Frank Lampard"],
+                },
+            ),
+        }
+
+        def fake_pool_ai(gid, p_num, sub_num, c_desc, existing, **kwargs):
+            if gid == "anyone_but":
+                cands = ["CR7", "Ghost Unindexed Player", "Fideo"]
+            elif gid == "player_chain":
+                cands = ["Unindexed Mystery Player"]
+            else:
+                cands = ["Joe Cole"]
+            return {
+                "status": "success",
+                "consensus": True,
+                "confirmed_discrepancy": True,
+                "missing_added": cands,
+                "suggested_corrections": [
+                    {
+                        "field": f"pool ({sub_num})",
+                        "current": "Missing",
+                        "correct": c,
+                        "reason": "Confirmed by 2 models",
+                    }
+                    for c in cands
+                ],
+                "primary_model": "gemini-2.5-flash",
+                "secondary_model": "gemini-2.5-flash-lite",
+                "notes": "Found missing",
+            }
+
+        v = PuzzleVerifier(fix_mode=True, dry_run=True)
+        v.all_players = [
+            {
+                "Name": "Cristiano Ronaldo",
+                "Aliases": ["CR7"],
+                "player_id": 8198,
+                "MarketValue": 120_000_000,
+            },
+            {
+                "Name": "Ángel Di María",
+                "Aliases": ["Fideo"],
+                "player_id": 45320,
+                "MarketValue": 65_000_000,
+            },
+            {
+                "Name": "Joe Cole",
+                "Aliases": [],
+                "player_id": 3876,
+                "MarketValue": 35_000_000,
+            },
+        ]
+        orig_players_len = len(v.all_players)
+
+        with patch(
+            "scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai
+        ):
+            execute_tier2_tasks(v, game_meta, max_workers=2, dry_run=True, fix_mode=True)
+
+        # Never append ID-less players to all_players
+        self.assertEqual(len(v.all_players), orig_players_len)
+        self.assertEqual(
+            [(c.get("game_id"), c.get("puzzle_num")) for c in v.ai_checks],
+            [("player_chain", 11), ("passport_fc", 12), ("anyone_but", 13), ("this_and_that", 14)],
+        )
+
+        # Non-catalog player in player_chain is routed to Puzzle Review, NOT logged as expand_pool fix
+        pc_check = next(c for c in v.ai_checks if c["game_id"] == "player_chain")
+        self.assertTrue(pc_check["result"]["confirmed_discrepancy"])
+        self.assertTrue(
+            any(
+                corr["correct"] == "Unindexed Mystery Player"
+                and "all_players.json" in corr["reason"]
+                for corr in pc_check["result"]["suggested_corrections"]
+            )
+        )
+        self.assertFalse(any("Unindexed Mystery Player" in f["detail"] for f in v.fixes))
+
+        # Anyone But filters out CR7 (alias of excluded_star Cristiano Ronaldo) from both fixes and suggested_corrections
+        ab_check = next(c for c in v.ai_checks if c["game_id"] == "anyone_but")
+        ab_corr_names = [corr["correct"] for corr in ab_check["result"]["suggested_corrections"]]
+        self.assertNotIn("CR7", ab_corr_names)
+        self.assertIn("Ghost Unindexed Player", ab_corr_names)
+        self.assertTrue(
+            any(f["game_id"] == "anyone_but" and "Ángel Di María" in f["detail"] for f in v.fixes)
+        )
+        self.assertFalse(any("CR7" in f["detail"] for f in v.fixes))
+
+    def test_main_populates_flagged_reviews_for_all_four_pool_modes(self):
+        """main() with --no-fix --report-sheet populates flagged_reviews for all four pool modes with exact game_id and puzzle_num."""
+        captured_webhook = {}
+
+        def fake_send_webhook(**kwargs):
+            captured_webhook.update(kwargs)
+            return True
+
+        def fake_execute_tier2(verifier, game_meta, **kwargs):
+            for gid, pnum, field, player in [
+                ("player_chain", 101, "valid_players (Step 2)", "Joe Cole"),
+                ("passport_fc", 102, "valid_players (Step 2)", "Ángel Di María"),
+                ("anyone_but", 103, "answers (Table 1)", "Claudio Bravo"),
+                ("this_and_that", 104, "answer_names", "Michael Carrick"),
+            ]:
+                verifier.ai_checks.append(
+                    {
+                        "game": gid,
+                        "game_id": gid,
+                        "puzzle_num": pnum,
+                        "result": {
+                            "status": "success",
+                            "consensus": True,
+                            "confirmed_discrepancy": True,
+                            "missing_added": [player],
+                            "suggested_corrections": [
+                                {
+                                    "field": field,
+                                    "current": "Missing from pool",
+                                    "correct": player,
+                                    "reason": f"Confirmed missing for {gid}",
+                                }
+                            ],
+                            "notes": f"Found 1 missing player for {gid}",
+                        },
+                    }
+                )
+            return []
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_KEY"}, clear=False),
+            patch.object(
+                sys,
+                "argv",
+                [
+                    "verify_daily_puzzles.py",
+                    "--offset",
+                    "1",
+                    "--no-fix",
+                    "--report-sheet",
+                    "--dry-run",
+                    "--exit-zero",
+                ],
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.PuzzleVerifier.run_deterministic_audit",
+                return_value=("Q", "S", {"type": "standard"}),
+            ),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_master_entities"),
+            patch("scripts.verify_daily_puzzles.PuzzleVerifier.audit_league_packs"),
+            patch(
+                "scripts.verify_daily_puzzles.execute_tier2_tasks", side_effect=fake_execute_tier2
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.send_webhook_report", side_effect=fake_send_webhook
+            ),
+        ):
+            verifier_main()
+
+        flagged = captured_webhook.get("flagged_reviews") or []
+        by_game = {r["game_id"]: r for r in flagged}
+        self.assertEqual(
+            set(by_game.keys()),
+            {"player_chain", "passport_fc", "anyone_but", "this_and_that"},
+        )
+        self.assertEqual(by_game["player_chain"]["puzzle_num"], 101)
+        self.assertEqual(by_game["player_chain"]["correct"], "Joe Cole")
+        self.assertEqual(by_game["passport_fc"]["puzzle_num"], 102)
+        self.assertEqual(by_game["passport_fc"]["correct"], "Ángel Di María")
+        self.assertEqual(by_game["anyone_but"]["puzzle_num"], 103)
+        self.assertEqual(by_game["anyone_but"]["correct"], "Claudio Bravo")
+        self.assertEqual(by_game["this_and_that"]["puzzle_num"], 104)
+        self.assertEqual(by_game["this_and_that"]["correct"], "Michael Carrick")
+
+    def test_shared_pool_writers_integration_pass_deterministic_tier1_audits(self):
+        """
+        Integration test: run shared ID-synced pool writers on player_chain, anyone_but,
+        and this_and_that CSV fixtures and verify deterministic Tier 1 audits pass with zero ID errors.
+        """
+        from scripts.verify_daily_puzzles import (
+            _build_player_catalog_lookup,
+            update_anyone_but_pools,
+            update_player_chain_pools,
+            update_this_and_that_pools,
+        )
+        from fetch_daily import load_anyone_but, load_player_chain, load_this_and_that
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        catalog_lookup = _build_player_catalog_lookup(v.all_players)
+
+        # Look up real canonical entries from all_players.json
+        lampard = catalog_lookup[normalize_str("Frank Lampard")]
+        ferdinand = catalog_lookup[normalize_str("Rio Ferdinand")]
+        joe_cole = catalog_lookup[normalize_str("Joe Cole")]
+        ederson = catalog_lookup[normalize_str("Ederson")]
+        di_maria = catalog_lookup[normalize_str("Ángel Di María")]
+        bernardo = catalog_lookup[normalize_str("Bernardo Silva")]
+
+        tmpdir = tempfile.mkdtemp(prefix="test_shared_pool_writers_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+
+        # 1. Player Chain fixture
+        pc_csv = os.path.join(tmpdir, "daily_player_chain_games.csv")
+        pc_fields = [
+            "game_day",
+            "target_player",
+            "target_player_id",
+            "target_nationality",
+            "target_position",
+            "total_steps",
+            "step_number",
+            "new_constraint",
+            "club",
+            "active_constraints",
+            "active_clubs",
+            "valid_players",
+            "valid_player_ids",
+        ]
+        with open(pc_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=pc_fields)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "target_player": lampard["Name"],
+                    "target_player_id": str(lampard["player_id"]),
+                    "target_nationality": lampard["Nationality"],
+                    "target_position": lampard["Position"],
+                    "total_steps": "2",
+                    "step_number": "1",
+                    "new_constraint": "Played for Chelsea",
+                    "club": "Chelsea",
+                    "active_constraints": json.dumps(["Played for Chelsea"]),
+                    "active_clubs": json.dumps(["Chelsea"]),
+                    "valid_players": json.dumps(
+                        [lampard["Name"], ferdinand["Name"], joe_cole["Name"]]
+                    ),
+                    "valid_player_ids": json.dumps(
+                        [lampard["player_id"], ferdinand["player_id"], joe_cole["player_id"]]
+                    ),
+                }
+            )
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "target_player": lampard["Name"],
+                    "target_player_id": str(lampard["player_id"]),
+                    "target_nationality": lampard["Nationality"],
+                    "target_position": lampard["Position"],
+                    "total_steps": "2",
+                    "step_number": "2",
+                    "new_constraint": "Played for West Ham United",
+                    "club": "West Ham United",
+                    "active_constraints": json.dumps(
+                        ["Played for Chelsea", "Played for West Ham United"]
+                    ),
+                    "active_clubs": json.dumps(["Chelsea", "West Ham United"]),
+                    "valid_players": json.dumps([lampard["Name"]]),
+                    "valid_player_ids": json.dumps([lampard["player_id"]]),
+                }
+            )
+
+        self.assertTrue(
+            update_player_chain_pools(
+                [(1, 2, ["Joe Cole"])], csv_path=pc_csv, catalog=catalog_lookup
+            )
+        )
+        with open(pc_csv, "r", encoding="utf-8") as f:
+            pc_rows = list(csv.DictReader(f))
+        step2_names = json.loads(pc_rows[1]["valid_players"])
+        step2_ids = json.loads(pc_rows[1]["valid_player_ids"])
+        self.assertEqual(step2_names, [lampard["Name"], joe_cole["Name"]])
+        self.assertEqual(step2_ids, [lampard["player_id"], joe_cole["player_id"]])
+
+        # 2. Anyone But fixture
+        ab_csv = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        ab_fields = [
+            "game_day",
+            "excluded_player",
+            "excluded_player_id",
+            "table_number",
+            "total_tables",
+            "table_label",
+            "answers",
+            "answer_player_ids",
+            "answer_count",
+        ]
+        with open(ab_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=ab_fields)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "excluded_player": bernardo["Name"],
+                    "excluded_player_id": str(bernardo["player_id"]),
+                    "table_number": "1",
+                    "total_tables": "1",
+                    "table_label": "Played for Benfica",
+                    "answers": json.dumps([ederson["Name"]]),
+                    "answer_player_ids": json.dumps([ederson["player_id"]]),
+                    "answer_count": "1",
+                }
+            )
+
+        self.assertTrue(
+            update_anyone_but_pools(
+                [(1, 1, ["Angel Di Maria"])], csv_path=ab_csv, catalog=catalog_lookup
+            )
+        )
+        with open(ab_csv, "r", encoding="utf-8") as f:
+            ab_rows = list(csv.DictReader(f))
+        ab_names = json.loads(ab_rows[0]["answers"])
+        ab_ids = json.loads(ab_rows[0]["answer_player_ids"])
+        self.assertEqual(ab_names, [ederson["Name"], di_maria["Name"]])
+        self.assertEqual(ab_ids, [ederson["player_id"], di_maria["player_id"]])
+        self.assertEqual(ab_rows[0]["answer_count"], "2")
+
+        # 3. This & That fixture
+        tat_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+        tat_fields = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+        with open(tat_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=tat_fields)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "category": "club_club",
+                    "statement_a": "Played for Chelsea",
+                    "statement_b": "Played for West Ham United",
+                    "statement_a_es": "Jugó en el Chelsea",
+                    "statement_b_es": "Jugó en el West Ham United",
+                    "total_answers": "1",
+                    "answer_names": json.dumps([lampard["Name"]]),
+                    "valid_player_ids": json.dumps([lampard["player_id"]]),
+                    "answer_details": json.dumps(
+                        [
+                            {
+                                "name": lampard["Name"],
+                                "nationality": lampard["Nationality"],
+                                "position": lampard["Position"],
+                                "market_value": lampard["MarketValue"],
+                                "detail_a": "Played for Chelsea",
+                                "detail_b": "Played for West Ham United",
+                                "detail_a_es": "Jugó en el Chelsea",
+                                "detail_b_es": "Jugó en el West Ham United",
+                                "player_id": lampard["player_id"],
+                            }
+                        ]
+                    ),
+                }
+            )
+
+        self.assertTrue(
+            update_this_and_that_pools(
+                [(1, ["Joe Cole"])], csv_path=tat_csv, catalog_lookup=catalog_lookup
+            )
+        )
+        with open(tat_csv, "r", encoding="utf-8") as f:
+            tat_rows = list(csv.DictReader(f))
+        tat_names = json.loads(tat_rows[0]["answer_names"])
+        tat_ids = json.loads(tat_rows[0]["valid_player_ids"])
+        tat_details = json.loads(tat_rows[0]["answer_details"])
+        self.assertEqual(tat_names, [lampard["Name"], joe_cole["Name"]])
+        self.assertEqual(tat_ids, [lampard["player_id"], joe_cole["player_id"]])
+        self.assertEqual(tat_details[1]["player_id"], joe_cole["player_id"])
+
+        # Run deterministic Tier 1 audits against the updated CSVs and verify 0 ID mismatch ERRORs
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        try:
+            pc_data = load_player_chain(1)
+            ab_data = load_anyone_but(1)
+            tat_data = load_this_and_that(1)
+        finally:
+            os.chdir(orig_cwd)
+
+        with (
+            patch("scripts.verify_daily_puzzles.load_player_chain", return_value=pc_data),
+            patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=ab_data),
+            patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=tat_data),
+        ):
+            v.audit_player_chain(1)
+            v.audit_anyone_but(1)
+            v.audit_this_and_that(1)
+
+        id_errors = [
+            i
+            for i in v.issues
+            if i["severity"] == "ERROR"
+            and (
+                "valid_player_ids" in i["message"]
+                or "answer_player_ids" in i["message"]
+                or "player_id" in i["message"]
+            )
+        ]
+        self.assertEqual(id_errors, [], f"Expected zero ID mismatch ERRORs, got: {id_errors}")
 
 
 if __name__ == "__main__":
