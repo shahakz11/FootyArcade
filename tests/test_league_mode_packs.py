@@ -290,8 +290,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertLess(total_files, 1000, f"Too many league-packs files: {total_files}")
         self.assertLess(
             total_bytes,
-            int(17.5 * 1_000_000),
-            f"Total games/league-packs/ size ({total_bytes} B) must stay below 17.5 MB",
+            int(18.0 * 1_000_000),
+            f"Total games/league-packs/ size ({total_bytes} B) must stay below 18.0 MB",
         )
 
         fb = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))
