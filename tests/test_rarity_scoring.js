@@ -507,6 +507,30 @@ function getAllText(el) {
   assert.strictEqual(summary.pickBreakdown[1].mostPopular.weight, 65);
   assert.strictEqual(summary.pickBreakdown[1].rarestPossible.weight, 5);
 
+  function findAllByTag(root, tag) {
+    const out = [];
+    const target = tag.toUpperCase();
+    const walk = (n) => {
+      if (!n) return;
+      if (n.tagName === target) out.push(n);
+      if (Array.isArray(n.children)) n.children.forEach(walk);
+    };
+    walk(root);
+    return out;
+  }
+
+  function findByClass(root, cls) {
+    const queue = [root];
+    while (queue.length) {
+      const n = queue.shift();
+      if (!n) continue;
+      const clsList = String(n.className || '').split(/\s+/);
+      if (clsList.includes(cls) || (n.classList && n.classList.contains(cls))) return n;
+      if (Array.isArray(n.children)) queue.push(...n.children);
+    }
+    return null;
+  }
+
   const enModal = new enSb.FootyUI.FootyModal('result-modal');
   enModal.show({
     gameId: 'passport_fc',
@@ -519,6 +543,31 @@ function getAllText(el) {
   });
   const enBreakdown = enDoc.getElementById('modal-rarity-breakdown');
   assert.ok(enBreakdown, 'Expected #modal-rarity-breakdown to be rendered');
+
+  // Keyboard-focusable scroll region (WCAG 2.2 SC 2.1.1 / ARIA20)
+  const enScrollRegion = findByClass(enBreakdown, 'fa-rarity-breakdown-scroll');
+  assert.ok(enScrollRegion, 'Expected .fa-rarity-breakdown-scroll region');
+  assert.strictEqual(enScrollRegion.getAttribute('tabindex'), '0');
+  assert.strictEqual(enScrollRegion.getAttribute('role'), 'region');
+  assert.strictEqual(enScrollRegion.getAttribute('aria-label'), 'Per-pick rarity breakdown');
+
+  // Semantic table structure (WCAG 2.2 SC 1.3.1 / G115 / G140)
+  const enTables = findAllByTag(enBreakdown, 'table');
+  assert.strictEqual(enTables.length, 1, 'Expected native <table> inside #modal-rarity-breakdown');
+  const enCaptions = findAllByTag(enTables[0], 'caption');
+  assert.strictEqual(enCaptions.length, 1, 'Expected <caption> in breakdown table');
+  assert.ok(enCaptions[0].className.includes('fa-sr-only'));
+  assert.ok(enCaptions[0].textContent.includes('Per-pick rarity comparison'));
+  const enTheads = findAllByTag(enTables[0], 'thead');
+  assert.strictEqual(enTheads.length, 1, 'Expected <thead> in breakdown table');
+  const enThs = findAllByTag(enTheads[0], 'th');
+  assert.strictEqual(enThs.length, 3, 'Expected 3 <th scope="col"> column headers');
+  enThs.forEach((th) => assert.strictEqual(th.getAttribute('scope'), 'col'));
+  const enTbodies = findAllByTag(enTables[0], 'tbody');
+  assert.strictEqual(enTbodies.length, 1, 'Expected <tbody> in breakdown table');
+  const enTds = findAllByTag(enTbodies[0], 'td');
+  assert.strictEqual(enTds.length, 6, 'Expected 6 <td> cells across 2 breakdown rows');
+
   const enText = getAllText(enBreakdown);
   assert.ok(enText.includes('Your Pick'));
   assert.ok(enText.includes('Most Pop.'));
@@ -527,11 +576,44 @@ function getAllText(el) {
   assert.ok(enText.includes('35'));
   assert.ok(enText.includes('85'));
   assert.ok(enText.includes('Missed'));
+  // Inline benchmark player names (eliminates hover-only F54)
+  assert.ok(enText.includes('Goncalo Guedes'));
+  assert.ok(enText.includes('Ruben Vezo'));
+  assert.ok(enText.includes('Jonas'));
+  assert.ok(enText.includes('Neto'));
+  // Accessible .fa-sr-only labels on inline modal badges
+  assert.ok(enText.includes('Rarity score 35, lower is rarer'));
+  assert.ok(enText.includes('Missed slot penalty 100'));
 
   // Badge & candidate benchmark strip helpers
   const badgeEl = enKit.createRarityBadge(35);
-  assert.strictEqual(badgeEl.textContent, '35');
-  assert.ok(enKit.renderRarityBadgeHtml(15).includes('fa-pick-rarity-badge'));
+  assert.ok(badgeEl.className.includes('fa-pick-rarity-badge--pick'));
+  assert.ok(!badgeEl.className.includes('bg-accent/15'));
+  assert.strictEqual(badgeEl.children.length, 2);
+  assert.strictEqual(badgeEl.children[0].className, 'fa-sr-only');
+  assert.strictEqual(badgeEl.children[0].textContent, 'Rarity score 35, lower is rarer');
+  assert.strictEqual(badgeEl.children[1].getAttribute('aria-hidden'), 'true');
+  assert.strictEqual(badgeEl.children[1].textContent, '35');
+
+  const popBadge = enKit.createRarityBadge(85, { variant: 'popular' });
+  assert.ok(popBadge.className.includes('fa-pick-rarity-badge--popular'));
+  assert.ok(!popBadge.className.includes('bg-white/10'));
+  assert.strictEqual(popBadge.children[0].textContent, 'Most popular rarity score 85');
+  assert.strictEqual(popBadge.children[1].textContent, '85');
+
+  const rareBadge = enKit.createRarityBadge(12, { variant: 'rarest' });
+  assert.ok(rareBadge.className.includes('fa-pick-rarity-badge--rarest'));
+  assert.strictEqual(rareBadge.children[0].textContent, 'Rarest possible rarity score 12');
+  assert.strictEqual(rareBadge.children[1].textContent, '12');
+
+  const badgeHtml = enKit.renderRarityBadgeHtml(15);
+  assert.ok(badgeHtml.includes('fa-pick-rarity-badge--pick'));
+  assert.ok(badgeHtml.includes('fa-sr-only'));
+  assert.ok(badgeHtml.includes('Rarity score 15, lower is rarer'));
+  assert.ok(badgeHtml.includes('aria-hidden="true">15</span>'));
+  assert.ok(!badgeHtml.includes('bg-accent/15'));
+  assert.ok(!badgeHtml.includes('bg-white/10'));
+
   const stripEl = enKit.createCandidateBenchmarksStrip(bm);
   const stripText = getAllText(stripEl);
   assert.ok(stripText.includes('Most Popular:'));
@@ -564,10 +646,26 @@ function getAllText(el) {
     streak: 1,
     ...esSummary,
   });
-  const esBreakdownText = getAllText(esDoc.getElementById('modal-rarity-breakdown'));
+  const esBreakdown = esDoc.getElementById('modal-rarity-breakdown');
+  const esScrollRegion = findByClass(esBreakdown, 'fa-rarity-breakdown-scroll');
+  assert.strictEqual(esScrollRegion.getAttribute('tabindex'), '0');
+  assert.strictEqual(esScrollRegion.getAttribute('role'), 'region');
+  assert.strictEqual(esScrollRegion.getAttribute('aria-label'), 'Desglose de rareza por elección');
+  assert.strictEqual(findAllByTag(esBreakdown, 'table').length, 1);
+  assert.strictEqual(findAllByTag(esBreakdown, 'th').length, 3);
+
+  const esBreakdownText = getAllText(esBreakdown);
   assert.ok(esBreakdownText.includes('Tu Elección'));
   assert.ok(esBreakdownText.includes('Más Pop.'));
   assert.ok(esBreakdownText.includes('Más Raro'));
+  assert.ok(esBreakdownText.includes('Goncalo Guedes'));
+  assert.ok(esBreakdownText.includes('Ruben Vezo'));
+  assert.ok(esBreakdownText.includes('Puntuación de rareza 35, menor es más raro'));
+
+  const esBadge = esKit.createRarityBadge(20, { variant: 'rarest' });
+  assert.strictEqual(esBadge.children[0].textContent, 'Puntuación de rareza más rara posible 20');
+  assert.strictEqual(esBadge.children[1].textContent, '20');
+
   const esStripText = getAllText(esKit.createCandidateBenchmarksStrip(bm));
   assert.ok(esStripText.includes('Más Popular:'));
   assert.ok(esStripText.includes('Más Raro Posible:'));
