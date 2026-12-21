@@ -27,14 +27,19 @@ const STATUS_OPTIONS = [
   'NEEDS_FALLBACK',
   'READY',
   'SENT',
+  'REPLIED',
   'BOUNCED',
   'FALLBACK_SENT',
   'UNSUBSCRIBED',
   'SKIP',
   'ERROR',
 ];
-const SUPPRESSED_SEND_STATUSES = ['SENT', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
+const SUPPRESSED_SEND_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
 const REFRESHABLE_SETUP_STATUSES = ['READY', 'PENDING_REVIEW'];
+const BOUNCE_PROTECTED_STATUSES = ['UNSUBSCRIBED', 'FALLBACK_SENT', 'REPLIED', 'BOUNCED'];
+const GMAIL_SEARCH_PAGE_SIZE = 50;
+const GMAIL_SEARCH_MAX_THREADS = 500;
+const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECT_HOPS = 3;
 const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -633,16 +638,59 @@ function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign) {
 }
 
 /**
+ * Extracts visible text, <title>, and meta description from HTML after stripping
+ * <head>, <script>, and <style> blocks so CSS classes and icons do not skew classification.
+ */
+function extractVisibleClassificationText(rawHtml) {
+  const html = String(rawHtml || '');
+  if (!html) return '';
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const titleText = titleMatch && titleMatch[1] ? titleMatch[1] : '';
+
+  const metaDescriptions = [];
+  const metaTagRegex = /<meta\b[^>]*>/gi;
+  let metaTagMatch;
+  while ((metaTagMatch = metaTagRegex.exec(html)) !== null) {
+    const tag = metaTagMatch[0];
+    if (
+      /(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["']/i.test(
+        tag
+      )
+    ) {
+      const contentMatch = tag.match(/content\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      if (contentMatch) {
+        metaDescriptions.push(contentMatch[1] || contentMatch[2] || '');
+      }
+    }
+  }
+
+  const bodyText = html
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 6000);
+
+  return (titleText + ' ' + metaDescriptions.join(' ') + ' ' + bodyText)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Classifies a newly prospected domain into a pitch archetype based on domain,
- * company title, and homepage HTML signals.
+ * company title, and visible homepage text/title/meta signals.
  */
 function detectProspectCategory(domain, company, html, isSpanish) {
+  const visibleContent = extractVisibleClassificationText(html);
   const haystack = (
     String(domain || '') +
     ' ' +
     String(company || '') +
     ' ' +
-    String(html || '').slice(0, 6000)
+    visibleContent
   ).toLowerCase();
 
   if (
@@ -1632,9 +1680,14 @@ function onOpen() {
     .addItem('3. 🔍 Auto-Prospectar y añadir dominios (En vivo)', 'promptProspectDomains')
     .addSeparator()
     .addItem('4. 📨 Enviar correos pendientes (Pestaña Activa)', 'batchSendActiveTabOutreach')
-    .addItem('5. 🔍 Detectar rebotados (Bounces) desde Gmail', 'detectAndMarkBounces')
+    .addItem('5. 📬 Escanear respuestas y bajas (Opt-outs) desde Gmail', 'scanRepliesAndOptOuts')
+    .addItem('6. 🔍 Detectar rebotados (Bounces) desde Gmail', 'detectAndMarkBounces')
     .addSeparator()
-    .addItem("6. 🔄 Reintentar solo filas con 'ERROR' (Pestaña Activa)", 'resetErrorsToReady')
+    .addItem("7. 🔄 Reintentar solo filas con 'ERROR' (Pestaña Activa)", 'resetErrorsToReady')
+    .addItem(
+      '8. ⏰ Activar monitor diario automático (Respuestas + Bounces)',
+      'installDailyOutreachMonitorTrigger'
+    )
     .addToUi();
 }
 
@@ -1909,6 +1962,7 @@ function promptProspectDomains() {
 
   const rawDomains = text.split(/[\n,;]+/);
   let addedCount = 0;
+  let duplicateDomains = [];
   let errors = [];
 
   rawDomains.forEach((raw) => {
@@ -1916,7 +1970,11 @@ function promptProspectDomains() {
     if (d) {
       try {
         const res = prospectAndAddDomain(d, isSpanish);
-        if (res && res.success) addedCount++;
+        if (res && res.success) {
+          addedCount++;
+        } else if (res && res.duplicate) {
+          duplicateDomains.push(res.domain || d);
+        }
       } catch (err) {
         errors.push(d + ' (' + (err.message || String(err)) + ')');
       }
@@ -1930,10 +1988,34 @@ function promptProspectDomains() {
     " prospectos nuevos a la pestaña '" +
     tabName +
     "' en estado 'PENDING_REVIEW' para revisión.";
+  if (duplicateDomains.length > 0) {
+    summaryMsg +=
+      '\n\nℹ️ Se omitieron ' +
+      duplicateDomains.length +
+      ' duplicados ya existentes:\n- ' +
+      duplicateDomains.join('\n- ');
+  }
   if (errors.length > 0) {
     summaryMsg += '\n\n⚠️ No se pudieron analizar:\n- ' + errors.join('\n- ');
   }
   ui.alert('Resultado de Auto-Prospección', summaryMsg, ui.ButtonSet.OK);
+}
+
+/**
+ * Shared email filter for homepage and contact-subpage scraping.
+ * Rejects asset filenames (.png/.jpg/.css/.js/etc.) and placeholder/telemetry domains.
+ */
+function isValidProspectEmail(rawEmail) {
+  const em = String(rawEmail || '')
+    .toLowerCase()
+    .trim();
+  if (!em) return false;
+  return (
+    !em.match(/\.(png|jpg|jpeg|gif|svg|webp|css|js)$/i) &&
+    !em.includes('example.com') &&
+    !em.includes('wixpress') &&
+    !em.includes('sentry')
+  );
 }
 
 /**
@@ -2003,42 +2085,38 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   let cleanEmails = [];
   foundEmails.forEach((e) => {
     const em = e.toLowerCase().trim();
-    if (
-      !em.match(/\.(png|jpg|jpeg|gif|svg|webp|css|js)$/i) &&
-      !em.includes('example.com') &&
-      !em.includes('wixpress') &&
-      !em.includes('sentry') &&
-      !cleanEmails.includes(em)
-    ) {
+    if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
       cleanEmails.push(em);
     }
   });
 
-  // 2. Fetch Contact subpage if needed (reusing resolved canonical base URL)
+  // 2. Fetch Contact subpage only if homepage scraping found no valid emails
   let fallbackFormUrl = '';
   const subpages = isSpanish
     ? ['contacto', 'contact', 'acerca', 'about', 'publicidad', 'aviso-legal']
     : ['contact', 'contact-us', 'about', 'about-us', 'advertise'];
 
-  for (let s = 0; s < subpages.length; s++) {
-    const subUrl = canonicalBaseUrl + '/' + subpages[s];
-    try {
-      const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      });
-      if (subFetch.response && subFetch.statusCode === 200) {
-        fallbackFormUrl = subFetch.finalUrl || subUrl;
-        const subHtml = subFetch.response.getContentText() || '';
-        const subMatches = subHtml.match(emailRegex) || [];
-        subMatches.forEach((e) => {
-          const em = e.toLowerCase().trim();
-          if (!em.match(/\.(png|jpg|jpeg|gif|svg|webp)$/i) && !cleanEmails.includes(em)) {
-            cleanEmails.push(em);
-          }
+  if (cleanEmails.length === 0) {
+    for (let s = 0; s < subpages.length; s++) {
+      const subUrl = canonicalBaseUrl + '/' + subpages[s];
+      try {
+        const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
         });
-        if (cleanEmails.length > 0) break;
-      }
-    } catch (e) {}
+        if (subFetch.response && subFetch.statusCode === 200) {
+          fallbackFormUrl = subFetch.finalUrl || subUrl;
+          const subHtml = subFetch.response.getContentText() || '';
+          const subMatches = subHtml.match(emailRegex) || [];
+          subMatches.forEach((e) => {
+            const em = e.toLowerCase().trim();
+            if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
+              cleanEmails.push(em);
+            }
+          });
+          if (cleanEmails.length > 0) break;
+        }
+      } catch (e) {}
+    }
   }
 
   // 3. Extract Social handles
@@ -2048,9 +2126,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   if (twMatch && !twMatch[1].match(/(share|intent|home|search)/i)) {
     twitterHandle = '@' + twMatch[1];
   }
-  const liMatch = html.match(/linkedin\.com\/(?:company|in)\/([a-zA-Z0-9_-]+)/i);
+  const liMatch = html.match(/linkedin\.com\/(company|in)\/([a-zA-Z0-9_-]+)/i);
   if (liMatch) {
-    linkedinUrl = 'https://linkedin.com/company/' + liMatch[1];
+    linkedinUrl = 'https://linkedin.com/' + liMatch[1].toLowerCase() + '/' + liMatch[2];
   }
 
   // Primary Email selection (prefer contact/info/sales/partnerships or first)
@@ -2152,7 +2230,7 @@ function getRandomSendDelayMs() {
 
 /**
  * Scans both Spanish and English outreach tabs and builds a Map of normalized lowercase
- * recipient emails that already have a suppressed status (SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
+ * recipient emails that already have a suppressed status (SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED).
  */
 function buildSuppressedRecipientsMap(ss) {
   const suppressed = new Map();
@@ -2565,10 +2643,183 @@ function batchSendActiveTabOutreach(targetTabName) {
 
 const BOUNCE_EMAIL_TOKEN_REGEX =
   /[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
+const OPTOUT_KEYWORD_REGEX = /\b(?:unsubscribe|baja|no[\s,]+gracias|stop|remove)\b/i;
 
 /**
- * Extracts lowercase email tokens from bounce headers (Final-Recipient / X-Failed-Recipients)
- * and plain-text message bodies into a Set for exact matching.
+ * Paginates GmailApp.search(query, start, pageSize) up to a bounded thread cap
+ * while respecting MAX_EXECUTION_MS so Apps Script executions never time out.
+ */
+function paginateGmailSearch(query, startTimeMs, pageSize, maxThreads) {
+  const effectivePageSize =
+    typeof pageSize === 'number' && pageSize > 0 ? pageSize : GMAIL_SEARCH_PAGE_SIZE;
+  const effectiveMaxThreads =
+    typeof maxThreads === 'number' && maxThreads > 0 ? maxThreads : GMAIL_SEARCH_MAX_THREADS;
+  const startedAt = typeof startTimeMs === 'number' ? startTimeMs : Date.now();
+  const allThreads = [];
+  let start = 0;
+
+  while (allThreads.length < effectiveMaxThreads) {
+    if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+      break;
+    }
+
+    const remaining = effectiveMaxThreads - allThreads.length;
+    const fetchCount = Math.min(effectivePageSize, remaining);
+    const batch = GmailApp.search(query, start, fetchCount);
+
+    if (!Array.isArray(batch) || batch.length === 0) {
+      break;
+    }
+
+    for (let i = 0; i < batch.length; i++) {
+      allThreads.push(batch[i]);
+    }
+
+    if (batch.length < fetchCount) {
+      break;
+    }
+
+    start += batch.length;
+  }
+
+  return allThreads;
+}
+
+/**
+ * Extracts a normalized lowercase email address from a header value such as
+ * "Partner Name <partner@example.com>" or "partner@example.com".
+ */
+function extractEmailAddress(headerValue) {
+  if (!headerValue) return '';
+  const text = String(headerValue).trim();
+  const angleMatch = text.match(/<([^<>@\s]+@[^<>@\s]+)>/);
+  if (angleMatch && angleMatch[1]) {
+    const innerMatches = angleMatch[1].match(BOUNCE_EMAIL_TOKEN_REGEX);
+    if (innerMatches && innerMatches.length > 0) {
+      return innerMatches[0].toLowerCase();
+    }
+  }
+  const matches = text.match(BOUNCE_EMAIL_TOKEN_REGEX);
+  if (!matches || matches.length === 0) return '';
+  return matches[matches.length - 1].toLowerCase();
+}
+
+/**
+ * Returns the active/effective Apps Script user email in lowercase, or empty string if unavailable.
+ */
+function getOutreachSenderEmail() {
+  try {
+    if (typeof Session !== 'undefined' && Session) {
+      if (typeof Session.getActiveUser === 'function') {
+        const activeUser = Session.getActiveUser();
+        const activeEmail =
+          activeUser && typeof activeUser.getEmail === 'function'
+            ? String(activeUser.getEmail() || '')
+                .trim()
+                .toLowerCase()
+            : '';
+        if (activeEmail) return activeEmail;
+      }
+      if (typeof Session.getEffectiveUser === 'function') {
+        const effUser = Session.getEffectiveUser();
+        const effEmail =
+          effUser && typeof effUser.getEmail === 'function'
+            ? String(effUser.getEmail() || '')
+                .trim()
+                .toLowerCase()
+            : '';
+        if (effEmail) return effEmail;
+      }
+    }
+  } catch (err) {}
+  return '';
+}
+
+/**
+ * Strips quoted reply lines, reply attribution headers (EN/ES/Outlook), and our own
+ * outreach opt-out footers so quoted text never triggers false opt-out or bounce matches.
+ */
+function stripQuotedReplyLines(rawBody) {
+  if (!rawBody) return '';
+  const lines = String(rawBody).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  const kept = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    // Stop at standard reply attribution headers (single-line or wrapped onto next line)
+    if (
+      /^On\s+.+wrote:\s*$/i.test(trimmed) ||
+      /^El\s+.+escribi[oó]:\s*$/i.test(trimmed) ||
+      /^-{2,}\s*(?:Original Message|Forwarded message|Mensaje original|Mensaje reenviado)\s*-{2,}\s*$/i.test(
+        trimmed
+      ) ||
+      /^_{5,}\s*$/.test(trimmed)
+    ) {
+      break;
+    }
+
+    if (
+      i + 1 < lines.length &&
+      /^(?:On|El)\s+/i.test(trimmed) &&
+      /(?:wrote|escribi[oó]):\s*$/i.test(lines[i + 1].trim())
+    ) {
+      break;
+    }
+
+    // Stop at Outlook / Apple Mail inline header block (From:/De: followed by Sent:/Date:/To:/Subject:)
+    if (
+      /^(?:From|De):\s*.+$/i.test(trimmed) &&
+      i + 1 < lines.length &&
+      /^(?:Sent|Enviado|Date|Fecha|To|Para|Subject|Asunto):\s*/i.test(lines[i + 1].trim())
+    ) {
+      break;
+    }
+
+    // Skip '>' quoted lines
+    if (/^\s*>/.test(line)) {
+      continue;
+    }
+
+    kept.push(line);
+  }
+
+  let cleaned = kept.join('\n');
+
+  // Defense-in-depth: strip our own literal opt-out footer sentences if pasted unquoted
+  const optoutFooters = [OUTREACH_OPTOUT_EN, OUTREACH_OPTOUT_ES];
+  for (let f = 0; f < optoutFooters.length; f++) {
+    const footerRegex = new RegExp(escapeRegex(optoutFooters[f]), 'gi');
+    cleaned = cleaned.replace(footerRegex, '');
+  }
+
+  return cleaned.trim();
+}
+
+/**
+ * Normalizes text for case-insensitive and accent-insensitive keyword matching.
+ */
+function normalizeForKeywordMatch(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Returns true if the stripped reply text contains an English or Spanish opt-out keyword.
+ */
+function isOptOutReply(strippedBody) {
+  if (!strippedBody) return false;
+  return OPTOUT_KEYWORD_REGEX.test(normalizeForKeywordMatch(strippedBody));
+}
+
+/**
+ * Extracts lowercase email tokens from structured bounce headers
+ * (Final-Recipient / Original-Recipient / X-Failed-Recipients).
+ * Falls back to scanning stripped plain-text message bodies ONLY when structured
+ * DSN headers yield no email addresses.
  */
 function extractBouncedEmailsFromMessage(msg) {
   const bouncedEmails = new Set();
@@ -2584,55 +2835,285 @@ function extractBouncedEmailsFromMessage(msg) {
 
   if (typeof msg.getHeader === 'function') {
     collectEmails(msg.getHeader('Final-Recipient'));
+    collectEmails(msg.getHeader('Original-Recipient'));
     collectEmails(msg.getHeader('X-Failed-Recipients'));
   }
 
   if (typeof msg.getRawContent === 'function') {
     const rawContent = String(msg.getRawContent() || '');
     const headerLines = rawContent.match(
-      /^(?:Final-Recipient|X-Failed-Recipients)\s*:\s*[^\r\n]+/gim
+      /^(?:Final-Recipient|Original-Recipient|X-Failed-Recipients)\s*:\s*[^\r\n]+/gim
     );
     if (headerLines) {
       headerLines.forEach(collectEmails);
     }
   }
 
-  collectEmails(typeof msg.getPlainBody === 'function' ? msg.getPlainBody() : '');
+  if (bouncedEmails.size === 0 && typeof msg.getPlainBody === 'function') {
+    const strippedBody = stripQuotedReplyLines(msg.getPlainBody());
+    collectEmails(strippedBody);
+  }
+
   return bouncedEmails;
 }
 
 /**
+ * Classifies a DSN message as 'hard' (5.x.x / 5xx permanent failure) or 'soft'
+ * (4.x.x / 4xx transient deferral) using RFC 3464 Status headers and SMTP codes.
+ */
+function classifyBounceSeverity(msg, rawBody) {
+  const checkTextForEnhancedStatus = (text) => {
+    if (!text) return null;
+    const str = String(text);
+    const statusHeaderMatches = str.match(/^Status\s*:\s*([45])\.\d+\.\d+/gim);
+    if (statusHeaderMatches && statusHeaderMatches.length > 0) {
+      let hasSoft = false;
+      for (let i = 0; i < statusHeaderMatches.length; i++) {
+        if (/:\s*5\.\d+\.\d+/.test(statusHeaderMatches[i])) return 'hard';
+        if (/:\s*4\.\d+\.\d+/.test(statusHeaderMatches[i])) hasSoft = true;
+      }
+      if (hasSoft) return 'soft';
+    }
+    return null;
+  };
+
+  // 1. Check structured RFC 3464 Status header directly
+  if (typeof msg.getHeader === 'function') {
+    const statusHeader = String(msg.getHeader('Status') || '').trim();
+    if (/^5\.\d+\.\d+/.test(statusHeader)) return 'hard';
+    if (/^4\.\d+\.\d+/.test(statusHeader)) return 'soft';
+  }
+
+  // 2. Check raw MIME content for Status: and Diagnostic-Code: headers
+  let rawContent = '';
+  if (typeof msg.getRawContent === 'function') {
+    rawContent = String(msg.getRawContent() || '');
+    const rawStatus = checkTextForEnhancedStatus(rawContent);
+    if (rawStatus) return rawStatus;
+  }
+
+  // 3. Check Status: lines in plain body
+  const strippedBody = stripQuotedReplyLines(rawBody || '');
+  const bodyStatus = checkTextForEnhancedStatus(strippedBody);
+  if (bodyStatus) return bodyStatus;
+
+  // 4. Check Diagnostic-Code header (getHeader or rawContent)
+  const diagnosticSources = [];
+  if (typeof msg.getHeader === 'function') {
+    const diagHeader = msg.getHeader('Diagnostic-Code');
+    if (diagHeader) diagnosticSources.push(String(diagHeader));
+  }
+  if (rawContent) {
+    const diagMatches = rawContent.match(/^Diagnostic-Code\s*:\s*[^\r\n]+/gim);
+    if (diagMatches) {
+      for (let i = 0; i < diagMatches.length; i++) {
+        diagnosticSources.push(diagMatches[i]);
+      }
+    }
+  }
+  diagnosticSources.push(strippedBody);
+
+  const combinedText = diagnosticSources.join('\n');
+  const hasHardEnhanced = /\b5\.\d+\.\d+\b/.test(combinedText);
+  const hasSoftEnhanced = /\b4\.\d+\.\d+\b/.test(combinedText);
+  if (hasHardEnhanced) return 'hard';
+  if (hasSoftEnhanced) return 'soft';
+
+  const hasHardSmtp = /\b5[0-5]\d\b/.test(combinedText);
+  const hasSoftSmtp = /\b4[0-5]\d\b/.test(combinedText);
+  if (hasHardSmtp) return 'hard';
+  if (hasSoftSmtp) return 'soft';
+
+  // Default to hard bounce for failure notices without explicit status codes
+  return 'hard';
+}
+
+/**
+ * Extracts a concise failure reason snippet from a DSN message body or Diagnostic-Code header.
+ */
+function extractBounceFailureReason(msg, rawBody, severity) {
+  const text = String(rawBody || '');
+  const match =
+    text.match(/The response from the remote server was:\s*([^\n\r]+)/i) ||
+    text.match(/La respuesta del servidor remoto fue:\s*([^\n\r]+)/i) ||
+    text.match(/Diagnostic-Code\s*:\s*(?:smtp\s*;\s*)?([^\n\r]+)/i) ||
+    text.match(/because the address couldn't be found/i);
+  if (match && match[1]) {
+    return match[1].trim().substring(0, 140);
+  }
+  if (typeof msg.getHeader === 'function') {
+    const diagHeader = String(msg.getHeader('Diagnostic-Code') || '').trim();
+    if (diagHeader) {
+      return diagHeader
+        .replace(/^smtp\s*;\s*/i, '')
+        .trim()
+        .substring(0, 140);
+    }
+  }
+  return severity === 'soft'
+    ? 'Temporary delivery deferral (4xx)'
+    : 'Address rejected / mailbox not found by server';
+}
+
+/**
+ * 📬 AUTOMATED REPLY & OPT-OUT SCANNER:
+ * Paginates inbound Gmail threads over the past 14 days, classifies English/Spanish
+ * opt-out replies as 'UNSUBSCRIBED' and other tracked partner replies as 'REPLIED',
+ * and updates all matching rows across both outreach tabs.
+ */
+function scanRepliesAndOptOuts() {
+  const startTimeMs = Date.now();
+  const ss = getTargetSpreadsheet();
+  const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+  const senderEmail = getOutreachSenderEmail();
+
+  const query = 'to:me -from:mailer-daemon -from:postmaster newer_than:14d';
+  const threads = paginateGmailSearch(query, startTimeMs);
+
+  if (threads.length === 0) {
+    Logger.log('No inbound reply threads found in Gmail.');
+    return { unsubscribed: 0, replied: 0 };
+  }
+
+  // Aggregate per-sender classification with UNSUBSCRIBED taking precedence over REPLIED
+  const senderOutcomes = Object.create(null);
+
+  for (let t = 0; t < threads.length; t++) {
+    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      break;
+    }
+    const messages = threads[t].getMessages();
+    for (let m = 0; m < messages.length; m++) {
+      const msg = messages[m];
+      if (typeof msg.isDraft === 'function' && msg.isDraft()) {
+        continue;
+      }
+
+      const fromRaw = typeof msg.getFrom === 'function' ? msg.getFrom() : '';
+      const fromEmail = extractEmailAddress(fromRaw);
+      if (!fromEmail) continue;
+      if (senderEmail && fromEmail === senderEmail) continue;
+      if (/^(?:mailer-daemon|postmaster)@/i.test(fromEmail)) continue;
+
+      const rawBody =
+        typeof msg.getPlainBody === 'function' ? String(msg.getPlainBody() || '') : '';
+      const strippedBody = stripQuotedReplyLines(rawBody);
+      const optOut = isOptOutReply(strippedBody);
+      const snippet = strippedBody.replace(/\s+/g, ' ').trim().substring(0, 140);
+
+      const existing = senderOutcomes[fromEmail];
+      if (optOut) {
+        senderOutcomes[fromEmail] = {
+          classification: 'UNSUBSCRIBED',
+          snippet: snippet || 'Opt-out requested via reply',
+        };
+      } else if (!existing) {
+        senderOutcomes[fromEmail] = {
+          classification: 'REPLIED',
+          snippet: snippet || 'Reply received via Gmail',
+        };
+      }
+    }
+  }
+
+  let totalUnsubscribed = 0;
+  let totalReplied = 0;
+
+  tabs.forEach((tabName) => {
+    const sheet = ss.getSheetByName(tabName);
+    if (!sheet) return;
+
+    const data = sheet.getDataRange().getValues();
+    if (data.length <= 1) return;
+
+    for (let r = 1; r < data.length; r++) {
+      const email = String(data[r][3] || '')
+        .trim()
+        .toLowerCase();
+      if (!email || !senderOutcomes[email]) continue;
+
+      const outcome = senderOutcomes[email];
+      const rowIndex = r + 1;
+      const currentStatus = String(data[r][0] || '')
+        .trim()
+        .toUpperCase();
+
+      if (outcome.classification === 'UNSUBSCRIBED') {
+        if (currentStatus !== 'UNSUBSCRIBED') {
+          sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
+          data[r][0] = 'UNSUBSCRIBED';
+          sheet
+            .getRange(rowIndex, 10)
+            .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
+          totalUnsubscribed++;
+          Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
+        }
+      } else if (outcome.classification === 'REPLIED') {
+        // Never downgrade UNSUBSCRIBED to REPLIED, and avoid double-counting already REPLIED rows
+        if (currentStatus !== 'UNSUBSCRIBED' && currentStatus !== 'REPLIED') {
+          sheet.getRange(rowIndex, 1).setValue('REPLIED');
+          data[r][0] = 'REPLIED';
+          sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
+          totalReplied++;
+          Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
+        }
+      }
+    }
+  });
+
+  Logger.log(
+    'Reply & opt-out scan complete. Unsubscribed: ' +
+      totalUnsubscribed +
+      ', Replied: ' +
+      totalReplied
+  );
+  return { unsubscribed: totalUnsubscribed, replied: totalReplied };
+}
+
+/**
  * 🔍 AUTOMATED BOUNCE DETECTION:
- * Scans user's Gmail inbox for Delivery Status Notifications (Failure),
- * identifies the bounced recipient, and automatically updates the Sheet status to 'BOUNCED'!
+ * Paginates Gmail inbox for Delivery Status Notifications (Failure),
+ * distinguishes 5xx hard bounces from 4xx transient soft bounces,
+ * protects terminal statuses (UNSUBSCRIBED, FALLBACK_SENT, REPLIED, BOUNCED),
+ * and updates the Sheet accordingly.
  */
 function detectAndMarkBounces() {
+  const startTimeMs = Date.now();
   const ss = getTargetSpreadsheet();
   const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
   let totalBouncedFound = 0;
+  let totalSoftBounces = 0;
 
-  // Search recent English & Spanish failure notices in Gmail (past 14 days)
+  // Search recent English, Spanish, Exchange, M365, and Proofpoint failure notices (past 14 days)
   const query =
     '(from:mailer-daemon OR from:postmaster) ' +
-    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "No se ha podido entregar" OR "No se pudo entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
+    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "Undeliverable:" OR "Returned mail" OR "No se ha podido entregar" OR "No se pudo entregar" OR "No se puede entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
     'newer_than:14d';
-  const threads = GmailApp.search(query, 0, 40);
+  const threads = paginateGmailSearch(query, startTimeMs);
 
   if (threads.length === 0) {
     Logger.log('No delivery failure emails found in Gmail.');
-    return { bounced: 0 };
+    return { bounced: 0, softBounced: 0 };
   }
 
   const parsedMessages = [];
-  threads.forEach((thread) => {
-    const messages = thread.getMessages();
-    messages.forEach((msg) => {
+  for (let t = 0; t < threads.length; t++) {
+    if (Date.now() - startTimeMs >= MAX_EXECUTION_MS) {
+      break;
+    }
+    const messages = threads[t].getMessages();
+    for (let m = 0; m < messages.length; m++) {
+      const msg = messages[m];
+      const rawBody =
+        typeof msg.getPlainBody === 'function' ? String(msg.getPlainBody() || '') : '';
+      const severity = classifyBounceSeverity(msg, rawBody);
       parsedMessages.push({
         bouncedEmails: extractBouncedEmailsFromMessage(msg),
-        rawBody: typeof msg.getPlainBody === 'function' ? String(msg.getPlainBody() || '') : '',
+        severity: severity,
+        failureReason: extractBounceFailureReason(msg, rawBody, severity),
       });
-    });
-  });
+    }
+  }
 
   tabs.forEach((tabName) => {
     const sheet = ss.getSheetByName(tabName);
@@ -2652,7 +3133,7 @@ function detectAndMarkBounces() {
       emailToRows[email].push(r + 1);
     }
 
-    parsedMessages.forEach(({ bouncedEmails, rawBody }) => {
+    parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
       for (const targetEmail in emailToRows) {
         if (!bouncedEmails.has(targetEmail)) continue;
 
@@ -2663,38 +3144,108 @@ function detectAndMarkBounces() {
             .trim()
             .toUpperCase();
 
-          if (currentStatus !== 'BOUNCED') {
-            sheet.getRange(rowIndex, 1).setValue('BOUNCED');
-            data[rowIndex - 1][0] = 'BOUNCED';
-
-            // Extract snippet of why it failed (preserve fallback for localized notices)
-            let failureReason = 'Address rejected / mailbox not found by server';
-            const match =
-              rawBody.match(/The response from the remote server was:\s*([^\n\r]+)/i) ||
-              rawBody.match(/La respuesta del servidor remoto fue:\s*([^\n\r]+)/i) ||
-              rawBody.match(/because the address couldn't be found/i);
-            if (match && match[1]) {
-              failureReason = match[1].trim().substring(0, 140);
-            }
-
-            sheet
-              .getRange(rowIndex, 10)
-              .setValue(sanitizeCellValue('BOUNCED: ' + failureReason + ' (Use Fallback Channel)'));
-            totalBouncedFound++;
-            Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
+          // Protect terminal statuses from status or note overwrites
+          if (BOUNCE_PROTECTED_STATUSES.indexOf(currentStatus) !== -1) {
+            continue;
           }
+
+          if (severity === 'soft') {
+            const existingNote = String(data[rowIndex - 1][9] || '').trim();
+            const softNote = 'SOFT_BOUNCE (4xx): ' + failureReason;
+            if (!existingNote.includes(softNote)) {
+              const updatedNote = sanitizeCellValue(
+                existingNote ? existingNote + ' | ' + softNote : softNote
+              );
+              sheet.getRange(rowIndex, 10).setValue(updatedNote);
+              data[rowIndex - 1][9] = updatedNote;
+              totalSoftBounces++;
+              Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
+            }
+            continue;
+          }
+
+          sheet.getRange(rowIndex, 1).setValue('BOUNCED');
+          data[rowIndex - 1][0] = 'BOUNCED';
+          const hardNote = sanitizeCellValue(
+            'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
+          );
+          sheet.getRange(rowIndex, 10).setValue(hardNote);
+          data[rowIndex - 1][9] = hardNote;
+          totalBouncedFound++;
+          Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
         }
       }
     });
   });
 
-  Logger.log('Bounce detection complete. Total bounced emails marked: ' + totalBouncedFound);
-  return { bounced: totalBouncedFound };
+  Logger.log(
+    'Bounce detection complete. Hard bounces marked: ' +
+      totalBouncedFound +
+      ', Soft bounces logged: ' +
+      totalSoftBounces
+  );
+  return { bounced: totalBouncedFound, softBounced: totalSoftBounces };
+}
+
+/**
+ * ⏰ Daily unattended monitor: scans replies/opt-outs FIRST (so opt-outs and replies
+ * are protected), then runs hardened bounce detection.
+ */
+function runDailyOutreachMonitor() {
+  const replies = scanRepliesAndOptOuts();
+  const bounces = detectAndMarkBounces();
+  Logger.log(
+    'Daily outreach monitor complete. Unsubscribed: ' +
+      replies.unsubscribed +
+      ', Replied: ' +
+      replies.replied +
+      ', Bounced: ' +
+      bounces.bounced +
+      ', SoftBounced: ' +
+      bounces.softBounced
+  );
+  return { replies: replies, bounces: bounces };
+}
+
+/**
+ * Installs a single daily time-driven trigger for runDailyOutreachMonitor(),
+ * deduplicating any existing triggers targeting the same handler.
+ */
+function installDailyOutreachMonitorTrigger() {
+  const existingTriggers = ScriptApp.getProjectTriggers();
+  let removedExisting = 0;
+
+  for (let i = 0; i < existingTriggers.length; i++) {
+    const trigger = existingTriggers[i];
+    if (
+      trigger &&
+      typeof trigger.getHandlerFunction === 'function' &&
+      trigger.getHandlerFunction() === DAILY_MONITOR_HANDLER
+    ) {
+      ScriptApp.deleteTrigger(trigger);
+      removedExisting++;
+    }
+  }
+
+  ScriptApp.newTrigger(DAILY_MONITOR_HANDLER).timeBased().everyDays(1).atHour(8).create();
+
+  Logger.log(
+    'Installed daily outreach monitor trigger for ' +
+      DAILY_MONITOR_HANDLER +
+      ' (removed ' +
+      removedExisting +
+      ' existing).'
+  );
+  return {
+    installed: true,
+    handler: DAILY_MONITOR_HANDLER,
+    removedExisting: removedExisting,
+  };
 }
 
 /**
  * Safely resets ONLY 'ERROR' rows in the active outreach tab back to 'READY',
- * preserving SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW,
+ * preserving SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW,
  * NEEDS_FALLBACK, and all timestamps/notes.
  */
 function resetErrorsToReady() {
@@ -2719,7 +3270,7 @@ function resetErrorsToReady() {
       'Confirmar reseteo de errores',
       "¿Resetear únicamente las filas con estado 'ERROR' a 'READY' en '" +
         sheet.getName() +
-        "'?\n\nLas filas en estado SENT, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW y NEEDS_FALLBACK permanecerán intactas.",
+        "'?\n\nLas filas en estado SENT, REPLIED, BOUNCED, FALLBACK_SENT, UNSUBSCRIBED, SKIP, PENDING_REVIEW y NEEDS_FALLBACK permanecerán intactas.",
       ui.ButtonSet.YES_NO
     );
     if (response !== ui.Button.YES) {
@@ -2754,6 +3305,13 @@ function dispatchGetAction(action) {
     const res = detectAndMarkBounces();
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'bounces', result: res })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === 'scan_replies') {
+    const res = scanRepliesAndOptOuts();
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'ok', action: 'scan_replies', result: res })
     ).setMimeType(ContentService.MimeType.JSON);
   }
 
