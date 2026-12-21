@@ -447,8 +447,9 @@ function initFootyUIRuntime(global) {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
     const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    if (!pendingLeague) trackEvent('page_view');
+    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     mountFeedbackTrigger();
     if ($id('contact-form') || $id('report-bug-form')) {
       loadFeedback().then((m) => m.initSupportForms());
@@ -459,10 +460,12 @@ function initFootyUIRuntime(global) {
     mountHowToPlayTrigger();
     mountStatsTrigger();
     mountSettingsTrigger();
-    if (hasPendingChallengeSignal()) {
-      loadChallenge().then((m) => m.initChallenge());
+    if (!pendingLeague && !hasActiveLeague) {
+      if (hasPendingChallengeSignal()) {
+        loadChallenge().then((m) => m.initChallenge());
+      }
+      autoInitSuggestions();
     }
-    autoInitSuggestions();
   };
   if (document.readyState === 'loading' || document.readyState === 'interactive') {
     document.addEventListener('DOMContentLoaded', _bootFootyUI);
