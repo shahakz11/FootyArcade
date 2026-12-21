@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
+import math
 import os
 import subprocess
 import numpy as np
 import scipy.io.wavfile as wavfile
 import imageio_ffmpeg
+
+from scripts.render_helpers import DEFAULT_LOUDNORM_FILTER
 
 SAMPLE_RATE = 44100
 
@@ -149,6 +152,80 @@ def generate_background_rhythm_bed(total_duration, bpm=128):
     return bed
 
 
+def apply_dynamic_ducking(
+    sfx_track,
+    voice_track,
+    *,
+    sample_rate=SAMPLE_RATE,
+    duck_gain=0.35,
+    threshold=0.015,
+    attack_ms=25.0,
+    release_ms=180.0,
+    rms_window_ms=30.0,
+    hop_ms=5.0,
+):
+    """
+    Dynamically ducks sfx_track when voice_track is active using a smooth
+    attack/release envelope follower, restoring full SFX gain during silent gaps.
+    Returns the mixed float32 track (ducked SFX + voice).
+    """
+    sfx = np.asarray(sfx_track, dtype=np.float32)
+    total_samples = len(sfx)
+    if total_samples == 0:
+        return sfx.copy()
+
+    voice = np.asarray(voice_track, dtype=np.float32)
+    if voice.ndim > 1:
+        voice = np.mean(voice, axis=1).astype(np.float32)
+
+    voice_aligned = np.zeros(total_samples, dtype=np.float32)
+    v_len = min(len(voice), total_samples)
+    if v_len > 0:
+        voice_aligned[:v_len] = voice[:v_len]
+
+    # Fast O(N) short-time RMS via cumulative sum of squared voice samples
+    win_samples = max(1, int(round(sample_rate * (rms_window_ms / 1000.0))))
+    sq = voice_aligned.astype(np.float64) ** 2
+    csum = np.concatenate(([0.0], np.cumsum(sq)))
+    half = win_samples // 2
+    idx = np.arange(total_samples)
+    lo = np.maximum(0, idx - half)
+    hi = np.minimum(total_samples, idx + (win_samples - half))
+    rms = np.sqrt(np.maximum(0.0, (csum[hi] - csum[lo]) / np.maximum(1, hi - lo)))
+
+    # Compute control envelope at hop_ms resolution for fast smooth attack/release
+    hop_samples = max(1, int(round(sample_rate * (hop_ms / 1000.0))))
+    block_indices = np.arange(0, total_samples, hop_samples)
+    if block_indices[-1] != total_samples - 1:
+        block_indices = np.append(block_indices, total_samples - 1)
+
+    rms_ctrl = rms[block_indices]
+    # Soft-knee target gain: 1.0 below 0.5*threshold, duck_gain above 1.5*threshold
+    low_t = threshold * 0.5
+    high_t = max(threshold * 1.5, low_t + 1e-6)
+    speech_activity = np.clip((rms_ctrl - low_t) / (high_t - low_t), 0.0, 1.0)
+    target_gains = 1.0 - speech_activity * (1.0 - float(duck_gain))
+
+    hop_sec = hop_samples / float(sample_rate)
+    attack_coeff = math.exp(-hop_sec / max(1e-4, attack_ms / 1000.0))
+    release_coeff = math.exp(-hop_sec / max(1e-4, release_ms / 1000.0))
+
+    smoothed = np.empty_like(target_gains, dtype=np.float64)
+    env = float(target_gains[0])
+    for i, tgt in enumerate(target_gains):
+        coeff = attack_coeff if tgt < env else release_coeff
+        env = coeff * env + (1.0 - coeff) * float(tgt)
+        smoothed[i] = env
+
+    gain_curve = np.interp(
+        np.arange(total_samples, dtype=np.float64),
+        block_indices.astype(np.float64),
+        smoothed,
+    ).astype(np.float32)
+
+    return sfx * gain_curve + voice_aligned
+
+
 def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=None):
     """
     Builds a composite audio track from timeline events and an optional voice narration track:
@@ -211,10 +288,8 @@ def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=No
             if len(v_float.shape) > 1:
                 v_float = np.mean(v_float, axis=1)
 
-            # Duck SFX to 60% and lay down voice at full 100% volume
-            audio_track = sfx_track * 0.60
-            v_len = min(len(v_float), total_samples)
-            audio_track[:v_len] += v_float[:v_len]
+            # Dynamically duck SFX during active speech and restore full SFX during pauses
+            audio_track = apply_dynamic_ducking(sfx_track, v_float, sample_rate=SAMPLE_RATE)
         except Exception as e:
             print(f"⚠️ Warning: Could not mix voice track ({e}). Using pure SFX.")
             audio_track = sfx_track
@@ -232,7 +307,7 @@ def build_audio_track(events, total_duration, output_wav_path, voice_wav_path=No
     return output_wav_path
 
 
-def mux_audio_to_video(video_path, wav_path, final_output_path):
+def mux_audio_to_video(video_path, wav_path, final_output_path, loudnorm=True):
     """Muxes the generated WAV audio track into the MP4 video file using FFmpeg."""
     ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
     temp_out = final_output_path + ".tmp.mp4"
@@ -246,15 +321,21 @@ def mux_audio_to_video(video_path, wav_path, final_output_path):
         wav_path,
         "-c:v",
         "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-movflags",
-        "+faststart",
-        "-shortest",
-        temp_out,
     ]
+    if loudnorm:
+        cmd.extend(["-af", DEFAULT_LOUDNORM_FILTER])
+    cmd.extend(
+        [
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-movflags",
+            "+faststart",
+            "-shortest",
+            temp_out,
+        ]
+    )
 
     res = subprocess.run(cmd, capture_output=True)
     if res.returncode == 0 and os.path.exists(temp_out):
