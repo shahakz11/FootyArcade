@@ -3355,5 +3355,353 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
   }
 
+  // Helper for lazy-load tests: loads footy-ui.js + footy-permalink.js WITHOUT pre-loading footy-league-mode.js
+  function createLazySandbox({
+    pathname,
+    search = '',
+    lang = 'en',
+    permalinkScriptSrc = '../games/footy-permalink.min.js?v=19',
+    fetchImpl,
+  }) {
+    const store = { playmaker_cookie_consent: 'granted' };
+    const replaceStateCalls = [];
+    const appendedScripts = [];
+    const domReadyCallbacks = [];
+    const localStorage = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => {
+        store[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete store[k];
+      },
+    };
+
+    const head = makeElement('head');
+    const origAppend = head.appendChild.bind(head);
+    head.appendChild = (child) => {
+      if (child && child.tagName === 'SCRIPT') appendedScripts.push(child);
+      return origAppend(child);
+    };
+    const main = makeElement('main');
+    const body = makeElement('body');
+    const badge = makeElement('span');
+    badge.id = 'puzzle-badge';
+    badge.textContent = 'PUZZLE #42';
+    const feedbackModal = makeElement('div');
+    feedbackModal.id = 'fa-feedback-modal';
+
+    const permalinkScriptEl = makeElement('script');
+    permalinkScriptEl.setAttribute('src', permalinkScriptSrc);
+
+    const doc = {
+      readyState: 'loading',
+      currentScript: permalinkScriptEl,
+      documentElement: { lang, style: { setProperty() {} } },
+      head,
+      body,
+      scripts: [permalinkScriptEl],
+      addEventListener(type, fn) {
+        if (type === 'DOMContentLoaded') domReadyCallbacks.push(fn);
+      },
+      querySelector(sel) {
+        if (sel === 'main') return main;
+        if (sel === 'script[src*="footy-permalink"]') return permalinkScriptEl;
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getElementById(id) {
+        if (id === 'puzzle-badge') return badge;
+        if (id === 'fa-feedback-modal') return feedbackModal;
+        for (const container of [head, main, body]) {
+          for (const ch of container.children) {
+            if (ch.id === id) return ch;
+          }
+        }
+        return null;
+      },
+      createElement(tag) {
+        return makeElement(tag);
+      },
+    };
+
+    const trackedEvents = [];
+    const sandbox = {
+      console,
+      setTimeout: (fn) => {
+        fn();
+        return 0;
+      },
+      clearTimeout() {},
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      document: doc,
+      localStorage,
+      sessionStorage: localStorage,
+      navigator: { language: lang === 'es' ? 'es-ES' : 'en-US', userAgent: 'node-test' },
+      location: {
+        pathname,
+        search,
+        hash: '',
+        protocol: 'https:',
+        hostname: 'playmaker.best',
+        origin: 'https://playmaker.best',
+        href: `https://playmaker.best${pathname}${search}`,
+      },
+      history: {
+        replaceState(_state, _title, nextUrl) {
+          replaceStateCalls.push(nextUrl);
+          const parsed = new URL(nextUrl, 'https://playmaker.best');
+          sandbox.location.pathname = parsed.pathname;
+          sandbox.location.search = parsed.search;
+          sandbox.location.hash = parsed.hash;
+          sandbox.location.href = parsed.href;
+        },
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      gtag(cmd, name, params) {
+        if (cmd === 'event') {
+          trackedEvents.push({ name, params: params ? { ...params } : {} });
+        }
+      },
+      FootyI18n: {
+        getLang: () => lang,
+        t: (k) => k,
+      },
+      fetch: async (url, init) => {
+        if (init && init.method === 'POST' && typeof init.body === 'string') {
+          try {
+            const parsed = JSON.parse(init.body);
+            if (parsed && parsed.type === 'event' && parsed.eventName) {
+              trackedEvents.push({ name: parsed.eventName, params: parsed });
+              return { ok: true, json: async () => ({ ok: true }) };
+            }
+          } catch (_) {}
+        }
+        return fetchImpl ? fetchImpl(url, init) : { ok: false, status: 404 };
+      },
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+
+    vm.createContext(sandbox);
+    vm.runInContext(STORAGE_CODE, sandbox);
+    vm.runInContext(PERMALINK_CODE, sandbox);
+    doc.currentScript = null;
+
+    const fireDomReady = () => {
+      doc.readyState = 'complete';
+      while (domReadyCallbacks.length) {
+        domReadyCallbacks.shift()();
+      }
+    };
+
+    return { sandbox, store, appendedScripts, trackedEvents, replaceStateCalls, fireDomReady };
+  }
+
+  // 37. Lazy-load: daily mode triggers 0 dynamic script loads for footy-league-mode.min.js
+  {
+    const { sandbox, appendedScripts, trackedEvents, fireDomReady } = createLazySandbox({
+      pathname: '/games/anyone_but.html',
+      search: '',
+      lang: 'en',
+      permalinkScriptSrc: '../games/footy-permalink.min.js?v=19',
+    });
+
+    assert.strictEqual(sandbox.FootyLeagueMode, undefined);
+    assert.strictEqual(appendedScripts.length, 0, 'Daily mode must not append league mode script');
+    assert.strictEqual(sandbox.FootyUI.hasPendingLeagueParam(), false);
+
+    let booted = null;
+    sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'anyone_but', embeddedData: { daily: true }, embeddedPuzzleNum: 52 },
+      (payload) => {
+        booted = payload;
+      }
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(booted)), {
+      gameData: { daily: true },
+      puzzleNum: 52,
+      puzzleId: 52,
+      isBackInTime: false,
+      dayOffset: 0,
+    });
+    assert.strictEqual(appendedScripts.length, 0);
+
+    fireDomReady();
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'page_view').length,
+      1,
+      'Daily mode must emit page_view on DOMContentLoaded'
+    );
+  }
+
+  // 38. Lazy-load: valid ?league=premier-league (EN & ES) dynamically loads footy-league-mode.min.js,
+  //     defers page_view until League Mode activates, and isolates league storage
+  for (const cfg of [
+    {
+      lang: 'en',
+      pathname: '/games/anyone_but.html',
+      permalinkSrc: '../games/footy-permalink.min.js?v=19',
+      expectedScriptSrc: '../games/footy-league-mode.min.js?v=19',
+    },
+    {
+      lang: 'es',
+      pathname: '/es/games/anyone_but.html',
+      permalinkSrc: '../../games/footy-permalink.min.js?v=19',
+      expectedScriptSrc: '../../games/footy-league-mode.min.js?v=19',
+    },
+  ]) {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'anyone_but',
+      count: 1,
+      puzzles: [{ id: 'pl-ab-1', puzzle_num: 1, data: { leaguePuzzle: true } }],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store, appendedScripts, trackedEvents, fireDomReady } = createLazySandbox({
+      pathname: cfg.pathname,
+      search: '?league=premier-league',
+      lang: cfg.lang,
+      permalinkScriptSrc: cfg.permalinkSrc,
+      fetchImpl: async (url) => responder(url),
+    });
+
+    assert.strictEqual(sandbox.FootyUI.hasPendingLeagueParam(), true);
+    assert.strictEqual(appendedScripts.length, 1, `Expected 1 eager script load for ${cfg.lang}`);
+    assert.strictEqual(appendedScripts[0].src, cfg.expectedScriptSrc);
+
+    // Firing DOMContentLoaded before footy-league-mode.min.js finishes loading must NOT emit daily page_view
+    fireDomReady();
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'page_view').length,
+      0,
+      'Premature daily page_view must be suppressed while League Mode script is loading'
+    );
+
+    let booted = null;
+    const bootPromise = sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'anyone_but', embeddedData: { daily: true }, embeddedPuzzleNum: 52 },
+      (payload) => {
+        booted = payload;
+      }
+    );
+
+    // Simulate script finishing download & evaluation
+    vm.runInContext(LEAGUE_MODE_CODE, sandbox);
+    appendedScripts[0].onload();
+    await bootPromise;
+
+    assert.ok(booted && booted.gameData && booted.gameData.leaguePuzzle === true);
+    assert.ok(sandbox.FootyLeagueMode && sandbox.FootyLeagueMode.active);
+    assert.strictEqual(sandbox.FootyLeagueMode.active.slug, 'premier-league');
+    assert.strictEqual(sandbox.FootyLeagueMode.active.gameId, 'anyone_but');
+
+    const storage = new sandbox.FootyUI.FootyStorage('anyone_but');
+    storage.recordResult(1, true, 5, 5, false);
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(store, 'footy_v2_anyone_but_league_premier-league'),
+      'League Mode storage must remain isolated after dynamic load'
+    );
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(store, 'footy_v2_anyone_but'),
+      false,
+      'Daily storage key must remain untouched'
+    );
+
+    const pvEvents = trackedEvents.filter((e) => e.name === 'page_view');
+    assert.strictEqual(pvEvents.length, 1);
+    assert.strictEqual(pvEvents[0].params.league_id, 'premier-league');
+  }
+
+  // 39. Lazy-load: invalid ?league=, unsupported world-cup+club_connect, and _pN/_dN archive routes trigger 0 loads
+  for (const tc of [
+    { pathname: '/games/anyone_but.html', search: '?league=not-a-league', gameId: 'anyone_but' },
+    { pathname: '/games/club_connect.html', search: '?league=world-cup', gameId: 'club_connect' },
+    {
+      pathname: '/games/anyone_but_p12.html',
+      search: '?league=premier-league',
+      gameId: 'anyone_but',
+    },
+    {
+      pathname: '/games/anyone_but_d1.html',
+      search: '?league=premier-league',
+      gameId: 'anyone_but',
+    },
+  ]) {
+    const { sandbox, appendedScripts } = createLazySandbox({
+      pathname: tc.pathname,
+      search: tc.search,
+      lang: 'en',
+    });
+    assert.strictEqual(
+      appendedScripts.length,
+      0,
+      `Expected 0 dynamic script loads for ${tc.pathname}${tc.search}`
+    );
+    assert.strictEqual(
+      sandbox.FootyUI.hasPendingLeagueParam(tc.search, tc.pathname, tc.gameId),
+      false
+    );
+    if (!/_(?:p|d)\d+\.html$/.test(tc.pathname)) {
+      const meta = sandbox.FootyUI.getActiveGameMetadata();
+      assert.strictEqual(
+        meta.league_id,
+        '',
+        `Expected empty league_id in getActiveGameMetadata for ${tc.pathname}${tc.search}`
+      );
+    }
+  }
+
+  // 40. Lazy-load: dynamic script load failure falls back cleanly to daily mode and emits page_view with league_id: ''
+  {
+    const { sandbox, appendedScripts, trackedEvents, replaceStateCalls, fireDomReady } =
+      createLazySandbox({
+        pathname: '/games/anyone_but.html',
+        search: '?league=premier-league&p=3',
+        lang: 'en',
+      });
+
+    assert.strictEqual(appendedScripts.length, 1);
+    fireDomReady();
+    assert.strictEqual(trackedEvents.filter((e) => e.name === 'page_view').length, 0);
+
+    let booted = null;
+    const bootPromise = sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'anyone_but', embeddedData: { dailyFallback: true }, embeddedPuzzleNum: 52 },
+      (payload) => {
+        booted = payload;
+      }
+    );
+
+    // Simulate network drop / script load failure
+    appendedScripts[0].onerror();
+    await bootPromise;
+
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(booted)), {
+      gameData: { dailyFallback: true },
+      puzzleNum: 52,
+      puzzleId: 52,
+      isBackInTime: false,
+      dayOffset: 0,
+    });
+    assert.strictEqual(sandbox.FootyUI.hasPendingLeagueParam(), false);
+    assert.strictEqual(sandbox.location.search, '');
+    assert.strictEqual(replaceStateCalls.length, 1);
+    const pvEvents = trackedEvents.filter((e) => e.name === 'page_view');
+    assert.strictEqual(pvEvents.length, 1);
+    assert.strictEqual(pvEvents[0].params.league_id, '');
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();

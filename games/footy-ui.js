@@ -473,16 +473,15 @@
     return next;
   }
 
-  const isPendingLeagueLoad = (gameId) =>
-    Boolean(
-      typeof window !== 'undefined' &&
-      window.FootyLeagueMode?.parseLeagueParams?.(
-        window.location?.search,
-        window.location?.pathname,
-        gameId
-      ) &&
-      !window.FootyLeagueMode.active
-    );
+  const isPendingLeagueLoad = (gameId) => {
+    if (typeof window === 'undefined' || window.FootyLeagueMode?.active) return false;
+    const search = window.location?.search;
+    const pathname = window.location?.pathname;
+    if (window.FootyLeagueMode?.parseLeagueParams) {
+      return Boolean(window.FootyLeagueMode.parseLeagueParams(search, pathname, gameId));
+    }
+    return Boolean(window.FootyUI?.hasPendingLeagueParam?.(search, pathname, gameId));
+  };
 
   function remapEmojiGrid(gridStr) {
     if (!gridStr) return '';
@@ -5483,6 +5482,13 @@
             leagueId &&
             window.FootyLeagueMode?.parseLeagueParams &&
             !window.FootyLeagueMode.parseLeagueParams(search, path, gameId)
+          ) {
+            leagueId = '';
+          } else if (
+            leagueId &&
+            !window.FootyLeagueMode?.parseLeagueParams &&
+            window.FootyUI?.hasPendingLeagueParam &&
+            !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
           ) {
             leagueId = '';
           }
