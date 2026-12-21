@@ -289,7 +289,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Non-essential entry {removed_entry} must not be precached in sw.js",
             )
 
-        # Regression cap: total gzipped precache payload must stay at or below 205 KiB
+        # Regression cap: total gzipped precache payload must stay at or below 215 KiB
+        # (includes ~10 KiB self-hosted material-symbols-outlined.woff2 added in 5d06d6ea)
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")
@@ -302,7 +303,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 205 * 1024
+        max_precache_gzip_bytes = 215 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
