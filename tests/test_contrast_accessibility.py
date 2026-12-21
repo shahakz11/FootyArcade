@@ -1819,9 +1819,9 @@ class TestContrastAccessibility(unittest.TestCase):
         )
 
         def extract_block(selector_pattern: str) -> str:
-            m_blk = re.search(selector_pattern, css)
-            self.assertIsNotNone(m_blk, f"Missing CSS block matching {selector_pattern}")
-            start = css.index("{", m_blk.start()) + 1
+            m = re.search(selector_pattern, css)
+            self.assertIsNotNone(m, f"Missing CSS block matching {selector_pattern}")
+            start = m.end()
             end = css.index("}", start)
             return css[start:end]
 
