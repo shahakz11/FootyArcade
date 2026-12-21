@@ -303,7 +303,15 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
   out = out.replace(
+    /((?:\bFootyI18n\.t|\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
+  );
+  out = out.replace(
     /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
+  );
+  out = out.replace(
+    /((?:\b_tKey|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*`(?:[^`$\\]|\\.|\$\{[a-zA-Z0-9_.?\s]+\})*`\s*,/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(

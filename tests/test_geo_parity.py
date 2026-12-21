@@ -1328,7 +1328,7 @@ class TestGeoParity(unittest.TestCase):
             for u in tree.getroot().findall("sm:url", ns)
         ]
         self.assertEqual(
-            len(url_entries), 72, f"Expected 72 canonical sitemap URLs, found {len(url_entries)}"
+            len(url_entries), 104, f"Expected 104 canonical sitemap URLs, found {len(url_entries)}"
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1360,6 +1360,14 @@ class TestGeoParity(unittest.TestCase):
             "es/guias/estrategia-once-inicial/index.html": f"{SITE_URL}/es/guias/",
             "guides/top-transfers-strategy/index.html": f"{SITE_URL}/guides/",
             "es/guias/estrategia-top-fichajes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/club-connect-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-conexion-de-clubes/index.html": f"{SITE_URL}/es/guias/",
+            "guides/player-chain-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-cadena-de-jugadores/index.html": f"{SITE_URL}/es/guias/",
+            "guides/teammates-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-companeros/index.html": f"{SITE_URL}/es/guias/",
+            "guides/top-scorers-strategy/index.html": f"{SITE_URL}/guides/",
+            "es/guias/estrategia-maximos-goleadores/index.html": f"{SITE_URL}/es/guias/",
             "guides/daily-football-trivia-alternatives/index.html": f"{SITE_URL}/guides/",
             "es/guias/alternativas-trivia-futbol-diaria/index.html": f"{SITE_URL}/es/guias/",
         }
@@ -1476,8 +1484,8 @@ class TestGeoParity(unittest.TestCase):
         )
         self.assertEqual(
             footer_bar_count,
-            36,
-            f"Expected 36 footer-bar pages across sitemap, found {footer_bar_count}",
+            60,
+            f"Expected 60 footer-bar pages across sitemap, found {footer_bar_count}",
         )
 
     def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):

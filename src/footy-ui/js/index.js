@@ -56,7 +56,6 @@ import {
   trackEvent,
   syncPuzzleOverrides,
   resolveOverrideSteps,
-  resolveOverridePlayerId,
   upsertOverridePlayer,
   bindGameStartListeners,
   initDelegatedAnalyticsTracking,
@@ -123,6 +122,7 @@ import {
   showFeedback,
   startVarReview,
   FootyWrongGuesses,
+  resolveOverridePlayerId,
 } from './var.js';
 import { FootyModal } from './modal.js';
 

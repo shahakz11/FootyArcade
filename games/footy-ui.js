@@ -5446,36 +5446,6 @@
     return [];
   }
 
-  function resolveOverridePlayerId(ov, list, opts) {
-    if (!ov || typeof ov !== 'object') return null;
-    const idOf = (v) => {
-      const s = v == null ? '' : String(v).trim();
-      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
-    };
-    let id = idOf(ov.player_id);
-    if (id !== null) return id;
-    const raw = String(ov.player_name || '').trim();
-    const name = normalizeStr(raw);
-    if (!name) return null;
-    const nat = normalizeStr(opts?.nationality || ov.nationality || '');
-    const scan = (arr) => {
-      let first = null;
-      for (const p of arr || []) {
-        const pid = idOf(p?.player_id);
-        if (pid === null || normalizeStr(p.Name || p.name || '') !== name) continue;
-        if (!nat || normalizeStr(p.Nationality || p.nationality || '') === nat) return pid;
-        first ??= pid;
-      }
-      return first;
-    };
-    const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
-    return (
-      scan(list) ??
-      (nat && cat?.getLoadedItems ? scan(cat.getLoadedItems('players')) : null) ??
-      (cat?.findCached ? idOf(cat.findCached('players', raw)?.player_id) : null)
-    );
-  }
-
   function upsertOverridePlayer(pool, ov, defaults) {
     if (!Array.isArray(pool) || !ov || !ov.player_name) return false;
     const name = ov.player_name;
@@ -7142,6 +7112,13 @@
       const suffix =
         leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
       if (context === 'game') {
+        const path =
+          typeof window !== 'undefined' && window.location && window.location.pathname
+            ? window.location.pathname
+            : '';
+        if (/^\/(?:es\/ligas|leagues)\//i.test(path)) {
+          return `${lang === 'es' ? `/es/games/${file}` : `/games/${file}`}${suffix}`;
+        }
         return `${file}${suffix}`;
       }
       if (context === 'hub') {
@@ -10163,6 +10140,35 @@
     };
 
     activeWrongGuessesInstances.add(this);
+  }
+
+  function resolveOverridePlayerId(ov, list, opts) {
+    if (!ov || typeof ov !== 'object') return null;
+    const idOf = (v) => {
+      const s = String(v ?? '').trim();
+      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+    };
+    let id = idOf(ov.player_id);
+    if (id !== null) return id;
+    const raw = String(ov.player_name || '').trim();
+    const name = normalizeStr(raw);
+    if (!name) return null;
+    const nat = normalizeStr(opts?.nationality || ov.nationality);
+    const scan = (arr) => {
+      for (const p of arr || []) {
+        const pid = idOf(p?.player_id);
+        if (pid === null || normalizeStr(p.Name || p.name) !== name) continue;
+        if (!nat || normalizeStr(p.Nationality || p.nationality) === nat) return pid;
+        id ??= pid;
+      }
+      return id;
+    };
+    const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+    return (
+      scan(list) ??
+      (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
+      idOf(cat?.findCached?.('players', raw)?.player_id)
+    );
   }
 
   // ── Module: src/footy-ui/js/modal.js ──

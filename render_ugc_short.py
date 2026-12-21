@@ -23,6 +23,12 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.brand_tokens import (
+    PITCH_NEON_RGBA,
+    SAFE_BOTTOM,
+    SAFE_RIGHT,
+    TEXT_CRISP_RGBA,
+)
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
@@ -166,6 +172,201 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
         }
 
 
+def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
+    """Builds the 1080x1920 RGBA typography overlay for UGC shorts strictly inside safe zones."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    font_header = get_font(62, bold=True, role="headline")
+    font_main = get_font(50 if norm_lang == "es" else 54, bold=True, role="ui")
+    font_highlight = get_font(58 if norm_lang == "es" else 62, bold=True, role="headline")
+    font_seed = get_font(50 if norm_lang == "es" else 54, bold=True, role="ui")
+    font_cta = get_font(40, bold=True, role="ui")
+    font_url = get_font(34 if norm_lang == "es" else 36, bold=True, role="data")
+
+    static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
+    draw = ImageDraw.Draw(static_overlay)
+
+    # Center text inside x <= SAFE_RIGHT (920) for rows y >= 900
+    text_cx = WIDTH // 2
+    lower_cx = (60 + SAFE_RIGHT) // 2  # 490
+
+    # 1. TOP HEADER (strictly below SAFE_TOP = 240)
+    ugc_shadow = (0, 0, 0, 150)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (text_cx, 460),
+        "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST",
+        font_header,
+        fill_color=TEXT_CRISP_RGBA,
+        stroke_width=6,
+        shadow_color=ugc_shadow,
+    )
+
+    # 2. MAIN PROMPT
+    if data["mode"] == "player_chain":
+        if data.get("is_country"):
+            line1 = (
+                f"Nombra UN jugador de {data['entity_2']}"
+                if norm_lang == "es"
+                else f"Name ONE {data['entity_2']} player"
+            )
+            line2 = (
+                f"que jugó en {data['entity_1']}"
+                if norm_lang == "es"
+                else f"who played for {data['entity_1']}"
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 660),
+                line1,
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 750),
+                line2,
+                font_highlight,
+                fill_color=PITCH_NEON_RGBA,
+                stroke_width=6,
+                shadow_color=ugc_shadow,
+            )
+        else:
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 650),
+                "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 735),
+                "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            clubs_text = (
+                f"{data['entity_1']} y {data['entity_2']}"
+                if norm_lang == "es"
+                else f"{data['entity_1']} & {data['entity_2']}"
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 835),
+                clubs_text,
+                font_highlight,
+                fill_color=PITCH_NEON_RGBA,
+                stroke_width=6,
+                shadow_color=ugc_shadow,
+            )
+
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 955),
+            "que nadie más dirá en comentarios"
+            if norm_lang == "es"
+            else "no one else in the comments will say",
+            get_font(44, bold=True, role="ui"),
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+        seed_text = (
+            f"Empiezo yo... {data['seed_player']}"
+            if norm_lang == "es"
+            else f"I'll start... {data['seed_player']}"
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 1140),
+            seed_text,
+            font_seed,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+    else:
+        draw_text_with_outline_and_shadow(
+            draw,
+            (text_cx, 660),
+            f"Nombra UN jugador de {data['entity_2']}"
+            if norm_lang == "es"
+            else f"Name ONE {data['entity_2']} player",
+            font_main,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (text_cx, 750),
+            f"que jugó en {data['entity_1']}"
+            if norm_lang == "es"
+            else f"who played for {data['entity_1']}",
+            font_highlight,
+            fill_color=PITCH_NEON_RGBA,
+            stroke_width=6,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 915),
+            "que nadie más dirá en comentarios"
+            if norm_lang == "es"
+            else "no one else in the comments will say",
+            get_font(44, bold=True, role="ui"),
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+        seed_text = (
+            f"Empiezo yo... {data['seed_player']}"
+            if norm_lang == "es"
+            else f"I'll start... {data['seed_player']}"
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 1100),
+            seed_text,
+            font_seed,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+    # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above SAFE_BOTTOM = 1520)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (lower_cx, SAFE_BOTTOM - 140),
+        "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
+        font_cta,
+        fill_color=TEXT_CRISP_RGBA,
+        stroke_width=4,
+        shadow_color=ugc_shadow,
+    )
+    draw_text_with_outline_and_shadow(
+        draw,
+        (lower_cx, SAFE_BOTTOM - 68),
+        "JUEGA DIARIO EN PLAYMAKER.BEST/ES"
+        if norm_lang == "es"
+        else "PLAY DAILY AT PLAYMAKER.BEST",
+        font_url,
+        fill_color=PITCH_NEON_RGBA,
+        stroke_width=4,
+        shadow_color=ugc_shadow,
+    )
+
+    return static_overlay
+
+
 def render_ugc_video(
     data,
     output_path,
@@ -194,166 +395,7 @@ def render_ugc_video(
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    font_header = get_font(60, bold=True)
-    font_main = get_font(54 if norm_lang == "es" else 58, bold=True)
-    font_highlight = get_font(60 if norm_lang == "es" else 64, bold=True)
-    font_seed = get_font(54 if norm_lang == "es" else 58, bold=True)
-    font_cta = get_font(42, bold=True)
-
-    # Pre-render static 20% dark overlay and outlined typography once outside the frame loop
-    static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
-    draw = ImageDraw.Draw(static_overlay)
-
-    # 1. TOP HEADER
-    ugc_shadow = (0, 0, 0, 150)
-    draw_text_with_outline_and_shadow(
-        draw,
-        (WIDTH // 2, 480),
-        "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST",
-        font_header,
-        stroke_width=6,
-        shadow_color=ugc_shadow,
-    )
-
-    # 2. MAIN PROMPT
-    if data["mode"] == "player_chain":
-        if data.get("is_country"):
-            line1 = (
-                f"Nombra UN jugador de {data['entity_2']}"
-                if norm_lang == "es"
-                else f"Name ONE {data['entity_2']} player"
-            )
-            line2 = (
-                f"que jugó en {data['entity_1']}"
-                if norm_lang == "es"
-                else f"who played for {data['entity_1']}"
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 680),
-                line1,
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 770),
-                line2,
-                font_highlight,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-        else:
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 680),
-                "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 765),
-                "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            clubs_text = (
-                f"{data['entity_1']} y {data['entity_2']}"
-                if norm_lang == "es"
-                else f"{data['entity_1']} & {data['entity_2']}"
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 865),
-                clubs_text,
-                font_highlight,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 970),
-            "que nadie más dirá en comentarios"
-            if norm_lang == "es"
-            else "no one else in the comments will say",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-        seed_text = (
-            f"Empiezo yo... {data['seed_player']}"
-            if norm_lang == "es"
-            else f"I'll start... {data['seed_player']}"
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1180),
-            seed_text,
-            font_seed,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-    else:
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 680),
-            f"Nombra UN jugador de {data['entity_2']}"
-            if norm_lang == "es"
-            else f"Name ONE {data['entity_2']} player",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 770),
-            f"que jugó en {data['entity_1']}"
-            if norm_lang == "es"
-            else f"who played for {data['entity_1']}",
-            font_highlight,
-            stroke_width=6,
-            shadow_color=ugc_shadow,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 875),
-            "que nadie más dirá en comentarios"
-            if norm_lang == "es"
-            else "no one else in the comments will say",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-        seed_text = (
-            f"Empiezo yo... {data['seed_player']}"
-            if norm_lang == "es"
-            else f"I'll start... {data['seed_player']}"
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1120),
-            seed_text,
-            font_seed,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-    # 3. SUBTLE CTA FOOTER
-    draw_text_with_outline_and_shadow(
-        draw,
-        (WIDTH // 2, HEIGHT - 240),
-        "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
-        font_cta,
-        stroke_width=4,
-        shadow_color=ugc_shadow,
-    )
+    static_overlay = build_ugc_static_overlay(data, lang=norm_lang)
 
     resolved_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
     cmd = build_rawvideo_pipe_cmd(
