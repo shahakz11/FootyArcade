@@ -177,7 +177,7 @@ function validateAndNormalizeDomain(rawDomain) {
     throw new Error('Dominio inválido');
   }
 
-  let domain = trimmed
+  const domain = trimmed
     .replace(/^https?:\/\//i, '')
     .replace(/\/+$/, '')
     .replace(/^www\./i, '')
@@ -2383,8 +2383,8 @@ function promptProspectDomains() {
 
   const rawDomains = text.split(/[\n,;]+/);
   let addedCount = 0;
-  let duplicateDomains = [];
-  let errors = [];
+  const duplicateDomains = [];
+  const errors = [];
 
   rawDomains.forEach((raw) => {
     const d = raw.trim();
@@ -2502,8 +2502,8 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
 
   // Extract Emails
   const emailRegex = /[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g;
-  let foundEmails = html.match(emailRegex) || [];
-  let cleanEmails = [];
+  const foundEmails = html.match(emailRegex) || [];
+  const cleanEmails = [];
   foundEmails.forEach((e) => {
     const em = e.toLowerCase().trim();
     if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
