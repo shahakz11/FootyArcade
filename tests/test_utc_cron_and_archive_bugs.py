@@ -451,8 +451,9 @@ class TestArchiveLangSwitcherParity(unittest.TestCase):
     def test_localize_for_spanish_standalone_preserves_archive_suffix(self):
         games = _active_games()
         game_cfg = next(g for g in games if g["id"] == "top_scorers")
-        template_html = (REPO_ROOT / "templates" / "top_scorers_template.html").read_text(
-            encoding="utf-8"
+        template_html = fetch_daily.expand_template_partials(
+            (REPO_ROOT / "templates" / "top_scorers_template.html").read_text(encoding="utf-8"),
+            game_cfg,
         )
         es_html = fetch_daily.localize_for_spanish(
             template_html,

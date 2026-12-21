@@ -1034,6 +1034,108 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       c2.topRow.children.some((ch) => ch.className === 'fa-lm-badge-group'),
       'Completed pack must receive COMPLETED badge'
     );
+    const badgeGroup = c2.topRow.children.find((ch) => ch.className === 'fa-lm-badge-group');
+    const doneBadge = badgeGroup && badgeGroup.children[0];
+    assert.ok(doneBadge, 'Completed badge element must be created');
+    assert.strictEqual(
+      doneBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-cyan',
+      'Completed badge must use semantic .fa-accent-badge-<hue> class'
+    );
+    assert.strictEqual(
+      doneBadge.style.color,
+      undefined,
+      'No inline CSSOM color on completed badge'
+    );
+    assert.strictEqual(
+      doneBadge.style.background,
+      undefined,
+      'No inline CSSOM background on completed badge'
+    );
+    assert.strictEqual(
+      doneBadge.style.borderColor,
+      undefined,
+      'No inline CSSOM borderColor on completed badge'
+    );
+
+    const c1Prog = c1.card.children.find((ch) => ch.className === 'fa-lm-card-progress');
+    assert.ok(c1Prog, 'In-progress card must render progress row');
+    assert.ok(
+      c1Prog.innerHTML.includes('--fa-lm-fill:var(--fa-accent-amber)'),
+      'In-progress card fill must use --fa-lm-fill semantic token'
+    );
+    assert.ok(
+      c1Prog.innerHTML.includes('class="fa-lm-card-count fa-accent-amber"'),
+      'In-progress card count must use semantic .fa-accent-<hue> class'
+    );
+    assert.ok(
+      !c1Prog.innerHTML.includes('background:#') && !c1Prog.innerHTML.includes('color:#'),
+      'Card progress HTML must not inject raw hex inline styles'
+    );
+
+    const c3Prog = c3.card.children.find((ch) => ch.className === 'fa-lm-card-progress');
+    assert.ok(c3Prog, 'Zero-solved card must render progress row');
+    assert.ok(
+      c3Prog.innerHTML.includes('--fa-lm-fill:var(--fa-accent-teal)'),
+      'Zero-solved card fill must resolve #06b6d4 to teal token'
+    );
+    assert.ok(
+      c3Prog.innerHTML.includes('class="fa-lm-card-count"') &&
+        !c3Prog.innerHTML.includes('fa-lm-card-count fa-accent-'),
+      'Zero-solved card count must omit accent class so it uses --fa-text-muted'
+    );
+
+    // Unknown hex falls back cleanly to green; existing .fa-accent-* class takes precedence
+    const cUnknown = makeHubCard('unknown_mode', 'UNKNOWN MODE', 1, '#123456');
+    const cClassAccent = makeHubCard('class_mode', 'CLASS MODE', 1, '#123456');
+    cClassAccent.card.className = 'group fa-accent-rose';
+    store['footy_v2_unknown_mode_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      history: { 1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' } },
+    });
+    store['footy_v2_class_mode_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      history: { 1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' } },
+    });
+    sandbox.document.querySelectorAll = (sel) => {
+      if (sel.includes('data-league-slug')) return [cUnknown.card, cClassAccent.card];
+      return [];
+    };
+    sandbox.FootyLeagueMode.hydrateLeagueHub();
+    const unknownBadge = cUnknown.topRow.children.find((ch) => ch.className === 'fa-lm-badge-group')
+      .children[0];
+    assert.strictEqual(
+      unknownBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-green',
+      'Unknown hex accent must fall back to green'
+    );
+    const classBadge = cClassAccent.topRow.children.find(
+      (ch) => ch.className === 'fa-lm-badge-group'
+    ).children[0];
+    assert.strictEqual(
+      classBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-rose',
+      'Existing .fa-accent-* class must resolve semantic hue'
+    );
+
+    const injectedStyle = sandbox.document.getElementById('fa-league-mode-styles');
+    assert.ok(injectedStyle && injectedStyle.textContent, 'Injected styles must be present');
+    assert.ok(
+      injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-stats-bar-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
+        injectedStyle.textContent.includes('var(--fa-error-banner-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-cta-start)') &&
+        injectedStyle.textContent.includes('border-color:currentColor'),
+      'Injected styles must use semantic --fa-* tokens and currentColor badge borders'
+    );
+    assert.ok(
+      !injectedStyle.textContent.includes('#39ff14') &&
+        !injectedStyle.textContent.includes('rgba(255,255,255,.1)'),
+      'Injected styles must not contain hardcoded #39ff14 or dark-only track rgba'
+    );
     assert.strictEqual(c3.ctaSpan.textContent, 'START PACK');
   }
 

@@ -23,6 +23,7 @@ module.exports = {
     './answers/**/*.html',
     './es/respuestas/**/*.html',
     './templates/*.html',
+    './templates/partials/*.html',
     './scripts/build_content_hubs.py',
     './scripts/build_trivia_and_answers.py',
     './scripts/build_geo_surfaces.py',

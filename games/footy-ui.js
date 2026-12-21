@@ -6950,24 +6950,19 @@
 
   function showIOSInstallSheet() {
     if ($id('fa-pwa-ios-modal')) return;
-    const shareIconHtml = faIconSvg(
-      ICON_IOS_SHARE,
-      16,
-      '',
-      'display:inline-block;vertical-align:middle;color:#39ff14;'
-    );
+    const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-ico-inline');
     const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
     overlay.innerHTML =
-      `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
-      `<div style="display:flex; align-items:center; gap:10px;">${faIconSvg(ICON_INSTALL_MOBILE, 24, '', 'color:#39ff14;flex-shrink:0;')}` +
-      `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
+      `<div class="fa-pwa-ios-sheet"><div class="fa-pwa-ios-head">` +
+      `<div class="fa-pwa-ios-brand">${faIconSvg(ICON_INSTALL_MOBILE, 24, 'fa-pwa-ios-ico')}` +
+      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
       `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
-      `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
+      `<p class="fa-pwa-ios-desc">${uiT('pwa_ios_desc', '')}</p>` +
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, '', 'display:inline-block;vertical-align:middle;color:#39ff14;')}</span></div>` +
-      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-ico-inline')}</span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
     const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || $id('fa-pwa-ios-close');
@@ -9533,13 +9528,7 @@
     backdrop.className = 'fa-feedback-backdrop';
 
     const card = $el('div');
-    card.className = 'fa-feedback-card';
-
-    const color = opts.isCorrect ? '#39ff14' : '#ff4d4d';
-    const glow = opts.isCorrect ? 'rgba(57, 255, 20, 0.35)' : 'rgba(255, 77, 77, 0.35)';
-
-    card.style.setProperty('--feedback-color', color);
-    card.style.setProperty('--feedback-glow', glow);
+    card.className = `fa-feedback-card fa-feedback-card--${opts.isCorrect ? 'correct' : 'error'}`;
 
     const canShowReportIssue = !opts.isCorrect && !canShowVar;
     const reportIssueLabel = _tKey(
@@ -9548,11 +9537,11 @@
     );
 
     card.innerHTML =
-      `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0', `color:${color}`)}` +
-      `<div style="flex:1;"><h4 class="font-headline text-lg uppercase italic tracking-wide" style="color:${color};margin:0;line-height:1.2;"></h4>` +
-      `<p class="text-on-surface-variant text-xs font-semibold" style="margin:4px 0 0;color:#a3a3a3;line-height:1.3;"></p>` +
+      `${faIconSvg(opts.isCorrect ? ICON_CHECK_CIRCLE : ICON_CANCEL, 32, 'shrink-0 fa-feedback-ico')}` +
+      `<div class="fa-feedback-body"><h4 class="font-headline text-lg uppercase italic tracking-wide fa-feedback-title"></h4>` +
+      `<p class="text-xs font-semibold fa-feedback-msg"></p>` +
       (canShowVar
-        ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
+        ? `<div class="fa-feedback-actions"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button">${faIconSvg(ICON_LIVE_TV, 15)}<span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
         : canShowReportIssue
           ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">${faIconSvg(ICON_FLAG, 14)}<span>${reportIssueLabel}</span></button></div>`
           : '') +
@@ -9646,23 +9635,21 @@
     const modalCard = $el('div');
     modalCard.className = 'fa-var-modal-card';
     const varT = uiT;
-    const M7 = "font-family:'Space Grotesk',monospace;font-weight:700;text-transform:uppercase;";
-    const FX = 'display:flex;align-items:center;';
 
     modalCard.innerHTML =
-      `<div style="${FX}justify-content:space-between;margin-bottom:12px;">` +
-      `<div style="${FX}gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
-      `<span style="${M7}font-size:0.75rem;color:#39ff14;letter-spacing:0.08em;">${varT('var_official_review', '')}</span></div>` +
+      `<div class="fa-var-head">` +
+      `<div class="fa-var-brand">${faIconSvg(ICON_LIVE_TV, 20, 'fa-var-brand-ico')}` +
+      `<span class="fa-var-brand-lbl">${varT('var_official_review', '')}</span></div>` +
       `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
-      `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
-      `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
+      `<div class="fa-var-title-wrap"><h3 class="fa-var-title" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
+      `<p class="fa-var-sub">${varT('var_appealing', '')} <strong id="var-appeal-guess" class="fa-var-guess"></strong></p></div>` +
       `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
       `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
-      `<div id="var-gif-spinner" style="${FX}flex-direction:column;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
-      `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
+      `<div id="var-gif-spinner" class="fa-var-spinner">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin fa-var-spinner-ico')}` +
+      `<span class="fa-var-spinner-lbl">${varT('var_loading_replay', '')}</span></div></div>` +
       `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
-      `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
-      `<div id="var-action-container" style="display:none;margin-top:16px;text-align:center;"><button id="var-dismiss-btn" style="width:100%;padding:12px;border-radius:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s;">${varT('var_continue_match', '')}</button></div>`;
+      `<div id="var-status-box" class="fa-var-status"><p id="var-status-text" class="fa-var-status-text">${varT('var_status_connecting', '')}</p></div>` +
+      `<div id="var-action-container" class="fa-var-actions" style="display:none;"><button id="var-dismiss-btn" class="fa-var-dismiss-btn" type="button">${varT('var_continue_match', '')}</button></div>`;
 
     const appealGuessEl = modalCard.querySelector('#var-appeal-guess');
     if (appealGuessEl) appealGuessEl.textContent = String(opts.guess);
@@ -9843,51 +9830,29 @@
       if (statusTextEl) statusTextEl.dataset.done = 'true';
       if (pulseBar) pulseBar.style.display = 'none';
 
-      const renderVarBox = (boxStyle, color, icon, heading, reason, note) => {
+      const renderVarBox = (variant, icon, heading, reason, note) => {
         if (!statusTextEl) return;
         statusTextEl.textContent = '';
-        const mk = (tag, st, txt, cls) => {
+        const mk = (tag, cls, txt) => {
           const el = $el(tag);
           if (cls) el.className = cls;
-          if (st) el.setAttribute('style', st);
           if (txt !== undefined) el.textContent = txt;
           return el;
         };
-        const box = mk(
-          'div',
-          `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
-        );
+        const box = mk('div', `fa-var-box fa-var-box--${variant}`);
         if (icon) {
-          const row = mk('div', `${FX}gap:6px;margin-bottom:6px;`);
-          row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
-          row.appendChild(
-            mk(
-              'span',
-              `color:${color};font-weight:700;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;`,
-              heading
-            )
-          );
+          const row = mk('div', 'fa-var-box-row');
+          row.innerHTML = faIconSvg(icon, 16, 'shrink-0 fa-var-box-ico');
+          row.appendChild(mk('span', 'fa-var-box-hd', heading));
           box.appendChild(row);
         } else {
-          box.appendChild(
-            mk(
-              'div',
-              `${M7}color:${color};font-size:0.75rem;letter-spacing:0.05em;margin-bottom:6px;`,
-              heading
-            )
-          );
+          box.appendChild(mk('div', 'fa-var-box-hd fa-var-box-hd--solo', heading));
         }
         box.appendChild(
-          mk(
-            'p',
-            `margin:0 0 ${note ? 6 : 0}px 0;color:#e5e2e1;font-size:0.82rem;line-height:1.45;font-family:system-ui,sans-serif;`,
-            reason
-          )
+          mk('p', note ? 'fa-var-box-reason fa-var-box-reason--gap' : 'fa-var-box-reason', reason)
         );
         if (note) {
-          box.appendChild(
-            mk('div', `${M7}font-size:0.68rem;color:#39ff14;letter-spacing:0.05em;`, note)
-          );
+          box.appendChild(mk('div', 'fa-var-box-note', note));
         }
         statusTextEl.appendChild(box);
       };
@@ -9931,7 +9896,6 @@
         modalCard.classList.add('accepted');
         if (titleEl) {
           titleEl.textContent = varT('var_overruled_title', '');
-          titleEl.style.color = '#39ff14';
         }
         varState.successfulUses++;
         varState.tokens = varState.successfulUses < varState.maxSuccess ? 1 : 0;
@@ -9952,8 +9916,7 @@
             : varT('var_max_reviews_reached', '');
         const acceptedReason = result.reason || varT('var_criteria_met', '');
         renderVarBox(
-          'background:rgba(57,255,20,0.12);border:1px solid rgba(57,255,20,0.35);',
-          '#39ff14',
+          'ok',
           ICON_CHECK_CIRCLE,
           varT('var_appeal_upheld', ''),
           acceptedReason,
@@ -9962,12 +9925,7 @@
 
         if (dismissBtn) {
           dismissBtn.textContent = varT('var_continue_match', 'CONTINUE');
-          Object.assign(dismissBtn.style, {
-            background: '#39ff14',
-            color: '#000',
-            border: 'none',
-            boxShadow: '0 0 15px rgba(57,255,20,0.35)',
-          });
+          dismissBtn.className = 'fa-var-dismiss-btn fa-var-dismiss-btn--ok';
         }
         FootyAnnouncer.announce(
           varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
@@ -9984,17 +9942,12 @@
           titleEl.textContent = isRateLimited
             ? varT('var_rate_limit_title', 'VAR RATE LIMITED')
             : varT('var_unavailable_title', 'VAR UNAVAILABLE');
-          Object.assign(titleEl.style, {
-            color: '#f59e0b',
-            fontStyle: 'italic',
-            textShadow: '0 0 14px rgba(245, 158, 11, 0.35)',
-          });
         }
         if (monitorEl) {
           monitorEl.innerHTML =
-            `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
-            `<div style="${FX}flex-direction:column;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);${FX}justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
-            `<span style="${M7}font-size:0.65rem;letter-spacing:0.12em;color:#737373;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
+            `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge fa-var-rec-badge--paused"><span class="fa-var-rec-dot fa-var-rec-dot--paused"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
+            `<div class="fa-var-paused"><div class="fa-var-paused-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
+            `<span class="fa-var-paused-lbl">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
         const errorHeading = isRateLimited
           ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
@@ -10005,8 +9958,7 @@
             ? varT('var_rate_limit_window_reason', '')
             : result.reason || varT('var_timeout_default', '');
         renderVarBox(
-          'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);',
-          '#f59e0b',
+          'err',
           '',
           errorHeading,
           errorReason,
@@ -10071,7 +10023,6 @@
         if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0');
         if (titleEl) {
           titleEl.textContent = varT('var_decision_stands_title', '');
-          titleEl.style.color = '#ff4d4d';
         }
         const rejectedReason = rejectedByClient
           ? varT(
@@ -10079,21 +10030,10 @@
               'The VAR ruling could not be verified against puzzle criteria and the on-pitch decision stands.'
             )
           : result.reason || varT('var_challenge_failed_default', '');
-        renderVarBox(
-          'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
-          '#ff4d4d',
-          ICON_CANCEL,
-          varT('var_challenge_failed', ''),
-          rejectedReason,
-          ''
-        );
+        renderVarBox('rej', ICON_CANCEL, varT('var_challenge_failed', ''), rejectedReason, '');
         if (dismissBtn) {
           dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
-          Object.assign(dismissBtn.style, {
-            background: '#222',
-            color: '#fff',
-            border: '1px solid rgba(255,255,255,0.15)',
-          });
+          dismissBtn.className = 'fa-var-close-btn';
         }
         if (opts.onVarRejected) opts.onVarRejected(result);
         FootyAnnouncer.announce(

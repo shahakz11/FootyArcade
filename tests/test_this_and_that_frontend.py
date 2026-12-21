@@ -25,7 +25,9 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.footy_ui_path = os.path.join(PROJECT_ROOT, "games", "footy-ui.js")
 
         with open(self.template_path, "r", encoding="utf-8") as f:
-            tpl_html = f.read()
+            import fetch_daily
+
+            tpl_html = fetch_daily.expand_template_partials(f.read(), {"id": "this_and_that"})
         with open(self.engine_path, "r", encoding="utf-8") as f:
             self.engine_js = f.read()
         self.template_html = tpl_html + "\n" + self.engine_js
