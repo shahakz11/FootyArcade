@@ -514,7 +514,7 @@ function createAnalyticsTestEnv(opts = {}) {
 {
   const env = createAnalyticsTestEnv({ url: 'https://playmaker.best/games/linem_up.html' });
   const shared = env.FootyUI.buildShareUrl(
-    'https://playmaker.best/games/linem_up.html?utm_source=tiktok&utm_medium=video&utm_campaign=old_campaign&ref=xyz',
+    'https://playmaker.best/games/linem_up.html?utm_source=tiktok&utm_medium=video&utm_campaign=old_campaign&utm_content=hero&utm_term=daily_quiz&ref=xyz',
     'whatsapp',
     'linem_up'
   );
@@ -522,11 +522,21 @@ function createAnalyticsTestEnv(opts = {}) {
   assert.strictEqual(parsed.searchParams.get('utm_source'), 'whatsapp');
   assert.strictEqual(parsed.searchParams.get('utm_medium'), 'social_share');
   assert.strictEqual(parsed.searchParams.get('utm_campaign'), 'linem_up');
+  assert.strictEqual(
+    parsed.searchParams.get('utm_content'),
+    null,
+    'Prior utm_content param must be stripped'
+  );
+  assert.strictEqual(
+    parsed.searchParams.get('utm_term'),
+    null,
+    'Prior utm_term param must be stripped'
+  );
   assert.strictEqual(parsed.searchParams.get('ref'), null, 'Prior ref param must be stripped');
   assert.deepStrictEqual(
     Array.from(parsed.searchParams.keys()).sort(),
     ['utm_campaign', 'utm_medium', 'utm_source'],
-    'Share URL must not include personal identifiers or score params'
+    'Share URL must not include personal identifiers, leaked utm_content/utm_term, or score params'
   );
 
   // Also infers gameId from archive URL when gameId arg is omitted
@@ -539,7 +549,7 @@ function createAnalyticsTestEnv(opts = {}) {
   assert.strictEqual(parsedArchive.searchParams.get('utm_medium'), 'social_share');
   assert.strictEqual(parsedArchive.searchParams.get('utm_campaign'), 'top_transfers');
   console.log(
-    '  ✓ buildShareUrl sets utm_source, utm_medium=social_share, utm_campaign=<gameId> and strips prior UTMs'
+    '  ✓ buildShareUrl sets utm_source, utm_medium=social_share, utm_campaign=<gameId> and strips prior UTMs (including utm_content & utm_term)'
   );
 }
 
@@ -767,12 +777,18 @@ async function runLobbyTrackingTests() {
   );
 }
 
-// Test 15: Multi-page UTM preservation (utm_source, utm_medium, utm_campaign) into webhook & GA4
+// Test 15: Multi-page UTM preservation (utm_source, utm_medium, utm_campaign, utm_content, utm_term) into webhook & GA4
 {
   const landingEnv = createAnalyticsTestEnv({
-    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers&utm_content=Hero&utm_term=Daily_Quiz',
     consent: 'granted',
   });
+  assert.strictEqual(landingEnv.FootyUI.getUrlSource(), 'tiktok');
+  assert.strictEqual(landingEnv.mockWin.sessionStorage.getItem('fa_utm_medium'), 'social_share');
+  assert.strictEqual(landingEnv.mockWin.sessionStorage.getItem('fa_utm_campaign'), 'top_transfers');
+  assert.strictEqual(landingEnv.mockWin.sessionStorage.getItem('fa_utm_content'), 'hero');
+  assert.strictEqual(landingEnv.mockWin.sessionStorage.getItem('fa_utm_term'), 'daily_quiz');
+
   landingEnv.FootyUI.trackEvent('guess', { guess: 'Messi', isCorrect: true });
 
   const guessWebhook = landingEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
@@ -780,15 +796,19 @@ async function runLobbyTrackingTests() {
   assert.strictEqual(guessWebhook.body.urlSource, 'tiktok');
   assert.strictEqual(guessWebhook.body.utmMedium, 'social_share');
   assert.strictEqual(guessWebhook.body.utmCampaign, 'top_transfers');
+  assert.strictEqual(guessWebhook.body.utmContent, 'hero');
+  assert.strictEqual(guessWebhook.body.utmTerm, 'daily_quiz');
 
   const guessGtag = landingEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
   assert.ok(guessGtag, 'guess gtag should fire');
   assert.strictEqual(guessGtag[2].traffic_source, 'tiktok');
   assert.strictEqual(guessGtag[2].utm_medium, 'social_share');
   assert.strictEqual(guessGtag[2].utm_campaign, 'top_transfers');
+  assert.strictEqual(guessGtag[2].utm_content, 'hero');
+  assert.strictEqual(guessGtag[2].utm_term, 'daily_quiz');
 
   console.log(
-    '  ✓ Extracts and forwards utm_source, utm_medium, and utm_campaign to webhook and GA4'
+    '  ✓ Extracts and forwards utm_source, utm_medium, utm_campaign, utm_content, and utm_term to webhook and GA4'
   );
 }
 
@@ -950,7 +970,7 @@ async function runShareAttributionTests() {
     'https://www.google.com/search?q=playmaker'
   );
 
-  // CamelCase and snake_case UTM Medium / UTM Campaign map cleanly
+  // CamelCase and snake_case UTM Medium / Campaign / Content / Term map cleanly
   const camelRow = gasContext.buildEventsRow(
     headers,
     {
@@ -958,12 +978,16 @@ async function runShareAttributionTests() {
       urlSource: 'tiktok',
       utmMedium: 'social_share',
       utmCampaign: 'top_transfers',
+      utmContent: 'hero',
+      utmTerm: 'daily_quiz',
     },
     '2026-12-18T00:00:00.000Z'
   );
   assert.strictEqual(camelRow[headers.indexOf('URL Source')], 'tiktok');
   assert.strictEqual(camelRow[headers.indexOf('UTM Medium')], 'social_share');
   assert.strictEqual(camelRow[headers.indexOf('UTM Campaign')], 'top_transfers');
+  assert.strictEqual(camelRow[headers.indexOf('UTM Content')], 'hero');
+  assert.strictEqual(camelRow[headers.indexOf('UTM Term')], 'daily_quiz');
 
   const snakeRow = gasContext.buildEventsRow(
     headers,
@@ -972,14 +996,18 @@ async function runShareAttributionTests() {
       urlSource: 'whatsapp',
       utm_medium: 'social_share',
       utm_campaign: 'linem_up',
+      utm_content: 'game_link',
+      utm_term: 'lineups',
     },
     '2026-12-18T00:00:00.000Z'
   );
   assert.strictEqual(snakeRow[headers.indexOf('UTM Medium')], 'social_share');
   assert.strictEqual(snakeRow[headers.indexOf('UTM Campaign')], 'linem_up');
+  assert.strictEqual(snakeRow[headers.indexOf('UTM Content')], 'game_link');
+  assert.strictEqual(snakeRow[headers.indexOf('UTM Term')], 'lineups');
 
   console.log(
-    '  ✓ GAS buildEventsRow ignores internal playmaker.best referrers and populates UTM Medium & UTM Campaign columns'
+    '  ✓ GAS buildEventsRow ignores internal playmaker.best referrers and populates UTM Medium, Campaign, Content & Term columns'
   );
 }
 

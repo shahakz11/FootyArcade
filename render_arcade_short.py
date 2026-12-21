@@ -22,6 +22,8 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    draw_caption_overlay,
+    get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
@@ -531,6 +533,7 @@ def build_arcade_timeline(
         requested_cues.append(
             {
                 "key": key,
+                "text": info.get("text", ""),
                 "wav_path": info.get("wav_path"),
                 "requested_start": float(requested_start),
                 "duration": dur,
@@ -679,6 +682,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     fee_str=format_fee(s2.get("transfer_fee", 0)),
                 )
 
+        caption_cache = {}
         cmd = build_rawvideo_pipe_cmd(
             output_path,
             width=WIDTH,
@@ -739,6 +743,17 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                             countdown_sec=countdown_rem,
                         )
                         frame_img.alpha_composite(c_myst, (80, 660))
+
+                # Synchronized burned-in caption inside the 9:16 safe zone
+                active_caption = get_active_caption_text(resolved_schedule, t)
+                if active_caption:
+                    frame_img = draw_caption_overlay(
+                        frame_img,
+                        active_caption,
+                        cache=caption_cache,
+                        safe_x=(70, 1010),
+                        safe_y=(1420, 1650),
+                    )
 
                 # Bottom CTA is always visible or intensifies after mystery
                 frame_img.alpha_composite(cta_base, (0, HEIGHT - 240))

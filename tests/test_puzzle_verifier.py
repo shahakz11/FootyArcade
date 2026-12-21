@@ -1,4 +1,6 @@
 import unittest
+import inspect
+import io
 import os
 import csv
 import json
@@ -15,6 +17,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.verify_daily_puzzles import (
+    DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
     PuzzleVerifier,
     PRIMARY_AI_MODELS,
     CONSENSUS_AI_MODELS,
@@ -1356,6 +1359,167 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(attempts["count"], 2)
         self.assertIn(0.25, sleeps)
         self.assertNotIn(2.0, sleeps)
+
+    def test_free_tier_pacing_defaults_and_max_workers(self):
+        """Free-tier pacing defaults keep Gemini verification within 15 RPM and 2 workers."""
+        self.assertGreaterEqual(DEFAULT_PROVIDER_MIN_INTERVAL_SEC, 4.0)
+        sig = inspect.signature(execute_tier2_tasks)
+        self.assertEqual(sig.parameters["max_workers"].default, 2)
+
+    def test_model_health_tracker_trips_immediately_on_daily_429_exhaustion(self):
+        """Daily RPD exhaustion on HTTP 429 marks the model unhealthy immediately without retrying."""
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
+        call_counts = {}
+        sleeps = []
+
+        class FakeResp:
+            status = 200
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [{"text": '{"all_factual": true, "notes": "ok"}'}]
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        daily_quota_payload = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests (GenerateRequestsPerDayPerProjectPerModel-FreeTier)",
+                }
+            }
+        ).encode("utf-8")
+
+        def fake_urlopen(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            call_counts[model_name] = call_counts.get(model_name, 0) + 1
+            if model_name == "gemini-2.5-flash":
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    429,
+                    "Too Many Requests",
+                    Message(),
+                    io.BytesIO(daily_quota_payload),
+                )
+            return FakeResp()
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch(
+                "scripts.verify_daily_puzzles.time.sleep", side_effect=lambda s: sleeps.append(s)
+            ),
+        ):
+            for _ in range(3):
+                res = call_ai_api(
+                    PRIMARY_AI_MODELS,
+                    "sys",
+                    "usr",
+                    health_tracker=tracker,
+                    rate_limiter=limiter,
+                )
+                self.assertTrue(res.get("all_factual"))
+                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+
+        self.assertEqual(call_counts.get("gemini-2.5-flash"), 1)
+        self.assertEqual(call_counts.get("gemini-2.5-flash-lite"), 3)
+        self.assertEqual(sleeps, [])
+        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+        self.assertEqual(tracker.get_unhealthy()[("gemini", "gemini-2.5-flash")]["code"], 429)
+
+    def test_model_health_tracker_trips_on_repeated_transient_429_and_resets_on_success(self):
+        """Transient 429s reset on retry success, while repeated 429s trip ModelHealthTracker."""
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
+        flash_calls = {"count": 0}
+
+        class FakeResp:
+            status = 200
+
+            def read(self):
+                return json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]}
+                ).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        # First call: 1 transient 429 then 200 OK -> streak resets, model stays healthy.
+        def fake_transient_then_ok(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            if model_name == "gemini-2.5-flash":
+                flash_calls["count"] += 1
+                if flash_calls["count"] == 1:
+                    raise urllib.error.HTTPError(
+                        req.full_url, 429, "Too Many Requests", Message(), None
+                    )
+            return FakeResp()
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_transient_then_ok),
+            patch("scripts.verify_daily_puzzles.time.sleep", return_value=None),
+        ):
+            res_ok = call_ai_api(
+                PRIMARY_AI_MODELS,
+                "sys",
+                "usr",
+                health_tracker=tracker,
+                rate_limiter=limiter,
+            )
+            self.assertTrue(res_ok.get("verified"))
+            self.assertFalse(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+
+        # Subsequent calls: gemini-2.5-flash returns 429 repeatedly -> trips circuit breaker.
+        repeated_counts = {}
+
+        def fake_repeated_429(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            repeated_counts[model_name] = repeated_counts.get(model_name, 0) + 1
+            if model_name == "gemini-2.5-flash":
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", Message(), None
+                )
+            return FakeResp()
+
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_repeated_429),
+            patch("scripts.verify_daily_puzzles.time.sleep", return_value=None),
+        ):
+            for _ in range(3):
+                res = call_ai_api(
+                    PRIMARY_AI_MODELS,
+                    "sys",
+                    "usr",
+                    health_tracker=tracker,
+                    rate_limiter=limiter,
+                )
+                self.assertTrue(res.get("verified"))
+                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+
+        # Probed twice on the first failing call (attempt 0 + retry attempt 1), then skipped on calls 2 & 3.
+        self.assertEqual(repeated_counts.get("gemini-2.5-flash"), 2)
+        self.assertEqual(repeated_counts.get("gemini-2.5-flash-lite"), 3)
+        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
 
     def test_batched_player_chain_csv_rewrites_once_for_three_steps(self):
         """Updating 3 steps of daily_player_chain_games.csv triggers exactly 1 file write instead of 3."""

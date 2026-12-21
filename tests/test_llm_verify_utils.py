@@ -3,6 +3,7 @@ tests/test_llm_verify_utils.py — Unit tests for shared scripts/llm_verify_util
 """
 
 import csv
+import io
 import json
 import os
 import shutil
@@ -21,6 +22,7 @@ from scripts.llm_verify_utils import (
     DEFAULT_GEMINI_MODELS,
     call_gemini,
     get_gemini_api_key,
+    is_daily_quota_exhausted,
     load_all_players_catalog,
     normalize_name,
     parse_json_response,
@@ -32,10 +34,13 @@ from scripts.llm_verify_utils import (
 class _FakeResponse:
     status = 200
 
-    def __init__(self, text_payload):
-        self._body = json.dumps(
-            {"candidates": [{"content": {"parts": [{"text": text_payload}]}}]}
-        ).encode("utf-8")
+    def __init__(self, text_payload, raw_bytes=None):
+        if raw_bytes is not None:
+            self._body = raw_bytes
+        else:
+            self._body = json.dumps(
+                {"candidates": [{"content": {"parts": [{"text": text_payload}]}}]}
+            ).encode("utf-8")
 
     def read(self):
         return self._body
@@ -376,6 +381,198 @@ class TestLlmVerifyUtils(unittest.TestCase):
             pc_row = next(csv.DictReader(f))
         self.assertEqual(json.loads(pc_row["valid_players"]), ["Frank Lampard", "Ángel Di María"])
         self.assertEqual(json.loads(pc_row["valid_player_ids"]), [3163, 45320])
+
+    def test_call_gemini_empty_candidates_records_prompt_feedback_without_index_error(self):
+        payload = json.dumps(
+            {"candidates": [], "promptFeedback": {"blockReason": "SAFETY"}}
+        ).encode("utf-8")
+
+        with (
+            patch(
+                "urllib.request.urlopen",
+                return_value=_FakeResponse(None, raw_bytes=payload),
+            ),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING") as logs,
+        ):
+            res = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-2.5-flash"],
+                exhausted_reason="All Gemini models exhausted",
+            )
+
+        self.assertEqual(res["status"], "error")
+        self.assertIn("All Gemini models exhausted", res["reason"])
+        self.assertIn("gemini-2.5-flash", res["reason"])
+        self.assertIn("empty candidates", res["reason"])
+        self.assertIn("SAFETY", res["reason"])
+        self.assertTrue(any("empty candidates" in msg for msg in logs.output))
+
+    def test_call_gemini_finish_reason_without_text_records_diagnostic(self):
+        payload = json.dumps(
+            {"candidates": [{"finishReason": "RECITATION", "content": {"parts": []}}]}
+        ).encode("utf-8")
+
+        with (
+            patch(
+                "urllib.request.urlopen",
+                return_value=_FakeResponse(None, raw_bytes=payload),
+            ),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res = call_gemini("sys", "usr", api_key="KEY", models=["gemini-2.5-flash"])
+
+        self.assertEqual(res["status"], "error")
+        self.assertIn("gemini-2.5-flash", res["reason"])
+        self.assertIn("finishReason=RECITATION", res["reason"])
+
+    def test_call_gemini_logs_diagnostic_on_timeout_and_invalid_json(self):
+        with (
+            patch("urllib.request.urlopen", side_effect=TimeoutError("read timed out")),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING") as timeout_logs,
+        ):
+            res_timeout = call_gemini("sys", "usr", api_key="KEY", models=["gemini-2.5-flash"])
+
+        self.assertEqual(res_timeout["status"], "error")
+        self.assertIn("All Gemini models exhausted", res_timeout["reason"])
+        self.assertIn("gemini-2.5-flash", res_timeout["reason"])
+        self.assertIn("TimeoutError", res_timeout["reason"])
+        self.assertIn("read timed out", res_timeout["reason"])
+        self.assertTrue(any("TimeoutError" in msg for msg in timeout_logs.output))
+
+        with (
+            patch(
+                "urllib.request.urlopen",
+                return_value=_FakeResponse(None, raw_bytes=b"{not-valid-json"),
+            ),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING") as json_logs,
+        ):
+            res_json = call_gemini("sys", "usr", api_key="KEY", models=["gemini-2.5-flash-lite"])
+
+        self.assertEqual(res_json["status"], "error")
+        self.assertIn("gemini-2.5-flash-lite", res_json["reason"])
+        self.assertIn("JSONDecodeError", res_json["reason"])
+        self.assertTrue(any("JSONDecodeError" in msg for msg in json_logs.output))
+
+    def test_call_gemini_unreadable_and_non_json_http_error_body_preserves_status(self):
+        class _BrokenFp:
+            def read(self):
+                raise OSError("stream closed")
+
+            def close(self):
+                pass
+
+        err_broken = urllib.error.HTTPError(
+            "https://example.test", 502, "Bad Gateway", Message(), _BrokenFp()
+        )
+        with (
+            patch("urllib.request.urlopen", side_effect=err_broken),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res_broken = call_gemini("sys", "usr", api_key="KEY", models=["gemini-2.5-flash"])
+
+        self.assertEqual(res_broken["status"], "error")
+        self.assertIn("HTTP 502", res_broken["reason"])
+        self.assertIn("gemini-2.5-flash", res_broken["reason"])
+
+        err_html = urllib.error.HTTPError(
+            "https://example.test",
+            503,
+            "Service Unavailable",
+            Message(),
+            io.BytesIO(b"<html>upstream overloaded</html>"),
+        )
+        with (
+            patch("urllib.request.urlopen", side_effect=err_html),
+            self.assertLogs("scripts.llm_verify_utils", level="WARNING"),
+        ):
+            res_html = call_gemini("sys", "usr", api_key="KEY", models=["gemini-2.5-flash"])
+
+        self.assertEqual(res_html["status"], "error")
+        self.assertIn("HTTP 503", res_html["reason"])
+        self.assertIn("upstream overloaded", res_html["reason"])
+
+    def test_call_gemini_acquires_rate_limiter_outside_concurrency_semaphore(self):
+        events = []
+        sem_held = {"value": False}
+
+        class _TrackingSemaphore:
+            def __enter__(self):
+                sem_held["value"] = True
+                events.append("sem_enter")
+                return self
+
+            def __exit__(self, *args):
+                events.append("sem_exit")
+                sem_held["value"] = False
+                return False
+
+        class _TrackingRateLimiter:
+            def acquire(self, provider):
+                events.append(("acquire", provider, sem_held["value"]))
+
+            def backoff(self, provider, delay):
+                events.append(("backoff", provider, delay))
+
+        def fake_urlopen(req, timeout=25):
+            events.append(("urlopen", sem_held["value"]))
+            return _FakeResponse('{"ok": true}')
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                models=["gemini-2.5-flash"],
+                rate_limiter=_TrackingRateLimiter(),
+                concurrency_semaphore=_TrackingSemaphore(),
+            )
+
+        self.assertEqual(res, {"ok": True, "model_used": "gemini-2.5-flash"})
+        self.assertEqual(
+            events,
+            [
+                ("acquire", "gemini", False),
+                "sem_enter",
+                ("urlopen", True),
+                "sem_exit",
+            ],
+        )
+
+    def test_is_daily_quota_exhausted_distinguishes_rpd_from_rpm(self):
+        err_429 = urllib.error.HTTPError(
+            "https://example.test", 429, "Too Many Requests", Message(), None
+        )
+        err_500 = urllib.error.HTTPError(
+            "https://example.test", 500, "Internal Server Error", Message(), None
+        )
+
+        daily_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Quota exceeded for GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                }
+            }
+        )
+        rpm_body = json.dumps(
+            {
+                "error": {
+                    "code": 429,
+                    "status": "RESOURCE_EXHAUSTED",
+                    "message": "Quota exceeded for GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                }
+            }
+        )
+
+        self.assertTrue(is_daily_quota_exhausted(err_429, daily_body))
+        self.assertTrue(is_daily_quota_exhausted(err_429, "Daily quota exceeded"))
+        self.assertTrue(is_daily_quota_exhausted(err_429, "Exceeded RPD limit"))
+        self.assertFalse(is_daily_quota_exhausted(err_429, rpm_body))
+        self.assertFalse(is_daily_quota_exhausted(err_429, ""))
+        self.assertFalse(is_daily_quota_exhausted(err_500, daily_body))
 
 
 if __name__ == "__main__":

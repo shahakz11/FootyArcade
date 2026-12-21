@@ -8626,9 +8626,16 @@
       }
 
       const sp = targetUrl.searchParams;
-      ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
-        sp.delete(k)
-      );
+      [
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'ref',
+        'source',
+        'c',
+      ].forEach((k) => sp.delete(k));
       if (source) {
         sp.set('utm_source', source);
         sp.set('utm_medium', 'social_share');
@@ -9727,9 +9734,7 @@
         );
         if (icon) {
           const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
-          const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
-          ic.setAttribute('aria-hidden', 'true');
-          row.appendChild(ic);
+          row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
           row.appendChild(
             mk(
               'span',

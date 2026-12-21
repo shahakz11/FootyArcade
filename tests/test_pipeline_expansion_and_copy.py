@@ -14,11 +14,13 @@ Verifies all 8 requirements for expanding single-source pipelines and aligning m
 """
 
 import csv
+import datetime
 import json
 import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -89,15 +91,15 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             raw_cache = os.path.join(tmpdir, "football_data_raw.json")
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
-            # Seed cache with existing 5 comps so only FL1 is missing
+            # Seed cache with existing 5 fresh comps so only FL1 is missing
             with open(raw_cache, "w", encoding="utf-8") as f:
                 json.dump(
                     {
-                        "CL": {"matches": []},
-                        "PD": {"matches": []},
-                        "SA": {"matches": []},
-                        "BL1": {"matches": []},
-                        "PL": {"matches": []},
+                        "CL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                        "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
                     },
                     f,
                 )
@@ -354,6 +356,210 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         for club in ("Napoli", "Bayer Leverkusen", "Leipzig"):
             self.assertIn(club, clubs_in_cal, f"Expected {club} in fixtures_calendar.json")
 
+    def test_is_cache_entry_stale_treats_missing_fetched_at_as_stale(self):
+        """Untimestamped or invalid cache entries must be treated as stale even when ttl_hours is None."""
+        now_utc = datetime.datetime(2026, 12, 21, 12, 0, 0, tzinfo=datetime.UTC)
+        self.assertTrue(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": []}, ttl_hours=None, now_utc=now_utc
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": [], "fetched_at": None}, ttl_hours=None, now_utc=now_utc
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": [], "fetched_at": "not-a-timestamp"}, ttl_hours=None, now_utc=now_utc
+            )
+        )
+        self.assertTrue(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": [], "fetched_at": None}, ttl_hours=144, now_utc=now_utc
+            )
+        )
+        # Fresh entry within default 168h TTL is not stale
+        self.assertFalse(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": [], "fetched_at": "2026-12-20T12:00:00Z"},
+                ttl_hours=None,
+                now_utc=now_utc,
+            )
+        )
+        # Entry older than 168h default TTL is stale
+        self.assertTrue(
+            sync_fixtures_calendar._is_cache_entry_stale(
+                {"matches": [], "fetched_at": "2026-12-10T12:00:00Z"},
+                ttl_hours=None,
+                now_utc=now_utc,
+            )
+        )
+
+    def test_sync_fixtures_retries_http_429_and_5xx_and_preserves_cache_on_failure(self):
+        """Verify bounded exponential backoff on HTTP 429 (with Retry-After cap) and 5xx, and no cache corruption."""
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._data = json.dumps(payload).encode("utf-8")
+
+            def read(self):
+                return self._data
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        err_429 = urllib.error.HTTPError(
+            "https://api.football-data.org/v4/competitions/CL/matches",
+            429,
+            "Too Many Requests",
+            {"Retry-After": "120"},
+            None,
+        )
+        err_503 = urllib.error.HTTPError(
+            "https://api.football-data.org/v4/competitions/CL/matches",
+            503,
+            "Service Unavailable",
+            {},
+            None,
+        )
+        err_401 = urllib.error.HTTPError(
+            "https://api.football-data.org/v4/competitions/PD/matches",
+            401,
+            "Unauthorized",
+            {},
+            None,
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            existing_pd_match = {
+                "utcDate": "2026-10-25T19:45:00Z",
+                "homeTeam": {"name": "Real Madrid CF"},
+                "awayTeam": {"name": "FC Barcelona"},
+            }
+            seeded = {
+                "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "PD": {"matches": [existing_pd_match], "fetched_at": "2020-01-01T00:00:00Z"},
+                "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            # CL fails with 429 (Retry-After: 120 -> capped to API_MAX_RETRY_WAIT_SECONDS),
+            # then 503 (exponential backoff 10.0s), then succeeds on attempt 3.
+            # PD fails immediately on non-retryable 401 and keeps its cached entry.
+            side_effects = [
+                err_429,
+                err_503,
+                FakeResp({"matches": []}),
+                err_401,
+            ]
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch("urllib.request.urlopen", side_effect=side_effects) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                )
+
+            self.assertEqual(mock_open.call_count, 4)
+            sleep_args = [c[0][0] for c in mock_sleep.call_args_list]
+            self.assertEqual(
+                sleep_args,
+                [
+                    sync_fixtures_calendar.API_MAX_RETRY_WAIT_SECONDS,
+                    sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS * 2,
+                    6.5,
+                    6.5,
+                ],
+            )
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                updated_raw = json.load(f)
+            self.assertNotEqual(updated_raw["CL"]["fetched_at"], "2020-01-01T00:00:00Z")
+            # Failed PD entry retains its original cached match and timestamp
+            self.assertEqual(updated_raw["PD"]["fetched_at"], "2020-01-01T00:00:00Z")
+            self.assertEqual(updated_raw["PD"]["matches"], [existing_pd_match])
+
+    def test_sync_fixtures_strict_sync_exits_nonzero_on_missing_key_or_all_failures(self):
+        """--strict-sync / strict_sync=True exits 1 on missing API key (when stale) or when all fetches fail."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            seeded = {
+                "CL": {"matches": [], "fetched_at": "2020-01-01T00:00:00Z"},
+                "PD": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "SA": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "BL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "PL": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+                "FL1": {"matches": [], "fetched_at": "2099-01-01T00:00:00Z"},
+            }
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump(seeded, f)
+
+            # 1. Missing API key while CL is stale -> exit code 1
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch.dict(os.environ, {}, clear=False),
+            ):
+                os.environ.pop("FOOTBALL_DATA_API_KEY", None)
+                with self.assertRaises(SystemExit) as ctx:
+                    sync_fixtures_calendar.sync_football_data_api(
+                        api_key=None, raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                    )
+                self.assertEqual(ctx.exception.code, 1)
+
+            # 2. All attempted API fetches fail (transient network errors) -> retries 3 times then exits 1
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch(
+                    "urllib.request.urlopen", side_effect=urllib.error.URLError("offline")
+                ) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    sync_fixtures_calendar.sync_football_data_api(
+                        api_key="test-key", raw_cache_path=raw_cache, ttl_hours=24, strict_sync=True
+                    )
+                self.assertEqual(ctx.exception.code, 1)
+            self.assertEqual(mock_open.call_count, sync_fixtures_calendar.API_MAX_RETRIES)
+            self.assertEqual(
+                [c[0][0] for c in mock_sleep.call_args_list],
+                [
+                    sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS,
+                    sync_fixtures_calendar.API_BASE_BACKOFF_SECONDS * 2,
+                    6.5,
+                ],
+            )
+
+            # 3. CLI --strict-sync wires through to sync_football_data_api
+            with (
+                mock.patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "sync_fixtures_calendar.py",
+                        "--sync-api",
+                        "--strict-sync",
+                        "--ttl-hours",
+                        "144",
+                    ],
+                ),
+                mock.patch.object(sync_fixtures_calendar, "sync_football_data_api") as mock_sync,
+            ):
+                sync_fixtures_calendar.main()
+            mock_sync.assert_called_once_with(
+                None, ttl_hours=144.0, refresh=False, strict_sync=True
+            )
+
     def test_weekly_fixtures_sync_workflow_exists_and_configured(self):
         """Verify weekly fixtures sync workflow schedules sync, ledger regen, tests, and verifier."""
         wf_path = os.path.join(ROOT_DIR, ".github", "workflows", "weekly_fixtures_sync.yml")
@@ -364,10 +570,15 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             "schedule:",
             "workflow_dispatch:",
             "scripts/sync_fixtures_calendar.py",
+            "--strict-sync",
             "scripts/contextual_puzzle_scheduler.py",
             "tests/test_contextual_scheduler.py",
             "scripts/verify_daily_puzzles.py",
             "FOOTBALL_DATA_API_KEY",
+            "PR_AUTO_UPDATE_TOKEN",
+            "::warning::",
+            "git ls-remote",
+            '--force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA"',
         ):
             self.assertIn(token, content, f"weekly_fixtures_sync.yml missing {token!r}")
 
