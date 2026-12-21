@@ -1534,7 +1534,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             self.assertIn(key, t10_giveups[0], f"footy-top10-engine trackGiveUp missing {key}")
 
     def test_cross_layer_analytics_schema_parity(self):
-        """Assert every trackEvent key emitted in src/footy-ui/js/*.js is forwarded by analytics.js and handled by google-apps-script.js."""
+        """Assert every trackEvent key emitted in src/footy-ui/js/*.js and games/footy-lobby.js is forwarded by analytics.js and handled by google-apps-script.js."""
         ui_js_dir = os.path.join(REPO_ROOT, "src", "footy-ui", "js")
         emitter_sources = {}
         for fname in sorted(os.listdir(ui_js_dir)):
@@ -1542,6 +1542,10 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 continue
             with open(os.path.join(ui_js_dir, fname), "r", encoding="utf-8") as f:
                 emitter_sources[f"src/footy-ui/js/{fname}"] = f.read()
+
+        lobby_path = os.path.join(REPO_ROOT, "games", "footy-lobby.js")
+        with open(lobby_path, "r", encoding="utf-8") as f:
+            emitter_sources["games/footy-lobby.js"] = f.read()
 
         analytics_source = emitter_sources["src/footy-ui/js/analytics.js"]
         with open(os.path.join(REPO_ROOT, "google-apps-script.js"), "r", encoding="utf-8") as f:
@@ -1551,7 +1555,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             emitter_sources, analytics_source, gas_source
         )
 
-        # Sanity-check that key recently fixed fields were discovered by the scanner
+        # Sanity-check that key recently fixed fields (including lobby optional-chained calls) were discovered
         for expected_emitted in (
             "setting",
             "value",
@@ -1560,11 +1564,35 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "duration_ms",
             "league_id",
             "challenge_result",
+            "sort_rank",
+            "share_surface",
+            "shareChannel",
+            "shareUrl",
+            "daily_completed",
+            "streak",
         ):
             self.assertIn(
                 expected_emitted,
                 emitted_keys,
                 f"Parity scanner failed to detect emitted key {expected_emitted!r}",
+            )
+
+        for expected_lobby_key in (
+            "sort_rank",
+            "card_status",
+            "to_game",
+            "setting",
+            "value",
+            "share_surface",
+            "shareChannel",
+            "shareUrl",
+            "daily_completed",
+            "streak",
+        ):
+            self.assertIn(
+                "games/footy-lobby.js",
+                emitted_keys.get(expected_lobby_key, set()),
+                f"Parity scanner failed to detect {expected_lobby_key!r} from games/footy-lobby.js",
             )
 
         self.assertEqual(
@@ -1578,13 +1606,19 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             f"Emitted event keys missing from google-apps-script.js buildEventsRow: {missing_in_gas}",
         )
 
-        # Negative / mutation verification: a simulated emitter key missing from analytics.js or GAS must fail parity
+        # Negative / mutation verification: a simulated emitter key (including optional-chained calls)
+        # missing from analytics.js or GAS must fail parity
         simulated_sources = {
             "src/footy-ui/js/simulated_emitter.js": (
                 "export function fire() {\n"
                 "  trackEvent('simulated_event', { unmapped_metric: 42, useBeacon: true, keepalive: true });\n"
                 "}\n"
-            )
+            ),
+            "games/simulated_lobby.js": (
+                "function share() {\n"
+                "  FootyUI.trackEvent?.('daily_scorecard_share', { arcade_streak: 3 });\n"
+                "}\n"
+            ),
         }
         _, sim_missing_analytics, sim_missing_gas = _check_analytics_schema_parity(
             simulated_sources, analytics_source, gas_source
@@ -1598,6 +1632,16 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "unmapped_metric",
             sim_missing_gas,
             "Parity check must flag simulated emitter key missing from google-apps-script.js",
+        )
+        self.assertIn(
+            "arcade_streak",
+            sim_missing_analytics,
+            "Parity check must flag optional-chained stripped key missing from analytics.js",
+        )
+        self.assertIn(
+            "arcade_streak",
+            sim_missing_gas,
+            "Parity check must flag optional-chained stripped key missing from google-apps-script.js",
         )
         self.assertNotIn("useBeacon", sim_missing_analytics)
         self.assertNotIn("keepalive", sim_missing_analytics)
@@ -1740,7 +1784,7 @@ def _extract_emitted_track_event_keys(emitter_sources):
             if fn_block:
                 skip_range = (decl_match.start(), decl_match.end() - 1 + len(fn_block))
 
-        for match in re.finditer(r"(?<!function\s)\btrackEvent\s*\(", content):
+        for match in re.finditer(r"(?<!function\s)\btrackEvent(?:\?\.)?\s*\(", content):
             if skip_range and skip_range[0] <= match.start() < skip_range[1]:
                 continue
             raw_args = _extract_balanced_call_args(content, match.end() - 1)

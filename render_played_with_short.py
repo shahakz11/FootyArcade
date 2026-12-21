@@ -359,63 +359,31 @@ def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     return SocialCopy({"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags})
 
 
-def render_played_with_frame(
-    bg_image: Any,
+_DIM_OVERLAY: Image.Image | None = None
+
+
+def _get_dim_overlay() -> Image.Image:
+    global _DIM_OVERLAY
+    if _DIM_OVERLAY is None:
+        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 65))
+    return _DIM_OVERLAY
+
+
+def _build_played_with_ui_overlay(
     puzzle_data: dict,
-    frame_idx: int = 0,
-    total_frames: int = 225,
-    font_size: int | None = None,
+    active_step: int | None,
+    revealed_steps: set[int],
+    is_hook_active: bool,
+    font_size: int,
+    hook_frame: int = 0,
     lang: str = "en",
 ) -> Image.Image:
-    """
-    Renders a single 1080x1920 frame for the Played With Short:
-    - Dimmed B-roll background (25%)
-    - Top Header (Y=350, 420)
-    - 5-Tier Static Clue Ladder (Y=580, 725, 870, 1015, 1160) with progressive difficulty highlighting
-    - Terminal Hook Card ("WHO AM I?", Y=1460, neon green)
-    - Secondary CTA (Y=1655, 1720)
-    """
-    # 1. Prepare base image in RGBA
-    if bg_image is None:
-        base = Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255))
-    elif isinstance(bg_image, np.ndarray):
-        if bg_image.shape[:2] != (HEIGHT, WIDTH):
-            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
-        rgb_arr = cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)
-        base = Image.fromarray(rgb_arr).convert("RGBA")
-    elif isinstance(bg_image, Image.Image):
-        base = bg_image.convert("RGBA")
-        if base.size != (WIDTH, HEIGHT):
-            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
-    else:
-        base = Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255))
-
-    # Dim background by 25% for high-contrast typography
-    dim_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 65))
-    base = Image.alpha_composite(base, dim_overlay)
-
-    # 2. Compute progressive timeline state
-    # Total ladder reveal runs across first 77% of duration, remaining 23% is terminal hook
-    hook_start_frame = int(round(total_frames * 0.77))
-    step_duration = max(1.0, hook_start_frame / 5.0)
-
-    if frame_idx < hook_start_frame:
-        active_step = min(5, int(frame_idx / step_duration) + 1)
-        revealed_steps = set(range(1, active_step + 1))
-        is_hook_active = False
-    else:
-        active_step = None
-        revealed_steps = {1, 2, 3, 4, 5}
-        is_hook_active = True
-
-    # 3. Create overlay layer for translucent rounded pill cards
+    """Renders translucent clue cards, hook card, and typography onto a transparent RGBA overlay."""
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
 
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     steps = puzzle_data.get("steps", [])
-    if font_size is None:
-        font_size = calculate_adaptive_font_size(steps, max_width=MAX_SAFE_WIDTH, lang=norm_lang)
 
     # Clue ladder vertical centers
     centers = [580, 725, 870, 1015, 1160]
@@ -473,7 +441,6 @@ def render_played_with_frame(
     hy2 = hook_cy + hook_h // 2
 
     if is_hook_active:
-        hook_frame = frame_idx - hook_start_frame
         pulse_alpha = int(210 + 45 * math.sin(hook_frame * 0.3))
         hook_fill = (12, 28, 20, 215)
         hook_outline = (0, 230, 118, pulse_alpha)
@@ -487,11 +454,7 @@ def render_played_with_frame(
         (hx1, hy1, hx2, hy2), radius=26, fill=hook_fill, outline=hook_outline, width=hook_border_w
     )
 
-    # Composite translucent overlay onto base image
-    base = Image.alpha_composite(base, overlay)
-    draw = ImageDraw.Draw(base)
-
-    # 4. Typography Rendering
+    # Typography Rendering on the same RGBA overlay
     font_header = get_font(58, bold=True)
     font_sub = get_font(36, bold=True)
     font_clue = get_font(font_size, bold=True)
@@ -506,7 +469,7 @@ def render_played_with_frame(
         else "Can you name this mystery footballer?"
     )
     draw_text_with_outline_and_shadow(
-        draw,
+        draw_ol,
         (WIDTH // 2, 350),
         header_text,
         font=font_header,
@@ -516,7 +479,7 @@ def render_played_with_frame(
         anchor="mm",
     )
     draw_text_with_outline_and_shadow(
-        draw,
+        draw_ol,
         (WIDTH // 2, 420),
         sub_text,
         font=font_sub,
@@ -548,7 +511,7 @@ def render_played_with_frame(
                 stroke_w = 4
 
             draw_text_with_outline_and_shadow(
-                draw,
+                draw_ol,
                 (WIDTH // 2, cy),
                 clue_text,
                 font=font_clue,
@@ -573,7 +536,7 @@ def render_played_with_frame(
 
     hook_label = "¿QUIÉN SOY?" if norm_lang == "es" else "WHO AM I?"
     draw_text_with_outline_and_shadow(
-        draw,
+        draw_ol,
         (hook_cx, hook_cy),
         hook_label,
         font=hook_font,
@@ -596,7 +559,7 @@ def render_played_with_frame(
         else "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES"
     )
     draw_text_with_outline_and_shadow(
-        draw,
+        draw_ol,
         (WIDTH // 2, 1655),
         cta1_text,
         font=font_cta1,
@@ -606,7 +569,7 @@ def render_played_with_frame(
         anchor="mm",
     )
     draw_text_with_outline_and_shadow(
-        draw,
+        draw_ol,
         (WIDTH // 2, 1720),
         cta2_text,
         font=font_cta2,
@@ -616,7 +579,97 @@ def render_played_with_frame(
         anchor="mm",
     )
 
-    return base
+    return overlay
+
+
+def render_played_with_frame(
+    bg_image: Any,
+    puzzle_data: dict,
+    frame_idx: int = 0,
+    total_frames: int = 225,
+    font_size: int | None = None,
+    lang: str = "en",
+    state_cache: dict[Any, Image.Image] | None = None,
+) -> Image.Image:
+    """
+    Renders a single 1080x1920 frame for the Played With Short:
+    - Dimmed B-roll background (25%)
+    - Top Header (Y=350, 420)
+    - 5-Tier Static Clue Ladder (Y=580, 725, 870, 1015, 1160) with progressive difficulty highlighting
+    - Terminal Hook Card ("WHO AM I?", Y=1460, neon green)
+    - Secondary CTA (Y=1655, 1720)
+    """
+    # 1. Prepare base image in RGBA
+    if bg_image is None:
+        if state_cache is not None and "dimmed_default_bg" in state_cache:
+            base = state_cache["dimmed_default_bg"]
+        else:
+            raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255))
+            base = Image.alpha_composite(raw_bg, _get_dim_overlay())
+            if state_cache is not None:
+                state_cache["dimmed_default_bg"] = base
+    elif isinstance(bg_image, np.ndarray):
+        if bg_image.shape[:2] != (HEIGHT, WIDTH):
+            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
+        rgb_arr = cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)
+        base = Image.alpha_composite(Image.fromarray(rgb_arr).convert("RGBA"), _get_dim_overlay())
+    elif isinstance(bg_image, Image.Image):
+        base = bg_image.convert("RGBA")
+        if base.size != (WIDTH, HEIGHT):
+            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
+        base = Image.alpha_composite(base, _get_dim_overlay())
+    else:
+        base = Image.alpha_composite(
+            Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255)), _get_dim_overlay()
+        )
+
+    # 2. Compute progressive timeline state
+    # Total ladder reveal runs across first 77% of duration, remaining 23% is terminal hook
+    hook_start_frame = int(round(total_frames * 0.77))
+    step_duration = max(1.0, hook_start_frame / 5.0)
+
+    if frame_idx < hook_start_frame:
+        active_step = min(5, int(frame_idx / step_duration) + 1)
+        revealed_steps = set(range(1, active_step + 1))
+        is_hook_active = False
+        hook_frame = 0
+    else:
+        active_step = None
+        revealed_steps = {1, 2, 3, 4, 5}
+        is_hook_active = True
+        hook_frame = frame_idx - hook_start_frame
+
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    steps = puzzle_data.get("steps", [])
+    if font_size is None:
+        font_size = calculate_adaptive_font_size(steps, max_width=MAX_SAFE_WIDTH, lang=norm_lang)
+
+    # 3. Reuse cached UI overlay for the 5 discrete pre-hook states
+    if not is_hook_active and state_cache is not None:
+        cache_key = ("step", active_step, font_size, norm_lang)
+        ui_overlay = state_cache.get(cache_key)
+        if ui_overlay is None:
+            ui_overlay = _build_played_with_ui_overlay(
+                puzzle_data,
+                active_step=active_step,
+                revealed_steps=revealed_steps,
+                is_hook_active=False,
+                font_size=font_size,
+                lang=norm_lang,
+            )
+            state_cache[cache_key] = ui_overlay
+    else:
+        ui_overlay = _build_played_with_ui_overlay(
+            puzzle_data,
+            active_step=active_step,
+            revealed_steps=revealed_steps,
+            is_hook_active=is_hook_active,
+            font_size=font_size,
+            hook_frame=hook_frame,
+            lang=norm_lang,
+        )
+
+    return Image.alpha_composite(base, ui_overlay)
 
 
 def synthesize_played_with_narration(
@@ -781,6 +834,7 @@ def render_played_with_video(
         f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
     )
 
+    state_cache: dict[Any, Image.Image] = {}
     try:
         with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
             for f_idx in range(total_frames):
@@ -798,6 +852,7 @@ def render_played_with_video(
                     total_frames=total_frames,
                     font_size=adaptive_size,
                     lang=norm_lang,
+                    state_cache=state_cache,
                 )
 
                 pipe_stdin.write(pil_frame.convert("RGB").tobytes())

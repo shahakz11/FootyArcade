@@ -25,6 +25,24 @@ VOICE_BY_LANG = {
 DEFAULT_RATE = "+28%"
 DEFAULT_MIN_CUE_GAP_SEC = 0.15
 DEFAULT_TTS_CONCURRENCY = 4
+DEFAULT_TTS_TIMEOUT_SEC = 20.0
+DEFAULT_FFMPEG_TIMEOUT_SEC = 15.0
+
+PRONUNCIATION_REPLACEMENTS = (
+    (r"\bplaymaker\.best\b", "Playmaker dot best", re.IGNORECASE),
+    (r"\bFC\b", "F C", 0),
+    (r"\bUCL\b", "Champions League", 0),
+    (r"\bPL\b", "Premier League", 0),
+    (r"\bCR7\b", "Cristiano Ronaldo", 0),
+    (r"\bPSG\b", "Paris Saint-Germain", 0),
+    (r"\bRB\b", "R B", 0),
+    (r"\bAC\b", "A C", 0),
+    (r"\bAS\b", "A S", 0),
+    (r"\bVfB\b", "V f B", 0),
+    (r"\bTSG\b", "T S G", 0),
+    (r"\bSC\b", "S C", 0),
+    (r"\bXI\b", "eleven", 0),
+)
 
 
 def get_voice_for_lang(lang="en", voice=None):
@@ -39,11 +57,9 @@ def _clean_text_for_speech(text, lang="en"):
     """Sanitizes text for clean pronunciation by the TTS engine."""
     normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     t = str(text or "").strip()
-    # Expand common football abbreviations
-    t = re.sub(r"\bFC\b", "F C", t)
-    t = re.sub(r"\bUCL\b", "Champions League", t)
-    t = re.sub(r"\bPL\b", "Premier League", t)
-    t = re.sub(r"\bCR7\b", "Cristiano Ronaldo", t)
+    # Expand domain name and common football club / squad abbreviations
+    for pattern, replacement, flags in PRONUNCIATION_REPLACEMENTS:
+        t = re.sub(pattern, replacement, t, flags=flags)
     if normalized_lang == "es":
         t = re.sub(r"#(\d+)", r"número \1", t)
     else:
@@ -52,10 +68,18 @@ def _clean_text_for_speech(text, lang="en"):
     return t
 
 
-async def synthesize_text_to_wav(text, output_wav_path, voice=None, rate=DEFAULT_RATE, lang="en"):
+async def synthesize_text_to_wav(
+    text,
+    output_wav_path,
+    voice=None,
+    rate=DEFAULT_RATE,
+    lang="en",
+    tts_timeout=DEFAULT_TTS_TIMEOUT_SEC,
+    ffmpeg_timeout=DEFAULT_FFMPEG_TIMEOUT_SEC,
+):
     """
     Synthesizes a short text line to a 44.1kHz mono WAV file using edge-tts and FFmpeg.
-    Returns output_wav_path on success, or None on failure.
+    Returns output_wav_path on success, or None on failure or timeout.
     """
     resolved_voice = get_voice_for_lang(lang=lang, voice=voice)
     cleaned = _clean_text_for_speech(text, lang=lang)
@@ -71,7 +95,7 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=None, rate=DEFAULT
     temp_mp3 = output_wav_path + ".tmp.mp3"
     try:
         communicate = edge_tts.Communicate(cleaned, voice=resolved_voice, rate=rate)
-        await communicate.save(temp_mp3)
+        await asyncio.wait_for(communicate.save(temp_mp3), timeout=tts_timeout)
 
         if not os.path.exists(temp_mp3) or os.path.getsize(temp_mp3) < 100:
             return None
@@ -88,11 +112,14 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=None, rate=DEFAULT
             "1",
             output_wav_path,
         ]
-        res = subprocess.run(cmd, capture_output=True)
+        res = subprocess.run(cmd, capture_output=True, timeout=ffmpeg_timeout)
         if res.returncode == 0 and os.path.exists(output_wav_path):
             return output_wav_path
         else:
             return None
+    except (asyncio.TimeoutError, subprocess.TimeoutExpired) as e:
+        print(f"⚠️ TTS synthesis timeout for '{text[:30]}...': {e}")
+        return None
     except Exception as e:
         print(f"⚠️ TTS synthesis error for '{text[:30]}...': {e}")
         return None
@@ -570,6 +597,31 @@ def get_game_voice_script(game_id, target_name="", extra_data=None, lang="en"):
             "clue_2": f"Condition two: {stmt_b}. They must match both!",
             "cliffhanger": "Who ticks both boxes? Drop your best guess before it loops!",
             "outro": "Comment every crossover star you know! Play at playmaker.best!",
+        }
+    elif game_id == "more_or_less":
+        chain = extra_data.get("chain", [])
+
+        def _chain_player_name(idx, fallback):
+            if len(chain) > idx:
+                node = chain[idx]
+                if isinstance(node, dict):
+                    name = str(node.get("name", "")).strip()
+                    if name:
+                        return name
+                elif str(node).strip():
+                    return str(node).strip()
+            return fallback
+
+        p1 = _chain_player_name(0, clean_target or "this star")
+        p2 = _chain_player_name(1, "the challenger")
+        p3 = _chain_player_name(2, "the next star")
+
+        return {
+            "intro": f"More or Less! Does {p2} beat {p1}? Test your ball knowledge!",
+            "clue_1": f"First matchup: {p1} versus {p2}. Higher or lower?",
+            "clue_2": f"Next up: {p3} enters the chain! Keep your streak alive!",
+            "cliffhanger": "How long can your streak survive? Comment your score before it loops!",
+            "outro": "Drop your best streak in the comments! Play daily at playmaker.best!",
         }
     else:
         return {

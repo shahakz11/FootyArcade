@@ -1,0 +1,663 @@
+#!/usr/bin/env python3
+"""
+Playmaker Outreach Leads Hygiene Verifier
+-----------------------------------------
+Validates outreach_english_leads.csv and outreach_spanish_leads.csv in two modes:
+  - Offline mode (default, safe for deterministic CI with zero network calls):
+      * Required CSV columns, READY status, and minimum lead counts (>= 50 EN, >= 50 ES)
+      * Strict email syntax, duplicate email & duplicate target company detection
+      * Blocked primary inbox prefixes (support@, soporte@, api@, noreply@, no-reply@)
+      * Known parked or mismatched domains (e.g. mundomaldini.com, rubenmartin.es)
+      * At least one valid http:// or https:// URL in Fallback URL / Handle
+      * playmaker.best UTM parameter compliance & localized opt-out footers
+  - Live mode (--live, explicit network verification):
+      * DNS MX resolution (DoH + dig fallback), flagging NXDOMAIN, null MX, and
+        registrar parking/forwarding MX patterns
+      * Email domain HTTP status & parking-page signature detection
+      * Fallback URL HTTP status (rejecting 4xx/5xx/connection errors) and
+        /contact -> bare homepage redirect detection
+      * 100% HTTP 200 verification on all playmaker.best links in email bodies
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import pathlib
+import re
+import subprocess
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from typing import Any
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEFAULT_EN_CSV = REPO_ROOT / "outreach_english_leads.csv"
+DEFAULT_ES_CSV = REPO_ROOT / "outreach_spanish_leads.csv"
+
+MIN_EN_LEADS = 50
+MIN_ES_LEADS = 50
+
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+)
+DOH_RESOLVE_URL = "https://dns.google/resolve"
+
+REQUIRED_COLUMNS = (
+    "Status",
+    "Target Company",
+    "Category",
+    "Recipient Email",
+    "Fallback Channel",
+    "Fallback URL / Handle",
+    "Subject",
+    "Email Body",
+)
+
+EMAIL_REGEX = re.compile(
+    r"^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
+)
+HTTP_URL_REGEX = re.compile(r"https?://[^\s)\"'<>]+", re.IGNORECASE)
+PLAYMAKER_URL_REGEX = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
+LOWERCASE_UTM_TOKEN_REGEX = re.compile(r"^[a-z0-9_]+$")
+
+OUTREACH_OPTOUT_EN = (
+    "If you prefer not to receive future emails from us, simply reply with "
+    '"unsubscribe" and we will remove you immediately.'
+)
+OUTREACH_OPTOUT_ES = (
+    "Si prefieres no recibir más correos nuestros, simplemente responde con "
+    '"baja" y te eliminaremos de inmediato.'
+)
+
+BLOCKED_PRIMARY_PREFIXES = frozenset(
+    {
+        "support",
+        "soporte",
+        "api",
+        "noreply",
+        "no-reply",
+        "donotreply",
+        "do-not-reply",
+    }
+)
+
+KNOWN_PARKED_OR_MISMATCHED_DOMAINS = frozenset(
+    {
+        "mundomaldini.com",
+        "rubenmartin.es",
+    }
+)
+
+SUSPECT_MX_PATTERNS = (
+    "buzondecorreo.com",
+    "registrar-servers.com",
+    "sedoparking.com",
+    "parkingcrew.net",
+    "bodis.com",
+    "afternic.com",
+    "park-mx.",
+    "above.com",
+    "hugedomains.com",
+)
+
+PARKING_HTML_SIGNATURES = (
+    "parking2.css",
+    "sedoparking",
+    "domain is for sale",
+    "buy this domain",
+    "this domain is parked",
+    "parked free, courtesy of",
+    "dan.com/buy-domain",
+    "afternic.com",
+    "bodis.com",
+    "hugedomains.com",
+)
+
+PUBLIC_WEBMAIL_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "googlemail.com",
+        "hotmail.com",
+        "outlook.com",
+        "live.com",
+        "yahoo.com",
+        "icloud.com",
+        "proton.me",
+        "protonmail.com",
+    }
+)
+
+CONTACT_PATH_SEGMENTS = frozenset(
+    {
+        "contact",
+        "contacto",
+        "contact-us",
+        "contactus",
+    }
+)
+
+
+@dataclass
+class VerificationReport:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    en_count: int = 0
+    es_count: int = 0
+    live_checked: bool = False
+    mx_checked: int = 0
+    fallback_urls_checked: int = 0
+    playmaker_urls_checked: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return len(self.errors) == 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ok": self.ok,
+            "en_count": self.en_count,
+            "es_count": self.es_count,
+            "total_count": self.en_count + self.es_count,
+            "live_checked": self.live_checked,
+            "mx_checked": self.mx_checked,
+            "fallback_urls_checked": self.fallback_urls_checked,
+            "playmaker_urls_checked": self.playmaker_urls_checked,
+            "errors": self.errors,
+            "warnings": self.warnings,
+        }
+
+
+def normalize_prospect_slug(raw_name: str) -> str:
+    nfd = unicodedata.normalize("NFD", str(raw_name or ""))
+    ascii_only = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "_", ascii_only.lower()).strip("_") or "partner"
+
+
+def extract_http_urls(text: str) -> list[str]:
+    urls: list[str] = []
+    for raw in HTTP_URL_REGEX.findall(str(text or "")):
+        clean = raw.rstrip(".,;:!?)")
+        parsed = urllib.parse.urlparse(clean)
+        if parsed.scheme in ("http", "https") and parsed.netloc:
+            urls.append(clean)
+    return urls
+
+
+def load_csv_rows(csv_path: pathlib.Path) -> tuple[list[str], list[dict[str, str]]]:
+    with csv_path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+    return fieldnames, rows
+
+
+def validate_offline_rows(
+    en_rows: list[dict[str, str]],
+    es_rows: list[dict[str, str]],
+    *,
+    en_fieldnames: list[str] | None = None,
+    es_fieldnames: list[str] | None = None,
+    min_en: int = MIN_EN_LEADS,
+    min_es: int = MIN_ES_LEADS,
+) -> VerificationReport:
+    report = VerificationReport(en_count=len(en_rows), es_count=len(es_rows))
+
+    for label, fnames in (("EN CSV", en_fieldnames), ("ES CSV", es_fieldnames)):
+        if fnames is not None:
+            missing = [col for col in REQUIRED_COLUMNS if col not in fnames]
+            if missing:
+                report.errors.append(f"{label}: missing required columns: {', '.join(missing)}")
+
+    if len(en_rows) < min_en:
+        report.errors.append(f"EN CSV: expected at least {min_en} leads, found {len(en_rows)}")
+    if len(es_rows) < min_es:
+        report.errors.append(f"ES CSV: expected at least {min_es} leads, found {len(es_rows)}")
+
+    seen_emails: dict[str, str] = {}
+    seen_companies: dict[str, str] = {}
+
+    datasets = (
+        ("EN", en_rows, "partner_outreach_en", OUTREACH_OPTOUT_EN),
+        ("ES", es_rows, "partner_outreach_es", OUTREACH_OPTOUT_ES),
+    )
+
+    for lang, rows, expected_campaign, expected_optout in datasets:
+        for idx, row in enumerate(rows, start=1):
+            company = (row.get("Target Company") or "").strip()
+            row_label = f"{lang} row {idx} ({company or 'unnamed'})"
+
+            status = (row.get("Status") or "").strip()
+            if status != "READY":
+                report.errors.append(f"{row_label}: Status must be READY, got {status!r}")
+
+            for col in REQUIRED_COLUMNS:
+                if not (row.get(col) or "").strip():
+                    report.errors.append(f"{row_label}: empty required field {col!r}")
+
+            if company:
+                comp_key = normalize_prospect_slug(company)
+                if comp_key in seen_companies:
+                    report.errors.append(
+                        f"{row_label}: duplicate Target Company (conflicts with {seen_companies[comp_key]})"
+                    )
+                else:
+                    seen_companies[comp_key] = row_label
+
+            email = (row.get("Recipient Email") or "").strip()
+            if email:
+                if not EMAIL_REGEX.match(email):
+                    report.errors.append(f"{row_label}: invalid Recipient Email syntax {email!r}")
+                else:
+                    email_lower = email.lower()
+                    if email_lower in seen_emails:
+                        report.errors.append(
+                            f"{row_label}: duplicate Recipient Email {email!r} "
+                            f"(already used in {seen_emails[email_lower]})"
+                        )
+                    else:
+                        seen_emails[email_lower] = row_label
+
+                    local_part, domain = email_lower.rsplit("@", 1)
+                    if local_part in BLOCKED_PRIMARY_PREFIXES:
+                        report.errors.append(
+                            f"{row_label}: blocked primary inbox prefix {local_part + '@'!r} ({email})"
+                        )
+                    if domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
+                        report.errors.append(
+                            f"{row_label}: known parked or mismatched domain {domain!r} ({email})"
+                        )
+
+            fallback_val = (row.get("Fallback URL / Handle") or "").strip()
+            fallback_urls = extract_http_urls(fallback_val)
+            if not fallback_urls:
+                report.errors.append(
+                    f"{row_label}: Fallback URL / Handle must include at least one http:// or https:// URL"
+                )
+
+            body = row.get("Email Body") or ""
+            if company and body:
+                expected_slug = normalize_prospect_slug(company)
+                pm_matches = PLAYMAKER_URL_REGEX.findall(body)
+                if not pm_matches:
+                    report.errors.append(
+                        f"{row_label}: Email Body must include at least one playmaker.best URL"
+                    )
+                for raw_url in pm_matches:
+                    clean_url = raw_url.rstrip(".,;:!?")
+                    parsed = urllib.parse.urlparse(clean_url)
+                    params = urllib.parse.parse_qs(parsed.query)
+                    utm_source = (params.get("utm_source") or [""])[0]
+                    utm_medium = (params.get("utm_medium") or [""])[0]
+                    utm_campaign = (params.get("utm_campaign") or [""])[0]
+
+                    if utm_source != expected_slug:
+                        report.errors.append(
+                            f"{row_label}: URL {clean_url} has utm_source={utm_source!r}, "
+                            f"expected {expected_slug!r}"
+                        )
+                    if utm_medium != "outreach_email":
+                        report.errors.append(
+                            f"{row_label}: URL {clean_url} has utm_medium={utm_medium!r}, "
+                            "expected 'outreach_email'"
+                        )
+                    if utm_campaign != expected_campaign:
+                        report.errors.append(
+                            f"{row_label}: URL {clean_url} has utm_campaign={utm_campaign!r}, "
+                            f"expected {expected_campaign!r}"
+                        )
+                    for pname, pval in (
+                        ("utm_source", utm_source),
+                        ("utm_medium", utm_medium),
+                        ("utm_campaign", utm_campaign),
+                    ):
+                        if pval and not LOWERCASE_UTM_TOKEN_REGEX.match(pval):
+                            report.errors.append(
+                                f"{row_label}: {pname}={pval!r} must match /^[a-z0-9_]+$/"
+                            )
+
+                if not body.rstrip().endswith(expected_optout):
+                    report.errors.append(
+                        f"{row_label}: Email Body must end with exact localized opt-out footer"
+                    )
+
+    return report
+
+
+def query_doh_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
+    """Queries Google DNS-over-HTTPS for MX records.
+
+    Returns (status_code, mx_exchanges):
+      - ('ok', ['aspmx.l.google.com', ...])
+      - ('nxdomain', [])
+      - ('null_mx', [])
+      - ('no_mx', [])
+      - ('error', [])
+    """
+    query = urllib.parse.urlencode({"name": domain, "type": "MX"})
+    req = urllib.request.Request(
+        f"{DOH_RESOLVE_URL}?{query}",
+        headers={"Accept": "application/dns-json", "User-Agent": USER_AGENT},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return "error", []
+
+    if not isinstance(payload, dict):
+        return "error", []
+
+    rcode = payload.get("Status")
+    if rcode == 3:
+        return "nxdomain", []
+    if rcode != 0:
+        return "error", []
+
+    answers = payload.get("Answer") or []
+    exchanges: list[str] = []
+    saw_null_mx = False
+    for ans in answers:
+        if not isinstance(ans, dict) or ans.get("type") != 15:
+            continue
+        parts = str(ans.get("data", "")).strip().split()
+        if len(parts) < 2:
+            continue
+        exchange = parts[1].strip().lower()
+        if exchange == ".":
+            saw_null_mx = True
+        else:
+            exchanges.append(exchange.rstrip("."))
+
+    if exchanges:
+        return "ok", exchanges
+    if saw_null_mx:
+        return "null_mx", []
+    return "no_mx", []
+
+
+def query_dig_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
+    try:
+        proc = subprocess.run(
+            ["dig", "+short", "MX", domain],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except Exception:
+        return "error", []
+
+    if proc.returncode != 0:
+        return "error", []
+
+    lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
+    if any(line.startswith(";;") for line in lines):
+        return "error", []
+
+    exchanges: list[str] = []
+    saw_null_mx = False
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        exchange = parts[1].strip().lower()
+        if exchange == ".":
+            saw_null_mx = True
+        else:
+            exchanges.append(exchange.rstrip("."))
+
+    if exchanges:
+        return "ok", exchanges
+    if saw_null_mx:
+        return "null_mx", []
+    return "no_mx", []
+
+
+def resolve_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
+    status, exchanges = query_doh_mx_records(domain, timeout=timeout)
+    if status != "error":
+        return status, exchanges
+    return query_dig_mx_records(domain, timeout=timeout)
+
+
+def has_suspect_mx(exchanges: list[str]) -> str | None:
+    for exch in exchanges:
+        lower = exch.lower()
+        for pat in SUSPECT_MX_PATTERNS:
+            if pat in lower:
+                return exch
+    return None
+
+
+def is_parked_html(html: str) -> str | None:
+    lower = (html or "").lower()
+    for sig in PARKING_HTML_SIGNATURES:
+        if sig in lower:
+            return sig
+    return None
+
+
+def fetch_http_status(
+    url: str, timeout: int = 10, max_bytes: int = 32768
+) -> tuple[int | None, str, str, str | None]:
+    """Returns (status_code, final_url, body_snippet, error_message)."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status = getattr(resp, "status", None) or resp.getcode()
+            final_url = resp.geturl()
+            body = resp.read(max_bytes).decode("utf-8", errors="ignore")
+            return status, final_url, body, None
+    except urllib.error.HTTPError as exc:
+        final_url = getattr(exc, "url", url) or url
+        return exc.code, final_url, "", f"HTTP {exc.code}"
+    except Exception as exc:
+        return None, url, "", f"{type(exc).__name__}: {exc}"
+
+
+def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
+    orig_path = urllib.parse.urlparse(original_url).path.strip("/").lower()
+    final_path = urllib.parse.urlparse(final_url).path.strip("/").lower()
+    return orig_path in CONTACT_PATH_SEGMENTS and final_path == ""
+
+
+def run_live_checks(
+    en_rows: list[dict[str, str]],
+    es_rows: list[dict[str, str]],
+    report: VerificationReport,
+    *,
+    timeout: int = 10,
+    max_workers: int = 12,
+) -> VerificationReport:
+    report.live_checked = True
+    all_rows = [
+        (f"EN row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(en_rows, 1)
+    ]
+    all_rows += [
+        (f"ES row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(es_rows, 1)
+    ]
+
+    # 1. Collect unique email domains, fallback URLs, and playmaker.best URLs
+    domain_to_rows: dict[str, list[str]] = {}
+    fallback_to_rows: dict[str, list[str]] = {}
+    playmaker_urls: dict[str, list[str]] = {}
+
+    for label, row in all_rows:
+        email = (row.get("Recipient Email") or "").strip().lower()
+        if "@" in email:
+            domain = email.rsplit("@", 1)[1]
+            domain_to_rows.setdefault(domain, []).append(label)
+
+        for fb_url in extract_http_urls(row.get("Fallback URL / Handle") or ""):
+            fallback_to_rows.setdefault(fb_url, []).append(label)
+
+        for raw_pm in PLAYMAKER_URL_REGEX.findall(row.get("Email Body") or ""):
+            clean_pm = raw_pm.rstrip(".,;:!?")
+            base_pm = clean_pm.split("?", 1)[0]
+            playmaker_urls.setdefault(base_pm, []).append(label)
+
+    # 2. Check MX records + email domain parking signatures
+    def _check_domain(domain: str) -> tuple[str, list[str]]:
+        errs: list[str] = []
+        status, exchanges = resolve_mx_records(domain, timeout=timeout)
+        if status == "nxdomain":
+            errs.append(f"MX NXDOMAIN for {domain}")
+        elif status == "null_mx":
+            errs.append(f"Null MX (0 .) for {domain}")
+        elif status == "no_mx":
+            errs.append(f"No MX records for {domain}")
+        elif status == "error":
+            errs.append(f"DNS MX lookup failed for {domain}")
+        else:
+            suspect = has_suspect_mx(exchanges)
+            if suspect:
+                errs.append(f"Suspect registrar/parking/forwarding MX {suspect!r} for {domain}")
+
+        if domain not in PUBLIC_WEBMAIL_DOMAINS:
+            http_status, _final, body, _err = fetch_http_status(
+                f"https://{domain}", timeout=timeout
+            )
+            if http_status is None:
+                http_status, _final, body, _err = fetch_http_status(
+                    f"http://{domain}", timeout=timeout
+                )
+            if body:
+                parked_sig = is_parked_html(body)
+                if parked_sig:
+                    errs.append(f"Parked page signature {parked_sig!r} on domain {domain}")
+        return domain, errs
+
+    report.mx_checked = len(domain_to_rows)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for domain, errs in pool.map(_check_domain, sorted(domain_to_rows)):
+            for err in errs:
+                rows_str = ", ".join(domain_to_rows[domain][:3])
+                report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
+
+    # 3. Check fallback URLs
+    def _check_fallback(url: str) -> tuple[str, list[str]]:
+        errs: list[str] = []
+        status, final_url, _body, err_msg = fetch_http_status(url, timeout=timeout)
+        if status is None:
+            errs.append(f"Fallback URL unreachable ({err_msg}): {url}")
+        elif status >= 400:
+            errs.append(f"Fallback URL returned HTTP {status}: {url}")
+        elif is_contact_redirect_to_homepage(url, final_url):
+            errs.append(f"Fallback /contact URL redirects to bare homepage: {url} -> {final_url}")
+        return url, errs
+
+    report.fallback_urls_checked = len(fallback_to_rows)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for url, errs in pool.map(_check_fallback, sorted(fallback_to_rows)):
+            for err in errs:
+                rows_str = ", ".join(fallback_to_rows[url][:3])
+                report.errors.append(f"[LIVE FALLBACK] {err} (used by {rows_str})")
+
+    # 4. Check playmaker.best URLs return HTTP 200
+    def _check_playmaker(url: str) -> tuple[str, list[str]]:
+        errs: list[str] = []
+        status, _final, _body, err_msg = fetch_http_status(url, timeout=timeout)
+        if status != 200:
+            detail = err_msg or f"HTTP {status}"
+            errs.append(f"playmaker.best URL did not return HTTP 200 ({detail}): {url}")
+        return url, errs
+
+    report.playmaker_urls_checked = len(playmaker_urls)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for url, errs in pool.map(_check_playmaker, sorted(playmaker_urls)):
+            for err in errs:
+                report.errors.append(f"[LIVE PLAYMAKER] {err}")
+
+    return report
+
+
+def verify_files(
+    en_csv: pathlib.Path = DEFAULT_EN_CSV,
+    es_csv: pathlib.Path = DEFAULT_ES_CSV,
+    *,
+    live: bool = False,
+    min_en: int = MIN_EN_LEADS,
+    min_es: int = MIN_ES_LEADS,
+    timeout: int = 10,
+) -> VerificationReport:
+    en_fields, en_rows = load_csv_rows(en_csv)
+    es_fields, es_rows = load_csv_rows(es_csv)
+    report = validate_offline_rows(
+        en_rows,
+        es_rows,
+        en_fieldnames=en_fields,
+        es_fieldnames=es_fields,
+        min_en=min_en,
+        min_es=min_es,
+    )
+    if live:
+        run_live_checks(en_rows, es_rows, report, timeout=timeout)
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify bilingual Playmaker outreach lead CSV hygiene (offline CI or --live)."
+    )
+    parser.add_argument("--en-csv", type=pathlib.Path, default=DEFAULT_EN_CSV)
+    parser.add_argument("--es-csv", type=pathlib.Path, default=DEFAULT_ES_CSV)
+    parser.add_argument("--min-en", type=int, default=MIN_EN_LEADS)
+    parser.add_argument("--min-es", type=int, default=MIN_ES_LEADS)
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Perform live DNS MX, domain parking, fallback URL, and playmaker.best HTTP checks.",
+    )
+    parser.add_argument("--timeout", type=int, default=10)
+    parser.add_argument("--json", action="store_true", help="Emit JSON summary to stdout.")
+    args = parser.parse_args(argv)
+
+    report = verify_files(
+        args.en_csv,
+        args.es_csv,
+        live=args.live,
+        min_en=args.min_en,
+        min_es=args.min_es,
+        timeout=args.timeout,
+    )
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        mode = "LIVE + OFFLINE" if args.live else "OFFLINE"
+        print(
+            f"=== Outreach Leads Hygiene Check ({mode}) ===\n"
+            f"  English leads: {report.en_count} (min {args.min_en})\n"
+            f"  Spanish leads: {report.es_count} (min {args.min_es})\n"
+            f"  Total leads:   {report.en_count + report.es_count}"
+        )
+        if args.live:
+            print(
+                f"  Live checks:   {report.mx_checked} email domains, "
+                f"{report.fallback_urls_checked} fallback URLs, "
+                f"{report.playmaker_urls_checked} playmaker.best paths"
+            )
+        if report.errors:
+            print(f"\n❌ Found {len(report.errors)} error(s):")
+            for err in report.errors:
+                print(f"  - {err}")
+        else:
+            print("\n✅ All outreach lead hygiene checks passed!")
+
+    return 0 if report.ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

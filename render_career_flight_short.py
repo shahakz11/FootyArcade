@@ -188,6 +188,58 @@ class GlobeRenderer:
             raise FileNotFoundError(f"Earth texture not found at {texture_path}")
         self.tex = cv2.imread(texture_path)
         self.th, self.tw = self.tex.shape[:2]
+        self._grid_cache = {}
+
+    def _get_sphere_grid(self, radius, cx, cy, h, w):
+        key = (radius, cx, cy, h, w)
+        cached = self._grid_cache.get(key)
+        if cached is not None:
+            return cached
+
+        x0, x1 = max(0, cx - radius), min(w, cx + radius)
+        y0, y1 = max(0, cy - radius), min(h, cy + radius)
+        bw, bh = x1 - x0, y1 - y0
+        if bw <= 0 or bh <= 0:
+            result = None
+        else:
+            y_idx, x_idx = np.indices((bh, bw), dtype=np.float32)
+            dx = (x_idx + x0 - cx) / radius
+            dy = (cy - (y_idx + y0)) / radius
+            rho2 = dx**2 + dy**2
+            mask = rho2 <= 1.0
+            z = np.sqrt(np.maximum(0.0, 1.0 - rho2))
+
+            rim = np.clip((rho2 - 0.65) / 0.35, 0.0, 1.0) * 0.45
+            rim_b = rim * 255.0
+            rim_g = rim * 190.0
+
+            halo_mask = (rho2 > 1.0) & (rho2 <= 1.25)
+            halo_intensity = np.clip((1.25 - rho2) / 0.25, 0.0, 1.0) * 0.35
+            halo_b = halo_intensity[halo_mask] * 240
+            halo_g = halo_intensity[halo_mask] * 130
+            halo_r = halo_intensity[halo_mask] * 40
+
+            result = (
+                x0,
+                x1,
+                y0,
+                y1,
+                dx,
+                dy,
+                mask,
+                z,
+                rim_b,
+                rim_g,
+                halo_mask,
+                halo_b,
+                halo_g,
+                halo_r,
+            )
+
+        if len(self._grid_cache) >= 256:
+            self._grid_cache.pop(next(iter(self._grid_cache)))
+        self._grid_cache[key] = result
+        return result
 
     def render_globe(
         self,
@@ -203,19 +255,11 @@ class GlobeRenderer:
         canvas = np.zeros((h, w, 3), dtype=np.uint8)
         canvas[:] = [10, 8, 5]  # Deep space navy
 
-        x0, x1 = max(0, cx - radius), min(w, cx + radius)
-        y0, y1 = max(0, cy - radius), min(h, cy + radius)
-        bw, bh = x1 - x0, y1 - y0
-        if bw <= 0 or bh <= 0:
+        grid = self._get_sphere_grid(radius, cx, cy, h, w)
+        if grid is None:
             return canvas
 
-        y_idx, x_idx = np.indices((bh, bw), dtype=np.float32)
-        dx = (x_idx + x0 - cx) / radius
-        dy = (cy - (y_idx + y0)) / radius
-        rho2 = dx**2 + dy**2
-        mask = rho2 <= 1.0
-
-        z = np.sqrt(np.maximum(0.0, 1.0 - rho2))
+        x0, x1, y0, y1, dx, dy, mask, z, rim_b, rim_g, halo_mask, halo_b, halo_g, halo_r = grid
 
         lat0 = math.radians(cam_lat_deg)
         lon0 = math.radians(cam_lon_deg)
@@ -235,27 +279,18 @@ class GlobeRenderer:
         )
 
         # Fresnel limb atmospheric glow on the rim
-        rim = np.clip((rho2 - 0.65) / 0.35, 0.0, 1.0) * 0.45
         patch_f = patch.astype(np.float32)
-        patch_f[:, :, 0] += rim * 255.0  # Blue
-        patch_f[:, :, 1] += rim * 190.0  # Green
+        patch_f[:, :, 0] += rim_b  # Blue
+        patch_f[:, :, 1] += rim_g  # Green
         patch = np.clip(patch_f, 0, 255).astype(np.uint8)
 
         target_area = canvas[y0:y1, x0:x1]
         target_area[mask] = patch[mask]
 
         # Soft corona atmosphere outside sphere edge
-        halo_mask = (rho2 > 1.0) & (rho2 <= 1.25)
-        halo_intensity = np.clip((1.25 - rho2) / 0.25, 0.0, 1.0) * 0.35
-        target_area[halo_mask, 0] = np.clip(
-            target_area[halo_mask, 0] + halo_intensity[halo_mask] * 240, 0, 255
-        )
-        target_area[halo_mask, 1] = np.clip(
-            target_area[halo_mask, 1] + halo_intensity[halo_mask] * 130, 0, 255
-        )
-        target_area[halo_mask, 2] = np.clip(
-            target_area[halo_mask, 2] + halo_intensity[halo_mask] * 40, 0, 255
-        )
+        target_area[halo_mask, 0] = np.clip(target_area[halo_mask, 0] + halo_b, 0, 255)
+        target_area[halo_mask, 1] = np.clip(target_area[halo_mask, 1] + halo_g, 0, 255)
+        target_area[halo_mask, 2] = np.clip(target_area[halo_mask, 2] + halo_r, 0, 255)
 
         return canvas
 
@@ -776,6 +811,7 @@ def render_flight_frame(
     player_portrait_img,
     car_sprite=None,
     lang="en",
+    render_cache=None,
 ):
     """Renders a single 1080x1920 video frame with 3D Earth, flight/road trajectory, and HUD cards."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
@@ -833,6 +869,8 @@ def render_flight_frame(
         accumulated_dist = int(past_dist + curr_dist)
     else:
         # Phase 3: Outro Recap / Full Global View
+        if render_cache is not None and "outro_frame" in render_cache:
+            return render_cache["outro_frame"]
         is_intro = False
         is_outro = True
         active_leg_idx = num_legs - 1
@@ -1012,7 +1050,13 @@ def render_flight_frame(
         outline=pill_border,
         width=2,
     )
-    flag_ico = draw_flag_badge(nationality, size=(30, 20))
+    flag_ico = None
+    if render_cache is not None:
+        flag_ico = render_cache.get("flag_ico")
+    if flag_ico is None:
+        flag_ico = draw_flag_badge(nationality, size=(30, 20))
+        if render_cache is not None:
+            render_cache["flag_ico"] = flag_ico
     frame.alpha_composite(flag_ico, (pill_x0 + 12, pill_y0 + 9))
     draw.text(
         (pill_x0 + 52, pill_y0 + 19),
@@ -1243,9 +1287,15 @@ def render_flight_frame(
     # 8. Player Persona Portrait (Bottom Right)
     if player_portrait_img:
         pw, ph = 260, 260
-        p_circ = player_portrait_img.resize((pw, ph), Image.Resampling.LANCZOS)
-        mask_c = Image.new("L", (pw, ph), 0)
-        ImageDraw.Draw(mask_c).ellipse((0, 0, pw, ph), fill=255)
+        cached_portrait = render_cache.get("portrait_masked") if render_cache is not None else None
+        if cached_portrait is not None:
+            p_circ, mask_c = cached_portrait
+        else:
+            p_circ = player_portrait_img.resize((pw, ph), Image.Resampling.LANCZOS)
+            mask_c = Image.new("L", (pw, ph), 0)
+            ImageDraw.Draw(mask_c).ellipse((0, 0, pw, ph), fill=255)
+            if render_cache is not None:
+                render_cache["portrait_masked"] = (p_circ, mask_c)
 
         # Outer glowing ring
         draw.ellipse(
@@ -1282,7 +1332,10 @@ def render_flight_frame(
         font=get_font(20, False),
     )
 
-    return frame.convert("RGB")
+    result = frame.convert("RGB")
+    if is_outro and render_cache is not None:
+        render_cache["outro_frame"] = result
+    return result
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1386,19 +1439,29 @@ def render_career_flight_video(
             ffmpeg_exe=FFMPEG_EXE,
         )
 
+        render_cache = {}
+        outro_start_idx = timeline["total_frames"] - timeline["outro_frames"]
+        outro_bytes = None
         with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
             for f_idx in range(timeline["total_frames"]):
-                frame_img = render_flight_frame(
-                    f_idx,
-                    timeline,
-                    puzzle_data,
-                    globe_renderer,
-                    airplane_sprite,
-                    player_portrait_img,
-                    car_sprite=car_sprite,
-                    lang=norm_lang,
-                )
-                pipe_stdin.write(frame_img.tobytes())
+                if f_idx >= outro_start_idx and outro_bytes is not None:
+                    pipe_stdin.write(outro_bytes)
+                else:
+                    frame_img = render_flight_frame(
+                        f_idx,
+                        timeline,
+                        puzzle_data,
+                        globe_renderer,
+                        airplane_sprite,
+                        player_portrait_img,
+                        car_sprite=car_sprite,
+                        lang=norm_lang,
+                        render_cache=render_cache,
+                    )
+                    frame_bytes = frame_img.tobytes()
+                    if f_idx >= outro_start_idx:
+                        outro_bytes = frame_bytes
+                    pipe_stdin.write(frame_bytes)
 
                 if (f_idx + 1) % 60 == 0 or f_idx == timeline["total_frames"] - 1:
                     pct = ((f_idx + 1) / float(timeline["total_frames"])) * 100.0

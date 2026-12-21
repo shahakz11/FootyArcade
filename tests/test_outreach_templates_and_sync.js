@@ -228,6 +228,79 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
 
 const PLAYMAKER_URL_REGEX = /https?:\/\/playmaker\.best[^\s)"'<>]*/gi;
 const LOWERCASE_UTM_TOKEN_REGEX = /^[a-z0-9_]+$/;
+const ALLOWED_UTM_CONTENT_SLOTS = new Set(['hero', 'league_hub', 'game_link', 'cta', 'signature']);
+const EMAIL_SYNTAX_REGEX =
+  /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
+const HTTP_URL_REGEX = /https?:\/\/[^\s)"'<>]+/gi;
+const MIN_OUTREACH_LEADS_PER_LANG = 50;
+const BLOCKED_PRIMARY_PREFIXES = new Set([
+  'support',
+  'soporte',
+  'api',
+  'noreply',
+  'no-reply',
+  'donotreply',
+  'do-not-reply',
+]);
+const KNOWN_PARKED_OR_MISMATCHED_DOMAINS = new Set(['mundomaldini.com', 'rubenmartin.es']);
+
+function validateOfflineContactHygiene(
+  csvRows,
+  normalizeSlug,
+  label,
+  { seenEmails = new Set(), seenCompanies = new Set() } = {}
+) {
+  for (let i = 0; i < csvRows.length; i++) {
+    const row = csvRows[i];
+    const company = (row['Target Company'] || '').trim();
+    const rowLabel = `${label} row ${i + 1} (${company || 'unnamed'})`;
+
+    assert.strictEqual((row['Status'] || '').trim(), 'READY', `${rowLabel}: Status must be READY`);
+
+    assert.ok(company.length > 0, `${rowLabel}: Target Company must not be empty`);
+    const companyKey = normalizeSlug(company);
+    assert.ok(!seenCompanies.has(companyKey), `${rowLabel}: duplicate Target Company "${company}"`);
+    seenCompanies.add(companyKey);
+
+    const email = (row['Recipient Email'] || '').trim();
+    assert.ok(
+      EMAIL_SYNTAX_REGEX.test(email),
+      `${rowLabel}: invalid Recipient Email syntax ${JSON.stringify(email)}`
+    );
+
+    const emailLower = email.toLowerCase();
+    assert.ok(!seenEmails.has(emailLower), `${rowLabel}: duplicate Recipient Email "${email}"`);
+    seenEmails.add(emailLower);
+
+    const atIdx = emailLower.lastIndexOf('@');
+    const localPart = emailLower.slice(0, atIdx);
+    const domain = emailLower.slice(atIdx + 1);
+    assert.ok(
+      !BLOCKED_PRIMARY_PREFIXES.has(localPart),
+      `${rowLabel}: blocked primary inbox prefix "${localPart}@" (${email})`
+    );
+    assert.ok(
+      !KNOWN_PARKED_OR_MISMATCHED_DOMAINS.has(domain),
+      `${rowLabel}: known parked or mismatched domain "${domain}" (${email})`
+    );
+
+    const fallbackRaw = (row['Fallback URL / Handle'] || '').trim();
+    const httpUrls = (fallbackRaw.match(HTTP_URL_REGEX) || []).filter((rawUrl) => {
+      try {
+        const parsed = new URL(rawUrl.replace(/[.,;:!?)]+$/, ''));
+        return (
+          (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.host)
+        );
+      } catch {
+        return false;
+      }
+    });
+    assert.ok(
+      httpUrls.length >= 1,
+      `${rowLabel}: Fallback URL / Handle must contain at least one valid http:// or https:// URL`
+    );
+  }
+}
 
 function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFooter, label }) {
   const matches = body.match(PLAYMAKER_URL_REGEX) || [];
@@ -244,6 +317,7 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
     const utmSource = parsed.searchParams.get('utm_source');
     const utmMedium = parsed.searchParams.get('utm_medium');
     const utmCampaign = parsed.searchParams.get('utm_campaign');
+    const utmContent = parsed.searchParams.get('utm_content');
 
     assert.strictEqual(
       utmSource,
@@ -260,11 +334,16 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
       expectedCampaign,
       `${label}: URL ${cleanUrl} has utm_campaign=${JSON.stringify(utmCampaign)}, expected ${JSON.stringify(expectedCampaign)}`
     );
+    assert.ok(
+      utmContent && ALLOWED_UTM_CONTENT_SLOTS.has(utmContent),
+      `${label}: URL ${cleanUrl} has invalid utm_content=${JSON.stringify(utmContent)}, expected one of ${Array.from(ALLOWED_UTM_CONTENT_SLOTS).join(', ')}`
+    );
 
     for (const [paramName, paramVal] of [
       ['utm_source', utmSource],
       ['utm_medium', utmMedium],
       ['utm_campaign', utmCampaign],
+      ['utm_content', utmContent],
     ]) {
       assert.strictEqual(
         paramVal,
@@ -319,7 +398,12 @@ function runTests() {
 
   const { sandbox, exports: gas } = loadGasOutreach();
 
-  // 1. Unit tests for normalizeProspectSlug and buildOutreachUtmUrl
+  // 1. Unit tests for normalizeProspectSlug and buildPlaymakerUtmUrl (and dead helper removal)
+  assert.strictEqual(
+    typeof sandbox.buildOutreachUtmUrl,
+    'undefined',
+    'Unused buildOutreachUtmUrl helper must be removed from gas_outreach/Code.js'
+  );
   assert.strictEqual(sandbox.normalizeProspectSlug('FotMob'), 'fotmob');
   assert.strictEqual(sandbox.normalizeProspectSlug('FútbolFantasy'), 'futbolfantasy');
   assert.strictEqual(sandbox.normalizeProspectSlug('Comunio España'), 'comunio_espana');
@@ -336,19 +420,27 @@ function runTests() {
   assert.strictEqual(sandbox.normalizeProspectSlug('', ''), 'partner');
 
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best', 'FotMob', false),
-    'https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en'
+    sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', 'hero'),
+    'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero'
   );
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/', 'Biwenger (Diario AS)', true),
-    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
+    sandbox.buildPlaymakerUtmUrl('/es/', 'biwenger_diario_as', 'partner_outreach_es', 'League Hub'),
+    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=league_hub'
   );
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/?lang=es#top', 'Promiedos', true),
-    'https://playmaker.best/es/?lang=es&utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es#top'
+    sandbox.buildPlaymakerUtmUrl('/es/games/linem_up.html', 'Promiedos', 'partner_outreach_es'),
+    'https://playmaker.best/es/games/linem_up.html?utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
   );
+  for (const blankContent of ['', '   ', null, '!!!']) {
+    const built = sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', blankContent);
+    assert.strictEqual(
+      built,
+      'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      `buildPlaymakerUtmUrl must omit utm_content when blank/empty (${JSON.stringify(blankContent)})`
+    );
+  }
   console.log(
-    '  ✓ normalizeProspectSlug and buildOutreachUtmUrl produce deterministic lowercase UTMs'
+    '  ✓ normalizeProspectSlug and buildPlaymakerUtmUrl produce deterministic lowercase UTMs with optional utm_content'
   );
 
   // 2. Parse both CSVs and verify exact 1:1 parity with gas_outreach/Code.js
@@ -359,8 +451,28 @@ function runTests() {
     fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
   );
 
-  assert.strictEqual(enCsvRows.length, 31, 'Expected 31 rows in outreach_english_leads.csv');
-  assert.strictEqual(esCsvRows.length, 36, 'Expected 36 rows in outreach_spanish_leads.csv');
+  assert.ok(
+    enCsvRows.length >= MIN_OUTREACH_LEADS_PER_LANG,
+    `Expected at least ${MIN_OUTREACH_LEADS_PER_LANG} rows in outreach_english_leads.csv, got ${enCsvRows.length}`
+  );
+  assert.ok(
+    esCsvRows.length >= MIN_OUTREACH_LEADS_PER_LANG,
+    `Expected at least ${MIN_OUTREACH_LEADS_PER_LANG} rows in outreach_spanish_leads.csv, got ${esCsvRows.length}`
+  );
+
+  const sharedSeenEmails = new Set();
+  const sharedSeenCompanies = new Set();
+  validateOfflineContactHygiene(enCsvRows, sandbox.normalizeProspectSlug, 'ENGLISH_LEADS', {
+    seenEmails: sharedSeenEmails,
+    seenCompanies: sharedSeenCompanies,
+  });
+  validateOfflineContactHygiene(esCsvRows, sandbox.normalizeProspectSlug, 'SPANISH_LEADS', {
+    seenEmails: sharedSeenEmails,
+    seenCompanies: sharedSeenCompanies,
+  });
+  console.log(
+    `  ✓ Offline contact hygiene passed for ${enCsvRows.length} EN + ${esCsvRows.length} ES (${enCsvRows.length + esCsvRows.length} total) leads`
+  );
 
   validateCsvAndGasParity(enCsvRows, gas.ENGLISH_LEADS, 'ENGLISH_LEADS');
   validateCsvAndGasParity(esCsvRows, gas.SPANISH_LEADS, 'SPANISH_LEADS');
@@ -488,7 +600,20 @@ function runTests() {
     assert.throws(
       () =>
         validateTemplateCompliance({
-          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+          body: `Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Missing utm_content',
+        }),
+      /utm_content/i,
+      'Compliance validator must fail when a playmaker.best link omits utm_content'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
           expectedSlug: 'fotmob',
           isSpanish: false,
           optOutFooter: gas.OUTREACH_OPTOUT_EN,
@@ -497,8 +622,62 @@ function runTests() {
       /opt-out footer/i,
       'Compliance validator must fail when a template omits the opt-out footer'
     );
+    assert.throws(
+      () =>
+        validateOfflineContactHygiene(
+          [
+            {
+              Status: 'READY',
+              'Target Company': 'Bad Support Co',
+              'Recipient Email': 'support@example.com',
+              'Fallback URL / Handle': 'https://example.com',
+            },
+          ],
+          sandbox.normalizeProspectSlug,
+          'BlockedPrefix'
+        ),
+      /blocked primary inbox prefix/i,
+      'Hygiene validator must reject support@ primary inboxes'
+    );
+
+    assert.throws(
+      () =>
+        validateOfflineContactHygiene(
+          [
+            {
+              Status: 'READY',
+              'Target Company': 'Parked Lead',
+              'Recipient Email': 'contacto@mundomaldini.com',
+              'Fallback URL / Handle': 'https://youtube.com/@test',
+            },
+          ],
+          sandbox.normalizeProspectSlug,
+          'ParkedDomain'
+        ),
+      /parked or mismatched domain/i,
+      'Hygiene validator must reject known parked domains'
+    );
+
+    assert.throws(
+      () =>
+        validateOfflineContactHygiene(
+          [
+            {
+              Status: 'READY',
+              'Target Company': 'No Fallback URL Co',
+              'Recipient Email': 'partners@example.com',
+              'Fallback URL / Handle': 'sales@example.com',
+            },
+          ],
+          sandbox.normalizeProspectSlug,
+          'MissingFallbackUrl'
+        ),
+      /at least one valid http/i,
+      'Hygiene validator must require an HTTP/HTTPS URL in Fallback URL / Handle'
+    );
+
     console.log(
-      '  ✓ Validators fail fast on field drift, missing UTMs, or missing opt-out footers'
+      '  ✓ Validators fail fast on field drift, missing UTMs, missing opt-out footers, or contact-hygiene regressions'
     );
   }
 

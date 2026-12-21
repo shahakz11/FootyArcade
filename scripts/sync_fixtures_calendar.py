@@ -18,6 +18,7 @@ import sys
 import json
 import argparse
 import datetime
+import email.utils
 import urllib.request
 import urllib.error
 
@@ -36,6 +37,9 @@ from scripts.alias_utils import (  # noqa: E402
 FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
+API_MAX_RETRIES = 3
+API_BASE_BACKOFF_SECONDS = 5.0
+API_MAX_RETRY_WAIT_SECONDS = 30.0
 
 _CLUB_CANONICAL_LOOKUP_CACHE = None
 
@@ -654,23 +658,100 @@ def _parse_iso_utc(timestamp_str):
 def _is_cache_entry_stale(entry, ttl_hours=None, now_utc=None):
     """
     Determine whether a cached competition entry should be re-fetched.
-    - When ttl_hours is explicitly set: missing/invalid fetched_at or age >= ttl_hours is stale.
-    - When ttl_hours is None (legacy default): entries without fetched_at are treated as fresh
-      for backward compatibility, while timestamped entries expire after DEFAULT_CACHE_TTL_HOURS.
+    - Missing or invalid fetched_at timestamps are always treated as stale.
+    - When ttl_hours is explicitly set: ttl_hours <= 0 or age >= ttl_hours is stale.
+    - When ttl_hours is None: entries expire after DEFAULT_CACHE_TTL_HOURS.
     """
     if not isinstance(entry, dict):
         return True
-    now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+    if ttl_hours is not None and ttl_hours <= 0:
+        return True
     fetched_dt = _parse_iso_utc(entry.get("fetched_at"))
-    if ttl_hours is not None:
-        if ttl_hours <= 0:
-            return True
-        if fetched_dt is None:
-            return True
-        return (now_dt - fetched_dt).total_seconds() >= (ttl_hours * 3600.0)
     if fetched_dt is None:
-        return False
-    return (now_dt - fetched_dt).total_seconds() >= (DEFAULT_CACHE_TTL_HOURS * 3600.0)
+        return True
+    now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+    effective_ttl = DEFAULT_CACHE_TTL_HOURS if ttl_hours is None else ttl_hours
+    return (now_dt - fetched_dt).total_seconds() >= (effective_ttl * 3600.0)
+
+
+def _parse_retry_after_seconds(headers, now_utc=None):
+    """Parse an HTTP Retry-After header (seconds or HTTP-date) capped to API_MAX_RETRY_WAIT_SECONDS."""
+    if not headers:
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None:
+        return None
+    raw_str = str(raw).strip()
+    if not raw_str:
+        return None
+    try:
+        delay = float(raw_str)
+    except ValueError:
+        try:
+            retry_dt = email.utils.parsedate_to_datetime(raw_str)
+            if retry_dt.tzinfo is None:
+                retry_dt = retry_dt.replace(tzinfo=datetime.UTC)
+            now_dt = now_utc or datetime.datetime.now(datetime.UTC)
+            delay = (retry_dt.astimezone(datetime.UTC) - now_dt).total_seconds()
+        except (TypeError, ValueError):
+            return None
+    return max(0.0, min(delay, API_MAX_RETRY_WAIT_SECONDS))
+
+
+def _fetch_competition_matches(
+    comp,
+    headers,
+    max_attempts=API_MAX_RETRIES,
+    base_backoff=API_BASE_BACKOFF_SECONDS,
+    max_retry_wait=API_MAX_RETRY_WAIT_SECONDS,
+):
+    """
+    Fetch matches for a single competition with bounded exponential backoff retries
+    on HTTP 429, HTTP 5xx, and transient network errors.
+    """
+    import time
+
+    url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
+    attempts = max(1, int(max_attempts))
+
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, dict):
+                    return data
+                print(f"  ❌ {comp} error: unexpected non-dict JSON payload")
+                return None
+        except urllib.error.HTTPError as e:
+            retryable = e.code == 429 or 500 <= e.code < 600
+            if retryable and attempt < attempts:
+                retry_after = _parse_retry_after_seconds(getattr(e, "headers", None))
+                backoff = min(base_backoff * (2 ** (attempt - 1)), max_retry_wait)
+                wait_s = min(retry_after, max_retry_wait) if retry_after is not None else backoff
+                print(
+                    f"  ⚠️ {comp} HTTP {e.code} (attempt {attempt}/{attempts}); "
+                    f"retrying in {wait_s:.1f}s..."
+                )
+                time.sleep(wait_s)
+                continue
+            print(f"  ❌ {comp} error: {e}")
+            return None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            if attempt < attempts:
+                wait_s = min(base_backoff * (2 ** (attempt - 1)), max_retry_wait)
+                print(
+                    f"  ⚠️ {comp} transient network error (attempt {attempt}/{attempts}): {e}; "
+                    f"retrying in {wait_s:.1f}s..."
+                )
+                time.sleep(wait_s)
+                continue
+            print(f"  ❌ {comp} error: {e}")
+            return None
+        except Exception as e:
+            print(f"  ❌ {comp} error: {e}")
+            return None
+    return None
 
 
 def sync_football_data_api(
@@ -678,6 +759,7 @@ def sync_football_data_api(
     raw_cache_path="data/raw_api/football_data_raw.json",
     ttl_hours=None,
     refresh=False,
+    strict_sync=False,
 ):
     """
     Sync and build authentic calendar from Football-Data.org API with rate limit safety.
@@ -713,6 +795,12 @@ def sync_football_data_api(
 
     if stale_comps:
         if not token:
+            if strict_sync:
+                print(
+                    "❌ Strict sync failed: FOOTBALL_DATA_API_KEY is missing while "
+                    f"competitions require refresh: {', '.join(stale_comps)}"
+                )
+                sys.exit(1)
             if not raw_data:
                 print(
                     "⚠️ No API key provided! You can pass --api-key or export FOOTBALL_DATA_API_KEY."
@@ -726,20 +814,14 @@ def sync_football_data_api(
             fetched_any = False
             for comp in stale_comps:
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
-                url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
-                req = urllib.request.Request(url, headers=headers)
-                try:
-                    with urllib.request.urlopen(req, timeout=15) as resp:
-                        data = json.loads(resp.read().decode("utf-8"))
-                        if isinstance(data, dict):
-                            data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
-                                "%Y-%m-%dT%H:%M:%SZ"
-                            )
-                            raw_data[comp] = data
-                            fetched_any = True
-                            print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
-                except Exception as e:
-                    print(f"  ❌ {comp} error: {e}")
+                data = _fetch_competition_matches(comp, headers)
+                if isinstance(data, dict):
+                    data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
+                        "%Y-%m-%dT%H:%M:%SZ"
+                    )
+                    raw_data[comp] = data
+                    fetched_any = True
+                    print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
                 time.sleep(6.5)  # respect 10 calls/min rate limit
 
             if fetched_any:
@@ -750,6 +832,12 @@ def sync_football_data_api(
                 with open(tmp_cache, "w", encoding="utf-8") as f:
                     json.dump(raw_data, f, indent=2, ensure_ascii=False)
                 os.replace(tmp_cache, raw_cache_path)
+            elif strict_sync:
+                print(
+                    "❌ Strict sync failed: API fetch failed for all attempted competitions: "
+                    f"{', '.join(stale_comps)}"
+                )
+                sys.exit(1)
 
     # Process all matches
     TOP_TEAMS = {
@@ -910,6 +998,11 @@ def main():
         action="store_true",
         help="Force re-fetch all configured competitions ignoring cache TTL",
     )
+    parser.add_argument(
+        "--strict-sync",
+        action="store_true",
+        help="Exit non-zero if FOOTBALL_DATA_API_KEY is missing while competitions are stale or if all API fetches fail",
+    )
 
     args = parser.parse_args()
 
@@ -936,7 +1029,12 @@ def main():
         return
 
     if args.sync_api:
-        sync_football_data_api(args.api_key, ttl_hours=args.ttl_hours, refresh=args.refresh)
+        sync_football_data_api(
+            args.api_key,
+            ttl_hours=args.ttl_hours,
+            refresh=args.refresh,
+            strict_sync=args.strict_sync,
+        )
         return
 
     # Default to validate & summary

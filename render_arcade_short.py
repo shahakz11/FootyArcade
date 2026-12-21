@@ -22,6 +22,8 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    draw_caption_overlay,
+    get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
@@ -216,13 +218,10 @@ def render_transfer_card(
     return card
 
 
-def render_mystery_spotlight_card(
-    from_club, to_club, fee_str, countdown_sec, card_width=920, card_height=420
+def _build_mystery_spotlight_card_base(
+    from_club, to_club, fee_str, card_width=920, card_height=420
 ):
-    """
-    Renders the dramatic large Mystery Centerpiece Card with player silhouette,
-    circular countdown dial, and glowing mystery aura.
-    """
+    """Pre-renders the static portion of the Mystery Centerpiece Card."""
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
@@ -283,8 +282,39 @@ def render_mystery_spotlight_card(
         width=4,
     )
 
+    # Bottom Mystery Teaser Text
+    font_teaser = get_font(34, bold=True)
+    draw.text(
+        (center_x, 385),
+        "CAN YOU NAME HIM BEFORE TIME OUT?",
+        fill=(255, 215, 0, 255),
+        font=font_teaser,
+        anchor="mm",
+    )
+
+    return card
+
+
+def render_mystery_spotlight_card(
+    from_club, to_club, fee_str, countdown_sec, card_width=920, card_height=420, base_card=None
+):
+    """
+    Renders the dramatic large Mystery Centerpiece Card with player silhouette,
+    circular countdown dial, and glowing mystery aura.
+    """
+    if base_card is not None:
+        card = base_card.copy()
+    else:
+        card = _build_mystery_spotlight_card_base(
+            from_club, to_club, fee_str, card_width=card_width, card_height=card_height
+        )
+
     # Dynamic Arc countdown
     if countdown_sec is not None:
+        draw = ImageDraw.Draw(card)
+        center_x = card_width // 2
+        timer_cy = 280
+        dial_r = 52
         rem_clamped = max(0.0, min(3.0, countdown_sec))
         frac = rem_clamped / 3.0
         angle = int(360 * frac)
@@ -307,16 +337,6 @@ def render_mystery_spotlight_card(
             font=font_timer,
             anchor="mm",
         )
-
-    # Bottom Mystery Teaser Text
-    font_teaser = get_font(34, bold=True)
-    draw.text(
-        (center_x, 385),
-        "CAN YOU NAME HIM BEFORE TIME OUT?",
-        fill=(255, 215, 0, 255),
-        font=font_teaser,
-        anchor="mm",
-    )
 
     return card
 
@@ -531,6 +551,7 @@ def build_arcade_timeline(
         requested_cues.append(
             {
                 "key": key,
+                "text": info.get("text", ""),
                 "wav_path": info.get("wav_path"),
                 "requested_start": float(requested_start),
                 "duration": dur,
@@ -679,6 +700,35 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     fee_str=format_fee(s2.get("transfer_fee", 0)),
                 )
 
+        # Pre-render static mystery spotlight card base once outside the frame loop
+        static_mystery_base = None
+        mystery_from_club = ""
+        mystery_to_club = ""
+        mystery_fee_str = ""
+        if len(transfers) > 0:
+            if game_id == "top_transfers":
+                t1 = transfers[0]
+                mystery_from_club = t1.get("from_club_name", "Origin Club")
+                mystery_to_club = t1.get("to_club_name") or target_name
+                mystery_fee_str = format_fee(t1.get("transfer_fee", 0))
+            else:
+                s_mystery = transfers[-1]
+                mystery_from_club = "Mystery Origin"
+                mystery_to_club = s_mystery.get("to_club_name") or s_mystery.get(
+                    "from_club_name", "First Club"
+                )
+                mystery_fee_str = (
+                    format_fee(s_mystery.get("transfer_fee", 0))
+                    if s_mystery.get("transfer_fee")
+                    else "YOUTH / ACADEMY"
+                )
+            static_mystery_base = _build_mystery_spotlight_card_base(
+                from_club=mystery_from_club,
+                to_club=mystery_to_club,
+                fee_str=mystery_fee_str,
+            )
+
+        caption_cache = {}
         cmd = build_rawvideo_pipe_cmd(
             output_path,
             width=WIDTH,
@@ -689,61 +739,86 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
             faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
         )
+        # Pre-compose static canvas layers shared across all frames
+        base_canvas = bg_base.copy()
+        base_canvas.alpha_composite(header_base, (0, 40))
+        base_canvas.alpha_composite(cta_base, (0, HEIGHT - 240))
+
+        frame_bytes_cache = {}
         with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
             for f_idx in range(TOTAL_FRAMES):
                 t = f_idx / FPS
-                frame_img = bg_base.copy()
-                frame_img.alpha_composite(header_base, (0, 40))
+                has_stage_1 = t >= 3.5
+                has_stage_2 = t >= 7.0
+                has_mystery = t >= 10.5 and static_mystery_base is not None
 
-                if game_id == "top_transfers":
-                    # Card #5 (Warmup) enters at t=3.5s
-                    if t >= 3.5 and static_card_5 is not None:
-                        frame_img.alpha_composite(static_card_5, (80, 260))
+                active_caption = get_active_caption_text(resolved_schedule, t)
+                if has_mystery:
+                    countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
+                    rem_clamped = max(0.0, min(3.0, countdown_rem))
+                    angle = int(360 * (rem_clamped / 3.0))
+                    display_sec = int(math.ceil(rem_clamped)) if rem_clamped > 0 else 0
+                    state_key = (
+                        has_stage_1,
+                        has_stage_2,
+                        True,
+                        angle,
+                        display_sec,
+                        active_caption,
+                    )
+                else:
+                    countdown_rem = None
+                    state_key = (has_stage_1, has_stage_2, False, None, None, active_caption)
 
-                    # Card #2 (Mid-tier) enters at t=7.0s
-                    if t >= 7.0 and static_card_2 is not None:
-                        frame_img.alpha_composite(static_card_2, (80, 470))
+                frame_bytes = frame_bytes_cache.get(state_key)
+                if frame_bytes is None:
+                    frame_img = base_canvas.copy()
 
-                    # Card #1 (Centerpiece Mystery) enters at t=10.5s
-                    if t >= 10.5 and len(transfers) > 0:
-                        t1 = transfers[0]
-                        countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
-                        c1 = render_mystery_spotlight_card(
-                            from_club=t1.get("from_club_name", "Origin Club"),
-                            to_club=t1.get("to_club_name") or target_name,
-                            fee_str=format_fee(t1.get("transfer_fee", 0)),
-                            countdown_sec=countdown_rem,
+                    if game_id == "top_transfers":
+                        if has_stage_1 and static_card_5 is not None:
+                            frame_img.alpha_composite(static_card_5, (80, 260))
+                        if has_stage_2 and static_card_2 is not None:
+                            frame_img.alpha_composite(static_card_2, (80, 470))
+                        if has_mystery:
+                            c1 = render_mystery_spotlight_card(
+                                from_club=mystery_from_club,
+                                to_club=mystery_to_club,
+                                fee_str=mystery_fee_str,
+                                countdown_sec=countdown_rem,
+                                base_card=static_mystery_base,
+                            )
+                            frame_img.alpha_composite(c1, (80, 680))
+                    else:  # transfer_destination
+                        if has_stage_1 and static_step_1 is not None:
+                            frame_img.alpha_composite(static_step_1, (80, 260))
+                        if has_stage_2 and static_step_2 is not None:
+                            frame_img.alpha_composite(static_step_2, (80, 460))
+                        if has_mystery:
+                            c_myst = render_mystery_spotlight_card(
+                                from_club=mystery_from_club,
+                                to_club=mystery_to_club,
+                                fee_str=mystery_fee_str,
+                                countdown_sec=countdown_rem,
+                                base_card=static_mystery_base,
+                            )
+                            frame_img.alpha_composite(c_myst, (80, 660))
+
+                    # Synchronized burned-in caption inside the 9:16 safe zone
+                    if active_caption:
+                        frame_img = draw_caption_overlay(
+                            frame_img,
+                            active_caption,
+                            cache=caption_cache,
+                            safe_x=(70, 1010),
+                            safe_y=(1420, 1650),
                         )
-                        frame_img.alpha_composite(c1, (80, 680))
 
-                else:  # transfer_destination
-                    # Step 1 enters at t=3.5s
-                    if t >= 3.5 and static_step_1 is not None:
-                        frame_img.alpha_composite(static_step_1, (80, 260))
+                    frame_bytes = frame_img.convert("RGB").tobytes()
+                    # Cache non-countdown states and reuse across identical frames
+                    if not has_mystery or countdown_rem == 0.0 or countdown_rem >= 3.0:
+                        frame_bytes_cache[state_key] = frame_bytes
 
-                    # Step 2 enters at t=7.0s
-                    if t >= 7.0 and static_step_2 is not None:
-                        frame_img.alpha_composite(static_step_2, (80, 460))
-
-                    # Step 3 (Mystery Origin Club) enters at t=10.5s
-                    if t >= 10.5 and len(transfers) > 0:
-                        countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
-                        s_mystery = transfers[-1]
-                        c_myst = render_mystery_spotlight_card(
-                            from_club="Mystery Origin",
-                            to_club=s_mystery.get("to_club_name")
-                            or s_mystery.get("from_club_name", "First Club"),
-                            fee_str=format_fee(s_mystery.get("transfer_fee", 0))
-                            if s_mystery.get("transfer_fee")
-                            else "YOUTH / ACADEMY",
-                            countdown_sec=countdown_rem,
-                        )
-                        frame_img.alpha_composite(c_myst, (80, 660))
-
-                # Bottom CTA is always visible or intensifies after mystery
-                frame_img.alpha_composite(cta_base, (0, HEIGHT - 240))
-
-                pipe_stdin.write(frame_img.convert("RGB").tobytes())
+                pipe_stdin.write(frame_bytes)
 
                 if f_idx % 60 == 0:
                     print(

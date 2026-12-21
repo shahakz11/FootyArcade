@@ -113,6 +113,64 @@ class TestContextualScheduler(unittest.TestCase):
             f"Expected club_connect entity freeze violation, got: {viols}",
         )
 
+    def test_played_with_and_linem_up_entity_freeze_detection(self):
+        """Verifies audit_schedule_freeze rejects injected Played With player repeats and Lin'em Up clash repeats."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        fresh_ledger = build_schedule_ledger(
+            total_days=365, freeze_before="2026-07-26", existing_ledger={}
+        )
+        valid, issues = audit_schedule_freeze(fresh_ledger, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"Fresh 365-day ledger violated entity/puzzle freeze: {issues}")
+
+        meta = load_puzzle_metadata()
+        dates = sorted(fresh_ledger.keys())
+
+        # 1. Inject a Lin'em Up clash-pair repeat within 5 days using two distinct puzzle IDs for the same clash
+        clash_dup_pair = next(
+            (pnums[:2] for pnums in meta["linem_up_clash_puzzles"].values() if len(pnums) >= 2),
+            None,
+        )
+        self.assertIsNotNone(
+            clash_dup_pair, "Expected at least one clash pair with >=2 puzzles in Lin'em Up CSV"
+        )
+        mutated_lu = json.loads(json.dumps(fresh_ledger))
+        mutated_lu[dates[10]]["puzzles"]["linem_up"] = clash_dup_pair[0]
+        mutated_lu[dates[15]]["puzzles"]["linem_up"] = clash_dup_pair[1]
+        lu_valid, lu_viols = audit_schedule_freeze(mutated_lu, entity_freeze_after="2026-07-26")
+        self.assertFalse(
+            lu_valid, "Audit must fail when the same Lin'em Up clash pair repeats within 40 days"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in linem_up" in v for v in lu_viols),
+            f"Expected linem_up entity freeze violation, got: {lu_viols}",
+        )
+
+        # 2. Inject a Played With mystery_id repeat within 5 days using two distinct puzzle IDs
+        pw_p1 = fresh_ledger[dates[10]]["puzzles"]["played_with"]
+        pw_p2 = fresh_ledger[dates[15]]["puzzles"]["played_with"]
+        self.assertNotEqual(pw_p1, pw_p2)
+        patched_meta = dict(meta)
+        patched_pw_ids = dict(meta["puzzle_to_played_with_mystery_id"])
+        patched_pw_names = dict(meta["puzzle_to_played_with_mystery_name"])
+        patched_pw_ids[pw_p2] = patched_pw_ids[pw_p1]
+        patched_pw_names[pw_p2] = patched_pw_names[pw_p1]
+        patched_meta["puzzle_to_played_with_mystery_id"] = patched_pw_ids
+        patched_meta["puzzle_to_played_with_mystery_name"] = patched_pw_names
+
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta):
+            pw_valid, pw_viols = audit_schedule_freeze(
+                fresh_ledger, entity_freeze_after="2026-07-26"
+            )
+        self.assertFalse(
+            pw_valid, "Audit must fail when the same Played With mystery_id repeats within 100 days"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in played_with" in v for v in pw_viols),
+            f"Expected played_with entity freeze violation, got: {pw_viols}",
+        )
+
     def test_freeze_before_historical_preservation_and_determinism(self):
         """Verifies --freeze-before preserves historical assignments, backfills missing modes, and is deterministic."""
         freeze_date = "2026-12-19"

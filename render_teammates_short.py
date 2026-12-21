@@ -15,7 +15,6 @@ import os
 import sys
 import json
 import math
-import inspect
 import asyncio
 import hashlib
 import argparse
@@ -45,15 +44,17 @@ except Exception:
 
 from audio_sfx import build_audio_track
 from narration_tts import (
-    synthesize_text_to_wav,
     generate_narration_audio_track_from_cues,
+    pre_synthesize_voice_script,
 )
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
+    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
+    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
@@ -533,58 +534,56 @@ def _apply_circular_mask(
     return out
 
 
-def render_teammates_frame(
-    bg_image: Any,
-    puzzle_data: dict[str, Any],
-    portrait_img: Image.Image,
-    round_num: int = 5,
-    frame_idx: int = 0,
-    total_frames: int = 315,
+_DIM_OVERLAY: Image.Image | None = None
+
+
+def _get_dim_overlay() -> Image.Image:
+    global _DIM_OVERLAY
+    if _DIM_OVERLAY is None:
+        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), (8, 12, 22, 145))
+    return _DIM_OVERLAY
+
+
+def _get_cached_circular_portrait(
+    portrait_img: Image.Image | None,
+    border_col: tuple[int, int, int],
+    render_cache: dict[str, Any] | None = None,
+) -> Image.Image | None:
+    if portrait_img is None:
+        return None
+    cache_key = f"circ_portrait_{id(portrait_img)}_{border_col}"
+    if render_cache is not None and cache_key in render_cache:
+        return render_cache[cache_key]
+    resized_key = f"resized_portrait_{id(portrait_img)}"
+    if render_cache is not None and resized_key in render_cache:
+        resized = render_cache[resized_key]
+    else:
+        resized = portrait_img.resize((420, 420), Image.Resampling.LANCZOS)
+        if render_cache is not None:
+            render_cache[resized_key] = resized
+    circ_portrait = _apply_circular_mask(resized, border_col, border_width=10)
+    if render_cache is not None:
+        render_cache[cache_key] = circ_portrait
+    return circ_portrait
+
+
+def _build_teammates_static_overlay(
+    phase: str,
+    main_name: str,
+    round_num: int,
+    tier_label: str,
+    tier_color: tuple[int, int, int],
+    clubs_text: str,
+    tm_name: str,
+    peak_val_str: str,
+    circ_portrait: Image.Image | None,
     lang: str = "en",
 ) -> Image.Image:
-    """
-    Renders a single 1080x1920 frame for the Teammates Short:
-    - Phase 1 (0.00 - 0.20): Hook ("GUESS THE TEAMMATE" + Main Player)
-    - Phase 2 (0.20 - 0.45): Teammate Photo + Shared Club(s) + Difficulty Tier
-    - Phase 3 (0.45 - 0.72): 3-2-1 Countdown Timer
-    - Phase 4 (0.72 - 1.00): Reveal (Teammate Name + Peak Market Value) + CTA
-    """
+    """Builds the static RGBA UI overlay (cards, portrait, typography) for a given phase."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    if bg_image is None:
-        base = create_fallback_background(WIDTH, HEIGHT)
-    elif isinstance(bg_image, np.ndarray):
-        if bg_image.shape[:2] != (HEIGHT, WIDTH):
-            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
-        base = Image.fromarray(cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)).convert("RGBA")
-    elif isinstance(bg_image, Image.Image):
-        base = bg_image.convert("RGBA")
-        if base.size != (WIDTH, HEIGHT):
-            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
-    else:
-        base = create_fallback_background(WIDTH, HEIGHT)
-
-    # Dim background for crisp UI contrast
-    dim_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (8, 12, 22, 145))
-    base = Image.alpha_composite(base, dim_overlay)
-
-    progress = frame_idx / max(1, total_frames - 1)
-    main_player = puzzle_data.get("main_player", {})
-    main_name = main_player.get("name", "Mystery Star")
-    teammates = puzzle_data.get("teammates", [])
-    idx = max(0, min(len(teammates) - 1, round_num - 1))
-    tm = teammates[idx] if teammates else {}
-
-    tm_name = tm.get("name", "Jugador Desconocido" if norm_lang == "es" else "Unknown Player")
-    shared_clubs = tm.get("shared_clubs", [])
-    clubs_text = (
-        ", ".join(shared_clubs[:3])
-        if shared_clubs
-        else ("Mismo Club" if norm_lang == "es" else "Same Club")
-    )
-    if len(shared_clubs) > 3:
-        clubs_text += f" +{len(shared_clubs) - 3}"
-    peak_val_str = format_market_value(tm.get("peak_value_eur", 0))
-    tier_label, tier_color = get_difficulty_tier(round_num, lang=norm_lang)
+    show_clue = phase != "intro"
+    show_countdown = phase == "countdown"
+    show_reveal = phase == "reveal"
 
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
@@ -607,11 +606,6 @@ def render_teammates_frame(
         width=3,
     )
 
-    # Show Teammate Portrait + Hint Card from progress >= 0.15
-    show_clue = progress >= 0.15
-    show_countdown = 0.45 <= progress < 0.72
-    show_reveal = progress >= 0.72
-
     if show_clue:
         # Shared Clubs Hint Pill
         draw_ol.rounded_rectangle(
@@ -623,7 +617,7 @@ def render_teammates_frame(
         )
 
     if show_countdown:
-        # Countdown Banner + Progress Bar
+        # Static Countdown Banner + Progress Bar Background Track
         draw_ol.rounded_rectangle(
             (140, 1200, WIDTH - 140, 1430),
             radius=28,
@@ -631,13 +625,7 @@ def render_teammates_frame(
             outline=(255, 179, 0, 240),
             width=4,
         )
-        cd_frac = (progress - 0.45) / 0.27
-        bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
         draw_ol.rounded_rectangle((180, 1380, WIDTH - 180, 1402), radius=11, fill=(50, 55, 75, 200))
-        if bar_w > 12:
-            draw_ol.rounded_rectangle(
-                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
-            )
 
     if show_reveal:
         # Reveal Card (Teammate Name + Peak Value)
@@ -658,19 +646,13 @@ def render_teammates_frame(
         width=3,
     )
 
-    base = Image.alpha_composite(base, overlay)
-
     # Composite circular portrait in center (Y=470..930)
-    if show_clue and portrait_img is not None:
-        border_col = (0, 230, 118) if show_reveal else tier_color
-        circ_portrait = _apply_circular_mask(
-            portrait_img.resize((420, 420), Image.Resampling.LANCZOS), border_col, border_width=10
-        )
+    if show_clue and circ_portrait is not None:
         px = (WIDTH - circ_portrait.width) // 2
         py = 475
-        base.alpha_composite(circ_portrait, (px, py))
+        overlay.alpha_composite(circ_portrait, (px, py))
 
-    draw = ImageDraw.Draw(base)
+    draw = ImageDraw.Draw(overlay)
 
     # Header Texts
     draw_text_with_outline_and_shadow(
@@ -739,8 +721,6 @@ def render_teammates_frame(
         )
 
     if show_countdown:
-        cd_frac = (progress - 0.45) / 0.27
-        cd_num = 3 - min(2, int(cd_frac * 3))
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 1255),
@@ -748,14 +728,6 @@ def render_teammates_frame(
             font=get_font(34, bold=True),
             fill_color=(255, 213, 79),
             stroke_width=4,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1325),
-            str(cd_num),
-            font=get_font(84, bold=True),
-            fill_color=(255, 255, 255),
-            stroke_width=6,
         )
 
     if show_reveal:
@@ -799,6 +771,157 @@ def render_teammates_frame(
         stroke_width=4,
     )
 
+    return overlay
+
+
+def render_teammates_frame(
+    bg_image: Any,
+    puzzle_data: dict[str, Any],
+    portrait_img: Image.Image,
+    round_num: int = 5,
+    frame_idx: int = 0,
+    total_frames: int = 315,
+    lang: str = "en",
+    render_cache: dict[str, Any] | None = None,
+    caption_text: str | None = None,
+    caption_cache: dict[Any, Image.Image] | None = None,
+) -> Image.Image:
+    """
+    Renders a single 1080x1920 frame for the Teammates Short:
+    - Phase 1 (0.00 - 0.20): Hook ("GUESS THE TEAMMATE" + Main Player)
+    - Phase 2 (0.20 - 0.45): Teammate Photo + Shared Club(s) + Difficulty Tier
+    - Phase 3 (0.45 - 0.72): 3-2-1 Countdown Timer
+    - Phase 4 (0.72 - 1.00): Reveal (Teammate Name + Peak Market Value) + CTA
+    """
+    dim_overlay = _get_dim_overlay()
+    if bg_image is None:
+        if render_cache is not None and "dimmed_fallback_bg" in render_cache:
+            base = render_cache["dimmed_fallback_bg"]
+        else:
+            base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
+            if render_cache is not None:
+                render_cache["dimmed_fallback_bg"] = base
+    elif isinstance(bg_image, np.ndarray):
+        if bg_image.shape[:2] != (HEIGHT, WIDTH):
+            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
+        base = Image.alpha_composite(
+            Image.fromarray(cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)).convert("RGBA"),
+            dim_overlay,
+        )
+    elif isinstance(bg_image, Image.Image):
+        if (
+            render_cache is not None
+            and "fallback_bg_id" in render_cache
+            and id(bg_image) == render_cache["fallback_bg_id"]
+            and "dimmed_fallback_bg" in render_cache
+        ):
+            base = render_cache["dimmed_fallback_bg"]
+        else:
+            base_raw = bg_image.convert("RGBA")
+            if base_raw.size != (WIDTH, HEIGHT):
+                base_raw = center_crop_and_fill_pil(base_raw, WIDTH, HEIGHT)
+            base = Image.alpha_composite(base_raw, dim_overlay)
+            if (
+                render_cache is not None
+                and "fallback_bg_id" in render_cache
+                and id(bg_image) == render_cache["fallback_bg_id"]
+            ):
+                render_cache["dimmed_fallback_bg"] = base
+    else:
+        base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
+
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    progress = frame_idx / max(1, total_frames - 1)
+    main_player = puzzle_data.get("main_player", {})
+    main_name = main_player.get("name", "Mystery Star")
+    teammates = puzzle_data.get("teammates", [])
+    idx = max(0, min(len(teammates) - 1, round_num - 1))
+    tm = teammates[idx] if teammates else {}
+
+    tm_name = tm.get("name", "Jugador Desconocido" if norm_lang == "es" else "Unknown Player")
+    shared_clubs = tm.get("shared_clubs", [])
+    clubs_text = (
+        ", ".join(shared_clubs[:3])
+        if shared_clubs
+        else ("Mismo Club" if norm_lang == "es" else "Same Club")
+    )
+    if len(shared_clubs) > 3:
+        clubs_text += f" +{len(shared_clubs) - 3}"
+    peak_val_str = format_market_value(tm.get("peak_value_eur", 0))
+    tier_label, tier_color = get_difficulty_tier(round_num, lang=norm_lang)
+
+    # Determine discrete visual phase
+    show_clue = progress >= 0.15
+    show_countdown = 0.45 <= progress < 0.72
+    show_reveal = progress >= 0.72
+    if not show_clue:
+        phase = "intro"
+    elif show_reveal:
+        phase = "reveal"
+    elif show_countdown:
+        phase = "countdown"
+    else:
+        phase = "clue"
+
+    overlay_key = f"phase_overlay_{phase}_{norm_lang}"
+    static_overlay = render_cache.get(overlay_key) if render_cache is not None else None
+    if static_overlay is None:
+        circ_portrait = None
+        if show_clue and portrait_img is not None:
+            border_col = (0, 230, 118) if show_reveal else tier_color
+            circ_portrait = _get_cached_circular_portrait(
+                portrait_img, border_col, render_cache=render_cache
+            )
+        static_overlay = _build_teammates_static_overlay(
+            phase=phase,
+            main_name=main_name,
+            round_num=round_num,
+            tier_label=tier_label,
+            tier_color=tier_color,
+            clubs_text=clubs_text,
+            tm_name=tm_name,
+            peak_val_str=peak_val_str,
+            circ_portrait=circ_portrait,
+            lang=norm_lang,
+        )
+        if render_cache is not None:
+            render_cache[overlay_key] = static_overlay
+
+    base = Image.alpha_composite(base, static_overlay)
+
+    if show_countdown:
+        draw = ImageDraw.Draw(base)
+        cd_frac = (progress - 0.45) / 0.27
+        bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
+        if bar_w > 12:
+            draw.rounded_rectangle(
+                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
+            )
+        cd_num = 3 - min(2, int(cd_frac * 3))
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 1325),
+            str(cd_num),
+            font=get_font(84, bold=True),
+            fill_color=(255, 255, 255),
+            stroke_width=6,
+        )
+
+    if caption_text:
+        base = draw_caption_overlay(
+            base,
+            caption_text,
+            cache=caption_cache,
+            safe_x=(70, 1010),
+            safe_y=(1468, 1572),
+            font_size=34,
+            min_font_size=22,
+            max_lines=2,
+            padding_x=24,
+            padding_y=10,
+            line_spacing=6,
+        )
+
     return base
 
 
@@ -808,8 +931,11 @@ async def _synthesize_teammates_voice(
     duration: float,
     temp_dir: str,
     lang: str = "en",
-) -> str | None:
-    """Synthesizes TTS cues using narration_tts.py, returning WAV path or None."""
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """
+    Concurrently synthesizes TTS cues via pre_synthesize_voice_script, returning
+    (master_voice_wav_path, resolved_caption_schedule).
+    """
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     main_name = puzzle_data.get("main_player", {}).get(
         "name", "esta estrella" if norm_lang == "es" else "this star"
@@ -823,32 +949,46 @@ async def _synthesize_teammates_voice(
     )
 
     if norm_lang == "es":
-        cues_text = [
-            (f"¡Adivina al compañero de {main_name}!", 0.15),
-            (f"Jugaron juntos en {clubs}.", duration * 0.22),
-            (f"¡Es {tm_name}!", duration * 0.72),
+        cue_specs = [
+            ("intro", f"¡Adivina al compañero de {main_name}!", 0.15),
+            ("clue", f"Jugaron juntos en {clubs}.", duration * 0.22),
+            ("reveal", f"¡Es {tm_name}!" if tm_name else "¡Hora de revelar!", duration * 0.72),
         ]
     else:
-        cues_text = [
-            (f"Guess {main_name}'s teammate!", 0.15),
-            (f"They played together at {clubs}.", duration * 0.22),
-            (f"It's {tm_name}!", duration * 0.72),
+        cue_specs = [
+            ("intro", f"Guess {main_name}'s teammate!", 0.15),
+            ("clue", f"They played together at {clubs}.", duration * 0.22),
+            ("reveal", f"It's {tm_name}!" if tm_name else "Reveal time!", duration * 0.72),
         ]
+    script_dict = {key: txt for key, txt, _ in cue_specs if txt}
+    if norm_lang != "en":
+        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir, lang=norm_lang)
+    else:
+        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir)
+
     cue_placements = []
-    for i, (txt, ts) in enumerate(cues_text):
-        wav_p = os.path.join(temp_dir, f"tts_cue_{i}.wav")
-        res = synthesize_text_to_wav(txt, wav_p, lang=norm_lang)
-        if inspect.isawaitable(res):
-            res = await res
-        resolved_path = res if isinstance(res, str) else (wav_p if res else None)
-        if resolved_path and os.path.exists(resolved_path):
-            cue_placements.append((resolved_path, ts))
+    meta_by_wav: dict[str, tuple[str, str]] = {}
+    for key, txt, ts in cue_specs:
+        info = synthesized.get(key)
+        if not info:
+            continue
+        wav_path = info.get("wav_path")
+        if wav_path and os.path.exists(wav_path):
+            cue_placements.append((wav_path, ts))
+            meta_by_wav[wav_path] = (key, info.get("text") or txt)
 
     if not cue_placements:
-        return None
+        return None, []
 
     voice_wav = os.path.join(temp_dir, "voice_master.wav")
-    return generate_narration_audio_track_from_cues(cue_placements, duration, voice_wav)
+    res_wav, resolved_timeline = generate_narration_audio_track_from_cues(
+        cue_placements, duration, voice_wav, return_timeline=True
+    )
+    caption_schedule: list[dict[str, Any]] = []
+    for entry in resolved_timeline:
+        key, txt = meta_by_wav.get(entry.get("wav_path", ""), ("", ""))
+        caption_schedule.append({**entry, "key": key, "text": txt})
+    return res_wav, caption_schedule
 
 
 def render_teammates_video(
@@ -902,9 +1042,10 @@ def render_teammates_video(
     with tempfile.TemporaryDirectory() as temp_dir:
         # 3. Build SFX + optional TTS audio track before opening FFmpeg pipe
         voice_wav = None
+        caption_schedule: list[dict[str, Any]] = []
         if not no_tts:
             try:
-                voice_wav = asyncio.run(
+                voice_wav, caption_schedule = asyncio.run(
                     _synthesize_teammates_voice(
                         puzzle_data, round_num, duration, temp_dir, lang=norm_lang
                     )
@@ -912,6 +1053,7 @@ def render_teammates_video(
             except Exception as e:
                 print(f"⚠️ TTS unavailable, falling back to SFX only: {e}")
                 voice_wav = None
+                caption_schedule = []
 
         sfx_events = [
             ("whoosh", 0.05),
@@ -937,6 +1079,8 @@ def render_teammates_video(
             ffmpeg_exe=FFMPEG_EXE,
         )
         fallback_bg = create_fallback_background(WIDTH, HEIGHT)
+        render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
+        caption_cache: dict[Any, Image.Image] = {}
         try:
             with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
                 for f_idx in range(total_frames):
@@ -949,6 +1093,7 @@ def render_teammates_video(
                         if ret and frame is not None:
                             bg_frame = frame
 
+                    active_caption = get_active_caption_text(caption_schedule, f_idx / fps)
                     pil_frame = render_teammates_frame(
                         bg_frame,
                         puzzle_data,
@@ -957,6 +1102,9 @@ def render_teammates_video(
                         frame_idx=f_idx,
                         total_frames=total_frames,
                         lang=norm_lang,
+                        render_cache=render_cache,
+                        caption_text=active_caption,
+                        caption_cache=caption_cache,
                     )
                     pipe_stdin.write(pil_frame.convert("RGB").tobytes())
         finally:

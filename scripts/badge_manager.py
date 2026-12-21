@@ -5,6 +5,7 @@ Resolves club names to official crest images with alias normalization,
 local disk caching, and high-fidelity procedural fallback generation.
 """
 
+from collections import OrderedDict
 import os
 import re
 import json
@@ -16,6 +17,25 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BADGES_DIR = os.path.join(BASE_DIR, "assets", "badges")
 RAW_DATA_PATH = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.json")
 ALIASES_PATH = os.path.join(BASE_DIR, "data", "aliases_config.json")
+
+MAX_BADGE_CACHE_SIZE = 256
+_BADGE_IMAGE_CACHE: OrderedDict[tuple[str, str, tuple[int, int]], Image.Image] = OrderedDict()
+
+
+def clear_badge_cache() -> None:
+    """Clears the in-memory club badge LRU cache."""
+    _BADGE_IMAGE_CACHE.clear()
+
+
+def _store_badge_in_cache(
+    cache_key: tuple[str, str, tuple[int, int]], img: Image.Image
+) -> Image.Image:
+    _BADGE_IMAGE_CACHE[cache_key] = img
+    _BADGE_IMAGE_CACHE.move_to_end(cache_key)
+    while len(_BADGE_IMAGE_CACHE) > MAX_BADGE_CACHE_SIZE:
+        _BADGE_IMAGE_CACHE.popitem(last=False)
+    return img.copy()
+
 
 # Pre-populated top European club crest URLs from official open repositories (football-data.org CDN)
 ADDITIONAL_CRESTS = {
@@ -240,22 +260,32 @@ def generate_procedural_crest(club_name, size=(160, 160)):
 def get_club_badge(club_name, size=(160, 160)):
     """
     Returns a PIL Image (RGBA) for the requested club name.
+    0. Checks bounded in-memory LRU cache keyed by canonical club name and target (width, height)
     1. Checks local cache in assets/badges/{slug}.png
     2. Downloads if online URL exists
     3. Falls back to generating a procedural shield crest
     """
-    os.makedirs(BADGES_DIR, exist_ok=True)
     canonical = normalize_club_name(club_name)
+    target_size = (int(size[0]), int(size[1]))
+    cache_key = (BADGES_DIR, canonical, target_size)
+
+    cached = _BADGE_IMAGE_CACHE.get(cache_key)
+    if cached is not None:
+        _BADGE_IMAGE_CACHE.move_to_end(cache_key)
+        return cached.copy()
+
+    os.makedirs(BADGES_DIR, exist_ok=True)
     slug = _sanitize_filename(canonical)
     cache_path = os.path.join(BADGES_DIR, f"{slug}.png")
 
     # 1. Check local cache
     if os.path.exists(cache_path):
         try:
-            im = Image.open(cache_path).convert("RGBA")
-            if im.size != size:
-                im = im.resize(size, Image.LANCZOS)
-            return im
+            with Image.open(cache_path) as raw_im:
+                im = raw_im.convert("RGBA")
+            if im.size != target_size:
+                im = im.resize(target_size, Image.LANCZOS)
+            return _store_badge_in_cache(cache_key, im)
         except Exception:
             pass
 
@@ -292,23 +322,24 @@ def get_club_badge(club_name, size=(160, 160)):
                 temp_save = cache_path + ".tmp"
                 with open(temp_save, "wb") as f:
                     f.write(data)
-                im = Image.open(temp_save).convert("RGBA")
+                with Image.open(temp_save) as raw_im:
+                    im = raw_im.convert("RGBA")
                 im.save(cache_path, "PNG")
                 if os.path.exists(temp_save):
                     os.remove(temp_save)
-                if im.size != size:
-                    im = im.resize(size, Image.LANCZOS)
-                return im
+                if im.size != target_size:
+                    im = im.resize(target_size, Image.LANCZOS)
+                return _store_badge_in_cache(cache_key, im)
         except Exception as e:
             print(f"⚠️ Failed to download crest for '{canonical}' ({crest_url}): {e}")
 
     # 3. Procedural fallback
-    crest = generate_procedural_crest(canonical, size=size)
+    crest = generate_procedural_crest(canonical, size=target_size)
     try:
         crest.save(cache_path, "PNG")
     except Exception:
         pass
-    return crest
+    return _store_badge_in_cache(cache_key, crest)
 
 
 if __name__ == "__main__":
