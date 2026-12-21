@@ -635,6 +635,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         en_game_urls = [f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs]
         es_game_urls = [f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs]
         en_content_hub_urls = [
+            "https://playmaker.best/leagues/",
             "https://playmaker.best/leagues/premier-league/",
             "https://playmaker.best/leagues/la-liga/",
             "https://playmaker.best/leagues/champions-league/",
@@ -671,6 +672,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/answers/",
         ]
         es_content_hub_urls = [
+            "https://playmaker.best/es/ligas/",
             "https://playmaker.best/es/ligas/premier-league/",
             "https://playmaker.best/es/ligas/la-liga/",
             "https://playmaker.best/es/ligas/champions-league/",
@@ -1089,8 +1091,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
             len(url_nodes),
-            118,
-            f"Expected 118 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            120,
+            f"Expected 120 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1523,7 +1525,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 118)
+        self.assertEqual(len(url_nodes), 120)
 
         locs = []
         for node in url_nodes:
@@ -1900,8 +1902,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         self.assertEqual(len(template_files), 12, "Expected 12 game templates")
         for fname in template_files:
+            game_id = fname.removesuffix("_template.html")
             with open(os.path.join(templates_dir, fname), "r", encoding="utf-8") as f:
-                content = f.read()
+                content = fetch_daily.expand_template_partials(f.read(), {"id": game_id})
             footer_m = re.search(
                 r'<div\s+class="fa-footer-links"[^>]*>(.*?)</div>',
                 content,
@@ -1930,7 +1933,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertIn(">Acerca de</a>", es_page)
 
     def test_non_daily_lastmod_manifest_stability_and_hash_invariance(self):
-        """Verify data/lastmod_manifest.json tracks all 76 non-daily routes, ignores volatile metadata, and stays stable on new build dates."""
+        """Verify data/lastmod_manifest.json tracks all 78 non-daily routes, ignores volatile metadata, and stays stable on new build dates."""
         from scripts import jsonld_graph
 
         manifest_path = os.path.join(self.root_dir, "data", "lastmod_manifest.json")
@@ -1939,8 +1942,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            76,
-            f"Expected exactly 76 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            78,
+            f"Expected exactly 78 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -1999,7 +2002,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 118)
+            self.assertEqual(len(future_locs), 120)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {
@@ -2048,14 +2051,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
-        """Verify all 118 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
+        """Verify all 120 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
         tree = ET.parse(self.sitemap_xml_path)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 118, f"Expected 118 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 120, f"Expected 120 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024
@@ -2135,8 +2138,64 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertGreaterEqual(
             len(verified_images),
             34,
-            f"Expected all 34 localized OG cards referenced across 104 pages, found {len(verified_images)}",
+            f"Expected all 34 localized OG cards referenced across 120 pages, found {len(verified_images)}",
         )
+
+    def test_spanish_game_keywords_and_more_or_less_portrait_alt_localization(self):
+        """Verify Spanish game pages have localized meta keywords (zero English leaks) and Spanish portrait alt text."""
+        english_leak_tokens = (
+            "football trivia",
+            "soccer trivia",
+            "soccer quiz",
+            "daily football puzzle",
+            "career path quiz",
+            "nationality quiz",
+            "inverse trivia",
+            "portrait quiz",
+        )
+        for gid in (
+            "player_chain",
+            "played_with",
+            "passport_fc",
+            "this_and_that",
+            "anyone_but",
+            "teammates",
+            "more_or_less",
+        ):
+            es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
+            with open(es_path, "r", encoding="utf-8") as f:
+                html_text = f.read()
+            m = re.search(
+                r'<meta\b[^>]*name=["\']keywords["\'][^>]*content=["\']([^"\']*)["\']',
+                html_text,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            self.assertIsNotNone(m, f"es/games/{gid}.html missing localized <meta name='keywords'>")
+            kw = m.group(1).lower()
+            for token in english_leak_tokens:
+                self.assertNotIn(
+                    token,
+                    kw,
+                    f"es/games/{gid}.html leaked English keyword '{token}' in: {kw}",
+                )
+
+        # Verify _remove_meta_tag strips inherited English keywords on ES builds if keywords are omitted
+        sample_head = (
+            '<head>\n    <meta name="description" content="Desc"/>\n'
+            '    <meta name="keywords"\n        content="football trivia, soccer quiz"/>\n</head>'
+        )
+        stripped = fetch_daily._remove_meta_tag(sample_head, "name", "keywords")
+        self.assertNotIn('name="keywords"', stripped)
+        self.assertIn('name="description"', stripped)
+
+        # Verify Spanish More or Less portrait alt attributes are localized
+        es_mol_path = os.path.join(self.root_dir, "es", "games", "more_or_less.html")
+        with open(es_mol_path, "r", encoding="utf-8") as f:
+            es_mol_html = f.read()
+        self.assertNotIn('alt="Anchor player portrait"', es_mol_html)
+        self.assertNotIn('alt="Challenger player portrait"', es_mol_html)
+        self.assertIn('alt="Retrato del jugador base"', es_mol_html)
+        self.assertIn('alt="Retrato del jugador retador"', es_mol_html)
 
 
 class TestSocialSharePngHelper(unittest.TestCase):

@@ -108,6 +108,10 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
                 f"es/games/{game_id}.html",
             ):
                 html = read_file(rel)
+                if rel.startswith("templates/"):
+                    import fetch_daily
+
+                    html = fetch_daily.expand_template_partials(html, {"id": game_id})
                 anchors = SOCIAL_ANCHOR_RE.findall(html)
                 expected_min = 3 if game_id == "linem_up" else 6
                 self.assertGreaterEqual(

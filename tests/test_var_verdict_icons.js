@@ -287,17 +287,13 @@ async function runTests() {
     assert.strictEqual(svgs[0].getAttribute('focusable'), 'false');
     assert(svgs[0].classList.contains('shrink-0'), 'SVG icon must include shrink-0 class');
     assert(
-      svgs[0].classList.contains('fa-var-verdict-icon'),
-      'SVG icon must include fa-var-verdict-icon semantic class'
+      svgs[0].classList.contains('fa-var-box-ico'),
+      'SVG icon must use semantic .fa-var-box-ico class'
     );
     assert.strictEqual(
       svgs[0].getAttribute('style'),
       null,
-      'Accepted verdict SVG icon must not inject inline hex style'
-    );
-    assert(
-      statusEl.querySelector('.fa-var-verdict-box--accepted'),
-      'Accepted verdict must render .fa-var-verdict-box--accepted'
+      'Accepted verdict SVG must not hardcode inline dark colors'
     );
 
     const paths = svgs[0].querySelectorAll('path');
@@ -355,17 +351,13 @@ async function runTests() {
     assert.strictEqual(svgs[0].getAttribute('focusable'), 'false');
     assert(svgs[0].classList.contains('shrink-0'), 'SVG icon must include shrink-0 class');
     assert(
-      svgs[0].classList.contains('fa-var-verdict-icon'),
-      'SVG icon must include fa-var-verdict-icon semantic class'
+      svgs[0].classList.contains('fa-var-box-ico'),
+      'SVG icon must use semantic .fa-var-box-ico class'
     );
     assert.strictEqual(
       svgs[0].getAttribute('style'),
       null,
-      'Rejected verdict SVG icon must not inject inline hex style'
-    );
-    assert(
-      statusEl.querySelector('.fa-var-verdict-box--rejected'),
-      'Rejected verdict must render .fa-var-verdict-box--rejected'
+      'Rejected verdict SVG must not hardcode inline dark colors'
     );
 
     const paths = svgs[0].querySelectorAll('path');

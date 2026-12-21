@@ -63,18 +63,18 @@
   --feedback-color: var(--fa-correct-hex);
   --feedback-glow: rgba(var(--fa-correct-rgb), 0.35);
 }
-.fa-feedback-card--incorrect {
+.fa-feedback-card--error {
   --feedback-color: var(--fa-error-hex);
   --feedback-glow: rgba(var(--fa-error-rgb), 0.35);
 }
-.fa-feedback-icon,
-.fa-feedback-title {
+.fa-feedback-ico {
   color: var(--feedback-color, var(--fa-correct-hex));
 }
 .fa-feedback-body {
   flex: 1;
 }
 .fa-feedback-title {
+  color: var(--feedback-color, var(--fa-correct-hex));
   margin: 0;
   line-height: 1.2;
 }

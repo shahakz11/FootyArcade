@@ -822,6 +822,45 @@
     );
   }
 
+  function syncFilterPillsOverflow(filterEl) {
+    if (!filterEl || typeof filterEl.querySelector !== 'function') return;
+    const wrap = filterEl.querySelector('.fa-filter-pills-wrap');
+    const pills = filterEl.querySelector('.fa-filter-pills');
+    if (!wrap || !pills || !wrap.classList) return;
+
+    const update = () => {
+      const remaining =
+        (pills.scrollWidth || 0) - (pills.clientWidth || 0) - (pills.scrollLeft || 0);
+      wrap.classList.toggle('has-overflow-right', remaining > 2);
+    };
+
+    filterEl._faSyncFilterOverflow = update;
+    if (typeof pills.addEventListener === 'function') {
+      pills.addEventListener('scroll', update, { passive: true });
+    }
+    if (
+      !filterEl._faFilterResizeBound &&
+      typeof global !== 'undefined' &&
+      typeof global.addEventListener === 'function'
+    ) {
+      filterEl._faFilterResizeBound = true;
+      global.addEventListener(
+        'resize',
+        () => {
+          if (typeof filterEl._faSyncFilterOverflow === 'function') {
+            filterEl._faSyncFilterOverflow();
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    update();
+    if (typeof global !== 'undefined' && typeof global.requestAnimationFrame === 'function') {
+      global.requestAnimationFrame(update);
+    }
+  }
+
   function renderFilterBar({
     filterEl,
     lang,
@@ -832,6 +871,12 @@
     totalCount,
   }) {
     if (!filterEl) return;
+    const prevPills =
+      typeof filterEl.querySelector === 'function'
+        ? filterEl.querySelector('.fa-filter-pills')
+        : null;
+    const prevScrollLeft =
+      prevPills && typeof prevPills.scrollLeft === 'number' ? prevPills.scrollLeft : 0;
     const catAria = translateLobby(
       'lobby_filter_categories_aria',
       lang,
@@ -850,7 +895,14 @@
       { shown: shownCount, total: totalCount },
       copy.showingCount(shownCount, totalCount)
     );
-    filterEl.innerHTML = `<div class="fa-filter-pills" role="group" aria-label="${catAria}">${pillsHtml}</div><div class="fa-filter-meta"><button type="button" class="fa-filter-toggle${unplayedOnly ? ' is-active' : ''}" data-filter-unplayed="true" aria-pressed="${unplayedOnly ? 'true' : 'false'}"><span class="material-symbols-outlined fa-filter-check" aria-hidden="true">check</span><span>${unplayedLabel}</span></button><span class="fa-filter-count" aria-live="polite">${showingLabel}</span></div>`;
+    const scrollCueHtml =
+      '<span class="fa-filter-pills-cue" aria-hidden="true"><svg class="fa-filter-pills-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span>';
+    filterEl.innerHTML = `<div class="fa-filter-pills-wrap"><div class="fa-filter-pills" role="group" aria-label="${catAria}">${pillsHtml}</div>${scrollCueHtml}</div><div class="fa-filter-meta"><button type="button" class="fa-filter-toggle${unplayedOnly ? ' is-active' : ''}" data-filter-unplayed="true" aria-pressed="${unplayedOnly ? 'true' : 'false'}"><span class="material-symbols-outlined fa-filter-check" aria-hidden="true">check</span><span>${unplayedLabel}</span></button><span class="fa-filter-count" aria-live="polite">${showingLabel}</span></div>`;
+    if (prevScrollLeft > 0 && typeof filterEl.querySelector === 'function') {
+      const nextPills = filterEl.querySelector('.fa-filter-pills');
+      if (nextPills) nextPills.scrollLeft = prevScrollLeft;
+    }
+    syncFilterPillsOverflow(filterEl);
   }
 
   function appendCardsBatched(grid, cards) {

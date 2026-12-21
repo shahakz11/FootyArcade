@@ -373,7 +373,7 @@ footer {
 
   .fa-leaderboard-table th:last-child,
   .fa-leaderboard-table td:last-child {
-    width: 88px;
+    width: 100px;
     padding-left: 4px;
     padding-right: 6px;
   }
@@ -395,15 +395,15 @@ footer {
   }
 
   .fa-leaderboard-table td:last-child > div {
-    gap: 6px;
+    gap: 8px;
   }
 
   .fa-leaderboard-table td:last-child button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 40px;
+    min-height: 40px;
   }
 }
 

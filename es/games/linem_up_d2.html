@@ -54,6 +54,7 @@
 
 <link rel="stylesheet" href="../../games/tailwind.min.css?v=19"/>
 <link rel="stylesheet" href="../../games/footy-ui.min.css?v=19"/>
+<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",_=m.includes("/es/games/")?"../../games/":"../games/",f=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(f),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||/^(?:top_scorers|linem_up|club_connect)$/.test(s)))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${_}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,p=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",h=p?`${y}/_pools/${$(p)}.json${g(e.pools?.[p]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=h,t.poolPromise=h?c(h):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(f),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -137,14 +138,22 @@
 <span class="text-white/20 text-[10px] select-none">|</span>
 <a href="/es/games/linem_up_d2.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
 </div>
-
-<div class="fa-game-header-controls flex items-center gap-1 sm:gap-2">
-<button id="how-to-play-btn" class="p-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer rounded-lg hover:bg-white/5" aria-label="Instrucciones de cómo jugar">
+<div class="fa-game-header-controls flex items-center gap-1 sm:gap-2 text-on-surface-variant">
+<button id="how-to-play-btn" class="text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Instrucciones de cómo jugar" title="Cómo jugar">
 <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
 </button>
 <button type="button" data-action="open-feedback" class="fa-header-report-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Reportar problema del puzzle" title="Reportar problema del puzzle">
 <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
 </button>
+<a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram" title="Instagram">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+</a>
+<a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en TikTok" title="TikTok">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+</a>
+<a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en YouTube" title="YouTube">
+<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+</a>
 </div>
 </header>
 
@@ -624,7 +633,7 @@ Guía de Estrategia de Once Inicial
 <span aria-hidden="true">·</span>
 <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
 <span aria-hidden="true">·</span>
-<a href="../" class="hover:underline hover:text-accent transition-colors">Lobby Arcade</a>
+<a href="../" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
 </div>
 <!-- GEO:GAME_FOOTER_LINKS_START -->
 <div class="fa-footer-links mt-2">
@@ -691,16 +700,13 @@ Guía de Estrategia de Once Inicial
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
-<div class="bg-surface border border-white/15 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-5 text-left relative shadow-2xl">
-<button id="close-how-to-play-btn" class="absolute top-5 right-5 text-on-surface-variant hover:text-white transition-colors cursor-pointer" aria-label="Cerrar ventana">
-<span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
-<div class="flex items-center gap-3">
-<span class="material-symbols-outlined text-3xl text-accent" aria-hidden="true">scoreboard</span>
-<h3 id="how-to-play-title" class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide">CÓMO JUGAR</h3>
-</div>
-<div class="space-y-3 text-sm text-on-surface-variant font-title">
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
 <p>
 <strong class="text-white">Objetivo:</strong> Adivina los 6 futbolistas titulares que faltan (3 de cada equipo) del partido histórico de hoy.
 </p>
@@ -716,57 +722,56 @@ Guía de Estrategia de Once Inicial
 <p>
 <strong class="text-white">4. Victoria:</strong> Identifica a los 6 titulares que faltan antes de perder 5 vidas.
 </p>
+
 </div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-base uppercase tracking-wider italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
 </div>
 </div>
 
 <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl p-5 sm:p-8 max-w-md w-full space-y-4 sm:space-y-6 text-center relative shadow-2xl my-auto">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
 <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
 </button>
 <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div>
-<h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡LÍNEAS COMPLETAS!</h3>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm mt-1"></p>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡LÍNEAS COMPLETAS!</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
 <div id="modal-extra" class="text-xs font-mono text-white/80 mt-2"></div>
-</div>
 
-<div class="grid grid-cols-3 gap-2 py-3 bg-surface-container rounded-xl border border-white/10">
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
 <div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Encontrados</span>
 <span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/6</span>
-<span class="block text-[10px] uppercase font-mono text-on-surface-variant">Found</span>
 </div>
 <div>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-primary-container">0</span>
-<span class="block text-[10px] uppercase font-mono text-on-surface-variant">Racha</span>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
 </div>
 <div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
 <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-<span class="block text-[10px] uppercase font-mono text-on-surface-variant">Récord</span>
 </div>
 </div>
 
-<div class="flex gap-2 pt-2">
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-lg" aria-hidden="true">share</span>
-<span>COMPARTIR RESULTADO</span>
-</button>
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
 <button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
 </div>
-
-<div id="bit-wrapper" class="border-t border-white/10 pt-4 text-left hidden">
-<h4 class="text-xs font-mono uppercase tracking-widest text-on-surface-variant mb-2">RETOS ANTERIORES:</h4>
-<div id="back-in-time-container" class="flex flex-wrap gap-1.5 justify-center"></div>
-</div>
 </div>
 </div>
 
-<script src="../../games/footy-i18n.es.min.js?v=19"></script>
-<script src="../../games/footy-ui.min.js?v=19"></script>
-<script src="../../games/footy-permalink.min.js?v=19"></script>
-<script src="../../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=19"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=19"></script>
+<script defer src="../../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../../games/footy-league-mode.min.js?v=19"></script>
 
 <script id="daily-game-data">
         const DAILY_LINEMUP_GAME = {"game_day": 27, "game_id": 2805637, "clash_name": "Manchester City vs AS Monaco", "competition": "CL", "competition_name": "uefa-champions-league", "season": "2016", "round": "last 16 1st leg", "date": "2017-02-21", "stadium": "Etihad Stadium", "attendance": 53351, "referee": "Mateu Lahoz", "home_club_id": 281, "home_club_name": "Manchester City", "home_club_crest": "assets/badges/manchester_city.png", "home_club_score": 5, "home_club_formation": "4-1-4-1", "away_club_id": 162, "away_club_name": "AS Monaco", "away_club_crest": "assets/badges/monaco.png", "away_club_score": 3, "away_club_formation": "4-4-2 double 6", "home_hidden_players": ["Kevin De Bruyne", "Raheem Sterling", "John Stones"], "away_hidden_players": ["Benjamin Mendy", "Bernardo Silva", "Kylian Mbappé"], "total_missing": 6, "home_lineup": [{"player_id": 13091, "player_name": "Yaya Touré", "autocomplete_name": "Yaya Touré", "number": 42, "position": "Defensive Midfield", "zone": "MID", "team_captain": 0, "nationality": "Ivory Coast", "flag": "🇨🇮", "age_at_match": 33, "market_value": 36500000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 19948, "player_name": "Willy Caballero", "autocomplete_name": "Willy Caballero", "number": 13, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 35, "market_value": 5000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 26267, "player_name": "Fernandinho", "autocomplete_name": "Fernandinho", "number": 25, "position": "Left-Back", "zone": "DEF", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 31, "market_value": 32000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 26399, "player_name": "Sergio Agüero", "autocomplete_name": "Sergio Agüero", "number": 10, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 28, "market_value": 80000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 26764, "player_name": "Bacary Sagna", "autocomplete_name": "Bacary Sagna", "number": 3, "position": "Right-Back", "zone": "DEF", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 34, "market_value": 19000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 35518, "player_name": "David Silva", "autocomplete_name": "David Silva", "number": 21, "position": "Central Midfield", "zone": "MID", "team_captain": 1, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 31, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 54781, "player_name": "Nicolás Otamendi", "autocomplete_name": "Nicolás Otamendi", "number": 30, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 29, "market_value": 35000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 88755, "player_name": "Kevin De Bruyne", "autocomplete_name": "Kevin De Bruyne", "number": 17, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "Belgium", "flag": "🇧🇪", "age_at_match": 25, "market_value": 150000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 134425, "player_name": "Raheem Sterling", "autocomplete_name": "Raheem Sterling", "number": 7, "position": "Right Winger", "zone": "FWD", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 22, "market_value": 160000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 186590, "player_name": "John Stones", "autocomplete_name": "John Stones", "number": 24, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "England", "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "age_at_match": 22, "market_value": 60000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 192565, "player_name": "Leroy Sané", "autocomplete_name": "Leroy Sané", "number": 19, "position": "Left Winger", "zone": "FWD", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 21, "market_value": 100000000.0, "in_autocomplete": true, "is_hidden": false}], "away_lineup": [{"player_id": 27941, "player_name": "Danijel Subasic", "autocomplete_name": "Danijel Subasic", "number": 1, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Croatia", "flag": "🇭🇷", "age_at_match": 32, "market_value": 6000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 28845, "player_name": "Andrea Raggi", "autocomplete_name": "Andrea Raggi", "number": 24, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Italy", "flag": "🇮🇹", "age_at_match": 32, "market_value": 4300000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 39152, "player_name": "Radamel Falcao", "autocomplete_name": "Radamel Falcao", "number": 9, "position": "Centre-Forward", "zone": "FWD", "team_captain": 1, "nationality": "Colombia", "flag": "🇨🇴", "age_at_match": 31, "market_value": 60000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 46552, "player_name": "Kamil Glik", "autocomplete_name": "Kamil Glik", "number": 25, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Poland", "flag": "🇵🇱", "age_at_match": 29, "market_value": 20000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 157495, "player_name": "Benjamin Mendy", "autocomplete_name": "Benjamin Mendy", "number": 23, "position": "Left-Back", "zone": "DEF", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 22, "market_value": 45000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 161869, "player_name": "Djibril Sidibé", "autocomplete_name": "Djibril Sidibé", "number": 19, "position": "Right-Back", "zone": "DEF", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 24, "market_value": 23000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 182618, "player_name": "Tiemoué Bakayoko", "autocomplete_name": "Tiemoué Bakayoko", "number": 14, "position": "Defensive Midfield", "zone": "MID", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 22, "market_value": 40000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 205562, "player_name": "Thomas Lemar", "autocomplete_name": "Thomas Lemar", "number": 27, "position": "Left Midfield", "zone": "MID", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 21, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 225693, "player_name": "Fabinho", "autocomplete_name": "Fabinho", "number": 2, "position": "Defensive Midfield", "zone": "MID", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 23, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 241641, "player_name": "Bernardo Silva", "autocomplete_name": "Bernardo Silva", "number": 10, "position": "Right Midfield", "zone": "MID", "team_captain": 0, "nationality": "Portugal", "flag": "🇵🇹", "age_at_match": 22, "market_value": 100000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 342229, "player_name": "Kylian Mbappé", "autocomplete_name": "Kylian Mbappé", "number": 29, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 18, "market_value": 200000000.0, "in_autocomplete": true, "is_hidden": true}]};
@@ -779,7 +784,7 @@ Guía de Estrategia de Once Inicial
         const DAY_OFFSET       = 2;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../../games/footy-engine-kit.min.js?v=19"></script>
-<script src="../../games/engines/linem_up.min.js?v=19"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=19"></script>
+<script defer src="../../games/engines/linem_up.min.js?v=19"></script>
 </body>
 </html>
