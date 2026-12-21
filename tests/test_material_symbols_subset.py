@@ -30,6 +30,7 @@ import unittest
 from urllib.parse import parse_qs, urlparse
 
 import fetch_daily
+from scripts.sync_material_symbols_font import DYNAMIC_ICONS
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -147,6 +148,7 @@ def collect_referenced_icons(root_dir: str = ROOT_DIR) -> set[str]:
     source_files = (
         [os.path.join(root_dir, rel) for rel in STATIC_HTML_FILES]
         + sorted(glob.glob(os.path.join(root_dir, "templates", "*_template.html")))
+        + sorted(glob.glob(os.path.join(root_dir, "templates", "partials", "*.html")))
         + sorted(glob.glob(os.path.join(root_dir, "src", "engines", "*.js")))
         + [os.path.join(root_dir, rel) for rel in JS_SOURCE_FILES]
     )
@@ -217,6 +219,13 @@ def validate_self_hosted_manifest(
             "Run `python3 scripts/sync_material_symbols_font.py` to regenerate the local font."
         )
 
+    unused = sorted(set(listed_icons) - required_icons)
+    if unused:
+        errors.append(
+            f"{label}: Unused icon(s) in self-hosted Material Symbols WOFF2 manifest: {unused}. "
+            "Run `python3 scripts/sync_material_symbols_font.py` to prune unused glyphs."
+        )
+
     return errors
 
 
@@ -278,7 +287,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             f"Self-hosted Material Symbols WOFF2 unexpectedly large: {len(font_bytes)} bytes",
         )
 
-        required_icons = collect_referenced_icons(ROOT_DIR)
+        required_icons = collect_referenced_icons(ROOT_DIR) | set(DYNAMIC_ICONS)
         errors = validate_self_hosted_manifest(manifest, font_bytes, required_icons)
         self.assertEqual(
             errors, [], "Self-hosted Material Symbols validation failed:\n" + "\n".join(errors)
@@ -346,6 +355,21 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         )
         self.assertEqual(len(errors), 1)
         self.assertIn("trophy", errors[0])
+
+    def test_fixture_fails_when_unused_icon_in_manifest(self):
+        """Negative test: keeping an unused icon in the manifest must fail validation."""
+        font_bytes = b"wOF2fakefontpayload"
+        manifest = {
+            "sha256": hashlib.sha256(font_bytes).hexdigest(),
+            "icons": ["arrow_back", "cookie", "home"],
+        }
+        required_icons = {"arrow_back", "home"}
+        errors = validate_self_hosted_manifest(
+            manifest, font_bytes, required_icons, label="fixture_unused_icon"
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Unused icon(s)", errors[0])
+        self.assertIn("cookie", errors[0])
 
     def test_fixture_fails_when_external_material_symbols_link_added(self):
         """Negative test: an external Material Symbols Google Fonts URL must fail validation."""

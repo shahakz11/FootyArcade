@@ -23,6 +23,8 @@ from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     draw_caption_overlay,
+    draw_fitted_text,
+    fit_text_to_box,
     get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
@@ -490,29 +492,51 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
         width=4,
     )
 
-    # Title text
-    font_title = get_font(48, bold=True, role="headline")
-    draw.text(
-        (WIDTH // 2, 72),
-        title_text.upper(),
-        fill=rgba(TEXT_CRISP_RGB, 255),
-        font=font_title,
-        anchor="mm",
-    )
-
     # Subtitle pill (Pitch Neon with Pitch Black text)
     pill_w, pill_h = 460, 42
+    pill_y0 = 132
     px0 = (WIDTH - pill_w) // 2
     draw.rounded_rectangle(
-        [px0, 124, px0 + pill_w, 124 + pill_h], radius=12, fill=rgba(PITCH_NEON_RGB, 255)
+        [px0, pill_y0, px0 + pill_w, pill_y0 + pill_h],
+        radius=12,
+        fill=rgba(PITCH_NEON_RGB, 255),
     )
     font_sub = get_font(22, bold=True, role="ui")
     draw.text(
-        (WIDTH // 2, 145),
+        (WIDTH // 2, pill_y0 + pill_h // 2),
         subtitle_text,
         fill=rgba(PITCH_BLACK_RGB, 255),
         font=font_sub,
         anchor="mm",
+    )
+
+    # Title text fitted inside padded banner box (bx0 + 32 .. bx1 - 32) above subtitle pill
+    title_max_w = (bx1 - 32) - (bx0 + 32)
+    title_top = by0 + 10
+    title_bottom = pill_y0 - 10
+    title_max_h = title_bottom - title_top
+    title_cy = (title_top + title_bottom) / 2.0
+
+    fitted_title = fit_text_to_box(
+        title_text.upper(),
+        title_max_w,
+        max_size=48,
+        min_size=32,
+        max_lines=2,
+        max_height=title_max_h,
+        line_spacing=6,
+        bold=True,
+        role="headline",
+        center_x=WIDTH / 2.0,
+        center_y=HEADER_Y + title_cy,
+        enforce_right_rail=False,
+    )
+    draw_fitted_text(
+        draw,
+        fitted_title,
+        (WIDTH / 2.0, title_cy),
+        fill_color=rgba(TEXT_CRISP_RGB, 255),
+        with_outline_and_shadow=False,
     )
 
     return header

@@ -32,9 +32,11 @@ from audio_sfx import build_audio_track
 from render_this_and_that_final_video import DEFAULT_SOUND_EVENTS, select_puzzle_row
 from scripts.upload_daily_shorts import (
     DEFAULT_PEAK_SLOTS,
+    classify_failure_status,
     compute_scheduled_slots,
     has_pipeline_failures,
     main as upload_main,
+    write_step_summary,
 )
 
 
@@ -188,6 +190,65 @@ class TestUploadDailyShortsExitCodes(unittest.TestCase):
         ):
             result = upload_main()
         self.assertEqual(result, healthy_results)
+
+    def test_classify_failure_status_and_step_summary_on_linem_up_failure(self):
+        self.assertEqual(classify_failure_status("Auth Error"), "credential_error")
+        self.assertEqual(classify_failure_status("Render Failed"), "render_failure")
+        self.assertEqual(classify_failure_status("Upload Error"), "platform_upload_error")
+        self.assertEqual(classify_failure_status("Queue Error"), "platform_upload_error")
+        self.assertEqual(classify_failure_status("Live Now"), "")
+
+        failing_results = [
+            {
+                "game": "Lin'em Up",
+                "yt_status": "Render Failed",
+                "yt_url": "—",
+                "ig_status": "Auth Error",
+                "ig_url": "Bearer SECRET_TOKEN_123456 failed",
+                "tt_status": "Upload Error",
+                "tt_url": "HTTP 500 ghp_abcdef1234567890",
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary_file = os.path.join(tmpdir, "step_summary.md")
+            with (
+                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary_file}, clear=False),
+                patch("sys.argv", ["upload_daily_shorts.py", "--mode", "linem_up"]),
+                patch(
+                    "scripts.upload_daily_shorts.process_all_games",
+                    new=AsyncMock(return_value=failing_results),
+                ),
+            ):
+                with self.assertRaises(SystemExit) as ctx:
+                    upload_main()
+            self.assertEqual(ctx.exception.code, 1)
+            with open(summary_file, "r", encoding="utf-8") as f:
+                summary_text = f.read()
+            self.assertIn("Daily Publisher Failure Diagnostics", summary_text)
+            self.assertIn("`linem_up`", summary_text)
+            self.assertIn("`render_failure`", summary_text)
+            self.assertIn("`credential_error`", summary_text)
+            self.assertIn("`platform_upload_error`", summary_text)
+            self.assertIn("[REDACTED]", summary_text)
+            self.assertNotIn("SECRET_TOKEN_123456", summary_text)
+            self.assertNotIn("ghp_abcdef1234567890", summary_text)
+
+            # Healthy runs should not write failure diagnostics
+            healthy_file = os.path.join(tmpdir, "healthy_summary.md")
+            wrote = write_step_summary(
+                results=[
+                    {
+                        "game": "Lin'em Up",
+                        "yt_status": "Live Now",
+                        "ig_status": "Live Now",
+                        "tt_status": "Live Now",
+                    }
+                ],
+                mode="linem_up",
+                summary_path=healthy_file,
+            )
+            self.assertFalse(wrote)
+            self.assertFalse(os.path.exists(healthy_file))
 
 
 class TestThisAndThatWrappingAndAudio(unittest.TestCase):

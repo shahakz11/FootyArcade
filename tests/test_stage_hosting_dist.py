@@ -132,6 +132,8 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-i18n.es.min.js",
                 "footy-lobby.min.js",
                 "footy-top10-engine.min.js",
+                "footy-consent-init.min.js",
+                "footy-route-prefetch.min.js",
                 "footy-ui.min.css",
             ):
                 self.assertTrue(
@@ -144,12 +146,25 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-i18n.min.js",
                 "footy-lobby.js",
                 "footy-top10-engine.js",
+                "footy-consent-init.js",
+                "footy-route-prefetch.js",
                 "footy-ui.css",
             ):
                 self.assertFalse(
                     (dist_dir / "games" / src_name).exists(),
                     f"Leaked unminified/legacy games/{src_name} in dist/",
                 )
+
+            # Confirm verify_staged_dist rejects unminified consent/prefetch scripts if leaked
+            for leaked_src in ("footy-consent-init.js", "footy-route-prefetch.js"):
+                leaked_path = dist_dir / "games" / leaked_src
+                leaked_path.write_text("// unminified", encoding="utf-8")
+                leaked_errors, _ = verify_staged_dist(dist_dir)
+                self.assertTrue(
+                    any(leaked_src in err for err in leaked_errors),
+                    f"Expected verification error for leaked games/{leaked_src}, got {leaked_errors}",
+                )
+                leaked_path.unlink()
 
     def test_verify_fails_when_required_file_missing(self):
         """Verification exits non-zero when a required public root file is missing."""

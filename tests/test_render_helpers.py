@@ -868,5 +868,94 @@ class TestSharedNarrationAndAssHelpers(unittest.TestCase):
         self.assertIn("Brazil", pf_es[0][0])
 
 
+class TestFitTextToBox(unittest.TestCase):
+    def test_short_text_stays_at_max_size_single_line(self):
+        from scripts.brand_tokens import SAFE_LEFT, SAFE_RIGHT
+
+        cx = (SAFE_LEFT + SAFE_RIGHT) // 2
+        res = rh.fit_text_to_box(
+            "Real Madrid & Chelsea",
+            848,
+            max_size=62,
+            min_size=26,
+            max_lines=2,
+            role="headline",
+            stroke_width=6,
+            shadow_offset=10,
+            center_x=cx,
+            center_y=835,
+        )
+        self.assertEqual(res["font_size"], 62)
+        self.assertEqual(len(res["lines"]), 1)
+        self.assertTrue(res["in_safe_zone"])
+        self.assertNotIn("…", "".join(res["lines"]))
+
+    def test_long_club_pair_wraps_and_scales_without_ellipsis(self):
+        from scripts.brand_tokens import SAFE_LEFT, SAFE_RIGHT
+
+        cx = (SAFE_LEFT + SAFE_RIGHT) // 2
+        res = rh.fit_text_to_box(
+            "Manchester United & Wolverhampton Wanderers",
+            848,
+            max_size=62,
+            min_size=26,
+            max_lines=2,
+            role="headline",
+            stroke_width=6,
+            shadow_offset=10,
+            center_x=cx,
+            center_y=835,
+        )
+        self.assertLessEqual(len(res["lines"]), 2)
+        self.assertTrue(res["in_safe_zone"])
+        self.assertIsNotNone(res["bbox"])
+        x0, _y0, x1, _y1 = res["bbox"]
+        self.assertGreaterEqual(x0, SAFE_LEFT)
+        self.assertLessEqual(x1, SAFE_RIGHT)
+        self.assertNotIn("…", " ".join(res["lines"]))
+        self.assertIn("Wolverhampton", " ".join(res["lines"]))
+
+    def test_fallback_truncates_only_when_exceeding_max_lines_at_min_size(self):
+        very_long = " ".join(["BorussiaMönchengladbachSuperLongClubName"] * 8)
+        res = rh.fit_text_to_box(
+            very_long,
+            400,
+            max_size=48,
+            min_size=32,
+            max_lines=2,
+            role="headline",
+        )
+        self.assertEqual(res["font_size"], 32)
+        self.assertEqual(len(res["lines"]), 2)
+        self.assertTrue(res["lines"][-1].endswith("…"))
+
+    def test_draw_fitted_text_renders_inside_safe_zone(self):
+        import numpy as np
+        from PIL import Image, ImageDraw
+        from scripts.brand_tokens import SAFE_LEFT, SAFE_RIGHT
+
+        img = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        cx = (SAFE_LEFT + SAFE_RIGHT) // 2
+        fitted = rh.fit_text_to_box(
+            "Manchester United & Wolverhampton Wanderers",
+            (SAFE_RIGHT - SAFE_LEFT) - 24,
+            max_size=62,
+            min_size=26,
+            max_lines=2,
+            role="headline",
+            stroke_width=6,
+            shadow_offset=10,
+            center_x=cx,
+            center_y=835,
+        )
+        rh.draw_fitted_text(draw, fitted, (cx, 835), stroke_width=6)
+        alpha = np.asarray(img)[:, :, 3]
+        _ys, xs = np.where(alpha > 20)
+        self.assertGreater(len(xs), 0)
+        self.assertGreaterEqual(int(xs.min()), SAFE_LEFT)
+        self.assertLessEqual(int(xs.max()), SAFE_RIGHT)
+
+
 if __name__ == "__main__":
     unittest.main()

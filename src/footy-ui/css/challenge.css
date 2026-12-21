@@ -54,9 +54,6 @@
   background: var(--fa-surface-subtle-hover-bg);
   color: var(--fa-text-strong);
 }
-.fa-challenge-dismiss-btn .material-symbols-outlined {
-  font-size: 16px;
-}
 
 /* ── Head-to-Head Verdict Card in FootyModal ─────────────── */
 #fa-modal-h2h {
@@ -172,9 +169,6 @@
 }
 #fa-challenge-back-btn:active {
   transform: scale(0.98);
-}
-#fa-challenge-back-btn .material-symbols-outlined {
-  font-size: 16px;
 }
 
 /* ── Optional Display Name Row in FootyModal ─────────────── */

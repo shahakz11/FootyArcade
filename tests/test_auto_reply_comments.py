@@ -1664,5 +1664,154 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             )
 
 
+class TestAutoReplyFailClosedExits(unittest.TestCase):
+    """Verifies fail-closed status results and non-zero exits on fatal credential/API errors."""
+
+    def test_youtube_missing_credentials_returns_fatal_status_and_exits_1(self):
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        with patch.object(ar, "get_youtube_service", return_value=None):
+            res = ar.run_youtube_auto_replies(dry_run=True, limit=1)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["platform"], "youtube")
+            self.assertEqual(res["error_type"], "missing_credentials")
+
+            with self.assertRaises(SystemExit) as ctx:
+                ar.main(["--youtube", "--dry-run", "--limit", "1"])
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_youtube_channel_lookup_failure_returns_fatal_status_and_exits_1(self):
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        mock_yt = MagicMock()
+        mock_yt.channels.return_value.list.return_value.execute.side_effect = RuntimeError(
+            "401 Unauthorized"
+        )
+        with (
+            patch.object(ar, "get_youtube_service", return_value=mock_yt),
+            patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+        ):
+            res = ar.run_youtube_auto_replies(dry_run=True, limit=1)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["error_type"], "channel_lookup_failed")
+
+            with self.assertRaises(SystemExit) as ctx:
+                ar.main(["--youtube", "--dry-run", "--limit", "1"])
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_youtube_initial_comment_fetch_failure_returns_fatal_status_and_exits_1(self):
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        mock_yt = MagicMock()
+        mock_yt.channels.return_value.list.return_value.execute.return_value = {
+            "items": [{"id": "UC_TEST", "snippet": {"title": "Playmaker"}}]
+        }
+        mock_yt.commentThreads.return_value.list.return_value.execute.side_effect = RuntimeError(
+            "403 quotaExceeded"
+        )
+        with (
+            patch.object(ar, "get_youtube_service", return_value=mock_yt),
+            patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+        ):
+            res = ar.run_youtube_auto_replies(dry_run=True, limit=1)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["error_type"], "initial_fetch_failed")
+
+            with self.assertRaises(SystemExit) as ctx:
+                ar.main(["--youtube", "--dry-run", "--limit", "1"])
+            self.assertEqual(ctx.exception.code, 1)
+
+    def test_instagram_missing_config_returns_fatal_status_and_exits_1(self):
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_cfg = os.path.join(tmpdir, "instagram_config.json")
+            with patch.object(ar, "IG_CONFIG_FILE", missing_cfg):
+                res = ar.run_instagram_auto_replies(dry_run=True, limit=1)
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["platform"], "instagram")
+                self.assertEqual(res["error_type"], "missing_credentials")
+
+                with self.assertRaises(SystemExit) as ctx:
+                    ar.main(["--instagram", "--dry-run", "--limit", "1"])
+                self.assertEqual(ctx.exception.code, 1)
+
+    def test_instagram_initial_media_fetch_failure_exits_1_without_leaking_token(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ig_cfg = os.path.join(tmpdir, "instagram_config.json")
+            with open(ig_cfg, "w", encoding="utf-8") as f:
+                json.dump({"access_token": "SECRET_IG_TOKEN_XYZ", "ig_user_id": "12345"}, f)
+
+            buf = io.StringIO()
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "resolve_instagram_username", return_value="playmaker"),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+                patch(
+                    "urllib.request.urlopen",
+                    side_effect=RuntimeError("Graph API error for SECRET_IG_TOKEN_XYZ"),
+                ),
+                redirect_stdout(buf),
+            ):
+                res = ar.run_instagram_auto_replies(dry_run=True, limit=1)
+                self.assertFalse(res["ok"])
+                self.assertEqual(res["error_type"], "initial_fetch_failed")
+                self.assertNotIn("SECRET_IG_TOKEN_XYZ", res["error"])
+                self.assertNotIn("SECRET_IG_TOKEN_XYZ", buf.getvalue())
+
+                with self.assertRaises(SystemExit) as ctx:
+                    ar.main(["--instagram", "--dry-run", "--limit", "1"])
+                self.assertEqual(ctx.exception.code, 1)
+
+    def test_daemon_mode_survives_fatal_platform_errors_and_exceptions(self):
+        from unittest.mock import patch
+        import scripts.auto_reply_comments as ar
+
+        call_count = {"n": 0}
+
+        def fake_run_all(dry_run=False, limit=20, platform="all"):
+            call_count["n"] += 1
+            if call_count["n"] == 1:
+                return {
+                    "youtube": {
+                        "platform": "youtube",
+                        "ok": False,
+                        "error_type": "missing_credentials",
+                        "error": "missing",
+                        "checked": 0,
+                        "matched": 0,
+                        "replied": 0,
+                    }
+                }
+            raise RuntimeError("transient network error")
+
+        sleep_calls = {"n": 0}
+
+        def fake_sleep(_interval):
+            sleep_calls["n"] += 1
+            if sleep_calls["n"] >= 2:
+                raise StopIteration("stop daemon loop in test")
+
+        with (
+            patch.object(ar, "run_all_replies", side_effect=fake_run_all),
+            patch.object(ar.time, "sleep", side_effect=fake_sleep),
+            self.assertRaises(StopIteration),
+        ):
+            ar.main(["--daemon", "--youtube", "--interval", "1"])
+
+        self.assertEqual(call_count["n"], 2)
+        self.assertEqual(sleep_calls["n"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
