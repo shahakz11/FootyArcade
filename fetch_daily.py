@@ -143,6 +143,39 @@ def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
     return pattern.sub(lambda _m: inline_tag, html_text, count=1)
 
 
+def load_inline_route_prefetch_code(root_dir=ROOT_DIR):
+    """Reads games/footy-route-prefetch.min.js and defensively escapes closing script tags."""
+    min_path = os.path.join(root_dir, "games", "footy-route-prefetch.min.js")
+    with open(min_path, "r", encoding="utf-8") as f:
+        code = f.read().strip()
+    return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
+
+
+def render_inline_route_prefetch_tag(root_dir=ROOT_DIR):
+    """Returns the marked inline <script data-footy-route-prefetch> tag."""
+    return f"<script data-footy-route-prefetch>{load_inline_route_prefetch_code(root_dir)}</script>"
+
+
+def inject_inline_route_prefetch(html_text, root_dir=ROOT_DIR):
+    """Replaces existing inline route-prefetch script tag or inserts it in <head> after footy-ui.min.css."""
+    inline_tag = render_inline_route_prefetch_tag(root_dir)
+    existing_re = re.compile(
+        r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>.*?</script>",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if existing_re.search(html_text):
+        return existing_re.sub(lambda _m: inline_tag, html_text, count=1)
+    css_re = re.compile(
+        r'(<link\b[^>]*href=["\'][^"\']*footy-ui\.min\.css(?:\?v=[^"\']*)?["\'][^>]*/?>)',
+        flags=re.IGNORECASE,
+    )
+    if css_re.search(html_text):
+        return css_re.sub(lambda m: f"{m.group(1)}\n    {inline_tag}", html_text, count=1)
+    return re.sub(
+        r"</head>", lambda _m: f"    {inline_tag}\n</head>", html_text, count=1, flags=re.IGNORECASE
+    )
+
+
 def compact_compiled_game_html(html_text):
     """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, collapses blank lines)."""
     parts = re.split(
@@ -275,6 +308,22 @@ def _escape_attr_value(value, quote='"'):
     if quote == '"':
         return escaped.replace('"', "&quot;")
     return escaped.replace("'", "&#x27;")
+
+
+def _remove_meta_tag(head_html, attr_name, attr_val):
+    """Removes any existing <meta attr_name="attr_val" ...> tag from head_html."""
+
+    def _strip_match(match):
+        tag = match.group(0)
+        if re.search(
+            rf'\b{re.escape(attr_name)}\s*=\s*(["\']){re.escape(attr_val)}\1',
+            tag,
+            flags=re.IGNORECASE,
+        ):
+            return ""
+        return tag
+
+    return re.sub(r"[ \t]*<meta\b[^>]*>[ \t]*\r?\n?", _strip_match, head_html, flags=re.IGNORECASE)
 
 
 def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_after_pattern=None):
@@ -455,6 +504,8 @@ def render_head_metadata_and_jsonld(
                 entry["keywords"],
                 insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
             )
+        elif lang == "es":
+            head_html = _remove_meta_tag(head_html, "name", "keywords")
         head_html = _set_or_insert_meta_tag(
             head_html,
             "property",
@@ -1573,6 +1624,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (">FINAL SCORE<", ">PUNTUACIÓN FINAL<"),
         (">Portrait Unavailable<", ">Retrato No Disponible<"),
         # More or Less specific static template strings
+        ('alt="Anchor player portrait"', 'alt="Retrato del jugador base"'),
+        ('alt="Challenger player portrait"', 'alt="Retrato del jugador retador"'),
         (">ANCHOR<", ">BASE<"),
         (">CHALLENGER<", ">RETADOR<"),
         (">MORE<", ">MÁS<"),
@@ -3717,6 +3770,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     content_hub_pairs = [
+        ("leagues/", "es/ligas/", "weekly", "0.85"),
         ("leagues/premier-league/", "es/ligas/premier-league/", "weekly", "0.85"),
         ("leagues/la-liga/", "es/ligas/la-liga/", "weekly", "0.85"),
         ("leagues/champions-league/", "es/ligas/champions-league/", "weekly", "0.85"),
@@ -4248,9 +4302,10 @@ def compile_game(
             is_back_in_time=is_archive_page,
         )
 
-        # Normalize shared asset query string versions and inline consent init across EN and ES compiled pages
+        # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
         en_html = inject_inline_consent_init(en_html, ROOT_DIR)
+        en_html = inject_inline_route_prefetch(en_html, ROOT_DIR)
 
         # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
         if is_archive_page:
@@ -4274,6 +4329,7 @@ def compile_game(
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
+        es_html = inject_inline_route_prefetch(es_html, ROOT_DIR)
         if is_archive_page:
             es_html = re.sub(
                 r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',

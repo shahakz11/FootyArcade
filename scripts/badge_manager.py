@@ -19,7 +19,18 @@ RAW_DATA_PATH = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.jso
 ALIASES_PATH = os.path.join(BASE_DIR, "data", "aliases_config.json")
 
 MAX_BADGE_CACHE_SIZE = 256
+BADGE_CACHE_MAX_SIZE = (160, 160)
 _BADGE_IMAGE_CACHE: OrderedDict[tuple[str, str, tuple[int, int]], Image.Image] = OrderedDict()
+
+
+def _save_cached_badge(img: Image.Image, cache_path: str) -> None:
+    """Resize badge to fit within 160x160 and save an optimized, alpha-preserving PNG."""
+    try:
+        from scripts.optimize_web_images import save_optimized_badge
+    except ImportError:
+        from optimize_web_images import save_optimized_badge
+
+    save_optimized_badge(img, cache_path, max_size=BADGE_CACHE_MAX_SIZE)
 
 
 def clear_badge_cache() -> None:
@@ -324,7 +335,7 @@ def get_club_badge(club_name, size=(160, 160)):
                     f.write(data)
                 with Image.open(temp_save) as raw_im:
                     im = raw_im.convert("RGBA")
-                im.save(cache_path, "PNG")
+                _save_cached_badge(im, cache_path)
                 if os.path.exists(temp_save):
                     os.remove(temp_save)
                 if im.size != target_size:
@@ -336,7 +347,7 @@ def get_club_badge(club_name, size=(160, 160)):
     # 3. Procedural fallback
     crest = generate_procedural_crest(canonical, size=target_size)
     try:
-        crest.save(cache_path, "PNG")
+        _save_cached_badge(crest, cache_path)
     except Exception:
         pass
     return _store_badge_in_cache(cache_key, crest)

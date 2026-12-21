@@ -6,7 +6,6 @@ import { FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
-import { share } from './share.js';
 
 // ────────────────────────────────────────────────────────
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
@@ -239,7 +238,10 @@ export function openStatsModal(explicitGameId, triggerEl) {
   modal.querySelector('#stats-share-btn')?.addEventListener('click', (e) => {
     e.preventDefault();
     if (runtimeState.lastEndGameOpts) {
-      share({ ...runtimeState.lastEndGameOpts, shareSurface: 'stats_modal_share_btn' });
+      window.FootyUI?.share?.({
+        ...runtimeState.lastEndGameOpts,
+        shareSurface: 'stats_modal_share_btn',
+      });
     } else if (data.todayResult) {
       const r = data.todayResult;
       const fallbackOpts = {
@@ -252,7 +254,7 @@ export function openStatsModal(explicitGameId, triggerEl) {
         shareSurface: 'stats_modal_share_btn',
       };
       if (r.lives !== undefined) fallbackOpts.lives = r.lives;
-      share(fallbackOpts);
+      window.FootyUI?.share?.(fallbackOpts);
     }
   });
 

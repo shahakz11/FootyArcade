@@ -49,6 +49,7 @@
 </noscript>
 <link rel="stylesheet" href="../../games/tailwind.min.css?v=19"/>
 <link rel="stylesheet" href="../../games/footy-ui.min.css?v=19"/>
+<script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",_=m.includes("/es/games/")?"../../games/":"../games/",f=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(f),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||/^(?:top_scorers|linem_up|club_connect)$/.test(s)))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${_}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,p=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",h=p?`${y}/_pools/${$(p)}.json${g(e.pools?.[p]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=h,t.poolPromise=h?c(h):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(f),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -94,12 +95,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>MÁXIMOS GOLEADORES</span> <span class="fa-h1-mod">· Quiz de Goleadores de Fútbol</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
+<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
+<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -136,7 +137,7 @@ Completa la tabla de goleadores para la liga o competición indicada. Usa el bus
 <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Vida
 </button>
-<button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
+<button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Rendirse
 </button>
 </div>
@@ -606,11 +607,11 @@ Guía de Estrategia de Máximos Goleadores
 </div>
 </div>
 
-<script src="../../games/footy-i18n.es.min.js?v=19"></script>
-<script src="../../games/footy-ui.min.js?v=19"></script>
-<script src="../../games/footy-permalink.min.js?v=19"></script>
-<script src="../../games/footy-league-mode.min.js?v=19"></script>
-<script src="../../games/footy-top10-engine.min.js?v=19"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=19"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=19"></script>
+<script defer src="../../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=19"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Leicester City (2012–2026)", "scorers": [{"player_id": 197838, "player_name": "Jamie Vardy", "club_name": "Leicester City", "goals": 149, "appearances": 359, "nationality": "England"}, {"player_id": 294057, "player_name": "James Maddison", "club_name": "Leicester City", "goals": 46, "appearances": 174, "nationality": "England"}, {"player_id": 171424, "player_name": "Riyad Mahrez", "club_name": "Leicester City", "goals": 43, "appearances": 148, "nationality": "Algeria"}, {"player_id": 398065, "player_name": "Harvey Barnes", "club_name": "Leicester City", "goals": 39, "appearances": 159, "nationality": "England"}, {"player_id": 295330, "player_name": "Kelechi Iheanacho", "club_name": "Leicester City", "goals": 33, "appearances": 161, "nationality": "Nigeria"}, {"player_id": 249565, "player_name": "Youri Tielemans", "club_name": "Leicester City", "goals": 21, "appearances": 163, "nationality": "Belgium"}, {"player_id": 54890, "player_name": "Leonardo Ulloa", "club_name": "Leicester City", "goals": 18, "appearances": 90, "nationality": "Argentina"}, {"player_id": 365172, "player_name": "Patson Daka", "club_name": "Leicester City", "goals": 15, "appearances": 82, "nationality": "Zambia"}, {"player_id": 79642, "player_name": "Shinji Okazaki", "club_name": "Leicester City", "goals": 15, "appearances": 121, "nationality": "Japan"}, {"player_id": 61560, "player_name": "Marc Albrighton", "club_name": "Leicester City", "goals": 15, "appearances": 241, "nationality": "England"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -622,6 +623,6 @@ Guía de Estrategia de Máximos Goleadores
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../../games/engines/top_scorers.min.js?v=19"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=19"></script>
 </body>
 </html>
