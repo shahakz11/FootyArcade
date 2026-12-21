@@ -28,7 +28,7 @@ DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
 
-# All 44 non-daily canonical routes tracked via content-hash manifest
+# All 76 non-daily canonical routes tracked via content-hash manifest
 NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     # 14 League & Competition Hubs (7 EN + 7 ES)
     "leagues/premier-league/index.html",
@@ -45,7 +45,32 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/ligas/bundesliga/index.html",
     "es/ligas/ligue-1/index.html",
     "es/ligas/mundial/index.html",
-    # 18 Evergreen Guides (9 EN + 9 ES)
+    # 24 Curated Playable League x Mode Pages (12 EN + 12 ES)
+    "leagues/premier-league/club-connect/index.html",
+    "leagues/premier-league/top-transfers/index.html",
+    "leagues/premier-league/top-scorers/index.html",
+    "leagues/premier-league/linem-up/index.html",
+    "leagues/la-liga/club-connect/index.html",
+    "leagues/la-liga/top-transfers/index.html",
+    "leagues/la-liga/top-scorers/index.html",
+    "leagues/la-liga/linem-up/index.html",
+    "leagues/champions-league/club-connect/index.html",
+    "leagues/champions-league/top-transfers/index.html",
+    "leagues/champions-league/top-scorers/index.html",
+    "leagues/champions-league/linem-up/index.html",
+    "es/ligas/premier-league/conexion-de-clubes/index.html",
+    "es/ligas/premier-league/top-fichajes/index.html",
+    "es/ligas/premier-league/maximos-goleadores/index.html",
+    "es/ligas/premier-league/once-inicial/index.html",
+    "es/ligas/la-liga/conexion-de-clubes/index.html",
+    "es/ligas/la-liga/top-fichajes/index.html",
+    "es/ligas/la-liga/maximos-goleadores/index.html",
+    "es/ligas/la-liga/once-inicial/index.html",
+    "es/ligas/champions-league/conexion-de-clubes/index.html",
+    "es/ligas/champions-league/top-fichajes/index.html",
+    "es/ligas/champions-league/maximos-goleadores/index.html",
+    "es/ligas/champions-league/once-inicial/index.html",
+    # 26 Evergreen Guides (13 EN + 13 ES)
     "guides/index.html",
     "guides/football-wordle-games/index.html",
     "guides/how-to-play/index.html",
@@ -54,6 +79,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "guides/transfer-destination-strategy/index.html",
     "guides/linem-up-strategy/index.html",
     "guides/top-transfers-strategy/index.html",
+    "guides/club-connect-strategy/index.html",
+    "guides/player-chain-strategy/index.html",
+    "guides/teammates-strategy/index.html",
+    "guides/top-scorers-strategy/index.html",
     "guides/daily-football-trivia-alternatives/index.html",
     "es/guias/index.html",
     "es/guias/juegos-wordle-futbol/index.html",
@@ -63,6 +92,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/guias/estrategia-destino-de-fichaje/index.html",
     "es/guias/estrategia-once-inicial/index.html",
     "es/guias/estrategia-top-fichajes/index.html",
+    "es/guias/estrategia-conexion-de-clubes/index.html",
+    "es/guias/estrategia-cadena-de-jugadores/index.html",
+    "es/guias/estrategia-companeros/index.html",
+    "es/guias/estrategia-maximos-goleadores/index.html",
     "es/guias/alternativas-trivia-futbol-diaria/index.html",
     # 2 Trivia Hubs (EN + ES)
     "trivia/index.html",

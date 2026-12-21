@@ -752,10 +752,8 @@ const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
                 )
                 if os.path.isfile(os.path.join(ROOT_DIR, p))
             ]
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "**", "*.html"), recursive=True))
-            + sorted(
-                glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "**", "*.html"), recursive=True)
-            )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "index.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "guides", "**", "*.html"), recursive=True))
             + sorted(
                 glob.glob(os.path.join(ROOT_DIR, "es", "guias", "**", "*.html"), recursive=True)
@@ -773,8 +771,8 @@ const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
         )
         self.assertEqual(
             len(non_game_pages),
-            51,
-            f"Expected 51 non-game HTML pages, found {len(non_game_pages)}",
+            59,
+            f"Expected 59 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -790,8 +788,17 @@ const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
                 html,
                 f"Non-game page {rel} must not load monolithic games/footy-ui.min.js",
             )
+        league_mode_pages = sorted(
+            glob.glob(os.path.join(ROOT_DIR, "leagues", "*", "*", "index.html"))
+        ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
+        self.assertEqual(
+            len(league_mode_pages),
+            24,
+            f"Expected 24 curated playable League x Mode pages, found {len(league_mode_pages)}",
+        )
         deployed_pages = (
             non_game_pages
+            + league_mode_pages
             + sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
         )
@@ -1210,10 +1217,8 @@ vm.createContext(sandbox);
                 )
                 if os.path.isfile(os.path.join(ROOT_DIR, p))
             ]
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "**", "*.html"), recursive=True))
-            + sorted(
-                glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "**", "*.html"), recursive=True)
-            )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "index.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "guides", "**", "*.html"), recursive=True))
             + sorted(
                 glob.glob(os.path.join(ROOT_DIR, "es", "guias", "**", "*.html"), recursive=True)
@@ -1231,8 +1236,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            51,
-            f"Expected 51 non-game HTML pages, found {len(non_game_pages)}",
+            59,
+            f"Expected 59 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
