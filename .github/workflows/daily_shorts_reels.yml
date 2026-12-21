@@ -142,13 +142,14 @@ jobs:
           INSTAGRAM_CONFIG: ${{ secrets.INSTAGRAM_CONFIG }}
           TIKTOK_CONFIG: ${{ secrets.TIKTOK_CONFIG }}
         run: |
+          umask 077
           mkdir -p private
           if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
-            echo "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
+            printf '%s' "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
             chmod 600 private/youtube_token.json
             echo "✅ Restored YouTube credentials from JSON."
           elif [ -n "$YOUTUBE_TOKEN_BASE64" ]; then
-            echo "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
+            printf '%s' "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
             chmod 600 private/youtube_token.pickle
             echo "✅ Restored YouTube credentials from Base64 pickle."
           else
@@ -160,12 +161,12 @@ jobs:
             echo "❌ Error: INSTAGRAM_CONFIG secret is missing in GitHub Repository Secrets!"
             exit 1
           fi
-          echo "$INSTAGRAM_CONFIG" > private/instagram_config.json
+          printf '%s' "$INSTAGRAM_CONFIG" > private/instagram_config.json
           chmod 600 private/instagram_config.json
           echo "✅ Restored Instagram credentials."
 
           if [ -n "$TIKTOK_CONFIG" ]; then
-            echo "$TIKTOK_CONFIG" > private/tiktok_config.json
+            printf '%s' "$TIKTOK_CONFIG" > private/tiktok_config.json
             chmod 600 private/tiktok_config.json
             echo "✅ Restored TikTok credentials."
           fi
@@ -249,3 +250,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci_state_sync.py save --workflow daily_shorts_reels
+
+      - name: Clean up API secrets & credentials
+        if: always()
+        run: |
+          rm -f \
+            private/youtube_token.json \
+            private/youtube_token.pickle \
+            private/instagram_config.json \
+            private/tiktok_config.json \
+            "$RUNNER_TEMP/tiktok_config.sha256"

@@ -23,6 +23,7 @@ DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -2337,6 +2338,177 @@ updates:
             r"gh pr edit\b[\s\S]*--body-file\s+",
             "gh pr edit must refresh existing PR descriptions via --body-file",
         )
+
+    def test_social_workflows_harden_secret_writes_and_cleanup(self):
+        workflow_specs = (
+            (
+                DAILY_SHORTS_WORKFLOW_PATH,
+                (
+                    (
+                        r"printf '%s' \"\$YOUTUBE_TOKEN_JSON\" > private/youtube_token\.json",
+                        "chmod 600 private/youtube_token.json",
+                    ),
+                    (
+                        r"printf '%s' \"\$YOUTUBE_TOKEN_BASE64\" \| base64 --decode > private/youtube_token\.pickle",
+                        "chmod 600 private/youtube_token.pickle",
+                    ),
+                    (
+                        r"printf '%s' \"\$INSTAGRAM_CONFIG\" > private/instagram_config\.json",
+                        "chmod 600 private/instagram_config.json",
+                    ),
+                    (
+                        r"printf '%s' \"\$TIKTOK_CONFIG\" > private/tiktok_config\.json",
+                        "chmod 600 private/tiktok_config.json",
+                    ),
+                ),
+                (
+                    "private/youtube_token.json",
+                    "private/youtube_token.pickle",
+                    "private/instagram_config.json",
+                    "private/tiktok_config.json",
+                    '"$RUNNER_TEMP/tiktok_config.sha256"',
+                ),
+                ("- name: Sync Rotated TikTok Secret", "- name: Save Automation State"),
+            ),
+            (
+                AUTO_REPLY_WORKFLOW_PATH,
+                (
+                    (
+                        r"printf '%s' \"\$YOUTUBE_TOKEN_JSON\" > private/youtube_token\.json",
+                        "chmod 600 private/youtube_token.json",
+                    ),
+                    (
+                        r"printf '%s' \"\$YOUTUBE_TOKEN_BASE64\" \| base64 --decode > private/youtube_token\.pickle",
+                        "chmod 600 private/youtube_token.pickle",
+                    ),
+                    (
+                        r"printf '%s' \"\$INSTAGRAM_CONFIG\" > private/instagram_config\.json",
+                        "chmod 600 private/instagram_config.json",
+                    ),
+                ),
+                (
+                    "private/youtube_token.json",
+                    "private/youtube_token.pickle",
+                    "private/instagram_config.json",
+                ),
+                ("- name: Save Automation State",),
+            ),
+        )
+
+        for workflow_path, secret_writes, cleanup_targets, preceding_steps in workflow_specs:
+            with self.subTest(workflow=workflow_path.name):
+                self.assertTrue(
+                    workflow_path.is_file(),
+                    f".github/workflows/{workflow_path.name} must exist",
+                )
+                workflow_text = workflow_path.read_text(encoding="utf-8")
+
+                restore_marker = "- name: Restore API Secrets & Credentials"
+                self.assertIn(
+                    restore_marker,
+                    workflow_text,
+                    f"{workflow_path.name} must define {restore_marker!r}",
+                )
+                restore_start = workflow_text.index(restore_marker)
+                next_step_match = re.search(
+                    r"\n\s+- name:",
+                    workflow_text[restore_start + len(restore_marker) :],
+                )
+                self.assertIsNotNone(
+                    next_step_match,
+                    f"{workflow_path.name} must have steps after {restore_marker!r}",
+                )
+                assert next_step_match is not None
+                restore_block = workflow_text[
+                    restore_start : restore_start + len(restore_marker) + next_step_match.start()
+                ]
+
+                # Require umask 077 before creating private/
+                umask_match = re.search(r"(?m)^\s+umask 077\s*$", restore_block)
+                mkdir_match = re.search(r"(?m)^\s+mkdir -p private\s*$", restore_block)
+                self.assertIsNotNone(
+                    umask_match,
+                    f"{workflow_path.name} must set 'umask 077' in {restore_marker!r}",
+                )
+                self.assertIsNotNone(
+                    mkdir_match,
+                    f"{workflow_path.name} must create private/ in {restore_marker!r}",
+                )
+                assert umask_match is not None and mkdir_match is not None
+                self.assertLess(
+                    umask_match.start(),
+                    mkdir_match.start(),
+                    f"{workflow_path.name} must set 'umask 077' before 'mkdir -p private'",
+                )
+
+                # Reject echo-based secret writes/pipes
+                self.assertNotRegex(
+                    restore_block,
+                    r"\becho\b[^\n]*(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)[^\n]*(?:>|\|)",
+                    f"{workflow_path.name} must not write or pipe secrets using echo",
+                )
+
+                # Require printf '%s' + chmod 600 for every secret file
+                for write_pattern, chmod_cmd in secret_writes:
+                    write_match = re.search(write_pattern, restore_block)
+                    self.assertIsNotNone(
+                        write_match,
+                        f"{workflow_path.name} must write secret with {write_pattern}",
+                    )
+                    chmod_pos = restore_block.find(chmod_cmd)
+                    self.assertNotEqual(
+                        chmod_pos,
+                        -1,
+                        f"{workflow_path.name} must enforce {chmod_cmd!r}",
+                    )
+                    assert write_match is not None
+                    self.assertLess(
+                        write_match.start(),
+                        chmod_pos,
+                        f"{workflow_path.name} must run {chmod_cmd!r} after writing the secret file",
+                    )
+
+                # Require a trailing if: always() cleanup step after state sync/save
+                cleanup_marker = "- name: Clean up API secrets & credentials"
+                self.assertIn(
+                    cleanup_marker,
+                    workflow_text,
+                    f"{workflow_path.name} must define {cleanup_marker!r}",
+                )
+                cleanup_start = workflow_text.index(cleanup_marker)
+                for preceding_marker in preceding_steps:
+                    self.assertIn(
+                        preceding_marker,
+                        workflow_text,
+                        f"{workflow_path.name} must define {preceding_marker!r}",
+                    )
+                    self.assertLess(
+                        workflow_text.index(preceding_marker),
+                        cleanup_start,
+                        f"{workflow_path.name} must run {cleanup_marker!r} after {preceding_marker!r}",
+                    )
+
+                cleanup_block = workflow_text[cleanup_start:]
+                self.assertIsNone(
+                    re.search(r"\n\s+- name:", cleanup_block[len(cleanup_marker) :]),
+                    f"{workflow_path.name} must place {cleanup_marker!r} as the final step",
+                )
+                self.assertRegex(
+                    cleanup_block,
+                    r"(?m)^\s+if:\s*always\(\)\s*$",
+                    f"{workflow_path.name} cleanup step must set 'if: always()'",
+                )
+                self.assertRegex(
+                    cleanup_block,
+                    r"\brm\s+-f\b",
+                    f"{workflow_path.name} cleanup step must remove files with 'rm -f'",
+                )
+                for target in cleanup_targets:
+                    self.assertIn(
+                        target,
+                        cleanup_block,
+                        f"{workflow_path.name} cleanup step must delete {target}",
+                    )
 
 
 if __name__ == "__main__":
