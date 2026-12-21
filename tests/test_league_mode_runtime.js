@@ -2860,5 +2860,146 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
+  // 34. Engine startFn() sync exception removes #fa-league-mode-bar, resets active state,
+  //     propagates the error, and does NOT render #fa-league-error-banner
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'played_with',
+      count: 2,
+      puzzles: [
+        { id: 'pl-pw-1', puzzle_num: 1, data: { mystery_player: 'Test Player' } },
+        { id: 'pl-pw-2', puzzle_num: 2, data: { mystery_player: 'Test Player 2' } },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/played_with.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+
+    await assert.rejects(
+      () =>
+        sandbox.FootyUI.bootGamePermalink(
+          { gameId: 'played_with', embeddedData: {}, embeddedPuzzleNum: 1 },
+          () => {
+            assert.ok(
+              main.children.some((c) => c.id === 'fa-league-mode-bar'),
+              '#fa-league-mode-bar should be mounted before startFn runs'
+            );
+            throw new ReferenceError("Cannot access 'persistence' before initialization");
+          }
+        ),
+      (err) =>
+        err instanceof ReferenceError &&
+        err.message.includes("Cannot access 'persistence' before initialization"),
+      'Sync startFn() exception must propagate instead of being swallowed as a network error'
+    );
+
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.active,
+      null,
+      'window.FootyLeagueMode.active must be reset to null after startFn() throws'
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.pendingLoad,
+      false,
+      'pendingLoad must be false after startFn() throws'
+    );
+    assert.strictEqual(
+      main.children.find((c) => c.id === 'fa-league-mode-bar'),
+      undefined,
+      '#fa-league-mode-bar must be removed from DOM when startFn() throws'
+    );
+    assert.strictEqual(
+      main.children.find((c) => c.id === 'fa-league-error-banner'),
+      undefined,
+      '#fa-league-error-banner must NOT be rendered for engine startup exceptions'
+    );
+  }
+
+  // 35. Engine startFn() async rejection removes #fa-league-mode-bar, resets active state,
+  //     propagates the rejection, and does NOT render #fa-league-error-banner
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'played_with',
+      count: 1,
+      puzzles: [{ id: 'pl-pw-1', puzzle_num: 1, data: { mystery_player: 'Test Player' } }],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/played_with.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+
+    await assert.rejects(
+      () =>
+        sandbox.FootyUI.bootGamePermalink(
+          { gameId: 'played_with', embeddedData: {}, embeddedPuzzleNum: 1 },
+          async () => {
+            throw new Error('Async engine boot failure');
+          }
+        ),
+      /Async engine boot failure/,
+      'Async startFn() rejection must propagate instead of being swallowed as a network error'
+    );
+
+    assert.strictEqual(sandbox.FootyLeagueMode.active, null);
+    assert.strictEqual(
+      main.children.find((c) => c.id === 'fa-league-mode-bar'),
+      undefined
+    );
+    assert.strictEqual(
+      main.children.find((c) => c.id === 'fa-league-error-banner'),
+      undefined
+    );
+  }
+
+  // 36. HTTP 503 pack-fetch failure removes any existing #fa-league-mode-bar and renders #fa-league-error-banner
+  {
+    const { sandbox, main } = createSandbox({
+      pathname: '/games/played_with.html',
+      search: '?league=premier-league',
+      lang: 'en',
+      fetchImpl: async () => ({ ok: false, status: 503 }),
+    });
+    const staleBar = makeElement('nav');
+    staleBar.id = 'fa-league-mode-bar';
+    main.appendChild(staleBar);
+
+    let started = false;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'played_with', embeddedData: {}, embeddedPuzzleNum: 1 },
+      () => {
+        started = true;
+      }
+    );
+
+    assert.strictEqual(started, false, 'HTTP 503 must not invoke startFn');
+    assert.strictEqual(sandbox.FootyLeagueMode.active, null);
+    assert.strictEqual(
+      main.children.find((c) => c.id === 'fa-league-mode-bar'),
+      undefined,
+      'HTTP 503 failure must remove any orphaned #fa-league-mode-bar'
+    );
+    assert.ok(
+      main.children.find((c) => c.id === 'fa-league-error-banner'),
+      'HTTP 503 failure must render #fa-league-error-banner'
+    );
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();

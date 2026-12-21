@@ -304,4 +304,5 @@ jobs:
             tests/test_responsive_reflow.py \
             tests/test_focus_indicator_accessibility.py \
             tests/test_passport_fc_initial_load.py \
+            tests/test_league_mode_e2e.py \
             tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll

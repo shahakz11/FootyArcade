@@ -499,6 +499,7 @@
   function renderContextBar(state, puzzles) {
     if (typeof document === 'undefined') return;
     const mount = () => {
+      if (activeState !== state) return;
       injectStyles();
       const es = isSpanish();
       const prevHref =
@@ -627,9 +628,28 @@
     }
   }
 
+  function removeContextBar() {
+    if (typeof document === 'undefined') return;
+    const remove = () => {
+      const existing = document.getElementById('fa-league-mode-bar');
+      if (
+        existing &&
+        existing.parentNode &&
+        typeof existing.parentNode.removeChild === 'function'
+      ) {
+        existing.parentNode.removeChild(existing);
+      }
+    };
+    remove();
+    if (document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', remove, { once: true });
+    }
+  }
+
   function renderErrorBanner(parsed, opts, startFn, origBoot) {
     if (typeof document === 'undefined') return;
     const mount = () => {
+      removeContextBar();
       injectStyles();
       const es = isSpanish();
       const hubUrl = resolveLeagueHubUrl(parsed.league, es);
@@ -1298,7 +1318,19 @@
               });
             });
           })
-          .then(({ manifest, idx, total, entry }) => {
+          .catch(() => {
+            activeState = null;
+            pendingLoad = false;
+            if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+              window.FootyLeagueMode.active = null;
+            }
+            removeContextBar();
+            renderErrorBanner(parsed, opts, startFn, origBoot);
+            return null;
+          })
+          .then((payload) => {
+            if (!payload) return null;
+            const { manifest, idx, total, entry } = payload;
             const es = isSpanish();
             const leagueName = (es ? manifest.name_es : manifest.name_en) || parsed.league;
             const hubUrl = (es ? manifest.hub_es : manifest.hub_en) || (es ? '/es/' : '/');
@@ -1374,23 +1406,34 @@
               window.FootyUI.initGameSuggestions();
             }
 
-            return startFn({
-              gameData: entry.data,
-              puzzleNum,
-              puzzleId: activeState.puzzleId,
-              isBackInTime: false,
-              dayOffset: 0,
-              leagueMode: activeState,
-            });
-          })
-          .catch(() => {
-            activeState = null;
-            pendingLoad = false;
-            if (typeof window !== 'undefined' && window.FootyLeagueMode) {
-              window.FootyLeagueMode.active = null;
+            const cleanupEngineBootError = (err) => {
+              activeState = null;
+              pendingLoad = false;
+              if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+                window.FootyLeagueMode.active = null;
+              }
+              removeContextBar();
+              throw err;
+            };
+
+            let startResult;
+            try {
+              startResult = startFn({
+                gameData: entry.data,
+                puzzleNum,
+                puzzleId: activeState.puzzleId,
+                isBackInTime: false,
+                dayOffset: 0,
+                leagueMode: activeState,
+              });
+            } catch (err) {
+              cleanupEngineBootError(err);
             }
-            renderErrorBanner(parsed, opts, startFn, origBoot);
-            return null;
+
+            if (startResult && typeof startResult.then === 'function') {
+              return startResult.catch(cleanupEngineBootError);
+            }
+            return startResult;
           });
       }
       wrappedBootGamePermalink.__faLeagueWrapped = true;
