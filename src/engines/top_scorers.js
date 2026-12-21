@@ -299,10 +299,9 @@ FootyUI.bootGamePermalink(
         return parseInt(scorer.goals, 10);
       },
 
-      getVarSessionKey(phase, ctx) {
-        return phase === 'save'
-          ? `var_scorers_${ctx.gameId}_${ctx.activeGameData.puzzle_num}`
-          : `var_scorers_${ctx.gameId}_${ctx.puzzleNum}`;
+      getVarSessionKey(_phase, ctx) {
+        const key = ctx.puzzleId != null && ctx.puzzleId !== '' ? ctx.puzzleId : ctx.puzzleNum;
+        return `var_scorers_${ctx.gameId}_${key}`;
       },
 
       buildVarContext(playerName, activeGameData) {
@@ -382,8 +381,39 @@ FootyUI.bootGamePermalink(
       },
 
       parseCloudOverride(ov, activeGameData, allPlayersPool) {
+        if (!ov || typeof ov !== 'object') return null;
         const playerName = ov.player_name;
-        const goalsNum = parseInt(ov.goals || 5, 10);
+        if (!playerName) return null;
+
+        let goalsNum = 0;
+        if (ov.goals !== undefined && ov.goals !== null && ov.goals !== '' && !isNaN(ov.goals)) {
+          goalsNum = parseInt(ov.goals, 10);
+        } else {
+          const raw = ((ov.stat || '') + ' ' + (ov.reason || '')).toLowerCase();
+          const m = raw.match(/(\d+)\s*(?:goals?|g\b)/i);
+          if (m) goalsNum = parseInt(m[1], 10);
+        }
+
+        const compName = (activeGameData && activeGameData.name) || '';
+        const isUclSingleSeason =
+          compName.toLowerCase().includes('champions league') &&
+          !/all[\s-]*time|career|history/i.test(compName);
+        if (isUclSingleSeason && goalsNum > 17) {
+          return null;
+        }
+
+        const scorers =
+          activeGameData && Array.isArray(activeGameData.scorers) ? activeGameData.scorers : [];
+        const lastScorer = scorers[scorers.length - 1];
+        const minGoals = parseInt(lastScorer?.goals || 0, 10);
+        if (
+          !(minGoals > 0) ||
+          !Number.isFinite(goalsNum) ||
+          !(goalsNum > 0) ||
+          goalsNum < minGoals
+        ) {
+          return null;
+        }
         const poolPlayer =
           allPlayersPool.find(
             (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
