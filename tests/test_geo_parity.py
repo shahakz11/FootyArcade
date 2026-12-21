@@ -994,6 +994,10 @@ class TestGeoParity(unittest.TestCase):
             for lang, rel in targets:
                 with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                     html = f.read()
+                if rel.startswith("templates/"):
+                    import fetch_daily
+
+                    html = fetch_daily.expand_template_partials(html, g)
                 art_m = re.search(
                     r"<article\b[^>]*>([\s\S]*?)</article>", html, flags=re.IGNORECASE
                 )

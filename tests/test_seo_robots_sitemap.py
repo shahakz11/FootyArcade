@@ -1888,8 +1888,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         self.assertEqual(len(template_files), 12, "Expected 12 game templates")
         for fname in template_files:
+            game_id = fname.removesuffix("_template.html")
             with open(os.path.join(templates_dir, fname), "r", encoding="utf-8") as f:
-                content = f.read()
+                content = fetch_daily.expand_template_partials(f.read(), {"id": game_id})
             footer_m = re.search(
                 r'<div\s+class="fa-footer-links"[^>]*>(.*?)</div>',
                 content,

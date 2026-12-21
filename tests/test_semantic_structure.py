@@ -198,6 +198,11 @@ def inspect_file(rel_path):
     abs_path = os.path.join(ROOT_DIR, rel_path)
     with open(abs_path, "r", encoding="utf-8") as f:
         content = f.read()
+    if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
+        import fetch_daily
+
+        game_id = os.path.basename(rel_path).removesuffix("_template.html")
+        content = fetch_daily.expand_template_partials(content, {"id": game_id})
     parser = SemanticHTMLInspector()
     parser.feed(content)
     return parser

@@ -80,6 +80,7 @@ jobs:
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
             tests/test_stage_hosting_dist.py \
+            tests/test_template_partials_parity.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
             tests/test_this_and_that_verifier.py \

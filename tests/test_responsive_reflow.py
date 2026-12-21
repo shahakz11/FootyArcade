@@ -116,6 +116,10 @@ class TestResponsiveReflow(unittest.TestCase):
             "es/games/linem_up.html",
         ):
             html = read_file(rel)
+            if rel.startswith("templates/"):
+                import fetch_daily
+
+                html = fetch_daily.expand_template_partials(html, {"id": "linem_up"})
             self.assertIn("fa-game-header", html, f"{rel} missing .fa-game-header")
             self.assertIn("fa-game-header-brand", html, f"{rel} missing .fa-game-header-brand")
             self.assertIn("fa-game-header-title", html, f"{rel} missing .fa-game-header-title")

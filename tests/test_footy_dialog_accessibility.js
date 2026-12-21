@@ -591,8 +591,11 @@ function createHarness(lang = 'en') {
     assert.strictEqual(h.doc.activeElement, trigger, 'Focus restored after VAR modal closes');
     console.log('✓ Test 5 passed: startVarReview pending lock and post-decision Escape dismissal');
 
-    // ── Test 6: All 11 templates have static dialog ARIA attributes and #modal-close-btn aria-label ──
+    // ── Test 6: All 12 templates (expanded with partials) have static dialog ARIA attributes and #modal-close-btn aria-label ──
     const templatesDir = path.join(__dirname, '..', 'templates');
+    const partialsDir = path.join(templatesDir, 'partials');
+    const htpPartial = fs.readFileSync(path.join(partialsDir, 'how_to_play_modal.html'), 'utf8');
+    const resultPartial = fs.readFileSync(path.join(partialsDir, 'result_modal.html'), 'utf8');
     const templateFiles = fs
       .readdirSync(templatesDir)
       .filter((f) => f.endsWith('_template.html'))
@@ -600,7 +603,16 @@ function createHarness(lang = 'en') {
     assert.strictEqual(templateFiles.length, 12, 'Expected 12 game templates');
 
     for (const file of templateFiles) {
-      const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
+      const rawContent = fs.readFileSync(path.join(templatesDir, file), 'utf8');
+      const content = rawContent
+        .replace(
+          /<!--\s*PARTIAL:how_to_play_modal\s*-->([\s\S]*?)<!--\s*\/PARTIAL:how_to_play_modal\s*-->/,
+          (_, body) => htpPartial.replace('{{HOW_TO_PLAY_BODY}}', body)
+        )
+        .replace(
+          /<!--\s*PARTIAL:result_modal[^>]*-->[\s\S]*?<!--\s*\/PARTIAL:result_modal\s*-->/,
+          () => resultPartial
+        );
       assert(
         /<div\s+id="how-to-play-modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="how-to-play-title"/.test(
           content

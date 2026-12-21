@@ -202,6 +202,10 @@ class TestContrastAccessibility(unittest.TestCase):
         for path in paths:
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
+            if path.endswith("_template.html"):
+                import fetch_daily
+
+                content = fetch_daily.expand_template_partials(content, {"id": "anyone_but"})
 
             self.assertNotIn("#ff0055", content, f"Legacy #ff0055 found in {path}")
             self.assertNotIn("255, 0, 85", content, f"Legacy RGB 255, 0, 85 found in {path}")
