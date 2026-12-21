@@ -50,6 +50,7 @@ function createPwaSandbox(options = {}) {
 
   const swRegistrations = [];
   const windowListeners = {};
+  const docListeners = {};
   const timeouts = [];
   const docBodyChildren = [];
   const virtualElements = new Map();
@@ -60,11 +61,15 @@ function createPwaSandbox(options = {}) {
       id,
       className: '',
       _innerHTML: '',
+      _ownedIds: [],
       style: {},
       dataset: {},
       attributes: {},
       listeners: {},
       children: [],
+      parentNode: null,
+      isConnected: false,
+      disabled: false,
       classList: {
         _set: new Set(),
         add(...cls) {
@@ -79,13 +84,18 @@ function createPwaSandbox(options = {}) {
       },
       set innerHTML(val) {
         this._innerHTML = String(val);
+        this._ownedIds = [];
         // Extract any id="..." elements inside innerHTML so $id() / querySelector() can find them
         const idRe = /id="([^"]+)"/g;
         let match;
         while ((match = idRe.exec(this._innerHTML)) !== null) {
           const childId = match[1];
+          this._ownedIds.push(childId);
           if (!virtualElements.has(childId)) {
-            virtualElements.set(childId, makeElement('button', childId));
+            const vEl = makeElement('button', childId);
+            vEl.parentNode = this;
+            vEl.isConnected = this.isConnected;
+            virtualElements.set(childId, vEl);
           }
         }
       },
@@ -100,10 +110,23 @@ function createPwaSandbox(options = {}) {
           ? this.attributes[name]
           : null;
       },
+      hasAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this.attributes, name);
+      },
       removeAttribute(name) {
         delete this.attributes[name];
       },
       appendChild(child) {
+        child.parentNode = this;
+        const markConnected = (node, connected) => {
+          node.isConnected = connected;
+          for (const cid of node._ownedIds || []) {
+            const vEl = virtualElements.get(cid);
+            if (vEl) vEl.isConnected = connected;
+          }
+          for (const c of node.children || []) markConnected(c, connected);
+        };
+        markConnected(child, this.isConnected);
         this.children.push(child);
         return child;
       },
@@ -121,8 +144,20 @@ function createPwaSandbox(options = {}) {
           await entry.fn({ target: this, preventDefault() {}, stopPropagation() {} });
         }
       },
-      focus() {},
-      contains() {
+      focus() {
+        if (this.isConnected !== false && !this.disabled) {
+          doc.activeElement = this;
+        }
+      },
+      contains(node) {
+        if (!node) return false;
+        if (node === this) return true;
+        for (const cid of this._ownedIds) {
+          if (virtualElements.get(cid) === node) return true;
+        }
+        for (const child of this.children) {
+          if (child === node || child.contains(node)) return true;
+        }
         return false;
       },
       querySelector(sel) {
@@ -132,16 +167,43 @@ function createPwaSandbox(options = {}) {
         return null;
       },
       querySelectorAll() {
-        return [];
+        const out = [];
+        const isFocusableTag = (n) =>
+          ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'].includes(n.tagName) ||
+          (n.getAttribute('tabindex') !== null && n.getAttribute('tabindex') !== '-1');
+        const walk = (node) => {
+          for (const cid of node._ownedIds || []) {
+            const vEl = virtualElements.get(cid);
+            if (vEl && isFocusableTag(vEl)) out.push(vEl);
+          }
+          for (const c of node.children || []) {
+            if (isFocusableTag(c)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
       },
       remove() {
+        const hadFocus = doc.activeElement === this || this.contains(doc.activeElement);
         const idx = docBodyChildren.indexOf(this);
         if (idx !== -1) docBodyChildren.splice(idx, 1);
+        if (this.parentNode && Array.isArray(this.parentNode.children)) {
+          const pIdx = this.parentNode.children.indexOf(this);
+          if (pIdx !== -1) this.parentNode.children.splice(pIdx, 1);
+        }
+        this.parentNode = null;
+        this.isConnected = false;
         // Clear any virtual child IDs rendered inside this element
         const idRe = /id="([^"]+)"/g;
         let match;
         while ((match = idRe.exec(this._innerHTML)) !== null) {
+          const vEl = virtualElements.get(match[1]);
+          if (vEl) vEl.isConnected = false;
           virtualElements.delete(match[1]);
+        }
+        if (hadFocus) {
+          doc.activeElement = doc.body;
         }
       },
     };
@@ -153,6 +215,7 @@ function createPwaSandbox(options = {}) {
     referrer: '',
     activeElement: null,
     documentElement: {
+      tagName: 'HTML',
       lang: 'en',
       style: { setProperty() {} },
       setAttribute() {},
@@ -166,10 +229,31 @@ function createPwaSandbox(options = {}) {
     },
     head: { appendChild() {} },
     body: {
+      tagName: 'BODY',
+      isConnected: true,
       children: docBodyChildren,
       appendChild(el) {
+        el.parentNode = doc.body;
+        const markConnected = (node) => {
+          node.isConnected = true;
+          for (const cid of node._ownedIds || []) {
+            const vEl = virtualElements.get(cid);
+            if (vEl) vEl.isConnected = true;
+          }
+          for (const c of node.children || []) markConnected(c);
+        };
+        markConnected(el);
         docBodyChildren.push(el);
         return el;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        for (const child of docBodyChildren) {
+          if (typeof child.querySelectorAll === 'function') {
+            out.push(...child.querySelectorAll(sel));
+          }
+        }
+        return out;
       },
       classList: {
         add() {},
@@ -181,26 +265,57 @@ function createPwaSandbox(options = {}) {
     },
     scripts: [],
     currentScript: null,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, fn) {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!docListeners[type]) return;
+      docListeners[type] = docListeners[type].filter((f) => f !== fn);
+    },
+    dispatchEvent(type, eventObj = {}) {
+      const list = docListeners[type] ? [...docListeners[type]] : [];
+      for (const fn of list) {
+        fn({ preventDefault() {}, stopPropagation() {}, ...eventObj });
+      }
+    },
     createElement(tag) {
       return makeElement(tag);
     },
     getElementById(id) {
-      const top = docBodyChildren.find((c) => c.id === id);
-      if (top) return top;
+      const findIn = (nodes) => {
+        for (const n of nodes) {
+          if (n.id === id) return n;
+          const nested = findIn(n.children || []);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      const found = findIn(docBodyChildren);
+      if (found) return found;
       return virtualElements.get(id) || null;
     },
     querySelector(sel) {
-      if (sel && sel.startsWith('#')) {
+      if (!sel) return null;
+      if (sel.startsWith('#')) {
         return doc.getElementById(sel.slice(1));
       }
-      return null;
+      const tag = sel.toUpperCase();
+      const findTag = (nodes) => {
+        for (const n of nodes) {
+          if (n.tagName === tag) return n;
+          const nested = findTag(n.children || []);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      return findTag(docBodyChildren);
     },
-    querySelectorAll() {
-      return [];
+    querySelectorAll(sel) {
+      return doc.body.querySelectorAll(sel);
     },
   };
+  doc.activeElement = doc.body;
 
   const nav = {
     userAgent,
@@ -610,6 +725,179 @@ async function runTests() {
     assert.ok(pwaCss.includes(token), `src/footy-ui/css/pwa.css must use ${token}`);
   }
   console.log('PASS: iOS install modal uses themed CSS classes without hardcoded inline colors');
+
+  // 7. Keyboard focus preservation on iOS install sheet close paths & banner dismissal (WCAG 2.2 SC 2.4.3)
+  function mountPageLandmarks(ctx, { includeGuessInput }) {
+    const header = ctx.doc.createElement('header');
+    const headerLink = ctx.doc.createElement('a');
+    headerLink.id = 'header-brand-link';
+    headerLink.setAttribute('href', '/');
+    header.appendChild(headerLink);
+    ctx.doc.body.appendChild(header);
+
+    const main = ctx.doc.createElement('main');
+    if (includeGuessInput) {
+      const guessInput = ctx.doc.createElement('input');
+      guessInput.id = 'guess-input';
+      main.appendChild(guessInput);
+    } else {
+      const hubCta = ctx.doc.createElement('a');
+      hubCta.id = 'fa-hub-next-game-cta';
+      hubCta.setAttribute('href', '/games/more_or_less.html');
+      main.appendChild(hubCta);
+    }
+    ctx.doc.body.appendChild(main);
+    return {
+      expectedFallbackId: includeGuessInput ? 'guess-input' : 'fa-hub-next-game-cta',
+    };
+  }
+
+  const iosUa =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+  for (const bundle of ['games/footy-ui.js', 'games/footy-shell.min.js']) {
+    for (const includeGuessInput of [true, false]) {
+      const pageLabel = includeGuessInput ? 'game page' : 'hub page';
+      for (const closeAction of ['escape', 'close-btn', 'done-btn', 'banner-close']) {
+        const ctx = runBundle(bundle, { userAgent: iosUa, readyState: 'complete' });
+        const { expectedFallbackId } = mountPageLandmarks(ctx, { includeGuessInput });
+
+        ctx.sandbox.FootyUI.renderPWABanner();
+        assert.ok(ctx.doc.getElementById('fa-pwa-banner-wrap'), `${bundle}: banner should render`);
+
+        if (closeAction === 'banner-close') {
+          const closeBtn = ctx.doc.getElementById('fa-pwa-btn-close');
+          closeBtn.focus();
+          await closeBtn.click();
+        } else {
+          const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
+          installBtn.focus();
+          await installBtn.click();
+          assert.ok(
+            ctx.doc.getElementById('fa-pwa-ios-modal'),
+            `${bundle} (${pageLabel}): iOS modal should open`
+          );
+
+          if (closeAction === 'escape') {
+            ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+          } else if (closeAction === 'close-btn') {
+            const modalClose = ctx.doc.getElementById('fa-pwa-ios-close');
+            modalClose.focus();
+            await modalClose.click();
+          } else if (closeAction === 'done-btn') {
+            const modalDone = ctx.doc.getElementById('fa-pwa-ios-done');
+            modalDone.focus();
+            await modalDone.click();
+          }
+        }
+
+        assert.strictEqual(
+          ctx.doc.getElementById('fa-pwa-banner-wrap'),
+          null,
+          `${bundle} (${pageLabel}, ${closeAction}): banner should be removed`
+        );
+        assert.strictEqual(
+          ctx.doc.getElementById('fa-pwa-ios-modal'),
+          null,
+          `${bundle} (${pageLabel}, ${closeAction}): iOS modal should be removed`
+        );
+        assert.notStrictEqual(
+          ctx.doc.activeElement,
+          ctx.doc.body,
+          `${bundle} (${pageLabel}, ${closeAction}): focus must never drop to document.body`
+        );
+        assert.strictEqual(
+          ctx.doc.activeElement && ctx.doc.activeElement.id,
+          expectedFallbackId,
+          `${bundle} (${pageLabel}, ${closeAction}): focus should move to #${expectedFallbackId}`
+        );
+      }
+    }
+  }
+
+  // Edge case: showIOSInstallSheet opened from a surviving external trigger restores focus to it
+  {
+    const ctx = runBundle('games/footy-ui.js', { userAgent: iosUa, readyState: 'complete' });
+    mountPageLandmarks(ctx, { includeGuessInput: true });
+    const externalTrigger = ctx.doc.createElement('button');
+    externalTrigger.id = 'external-install-trigger';
+    ctx.doc.body.appendChild(externalTrigger);
+    ctx.sandbox.FootyUI.renderPWABanner();
+
+    externalTrigger.focus();
+    ctx.sandbox.FootyUI.showIOSInstallSheet();
+    ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+
+    assert.strictEqual(
+      ctx.doc.activeElement,
+      externalTrigger,
+      'Closing iOS sheet opened from surviving external trigger should restore focus to that trigger'
+    );
+  }
+
+  // Edge case: showIOSInstallSheet opened with no surviving trigger (activeElement === body) falls back safely
+  {
+    const ctx = runBundle('games/footy-shell.min.js', { userAgent: iosUa, readyState: 'complete' });
+    mountPageLandmarks(ctx, { includeGuessInput: false });
+    ctx.doc.activeElement = ctx.doc.body;
+    ctx.sandbox.FootyUI.showIOSInstallSheet();
+    ctx.doc.dispatchEvent('keydown', { key: 'Escape' });
+
+    assert.notStrictEqual(
+      ctx.doc.activeElement,
+      ctx.doc.body,
+      'Closing iOS sheet with no surviving trigger must not leave focus on document.body'
+    );
+    assert.strictEqual(
+      ctx.doc.activeElement && ctx.doc.activeElement.id,
+      'fa-hub-next-game-cta',
+      'Closing iOS sheet with no surviving trigger should move focus to hub fallback control'
+    );
+  }
+
+  // Edge case: accepted native prompt transfers focus when install button held focus
+  {
+    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    mountPageLandmarks(ctx, { includeGuessInput: true });
+    const fakePromptEvent = {
+      preventDefault() {},
+      prompt() {},
+      userChoice: Promise.resolve({ outcome: 'accepted' }),
+    };
+    ctx.sandbox.dispatchWindowEvent('beforeinstallprompt', fakePromptEvent);
+    const installBtn = ctx.doc.getElementById('fa-pwa-btn-install');
+    installBtn.focus();
+    await installBtn.click();
+    assert.strictEqual(
+      ctx.doc.activeElement && ctx.doc.activeElement.id,
+      'guess-input',
+      'Accepted install prompt should transfer focus to #guess-input when banner held focus'
+    );
+  }
+
+  // Edge case: appinstalled does not steal focus when focus is elsewhere on the page
+  {
+    const ctx = runBundle('games/footy-ui.js', { readyState: 'complete' });
+    mountPageLandmarks(ctx, { includeGuessInput: true });
+    const headerLink = ctx.doc.getElementById('header-brand-link');
+    ctx.sandbox.FootyUI.renderPWABanner();
+    headerLink.focus();
+    ctx.sandbox.dispatchWindowEvent('appinstalled');
+    assert.strictEqual(
+      ctx.doc.getElementById('fa-pwa-banner-wrap'),
+      null,
+      'appinstalled should remove banner'
+    );
+    assert.strictEqual(
+      ctx.doc.activeElement,
+      headerLink,
+      'appinstalled must not steal focus when focus is outside the banner'
+    );
+  }
+
+  console.log(
+    'PASS: Keyboard focus preserved across iOS sheet close paths, banner dismissal, accepted prompt, and appinstalled'
+  );
 
   console.log('\nAll PWA install tests passed.');
 }

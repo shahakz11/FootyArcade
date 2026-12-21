@@ -4006,12 +4006,37 @@
     }
   }
 
+  function getPWAFallbackTargets(excludeEl) {
+    const targets = ['#guess-input'];
+    if (typeof document === 'undefined') return targets;
+    for (const root of [
+      document.querySelector?.('main'),
+      document.querySelector?.('header'),
+      document.body,
+    ]) {
+      const el =
+        root && FootyDialog.getFocusableElements(root).find((c) => !excludeEl?.contains?.(c));
+      if (el && !targets.includes(el)) targets.push(el);
+    }
+    return targets;
+  }
+
+  function removePWABanner(force) {
+    const el = $id('fa-pwa-banner-wrap');
+    if (el) {
+      preserveFocusOnRemoval(el, () => el.remove(), {
+        container: el,
+        fallbackSelectors: getPWAFallbackTargets(el),
+        force: Boolean(force),
+      });
+    }
+  }
+
   function dismissPWAPrompt() {
     try {
       localStorage.setItem('playmaker_pwa_dismissed', Date.now().toString());
     } catch (e) {}
-    const el = $id('fa-pwa-banner-wrap');
-    if (el) el.remove();
+    removePWABanner();
     trackEvent('pwa_prompt_dismissed');
   }
 
@@ -4041,6 +4066,16 @@
       FootyDialog.close(overlay);
       overlay.remove();
       dismissPWAPrompt();
+      const a = typeof document !== 'undefined' ? document.activeElement : null;
+      if (
+        !a ||
+        a === document.body ||
+        a === document.documentElement ||
+        a.isConnected === false ||
+        overlay.contains?.(a)
+      ) {
+        moveFocusSafely(null, getPWAFallbackTargets());
+      }
     };
     closeBtn?.addEventListener('click', closeSheet);
     doneBtn?.addEventListener('click', closeSheet);
@@ -4085,7 +4120,7 @@
           const { outcome } = await promptEvent.userChoice;
           trackEvent('pwa_prompt_outcome', { outcome });
           if (outcome === 'accepted') {
-            wrap.remove();
+            removePWABanner();
           } else {
             dismissPWAPrompt();
           }
@@ -4135,8 +4170,7 @@
 
     window.addEventListener('appinstalled', () => {
       trackEvent('pwa_installed_success');
-      const wrap = $id('fa-pwa-banner-wrap');
-      if (wrap) wrap.remove();
+      removePWABanner();
     });
   }
 
