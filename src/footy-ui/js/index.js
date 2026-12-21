@@ -257,8 +257,9 @@ function initFootyUIRuntime(global) {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
     const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
     if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
-    if (!pendingLeague) trackEvent('page_view');
+    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();
@@ -267,10 +268,15 @@ function initFootyUIRuntime(global) {
     initHowToPlay();
     initStatsModal();
     initDisplaySettings();
-    initChallenge();
-    autoInitSuggestions();
+    if (!pendingLeague && !hasActiveLeague) {
+      initChallenge();
+      autoInitSuggestions();
+    }
   };
-  if (document.readyState === 'loading') {
+  if (
+    document.readyState === 'loading' ||
+    (document.readyState === 'interactive' && document.currentScript?.defer)
+  ) {
     document.addEventListener('DOMContentLoaded', _bootFootyUI);
   } else {
     _bootFootyUI();

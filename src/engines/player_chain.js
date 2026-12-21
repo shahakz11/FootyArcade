@@ -73,86 +73,127 @@ FootyUI.bootGamePermalink(
 
     const stepValidIndexCache = new WeakMap();
 
+    function normalizePidValue(raw) {
+      if (raw == null) return null;
+      if (typeof raw === 'string') {
+        const len = raw.length;
+        if (len === 0) return null;
+        if (raw.charCodeAt(0) > 32 && raw.charCodeAt(len - 1) > 32) return raw;
+        const trimmed = raw.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+      if (typeof raw === 'number') {
+        return Number.isFinite(raw) ? String(raw) : null;
+      }
+      const trimmed = String(raw).trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+
     function getStepValidIndex(step) {
       if (!step || typeof step !== 'object') {
-        return { byId: new Map(), byNormNoId: new Map(), byNorm: new Map(), objects: [] };
+        return {
+          byId: new Set(),
+          byNormNoId: new Map(),
+          byNorm: new Map(),
+          objects: [],
+          hasStringWithoutId: false,
+          normBuilt: true,
+        };
       }
       let cached = stepValidIndexCache.get(step);
       if (cached) return cached;
 
-      const byId = new Map();
-      const byNormNoId = new Map();
-      const byNorm = new Map();
+      const byId = new Set();
       const objects = [];
+      let hasStringWithoutId = false;
       const list = Array.isArray(step.valid_players) ? step.valid_players : [];
       const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+      const idsLen = ids ? ids.length : 0;
       for (let i = 0; i < list.length; i++) {
         const entry = list[i];
-        const rawPid =
-          ids && i < ids.length && ids[i] != null && String(ids[i]).trim() !== ''
-            ? ids[i]
-            : entry &&
-                typeof entry === 'object' &&
-                entry.player_id != null &&
-                String(entry.player_id).trim() !== ''
-              ? entry.player_id
-              : null;
-        const normPid = rawPid !== null ? String(rawPid).trim() : null;
+        let normPid = i < idsLen ? normalizePidValue(ids[i]) : null;
         if (typeof entry === 'string') {
-          const norm = FootyUI.normalizeStr(entry);
           if (normPid !== null) {
-            const entryObj = { Name: entry, player_id: rawPid };
-            if (!byId.has(normPid)) {
-              byId.set(normPid, entryObj);
-            }
-            if (norm && !byNorm.has(norm)) {
-              byNorm.set(norm, entryObj);
-            }
-          } else if (norm) {
-            if (!byNormNoId.has(norm)) {
-              byNormNoId.set(norm, entry);
-            }
-            if (!byNorm.has(norm)) {
-              byNorm.set(norm, entry);
-            }
+            byId.add(normPid);
+          } else {
+            hasStringWithoutId = true;
           }
         } else if (entry && typeof entry === 'object') {
-          if (normPid !== null && !byId.has(normPid)) {
-            byId.set(normPid, entry);
-          }
+          if (normPid === null) normPid = normalizePidValue(entry.player_id);
+          if (normPid !== null) byId.add(normPid);
           objects.push(entry);
         }
       }
-      cached = { byId, byNormNoId, byNorm, objects };
+      cached = {
+        byId,
+        byNormNoId: null,
+        byNorm: null,
+        objects,
+        hasStringWithoutId,
+        normBuilt: false,
+      };
       stepValidIndexCache.set(step, cached);
       return cached;
+    }
+
+    function ensureStepNormIndex(step, stepIndex) {
+      if (stepIndex.normBuilt) return stepIndex;
+      const byNormNoId = new Map();
+      const byNorm = new Map();
+      const list = Array.isArray(step.valid_players) ? step.valid_players : [];
+      const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+      const idsLen = ids ? ids.length : 0;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (typeof entry !== 'string') continue;
+        const rawPid = i < idsLen ? ids[i] : null;
+        const normPid = normalizePidValue(rawPid);
+        const norm = FootyUI.normalizeStr(entry);
+        if (!norm) continue;
+        if (normPid !== null) {
+          if (!byNorm.has(norm)) {
+            byNorm.set(norm, { Name: entry, player_id: rawPid });
+          }
+        } else {
+          if (!byNormNoId.has(norm)) {
+            byNormNoId.set(norm, entry);
+          }
+          if (!byNorm.has(norm)) {
+            byNorm.set(norm, entry);
+          }
+        }
+      }
+      stepIndex.byNormNoId = byNormNoId;
+      stepIndex.byNorm = byNorm;
+      stepIndex.normBuilt = true;
+      return stepIndex;
     }
 
     function isPlayerInStep(candidate, step) {
       if (!candidate || !step) return false;
       const stepIndex = getStepValidIndex(step);
       const isObj = typeof candidate === 'object';
-      const candPid =
-        isObj && candidate.player_id != null && String(candidate.player_id).trim() !== ''
-          ? String(candidate.player_id).trim()
-          : null;
+      const candPid = isObj ? normalizePidValue(candidate.player_id) : null;
       if (candPid !== null && stepIndex.byId.has(candPid)) return true;
 
-      const normLookup = candPid !== null ? stepIndex.byNormNoId : stepIndex.byNorm;
-      const rawName = isObj
-        ? candidate.Name || candidate.name || candidate.player_name || ''
-        : String(candidate);
-      if (rawName) {
-        const normName = FootyUI.normalizeStr(rawName);
-        if (normName && normLookup.has(normName)) return true;
-        const aliases =
-          isObj && Array.isArray(candidate.Aliases || candidate.aliases)
-            ? candidate.Aliases || candidate.aliases
-            : null;
-        if (aliases) {
-          for (let i = 0; i < aliases.length; i++) {
-            const normAlias = FootyUI.normalizeStr(aliases[i]);
-            if (normAlias && normLookup.has(normAlias)) return true;
+      if (candPid === null || stepIndex.hasStringWithoutId) {
+        const rawName = isObj
+          ? candidate.Name || candidate.name || candidate.player_name || ''
+          : String(candidate);
+        if (rawName) {
+          ensureStepNormIndex(step, stepIndex);
+          const normLookup = candPid !== null ? stepIndex.byNormNoId : stepIndex.byNorm;
+          const normName = FootyUI.normalizeStr(rawName);
+          if (normName && normLookup.has(normName)) return true;
+          const aliases =
+            isObj && Array.isArray(candidate.Aliases || candidate.aliases)
+              ? candidate.Aliases || candidate.aliases
+              : null;
+          if (aliases) {
+            for (let i = 0; i < aliases.length; i++) {
+              const normAlias = FootyUI.normalizeStr(aliases[i]);
+              if (normAlias && normLookup.has(normAlias)) return true;
+            }
           }
         }
       }
@@ -927,7 +968,7 @@ FootyUI.bootGamePermalink(
           ? dropdown.getTopMatch(rawGuess)
           : null);
       if (!resolvedObj && currStep && normGuess) {
-        const stepIndex = getStepValidIndex(currStep);
+        const stepIndex = ensureStepNormIndex(currStep, getStepValidIndex(currStep));
         const stepEntry = stepIndex.byNorm.get(normGuess);
         if (stepEntry) {
           resolvedObj = typeof stepEntry === 'string' ? { Name: stepEntry } : stepEntry;

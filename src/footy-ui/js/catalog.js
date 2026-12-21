@@ -33,7 +33,11 @@ export const FootyCatalog = (function () {
     try {
       let scriptSrc = '';
       if (typeof document !== 'undefined') {
-        if (document.currentScript && document.currentScript.src) {
+        if (
+          document.currentScript &&
+          document.currentScript.src &&
+          /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(document.currentScript.src)
+        ) {
           scriptSrc = document.currentScript.src;
         } else if (document.scripts && document.scripts.length) {
           for (let i = document.scripts.length - 1; i >= 0; i--) {

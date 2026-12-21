@@ -142,6 +142,39 @@ def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
     return pattern.sub(lambda _m: inline_tag, html_text, count=1)
 
 
+def load_inline_route_prefetch_code(root_dir=ROOT_DIR):
+    """Reads games/footy-route-prefetch.min.js and defensively escapes closing script tags."""
+    min_path = os.path.join(root_dir, "games", "footy-route-prefetch.min.js")
+    with open(min_path, "r", encoding="utf-8") as f:
+        code = f.read().strip()
+    return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
+
+
+def render_inline_route_prefetch_tag(root_dir=ROOT_DIR):
+    """Returns the marked inline <script data-footy-route-prefetch> tag."""
+    return f"<script data-footy-route-prefetch>{load_inline_route_prefetch_code(root_dir)}</script>"
+
+
+def inject_inline_route_prefetch(html_text, root_dir=ROOT_DIR):
+    """Replaces existing inline route-prefetch script tag or inserts it in <head> after footy-ui.min.css."""
+    inline_tag = render_inline_route_prefetch_tag(root_dir)
+    existing_re = re.compile(
+        r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>.*?</script>",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if existing_re.search(html_text):
+        return existing_re.sub(lambda _m: inline_tag, html_text, count=1)
+    css_re = re.compile(
+        r'(<link\b[^>]*href=["\'][^"\']*footy-ui\.min\.css(?:\?v=[^"\']*)?["\'][^>]*/?>)',
+        flags=re.IGNORECASE,
+    )
+    if css_re.search(html_text):
+        return css_re.sub(lambda m: f"{m.group(1)}\n    {inline_tag}", html_text, count=1)
+    return re.sub(
+        r"</head>", lambda _m: f"    {inline_tag}\n</head>", html_text, count=1, flags=re.IGNORECASE
+    )
+
+
 def compact_compiled_game_html(html_text):
     """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, collapses blank lines)."""
     parts = re.split(
@@ -4121,9 +4154,10 @@ def compile_game(
             is_back_in_time=is_archive_page,
         )
 
-        # Normalize shared asset query string versions and inline consent init across EN and ES compiled pages
+        # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
         en_html = inject_inline_consent_init(en_html, ROOT_DIR)
+        en_html = inject_inline_route_prefetch(en_html, ROOT_DIR)
 
         # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
         if is_archive_page:
@@ -4147,6 +4181,7 @@ def compile_game(
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
+        es_html = inject_inline_route_prefetch(es_html, ROOT_DIR)
         if is_archive_page:
             es_html = re.sub(
                 r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
