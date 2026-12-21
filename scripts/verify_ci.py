@@ -109,6 +109,7 @@ STAGES: dict[str, tuple[Check, ...]] = {
                 "scripts/run_unittest.py",
                 "--fail-on-skip",
                 "tests/test_pwa_manifests.py",
+                "tests/test_pwa_manifest_and_metadata.py",
             ),
         ),
         Check(

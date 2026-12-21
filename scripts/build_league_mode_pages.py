@@ -850,6 +850,19 @@ def render_league_mode_page(
     # 1. Rewrite relative asset & sibling links
     html_text = _rewrite_relative_paths(html_text, is_es=is_es)
 
+    # 1b. Promoted League x Mode pages unconditionally run in League Mode, so retain the
+    # deferred static footy-league-mode.min.js script right after footy-permalink.min.js.
+    if "footy-league-mode.min.js" not in html_text:
+        html_text = re.sub(
+            r'(<script\s+defer\s+src="([^"]*?)footy-permalink\.min\.js(\?v=[^"]*)?"\s*></script>)',
+            lambda m: (
+                f"{m.group(1)}\n"
+                f'<script defer src="{m.group(2)}footy-league-mode.min.js{m.group(3) or ""}"></script>'
+            ),
+            html_text,
+            count=1,
+        )
+
     # 2. Update <title>, meta description, canonical, hreflang, OG/Twitter tags
     esc_title = html_lib.escape(title, quote=True)
     esc_desc = html_lib.escape(desc, quote=True)

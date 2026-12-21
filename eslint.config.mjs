@@ -22,6 +22,11 @@ export default [
       'gas/Code.js',
     ],
   },
+  {
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+  },
   js.configs.recommended,
   {
     name: 'footy-ui-modules',
@@ -165,6 +170,9 @@ export default [
       'no-empty': ['error', { allowEmptyCatch: true }],
       // Top-level GAS functions (doGet, doPost, onOpen, triggers, menu actions) are invoked by the runtime.
       'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none' }],
+      'no-var': 'error',
+      'prefer-const': 'error',
+      'prefer-arrow-callback': 'error',
     },
   },
   {
