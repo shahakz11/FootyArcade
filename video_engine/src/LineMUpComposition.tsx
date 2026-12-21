@@ -142,8 +142,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             style={{
               position: 'absolute',
               top: 540,
-              left: 60,
-              width: 960,
+              left: SAFE_ZONE.SAFE_LEFT,
+              width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT,
               background: 'rgba(19, 19, 19, 0.90)',
               backdropFilter: 'blur(20px)',
               WebkitBackdropFilter: 'blur(20px)',
