@@ -2686,6 +2686,439 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_var_and_feedback_theme_tokens_static_guardrail(self):
+        """Verify src/footy-ui/js/var.js has no hardcoded inline hex colors and uses semantic classes."""
+        var_js_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "var.js")
+        with open(var_js_path, "r", encoding="utf-8") as f:
+            var_js = f.read()
+
+        for forbidden in (
+            "#39ff14",
+            "#ff4d4d",
+            "#fff",
+            "#a3a3a3",
+            "#e5e2e1",
+            "#f59e0b",
+            "#222",
+            'style="color:',
+            "style='color:",
+        ):
+            self.assertNotIn(
+                forbidden,
+                var_js,
+                f"Forbidden hardcoded color/inline style {forbidden!r} found in src/footy-ui/js/var.js",
+            )
+
+        for required_cls in (
+            "fa-feedback-card--correct",
+            "fa-feedback-card--incorrect",
+            "fa-var-header",
+            "fa-var-title",
+            "fa-var-appeal-guess",
+            "fa-var-status-text",
+            "fa-var-verdict-box",
+            "fa-var-dismiss-btn--accepted",
+            "fa-var-dismiss-btn--rejected",
+        ):
+            self.assertIn(
+                required_cls,
+                var_js,
+                f"Expected semantic class {required_cls!r} in src/footy-ui/js/var.js",
+            )
+
+    def test_var_and_feedback_light_and_high_contrast_readability(self):
+        """Verify WCAG 2.2 AA (>= 4.5:1) contrast for showFeedback and startVarReview across all 4 theme/contrast modes."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        modes = (
+            ("light-default", "light", "default", (255, 255, 255), (10, 92, 43), (185, 28, 28)),
+            ("light-hc", "light", "high", (255, 255, 255), (140, 45, 11), (7, 89, 133)),
+            ("dark-default", "dark", "default", (19, 19, 19), (57, 255, 20), (255, 77, 77)),
+            ("dark-hc", "dark", "high", (19, 19, 19), (245, 121, 58), (56, 189, 248)),
+        )
+
+        def check_text_contrast(label, fg_str, bg_str, base_rgb, mode_name):
+            eff_bg = _composite_rgba_over_rgb(_parse_css_rgba(bg_str), base_rgb)
+            fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(fg_str), eff_bg)
+            ratio = contrast_ratio(fg_rgb, eff_bg)
+            self.assertGreaterEqual(
+                ratio,
+                4.5,
+                f"{mode_name} {label}: contrast {ratio:.2f}:1 < 4.5:1 (fg={fg_rgb}, bg={eff_bg})",
+            )
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for mode_name, theme, contrast, card_base_rgb, exp_correct, exp_error in modes:
+                    prefs = json.dumps({"theme": theme, "contrast": contrast})
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        f"""
+                        localStorage.setItem('playmaker_cookie_consent', 'granted');
+                        localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                            essential: true, analytics: false, timestamp: Date.now()
+                        }}));
+                        localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                        localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});
+                        """
+                    )
+                    page = ctx.new_page()
+
+                    def handle_route(route):
+                        url = route.request.url
+                        if "127.0.0.1" in url or "localhost" in url:
+                            route.continue_()
+                        else:
+                            route.abort()
+
+                    page.route("**/*", handle_route)
+                    page.goto(
+                        f"http://127.0.0.1:{port}/games/top_transfers.html",
+                        wait_until="domcontentloaded",
+                    )
+                    page.wait_for_timeout(300)
+
+                    # 1. Feedback card: correct & incorrect states
+                    for is_correct, expected_rgb in ((True, exp_correct), (False, exp_error)):
+                        fb_styles = page.evaluate(
+                            """(isCorrect) => {
+                                window.FootyUI.showFeedback({
+                                    isCorrect,
+                                    title: isCorrect ? 'CORRECT!' : 'INCORRECT!',
+                                    message: isCorrect ? 'Great guess.' : 'Lionel Messi is not on the list.',
+                                    guess: 'Lionel Messi',
+                                    gameId: 'top_transfers',
+                                    puzzleNum: 1,
+                                    theme: 'Top Transfers',
+                                    canVar: !isCorrect,
+                                });
+                                const card = document.querySelector('.fa-feedback-card');
+                                const title = card.querySelector('.fa-feedback-title');
+                                const msg = card.querySelector('.fa-feedback-msg');
+                                const varBtn = card.querySelector('#fa-feedback-var-btn');
+                                return {
+                                    cardBg: getComputedStyle(card).backgroundColor,
+                                    titleColor: getComputedStyle(title).color,
+                                    msgColor: getComputedStyle(msg).color,
+                                    varBtnColor: varBtn ? getComputedStyle(varBtn).color : null,
+                                    varBtnBg: varBtn ? getComputedStyle(varBtn).backgroundColor : null,
+                                };
+                            }""",
+                            is_correct,
+                        )
+                        title_rgb = tuple(
+                            round(c) for c in _parse_css_rgba(fb_styles["titleColor"])[:3]
+                        )
+                        self.assertEqual(
+                            title_rgb,
+                            expected_rgb,
+                            f"{mode_name} feedback (isCorrect={is_correct}): title color {title_rgb} != {expected_rgb}",
+                        )
+                        check_text_contrast(
+                            f"feedback title (isCorrect={is_correct})",
+                            fb_styles["titleColor"],
+                            fb_styles["cardBg"],
+                            card_base_rgb,
+                            mode_name,
+                        )
+                        check_text_contrast(
+                            f"feedback msg (isCorrect={is_correct})",
+                            fb_styles["msgColor"],
+                            fb_styles["cardBg"],
+                            card_base_rgb,
+                            mode_name,
+                        )
+                        if fb_styles["varBtnColor"]:
+                            check_text_contrast(
+                                "feedback Check VAR btn",
+                                fb_styles["varBtnColor"],
+                                fb_styles["varBtnBg"],
+                                _composite_rgba_over_rgb(
+                                    _parse_css_rgba(fb_styles["cardBg"]), card_base_rgb
+                                ),
+                                mode_name,
+                            )
+
+                    # 2. VAR modal loading, accepted, rejected, and error states
+                    page.evaluate(
+                        """() => {
+                            document.querySelectorAll('.fa-feedback-backdrop').forEach(el => el.remove());
+                            window._origFetch = window.fetch;
+                            window._resolveVar = null;
+                            window.fetch = (url, opts) => {
+                                if (opts && opts.method === 'POST') {
+                                    return new Promise((resolve) => {
+                                        window._resolveVar = (payload) => resolve({
+                                            text: () => Promise.resolve(JSON.stringify(payload)),
+                                        });
+                                    });
+                                }
+                                return window._origFetch(url, opts);
+                            };
+                            window.FootyUI.startVarReview({
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                guess: 'Lionel Messi',
+                                theme: 'Top Transfers',
+                                context: 'Top 10 transfers',
+                            });
+                        }"""
+                    )
+                    page.wait_for_timeout(150)
+
+                    loading_styles = page.evaluate(
+                        """() => {
+                            const card = document.querySelector('.fa-var-modal-card');
+                            const pick = (sel) => {
+                                const el = card.querySelector(sel);
+                                return el ? getComputedStyle(el).color : null;
+                            };
+                            return {
+                                cardBg: getComputedStyle(card).backgroundColor,
+                                headerTitle: pick('.fa-var-header-title'),
+                                title: pick('#var-modal-title'),
+                                appealLine: pick('.fa-var-appeal-line'),
+                                appealGuess: pick('#var-appeal-guess'),
+                                statusText: pick('#var-status-text'),
+                                monitorLabel: pick('.fa-var-mon-lbl'),
+                            };
+                        }"""
+                    )
+                    header_rgb = tuple(
+                        round(c) for c in _parse_css_rgba(loading_styles["headerTitle"])[:3]
+                    )
+                    self.assertEqual(
+                        header_rgb,
+                        exp_correct,
+                        f"{mode_name} VAR header color {header_rgb} != {exp_correct}",
+                    )
+                    for key in (
+                        "headerTitle",
+                        "title",
+                        "appealLine",
+                        "appealGuess",
+                        "statusText",
+                    ):
+                        check_text_contrast(
+                            f"VAR loading {key}",
+                            loading_styles[key],
+                            loading_styles["cardBg"],
+                            card_base_rgb,
+                            mode_name,
+                        )
+                    check_text_contrast(
+                        "VAR monitor label on black",
+                        loading_styles["monitorLabel"],
+                        "rgb(0, 0, 0)",
+                        (0, 0, 0),
+                        mode_name,
+                    )
+
+                    # Accepted verdict
+                    page.evaluate(
+                        """() => window._resolveVar({
+                            accepted: true,
+                            reason: 'Verified transfer meets criteria.',
+                            stat: '€85.0M',
+                        })"""
+                    )
+                    page.wait_for_timeout(150)
+                    accepted_styles = page.evaluate(
+                        """() => {
+                            const card = document.querySelector('.fa-var-modal-card');
+                            const box = card.querySelector('.fa-var-verdict-box');
+                            const btn = card.querySelector('#var-dismiss-btn');
+                            return {
+                                cardBg: getComputedStyle(card).backgroundColor,
+                                title: getComputedStyle(card.querySelector('#var-modal-title')).color,
+                                boxBg: getComputedStyle(box).backgroundColor,
+                                heading: getComputedStyle(box.querySelector('.fa-var-v-hd')).color,
+                                reason: getComputedStyle(box.querySelector('.fa-var-v-txt')).color,
+                                note: getComputedStyle(box.querySelector('.fa-var-v-note')).color,
+                                btnBg: getComputedStyle(btn).backgroundColor,
+                                btnColor: getComputedStyle(btn).color,
+                            };
+                        }"""
+                    )
+                    eff_card_bg = _composite_rgba_over_rgb(
+                        _parse_css_rgba(accepted_styles["cardBg"]), card_base_rgb
+                    )
+                    check_text_contrast(
+                        "VAR accepted title",
+                        accepted_styles["title"],
+                        accepted_styles["cardBg"],
+                        card_base_rgb,
+                        mode_name,
+                    )
+                    for key in ("heading", "reason", "note"):
+                        check_text_contrast(
+                            f"VAR accepted {key}",
+                            accepted_styles[key],
+                            accepted_styles["boxBg"],
+                            eff_card_bg,
+                            mode_name,
+                        )
+                    check_text_contrast(
+                        "VAR accepted dismiss btn",
+                        accepted_styles["btnColor"],
+                        accepted_styles["btnBg"],
+                        eff_card_bg,
+                        mode_name,
+                    )
+
+                    # Error verdict
+                    page.evaluate(
+                        """() => {
+                            document.querySelectorAll('.fa-var-modal-backdrop').forEach(el => el.remove());
+                            window.FootyUI.startVarReview({
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                guess: 'Neymar Jr',
+                                theme: 'Top Transfers',
+                            });
+                        }"""
+                    )
+                    page.wait_for_timeout(100)
+                    page.evaluate(
+                        """() => window._resolveVar({
+                            accepted: false,
+                            isError: true,
+                            reason: 'Upstream timeout.',
+                        })"""
+                    )
+                    page.wait_for_timeout(150)
+                    error_styles = page.evaluate(
+                        """() => {
+                            const card = document.querySelector('.fa-var-modal-card');
+                            const box = card.querySelector('.fa-var-verdict-box');
+                            const retryBtn = card.querySelector('#var-retry-btn');
+                            const closeBtn = card.querySelector('#var-dismiss-btn');
+                            return {
+                                cardBg: getComputedStyle(card).backgroundColor,
+                                title: getComputedStyle(card.querySelector('#var-modal-title')).color,
+                                boxBg: getComputedStyle(box).backgroundColor,
+                                heading: getComputedStyle(box.querySelector('.fa-var-v-hd')).color,
+                                reason: getComputedStyle(box.querySelector('.fa-var-v-txt')).color,
+                                retryBg: getComputedStyle(retryBtn).backgroundColor,
+                                retryColor: getComputedStyle(retryBtn).color,
+                                closeBg: getComputedStyle(closeBtn).backgroundColor,
+                                closeColor: getComputedStyle(closeBtn).color,
+                            };
+                        }"""
+                    )
+                    check_text_contrast(
+                        "VAR error title",
+                        error_styles["title"],
+                        error_styles["cardBg"],
+                        card_base_rgb,
+                        mode_name,
+                    )
+                    for key in ("heading", "reason"):
+                        check_text_contrast(
+                            f"VAR error {key}",
+                            error_styles[key],
+                            error_styles["boxBg"],
+                            eff_card_bg,
+                            mode_name,
+                        )
+                    check_text_contrast(
+                        "VAR error retry btn",
+                        error_styles["retryColor"],
+                        error_styles["retryBg"],
+                        eff_card_bg,
+                        mode_name,
+                    )
+                    check_text_contrast(
+                        "VAR error close btn",
+                        error_styles["closeColor"],
+                        error_styles["closeBg"],
+                        eff_card_bg,
+                        mode_name,
+                    )
+
+                    # Rejected verdict
+                    page.evaluate(
+                        """() => {
+                            document.querySelectorAll('.fa-var-modal-backdrop').forEach(el => el.remove());
+                            window.FootyUI.startVarReview({
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                guess: 'Cristiano Ronaldo',
+                                theme: 'Top Transfers',
+                            });
+                        }"""
+                    )
+                    page.wait_for_timeout(100)
+                    page.evaluate(
+                        """() => window._resolveVar({
+                            accepted: false,
+                            reason: 'Fee is below the top-10 cutoff.',
+                        })"""
+                    )
+                    page.wait_for_timeout(150)
+                    rejected_styles = page.evaluate(
+                        """() => {
+                            const card = document.querySelector('.fa-var-modal-card');
+                            const box = card.querySelector('.fa-var-verdict-box');
+                            const btn = card.querySelector('#var-dismiss-btn');
+                            return {
+                                cardBg: getComputedStyle(card).backgroundColor,
+                                title: getComputedStyle(card.querySelector('#var-modal-title')).color,
+                                boxBg: getComputedStyle(box).backgroundColor,
+                                heading: getComputedStyle(box.querySelector('.fa-var-v-hd')).color,
+                                reason: getComputedStyle(box.querySelector('.fa-var-v-txt')).color,
+                                btnBg: getComputedStyle(btn).backgroundColor,
+                                btnColor: getComputedStyle(btn).color,
+                            };
+                        }"""
+                    )
+                    check_text_contrast(
+                        "VAR rejected title",
+                        rejected_styles["title"],
+                        rejected_styles["cardBg"],
+                        card_base_rgb,
+                        mode_name,
+                    )
+                    for key in ("heading", "reason"):
+                        check_text_contrast(
+                            f"VAR rejected {key}",
+                            rejected_styles[key],
+                            rejected_styles["boxBg"],
+                            eff_card_bg,
+                            mode_name,
+                        )
+                    check_text_contrast(
+                        "VAR rejected dismiss btn",
+                        rejected_styles["btnColor"],
+                        rejected_styles["btnBg"],
+                        eff_card_bg,
+                        mode_name,
+                    )
+
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

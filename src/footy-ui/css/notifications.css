@@ -57,6 +57,28 @@
     max-width: 440px;
     pointer-events: auto;
 }
+.fa-feedback-card--correct {
+    --feedback-color: var(--fa-correct-hex);
+    --feedback-glow: rgba(var(--fa-correct-rgb), 0.35);
+}
+.fa-feedback-card--incorrect {
+    --feedback-color: var(--fa-error-hex);
+    --feedback-glow: rgba(var(--fa-error-rgb), 0.35);
+}
+.fa-feedback-icon,
+.fa-feedback-title {
+    color: var(--feedback-color, var(--fa-correct-hex));
+}
+.fa-feedback-body { flex: 1; }
+.fa-feedback-title { margin: 0; line-height: 1.2; }
+.fa-feedback-msg { margin: 4px 0 0; color: var(--fa-text-muted); line-height: 1.3; }
+.fa-feedback-actions {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
 @keyframes fa-feedback-pop {
     0% { transform: translateY(-20px) scale(0.95); opacity: 0; }
     100% { transform: translateY(0) scale(1); opacity: 1; }
