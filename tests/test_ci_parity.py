@@ -23,6 +23,7 @@ DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
@@ -1856,6 +1857,111 @@ updates:
         pairs = {(u["package-ecosystem"], u["directory"]) for u in parsed["updates"]}
         self.assertNotIn(("pip", "/"), pairs)
         self.assertNotIn(("npm", "/video_engine"), pairs)
+
+    def test_weekly_fixtures_sync_hardens_git_push_token_and_pr_body(self):
+        self.assertTrue(
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH.is_file(),
+            ".github/workflows/weekly_fixtures_sync.yml must exist",
+        )
+        workflow_text = WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions remain read-only; write permissions stay job-scoped
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("contents: write", top_level_block)
+        self.assertNotIn("pull-requests: write", top_level_block)
+
+        parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
+        self.assertFalse(parsed_perms["top_level_contents_write"])
+        self.assertIn("sync-fixtures-and-ledger", parsed_perms["jobs"])
+        self.assertTrue(parsed_perms["jobs"]["sync-fixtures-and-ledger"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["sync-fixtures-and-ledger"]["checkouts"]],
+            [False],
+            "weekly_fixtures_sync.yml must keep persist-credentials: false on actions/checkout",
+        )
+
+        # Inspect the commit and PR step
+        step_marker = "- name: Commit and open pull request when data files changed"
+        self.assertIn(step_marker, workflow_text)
+        step_block = workflow_text[workflow_text.index(step_marker) :]
+
+        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
+        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertRegex(
+            step_block,
+            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
+            "weekly_fixtures_sync.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
+        )
+        self.assertRegex(
+            step_block,
+            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
+            "weekly_fixtures_sync.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
+        )
+
+        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
+        auth_prefix = (
+            r"GIT_CONFIG_COUNT=1\s+\\\s+"
+            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
+            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
+        )
+        ls_remote_match = re.search(
+            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            ls_remote_match,
+            "weekly_fixtures_sync.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
+        )
+        fetch_match = re.search(
+            auth_prefix
+            + r'git fetch\b[^\n]*origin[^\n]*"\+?refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            fetch_match,
+            "weekly_fixtures_sync.yml must fetch the remote sync branch ref with ephemeral GIT_CONFIG_* auth",
+        )
+        push_match = re.search(
+            auth_prefix
+            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            push_match,
+            "weekly_fixtures_sync.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
+        )
+        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        self.assertLess(
+            ls_remote_match.start(),
+            fetch_match.start(),
+            "git ls-remote must run before git fetch",
+        )
+        self.assertLess(
+            fetch_match.start(),
+            push_match.start(),
+            "git fetch must run before git push --force-with-lease",
+        )
+
+        # PR body must use a quoted heredoc / --body-file with no literal \n in --body
+        self.assertNotRegex(
+            step_block,
+            r"--body\s+\"[^\"]*\\n",
+            "weekly_fixtures_sync.yml must not pass literal \\n escape sequences in --body",
+        )
+        self.assertIn("<<'EOF'", step_block, "weekly_fixtures_sync.yml must use a quoted heredoc")
+        self.assertRegex(
+            step_block,
+            r"gh pr create\b[\s\S]*--body-file\s+",
+            "gh pr create must pass the multiline description via --body-file",
+        )
+        self.assertRegex(
+            step_block,
+            r"gh pr edit\b[\s\S]*--body-file\s+",
+            "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
 
 
 if __name__ == "__main__":
