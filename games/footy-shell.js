@@ -1934,20 +1934,17 @@
     },
 
     setConsent(status) {
-      const normalized = status === 'granted' ? 'granted' : 'denied';
+      const isGranted = status === 'granted';
+      const normalized = isGranted ? 'granted' : 'denied';
       try {
         localStorage.setItem(this.STORAGE_KEY, normalized);
-        localStorage.setItem(this.LEGACY_KEY, normalized === 'granted' ? 'accepted' : 'declined');
-        if (normalized === 'denied') {
-          localStorage.removeItem('footy_visitor_id');
-        }
+        localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+        if (!isGranted) localStorage.removeItem('footy_visitor_id');
       } catch (e) {}
 
-      if (normalized === 'denied') {
+      if (!isGranted) {
         try {
-          if (typeof sessionStorage !== 'undefined') {
-            sessionStorage.removeItem('footy_session_id');
-          }
+          if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
         } catch (e) {}
         clearAttributionStorage();
         clearPreConsentEvents();
@@ -1955,11 +1952,11 @@
 
       updateGtagConsent(normalized);
 
-      if (normalized === 'granted' && typeof trackEvent === 'function') {
-        if (!runtimeState.hasTrackedPageView) {
+      if (isGranted && typeof trackEvent === 'function') {
+        flushPreConsentEvents();
+        if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
           trackEvent('page_view');
         }
-        flushPreConsentEvents();
         trackEvent('cookie_consent_decision', { consent_status: normalized });
       }
 
@@ -2277,22 +2274,19 @@
     }
     try {
       const params = new URLSearchParams(window.location.search);
-      const rawSource =
-        params.get('utm_source') ||
-        params.get('ref') ||
-        params.get('source') ||
-        params.get('referrer');
-      const rawMedium = params.get('utm_medium');
-      const rawCampaign = params.get('utm_campaign');
-      const rawContent = params.get('utm_content');
-      const rawTerm = params.get('utm_term');
+      const g = (k) => params.get(k);
+      const rawSource = g('utm_source') || g('ref') || g('source') || g('referrer');
+      const rawMedium = g('utm_medium');
+      const rawCampaign = g('utm_campaign');
+      const rawContent = g('utm_content');
+      const rawTerm = g('utm_term');
 
       let explicitUrlSource = rawSource?.trim().toLowerCase() || '';
       if (!explicitUrlSource) {
         const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
           .split(',')
           .map((p) => p.split(':'))
-          .find(([k]) => params.get(k));
+          .find(([k]) => g(k));
         if (hit) explicitUrlSource = hit[1];
       }
 
@@ -2539,21 +2533,25 @@
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
+  const PROTECTED_PRE_CONSENT_EVENTS = new Set(
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,share,var_appeal,var_decision,give_up,how_to_play_auto_open'.split(
+      ','
+    )
+  );
   const preConsentQueue = [];
+  let hasQueuedPageView = false;
   let hasQueuedGameStart = false;
 
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
-    hasQueuedGameStart = false;
+    hasQueuedPageView = hasQueuedGameStart = false;
   }
 
   function flushPreConsentEvents() {
     if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
     const queued = preConsentQueue.splice(0, preConsentQueue.length);
-    hasQueuedGameStart = false;
+    hasQueuedPageView = hasQueuedGameStart = false;
     for (const item of queued) {
-      if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
-      if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
       trackEvent(item.eventName, item.params, item.timestamp);
     }
   }
@@ -2577,13 +2575,15 @@
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
-      if (consent === null && eventName !== 'page_view') {
+      if (consent === null) {
+        const isPageView = eventName === 'page_view';
         const isStart = eventName === 'game_start';
+        if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-          if (!isStart && eventName !== 'game_end') return;
+          if (!PROTECTED_PRE_CONSENT_EVENTS.has(eventName)) return;
           const i = preConsentQueue.findIndex(
-            (q) => q.eventName !== 'game_start' && q.eventName !== 'game_end'
+            (q) => !PROTECTED_PRE_CONSENT_EVENTS.has(q.eventName)
           );
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
@@ -2593,6 +2593,7 @@
           params: params && typeof params === 'object' ? { ...params } : {},
           timestamp: new Date().toISOString(),
         });
+        if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
       }
       return;
@@ -2620,6 +2621,9 @@
     }
 
     if (eventName === 'page_view') {
+      if (runtimeState.hasTrackedPageView) {
+        return;
+      }
       runtimeState.hasTrackedPageView = true;
     }
 
@@ -2738,27 +2742,14 @@
       typeof window.gtag === 'function'
     ) {
       try {
-        const gtagParams = {
-          game_id: payload.gameId,
-          puzzle_id: payload.puzzleId,
-          puzzle_num: payload.puzzleNum,
-          won: payload.won,
-          outcome: payload.outcome,
-          locale: payload.locale,
-          score: payload.score,
-          max_score: payload.maxScore,
-          lives: payload.lives,
-          is_correct: payload.isCorrect,
-          is_back_in_time: payload.isBackInTime,
-          traffic_source: payload.trafficSource,
-          method: payload.method,
-          extra_details: payload.extraDetails,
-        };
-        for (const pair of 'step:step,target:target,isDuplicate:is_duplicate,hintType:hint_type,hintText:hint_text,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
+        const gtagParams = {};
+        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
           ','
         )) {
-          const [pk, gk, truthy] = pair.split(':');
-          if (truthy ? payload[pk] : payload[pk] !== undefined) gtagParams[gk] = payload[pk];
+          const [pk, gk, mode] = pair.split(':');
+          if (!mode || (mode === '1' ? payload[pk] : payload[pk] !== undefined)) {
+            gtagParams[gk || pk] = payload[pk];
+          }
         }
         for (const k of EXTRA_EVENT_KEYS) {
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
@@ -2771,18 +2762,10 @@
     }
 
     const serializedPayload = JSON.stringify(payload);
-    if (
-      useBeacon &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.sendBeacon === 'function'
-    ) {
+    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
       try {
-        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) {
-          return;
-        }
-      } catch (beaconErr) {
-        // Fall back to keepalive fetch
-      }
+        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) return;
+      } catch (_) {}
     }
 
     fetch(FEEDBACK_WEBHOOK_URL, {
@@ -2829,20 +2812,17 @@
       gameId: t(ov.gameId, 64),
       puzzleNum: Number.isFinite(Number(ov.puzzleNum)) ? parseInt(ov.puzzleNum, 10) : 0,
       puzzleId: t(rawPuzzleId, 120),
-      player_name: t(ov.player_name, 150),
-      stat: t(ov.stat, 120),
       fee_amount: Number(ov.fee_amount) || 0,
-      year: t(ov.year, 32),
-      from_club: t(ov.from_club, 120),
-      to_club: t(ov.to_club, 120),
-      club: t(ov.club, 120),
       goals: toInt(ov.goals),
-      appearances: t(ov.appearances, 32),
-      nationality: t(ov.nationality, 80),
-      reason: t(ov.reason, 400),
       step_number: toInt(ov.step_number),
       player_id: nonEmpty(ov.player_id) ? t(String(ov.player_id), 64) : null,
     };
+    for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
+      ','
+    )) {
+      const [k, len] = spec.split(':');
+      sanitized[k] = t(ov[k], +len);
+    }
     if (ov.table_number !== undefined) {
       sanitized.table_number = toInt(ov.table_number);
     }

@@ -46,20 +46,17 @@ export const FootyConsent = {
   },
 
   setConsent(status) {
-    const normalized = status === 'granted' ? 'granted' : 'denied';
+    const isGranted = status === 'granted';
+    const normalized = isGranted ? 'granted' : 'denied';
     try {
       localStorage.setItem(this.STORAGE_KEY, normalized);
-      localStorage.setItem(this.LEGACY_KEY, normalized === 'granted' ? 'accepted' : 'declined');
-      if (normalized === 'denied') {
-        localStorage.removeItem('footy_visitor_id');
-      }
+      localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+      if (!isGranted) localStorage.removeItem('footy_visitor_id');
     } catch (e) {}
 
-    if (normalized === 'denied') {
+    if (!isGranted) {
       try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.removeItem('footy_session_id');
-        }
+        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
       } catch (e) {}
       clearAttributionStorage();
       clearPreConsentEvents();
@@ -67,11 +64,11 @@ export const FootyConsent = {
 
     updateGtagConsent(normalized);
 
-    if (normalized === 'granted' && typeof trackEvent === 'function') {
-      if (!runtimeState.hasTrackedPageView) {
+    if (isGranted && typeof trackEvent === 'function') {
+      flushPreConsentEvents();
+      if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
         trackEvent('page_view');
       }
-      flushPreConsentEvents();
       trackEvent('cookie_consent_decision', { consent_status: normalized });
     }
 
