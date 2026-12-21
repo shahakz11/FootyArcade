@@ -1028,7 +1028,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(c2.ctaSpan.textContent, 'REPLAY PACK');
     assert.strictEqual(
       c2.card.getAttribute('href'),
-      '/games/top_transfers.html?league=premier-league&p=1'
+      '/games/top_transfers.html?league=premier-league&p=1&replay=1'
     );
     assert.ok(
       c2.topRow.children.some((ch) => ch.className === 'fa-lm-badge-group'),
@@ -2429,6 +2429,434 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         fetchedUrls.some((u) => u.startsWith(`${tc.expectedBase}/${tc.leagueSlug}/club_connect/`)),
         `Expected pack fetch starting with ${tc.expectedBase}/${tc.leagueSlug}/club_connect/, got ${JSON.stringify(fetchedUrls)}`
       );
+    }
+  }
+
+  // 22. parseLeagueParams parses replay=1 / replay=true and buildPuzzleHref preserves &replay=1 (including linem_up ?match=)
+  {
+    const { sandbox } = createSandbox({ pathname: '/games/top_scorers.html', search: '' });
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=premier-league&p=1&replay=1',
+        '/games/top_scorers.html',
+        'top_scorers'
+      ).replay,
+      true
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=premier-league&p=2&replay=TRUE',
+        '/games/top_scorers.html',
+        'top_scorers'
+      ).replay,
+      true
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=premier-league&p=1&replay=0',
+        '/games/top_scorers.html',
+        'top_scorers'
+      ).replay,
+      false
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.parseLeagueParams(
+        '?league=premier-league&p=1',
+        '/games/top_scorers.html',
+        'top_scorers'
+      ).replay,
+      false
+    );
+
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.buildPuzzleHref('top_scorers', 'premier-league', 0, null, true),
+      'top_scorers.html?league=premier-league&p=1&replay=1'
+    );
+    assert.strictEqual(
+      sandbox.FootyLeagueMode.buildPuzzleHref(
+        'linem_up',
+        'premier-league',
+        1,
+        { match_ids: ['111', '3838015'] },
+        true
+      ),
+      'linem_up.html?league=premier-league&match=3838015&replay=1'
+    );
+  }
+
+  // 23. hydrateLeagueHub appends p=1&replay=1 to completed cards and 100% hub banner (EN & ES) and strips stale params
+  {
+    for (const lang of ['en', 'es']) {
+      const { sandbox, store } = createSandbox({
+        pathname: lang === 'es' ? '/es/ligas/premier-league/' : '/leagues/premier-league/',
+        search: '',
+        lang,
+      });
+      store['footy_v2_top_scorers_league_premier-league'] = JSON.stringify({
+        played: 2,
+        won: 2,
+        history: {
+          1: { won: true, score: 10, maxScore: 10, date: '2026-12-20' },
+          2: { won: true, score: 10, maxScore: 10, date: '2026-12-20' },
+        },
+      });
+
+      const card = makeElement('a');
+      card.setAttribute('data-league-slug', 'premier-league');
+      card.setAttribute('data-game-id', 'top_scorers');
+      card.setAttribute('data-pack-total', '2');
+      card.setAttribute('href', '/leagues/premier-league/top-scorers/?p=9&replay=1');
+      const h3 = makeElement('h3');
+      h3.textContent = lang === 'es' ? 'MAXIMOS GOLEADORES' : 'TOP SCORERS';
+      const ctaSpan = makeElement('span');
+      ctaSpan.setAttribute('data-lm-cta-label', '');
+      card.querySelector = (sel) => {
+        if (sel === 'h3') return h3;
+        if (sel === '[data-lm-cta-label]') return ctaSpan;
+        return null;
+      };
+
+      const strip = makeElement('section');
+      strip.id = 'fa-league-hub-progress';
+      strip.setAttribute('data-league-slug', 'premier-league');
+      strip.setAttribute('data-league-name', 'Premier League');
+      sandbox.document.body.appendChild(strip);
+      sandbox.document.querySelectorAll = (sel) => (sel.includes('data-league-slug') ? [card] : []);
+
+      sandbox.FootyLeagueMode.hydrateLeagueHub();
+      assert.strictEqual(
+        card.getAttribute('data-base-href'),
+        '/leagues/premier-league/top-scorers/'
+      );
+      assert.strictEqual(
+        card.getAttribute('href'),
+        '/leagues/premier-league/top-scorers/?p=1&replay=1'
+      );
+      assert.strictEqual(ctaSpan.textContent, lang === 'es' ? 'REPETIR PACK' : 'REPLAY PACK');
+      assert.ok(
+        strip.innerHTML.includes('href="/leagues/premier-league/top-scorers/?p=1&amp;replay=1"'),
+        '100% completed hub banner CTA must link to ?p=1&replay=1'
+      );
+      assert.ok(
+        strip.innerHTML.includes(
+          lang === 'es' ? 'REPETIR: MAXIMOS GOLEADORES' : 'REPLAY: TOP SCORERS'
+        )
+      );
+
+      // Re-hydrating must stay idempotent and never duplicate p or replay params
+      sandbox.FootyLeagueMode.hydrateLeagueHub();
+      assert.strictEqual(
+        card.getAttribute('href'),
+        '/leagues/premier-league/top-scorers/?p=1&replay=1'
+      );
+    }
+  }
+
+  // 24. Replay FootyStorage wrapper: pre/post-boot construction, in-memory session, localStorage preservation, dailyOnly bypass
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_scorers',
+      count: 3,
+      puzzles: [
+        { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 1', scorers: [] } },
+        { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 2', scorers: [] } },
+        { id: 'pl-3', puzzle_num: 3, data: { name: 'PL 3', scorers: [] } },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store } = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=1&replay=1',
+      lang: 'en',
+      fetchImpl: async (url) => responder(url),
+    });
+
+    const originalLeaguePayload = JSON.stringify({
+      played: 3,
+      won: 3,
+      streak: 3,
+      bestStreak: 3,
+      lastPlayedDate: '2026-12-20',
+      lastPuzzleNum: 3,
+      history: {
+        1: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
+        2: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
+        3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-20' },
+      },
+    });
+    const originalDailyPayload = JSON.stringify({
+      played: 7,
+      won: 6,
+      streak: 4,
+      bestStreak: 6,
+      lastPlayedDate: '2026-12-21',
+      lastPuzzleNum: 42,
+      history: {
+        42: { won: true, outcome: 'win', score: 9, maxScore: 10, date: '2026-12-21' },
+      },
+    });
+    store['footy_v2_top_scorers_league_premier-league'] = originalLeaguePayload;
+    store.footy_v2_top_scorers = originalDailyPayload;
+
+    // Construct storage BEFORE bootGamePermalink (mimicking top10/pre-boot patterns)
+    const preBootStorage = new sandbox.FootyUI.FootyStorage('top_scorers');
+    let postBootStorage = null;
+
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: {}, embeddedPuzzleNum: 42 },
+      (ctx) => {
+        // Construct storage AFTER bootGamePermalink (mimicking FootyEngineKit)
+        postBootStorage = new sandbox.FootyUI.FootyStorage('top_scorers');
+
+        // Both instances must see fresh unplayed puzzle on boot
+        assert.strictEqual(preBootStorage.getPuzzleResult(ctx.puzzleNum, false), null);
+        assert.strictEqual(preBootStorage.hasPlayedPuzzle(ctx.puzzleNum, false), false);
+        assert.strictEqual(postBootStorage.getPuzzleResult(ctx.puzzleNum, false), null);
+        assert.strictEqual(postBootStorage.hasPlayedPuzzle(ctx.puzzleNum, false), false);
+
+        // In-progress save/read stays in memory without writing localStorage
+        postBootStorage.saveInProgress(ctx.puzzleNum, { step: 2 }, false);
+        assert.deepStrictEqual(preBootStorage.getInProgress(ctx.puzzleNum, false), { step: 2 });
+        assert.strictEqual(
+          store['footy_v2_top_scorers_league_premier-league_inprogress'],
+          undefined,
+          'Replay saveInProgress must not write localStorage'
+        );
+
+        // Record replay result (loss 4/10) — stays in memory, does not overwrite saved 10/10 win
+        postBootStorage.recordResult(ctx.puzzleNum, false, 4, 10, false, 'loss');
+        assert.strictEqual(postBootStorage.getInProgress(ctx.puzzleNum, false), null);
+        const replayRes = preBootStorage.getPuzzleResult(ctx.puzzleNum, false);
+        assert.ok(replayRes, 'Reopen modal must see in-memory replay result');
+        assert.strictEqual(replayRes.score, 4);
+        assert.strictEqual(replayRes.won, false);
+      }
+    );
+
+    // Saved localStorage league history and daily history must be 100% preserved
+    assert.strictEqual(
+      store['footy_v2_top_scorers_league_premier-league'],
+      originalLeaguePayload,
+      'Replay mode must not mutate saved league localStorage'
+    );
+    assert.strictEqual(
+      store.footy_v2_top_scorers,
+      originalDailyPayload,
+      'Replay mode must not mutate daily localStorage'
+    );
+
+    // dailyOnly: true must bypass replay interception and read daily storage directly
+    const dailyStorage = new sandbox.FootyUI.FootyStorage('top_scorers', { dailyOnly: true });
+    assert.strictEqual(dailyStorage.getStats().streak, 4);
+    assert.strictEqual(dailyStorage.getStats().played, 7);
+  }
+
+  // 25. Sequential getPackProgress in replay mode + PLAY NEXT with &replay=1 + context bar REPLAY/REPETICION badge
+  {
+    for (const tc of [
+      { lang: 'en', pathname: '/games/linem_up.html', expectedBadge: 'REPLAY' },
+      { lang: 'es', pathname: '/es/games/linem_up.html', expectedBadge: 'REPETICION' },
+    ]) {
+      const mockPack = {
+        league: 'premier-league',
+        name_en: 'Premier League',
+        name_es: 'Premier League',
+        hub_en: '/leagues/premier-league/',
+        hub_es: '/es/ligas/premier-league/',
+        game_id: 'linem_up',
+        count: 3,
+        puzzles: [
+          { id: '101', match_id: '101', puzzle_num: 1, data: { game_id: 101 } },
+          { id: '202', match_id: '202', puzzle_num: 2, data: { game_id: 202 } },
+          { id: '303', match_id: '303', puzzle_num: 3, data: { game_id: 303 } },
+        ],
+      };
+      const responder = makeChunkedPackResponder(mockPack);
+      const { sandbox, store, main } = createSandbox({
+        pathname: tc.pathname,
+        search: '?league=premier-league&match=202&replay=1',
+        lang: tc.lang,
+        fetchImpl: async (url) => responder(url),
+      });
+      // Mark all 3 puzzles solved in localStorage
+      store['footy_v2_linem_up_league_premier-league'] = JSON.stringify({
+        played: 3,
+        won: 3,
+        history: {
+          1: { won: true, score: 6, maxScore: 6, date: '2026-12-20' },
+          2: { won: true, score: 6, maxScore: 6, date: '2026-12-20' },
+          3: { won: true, score: 6, maxScore: 6, date: '2026-12-20' },
+        },
+      });
+
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'linem_up', embeddedData: {}, embeddedPuzzleNum: 1 },
+        () => {}
+      );
+
+      assert.strictEqual(sandbox.FootyLeagueMode.active.isReplay, true);
+      assert.strictEqual(
+        sandbox.FootyLeagueMode.active.prevHref,
+        'linem_up.html?league=premier-league&match=101&replay=1'
+      );
+      assert.strictEqual(
+        sandbox.FootyLeagueMode.active.nextHref,
+        'linem_up.html?league=premier-league&match=303&replay=1'
+      );
+
+      const prog = sandbox.FootyLeagueMode.active.getPackProgress();
+      assert.strictEqual(prog.solved, 2);
+      assert.strictEqual(prog.total, 3);
+      assert.strictEqual(prog.remaining, 1);
+      assert.strictEqual(prog.allCompleted, false);
+      assert.strictEqual(prog.nextIndex, 2);
+      assert.strictEqual(prog.nextHref, 'linem_up.html?league=premier-league&match=303&replay=1');
+
+      const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+      assert.ok(bar, 'Context bar must render in replay mode');
+      assert.ok(
+        bar.innerHTML.includes(
+          `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${tc.expectedBadge}</span>`
+        ),
+        `Context bar must render ${tc.expectedBadge} badge`
+      );
+      assert.ok(
+        bar.innerHTML.includes('linem_up.html?league=premier-league&amp;match=303&amp;replay=1')
+      );
+
+      // Modal on non-final replay puzzle must render PLAY NEXT with &replay=1 and NOT #fa-modal-league-replay-link
+      const modalEl = makeElement('div');
+      modalEl.id = 'result-modal';
+      const modalCard = makeElement('div');
+      const progressEl = makeElement('div');
+      progressEl.id = 'fa-modal-daily-progress';
+      const nextWrap = makeElement('div');
+      nextWrap.id = 'fa-modal-next-game-wrap';
+      modalEl.appendChild(modalCard);
+      modalEl.firstElementChild = modalCard;
+      sandbox.document.body.appendChild(modalEl);
+      sandbox.document.body.appendChild(progressEl);
+      sandbox.document.body.appendChild(nextWrap);
+
+      const modal = new sandbox.FootyUI.FootyModal({ modalId: 'result-modal' });
+      modal.show({ gameId: 'linem_up', won: true, outcome: 'win', score: 6, maxScore: 6 });
+      assert.ok(
+        nextWrap.innerHTML.includes('fa-modal-next-league-cta'),
+        'Non-final replay modal must render PLAY NEXT CTA'
+      );
+      assert.ok(
+        nextWrap.innerHTML.includes(
+          'linem_up.html?league=premier-league&amp;match=303&amp;replay=1'
+        ),
+        'Non-final replay PLAY NEXT CTA must preserve &replay=1'
+      );
+      assert.strictEqual(
+        nextWrap.children.find((c) => c.id === 'fa-modal-league-replay-link'),
+        undefined,
+        'Non-final replay modal must not inject REPLAY PACK link'
+      );
+    }
+  }
+
+  // 26. 100% completion modal injects #fa-modal-league-replay-link (EN & ES) and emits league_nav_click (method: replay_pack)
+  {
+    for (const tc of [
+      {
+        lang: 'en',
+        pathname: '/games/top_scorers.html',
+        search: '?league=premier-league&p=2&replay=1',
+        expectedLabel: 'REPLAY PACK',
+        expectedHref: 'top_scorers.html?league=premier-league&p=1&replay=1',
+      },
+      {
+        lang: 'es',
+        pathname: '/es/games/top_scorers.html',
+        search: '?league=premier-league&p=2',
+        expectedLabel: 'REPETIR PACK',
+        expectedHref: 'top_scorers.html?league=premier-league&p=1&replay=1',
+      },
+    ]) {
+      const beacons = [];
+      const mockPack = {
+        league: 'premier-league',
+        name_en: 'Premier League',
+        name_es: 'Premier League',
+        hub_en: '/leagues/premier-league/',
+        hub_es: '/es/ligas/premier-league/',
+        game_id: 'top_scorers',
+        count: 2,
+        puzzles: [
+          { id: 'pl-1', puzzle_num: 1, data: { name: 'PL 1', scorers: [] } },
+          { id: 'pl-2', puzzle_num: 2, data: { name: 'PL 2', scorers: [] } },
+        ],
+      };
+      const responder = makeChunkedPackResponder(mockPack);
+      const { sandbox, store } = createSandbox({
+        pathname: tc.pathname,
+        search: tc.search,
+        lang: tc.lang,
+        fetchImpl: async (url) => responder(url),
+      });
+      sandbox.location.hostname = 'playmaker.best';
+      store.playmaker_cookie_consent = 'granted';
+      store['footy_v2_top_scorers_league_premier-league'] = JSON.stringify({
+        played: 2,
+        won: 2,
+        history: {
+          1: { won: true, score: 10, maxScore: 10, date: '2026-12-20' },
+          2: { won: true, score: 10, maxScore: 10, date: '2026-12-20' },
+        },
+      });
+      sandbox.navigator.sendBeacon = (_u, b) => {
+        beacons.push(JSON.parse(b));
+        return true;
+      };
+
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_scorers', embeddedData: {}, embeddedPuzzleNum: 42 },
+        () => {}
+      );
+
+      const modalEl = makeElement('div');
+      modalEl.id = 'result-modal';
+      const modalCard = makeElement('div');
+      const progressEl = makeElement('div');
+      progressEl.id = 'fa-modal-daily-progress';
+      const nextWrap = makeElement('div');
+      nextWrap.id = 'fa-modal-next-game-wrap';
+      modalEl.appendChild(modalCard);
+      modalEl.firstElementChild = modalCard;
+      sandbox.document.body.appendChild(modalEl);
+      sandbox.document.body.appendChild(progressEl);
+      sandbox.document.body.appendChild(nextWrap);
+
+      const modal = new sandbox.FootyUI.FootyModal({ modalId: 'result-modal' });
+      modal.show({ gameId: 'top_scorers', won: true, outcome: 'win', score: 10, maxScore: 10 });
+      // Calling show() twice must not duplicate the injected replay link
+      modal.show({ gameId: 'top_scorers', won: true, outcome: 'win', score: 10, maxScore: 10 });
+
+      const replayLinks = nextWrap.children.filter((c) => c.id === 'fa-modal-league-replay-link');
+      assert.strictEqual(replayLinks.length, 1, 'Must inject exactly one replay link on 100%');
+      const replayLink = replayLinks[0];
+      assert.strictEqual(replayLink.getAttribute('href'), tc.expectedHref);
+      assert.ok(replayLink.innerHTML.includes(tc.expectedLabel));
+      assert.ok(replayLink.innerHTML.includes('rotate_right'));
+
+      replayLink.dispatchEvent('click', {});
+      const navEvt = beacons.find(
+        (e) => e.eventName === 'league_nav_click' && e.method === 'replay_pack'
+      );
+      assert.ok(
+        navEvt,
+        'Clicking #fa-modal-league-replay-link must emit league_nav_click with method replay_pack'
+      );
+      assert.strictEqual(navEvt.league_id, 'premier-league');
+      assert.strictEqual(navEvt.to_game, 'top_scorers');
     }
   }
 
