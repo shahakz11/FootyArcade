@@ -2939,7 +2939,7 @@
   "2026-12-20": {
     "puzzles": {
       "club_connect": 1,
-      "top_transfers": 133,
+      "top_transfers": 135,
       "top_scorers": 9,
       "linem_up": 219,
       "transfer_destination": 23,
@@ -2968,7 +2968,7 @@
   "2026-12-21": {
     "puzzles": {
       "club_connect": 4,
-      "top_transfers": 134,
+      "top_transfers": 136,
       "top_scorers": 45,
       "linem_up": 29,
       "transfer_destination": 147,
@@ -2985,7 +2985,7 @@
   "2026-12-22": {
     "puzzles": {
       "club_connect": 5,
-      "top_transfers": 135,
+      "top_transfers": 137,
       "top_scorers": 46,
       "linem_up": 34,
       "transfer_destination": 148,
@@ -3002,7 +3002,7 @@
   "2026-12-23": {
     "puzzles": {
       "club_connect": 6,
-      "top_transfers": 136,
+      "top_transfers": 138,
       "top_scorers": 47,
       "linem_up": 35,
       "transfer_destination": 149,
@@ -3019,7 +3019,7 @@
   "2026-12-24": {
     "puzzles": {
       "club_connect": 7,
-      "top_transfers": 137,
+      "top_transfers": 141,
       "top_scorers": 48,
       "linem_up": 36,
       "transfer_destination": 150,
@@ -3036,7 +3036,7 @@
   "2026-12-25": {
     "puzzles": {
       "club_connect": 8,
-      "top_transfers": 138,
+      "top_transfers": 142,
       "top_scorers": 49,
       "linem_up": 39,
       "transfer_destination": 151,
@@ -3053,7 +3053,7 @@
   "2026-12-26": {
     "puzzles": {
       "club_connect": 9,
-      "top_transfers": 141,
+      "top_transfers": 143,
       "top_scorers": 50,
       "linem_up": 40,
       "transfer_destination": 152,
@@ -3070,7 +3070,7 @@
   "2026-12-27": {
     "puzzles": {
       "club_connect": 10,
-      "top_transfers": 142,
+      "top_transfers": 144,
       "top_scorers": 51,
       "linem_up": 41,
       "transfer_destination": 153,
@@ -3087,7 +3087,7 @@
   "2026-12-28": {
     "puzzles": {
       "club_connect": 13,
-      "top_transfers": 143,
+      "top_transfers": 145,
       "top_scorers": 52,
       "linem_up": 42,
       "transfer_destination": 154,
@@ -3104,7 +3104,7 @@
   "2026-12-29": {
     "puzzles": {
       "club_connect": 14,
-      "top_transfers": 144,
+      "top_transfers": 146,
       "top_scorers": 53,
       "linem_up": 43,
       "transfer_destination": 155,
@@ -3121,7 +3121,7 @@
   "2026-12-30": {
     "puzzles": {
       "club_connect": 15,
-      "top_transfers": 145,
+      "top_transfers": 149,
       "top_scorers": 54,
       "linem_up": 45,
       "transfer_destination": 156,
@@ -3138,7 +3138,7 @@
   "2026-12-31": {
     "puzzles": {
       "club_connect": 16,
-      "top_transfers": 146,
+      "top_transfers": 150,
       "top_scorers": 55,
       "linem_up": 46,
       "transfer_destination": 157,
@@ -3155,7 +3155,7 @@
   "2027-01-01": {
     "puzzles": {
       "club_connect": 18,
-      "top_transfers": 149,
+      "top_transfers": 151,
       "top_scorers": 56,
       "linem_up": 47,
       "transfer_destination": 158,
@@ -3172,7 +3172,7 @@
   "2027-01-02": {
     "puzzles": {
       "club_connect": 20,
-      "top_transfers": 150,
+      "top_transfers": 152,
       "top_scorers": 57,
       "linem_up": 48,
       "transfer_destination": 159,
@@ -3219,7 +3219,7 @@
   "2027-01-04": {
     "puzzles": {
       "club_connect": 21,
-      "top_transfers": 151,
+      "top_transfers": 157,
       "top_scorers": 58,
       "linem_up": 50,
       "transfer_destination": 160,
@@ -3236,7 +3236,7 @@
   "2027-01-05": {
     "puzzles": {
       "club_connect": 22,
-      "top_transfers": 152,
+      "top_transfers": 158,
       "top_scorers": 59,
       "linem_up": 54,
       "transfer_destination": 161,
@@ -3253,7 +3253,7 @@
   "2027-01-06": {
     "puzzles": {
       "club_connect": 52,
-      "top_transfers": 157,
+      "top_transfers": 159,
       "top_scorers": 28,
       "linem_up": 67,
       "transfer_destination": 36,
@@ -3282,7 +3282,7 @@
   "2027-01-07": {
     "puzzles": {
       "club_connect": 23,
-      "top_transfers": 158,
+      "top_transfers": 160,
       "top_scorers": 60,
       "linem_up": 55,
       "transfer_destination": 162,
@@ -3299,7 +3299,7 @@
   "2027-01-08": {
     "puzzles": {
       "club_connect": 24,
-      "top_transfers": 159,
+      "top_transfers": 161,
       "top_scorers": 61,
       "linem_up": 56,
       "transfer_destination": 163,
@@ -3316,7 +3316,7 @@
   "2027-01-09": {
     "puzzles": {
       "club_connect": 25,
-      "top_transfers": 160,
+      "top_transfers": 162,
       "top_scorers": 62,
       "linem_up": 58,
       "transfer_destination": 164,
@@ -3333,7 +3333,7 @@
   "2027-01-10": {
     "puzzles": {
       "club_connect": 27,
-      "top_transfers": 161,
+      "top_transfers": 163,
       "top_scorers": 33,
       "linem_up": 61,
       "transfer_destination": 46,
@@ -3364,7 +3364,7 @@
   "2027-01-11": {
     "puzzles": {
       "club_connect": 28,
-      "top_transfers": 162,
+      "top_transfers": 164,
       "top_scorers": 63,
       "linem_up": 59,
       "transfer_destination": 165,
@@ -3381,7 +3381,7 @@
   "2027-01-12": {
     "puzzles": {
       "club_connect": 29,
-      "top_transfers": 163,
+      "top_transfers": 165,
       "top_scorers": 64,
       "linem_up": 60,
       "transfer_destination": 166,
@@ -3398,7 +3398,7 @@
   "2027-01-13": {
     "puzzles": {
       "club_connect": 30,
-      "top_transfers": 164,
+      "top_transfers": 166,
       "top_scorers": 11,
       "linem_up": 62,
       "transfer_destination": 33,
@@ -3427,7 +3427,7 @@
   "2027-01-14": {
     "puzzles": {
       "club_connect": 31,
-      "top_transfers": 165,
+      "top_transfers": 167,
       "top_scorers": 65,
       "linem_up": 63,
       "transfer_destination": 167,
@@ -3444,7 +3444,7 @@
   "2027-01-15": {
     "puzzles": {
       "club_connect": 32,
-      "top_transfers": 166,
+      "top_transfers": 168,
       "top_scorers": 66,
       "linem_up": 64,
       "transfer_destination": 168,
@@ -3461,7 +3461,7 @@
   "2027-01-16": {
     "puzzles": {
       "club_connect": 33,
-      "top_transfers": 167,
+      "top_transfers": 169,
       "top_scorers": 67,
       "linem_up": 65,
       "transfer_destination": 169,
@@ -3478,7 +3478,7 @@
   "2027-01-17": {
     "puzzles": {
       "club_connect": 34,
-      "top_transfers": 168,
+      "top_transfers": 170,
       "top_scorers": 68,
       "linem_up": 66,
       "transfer_destination": 170,
@@ -3495,7 +3495,7 @@
   "2027-01-18": {
     "puzzles": {
       "club_connect": 35,
-      "top_transfers": 169,
+      "top_transfers": 171,
       "top_scorers": 69,
       "linem_up": 68,
       "transfer_destination": 171,
@@ -3512,7 +3512,7 @@
   "2027-01-19": {
     "puzzles": {
       "club_connect": 36,
-      "top_transfers": 170,
+      "top_transfers": 172,
       "top_scorers": 36,
       "linem_up": 316,
       "transfer_destination": 58,
@@ -3542,7 +3542,7 @@
   "2027-01-20": {
     "puzzles": {
       "club_connect": 37,
-      "top_transfers": 171,
+      "top_transfers": 173,
       "top_scorers": 38,
       "linem_up": 292,
       "transfer_destination": 2,
@@ -3572,7 +3572,7 @@
   "2027-01-21": {
     "puzzles": {
       "club_connect": 38,
-      "top_transfers": 172,
+      "top_transfers": 174,
       "top_scorers": 70,
       "linem_up": 69,
       "transfer_destination": 172,
@@ -3589,7 +3589,7 @@
   "2027-01-22": {
     "puzzles": {
       "club_connect": 39,
-      "top_transfers": 173,
+      "top_transfers": 175,
       "top_scorers": 71,
       "linem_up": 70,
       "transfer_destination": 173,
@@ -3606,7 +3606,7 @@
   "2027-01-23": {
     "puzzles": {
       "club_connect": 40,
-      "top_transfers": 174,
+      "top_transfers": 176,
       "top_scorers": 106,
       "linem_up": 266,
       "transfer_destination": 27,
@@ -3636,7 +3636,7 @@
   "2027-01-24": {
     "puzzles": {
       "club_connect": 41,
-      "top_transfers": 175,
+      "top_transfers": 177,
       "top_scorers": 72,
       "linem_up": 71,
       "transfer_destination": 174,
@@ -3653,7 +3653,7 @@
   "2027-01-25": {
     "puzzles": {
       "club_connect": 42,
-      "top_transfers": 176,
+      "top_transfers": 178,
       "top_scorers": 73,
       "linem_up": 77,
       "transfer_destination": 175,
@@ -3670,7 +3670,7 @@
   "2027-01-26": {
     "puzzles": {
       "club_connect": 43,
-      "top_transfers": 177,
+      "top_transfers": 179,
       "top_scorers": 74,
       "linem_up": 78,
       "transfer_destination": 176,
@@ -3717,7 +3717,7 @@
   "2027-01-28": {
     "puzzles": {
       "club_connect": 44,
-      "top_transfers": 178,
+      "top_transfers": 180,
       "top_scorers": 75,
       "linem_up": 79,
       "transfer_destination": 177,
@@ -3734,7 +3734,7 @@
   "2027-01-29": {
     "puzzles": {
       "club_connect": 45,
-      "top_transfers": 179,
+      "top_transfers": 181,
       "top_scorers": 76,
       "linem_up": 83,
       "transfer_destination": 178,
@@ -3811,7 +3811,7 @@
   "2027-02-01": {
     "puzzles": {
       "club_connect": 47,
-      "top_transfers": 180,
+      "top_transfers": 182,
       "top_scorers": 77,
       "linem_up": 86,
       "transfer_destination": 179,
@@ -3828,7 +3828,7 @@
   "2027-02-02": {
     "puzzles": {
       "club_connect": 48,
-      "top_transfers": 181,
+      "top_transfers": 183,
       "top_scorers": 78,
       "linem_up": 88,
       "transfer_destination": 180,
@@ -3845,7 +3845,7 @@
   "2027-02-03": {
     "puzzles": {
       "club_connect": 49,
-      "top_transfers": 182,
+      "top_transfers": 184,
       "top_scorers": 79,
       "linem_up": 95,
       "transfer_destination": 181,
@@ -3862,7 +3862,7 @@
   "2027-02-04": {
     "puzzles": {
       "club_connect": 50,
-      "top_transfers": 183,
+      "top_transfers": 185,
       "top_scorers": 81,
       "linem_up": 99,
       "transfer_destination": 182,
@@ -3879,7 +3879,7 @@
   "2027-02-05": {
     "puzzles": {
       "club_connect": 51,
-      "top_transfers": 184,
+      "top_transfers": 186,
       "top_scorers": 82,
       "linem_up": 100,
       "transfer_destination": 183,
@@ -3955,8 +3955,8 @@
   },
   "2027-02-08": {
     "puzzles": {
-      "club_connect": 56,
-      "top_transfers": 185,
+      "club_connect": 58,
+      "top_transfers": 189,
       "top_scorers": 83,
       "linem_up": 104,
       "transfer_destination": 184,
@@ -3972,8 +3972,8 @@
   },
   "2027-02-09": {
     "puzzles": {
-      "club_connect": 58,
-      "top_transfers": 186,
+      "club_connect": 59,
+      "top_transfers": 190,
       "top_scorers": 84,
       "linem_up": 119,
       "transfer_destination": 185,
@@ -3989,8 +3989,8 @@
   },
   "2027-02-10": {
     "puzzles": {
-      "club_connect": 59,
-      "top_transfers": 189,
+      "club_connect": 60,
+      "top_transfers": 193,
       "top_scorers": 85,
       "linem_up": 239,
       "transfer_destination": 9,
@@ -4019,8 +4019,8 @@
   },
   "2027-02-11": {
     "puzzles": {
-      "club_connect": 60,
-      "top_transfers": 190,
+      "club_connect": 61,
+      "top_transfers": 194,
       "top_scorers": 86,
       "linem_up": 121,
       "transfer_destination": 186,
@@ -4036,8 +4036,8 @@
   },
   "2027-02-12": {
     "puzzles": {
-      "club_connect": 61,
-      "top_transfers": 191,
+      "club_connect": 62,
+      "top_transfers": 195,
       "top_scorers": 87,
       "linem_up": 126,
       "transfer_destination": 187,
@@ -4113,8 +4113,8 @@
   },
   "2027-02-15": {
     "puzzles": {
-      "club_connect": 62,
-      "top_transfers": 192,
+      "club_connect": 63,
+      "top_transfers": 196,
       "top_scorers": 88,
       "linem_up": 128,
       "transfer_destination": 188,
@@ -4130,8 +4130,8 @@
   },
   "2027-02-16": {
     "puzzles": {
-      "club_connect": 63,
-      "top_transfers": 193,
+      "club_connect": 65,
+      "top_transfers": 197,
       "top_scorers": 89,
       "linem_up": 129,
       "transfer_destination": 189,
@@ -4147,8 +4147,8 @@
   },
   "2027-02-17": {
     "puzzles": {
-      "club_connect": 65,
-      "top_transfers": 194,
+      "club_connect": 66,
+      "top_transfers": 198,
       "top_scorers": 90,
       "linem_up": 132,
       "transfer_destination": 190,
@@ -4164,8 +4164,8 @@
   },
   "2027-02-18": {
     "puzzles": {
-      "club_connect": 66,
-      "top_transfers": 195,
+      "club_connect": 67,
+      "top_transfers": 201,
       "top_scorers": 91,
       "linem_up": 133,
       "transfer_destination": 191,
@@ -4181,8 +4181,8 @@
   },
   "2027-02-19": {
     "puzzles": {
-      "club_connect": 67,
-      "top_transfers": 196,
+      "club_connect": 68,
+      "top_transfers": 202,
       "top_scorers": 92,
       "linem_up": 138,
       "transfer_destination": 192,
@@ -4198,8 +4198,8 @@
   },
   "2027-02-20": {
     "puzzles": {
-      "club_connect": 68,
-      "top_transfers": 197,
+      "club_connect": 69,
+      "top_transfers": 203,
       "top_scorers": 93,
       "linem_up": 139,
       "transfer_destination": 193,
@@ -4215,8 +4215,8 @@
   },
   "2027-02-21": {
     "puzzles": {
-      "club_connect": 69,
-      "top_transfers": 198,
+      "club_connect": 72,
+      "top_transfers": 204,
       "top_scorers": 101,
       "linem_up": 195,
       "transfer_destination": 12,
@@ -4244,8 +4244,8 @@
   },
   "2027-02-22": {
     "puzzles": {
-      "club_connect": 72,
-      "top_transfers": 201,
+      "club_connect": 74,
+      "top_transfers": 207,
       "top_scorers": 94,
       "linem_up": 140,
       "transfer_destination": 194,
@@ -4261,8 +4261,8 @@
   },
   "2027-02-23": {
     "puzzles": {
-      "club_connect": 74,
-      "top_transfers": 202,
+      "club_connect": 76,
+      "top_transfers": 208,
       "top_scorers": 95,
       "linem_up": 141,
       "transfer_destination": 195,
@@ -4278,8 +4278,8 @@
   },
   "2027-02-24": {
     "puzzles": {
-      "club_connect": 76,
-      "top_transfers": 203,
+      "club_connect": 77,
+      "top_transfers": 209,
       "top_scorers": 96,
       "linem_up": 142,
       "transfer_destination": 196,
@@ -4295,8 +4295,8 @@
   },
   "2027-02-25": {
     "puzzles": {
-      "club_connect": 77,
-      "top_transfers": 204,
+      "club_connect": 79,
+      "top_transfers": 210,
       "top_scorers": 97,
       "linem_up": 144,
       "transfer_destination": 197,
@@ -4312,8 +4312,8 @@
   },
   "2027-02-26": {
     "puzzles": {
-      "club_connect": 79,
-      "top_transfers": 207,
+      "club_connect": 80,
+      "top_transfers": 211,
       "top_scorers": 98,
       "linem_up": 147,
       "transfer_destination": 198,
@@ -4329,7 +4329,7 @@
   },
   "2027-02-27": {
     "puzzles": {
-      "club_connect": 80,
+      "club_connect": 81,
       "top_transfers": 55,
       "top_scorers": 16,
       "linem_up": 92,
@@ -4358,8 +4358,8 @@
   },
   "2027-02-28": {
     "puzzles": {
-      "club_connect": 81,
-      "top_transfers": 208,
+      "club_connect": 83,
+      "top_transfers": 212,
       "top_scorers": 99,
       "linem_up": 149,
       "transfer_destination": 199,
@@ -4375,8 +4375,8 @@
   },
   "2027-03-01": {
     "puzzles": {
-      "club_connect": 83,
-      "top_transfers": 209,
+      "club_connect": 84,
+      "top_transfers": 215,
       "top_scorers": 102,
       "linem_up": 154,
       "transfer_destination": 200,
@@ -4392,8 +4392,8 @@
   },
   "2027-03-02": {
     "puzzles": {
-      "club_connect": 84,
-      "top_transfers": 210,
+      "club_connect": 85,
+      "top_transfers": 216,
       "top_scorers": 103,
       "linem_up": 155,
       "transfer_destination": 202,
@@ -4409,8 +4409,8 @@
   },
   "2027-03-03": {
     "puzzles": {
-      "club_connect": 85,
-      "top_transfers": 211,
+      "club_connect": 86,
+      "top_transfers": 219,
       "top_scorers": 104,
       "linem_up": 159,
       "transfer_destination": 203,
@@ -4426,8 +4426,8 @@
   },
   "2027-03-04": {
     "puzzles": {
-      "club_connect": 86,
-      "top_transfers": 212,
+      "club_connect": 88,
+      "top_transfers": 220,
       "top_scorers": 105,
       "linem_up": 160,
       "transfer_destination": 204,
@@ -4443,8 +4443,8 @@
   },
   "2027-03-05": {
     "puzzles": {
-      "club_connect": 88,
-      "top_transfers": 215,
+      "club_connect": 89,
+      "top_transfers": 221,
       "top_scorers": 107,
       "linem_up": 162,
       "transfer_destination": 205,
@@ -4461,7 +4461,7 @@
   "2027-03-06": {
     "puzzles": {
       "club_connect": 55,
-      "top_transfers": 216,
+      "top_transfers": 222,
       "top_scorers": 27,
       "linem_up": 137,
       "transfer_destination": 73,
@@ -4520,8 +4520,8 @@
   },
   "2027-03-08": {
     "puzzles": {
-      "club_connect": 89,
-      "top_transfers": 219,
+      "club_connect": 90,
+      "top_transfers": 223,
       "top_scorers": 109,
       "linem_up": 163,
       "transfer_destination": 206,
@@ -4537,8 +4537,8 @@
   },
   "2027-03-09": {
     "puzzles": {
-      "club_connect": 90,
-      "top_transfers": 220,
+      "club_connect": 91,
+      "top_transfers": 224,
       "top_scorers": 110,
       "linem_up": 165,
       "transfer_destination": 207,
@@ -4554,8 +4554,8 @@
   },
   "2027-03-10": {
     "puzzles": {
-      "club_connect": 91,
-      "top_transfers": 221,
+      "club_connect": 93,
+      "top_transfers": 225,
       "top_scorers": 111,
       "linem_up": 168,
       "transfer_destination": 208,
@@ -4571,8 +4571,8 @@
   },
   "2027-03-11": {
     "puzzles": {
-      "club_connect": 93,
-      "top_transfers": 222,
+      "club_connect": 94,
+      "top_transfers": 226,
       "top_scorers": 112,
       "linem_up": 169,
       "transfer_destination": 209,
@@ -4588,8 +4588,8 @@
   },
   "2027-03-12": {
     "puzzles": {
-      "club_connect": 94,
-      "top_transfers": 223,
+      "club_connect": 95,
+      "top_transfers": 229,
       "top_scorers": 113,
       "linem_up": 170,
       "transfer_destination": 210,
@@ -4606,7 +4606,7 @@
   "2027-03-13": {
     "puzzles": {
       "club_connect": 12,
-      "top_transfers": 224,
+      "top_transfers": 230,
       "top_scorers": 7,
       "linem_up": 197,
       "transfer_destination": 25,
@@ -4635,8 +4635,8 @@
   },
   "2027-03-14": {
     "puzzles": {
-      "club_connect": 95,
-      "top_transfers": 225,
+      "club_connect": 96,
+      "top_transfers": 231,
       "top_scorers": 159,
       "linem_up": 2,
       "transfer_destination": 219,
@@ -4664,8 +4664,8 @@
   },
   "2027-03-15": {
     "puzzles": {
-      "club_connect": 96,
-      "top_transfers": 226,
+      "club_connect": 97,
+      "top_transfers": 232,
       "top_scorers": 114,
       "linem_up": 171,
       "transfer_destination": 211,
@@ -4681,8 +4681,8 @@
   },
   "2027-03-16": {
     "puzzles": {
-      "club_connect": 97,
-      "top_transfers": 229,
+      "club_connect": 98,
+      "top_transfers": 233,
       "top_scorers": 115,
       "linem_up": 172,
       "transfer_destination": 212,
@@ -4698,8 +4698,8 @@
   },
   "2027-03-17": {
     "puzzles": {
-      "club_connect": 98,
-      "top_transfers": 230,
+      "club_connect": 100,
+      "top_transfers": 234,
       "top_scorers": 116,
       "linem_up": 174,
       "transfer_destination": 213,
@@ -4715,8 +4715,8 @@
   },
   "2027-03-18": {
     "puzzles": {
-      "club_connect": 100,
-      "top_transfers": 231,
+      "club_connect": 101,
+      "top_transfers": 235,
       "top_scorers": 117,
       "linem_up": 177,
       "transfer_destination": 214,
@@ -4732,8 +4732,8 @@
   },
   "2027-03-19": {
     "puzzles": {
-      "club_connect": 101,
-      "top_transfers": 232,
+      "club_connect": 102,
+      "top_transfers": 236,
       "top_scorers": 119,
       "linem_up": 178,
       "transfer_destination": 215,
@@ -4779,8 +4779,8 @@
   },
   "2027-03-21": {
     "puzzles": {
-      "club_connect": 102,
-      "top_transfers": 233,
+      "club_connect": 103,
+      "top_transfers": 237,
       "top_scorers": 120,
       "linem_up": 179,
       "transfer_destination": 216,
@@ -4796,8 +4796,8 @@
   },
   "2027-03-22": {
     "puzzles": {
-      "club_connect": 103,
-      "top_transfers": 234,
+      "club_connect": 105,
+      "top_transfers": 238,
       "top_scorers": 121,
       "linem_up": 180,
       "transfer_destination": 217,
@@ -4813,8 +4813,8 @@
   },
   "2027-03-23": {
     "puzzles": {
-      "club_connect": 105,
-      "top_transfers": 235,
+      "club_connect": 106,
+      "top_transfers": 241,
       "top_scorers": 122,
       "linem_up": 181,
       "transfer_destination": 218,
@@ -4830,8 +4830,8 @@
   },
   "2027-03-24": {
     "puzzles": {
-      "club_connect": 106,
-      "top_transfers": 236,
+      "club_connect": 107,
+      "top_transfers": 242,
       "top_scorers": 123,
       "linem_up": 182,
       "transfer_destination": 220,
@@ -4847,8 +4847,8 @@
   },
   "2027-03-25": {
     "puzzles": {
-      "club_connect": 107,
-      "top_transfers": 237,
+      "club_connect": 108,
+      "top_transfers": 243,
       "top_scorers": 124,
       "linem_up": 183,
       "transfer_destination": 221,
@@ -4877,8 +4877,8 @@
   },
   "2027-03-26": {
     "puzzles": {
-      "club_connect": 108,
-      "top_transfers": 238,
+      "club_connect": 109,
+      "top_transfers": 244,
       "top_scorers": 125,
       "linem_up": 184,
       "transfer_destination": 222,
@@ -4894,8 +4894,8 @@
   },
   "2027-03-27": {
     "puzzles": {
-      "club_connect": 109,
-      "top_transfers": 241,
+      "club_connect": 110,
+      "top_transfers": 245,
       "top_scorers": 126,
       "linem_up": 186,
       "transfer_destination": 223,
@@ -4911,8 +4911,8 @@
   },
   "2027-03-28": {
     "puzzles": {
-      "club_connect": 110,
-      "top_transfers": 242,
+      "club_connect": 111,
+      "top_transfers": 246,
       "top_scorers": 127,
       "linem_up": 187,
       "transfer_destination": 224,
@@ -4941,8 +4941,8 @@
   },
   "2027-03-29": {
     "puzzles": {
-      "club_connect": 111,
-      "top_transfers": 243,
+      "club_connect": 112,
+      "top_transfers": 247,
       "top_scorers": 128,
       "linem_up": 188,
       "transfer_destination": 225,
@@ -4958,8 +4958,8 @@
   },
   "2027-03-30": {
     "puzzles": {
-      "club_connect": 112,
-      "top_transfers": 244,
+      "club_connect": 113,
+      "top_transfers": 248,
       "top_scorers": 129,
       "linem_up": 189,
       "transfer_destination": 226,
@@ -4975,8 +4975,8 @@
   },
   "2027-03-31": {
     "puzzles": {
-      "club_connect": 113,
-      "top_transfers": 245,
+      "club_connect": 114,
+      "top_transfers": 249,
       "top_scorers": 130,
       "linem_up": 190,
       "transfer_destination": 227,
@@ -4992,8 +4992,8 @@
   },
   "2027-04-01": {
     "puzzles": {
-      "club_connect": 114,
-      "top_transfers": 246,
+      "club_connect": 115,
+      "top_transfers": 250,
       "top_scorers": 131,
       "linem_up": 191,
       "transfer_destination": 228,
@@ -5009,8 +5009,8 @@
   },
   "2027-04-02": {
     "puzzles": {
-      "club_connect": 115,
-      "top_transfers": 247,
+      "club_connect": 116,
+      "top_transfers": 251,
       "top_scorers": 132,
       "linem_up": 192,
       "transfer_destination": 229,
@@ -5085,8 +5085,8 @@
   },
   "2027-04-05": {
     "puzzles": {
-      "club_connect": 116,
-      "top_transfers": 248,
+      "club_connect": 117,
+      "top_transfers": 252,
       "top_scorers": 133,
       "linem_up": 193,
       "transfer_destination": 230,
@@ -5102,8 +5102,8 @@
   },
   "2027-04-06": {
     "puzzles": {
-      "club_connect": 117,
-      "top_transfers": 249,
+      "club_connect": 118,
+      "top_transfers": 253,
       "top_scorers": 134,
       "linem_up": 194,
       "transfer_destination": 231,
@@ -5119,8 +5119,8 @@
   },
   "2027-04-07": {
     "puzzles": {
-      "club_connect": 118,
-      "top_transfers": 250,
+      "club_connect": 119,
+      "top_transfers": 254,
       "top_scorers": 135,
       "linem_up": 196,
       "transfer_destination": 232,
@@ -5136,8 +5136,8 @@
   },
   "2027-04-08": {
     "puzzles": {
-      "club_connect": 119,
-      "top_transfers": 251,
+      "club_connect": 120,
+      "top_transfers": 255,
       "top_scorers": 136,
       "linem_up": 198,
       "transfer_destination": 233,
@@ -5153,8 +5153,8 @@
   },
   "2027-04-09": {
     "puzzles": {
-      "club_connect": 120,
-      "top_transfers": 252,
+      "club_connect": 121,
+      "top_transfers": 256,
       "top_scorers": 137,
       "linem_up": 199,
       "transfer_destination": 234,
@@ -5170,8 +5170,8 @@
   },
   "2027-04-10": {
     "puzzles": {
-      "club_connect": 121,
-      "top_transfers": 253,
+      "club_connect": 122,
+      "top_transfers": 257,
       "top_scorers": 138,
       "linem_up": 200,
       "transfer_destination": 235,
@@ -5187,7 +5187,7 @@
   },
   "2027-04-11": {
     "puzzles": {
-      "club_connect": 122,
+      "club_connect": 123,
       "top_transfers": 187,
       "top_scorers": 1,
       "linem_up": 10,
@@ -5216,8 +5216,8 @@
   },
   "2027-04-12": {
     "puzzles": {
-      "club_connect": 123,
-      "top_transfers": 254,
+      "club_connect": 124,
+      "top_transfers": 258,
       "top_scorers": 139,
       "linem_up": 201,
       "transfer_destination": 236,
@@ -5233,8 +5233,8 @@
   },
   "2027-04-13": {
     "puzzles": {
-      "club_connect": 124,
-      "top_transfers": 255,
+      "club_connect": 125,
+      "top_transfers": 259,
       "top_scorers": 141,
       "linem_up": 202,
       "transfer_destination": 237,
@@ -5250,8 +5250,8 @@
   },
   "2027-04-14": {
     "puzzles": {
-      "club_connect": 125,
-      "top_transfers": 256,
+      "club_connect": 126,
+      "top_transfers": 260,
       "top_scorers": 142,
       "linem_up": 203,
       "transfer_destination": 238,
@@ -5267,8 +5267,8 @@
   },
   "2027-04-15": {
     "puzzles": {
-      "club_connect": 126,
-      "top_transfers": 257,
+      "club_connect": 127,
+      "top_transfers": 261,
       "top_scorers": 143,
       "linem_up": 204,
       "transfer_destination": 239,
@@ -5284,8 +5284,8 @@
   },
   "2027-04-16": {
     "puzzles": {
-      "club_connect": 127,
-      "top_transfers": 258,
+      "club_connect": 128,
+      "top_transfers": 262,
       "top_scorers": 144,
       "linem_up": 205,
       "transfer_destination": 240,
@@ -5301,8 +5301,8 @@
   },
   "2027-04-17": {
     "puzzles": {
-      "club_connect": 128,
-      "top_transfers": 259,
+      "club_connect": 129,
+      "top_transfers": 263,
       "top_scorers": 145,
       "linem_up": 206,
       "transfer_destination": 241,
@@ -5348,8 +5348,8 @@
   },
   "2027-04-19": {
     "puzzles": {
-      "club_connect": 129,
-      "top_transfers": 260,
+      "club_connect": 130,
+      "top_transfers": 264,
       "top_scorers": 146,
       "linem_up": 207,
       "transfer_destination": 242,
@@ -5365,8 +5365,8 @@
   },
   "2027-04-20": {
     "puzzles": {
-      "club_connect": 130,
-      "top_transfers": 261,
+      "club_connect": 131,
+      "top_transfers": 265,
       "top_scorers": 147,
       "linem_up": 208,
       "transfer_destination": 243,
@@ -5382,8 +5382,8 @@
   },
   "2027-04-21": {
     "puzzles": {
-      "club_connect": 131,
-      "top_transfers": 262,
+      "club_connect": 134,
+      "top_transfers": 266,
       "top_scorers": 148,
       "linem_up": 209,
       "transfer_destination": 244,
@@ -5399,8 +5399,8 @@
   },
   "2027-04-22": {
     "puzzles": {
-      "club_connect": 133,
-      "top_transfers": 263,
+      "club_connect": 135,
+      "top_transfers": 267,
       "top_scorers": 149,
       "linem_up": 210,
       "transfer_destination": 245,
@@ -5416,8 +5416,8 @@
   },
   "2027-04-23": {
     "puzzles": {
-      "club_connect": 134,
-      "top_transfers": 264,
+      "club_connect": 137,
+      "top_transfers": 268,
       "top_scorers": 150,
       "linem_up": 211,
       "transfer_destination": 246,
@@ -5463,8 +5463,8 @@
   },
   "2027-04-25": {
     "puzzles": {
-      "club_connect": 135,
-      "top_transfers": 265,
+      "club_connect": 138,
+      "top_transfers": 269,
       "top_scorers": 151,
       "linem_up": 212,
       "transfer_destination": 247,
@@ -5480,8 +5480,8 @@
   },
   "2027-04-26": {
     "puzzles": {
-      "club_connect": 137,
-      "top_transfers": 266,
+      "club_connect": 140,
+      "top_transfers": 270,
       "top_scorers": 152,
       "linem_up": 213,
       "transfer_destination": 248,
@@ -5497,8 +5497,8 @@
   },
   "2027-04-27": {
     "puzzles": {
-      "club_connect": 138,
-      "top_transfers": 267,
+      "club_connect": 141,
+      "top_transfers": 271,
       "top_scorers": 153,
       "linem_up": 214,
       "transfer_destination": 249,
@@ -5514,8 +5514,8 @@
   },
   "2027-04-28": {
     "puzzles": {
-      "club_connect": 140,
-      "top_transfers": 268,
+      "club_connect": 142,
+      "top_transfers": 272,
       "top_scorers": 154,
       "linem_up": 217,
       "transfer_destination": 250,
@@ -5531,8 +5531,8 @@
   },
   "2027-04-29": {
     "puzzles": {
-      "club_connect": 141,
-      "top_transfers": 269,
+      "club_connect": 143,
+      "top_transfers": 273,
       "top_scorers": 155,
       "linem_up": 218,
       "transfer_destination": 251,
@@ -5548,8 +5548,8 @@
   },
   "2027-04-30": {
     "puzzles": {
-      "club_connect": 142,
-      "top_transfers": 270,
+      "club_connect": 144,
+      "top_transfers": 274,
       "top_scorers": 156,
       "linem_up": 219,
       "transfer_destination": 252,
@@ -5595,8 +5595,8 @@
   },
   "2027-05-02": {
     "puzzles": {
-      "club_connect": 143,
-      "top_transfers": 271,
+      "club_connect": 145,
+      "top_transfers": 275,
       "top_scorers": 28,
       "linem_up": 46,
       "transfer_destination": 23,
@@ -5624,8 +5624,8 @@
   },
   "2027-05-03": {
     "puzzles": {
-      "club_connect": 144,
-      "top_transfers": 272,
+      "club_connect": 146,
+      "top_transfers": 276,
       "top_scorers": 157,
       "linem_up": 221,
       "transfer_destination": 253,
@@ -5641,8 +5641,8 @@
   },
   "2027-05-04": {
     "puzzles": {
-      "club_connect": 145,
-      "top_transfers": 273,
+      "club_connect": 149,
+      "top_transfers": 277,
       "top_scorers": 158,
       "linem_up": 222,
       "transfer_destination": 254,
@@ -5658,8 +5658,8 @@
   },
   "2027-05-05": {
     "puzzles": {
-      "club_connect": 146,
-      "top_transfers": 274,
+      "club_connect": 150,
+      "top_transfers": 278,
       "top_scorers": 160,
       "linem_up": 223,
       "transfer_destination": 255,
@@ -5675,8 +5675,8 @@
   },
   "2027-05-06": {
     "puzzles": {
-      "club_connect": 149,
-      "top_transfers": 275,
+      "club_connect": 151,
+      "top_transfers": 279,
       "top_scorers": 161,
       "linem_up": 227,
       "transfer_destination": 256,
@@ -5692,8 +5692,8 @@
   },
   "2027-05-07": {
     "puzzles": {
-      "club_connect": 150,
-      "top_transfers": 276,
+      "club_connect": 152,
+      "top_transfers": 280,
       "top_scorers": 162,
       "linem_up": 229,
       "transfer_destination": 257,
@@ -5740,7 +5740,7 @@
   "2027-05-09": {
     "puzzles": {
       "club_connect": 99,
-      "top_transfers": 277,
+      "top_transfers": 281,
       "top_scorers": 59,
       "linem_up": 29,
       "transfer_destination": 60,
@@ -5769,8 +5769,8 @@
   },
   "2027-05-10": {
     "puzzles": {
-      "club_connect": 151,
-      "top_transfers": 278,
+      "club_connect": 154,
+      "top_transfers": 282,
       "top_scorers": 163,
       "linem_up": 231,
       "transfer_destination": 258,
@@ -5786,8 +5786,8 @@
   },
   "2027-05-11": {
     "puzzles": {
-      "club_connect": 152,
-      "top_transfers": 279,
+      "club_connect": 156,
+      "top_transfers": 285,
       "top_scorers": 164,
       "linem_up": 233,
       "transfer_destination": 259,
@@ -5803,8 +5803,8 @@
   },
   "2027-05-12": {
     "puzzles": {
-      "club_connect": 154,
-      "top_transfers": 280,
+      "club_connect": 157,
+      "top_transfers": 286,
       "top_scorers": 165,
       "linem_up": 235,
       "transfer_destination": 260,
@@ -5820,8 +5820,8 @@
   },
   "2027-05-13": {
     "puzzles": {
-      "club_connect": 156,
-      "top_transfers": 281,
+      "club_connect": 158,
+      "top_transfers": 287,
       "top_scorers": 166,
       "linem_up": 237,
       "transfer_destination": 261,
@@ -5837,8 +5837,8 @@
   },
   "2027-05-14": {
     "puzzles": {
-      "club_connect": 157,
-      "top_transfers": 282,
+      "club_connect": 159,
+      "top_transfers": 288,
       "top_scorers": 167,
       "linem_up": 238,
       "transfer_destination": 262,
@@ -5854,7 +5854,7 @@
   },
   "2027-05-15": {
     "puzzles": {
-      "club_connect": 158,
+      "club_connect": 160,
       "top_transfers": 9,
       "top_scorers": 11,
       "linem_up": 50,
@@ -5914,8 +5914,8 @@
   },
   "2027-05-17": {
     "puzzles": {
-      "club_connect": 159,
-      "top_transfers": 285,
+      "club_connect": 161,
+      "top_transfers": 289,
       "top_scorers": 168,
       "linem_up": 241,
       "transfer_destination": 263,
@@ -5931,8 +5931,8 @@
   },
   "2027-05-18": {
     "puzzles": {
-      "club_connect": 160,
-      "top_transfers": 286,
+      "club_connect": 163,
+      "top_transfers": 290,
       "top_scorers": 169,
       "linem_up": 244,
       "transfer_destination": 264,
@@ -5948,8 +5948,8 @@
   },
   "2027-05-19": {
     "puzzles": {
-      "club_connect": 161,
-      "top_transfers": 287,
+      "club_connect": 164,
+      "top_transfers": 291,
       "top_scorers": 170,
       "linem_up": 246,
       "transfer_destination": 265,
@@ -5965,8 +5965,8 @@
   },
   "2027-05-20": {
     "puzzles": {
-      "club_connect": 163,
-      "top_transfers": 288,
+      "club_connect": 165,
+      "top_transfers": 292,
       "top_scorers": 171,
       "linem_up": 247,
       "transfer_destination": 266,
@@ -5982,8 +5982,8 @@
   },
   "2027-05-21": {
     "puzzles": {
-      "club_connect": 164,
-      "top_transfers": 289,
+      "club_connect": 166,
+      "top_transfers": 293,
       "top_scorers": 172,
       "linem_up": 248,
       "transfer_destination": 267,
@@ -5999,8 +5999,8 @@
   },
   "2027-05-22": {
     "puzzles": {
-      "club_connect": 165,
-      "top_transfers": 290,
+      "club_connect": 167,
+      "top_transfers": 294,
       "top_scorers": 173,
       "linem_up": 253,
       "transfer_destination": 268,
@@ -6017,7 +6017,7 @@
   "2027-05-23": {
     "puzzles": {
       "club_connect": 52,
-      "top_transfers": 291,
+      "top_transfers": 295,
       "top_scorers": 42,
       "linem_up": 61,
       "transfer_destination": 36,
@@ -6045,8 +6045,8 @@
   },
   "2027-05-24": {
     "puzzles": {
-      "club_connect": 166,
-      "top_transfers": 292,
+      "club_connect": 168,
+      "top_transfers": 296,
       "top_scorers": 174,
       "linem_up": 254,
       "transfer_destination": 269,
@@ -6062,8 +6062,8 @@
   },
   "2027-05-25": {
     "puzzles": {
-      "club_connect": 167,
-      "top_transfers": 293,
+      "club_connect": 169,
+      "top_transfers": 299,
       "top_scorers": 175,
       "linem_up": 255,
       "transfer_destination": 270,
@@ -6079,8 +6079,8 @@
   },
   "2027-05-26": {
     "puzzles": {
-      "club_connect": 168,
-      "top_transfers": 294,
+      "club_connect": 170,
+      "top_transfers": 300,
       "top_scorers": 176,
       "linem_up": 256,
       "transfer_destination": 271,
@@ -6096,8 +6096,8 @@
   },
   "2027-05-27": {
     "puzzles": {
-      "club_connect": 169,
-      "top_transfers": 295,
+      "club_connect": 171,
+      "top_transfers": 301,
       "top_scorers": 177,
       "linem_up": 258,
       "transfer_destination": 272,
@@ -6113,8 +6113,8 @@
   },
   "2027-05-28": {
     "puzzles": {
-      "club_connect": 170,
-      "top_transfers": 296,
+      "club_connect": 172,
+      "top_transfers": 302,
       "top_scorers": 178,
       "linem_up": 259,
       "transfer_destination": 273,
@@ -6130,8 +6130,8 @@
   },
   "2027-05-29": {
     "puzzles": {
-      "club_connect": 171,
-      "top_transfers": 299,
+      "club_connect": 173,
+      "top_transfers": 303,
       "top_scorers": 179,
       "linem_up": 262,
       "transfer_destination": 274,
@@ -6147,8 +6147,8 @@
   },
   "2027-05-30": {
     "puzzles": {
-      "club_connect": 172,
-      "top_transfers": 300,
+      "club_connect": 174,
+      "top_transfers": 304,
       "top_scorers": 180,
       "linem_up": 263,
       "transfer_destination": 275,
@@ -6164,8 +6164,8 @@
   },
   "2027-05-31": {
     "puzzles": {
-      "club_connect": 173,
-      "top_transfers": 301,
+      "club_connect": 175,
+      "top_transfers": 305,
       "top_scorers": 181,
       "linem_up": 264,
       "transfer_destination": 276,
@@ -6181,8 +6181,8 @@
   },
   "2027-06-01": {
     "puzzles": {
-      "club_connect": 174,
-      "top_transfers": 302,
+      "club_connect": 176,
+      "top_transfers": 306,
       "top_scorers": 182,
       "linem_up": 265,
       "transfer_destination": 277,
@@ -6198,8 +6198,8 @@
   },
   "2027-06-02": {
     "puzzles": {
-      "club_connect": 175,
-      "top_transfers": 303,
+      "club_connect": 177,
+      "top_transfers": 307,
       "top_scorers": 183,
       "linem_up": 266,
       "transfer_destination": 278,
@@ -6215,8 +6215,8 @@
   },
   "2027-06-03": {
     "puzzles": {
-      "club_connect": 176,
-      "top_transfers": 304,
+      "club_connect": 178,
+      "top_transfers": 308,
       "top_scorers": 184,
       "linem_up": 270,
       "transfer_destination": 279,
@@ -6232,8 +6232,8 @@
   },
   "2027-06-04": {
     "puzzles": {
-      "club_connect": 177,
-      "top_transfers": 305,
+      "club_connect": 179,
+      "top_transfers": 309,
       "top_scorers": 185,
       "linem_up": 272,
       "transfer_destination": 280,
@@ -6249,8 +6249,8 @@
   },
   "2027-06-05": {
     "puzzles": {
-      "club_connect": 178,
-      "top_transfers": 306,
+      "club_connect": 180,
+      "top_transfers": 310,
       "top_scorers": 186,
       "linem_up": 273,
       "transfer_destination": 281,
@@ -6266,8 +6266,8 @@
   },
   "2027-06-06": {
     "puzzles": {
-      "club_connect": 179,
-      "top_transfers": 307,
+      "club_connect": 181,
+      "top_transfers": 311,
       "top_scorers": 187,
       "linem_up": 275,
       "transfer_destination": 282,
@@ -6283,8 +6283,8 @@
   },
   "2027-06-07": {
     "puzzles": {
-      "club_connect": 180,
-      "top_transfers": 308,
+      "club_connect": 182,
+      "top_transfers": 312,
       "top_scorers": 188,
       "linem_up": 276,
       "transfer_destination": 283,
@@ -6300,8 +6300,8 @@
   },
   "2027-06-08": {
     "puzzles": {
-      "club_connect": 181,
-      "top_transfers": 309,
+      "club_connect": 183,
+      "top_transfers": 313,
       "top_scorers": 189,
       "linem_up": 278,
       "transfer_destination": 284,
@@ -6317,8 +6317,8 @@
   },
   "2027-06-09": {
     "puzzles": {
-      "club_connect": 182,
-      "top_transfers": 310,
+      "club_connect": 184,
+      "top_transfers": 314,
       "top_scorers": 190,
       "linem_up": 280,
       "transfer_destination": 285,
@@ -6334,8 +6334,8 @@
   },
   "2027-06-10": {
     "puzzles": {
-      "club_connect": 183,
-      "top_transfers": 311,
+      "club_connect": 185,
+      "top_transfers": 315,
       "top_scorers": 191,
       "linem_up": 282,
       "transfer_destination": 286,
@@ -6351,8 +6351,8 @@
   },
   "2027-06-11": {
     "puzzles": {
-      "club_connect": 184,
-      "top_transfers": 312,
+      "club_connect": 186,
+      "top_transfers": 316,
       "top_scorers": 192,
       "linem_up": 283,
       "transfer_destination": 287,
@@ -6368,8 +6368,8 @@
   },
   "2027-06-12": {
     "puzzles": {
-      "club_connect": 185,
-      "top_transfers": 313,
+      "club_connect": 188,
+      "top_transfers": 317,
       "top_scorers": 193,
       "linem_up": 284,
       "transfer_destination": 288,
@@ -6385,8 +6385,8 @@
   },
   "2027-06-13": {
     "puzzles": {
-      "club_connect": 186,
-      "top_transfers": 314,
+      "club_connect": 189,
+      "top_transfers": 318,
       "top_scorers": 194,
       "linem_up": 285,
       "transfer_destination": 289,
@@ -6402,8 +6402,8 @@
   },
   "2027-06-14": {
     "puzzles": {
-      "club_connect": 188,
-      "top_transfers": 315,
+      "club_connect": 193,
+      "top_transfers": 321,
       "top_scorers": 195,
       "linem_up": 288,
       "transfer_destination": 290,
@@ -6419,8 +6419,8 @@
   },
   "2027-06-15": {
     "puzzles": {
-      "club_connect": 189,
-      "top_transfers": 316,
+      "club_connect": 194,
+      "top_transfers": 322,
       "top_scorers": 196,
       "linem_up": 290,
       "transfer_destination": 291,
@@ -6436,8 +6436,8 @@
   },
   "2027-06-16": {
     "puzzles": {
-      "club_connect": 191,
-      "top_transfers": 317,
+      "club_connect": 195,
+      "top_transfers": 323,
       "top_scorers": 197,
       "linem_up": 291,
       "transfer_destination": 292,
@@ -6453,8 +6453,8 @@
   },
   "2027-06-17": {
     "puzzles": {
-      "club_connect": 193,
-      "top_transfers": 318,
+      "club_connect": 196,
+      "top_transfers": 324,
       "top_scorers": 198,
       "linem_up": 292,
       "transfer_destination": 293,
@@ -6470,8 +6470,8 @@
   },
   "2027-06-18": {
     "puzzles": {
-      "club_connect": 194,
-      "top_transfers": 321,
+      "club_connect": 197,
+      "top_transfers": 329,
       "top_scorers": 199,
       "linem_up": 294,
       "transfer_destination": 294,
@@ -6487,8 +6487,8 @@
   },
   "2027-06-19": {
     "puzzles": {
-      "club_connect": 195,
-      "top_transfers": 322,
+      "club_connect": 198,
+      "top_transfers": 330,
       "top_scorers": 200,
       "linem_up": 296,
       "transfer_destination": 295,
@@ -6504,8 +6504,8 @@
   },
   "2027-06-20": {
     "puzzles": {
-      "club_connect": 196,
-      "top_transfers": 323,
+      "club_connect": 200,
+      "top_transfers": 331,
       "top_scorers": 201,
       "linem_up": 297,
       "transfer_destination": 296,
@@ -6521,8 +6521,8 @@
   },
   "2027-06-21": {
     "puzzles": {
-      "club_connect": 197,
-      "top_transfers": 324,
+      "club_connect": 201,
+      "top_transfers": 332,
       "top_scorers": 202,
       "linem_up": 298,
       "transfer_destination": 297,
@@ -6538,8 +6538,8 @@
   },
   "2027-06-22": {
     "puzzles": {
-      "club_connect": 198,
-      "top_transfers": 329,
+      "club_connect": 202,
+      "top_transfers": 333,
       "top_scorers": 203,
       "linem_up": 299,
       "transfer_destination": 298,
@@ -6555,8 +6555,8 @@
   },
   "2027-06-23": {
     "puzzles": {
-      "club_connect": 200,
-      "top_transfers": 330,
+      "club_connect": 203,
+      "top_transfers": 334,
       "top_scorers": 204,
       "linem_up": 300,
       "transfer_destination": 299,
@@ -6572,8 +6572,8 @@
   },
   "2027-06-24": {
     "puzzles": {
-      "club_connect": 201,
-      "top_transfers": 331,
+      "club_connect": 204,
+      "top_transfers": 335,
       "top_scorers": 205,
       "linem_up": 303,
       "transfer_destination": 300,
@@ -6589,8 +6589,8 @@
   },
   "2027-06-25": {
     "puzzles": {
-      "club_connect": 202,
-      "top_transfers": 332,
+      "club_connect": 207,
+      "top_transfers": 336,
       "top_scorers": 206,
       "linem_up": 304,
       "transfer_destination": 301,
@@ -6606,8 +6606,8 @@
   },
   "2027-06-26": {
     "puzzles": {
-      "club_connect": 203,
-      "top_transfers": 333,
+      "club_connect": 209,
+      "top_transfers": 337,
       "top_scorers": 207,
       "linem_up": 305,
       "transfer_destination": 302,
@@ -6623,8 +6623,8 @@
   },
   "2027-06-27": {
     "puzzles": {
-      "club_connect": 204,
-      "top_transfers": 334,
+      "club_connect": 210,
+      "top_transfers": 338,
       "top_scorers": 208,
       "linem_up": 306,
       "transfer_destination": 303,
@@ -6640,8 +6640,8 @@
   },
   "2027-06-28": {
     "puzzles": {
-      "club_connect": 207,
-      "top_transfers": 335,
+      "club_connect": 211,
+      "top_transfers": 339,
       "top_scorers": 209,
       "linem_up": 308,
       "transfer_destination": 304,
@@ -6657,8 +6657,8 @@
   },
   "2027-06-29": {
     "puzzles": {
-      "club_connect": 209,
-      "top_transfers": 336,
+      "club_connect": 212,
+      "top_transfers": 340,
       "top_scorers": 210,
       "linem_up": 309,
       "transfer_destination": 305,
@@ -6674,8 +6674,8 @@
   },
   "2027-06-30": {
     "puzzles": {
-      "club_connect": 210,
-      "top_transfers": 337,
+      "club_connect": 213,
+      "top_transfers": 345,
       "top_scorers": 211,
       "linem_up": 310,
       "transfer_destination": 306,
@@ -6691,8 +6691,8 @@
   },
   "2027-07-01": {
     "puzzles": {
-      "club_connect": 211,
-      "top_transfers": 338,
+      "club_connect": 214,
+      "top_transfers": 346,
       "top_scorers": 212,
       "linem_up": 312,
       "transfer_destination": 307,
@@ -6708,8 +6708,8 @@
   },
   "2027-07-02": {
     "puzzles": {
-      "club_connect": 212,
-      "top_transfers": 339,
+      "club_connect": 215,
+      "top_transfers": 347,
       "top_scorers": 213,
       "linem_up": 314,
       "transfer_destination": 308,
@@ -6725,8 +6725,8 @@
   },
   "2027-07-03": {
     "puzzles": {
-      "club_connect": 213,
-      "top_transfers": 340,
+      "club_connect": 216,
+      "top_transfers": 348,
       "top_scorers": 214,
       "linem_up": 316,
       "transfer_destination": 309,
@@ -6742,8 +6742,8 @@
   },
   "2027-07-04": {
     "puzzles": {
-      "club_connect": 214,
-      "top_transfers": 345,
+      "club_connect": 218,
+      "top_transfers": 349,
       "top_scorers": 215,
       "linem_up": 317,
       "transfer_destination": 310,
@@ -6759,8 +6759,8 @@
   },
   "2027-07-05": {
     "puzzles": {
-      "club_connect": 215,
-      "top_transfers": 346,
+      "club_connect": 219,
+      "top_transfers": 350,
       "top_scorers": 216,
       "linem_up": 318,
       "transfer_destination": 311,
@@ -6776,8 +6776,8 @@
   },
   "2027-07-06": {
     "puzzles": {
-      "club_connect": 216,
-      "top_transfers": 347,
+      "club_connect": 220,
+      "top_transfers": 351,
       "top_scorers": 217,
       "linem_up": 319,
       "transfer_destination": 312,
@@ -6793,8 +6793,8 @@
   },
   "2027-07-07": {
     "puzzles": {
-      "club_connect": 218,
-      "top_transfers": 348,
+      "club_connect": 221,
+      "top_transfers": 352,
       "top_scorers": 218,
       "linem_up": 320,
       "transfer_destination": 313,
@@ -6810,8 +6810,8 @@
   },
   "2027-07-08": {
     "puzzles": {
-      "club_connect": 219,
-      "top_transfers": 349,
+      "club_connect": 223,
+      "top_transfers": 353,
       "top_scorers": 219,
       "linem_up": 321,
       "transfer_destination": 314,
@@ -6827,8 +6827,8 @@
   },
   "2027-07-09": {
     "puzzles": {
-      "club_connect": 220,
-      "top_transfers": 350,
+      "club_connect": 224,
+      "top_transfers": 354,
       "top_scorers": 220,
       "linem_up": 322,
       "transfer_destination": 315,
@@ -6844,8 +6844,8 @@
   },
   "2027-07-10": {
     "puzzles": {
-      "club_connect": 221,
-      "top_transfers": 351,
+      "club_connect": 225,
+      "top_transfers": 355,
       "top_scorers": 221,
       "linem_up": 323,
       "transfer_destination": 316,
@@ -6861,8 +6861,8 @@
   },
   "2027-07-11": {
     "puzzles": {
-      "club_connect": 223,
-      "top_transfers": 352,
+      "club_connect": 226,
+      "top_transfers": 356,
       "top_scorers": 222,
       "linem_up": 324,
       "transfer_destination": 317,
@@ -6878,8 +6878,8 @@
   },
   "2027-07-12": {
     "puzzles": {
-      "club_connect": 224,
-      "top_transfers": 353,
+      "club_connect": 228,
+      "top_transfers": 359,
       "top_scorers": 223,
       "linem_up": 326,
       "transfer_destination": 318,
@@ -6895,8 +6895,8 @@
   },
   "2027-07-13": {
     "puzzles": {
-      "club_connect": 225,
-      "top_transfers": 354,
+      "club_connect": 229,
+      "top_transfers": 360,
       "top_scorers": 224,
       "linem_up": 329,
       "transfer_destination": 319,
@@ -6912,8 +6912,8 @@
   },
   "2027-07-14": {
     "puzzles": {
-      "club_connect": 226,
-      "top_transfers": 355,
+      "club_connect": 230,
+      "top_transfers": 1,
       "top_scorers": 225,
       "linem_up": 330,
       "transfer_destination": 320,
@@ -6929,8 +6929,8 @@
   },
   "2027-07-15": {
     "puzzles": {
-      "club_connect": 228,
-      "top_transfers": 356,
+      "club_connect": 231,
+      "top_transfers": 2,
       "top_scorers": 226,
       "linem_up": 331,
       "transfer_destination": 321,
@@ -6946,8 +6946,8 @@
   },
   "2027-07-16": {
     "puzzles": {
-      "club_connect": 229,
-      "top_transfers": 359,
+      "club_connect": 232,
+      "top_transfers": 5,
       "top_scorers": 227,
       "linem_up": 333,
       "transfer_destination": 322,
@@ -6963,8 +6963,8 @@
   },
   "2027-07-17": {
     "puzzles": {
-      "club_connect": 230,
-      "top_transfers": 360,
+      "club_connect": 233,
+      "top_transfers": 6,
       "top_scorers": 228,
       "linem_up": 334,
       "transfer_destination": 323,
@@ -6980,8 +6980,8 @@
   },
   "2027-07-18": {
     "puzzles": {
-      "club_connect": 231,
-      "top_transfers": 1,
+      "club_connect": 235,
+      "top_transfers": 7,
       "top_scorers": 229,
       "linem_up": 335,
       "transfer_destination": 324,
@@ -6997,8 +6997,8 @@
   },
   "2027-07-19": {
     "puzzles": {
-      "club_connect": 232,
-      "top_transfers": 2,
+      "club_connect": 236,
+      "top_transfers": 8,
       "top_scorers": 230,
       "linem_up": 336,
       "transfer_destination": 325,
@@ -7014,8 +7014,8 @@
   },
   "2027-07-20": {
     "puzzles": {
-      "club_connect": 233,
-      "top_transfers": 5,
+      "club_connect": 237,
+      "top_transfers": 13,
       "top_scorers": 231,
       "linem_up": 337,
       "transfer_destination": 326,
@@ -7031,8 +7031,8 @@
   },
   "2027-07-21": {
     "puzzles": {
-      "club_connect": 235,
-      "top_transfers": 6,
+      "club_connect": 238,
+      "top_transfers": 14,
       "top_scorers": 232,
       "linem_up": 338,
       "transfer_destination": 327,
@@ -7048,8 +7048,8 @@
   },
   "2027-07-22": {
     "puzzles": {
-      "club_connect": 236,
-      "top_transfers": 7,
+      "club_connect": 240,
+      "top_transfers": 15,
       "top_scorers": 233,
       "linem_up": 340,
       "transfer_destination": 328,
@@ -7065,8 +7065,8 @@
   },
   "2027-07-23": {
     "puzzles": {
-      "club_connect": 237,
-      "top_transfers": 8,
+      "club_connect": 241,
+      "top_transfers": 16,
       "top_scorers": 234,
       "linem_up": 342,
       "transfer_destination": 329,
@@ -7082,8 +7082,8 @@
   },
   "2027-07-24": {
     "puzzles": {
-      "club_connect": 238,
-      "top_transfers": 13,
+      "club_connect": 242,
+      "top_transfers": 21,
       "top_scorers": 235,
       "linem_up": 345,
       "transfer_destination": 330,
@@ -7099,8 +7099,8 @@
   },
   "2027-07-25": {
     "puzzles": {
-      "club_connect": 240,
-      "top_transfers": 14,
+      "club_connect": 243,
+      "top_transfers": 22,
       "top_scorers": 236,
       "linem_up": 346,
       "transfer_destination": 331,
@@ -7116,8 +7116,8 @@
   },
   "2027-07-26": {
     "puzzles": {
-      "club_connect": 241,
-      "top_transfers": 15,
+      "club_connect": 244,
+      "top_transfers": 23,
       "top_scorers": 237,
       "linem_up": 348,
       "transfer_destination": 332,

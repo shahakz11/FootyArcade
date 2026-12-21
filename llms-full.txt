@@ -1,5 +1,5 @@
 # Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)
-> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 12 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial), updated to June 2026 (junio de 2026).
+> Playmaker (https://playmaker.best/) is an independent, 100% free, zero-sign-up daily football and soccer trivia arcade featuring 12 browser game modes in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial).
 
 ## Platform Architecture & Verification Rules
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
@@ -8,7 +8,7 @@
 - **Sitemap:** https://playmaker.best/sitemap.xml (72 canonical EN/ES URLs; zero archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
-- **Data Freshness:** Unified across all 12 modes to June 2026 (junio de 2026).
+- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (editorial review: December 2026 / diciembre de 2026).
 - **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.
 - **Nationality Rules:** Passport FC assigns each player to their primary FIFA nationality recorded on Transfermarkt across 1,440 verified club-nationality rows since 1990. Top Transfers tracks 50 FIFA nationalities including CONMEBOL, Copa América, and CONCACAF records.
 - **VAR Appeal & Issue Reporting:** VAR-enabled modes (Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Passport FC, This & That, and Anyone But) provide an in-game Check VAR / Revisar VAR appeal workflow for disputed records; fixed-answer modes (Played With, Lin'em Up, Teammates, and More or Less) provide an in-game Report Issue button and /report-bug.html (/es/report-bug.html).
