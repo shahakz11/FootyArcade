@@ -1147,7 +1147,7 @@ const VAR_ALLOWED_GAME_IDS = {
 const VAR_MAX_GUESS_LENGTH = 100;
 const VAR_MAX_THEME_LENGTH = 200;
 const VAR_MAX_CONTEXT_LENGTH = 600;
-const VAR_MAX_WATERFALL_ATTEMPTS = 2;
+const VAR_MAX_WATERFALL_ATTEMPTS = 8;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -2348,7 +2348,13 @@ function handleVarCheck(payload) {
 
       // Sequential search-grounded Gemini waterfall across distinct models (ungrounded models disallowed)
       const waterfallSteps = [
-        { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
+        { provider: 'gemini', model: 'gemini-4-hydrogen', useSearch: true },
+        { provider: 'gemini', model: 'gemini-helium', useSearch: true },
+        { provider: 'gemini', model: 'gemini-3.8-flash', useSearch: true },
+        { provider: 'gemini', model: 'gemini-3.6-flash', useSearch: true },
+        { provider: 'gemini', model: 'gemini-3.5-flash-lite', useSearch: true },
+        { provider: 'gemini', model: 'gemini-3.1-flash-lite', useSearch: true },
+        { provider: 'gemini', model: 'gemini-3-flash-preview', useSearch: true },
         { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
