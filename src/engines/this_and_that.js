@@ -750,7 +750,15 @@ FootyUI.bootGamePermalink(
     function handleVarApproved(playerOrName, res) {
       if (!res || typeof res !== 'object') return false;
       const reason = String(res.reason || '').trim();
-      if (!reason || reason.length < 12 || reason === 'Appeal accepted after VAR review!') {
+      const stmtAEv = String(res.statement_a_evidence || '').trim();
+      const stmtBEv = String(res.statement_b_evidence || '').trim();
+      if (
+        !reason ||
+        reason.length < 12 ||
+        reason === 'Appeal accepted after VAR review!' ||
+        stmtAEv.length < 8 ||
+        stmtBEv.length < 8
+      ) {
         return false;
       }
 
@@ -1031,7 +1039,7 @@ FootyUI.bootGamePermalink(
           puzzleNum,
           puzzleId,
           theme: `${puzzleData.statement_a} & ${puzzleData.statement_b}`,
-          context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set accepted: true and provide exact career details.`,
+          context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set accepted: true and provide exact career evidence for both statements.`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(playerName, res),
         });

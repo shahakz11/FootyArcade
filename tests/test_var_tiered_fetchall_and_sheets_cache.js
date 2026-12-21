@@ -353,7 +353,7 @@ function runTests() {
     assert.strictEqual(fetchAllCalls.length, 0, 'Must perform 0 UrlFetchApp.fetchAll calls');
     assert.strictEqual(sleepCalls.length, 0, 'Healthy appeal must not sleep');
 
-    // Verify exact 15-field HTTP response schema
+    // Verify exact 17-field HTTP response schema
     const expectedKeys = [
       'status',
       'accepted',
@@ -369,6 +369,8 @@ function runTests() {
       'nationality',
       'table_number',
       'table_numbers',
+      'statement_a_evidence',
+      'statement_b_evidence',
       'isError',
     ];
     assert.deepStrictEqual(

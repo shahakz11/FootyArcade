@@ -666,13 +666,15 @@ def _normalize_prospect_slug(raw_name: str) -> str:
 
 class TestOutreachCsvCompliance(unittest.TestCase):
     def _assert_csv_compliance(
-        self, csv_filename: str, expected_count: int, expected_campaign: str, expected_optout: str
+        self, csv_filename: str, min_count: int, expected_campaign: str, expected_optout: str
     ):
         csv_path = REPO_ROOT / csv_filename
         with csv_path.open(encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
 
-        self.assertEqual(len(rows), expected_count, f"{csv_filename} row count mismatch")
+        self.assertGreaterEqual(
+            len(rows), min_count, f"{csv_filename} must have at least {min_count} rows"
+        )
         for row in rows:
             company = row["Target Company"]
             body = row["Email Body"]
@@ -706,12 +708,12 @@ class TestOutreachCsvCompliance(unittest.TestCase):
 
     def test_english_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_english_leads.csv", 31, "partner_outreach_en", OUTREACH_OPTOUT_EN
+            "outreach_english_leads.csv", 50, "partner_outreach_en", OUTREACH_OPTOUT_EN
         )
 
     def test_spanish_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_spanish_leads.csv", 36, "partner_outreach_es", OUTREACH_OPTOUT_ES
+            "outreach_spanish_leads.csv", 50, "partner_outreach_es", OUTREACH_OPTOUT_ES
         )
 
 

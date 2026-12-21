@@ -12,7 +12,7 @@ import argparse
 import cv2
 import numpy as np
 from playwright.async_api import async_playwright
-from audio_sfx import build_audio_track
+from audio_sfx import build_audio_track, mux_audio_to_video
 from narration_tts import (
     DEFAULT_MIN_CUE_GAP_SEC,
     get_game_voice_script,
@@ -22,7 +22,10 @@ from narration_tts import (
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    composite_caption_on_bgr_frame,
+    get_active_caption_text,
     open_rawvideo_ffmpeg_pipe,
+    render_caption_overlay,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -72,6 +75,17 @@ GAMES_META = load_games_metadata()
 def sanitize_filename(name):
     s = str(name).strip().replace(" ", "_")
     return re.sub(r"[^\w\-]", "", s)
+
+
+def _decode_png_to_bgr_bytes(png_bytes, width, height):
+    """Decodes PNG screenshot bytes once, resizes if needed, and returns contiguous BGR24 bytes."""
+    nparr = np.frombuffer(png_bytes, np.uint8)
+    frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if frame is None:
+        raise RuntimeError("Failed to decode PNG screenshot bytes")
+    if frame.shape[1] != width or frame.shape[0] != height:
+        frame = cv2.resize(frame, (width, height))
+    return np.ascontiguousarray(frame).tobytes()
 
 
 def get_ui_recorder_cue_keys(game_id):
@@ -338,19 +352,60 @@ async def record_short_video(
                 document.body.appendChild(feedbackModal);
             """)
 
-            frames = []
+            frame_count = 0
             audio_events = []
+            pipe_stdin = None
+            caption_schedule = []
+            caption_overlays = {}
 
             def add_frame(png_bytes):
-                nparr = np.frombuffer(png_bytes, np.uint8)
-                frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-                frame = cv2.resize(frame, (WIDTH, HEIGHT))
-                frames.append(frame)
+                nonlocal frame_count
+                raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
+                active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
+                if active_caption:
+                    overlay = caption_overlays.get(active_caption)
+                    if overlay is not None:
+                        base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
+                            (HEIGHT, WIDTH, 3)
+                        )
+                        raw_bytes = np.ascontiguousarray(
+                            composite_caption_on_bgr_frame(base_bgr, overlay)
+                        ).tobytes()
+                pipe_stdin.write(raw_bytes)
+                frame_count += 1
 
             async def capture_hold(num_frames):
+                nonlocal frame_count
+                if num_frames <= 0:
+                    return
                 png_bytes = await page.screenshot(type="png", full_page=False, timeout=10000)
+                raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
+                if not caption_schedule:
+                    for _ in range(num_frames):
+                        pipe_stdin.write(raw_bytes)
+                        frame_count += 1
+                    return
+
+                base_bgr = None
+                hold_cache = {None: raw_bytes}
                 for _ in range(num_frames):
-                    add_frame(png_bytes)
+                    active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
+                    frame_bytes = hold_cache.get(active_caption)
+                    if frame_bytes is None:
+                        overlay = caption_overlays.get(active_caption)
+                        if overlay is not None:
+                            if base_bgr is None:
+                                base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
+                                    (HEIGHT, WIDTH, 3)
+                                )
+                            frame_bytes = np.ascontiguousarray(
+                                composite_caption_on_bgr_frame(base_bgr, overlay)
+                            ).tobytes()
+                        else:
+                            frame_bytes = raw_bytes
+                        hold_cache[active_caption] = frame_bytes
+                    pipe_stdin.write(frame_bytes)
+                    frame_count += 1
 
             async def set_timer_visible(visible=True):
                 op = "1" if visible else "0"
@@ -429,14 +484,14 @@ async def record_short_video(
                         "GUESS IN", f"{sec}s", color=color, border_color=border, icon="⏱️"
                     )
 
-                    current_t = len(frames) / FPS
+                    current_t = frame_count / FPS
                     audio_events.append((f"tick_{sec}", current_t))
                     await capture_hold(20)  # 0.67s hold per tick @ 30 FPS (2.0s total)
 
                 await set_timer_state(
                     "TIME'S UP!", "GO!", color="#ef4444", border_color="#ef4444", icon="🚨"
                 )
-                current_t = len(frames) / FPS
+                current_t = frame_count / FPS
                 audio_events.append(("tick_go", current_t))
                 await capture_hold(8)  # 0.26s alert hold
 
@@ -536,32 +591,59 @@ async def record_short_video(
             cue_placements = []
 
             with tempfile.TemporaryDirectory(
-                prefix=f"voice_{game_id}_{os.getpid()}_"
-            ) as voice_temp_dir:
+                prefix=f"ui_short_{game_id}_{os.getpid()}_"
+            ) as render_temp_dir:
+                voice_temp_dir = os.path.join(render_temp_dir, "voice_cues")
+                os.makedirs(voice_temp_dir, exist_ok=True)
+                raw_video_path = os.path.join(render_temp_dir, "raw_video.mp4")
+                wav_track_path = os.path.join(render_temp_dir, "master_audio.wav")
+                voice_wav_path = os.path.join(render_temp_dir, "voice.wav")
+
                 print("🎙️ Pre-synthesizing dynamic commentary cues...")
                 synthesized_cues = await pre_synthesize_voice_script(voice_script, voice_temp_dir)
                 for k, info in synthesized_cues.items():
                     print(f'   [{k}]: "{info["text"]}" ({info["duration"]:.2f}s)')
+                    txt = info.get("text", "")
+                    if txt and txt not in caption_overlays:
+                        caption_overlays[txt] = render_caption_overlay(
+                            txt,
+                            width=WIDTH,
+                            height=HEIGHT,
+                            safe_x=(70, 1010),
+                            safe_y=(1465, 1650),
+                        )
+
+                last_caption_end_sec = None
 
                 def trigger_voice_cue(cue_key):
                     """Triggers synthesized voice cue at current timestamp and returns its duration."""
+                    nonlocal last_caption_end_sec
                     if cue_key and cue_key in synthesized_cues:
                         info = synthesized_cues[cue_key]
                         if info.get("wav_path") and os.path.exists(info["wav_path"]):
-                            t_sec = len(frames) / FPS
+                            t_sec = frame_count / FPS
+                            dur = float(info.get("duration", 0.0))
                             cue_placements.append((info["wav_path"], t_sec))
-                            return float(info.get("duration", 0.0))
+                            start_sec = (
+                                t_sec
+                                if last_caption_end_sec is None
+                                else max(t_sec, last_caption_end_sec + DEFAULT_MIN_CUE_GAP_SEC)
+                            )
+                            end_sec = start_sec + dur
+                            last_caption_end_sec = end_sec
+                            cue_text = info.get("text", "")
+                            if cue_text:
+                                caption_schedule.append(
+                                    {"start": start_sec, "end": end_sec, "text": cue_text}
+                                )
+                            return dur
                     return 0.0
-
-                # Intro stage (dynamically padded to fit full intro hook narration without overlap)
-                intro_dur = trigger_voice_cue("intro")
-                await capture_hold(compute_hold_frames_for_cue(45, intro_dur, fps=FPS))
 
                 async def make_guess(
                     name, is_correct=True, do_countdown=True, cue_key=None, reveal_cue_key=None
                 ):
                     # 1. Announce spoiler-free clue before countdown
-                    clue_start_frame = len(frames)
+                    clue_start_frame = frame_count
                     clue_dur = trigger_voice_cue(cue_key) if cue_key else 0.0
 
                     # 2. Visual countdown widget
@@ -613,11 +695,11 @@ async def record_short_video(
                         clue_end_frame = clue_start_frame + compute_hold_frames_for_cue(
                             0, clue_dur, fps=FPS
                         )
-                        if len(frames) < clue_end_frame:
-                            await capture_hold(clue_end_frame - len(frames))
+                        if frame_count < clue_end_frame:
+                            await capture_hold(clue_end_frame - frame_count)
 
                     # Emit audio SFX event for correct / wrong answer
-                    current_t = len(frames) / FPS
+                    current_t = frame_count / FPS
                     audio_events.append(("correct" if is_correct else "wrong", current_t))
 
                     # 3. Trigger answer reveal cue ONLY after countdown finishes and guess submits
@@ -637,199 +719,235 @@ async def record_short_video(
                     await hide_middle_feedback()
                     await capture_hold(6)  # 0.2s transition hold
 
-                # ----------------------------------------------------
-                # Game-Specific Automation Logic (2-Clue Lightning Format)
-                # ----------------------------------------------------
-                if game_id == "club_connect":
-                    mystery_club = await page.evaluate("DAILY_CLUBCONNECT_GAME.club")
-                    print(f"💡 Target Mystery Club (Hidden from viewer): {mystery_club}")
+                ffmpeg_cmd = build_rawvideo_pipe_cmd(
+                    raw_video_path,
+                    width=WIDTH,
+                    height=HEIGHT,
+                    fps=FPS,
+                    audio_input=None,
+                    input_pix_fmt="bgr24",
+                    loop_audio=False,
+                    faststart=True,
+                    ffmpeg_exe=FFMPEG_EXE,
+                )
 
-                    wrong_clubs_pool = [
-                        "Real Madrid",
-                        "Chelsea",
-                        "Arsenal",
-                        "Barcelona",
-                        "Bayern Munich",
-                        "Juventus",
-                    ]
-                    wrong_guesses = [
-                        c for c in wrong_clubs_pool if c.lower() != mystery_club.lower()
-                    ][:2]
+                try:
+                    with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
+                        # Intro stage (dynamically padded to fit full intro hook narration without overlap)
+                        intro_dur = trigger_voice_cue("intro")
+                        await capture_hold(compute_hold_frames_for_cue(45, intro_dur, fps=FPS))
 
-                    for idx, wrong_club in enumerate(wrong_guesses, 1):
-                        print(f"  ➜ Clue {idx}/2 Unlock Guess: {wrong_club}")
-                        await make_guess(
-                            wrong_club, is_correct=False, do_countdown=True, cue_key=f"clue_{idx}"
-                        )
+                        # ----------------------------------------------------
+                        # Game-Specific Automation Logic (2-Clue Lightning Format)
+                        # ----------------------------------------------------
+                        if game_id == "club_connect":
+                            mystery_club = await page.evaluate("DAILY_CLUBCONNECT_GAME.club")
+                            print(f"💡 Target Mystery Club (Hidden from viewer): {mystery_club}")
 
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            wrong_clubs_pool = [
+                                "Real Madrid",
+                                "Chelsea",
+                                "Arsenal",
+                                "Barcelona",
+                                "Bayern Munich",
+                                "Juventus",
+                            ]
+                            wrong_guesses = [
+                                c for c in wrong_clubs_pool if c.lower() != mystery_club.lower()
+                            ][:2]
 
-                elif game_id == "top_transfers":
-                    top5 = extra_data.get("transfers", [])[:5]
-                    # 2-Clue reveal: Guess #5 and Guess #2
-                    if len(top5) > 4:
-                        p5_name = top5[4]["player_name"]
-                        print(f"  ➜ Guessing #5: {p5_name}")
-                        await make_guess(
-                            p5_name,
-                            is_correct=True,
-                            do_countdown=True,
-                            cue_key="guess_5",
-                            reveal_cue_key="guess_5_reveal",
-                        )
+                            for idx, wrong_club in enumerate(wrong_guesses, 1):
+                                print(f"  ➜ Clue {idx}/2 Unlock Guess: {wrong_club}")
+                                await make_guess(
+                                    wrong_club,
+                                    is_correct=False,
+                                    do_countdown=True,
+                                    cue_key=f"clue_{idx}",
+                                )
 
-                    if len(top5) > 1:
-                        p2_name = top5[1]["player_name"]
-                        print(f"  ➜ Guessing #2: {p2_name}")
-                        await make_guess(
-                            p2_name,
-                            is_correct=True,
-                            do_countdown=True,
-                            cue_key="guess_2",
-                            reveal_cue_key="guess_2_reveal",
-                        )
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
 
-                    await page.evaluate("""
-                        const tbody = document.getElementById("table-body");
-                        if (tbody && tbody.children.length >= 3) {
-                            tbody.children[0].style.filter = "blur(8px)";
-                            tbody.children[0].style.opacity = "0.4";
-                            tbody.children[2].style.filter = "blur(8px)";
-                            tbody.children[2].style.opacity = "0.4";
-                        }
-                    """)
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                        elif game_id == "top_transfers":
+                            top5 = extra_data.get("transfers", [])[:5]
+                            # 2-Clue reveal: Guess #5 and Guess #2
+                            if len(top5) > 4:
+                                p5_name = top5[4]["player_name"]
+                                print(f"  ➜ Guessing #5: {p5_name}")
+                                await make_guess(
+                                    p5_name,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="guess_5",
+                                    reveal_cue_key="guess_5_reveal",
+                                )
 
-                elif game_id == "transfer_destination":
-                    transfers = extra_data.get("transfers", [])
-                    if len(transfers) > 0:
-                        prev_club_1 = transfers[0]["from_club_name"]
-                        print(f"  ➜ Destination Step 1 Previous Club: {prev_club_1}")
-                        await make_guess(
-                            prev_club_1,
-                            is_correct=True,
-                            do_countdown=True,
-                            cue_key="step_1",
-                            reveal_cue_key="step_1_reveal",
-                        )
+                            if len(top5) > 1:
+                                p2_name = top5[1]["player_name"]
+                                print(f"  ➜ Guessing #2: {p2_name}")
+                                await make_guess(
+                                    p2_name,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="guess_2",
+                                    reveal_cue_key="guess_2_reveal",
+                                )
 
-                    if len(transfers) > 1:
-                        prev_club_2 = transfers[1]["from_club_name"]
-                        print(f"  ➜ Destination Step 2 Previous Club: {prev_club_2}")
-                        await make_guess(
-                            prev_club_2,
-                            is_correct=True,
-                            do_countdown=True,
-                            cue_key="step_2",
-                            reveal_cue_key="step_2_reveal",
-                        )
+                            await page.evaluate("""
+                                const tbody = document.getElementById("table-body");
+                                if (tbody && tbody.children.length >= 3) {
+                                    tbody.children[0].style.filter = "blur(8px)";
+                                    tbody.children[0].style.opacity = "0.4";
+                                    tbody.children[2].style.filter = "blur(8px)";
+                                    tbody.children[2].style.opacity = "0.4";
+                                }
+                            """)
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
 
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                        elif game_id == "transfer_destination":
+                            transfers = extra_data.get("transfers", [])
+                            if len(transfers) > 0:
+                                prev_club_1 = transfers[0]["from_club_name"]
+                                print(f"  ➜ Destination Step 1 Previous Club: {prev_club_1}")
+                                await make_guess(
+                                    prev_club_1,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_1",
+                                    reveal_cue_key="step_1_reveal",
+                                )
 
-                elif game_id == "top_scorers":
-                    top5 = extra_data.get("scorers", [])[:5]
-                    if len(top5) > 4:
-                        p5_name = top5[4]["player_name"]
-                        print(f"  ➜ Guessing #5: {p5_name}")
-                        await make_guess(
-                            p5_name, is_correct=True, do_countdown=True, cue_key="guess_5"
-                        )
+                            if len(transfers) > 1:
+                                prev_club_2 = transfers[1]["from_club_name"]
+                                print(f"  ➜ Destination Step 2 Previous Club: {prev_club_2}")
+                                await make_guess(
+                                    prev_club_2,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_2",
+                                    reveal_cue_key="step_2_reveal",
+                                )
 
-                    if len(top5) > 1:
-                        p2_name = top5[1]["player_name"]
-                        print(f"  ➜ Guessing #2: {p2_name}")
-                        await make_guess(
-                            p2_name, is_correct=True, do_countdown=True, cue_key="guess_2"
-                        )
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
 
-                    await page.evaluate("""
-                        const tbody = document.getElementById("table-body");
-                        if (tbody && tbody.children.length >= 3) {
-                            tbody.children[0].style.filter = "blur(8px)";
-                            tbody.children[0].style.opacity = "0.4";
-                            tbody.children[2].style.filter = "blur(8px)";
-                            tbody.children[2].style.opacity = "0.4";
-                        }
-                    """)
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                        elif game_id == "top_scorers":
+                            top5 = extra_data.get("scorers", [])[:5]
+                            if len(top5) > 4:
+                                p5_name = top5[4]["player_name"]
+                                print(f"  ➜ Guessing #5: {p5_name}")
+                                await make_guess(
+                                    p5_name, is_correct=True, do_countdown=True, cue_key="guess_5"
+                                )
 
-                elif game_id == "player_chain":
-                    chain_data = await page.evaluate("DAILY_CHAIN_GAME")
-                    target_player = chain_data.get("target_player", "")
-                    steps = chain_data.get("steps", [])
-                    print(f"💡 Target Mystery Player (Hidden): {target_player}")
+                            if len(top5) > 1:
+                                p2_name = top5[1]["player_name"]
+                                print(f"  ➜ Guessing #2: {p2_name}")
+                                await make_guess(
+                                    p2_name, is_correct=True, do_countdown=True, cue_key="guess_2"
+                                )
 
-                    if len(steps) > 0:
-                        step1 = steps[0]
-                        step1_players = [
-                            p
-                            for p in step1.get("valid_players", [])
-                            if p.lower() != target_player.lower()
-                        ]
-                        step1_guess = step1_players[0] if step1_players else "Andrea Pirlo"
-                        print(f"  ➜ Step 1 Guess ({step1.get('club')}): {step1_guess}")
-                        await make_guess(
-                            step1_guess, is_correct=True, do_countdown=True, cue_key="step_1"
-                        )
+                            await page.evaluate("""
+                                const tbody = document.getElementById("table-body");
+                                if (tbody && tbody.children.length >= 3) {
+                                    tbody.children[0].style.filter = "blur(8px)";
+                                    tbody.children[0].style.opacity = "0.4";
+                                    tbody.children[2].style.filter = "blur(8px)";
+                                    tbody.children[2].style.opacity = "0.4";
+                                }
+                            """)
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
 
-                    if len(steps) > 1:
-                        step2 = steps[1]
-                        step2_players = [
-                            p
-                            for p in step2.get("valid_players", [])
-                            if p.lower() != target_player.lower()
-                        ]
-                        step2_guess = step2_players[0] if step2_players else "Clarence Seedorf"
-                        print(f"  ➜ Step 2 Guess: {step2_guess}")
-                        await make_guess(
-                            step2_guess, is_correct=True, do_countdown=True, cue_key="step_2"
-                        )
+                        elif game_id == "player_chain":
+                            chain_data = await page.evaluate("DAILY_CHAIN_GAME")
+                            target_player = chain_data.get("target_player", "")
+                            steps = chain_data.get("steps", [])
+                            print(f"💡 Target Mystery Player (Hidden): {target_player}")
 
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            if len(steps) > 0:
+                                step1 = steps[0]
+                                step1_players = [
+                                    p
+                                    for p in step1.get("valid_players", [])
+                                    if p.lower() != target_player.lower()
+                                ]
+                                step1_guess = step1_players[0] if step1_players else "Andrea Pirlo"
+                                print(f"  ➜ Step 1 Guess ({step1.get('club')}): {step1_guess}")
+                                await make_guess(
+                                    step1_guess,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_1",
+                                )
 
-                elif game_id == "passport_fc":
-                    passport_data = await page.evaluate("DAILY_PASSPORT_GAME")
-                    club = passport_data.get("club", "Mystery Club")
-                    steps = passport_data.get("steps", [])
-                    print(f"✈️ Anchor Club: {club}")
+                            if len(steps) > 1:
+                                step2 = steps[1]
+                                step2_players = [
+                                    p
+                                    for p in step2.get("valid_players", [])
+                                    if p.lower() != target_player.lower()
+                                ]
+                                step2_guess = (
+                                    step2_players[0] if step2_players else "Clarence Seedorf"
+                                )
+                                print(f"  ➜ Step 2 Guess: {step2_guess}")
+                                await make_guess(
+                                    step2_guess,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_2",
+                                )
 
-                    if len(steps) > 0:
-                        step1 = steps[0]
-                        step1_players = step1.get("sample_players", []) or step1.get(
-                            "valid_players", []
-                        )
-                        step1_guess = step1_players[0] if step1_players else "Thierry Henry"
-                        print(f"  ➜ Step 1 Guess ({step1.get('nationality')}): {step1_guess}")
-                        await make_guess(
-                            step1_guess, is_correct=True, do_countdown=True, cue_key="step_1"
-                        )
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
 
-                    if len(steps) > 1:
-                        step2 = steps[1]
-                        step2_players = step2.get("sample_players", []) or step2.get(
-                            "valid_players", []
-                        )
-                        step2_guess = step2_players[0] if step2_players else "Lionel Messi"
-                        print(f"  ➜ Step 2 Guess ({step2.get('nationality')}): {step2_guess}")
-                        await make_guess(
-                            step2_guess, is_correct=True, do_countdown=True, cue_key="step_2"
-                        )
+                        elif game_id == "passport_fc":
+                            passport_data = await page.evaluate("DAILY_PASSPORT_GAME")
+                            club = passport_data.get("club", "Mystery Club")
+                            steps = passport_data.get("steps", [])
+                            print(f"✈️ Anchor Club: {club}")
 
-                    cliff_dur = trigger_voice_cue("cliffhanger")
-                    await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                            if len(steps) > 0:
+                                step1 = steps[0]
+                                step1_players = step1.get("sample_players", []) or step1.get(
+                                    "valid_players", []
+                                )
+                                step1_guess = step1_players[0] if step1_players else "Thierry Henry"
+                                print(
+                                    f"  ➜ Step 1 Guess ({step1.get('nationality')}): {step1_guess}"
+                                )
+                                await make_guess(
+                                    step1_guess,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_1",
+                                )
 
-                await browser.close()
+                            if len(steps) > 1:
+                                step2 = steps[1]
+                                step2_players = step2.get("sample_players", []) or step2.get(
+                                    "valid_players", []
+                                )
+                                step2_guess = step2_players[0] if step2_players else "Lionel Messi"
+                                print(
+                                    f"  ➜ Step 2 Guess ({step2.get('nationality')}): {step2_guess}"
+                                )
+                                await make_guess(
+                                    step2_guess,
+                                    is_correct=True,
+                                    do_countdown=True,
+                                    cue_key="step_2",
+                                )
 
-                # Synthesize audio track BEFORE opening the single-pass FFmpeg pipe
-                pid = os.getpid()
-                total_dur = len(frames) / FPS
-                wav_track_path = f"{output_mp4}.{pid}.wav"
-                voice_wav_path = f"{output_mp4}.{pid}.voice.wav"
+                            cliff_dur = trigger_voice_cue("cliffhanger")
+                            await capture_hold(compute_hold_frames_for_cue(120, cliff_dur, fps=FPS))
+                finally:
+                    await browser.close()
+
+                # Pipe is now closed and raw_video_path is finalized; synthesize audio and mux
+                total_dur = frame_count / FPS
 
                 print(
                     f"🎙️ Building master narration track from {len(cue_placements)} cue placements..."
@@ -849,34 +967,12 @@ async def record_short_video(
                     audio_events, total_dur, wav_track_path, voice_wav_path=synthesized_voice
                 )
 
-                if synthesized_voice and os.path.exists(synthesized_voice):
-                    try:
-                        os.remove(synthesized_voice)
-                    except Exception:
-                        pass
-
-                print(f"📹 Piping {len(frames)} raw video frames + audio directly to FFmpeg...")
-                ffmpeg_cmd = build_rawvideo_pipe_cmd(
-                    output_mp4,
-                    width=WIDTH,
-                    height=HEIGHT,
-                    fps=FPS,
-                    audio_input=wav_track_path,
-                    input_pix_fmt="bgr24",
-                    loop_audio=False,
-                    faststart=True,
-                    ffmpeg_exe=FFMPEG_EXE,
+                print(
+                    f"📹 Muxing {frame_count} streamed video frames with audio into {output_mp4}..."
                 )
-                try:
-                    with open_rawvideo_ffmpeg_pipe(ffmpeg_cmd) as pipe_stdin:
-                        for f in frames:
-                            pipe_stdin.write(np.ascontiguousarray(f).tobytes())
-                finally:
-                    if os.path.exists(wav_track_path):
-                        try:
-                            os.remove(wav_track_path)
-                        except Exception:
-                            pass
+                muxed_path = mux_audio_to_video(raw_video_path, wav_track_path, output_mp4)
+                if muxed_path != output_mp4 or not os.path.exists(output_mp4):
+                    raise RuntimeError(f"FFmpeg audio muxing failed for {output_mp4}")
 
                 print(f"✨ Video successfully created with audio: {output_mp4}")
                 return output_mp4, target_name

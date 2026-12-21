@@ -918,6 +918,8 @@ async function runTests() {
     const approved = feedbackCalls[0].onVarAccepted({
       accepted: true,
       reason: "Samuel Eto'o played for Real Madrid (1998-2000) and Barcelona (2004-2009).",
+      statement_a_evidence: 'Played for Real Madrid from 1998 to 2000.',
+      statement_b_evidence: 'Played for Barcelona from 2004 to 2009.',
     });
     assert.strictEqual(approved, true);
     const stateAfterVar = sandbox.window.__tatHooks.getState();

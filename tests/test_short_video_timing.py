@@ -1,7 +1,10 @@
 import asyncio
+import subprocess
+import sys
 import unittest
 import os
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import patch
 import numpy as np
 import scipy.io.wavfile as wavfile
@@ -9,13 +12,15 @@ import narration_tts
 from narration_tts import (
     DEFAULT_RATE,
     SAMPLE_RATE,
+    _clean_text_for_speech,
     format_fee_spoken,
     generate_narration_audio_track,
     generate_narration_audio_track_from_cues,
     get_game_voice_script,
     pre_synthesize_voice_script,
+    synthesize_text_to_wav,
 )
-from audio_sfx import build_audio_track
+from audio_sfx import apply_dynamic_ducking, build_audio_track
 from record_real_ui_short import (
     compute_hold_frames_for_cue,
     filter_voice_script_for_ui_recorder,
@@ -37,19 +42,11 @@ class TestShortVideoTiming(unittest.TestCase):
         )
 
     def test_voice_scripts_concise_and_circular(self):
-        game_ids = [
-            "top_transfers",
-            "top_scorers",
-            "transfer_destination",
-            "club_connect",
-            "player_chain",
-            "passport_fc",
-            "anyone_but",
-            "linem_up",
-            "played_with",
-            "teammates",
-            "this_and_that",
-        ]
+        from fetch_daily import GAME_LOADERS
+
+        game_ids = list(GAME_LOADERS.keys())
+        self.assertEqual(len(game_ids), 12)
+        self.assertIn("more_or_less", game_ids)
         sample_extra = {
             "transfers": [
                 {
@@ -120,6 +117,11 @@ class TestShortVideoTiming(unittest.TestCase):
             ],
             "statement_a": "Real Madrid",
             "statement_b": "Bayern Munich",
+            "chain": [
+                {"name": "Kylian Mbappe", "stat_key": "career_goals", "stat_value": 310},
+                {"name": "Erling Haaland", "stat_key": "career_goals", "stat_value": 280},
+                {"name": "Harry Kane", "stat_key": "career_goals", "stat_value": 410},
+            ],
         }
 
         fallback_script = get_game_voice_script("unknown_nonexistent_mode")
@@ -155,6 +157,102 @@ class TestShortVideoTiming(unittest.TestCase):
             self.assertTrue(
                 "loop" in cliffhanger or "comment" in cliffhanger or "guess" in cliffhanger
             )
+
+        # Verify more_or_less uses chain player names
+        mol_script = get_game_voice_script("more_or_less", extra_data=sample_extra)
+        self.assertIn("Kylian Mbappe", mol_script["intro"])
+        self.assertIn("Erling Haaland", mol_script["intro"])
+        self.assertIn("Harry Kane", mol_script["clue_2"])
+
+    def test_clean_text_for_speech_pronunciation_dictionary(self):
+        cleaned = _clean_text_for_speech(
+            "Play on playmaker.best! PSG, RB Leipzig, AC Milan, AS Roma, VfB Stuttgart, TSG Hoffenheim, SC Freiburg, Starting XI vs FC Barcelona in UCL and PL with CR7 #10 as a test."
+        )
+        self.assertIn("Playmaker dot best", cleaned)
+        self.assertIn("Paris Saint-Germain", cleaned)
+        self.assertIn("R B Leipzig", cleaned)
+        self.assertIn("A C Milan", cleaned)
+        self.assertIn("A S Roma", cleaned)
+        self.assertIn("V f B Stuttgart", cleaned)
+        self.assertIn("T S G Hoffenheim", cleaned)
+        self.assertIn("S C Freiburg", cleaned)
+        self.assertIn("Starting eleven", cleaned)
+        self.assertIn("F C Barcelona", cleaned)
+        self.assertIn("Champions League", cleaned)
+        self.assertIn("Premier League", cleaned)
+        self.assertIn("Cristiano Ronaldo", cleaned)
+        self.assertIn("number 10", cleaned)
+        # Ensure lowercase 'as' is not erroneously expanded
+        self.assertIn("as a test", cleaned)
+
+    def test_synthesize_text_to_wav_enforces_edge_tts_and_ffmpeg_timeouts(self):
+        class _HangingCommunicate:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def save(self, path):
+                await asyncio.sleep(5.0)
+
+        class _FastCommunicate:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def save(self, path):
+                with open(path, "wb") as f:
+                    f.write(b"\x00" * 256)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            out_wav = os.path.join(tmp_dir, "timed_out.wav")
+            fake_edge_hang = SimpleNamespace(Communicate=_HangingCommunicate)
+            with patch.dict(sys.modules, {"edge_tts": fake_edge_hang}):
+                res = asyncio.run(synthesize_text_to_wav("Quick test", out_wav, tts_timeout=0.05))
+            self.assertIsNone(res)
+            self.assertFalse(os.path.exists(out_wav + ".tmp.mp3"))
+
+            seen_timeouts = []
+
+            def _timeout_run(cmd, **kwargs):
+                seen_timeouts.append(kwargs.get("timeout"))
+                raise subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs.get("timeout", 0))
+
+            fake_edge_fast = SimpleNamespace(Communicate=_FastCommunicate)
+            with (
+                patch.dict(sys.modules, {"edge_tts": fake_edge_fast}),
+                patch("narration_tts.subprocess.run", side_effect=_timeout_run),
+            ):
+                res2 = asyncio.run(
+                    synthesize_text_to_wav("Quick test", out_wav, ffmpeg_timeout=0.25)
+                )
+            self.assertIsNone(res2)
+            self.assertEqual(seen_timeouts, [0.25])
+            self.assertFalse(os.path.exists(out_wav + ".tmp.mp3"))
+
+    def test_dynamic_ducking_attenuates_during_voice_and_restores_in_silence(self):
+        sr = SAMPLE_RATE
+        dur_sec = 3.0
+        n = int(sr * dur_sec)
+        t = np.linspace(0, dur_sec, n, endpoint=False)
+        # Constant-amplitude SFX sine bed (amplitude 0.4)
+        sfx = (0.4 * np.sin(2 * np.pi * 440.0 * t)).astype(np.float32)
+        # Voice active only between 1.0s and 2.0s (constant 0.25 DC/tone burst)
+        voice = np.zeros(n, dtype=np.float32)
+        voice[int(1.0 * sr) : int(2.0 * sr)] = (
+            0.25 * np.sin(2 * np.pi * 220.0 * t[int(1.0 * sr) : int(2.0 * sr)])
+        ).astype(np.float32)
+
+        mixed = apply_dynamic_ducking(sfx, voice, sample_rate=sr, duck_gain=0.30)
+        # Extract residual SFX component by subtracting the known voice signal
+        sfx_residual = mixed - voice
+
+        # Silent gap before speech (0.2s..0.8s) and after release (2.5s..2.9s)
+        rms_pre = float(np.sqrt(np.mean(sfx_residual[int(0.2 * sr) : int(0.8 * sr)] ** 2)))
+        rms_speech = float(np.sqrt(np.mean(sfx_residual[int(1.2 * sr) : int(1.8 * sr)] ** 2)))
+        rms_post = float(np.sqrt(np.mean(sfx_residual[int(2.5 * sr) : int(2.9 * sr)] ** 2)))
+
+        # SFX must be significantly attenuated during speech vs silent intervals
+        self.assertLess(rms_speech, rms_pre * 0.5)
+        self.assertGreater(rms_post, rms_speech * 1.8)
+        self.assertGreater(rms_post, rms_pre * 0.85)
 
     def test_spoiler_free_pre_countdown_cues(self):
         transfers = [

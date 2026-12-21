@@ -52,6 +52,7 @@ jobs:
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
             tests/test_kaggle_cache.py \
+            tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_llm_verify_utils.py \
@@ -78,13 +79,15 @@ jobs:
             tests/test_sharded_catalogs_and_assets.py \
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
+            tests/test_stage_hosting_dist.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
             tests/test_this_and_that_verifier.py \
             tests/test_tiktok_uploader.py \
             tests/test_trivia_and_answer_hubs.py \
             tests/test_unicode_normalization_and_reconciliation.py \
-            tests/test_var_retry_feedback_404.py
+            tests/test_var_retry_feedback_404.py \
+            tests/test_verify_outreach_leads.py
 
   js-tests:
     name: JavaScript Tests
@@ -218,6 +221,7 @@ jobs:
             tests/test_player_stats_aggregator.py \
             tests/test_render_helpers.py \
             tests/test_render_linemup_short.py \
+            tests/test_render_performance_and_cleanup.py \
             tests/test_short_video_timing.py \
             tests/test_shorts_pipeline_reliability.py \
             tests/test_single_pass_and_broll_gating.py \

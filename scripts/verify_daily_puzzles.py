@@ -120,9 +120,13 @@ except ImportError:
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
     atomic_write_csv as _atomic_write_csv,
+    build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
+    expand_player_aliases,
     get_gemini_api_key,
     update_anyone_but_csv_pools,
+    update_pool_csv_rows,
+    update_this_and_that_csv_pools,
 )
 
 _FOOTY_CLUB_PREFIX_RE = re.compile(
@@ -457,7 +461,7 @@ def calculate_puzzle_num(
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
-DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 0.05
+DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
 
 
 class ProviderRateLimiter:
@@ -495,11 +499,13 @@ class ProviderRateLimiter:
 
 
 class ModelHealthTracker:
-    """Thread-safe per-run tracker that skips models returning non-retryable HTTP errors."""
+    """Thread-safe per-run tracker that skips models returning non-retryable or exhausted HTTP errors."""
 
-    def __init__(self):
+    def __init__(self, max_consecutive_429=2):
         self._lock = threading.Lock()
         self._unhealthy = {}
+        self._consecutive_429 = {}
+        self.max_consecutive_429 = max(1, int(max_consecutive_429))
 
     def is_unhealthy(self, provider, model):
         with self._lock:
@@ -512,6 +518,26 @@ class ModelHealthTracker:
                 "reason": reason,
             }
 
+    def record_429(self, provider, model, reason="", threshold=None):
+        """Record a transient HTTP 429; mark unhealthy once repeated 429s reach threshold."""
+        limit = max(1, int(threshold)) if threshold is not None else self.max_consecutive_429
+        key = (provider, model)
+        with self._lock:
+            count = self._consecutive_429.get(key, 0) + 1
+            self._consecutive_429[key] = count
+            if count >= limit:
+                self._unhealthy[key] = {
+                    "code": 429,
+                    "reason": reason or f"Repeated HTTP 429 ({count} consecutive)",
+                }
+                return True
+            return False
+
+    def record_success(self, provider, model):
+        """Clear any consecutive HTTP 429 streak after a successful response."""
+        with self._lock:
+            self._consecutive_429.pop((provider, model), None)
+
     def get_unhealthy(self):
         with self._lock:
             return dict(self._unhealthy)
@@ -519,6 +545,7 @@ class ModelHealthTracker:
     def reset(self):
         with self._lock:
             self._unhealthy.clear()
+            self._consecutive_429.clear()
 
 
 _DEFAULT_RATE_LIMITER = ProviderRateLimiter()
@@ -770,6 +797,28 @@ def cross_examine_fact_with_ai(
         }
 
 
+def _pool_review_field_and_scope(game_id, step_num):
+    """Returns (field_label, scope_label) for Puzzle Review rows on pool findings."""
+    if game_id == "anyone_but":
+        return f"answers (Table {step_num})", f"Table {step_num}"
+    if game_id == "this_and_that":
+        return "answer_names", "This & That pool"
+    return f"valid_players (Step {step_num})", f"Step {step_num}"
+
+
+def _default_player_catalog_lookup():
+    """Lazily builds an alias-aware lookup from all_players.json when no lookup is passed."""
+    try:
+        catalog_path = os.path.join(PROJECT_ROOT, "all_players.json")
+        if not os.path.exists(catalog_path):
+            catalog_path = "all_players.json"
+        if os.path.exists(catalog_path):
+            return _build_player_catalog_lookup(load_json_cached(catalog_path))
+    except Exception:
+        pass
+    return {}
+
+
 def cross_examine_pool_with_ai(
     game_id,
     puzzle_num,
@@ -781,6 +830,7 @@ def cross_examine_pool_with_ai(
     concurrency_semaphore=None,
     consensus_max_workers=3,
     max_candidates=8,
+    catalog_lookup=None,
 ):
     """
     Proactive Pool Verification for Player Chain, Passport FC, Anyone But, and This & That:
@@ -827,16 +877,30 @@ def cross_examine_pool_with_ai(
     if not isinstance(model1_players, list):
         return {"status": "skipped", "reason": "Invalid response structure from Model 1"}
 
-    existing_norms = {normalize_str(p) for p in existing_players}
+    lookup = (
+        catalog_lookup if isinstance(catalog_lookup, dict) else _default_player_catalog_lookup()
+    )
+    existing_norms = expand_player_aliases(existing_players, lookup)
+    seen_candidate_norms = set(existing_norms)
     potential_missing = []
     for p in model1_players:
-        if p and isinstance(p, str) and normalize_str(p) not in existing_norms:
-            potential_missing.append(p)
+        if not p or not isinstance(p, str):
+            continue
+        norm_p = normalize_str(p)
+        if not norm_p or norm_p in seen_candidate_norms:
+            continue
+        cand_aliases = expand_player_aliases([p], lookup)
+        if cand_aliases & seen_candidate_norms:
+            continue
+        seen_candidate_norms.update(cand_aliases)
+        potential_missing.append(p)
 
     if not potential_missing:
         return {
             "status": "complete",
+            "confirmed_discrepancy": False,
             "missing_added": [],
+            "suggested_corrections": [],
             "overflow_count": 0,
             "notes": f"All qualifying players identified by {res1.get('model_used')} already exist in pool.",
         }
@@ -900,6 +964,8 @@ def cross_examine_pool_with_ai(
             candidate_results = [(c, fut.result()) for c, fut in futures]
 
     confirmed_additions = []
+    suggested_corrections = []
+    field_label, scope_label = _pool_review_field_and_scope(game_id, step_num)
     distinct_responses = 0
     distinct_secondary_models = []
     for candidate, res2 in candidate_results:
@@ -925,6 +991,18 @@ def cross_examine_pool_with_ai(
             distinct_secondary_models.append(sec_model)
         if res2.get("verified") is True:
             confirmed_additions.append(candidate)
+            m2_reason = (res2.get("reason") or "Confirmed senior appearances").strip()
+            suggested_corrections.append(
+                {
+                    "field": field_label,
+                    "current": f"Missing from {scope_label}",
+                    "correct": candidate,
+                    "reason": (
+                        f"Confirmed missing qualifying player for {scope_label} "
+                        f"({criteria_desc}) by {primary_model} & {sec_model}: {m2_reason}"
+                    ),
+                }
+            )
             print(f"    ✓ Confirmed by distinct Model 2 ({sec_model}): {candidate}")
         else:
             print(
@@ -937,6 +1015,7 @@ def cross_examine_pool_with_ai(
             "consensus": False,
             "confirmed_discrepancy": False,
             "missing_added": [],
+            "suggested_corrections": [],
             "overflow_count": overflow_count,
             "primary_model": primary_model,
             "secondary_model": "Unavailable",
@@ -949,12 +1028,17 @@ def cross_examine_pool_with_ai(
     return {
         "status": "success",
         "consensus": True,
-        "confirmed_discrepancy": False,
+        "confirmed_discrepancy": bool(confirmed_additions),
         "missing_added": confirmed_additions,
+        "suggested_corrections": suggested_corrections,
         "overflow_count": overflow_count,
         "primary_model": primary_model,
         "secondary_model": distinct_secondary_models[0] if distinct_secondary_models else "",
-        "notes": f"Added {len(confirmed_additions)} missing qualifying player(s) confirmed by 2 distinct models.",
+        "notes": (
+            f"Found {len(confirmed_additions)} missing qualifying player(s) confirmed by 2 distinct models."
+            if confirmed_additions
+            else "All Model 1 candidates were rejected by Model 2; 0 missing players confirmed."
+        ),
     }
 
 
@@ -1536,18 +1620,6 @@ class PuzzleVerifier:
                 "player",
                 player_name,
             )
-            if self.fix_mode and not self.dry_run:
-                new_entry = {
-                    "Name": player_name,
-                    "Nationality": nationality or "Unknown",
-                    "Position": position or "Player",
-                    "MarketValue": market_value,
-                }
-                self.all_players.append(new_entry)
-                self.player_set.add(norm)
-                self.log_fix(
-                    game_id, puzzle_num, "add_player", f"Added '{player_name}' to all_players.json"
-                )
 
     def audit_master_entities(self):
         """
@@ -4808,14 +4880,40 @@ class PuzzleVerifier:
                         f"played_with appearances_together={sorted(pw_counts)}",
                     )
 
+        teammate_details = []
+        teammate_parts = []
+        for idx, t in enumerate(teammates, 1):
+            t_name = (t.get("name") or "").strip()
+            t_clubs = [str(c).strip() for c in (t.get("shared_clubs") or []) if str(c).strip()]
+            raw_m = t.get("matches_together")
+            try:
+                m_cnt = int(raw_m) if raw_m is not None else 0
+            except (TypeError, ValueError):
+                m_cnt = 0
+            teammate_details.append(
+                {
+                    "name": t_name,
+                    "shared_clubs": t_clubs,
+                    "matches_together": m_cnt,
+                }
+            )
+            clubs_txt = ", ".join(t_clubs) if t_clubs else "Unknown"
+            teammate_parts.append(f"{idx}. {t_name} ({clubs_txt}; {m_cnt} matches)")
+
         question = f"Did all 10 teammates ({main_name}) play together at the listed shared clubs?"
         summary_str = (
-            f"Main Player: {main_name} (€{int(main_val / 1e6)}M) | Teammates: {len(teammates)}"
+            f"Main Player: {main_name} (€{int(main_val / 1e6)}M) | "
+            f"Teammates ({len(teammates)}): " + "; ".join(teammate_parts)
         )
         return (
             question,
             summary_str,
-            {"type": "teammates", "main_player": main_name, "teammates_count": len(teammates)},
+            {
+                "type": "teammates",
+                "main_player": main_name,
+                "teammates_count": len(teammates),
+                "teammates": teammate_details,
+            },
         )
 
     def audit_more_or_less(self, puzzle_num):
@@ -4953,12 +5051,34 @@ class PuzzleVerifier:
                         f"Consecutive tied stat_value at nodes {idx - 1} and {idx}: {val}",
                     )
 
-        question = f"Are all {total_rounds} More or Less stat comparisons distinct and non-tied?"
-        summary_str = f"Chain nodes: {len(chain)} | Rounds: {total_rounds}"
+        chain_details = []
+        chain_parts = []
+        for idx, node in enumerate(chain):
+            n_name = str(node.get("name") or "").strip()
+            n_sk = node.get("stat_key")
+            n_val = node.get("stat_value")
+            chain_details.append(
+                {
+                    "name": n_name,
+                    "stat_key": n_sk,
+                    "stat_value": n_val,
+                }
+            )
+            chain_parts.append(f"{idx}. {n_name} [{n_sk}={n_val}]")
+
+        question = f"Are the player career stats accurate and all {total_rounds} More or Less stat comparisons distinct and non-tied?"
+        summary_str = f"Chain nodes: {len(chain)} | Rounds: {total_rounds} | " + "; ".join(
+            chain_parts
+        )
         return (
             question,
             summary_str,
-            {"type": "more_or_less", "rounds": total_rounds, "nodes": len(chain)},
+            {
+                "type": "more_or_less",
+                "rounds": total_rounds,
+                "nodes": len(chain),
+                "chain": chain_details,
+            },
         )
 
     def run_deterministic_audit(self, game_id, puzzle_num):
@@ -5001,7 +5121,7 @@ class PuzzleVerifier:
                 f"  [Auto-Sync] Updated all_clubs.json (+{sum(1 for f in self.fixes if f['action'] == 'add_club')} clubs)"
             )
 
-        if any(f["action"] in ("add_player", "expand_pool") for f in self.fixes):
+        if any(f["action"] == "add_player" for f in self.fixes):
             with open("all_players.json", "w", encoding="utf-8") as f:
                 json.dump(self.all_players, f, indent=2, ensure_ascii=False)
             print("  [Auto-Sync] Updated all_players.json with verified players")
@@ -5009,81 +5129,59 @@ class PuzzleVerifier:
         return applied_count
 
 
-def _batch_update_pool_csv(csv_path, key_col, pool_col, updates, count_col=None):
+def _batch_update_pool_csv(
+    csv_path, key_col, pool_col, updates, count_col=None, id_col=None, catalog=None
+):
     """
     Apply multiple (puzzle_num, step_or_table_num, new_players) updates to a CSV file
-    in a single read and single atomic write pass.
+    in a single read and single atomic write pass via the shared ID-synced pool writer.
     """
-    if not updates or not os.path.exists(csv_path):
-        return False
-
-    updates_by_key = {}
-    for puzzle_num, sub_num, new_players in updates:
-        if not new_players:
-            continue
-        key = (int(puzzle_num), int(sub_num))
-        updates_by_key.setdefault(key, []).extend(new_players)
-
-    if not updates_by_key:
-        return False
-
-    rows = []
-    updated = False
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            try:
-                key = (int(r.get("game_day", 0)), int(r.get(key_col, 0)))
-            except (TypeError, ValueError):
-                key = None
-            if key in updates_by_key:
-                current_pool = json.loads(r.get(pool_col, "[]"))
-                combined = _dedupe_canonical_names(current_pool + updates_by_key[key])
-                r[pool_col] = json.dumps(combined, ensure_ascii=False)
-                if count_col:
-                    r[count_col] = str(len(combined))
-                updated = True
-            rows.append(r)
-
-    if updated:
-        _atomic_write_csv(csv_path, fieldnames, rows)
-        return True
-    return False
+    updated, _ = update_pool_csv_rows(
+        csv_path=csv_path,
+        updates=updates,
+        pool_col=pool_col,
+        key_col=key_col,
+        id_col=id_col,
+        count_col=count_col,
+        catalog=catalog,
+        write_fn=_atomic_write_csv,
+    )
+    return updated
 
 
-def update_player_chain_pools(updates, csv_path="daily_player_chain_games.csv"):
-    return _batch_update_pool_csv(csv_path, "step_number", "valid_players", updates, count_col=None)
-
-
-def update_passport_fc_pools(updates, csv_path="daily_passport_fc_games.csv"):
+def update_player_chain_pools(updates, csv_path="daily_player_chain_games.csv", catalog=None):
     return _batch_update_pool_csv(
-        csv_path, "step_number", "valid_players", updates, count_col="pool_size"
+        csv_path,
+        "step_number",
+        "valid_players",
+        updates,
+        count_col=None,
+        id_col="valid_player_ids",
+        catalog=catalog,
     )
 
 
-def update_anyone_but_pools(updates, csv_path="daily_anyone_but_games.csv"):
-    return update_anyone_but_csv_pools(updates, csv_path=csv_path, write_fn=_atomic_write_csv)
+def update_passport_fc_pools(updates, csv_path="daily_passport_fc_games.csv", catalog=None):
+    return _batch_update_pool_csv(
+        csv_path,
+        "step_number",
+        "valid_players",
+        updates,
+        count_col="pool_size",
+        id_col="valid_player_ids",
+        catalog=catalog,
+    )
+
+
+def update_anyone_but_pools(updates, csv_path="daily_anyone_but_games.csv", catalog=None):
+    return update_anyone_but_csv_pools(
+        updates, csv_path=csv_path, write_fn=_atomic_write_csv, catalog=catalog
+    )
 
 
 def _build_player_catalog_lookup(all_players):
     """Build a normalized name/alias -> player record lookup from all_players.json entries."""
-    lookup = {}
-    for item in all_players or []:
-        if not isinstance(item, dict):
-            continue
-        raw_name = (item.get("Name") or "").strip()
-        if not raw_name:
-            continue
-        norm_name = normalize_str(raw_name)
-        if norm_name and norm_name not in lookup:
-            lookup[norm_name] = item
-        for alias in item.get("Aliases") or item.get("aliases") or []:
-            if isinstance(alias, str) and alias.strip():
-                norm_alias = normalize_str(alias)
-                if norm_alias and norm_alias not in lookup:
-                    lookup[norm_alias] = item
-    return lookup
+    return build_player_catalog_lookup(all_players if all_players is not None else [])
 
 
 def update_this_and_that_pools(
@@ -5091,87 +5189,16 @@ def update_this_and_that_pools(
 ):
     """
     Apply multiple (puzzle_num, new_players) updates to daily_this_and_that_games.csv
-    in a single read and single atomic write pass, enforcing the maximum pool size of 9.
+    in a single read and single atomic write pass, enforcing the maximum pool size of 9
+    and synchronizing valid_player_ids and answer_details[].player_id.
     """
-    if not updates or not os.path.exists(csv_path):
-        return False
-
-    updates_by_day = {}
-    for puzzle_num, new_players in updates:
-        if not new_players:
-            continue
-        updates_by_day.setdefault(int(puzzle_num), []).extend(new_players)
-    if not updates_by_day:
-        return False
-
-    lookup = catalog_lookup if isinstance(catalog_lookup, dict) else {}
-    rows = []
-    updated = False
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            try:
-                day = int(r.get("game_day", 0))
-            except (TypeError, ValueError):
-                day = None
-            if day in updates_by_day:
-                try:
-                    cur_names = json.loads(r.get("answer_names", "[]"))
-                    if not isinstance(cur_names, list):
-                        cur_names = []
-                except Exception:
-                    cur_names = []
-                try:
-                    cur_details = json.loads(r.get("answer_details", "[]"))
-                    if not isinstance(cur_details, list):
-                        cur_details = []
-                except Exception:
-                    cur_details = []
-
-                existing_norms = {normalize_str(n) for n in cur_names if isinstance(n, str)}
-                slots = max(0, 9 - len(cur_names))
-                to_add = []
-                for p_name in updates_by_day[day]:
-                    if slots <= 0:
-                        break
-                    if not p_name or not isinstance(p_name, str):
-                        continue
-                    norm_p = normalize_str(p_name)
-                    if not norm_p or norm_p in existing_norms:
-                        continue
-                    existing_norms.add(norm_p)
-                    to_add.append(p_name)
-                    slots -= 1
-
-                if to_add:
-                    for p_name in to_add:
-                        cur_names.append(p_name)
-                        p_entry = lookup.get(normalize_str(p_name), {})
-                        if not isinstance(p_entry, dict):
-                            p_entry = {}
-                        cur_details.append(
-                            {
-                                "name": p_name,
-                                "nationality": p_entry.get("Nationality", ""),
-                                "position": p_entry.get("Position", ""),
-                                "market_value": p_entry.get("MarketValue", 0),
-                                "detail_a": r.get("statement_a", ""),
-                                "detail_b": r.get("statement_b", ""),
-                                "detail_a_es": r.get("statement_a_es", ""),
-                                "detail_b_es": r.get("statement_b_es", ""),
-                            }
-                        )
-                    r["answer_names"] = json.dumps(cur_names, ensure_ascii=False)
-                    r["answer_details"] = json.dumps(cur_details, ensure_ascii=False)
-                    r["total_answers"] = str(len(cur_names))
-                    updated = True
-            rows.append(r)
-
-    if updated:
-        _atomic_write_csv(csv_path, fieldnames, rows)
-        return True
-    return False
+    updated, _ = update_this_and_that_csv_pools(
+        updates,
+        csv_path=csv_path,
+        catalog=catalog_lookup,
+        write_fn=_atomic_write_csv,
+    )
+    return updated
 
 
 def build_tier2_tasks(game_meta, include_step1=False):
@@ -5245,6 +5272,7 @@ def build_tier2_tasks(game_meta, include_step1=False):
                         "game_id": gid,
                         "puzzle_num": p_num,
                         "table_num": t_num,
+                        "excluded_star": excluded_star,
                         "criteria_desc": c_desc,
                         "existing_players": list(t_answers),
                     }
@@ -5283,7 +5311,7 @@ def build_tier2_tasks(game_meta, include_step1=False):
 def execute_tier2_tasks(
     verifier,
     game_meta,
-    max_workers=4,
+    max_workers=2,
     dry_run=False,
     fix_mode=True,
     health_tracker=None,
@@ -5303,6 +5331,7 @@ def execute_tier2_tasks(
     worker_count = max(1, int(max_workers or 1))
     pool_candidate_cap = max(1, int(max_pool_candidates or 8))
     concurrency_sem = threading.Semaphore(worker_count)
+    player_catalog_lookup = _build_player_catalog_lookup(verifier.all_players)
 
     def _run_task(task):
         kind = task["kind"]
@@ -5319,6 +5348,7 @@ def execute_tier2_tasks(
                     concurrency_semaphore=concurrency_sem,
                     consensus_max_workers=min(3, worker_count),
                     max_candidates=pool_candidate_cap,
+                    catalog_lookup=player_catalog_lookup,
                 )
             elif kind == "anyone_but_table":
                 return cross_examine_pool_with_ai(
@@ -5332,6 +5362,7 @@ def execute_tier2_tasks(
                     concurrency_semaphore=concurrency_sem,
                     consensus_max_workers=min(3, worker_count),
                     max_candidates=pool_candidate_cap,
+                    catalog_lookup=player_catalog_lookup,
                 )
             elif kind == "this_and_that_pool":
                 return cross_examine_pool_with_ai(
@@ -5345,6 +5376,7 @@ def execute_tier2_tasks(
                     concurrency_semaphore=concurrency_sem,
                     consensus_max_workers=min(3, worker_count),
                     max_candidates=pool_candidate_cap,
+                    catalog_lookup=player_catalog_lookup,
                 )
             else:
                 return cross_examine_fact_with_ai(
@@ -5378,8 +5410,135 @@ def execute_tier2_tasks(
     pending_passport_fc_updates = []
     pending_anyone_but_updates = []
     pending_this_and_that_updates = []
-    player_catalog_lookup = None
     announced_games = set()
+
+    def _filter_pool_additions(
+        gid, p_num, sub_num, task, res, max_pool_size=None, excluded_star=""
+    ):
+        """
+        Enforces all_players.json catalog whitelisting, alias-aware deduplication,
+        optional excluded_star filtering (Anyone But), and optional pool cap (This & That).
+        Routes non-catalog candidates to Puzzle Review via res['suggested_corrections']
+        and res['confirmed_discrepancy'] instead of appending ID-less players.
+        """
+        raw_additions = res.get("missing_added") or []
+        if not raw_additions:
+            return []
+
+        field_label, scope_label = _pool_review_field_and_scope(gid, sub_num)
+        existing_players = task.get("existing_players") or []
+        existing_norms = expand_player_aliases(existing_players, player_catalog_lookup)
+        excluded_norms = (
+            expand_player_aliases([excluded_star], player_catalog_lookup)
+            if excluded_star
+            else set()
+        )
+        slots = (
+            max(0, int(max_pool_size) - len(existing_players))
+            if max_pool_size is not None
+            else None
+        )
+
+        approved = []
+        non_catalog = []
+        excluded_hits = set()
+        for add_p in raw_additions:
+            if not add_p or not isinstance(add_p, str):
+                continue
+            norm_p = normalize_str(add_p)
+            if not norm_p:
+                continue
+            if norm_p in excluded_norms:
+                excluded_hits.add(norm_p)
+                print(
+                    f"    ⚠️  Skipped excluded star candidate for [{gid} #{p_num}] {scope_label}: {add_p}"
+                )
+                continue
+            if norm_p in existing_norms:
+                continue
+
+            rec = player_catalog_lookup.get(norm_p)
+            if not isinstance(rec, dict):
+                non_catalog.append(add_p)
+                print(
+                    f"    ⚠️  Routed unindexed {gid} candidate not in all_players.json to Puzzle Review: {add_p}"
+                )
+                continue
+
+            canonical_name = re.sub(r"\s*\(All\)$", "", rec.get("Name", add_p)).strip()
+            norm_canonical = normalize_str(canonical_name)
+            if not norm_canonical:
+                continue
+            if norm_canonical in excluded_norms:
+                excluded_hits.add(norm_p)
+                excluded_hits.add(norm_canonical)
+                print(
+                    f"    ⚠️  Skipped excluded star alias for [{gid} #{p_num}] {scope_label}: {add_p} -> {canonical_name}"
+                )
+                continue
+            if norm_canonical in existing_norms:
+                continue
+
+            if slots is not None and slots <= 0:
+                continue
+
+            existing_norms.add(norm_p)
+            existing_norms.add(norm_canonical)
+            existing_norms.update(expand_player_aliases([canonical_name], player_catalog_lookup))
+            approved.append(canonical_name)
+            if slots is not None:
+                slots -= 1
+
+        # Remove any excluded_star entries from suggested_corrections so Puzzle Review never suggests them
+        existing_corrections = list(res.get("suggested_corrections") or [])
+        if excluded_hits and existing_corrections:
+            existing_corrections = [
+                c
+                for c in existing_corrections
+                if normalize_str(str(c.get("correct", ""))) not in excluded_hits
+            ]
+
+        # Ensure non-catalog candidates are routed to Puzzle Review with explicit catalog guidance
+        if non_catalog:
+            existing_corr_norms = {
+                normalize_str(str(c.get("correct", ""))) for c in existing_corrections
+            }
+            for nc in non_catalog:
+                nc_norm = normalize_str(nc)
+                if nc_norm not in existing_corr_norms:
+                    existing_corrections.append(
+                        {
+                            "field": field_label,
+                            "current": f"Missing from {scope_label} (not in all_players.json)",
+                            "correct": nc,
+                            "reason": (
+                                f"Candidate '{nc}' confirmed for {scope_label} but absent from "
+                                f"all_players.json — add canonical player_id before updating pool."
+                            ),
+                        }
+                    )
+                    existing_corr_norms.add(nc_norm)
+                else:
+                    for c in existing_corrections:
+                        if normalize_str(str(c.get("correct", ""))) == nc_norm:
+                            c["current"] = f"Missing from {scope_label} (not in all_players.json)"
+                            if "all_players.json" not in str(c.get("reason", "")):
+                                c["reason"] = (
+                                    f"{c.get('reason', '')} "
+                                    f"[Not in all_players.json — add canonical player_id before updating pool.]"
+                                ).strip()
+
+        if existing_corrections:
+            res["suggested_corrections"] = existing_corrections
+        elif excluded_hits:
+            res["suggested_corrections"] = []
+
+        if non_catalog or approved:
+            res["confirmed_discrepancy"] = True
+        elif excluded_hits and not approved and not non_catalog:
+            res["confirmed_discrepancy"] = False
+
+        return approved
 
     def _log_overflow_warning(gid, p_num, scope_label, res):
         overflow = int(res.get("overflow_count") or 0)
@@ -5413,12 +5572,20 @@ def execute_tier2_tasks(
                 print(f"  Checking [{gid} #{p_num}] Player Chain combination teams...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
-            verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
+            verifier.ai_checks.append(
+                {
+                    "game": gid,
+                    "game_id": gid,
+                    "puzzle_num": p_num,
+                    "step": s_num,
+                    "result": res,
+                }
+            )
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
-            if res.get("missing_added"):
-                for add_p in res["missing_added"]:
-                    verifier.ensure_player_exists(add_p, gid, p_num)
+            if approved_additions:
+                for add_p in approved_additions:
                     verifier.log_fix(
                         gid,
                         p_num,
@@ -5426,20 +5593,27 @@ def execute_tier2_tasks(
                         f"Added verified teammate '{add_p}' to Step {s_num}",
                     )
                 if not dry_run and fix_mode:
-                    pending_player_chain_updates.append((p_num, s_num, res["missing_added"]))
+                    pending_player_chain_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "passport_fc_step":
             if (gid, p_num) not in announced_games:
                 print(f"  Checking [{gid} #{p_num}] Passport FC club + nationality...")
                 announced_games.add((gid, p_num))
             s_num = task["step_num"]
-            pfc_nat = task["nationality"]
-            verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            approved_additions = _filter_pool_additions(gid, p_num, s_num, task, res)
+            verifier.ai_checks.append(
+                {
+                    "game": gid,
+                    "game_id": gid,
+                    "puzzle_num": p_num,
+                    "step": s_num,
+                    "result": res,
+                }
+            )
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
-            if res.get("missing_added"):
-                for add_p in res["missing_added"]:
-                    verifier.ensure_player_exists(add_p, gid, p_num, nationality=pfc_nat)
+            if approved_additions:
+                for add_p in approved_additions:
                     verifier.log_fix(
                         gid,
                         p_num,
@@ -5447,19 +5621,29 @@ def execute_tier2_tasks(
                         f"Added verified player '{add_p}' to Step {s_num}",
                     )
                 if not dry_run and fix_mode:
-                    pending_passport_fc_updates.append((p_num, s_num, res["missing_added"]))
+                    pending_passport_fc_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "anyone_but_table":
             if (gid, p_num) not in announced_games:
                 print(f"  Checking [{gid} #{p_num}] Anyone But tables for missing answers...")
                 announced_games.add((gid, p_num))
             t_num = task["table_num"]
-            verifier.ai_checks.append({"game": gid, "table": t_num, "result": res})
+            approved_additions = _filter_pool_additions(
+                gid, p_num, t_num, task, res, excluded_star=task.get("excluded_star", "")
+            )
+            verifier.ai_checks.append(
+                {
+                    "game": gid,
+                    "game_id": gid,
+                    "puzzle_num": p_num,
+                    "table": t_num,
+                    "result": res,
+                }
+            )
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
-            if res.get("missing_added"):
-                for add_p in res["missing_added"]:
-                    verifier.ensure_player_exists(add_p, gid, p_num)
+            if approved_additions:
+                for add_p in approved_additions:
                     verifier.log_fix(
                         gid,
                         p_num,
@@ -5467,56 +5651,27 @@ def execute_tier2_tasks(
                         f"Added verified player '{add_p}' to Table {t_num}",
                     )
                 if not dry_run and fix_mode:
-                    pending_anyone_but_updates.append((p_num, t_num, res["missing_added"]))
+                    pending_anyone_but_updates.append((p_num, t_num, approved_additions))
 
         elif kind == "this_and_that_pool":
             if (gid, p_num) not in announced_games:
                 print(f"  Checking [{gid} #{p_num}] This & That pool for missing answers...")
                 announced_games.add((gid, p_num))
+            approved_additions = _filter_pool_additions(gid, p_num, 1, task, res, max_pool_size=9)
             verifier.ai_checks.append(
                 {"game": gid, "game_id": gid, "puzzle_num": p_num, "result": res}
             )
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
-            if res.get("missing_added"):
-                if player_catalog_lookup is None:
-                    player_catalog_lookup = _build_player_catalog_lookup(verifier.all_players)
-                existing_players = task.get("existing_players") or []
-                existing_norms = {normalize_str(p) for p in existing_players if isinstance(p, str)}
-                for p in existing_players:
-                    rec = player_catalog_lookup.get(normalize_str(p))
-                    if isinstance(rec, dict):
-                        if rec.get("Name"):
-                            existing_norms.add(normalize_str(rec["Name"]))
-                        for al in rec.get("Aliases") or rec.get("aliases") or []:
-                            existing_norms.add(normalize_str(al))
-                slots = max(0, 9 - len(existing_players))
-                approved_additions = []
-                for add_p in res["missing_added"]:
-                    if slots <= 0:
-                        break
-                    if not add_p or not isinstance(add_p, str):
-                        continue
-                    rec = player_catalog_lookup.get(normalize_str(add_p))
-                    if not isinstance(rec, dict):
-                        print(
-                            f"    ⚠️  Skipped unindexed This & That candidate not in all_players.json: {add_p}"
-                        )
-                        continue
-                    canonical_name = re.sub(r"\s*\(All\)$", "", rec.get("Name", add_p)).strip()
-                    norm_canonical = normalize_str(canonical_name)
-                    if not norm_canonical or norm_canonical in existing_norms:
-                        continue
-                    existing_norms.add(norm_canonical)
-                    approved_additions.append(canonical_name)
-                    slots -= 1
+            if approved_additions:
+                for canonical_name in approved_additions:
                     verifier.log_fix(
                         gid,
                         p_num,
                         "expand_pool",
                         f"Added verified player '{canonical_name}' to This & That pool",
                     )
-                if approved_additions and not dry_run and fix_mode:
+                if not dry_run and fix_mode:
                     pending_this_and_that_updates.append((p_num, approved_additions))
 
         else:
@@ -5543,11 +5698,11 @@ def execute_tier2_tasks(
     # Flush batched CSV pool updates once per modified file
     if not dry_run and fix_mode:
         if pending_player_chain_updates:
-            update_player_chain_pools(pending_player_chain_updates)
+            update_player_chain_pools(pending_player_chain_updates, catalog=player_catalog_lookup)
         if pending_passport_fc_updates:
-            update_passport_fc_pools(pending_passport_fc_updates)
+            update_passport_fc_pools(pending_passport_fc_updates, catalog=player_catalog_lookup)
         if pending_anyone_but_updates:
-            update_anyone_but_pools(pending_anyone_but_updates)
+            update_anyone_but_pools(pending_anyone_but_updates, catalog=player_catalog_lookup)
         if pending_this_and_that_updates:
             update_this_and_that_pools(
                 pending_this_and_that_updates, catalog_lookup=player_catalog_lookup
@@ -7136,8 +7291,8 @@ def main():
     parser.add_argument(
         "--max-workers",
         type=int,
-        default=4,
-        help="Maximum concurrent worker threads for Tier 2 AI verification (default: 4).",
+        default=2,
+        help="Maximum concurrent worker threads for Tier 2 AI verification (default: 2).",
     )
     parser.add_argument(
         "--max-pool-candidates",
