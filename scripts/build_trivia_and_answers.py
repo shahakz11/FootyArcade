@@ -2265,21 +2265,23 @@ def generate_trivia_and_answer_hubs(
     written = []
     date_modified = resolved_date.isoformat()
     written.append(
-        hubs_mod.write_page(
+        hubs_mod.write_manifest_page(
             root_dir,
             TRIVIA_ROUTE["en_path"],
-            render_trivia_hub(
-                hubs_mod, questions_by_diff, games, lang="en", date_modified=date_modified
+            lambda dm: render_trivia_hub(
+                hubs_mod, questions_by_diff, games, lang="en", date_modified=dm
             ),
+            build_date=date_modified,
         )
     )
     written.append(
-        hubs_mod.write_page(
+        hubs_mod.write_manifest_page(
             root_dir,
             TRIVIA_ROUTE["es_path"],
-            render_trivia_hub(
-                hubs_mod, questions_by_diff, games, lang="es", date_modified=date_modified
+            lambda dm: render_trivia_hub(
+                hubs_mod, questions_by_diff, games, lang="es", date_modified=dm
             ),
+            build_date=date_modified,
         )
     )
     written.append(

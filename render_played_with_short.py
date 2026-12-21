@@ -30,6 +30,7 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -47,7 +48,6 @@ FPS = 30
 DURATION_SEC = 7.5
 MAX_SAFE_WIDTH = 840
 
-LAUNCH_DATE = datetime.date(2026, 9, 27)
 CSV_PATH = os.path.join(BASE_DIR, "daily_played_with_games.csv")
 
 # 5-Tier Difficulty Color Palette:
@@ -67,13 +67,16 @@ DIFFICULTY_COLORS = {
 
 def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
     """
-    Maps calendar date to puzzle day (1 to 365) based on launchDate 2026-09-27.
-    Cycle repeats cleanly modulo 365.
+    Maps calendar date to puzzle content ID (1 to 365) via schedule_resolver
+    using games.json launchDate/cycleDays and data/puzzle_schedule_ledger.json.
+    Falls back to 1 for dates preceding launchDate.
     """
-    diff = (date_obj - LAUNCH_DATE).days
-    if diff < 0:
-        return 1
-    return (diff % 365) + 1
+    _, content_id = resolve_game_puzzle_ids(
+        "played_with",
+        target_date=date_obj,
+        default_cycle_days=365,
+    )
+    return content_id if content_id is not None else 1
 
 
 def load_played_with_puzzle(day: int | None = None, date_str: str | None = None) -> dict[str, Any]:
