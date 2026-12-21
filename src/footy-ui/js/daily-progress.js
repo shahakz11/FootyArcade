@@ -58,6 +58,14 @@ function getActiveLeagueContext() {
   return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
 }
 
+function cmpNewOrder(a, b) {
+  if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+  if (a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
+    return a.puzzleNum - b.puzzleNum;
+  }
+  return a.originalIndex - b.originalIndex;
+}
+
 // ────────────────────────────────────────────────────────
 // Shared Daily Progress & UTC Midnight Countdown Helper
 // ────────────────────────────────────────────────────────
@@ -75,25 +83,16 @@ export const FootyDailyProgress = (() => {
         : typeof nowInput === 'number'
           ? new Date(nowInput)
           : new Date();
-    const nextMidnightUtc = Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate() + 1,
+    return Math.max(
       0,
-      0,
-      0,
-      0
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
     );
-    return Math.max(0, nextMidnightUtc - now.getTime());
   }
 
   function formatUtcCountdown(nowInput) {
-    const totalSeconds = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+    const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
   }
 
   function startUtcCountdown(onTick, intervalMs = 1000) {
@@ -109,25 +108,28 @@ export const FootyDailyProgress = (() => {
     };
   }
 
-  function resolveLocale(opts = {}) {
-    if (opts.lang === 'es' || opts.locale === 'es') return 'es';
-    if (opts.lang === 'en' || opts.locale === 'en') return 'en';
-    return isSpanishLocale() ? 'es' : 'en';
-  }
+  const resolveLocale = (opts = {}) =>
+    opts.lang === 'es' || opts.locale === 'es'
+      ? 'es'
+      : opts.lang === 'en' || opts.locale === 'en'
+        ? 'en'
+        : isSpanishLocale()
+          ? 'es'
+          : 'en';
 
   function inferContext(opts = {}) {
     if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-    const pathname = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
-    if (pathname.includes('/games/')) return 'game';
-    return /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(pathname) ? 'hub' : 'root';
+    const p = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
+    return p.includes('/games/')
+      ? 'game'
+      : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
+        ? 'hub'
+        : 'root';
   }
 
-  function extractGameFile(gameOrFile) {
-    if (!gameOrFile) return '';
-    const raw =
-      typeof gameOrFile === 'string'
-        ? gameOrFile
-        : gameOrFile.file || gameOrFile.link || (gameOrFile.id ? `${gameOrFile.id}.html` : '');
+  function extractGameFile(g) {
+    if (!g) return '';
+    const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
     return raw ? String(raw).replace(/^.*\//, '') : '';
   }
 
@@ -144,22 +146,21 @@ export const FootyDailyProgress = (() => {
           : '';
     const suffix =
       leagueSlug && !file.includes('?') ? `?league=${encodeURIComponent(leagueSlug)}` : '';
-    if (context === 'game') {
-      return `${file}${suffix}`;
-    }
-    if (context === 'hub') {
-      return `games/${file}${suffix}`;
-    }
-    return `${lang === 'es' ? `/es/games/${file}` : `../games/${file}`}${suffix}`;
+    const base =
+      context === 'game'
+        ? ''
+        : context === 'hub'
+          ? 'games/'
+          : lang === 'es'
+            ? '/es/games/'
+            : '../games/';
+    return `${base}${file}${suffix}`;
   }
 
   function resolveHubUrl(opts = {}) {
     const lang = resolveLocale(opts);
-    const context = inferContext(opts);
-    if (context === 'game') {
-      const leagueCtx = getActiveLeagueContext();
-      if (leagueCtx && leagueCtx.hubUrl) return leagueCtx.hubUrl;
-      return lang === 'es' ? '../../es/' : '/';
+    if (inferContext(opts) === 'game') {
+      return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
     }
     return lang === 'es' ? '/es/' : '/';
   }
@@ -197,8 +198,10 @@ export const FootyDailyProgress = (() => {
         todayStatus = statusByGameId[game.id];
       } else {
         try {
-          const storage = new FootyStorage(game.id, { dailyOnly: true });
-          todayStatus = storage.getTodayStatus();
+          todayStatus = new FootyStorage(
+            game.id,
+            leagueCtx ? undefined : { dailyOnly: true }
+          ).getTodayStatus();
         } catch (_) {}
       }
       const status = (todayStatus && todayStatus.status) || 'unplayed';
@@ -234,15 +237,15 @@ export const FootyDailyProgress = (() => {
       .filter((g) => !g.isCompleted && g.id !== excludeGameId)
       .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
 
-    candidates.sort((a, b) => {
-      const newA = a.isNew ? 0 : 1;
-      const newB = b.isNew ? 0 : 1;
-      if (newA !== newB) return newA - newB;
-      if (a.isNew && b.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
-        return a.puzzleNum - b.puzzleNum;
-      }
-      return a.rank - b.rank || a.originalIndex - b.originalIndex;
-    });
+    candidates.sort((a, b) =>
+      a.isNew !== b.isNew
+        ? a.isNew
+          ? -1
+          : 1
+        : a.rank !== b.rank
+          ? a.rank - b.rank
+          : cmpNewOrder(a, b)
+    );
 
     const nextGame = candidates.length > 0 ? candidates[0] : null;
 
@@ -275,20 +278,13 @@ export function initGameSuggestions(opts = {}) {
 
   const currentGame =
     opts.currentGame ||
-    (typeof container.getAttribute === 'function'
-      ? container.getAttribute('data-current-game')
-      : '') ||
+    container.getAttribute?.('data-current-game') ||
     (typeof window !== 'undefined' ? window.GAME_ID : '') ||
     '';
-  const leagueCtx = getActiveLeagueContext();
-  const rawOtherGames = GAMES_REGISTRY.filter(
-    (g) => g.id !== currentGame && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
-  );
-
   const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
-  const isSpanishPath = isSpanishLocale() || currentLang === 'es';
-  const homeUrl = leagueCtx?.hubUrl || (isSpanishPath ? '../../es/' : '/');
-  const leagueQuery = leagueCtx ? `?league=${encodeURIComponent(leagueCtx.slug)}` : '';
+  const lang = isSpanishLocale() || currentLang === 'es' ? 'es' : 'en';
+  const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
+  const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
   const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
   const backText = uiT('back_to_playmaker', '← Back to Playmaker');
   const newText = uiT('badge_new', 'NEW ✨');
@@ -298,80 +294,45 @@ export function initGameSuggestions(opts = {}) {
     loss: ['failed', uiT('badge_failed', 'MISSED ❌')],
     in_progress: ['inprogress', uiT('badge_in_progress', 'IN PROGRESS ⏳')],
   };
+  const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
 
-  const STATUS_PRIORITY = {
-    unplayed: 1,
-    in_progress: 2,
-    won: 3,
-    partial: 4,
-    loss: 5,
-  };
+  const otherGames = snap.games
+    .filter((g) => g.id !== currentGame)
+    .map((g) => ({
+      ...GAMES_REGISTRY.find((r) => r.id === g.id),
+      ...g,
+      rank: STATUS_PRIORITY[g.status] || 1,
+    }))
+    .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
 
-  const otherGames = rawOtherGames.map((game, originalIndex) => {
-    let todayStatus = { status: 'unplayed' };
-    try {
-      const storage = new FootyStorage(game.id, { dailyOnly: true });
-      todayStatus = storage.getTodayStatus();
-    } catch (_) {}
-    const rank = STATUS_PRIORITY[todayStatus.status] || 1;
-    const isNew = isNewGame(game);
-    const puzzleNum = getGamePuzzleNum(game);
-    return {
-      ...game,
-      todayStatus,
-      rank,
-      isNew,
-      puzzleNum,
-      originalIndex,
-    };
-  });
-
-  // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
-  // Ties break by newer puzzle (lower puzzleNum), then original order.
-  otherGames.sort((a, b) => {
-    if (a.rank !== b.rank) return a.rank - b.rank;
-    const newA = a.isNew ? 0 : 1;
-    const newB = b.isNew ? 0 : 1;
-    if (newA !== newB) return newA - newB;
-    if (a.isNew && b.isNew && a.puzzleNum !== b.puzzleNum) {
-      return a.puzzleNum - b.puzzleNum;
-    }
-    return a.originalIndex - b.originalIndex;
-  });
-
-  let cardsHtml = '';
-  otherGames.forEach((game) => {
-    const gameTitle = uiT(game.nameKey, game.defaultName);
-    const gameTagline = uiT(game.taglineKey, game.defaultTagline);
-    const statusKey = game.todayStatus ? game.todayStatus.status : 'unplayed';
-    const sb = statusBadges[statusKey];
-    const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
-
-    const isNew = game.isNew;
-    const newBadge = isNew
-      ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
-      : '';
-
-    cardsHtml +=
-      `<a href="${game.file}${leagueQuery}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
-      `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-      `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
-      `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`;
-  });
+  const cardsHtml = otherGames
+    .map((game) => {
+      const gameTitle = uiT(game.nameKey, game.defaultName);
+      const gameTagline = uiT(game.taglineKey, game.defaultTagline);
+      const sb = statusBadges[game.status];
+      const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
+      const newBadge = game.isNew
+        ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
+        : '';
+      return (
+        `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${game.isNew ? 'true' : 'false'}">` +
+        `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
+        `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`
+      );
+    })
+    .join('');
 
   container.innerHTML =
     `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
     `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
-  const cardLinks = container.querySelectorAll('.fa-suggestion-card');
-  cardLinks.forEach((card, index) => {
+  container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
     card.addEventListener('click', () => {
-      const targetGame = card.getAttribute('data-game-id');
-      const targetStatus = card.getAttribute('data-status') || 'unplayed';
       trackEvent('game_suggestion_click', {
         from_game: currentGame,
-        to_game: targetGame,
-        target_status: targetStatus,
+        to_game: card.getAttribute('data-game-id'),
+        target_status: card.getAttribute('data-status') || 'unplayed',
         sort_rank: index + 1,
         locale: currentLang,
       });
