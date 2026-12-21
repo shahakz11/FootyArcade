@@ -52,8 +52,8 @@
 
 @layer base {
   body {
-    background-color: #0E0E0E;
-    color: #E5E2E1;
+    background-color: #0e0e0e;
+    color: #e5e2e1;
     font-family: 'Space Grotesk', 'Archivo Narrow', sans-serif;
   }
 }
@@ -75,7 +75,9 @@
   }
 
   .neon-glow {
-    box-shadow: 0 0 35px rgba(57, 255, 20, 0.75), inset 0 0 15px rgba(57, 255, 20, 0.35);
-    border-color: #39FF14 !important;
+    box-shadow:
+      0 0 35px rgba(57, 255, 20, 0.75),
+      inset 0 0 15px rgba(57, 255, 20, 0.35);
+    border-color: #39ff14 !important;
   }
 }

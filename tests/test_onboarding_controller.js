@@ -12,12 +12,14 @@ const UI_CODE = fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-ui.js'), 'ut
 
 function createDomHarness({
   pathname = '/games/anyone_but.html',
+  search = '',
   lang = 'en',
   gameIdAttr = null,
   windowGameId = undefined,
   initialStorage = {},
   consent = 'granted',
   hostname = 'playmaker.best',
+  footyLeagueMode = undefined,
 } = {}) {
   const store = new Map(Object.entries(initialStorage));
   if (consent) {
@@ -206,6 +208,7 @@ function createDomHarness({
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: (cb) => cb(),
     GAME_ID: windowGameId,
+    FootyLeagueMode: footyLeagueMode,
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => {
@@ -229,9 +232,9 @@ function createDomHarness({
     },
     location: {
       hostname,
-      search: '',
+      search,
       pathname,
-      href: `https://${hostname}${pathname}`,
+      href: `https://${hostname}${pathname}${search}`,
     },
   };
 
@@ -684,6 +687,113 @@ function createDomHarness({
   assert(bodyHost, 'Permalink route must hydrate visual onboarding modal');
   assert(bodyHost.innerHTML.includes('5 LIVES'), 'Permalink route must render anyone_but rules');
   console.log('✓ Test 9 passed: Permalink _p42 URL resolves gameId and hydrates rules modal');
+}
+
+// ── Test 10: Deferred onboarding in League Mode, manual-interaction dedup, and daily fallback ──
+{
+  const makeMockLeagueMode = () => ({
+    active: null,
+    parseLeagueParams(search) {
+      const slug = new URLSearchParams(search || '').get('league');
+      return slug ? { slug } : null;
+    },
+  });
+
+  // 10a. Pending ?league= defers how_to_play_auto_open until league hydration finishes
+  const hLeague = createDomHarness({
+    pathname: '/games/anyone_but.html',
+    search: '?league=premier-league&p=7',
+    lang: 'en',
+    consent: 'granted',
+    footyLeagueMode: makeMockLeagueMode(),
+  });
+  assert(
+    hLeague.htpModal.classList.contains('hidden'),
+    'Modal must remain hidden while ?league= pack is pending hydration'
+  );
+  assert.strictEqual(
+    hLeague.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_auto_open')
+      .length,
+    0,
+    'how_to_play_auto_open must not fire before league pack hydration'
+  );
+
+  // Hydrate League Mode metadata and trigger deferred initHowToPlay
+  hLeague.win.FootyLeagueMode.active = { slug: 'premier-league', gameId: 'anyone_but' };
+  hLeague.win.PUZZLE_NUMBER = 7;
+  hLeague.win.PUZZLE_ID = 'pl-7';
+  hLeague.FootyUI.initHowToPlay();
+
+  assert(
+    !hLeague.htpModal.classList.contains('hidden'),
+    'Modal must auto-open after league hydration calls initHowToPlay()'
+  );
+  const autoOpens = hLeague.fetchCalls.filter(
+    (c) => c.payload && c.payload.eventName === 'how_to_play_auto_open'
+  );
+  assert.strictEqual(autoOpens.length, 1, 'Exactly one how_to_play_auto_open must be emitted');
+  assert.strictEqual(autoOpens[0].payload.puzzleNum, 7);
+  assert.strictEqual(autoOpens[0].payload.puzzleId, 'pl-7');
+  assert.strictEqual(autoOpens[0].payload.league_id, 'premier-league');
+
+  // Calling initHowToPlay() again must not emit duplicate auto-open
+  hLeague.FootyUI.initHowToPlay();
+  assert.strictEqual(
+    hLeague.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_auto_open')
+      .length,
+    1,
+    'Repeated initHowToPlay() calls must not duplicate how_to_play_auto_open'
+  );
+
+  // 10b. Manual open/close before league hydration suppresses deferred auto-open
+  const hManual = createDomHarness({
+    pathname: '/games/anyone_but.html',
+    search: '?league=premier-league&p=2',
+    lang: 'en',
+    consent: 'granted',
+    footyLeagueMode: makeMockLeagueMode(),
+  });
+  hManual.htpBtn._dispatch('click');
+  hManual.htpClose1._dispatch('click');
+  hManual.win.FootyLeagueMode.active = { slug: 'premier-league', gameId: 'anyone_but' };
+  hManual.win.PUZZLE_NUMBER = 2;
+  hManual.win.PUZZLE_ID = 'pl-2';
+  hManual.FootyUI.initHowToPlay();
+  assert(
+    hManual.htpModal.classList.contains('hidden'),
+    'Manual rules interaction before hydration must suppress deferred auto-open'
+  );
+  assert.strictEqual(
+    hManual.fetchCalls.filter((c) => c.payload && c.payload.eventName === 'how_to_play_auto_open')
+      .length,
+    0,
+    'Manual open/close before hydration must not emit how_to_play_auto_open'
+  );
+
+  // 10c. Daily fallback (search stripped of ?league=) triggers deferred auto-open with empty league_id
+  const hFallback = createDomHarness({
+    pathname: '/games/anyone_but.html',
+    search: '?league=premier-league&p=2',
+    lang: 'en',
+    consent: 'granted',
+    footyLeagueMode: makeMockLeagueMode(),
+  });
+  assert(hFallback.htpModal.classList.contains('hidden'));
+  hFallback.win.location.search = '';
+  hFallback.win.PUZZLE_NUMBER = 42;
+  hFallback.win.PUZZLE_ID = 42;
+  hFallback.FootyUI.initHowToPlay();
+  assert(!hFallback.htpModal.classList.contains('hidden'), 'Daily fallback must trigger auto-open');
+  const fbAuto = hFallback.fetchCalls.find(
+    (c) => c.payload && c.payload.eventName === 'how_to_play_auto_open'
+  );
+  assert(fbAuto, 'Daily fallback must emit how_to_play_auto_open');
+  assert.strictEqual(fbAuto.payload.puzzleNum, 42);
+  assert.strictEqual(fbAuto.payload.league_id || '', '');
+
+  console.log(
+    '✓ Test 10 passed: League Mode defers how_to_play_auto_open, avoids duplicates after manual open, and triggers on daily fallback'
+  );
 }
 
 console.log('\n🎉 ALL ONBOARDING CONTROLLER TESTS PASSED!');

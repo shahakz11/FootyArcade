@@ -1,0 +1,102 @@
+name: Weekly Outreach Prospect Discovery
+
+on:
+  schedule:
+    # Every Sunday at 07:00 UTC
+    - cron: '0 7 * * 0'
+  workflow_dispatch:
+    inputs:
+      language:
+        description: 'Target outreach language(s): both, en, or es'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - en
+          - es
+      max_prospects:
+        description: 'Maximum verified prospects per language (1-50)'
+        required: false
+        default: '15'
+        type: string
+      dry_run:
+        description: 'Discover and verify without pushing to Google Sheets'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-outreach-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover-and-ingest-prospects:
+    name: Discover & Verify Bilingual Football Prospects
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Verify outreach prospector tests
+        run: |
+          python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_outreach_prospector.py \
+            tests/test_verify_outreach_leads.py
+
+      - name: Discover, verify, and ingest bilingual football prospects
+        env:
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
+          OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
+          INPUT_LANGUAGE: ${{ github.event.inputs.language }}
+          INPUT_MAX_PROSPECTS: ${{ github.event.inputs.max_prospects }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          LANG_VAL="${INPUT_LANGUAGE:-both}"
+          case "$LANG_VAL" in
+            both|en|es) ;;
+            *)
+              echo "❌ Invalid language input: '$LANG_VAL'" >&2
+              exit 1
+              ;;
+          esac
+
+          MAX_VAL="${INPUT_MAX_PROSPECTS:-15}"
+          if [[ ! "$MAX_VAL" =~ ^[0-9]+$ ]] || [ "$MAX_VAL" -lt 1 ] || [ "$MAX_VAL" -gt 50 ]; then
+            echo "❌ Invalid max_prospects input: '$MAX_VAL' (must be 1-50)" >&2
+            exit 1
+          fi
+
+          CMD=(
+            python3 scripts/outreach_prospector.py
+            --discover
+            --lang "$LANG_VAL"
+            --max-prospects "$MAX_VAL"
+            --delay 0.5
+            --json-out /tmp/outreach_discovery_summary.json
+          )
+
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            CMD+=(--dry-run)
+          elif [ -z "$OUTREACH_WEBAPP_URL" ] || [ -z "$OUTREACH_API_TOKEN" ]; then
+            echo "::warning::OUTREACH_WEBAPP_URL or OUTREACH_API_TOKEN is not configured; falling back to --dry-run."
+            CMD+=(--dry-run)
+          else
+            CMD+=(--push-verified)
+          fi
+
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"

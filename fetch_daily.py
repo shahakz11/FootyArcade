@@ -178,6 +178,7 @@ def compact_compiled_game_html(html_text):
                 flags=re.DOTALL,
             )
             cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
+            cleaned = re.sub(r"\n[ \t]+", "\n", cleaned)
             out.append(cleaned)
     return "".join(out)
 
@@ -632,6 +633,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     head_html = head_html.replace('src="../assets/', 'src="../../assets/')
     head_html = head_html.replace('href="../games/', 'href="../../games/')
     head_html = head_html.replace('src="../games/', 'src="../../games/')
+    head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
     head_html = head_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     head_html = render_head_metadata_and_jsonld(
@@ -654,6 +656,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('src="../assets/', 'src="../../assets/')
     es_html = es_html.replace('href="../games/', 'href="../../games/')
     es_html = es_html.replace('src="../games/', 'src="../../games/')
+    es_html = es_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
     es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = re.sub(
@@ -2344,9 +2347,14 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                for vp in json.loads(r.get("valid_players") or "[]"):
-                    if vp and not _has_player(vp):
-                        _record("passport_fc", vp)
+                v_players = json.loads(r.get("valid_players") or "[]")
+                v_ids = json.loads(r.get("valid_player_ids") or "[]")
+                has_aligned_ids = isinstance(v_ids, list) and len(v_ids) == len(v_players)
+                for idx, vp in enumerate(v_players):
+                    vpid = v_ids[idx] if has_aligned_ids else None
+                    if vp and not _has_player(vp, vpid, strict_id=has_aligned_ids):
+                        label = f"{vp} (id={vpid})" if has_aligned_ids else vp
+                        _record("passport_fc", label)
 
     # 7. played_with
     p = _csv_path("daily_played_with_games.csv")
@@ -2602,9 +2610,13 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
-    return pattern.sub(rf"\1?v={version}\2", html_text)
+    updated = pattern.sub(rf"\1?v={version}\2", html_text)
+    inline_i18n_pattern = re.compile(
+        r'(["\'](?:\.\./|/)*games/footy-i18n\.(?:en|es)\.min\.js)(?:\?v=[^"\']*)?(["\'])'
+    )
+    return inline_i18n_pattern.sub(rf"\1?v={version}\2", updated)
 
 
 def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
@@ -2620,7 +2632,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -3170,6 +3182,33 @@ def _dedupe_canonical_names_with_ids(names, ids):
     return deduped_names, aligned_ids
 
 
+def _dedupe_players_by_id(names, ids):
+    """
+    Deduplicate aligned (valid_players, valid_player_ids) lists strictly by normalized player_id
+    so legitimate same-club homonyms remain distinct while duplicate IDs are removed.
+    """
+    if not isinstance(names, list):
+        return [], []
+    if not isinstance(ids, list) or len(ids) != len(names):
+        return _dedupe_canonical_names(names), []
+
+    deduped_names = []
+    deduped_ids = []
+    seen_pids = set()
+    for raw_name, raw_id in zip(names, ids):
+        name = str(raw_name or "").strip()
+        norm_pid = normalize_entity_id(raw_id)
+        if not name or norm_pid is None:
+            continue
+        pid_key = str(norm_pid)
+        if pid_key in seen_pids:
+            continue
+        seen_pids.add(pid_key)
+        deduped_names.append(name)
+        deduped_ids.append(norm_pid)
+    return deduped_names, deduped_ids
+
+
 def load_passport_fc(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the passport_fc game."""
     csv_path = "daily_passport_fc_games.csv"
@@ -3195,17 +3234,16 @@ def load_passport_fc(puzzle_num):
     }
 
     for r in rows:
-        v_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
-        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]")))
+        raw_v_players = json.loads(r.get("valid_players", "[]") or "[]")
+        raw_v_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+        if isinstance(raw_v_ids, list) and len(raw_v_ids) == len(raw_v_players) and raw_v_ids:
+            v_players, v_player_ids = _dedupe_players_by_id(raw_v_players, raw_v_ids)
+        else:
+            v_players = _dedupe_canonical_names(raw_v_players)
+            v_player_ids = []
+        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]") or "[]"))
         p_size = len(v_players) if v_players else int(r.get("pool_size", 0))
         step_nat = r.get("nationality", "")
-        v_player_ids = []
-        seen_vpids = set()
-        for vp in v_players:
-            for pid in _resolve_catalog_player_ids(vp, step_nat):
-                if str(pid) not in seen_vpids:
-                    seen_vpids.add(str(pid))
-                    v_player_ids.append(pid)
         game_data["steps"].append(
             {
                 "step_number": int(r.get("step_number", 1)),
@@ -3833,6 +3871,20 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
 
+    try:
+        base_dt = datetime.strptime(daily_lastmod, "%Y-%m-%d").date()
+    except ValueError:
+        base_dt = datetime.now(UTC).date()
+    dated_answer_pairs = [
+        (
+            f"answers/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            f"es/respuestas/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            "weekly",
+            "0.75",
+        )
+        for d in range(1, 8)
+    ]
+
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
@@ -3853,6 +3905,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             else get_manifest_lastmod(en_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
         sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- English Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Spanish Pages -->")
@@ -3877,6 +3937,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             else get_manifest_lastmod(es_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
         sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- Spanish Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Legal / Trust -->")

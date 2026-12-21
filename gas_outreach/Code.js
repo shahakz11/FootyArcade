@@ -40,6 +40,33 @@ const BOUNCE_PROTECTED_STATUSES = ['UNSUBSCRIBED', 'FALLBACK_SENT', 'REPLIED', '
 const GMAIL_SEARCH_PAGE_SIZE = 50;
 const GMAIL_SEARCH_MAX_THREADS = 500;
 const DAILY_MONITOR_HANDLER = 'runDailyOutreachMonitor';
+const DAILY_PIPELINE_HANDLER = 'runDailyOutreachPipeline';
+const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
+const DAILY_SEND_CAP_PROPERTY = 'OUTREACH_DAILY_SEND_CAP';
+const PER_TAB_SHARE_PROPERTY = 'OUTREACH_PER_TAB_SHARE';
+const BOUNCE_RATE_MAX_PCT_PROPERTY = 'OUTREACH_BOUNCE_RATE_MAX_PCT';
+const BOUNCE_MIN_SAMPLE_PROPERTY = 'OUTREACH_BOUNCE_MIN_SAMPLE';
+const BOUNCE_RUN_MAX_PROPERTY = 'OUTREACH_BOUNCE_RUN_MAX';
+const DEFAULT_DAILY_SEND_CAP = 20;
+const DEFAULT_PER_TAB_SHARE_PCT = 50;
+const DEFAULT_BOUNCE_RATE_MAX_PCT = 10;
+const DEFAULT_BOUNCE_MIN_SAMPLE = 10;
+const DEFAULT_BOUNCE_RUN_MAX = 5;
+const MIN_READY_RELEVANCE_SCORE = 2;
+const MAX_INGEST_BATCH_SIZE = 100;
+const BLOCKED_PRIMARY_EMAIL_PREFIXES = [
+  'support',
+  'soporte',
+  'api',
+  'noreply',
+  'no-reply',
+  'donotreply',
+  'do-not-reply',
+];
+const KNOWN_PARKED_DOMAINS = ['mundomaldini.com', 'rubenmartin.es'];
+const STRICT_EMAIL_SYNTAX_REGEX =
+  /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
+const ALLOWED_CATEGORY_KEYS = ['creator', 'fantasy', 'enterprise_scores', 'editorial'];
 const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECT_HOPS = 3;
 const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -2078,6 +2105,10 @@ function onOpen() {
       '8. ⏰ Activar monitor diario automático (Respuestas + Bounces)',
       'installDailyOutreachMonitorTrigger'
     )
+    .addItem(
+      '9. 🚀 Activar pipeline diario automático (Monitor + Auto-Envío EN/ES)',
+      'installDailyOutreachPipelineTrigger'
+    )
     .addToUi();
 }
 
@@ -3578,6 +3609,752 @@ function detectAndMarkBounces() {
 }
 
 /**
+ * Returns true if the email uses a blocked primary prefix or a known parked domain.
+ */
+function isBlockedPrimaryEmail(email) {
+  const clean = String(email || '')
+    .trim()
+    .toLowerCase();
+  if (!STRICT_EMAIL_SYNTAX_REGEX.test(clean)) return true;
+  const atIdx = clean.lastIndexOf('@');
+  const localPart = clean.slice(0, atIdx);
+  const domain = clean.slice(atIdx + 1);
+  if (BLOCKED_PRIMARY_EMAIL_PREFIXES.indexOf(localPart) !== -1) return true;
+  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) return true;
+  return !isValidProspectEmail(clean);
+}
+
+/**
+ * Resolves a validated categoryKey into its localized spreadsheet label.
+ */
+function resolveCategoryFromKey(categoryKey, domain, company, isSpanish) {
+  const key = String(categoryKey || '')
+    .trim()
+    .toLowerCase();
+  if (key === 'creator') {
+    return {
+      key: 'creator',
+      label: isSpanish ? 'Creador / Podcast / Newsletter' : 'Creator / Podcast / Newsletter',
+    };
+  }
+  if (key === 'fantasy') {
+    return {
+      key: 'fantasy',
+      label: isSpanish ? 'Fantasy & Alineaciones' : 'Fantasy Football',
+    };
+  }
+  if (key === 'enterprise_scores') {
+    return {
+      key: 'enterprise_scores',
+      label: isSpanish ? 'Scores & Datos' : 'Live Scores & Stats',
+    };
+  }
+  if (key === 'editorial') {
+    return {
+      key: 'editorial',
+      label: isSpanish ? 'Medio Deportivo / Web' : 'Sports Media / Web',
+    };
+  }
+  return detectProspectCategory(domain, company, '', isSpanish);
+}
+
+/**
+ * Extracts all normalized domains and lowercase recipient emails across both EN and ES tabs
+ * so external discovery runners can deduplicate before scanning or pushing.
+ */
+function listExistingDomainsAndEmails(ss) {
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const domainSet = new Set();
+  const emailSet = new Set();
+  const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
+  const urlHostRegex = /https?:\/\/([^\s/"'<>?#]+)/gi;
+
+  for (let t = 0; t < tabs.length; t++) {
+    const sheet = spreadsheet.getSheetByName(tabs[t]);
+    if (!sheet) continue;
+    const data = sheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      const row = data[r];
+      const email = String(row[3] || '')
+        .trim()
+        .toLowerCase();
+      if (email && email.includes('@')) {
+        emailSet.add(email);
+        const emailDom = email.split('@')[1];
+        try {
+          domainSet.add(validateAndNormalizeDomain(emailDom));
+        } catch (err) {}
+      }
+
+      const fallbackText = String(row[5] || '');
+      let match;
+      urlHostRegex.lastIndex = 0;
+      while ((match = urlHostRegex.exec(fallbackText)) !== null) {
+        try {
+          domainSet.add(validateAndNormalizeDomain(match[1]));
+        } catch (err) {}
+      }
+    }
+  }
+
+  return {
+    domains: Array.from(domainSet).sort(),
+    emails: Array.from(emailSet).sort(),
+  };
+}
+
+/**
+ * Ingests a batch of pre-verified prospect payloads from the scheduled discovery runner.
+ * Enforces domain validation, cross-tab domain & email deduplication, SUPPRESSED_SEND_STATUSES,
+ * blocked-prefix filtering, UTM-tagged bilingual pitch generation, and READY vs PENDING_REVIEW
+ * vs NEEDS_FALLBACK status routing.
+ */
+function ingestVerifiedProspects(prospects, defaultIsSpanish) {
+  if (!Array.isArray(prospects)) {
+    throw new Error('Invalid prospects payload: expected an array');
+  }
+
+  const ss = getTargetSpreadsheet();
+  const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+  const existingSnapshot = listExistingDomainsAndEmails(ss);
+  const existingEmails = new Set(existingSnapshot.emails);
+  const batchDomains = new Set();
+  const batchEmails = new Set();
+
+  const summary = {
+    insertedReady: 0,
+    insertedPendingReview: 0,
+    insertedNeedsFallback: 0,
+    skippedDuplicate: 0,
+    skippedSuppressed: 0,
+    rejectedInvalid: 0,
+    details: [],
+  };
+
+  const limit = Math.min(prospects.length, MAX_INGEST_BATCH_SIZE);
+  for (let i = 0; i < limit; i++) {
+    const item = prospects[i];
+    if (!item || typeof item !== 'object') {
+      summary.rejectedInvalid++;
+      continue;
+    }
+
+    let domain;
+    try {
+      domain = validateAndNormalizeDomain(item.domain);
+    } catch (err) {
+      summary.rejectedInvalid++;
+      summary.details.push({
+        domain: String(item.domain || ''),
+        status: 'rejected_invalid_domain',
+      });
+      continue;
+    }
+
+    if (item.parked === true || KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+      summary.rejectedInvalid++;
+      summary.details.push({ domain: domain, status: 'rejected_parked' });
+      continue;
+    }
+
+    if (batchDomains.has(domain) || isDomainDuplicateAcrossTabs(ss, domain)) {
+      summary.skippedDuplicate++;
+      summary.details.push({ domain: domain, status: 'skipped_duplicate_domain' });
+      continue;
+    }
+
+    const rawEmail = String(item.email || '')
+      .trim()
+      .toLowerCase();
+    let primaryEmail = '';
+    let blockedEmailNote = '';
+
+    if (rawEmail) {
+      if (suppressedRecipients.has(rawEmail)) {
+        summary.skippedSuppressed++;
+        summary.details.push({ domain: domain, email: rawEmail, status: 'skipped_suppressed' });
+        continue;
+      }
+      if (existingEmails.has(rawEmail) || batchEmails.has(rawEmail)) {
+        summary.skippedDuplicate++;
+        summary.details.push({
+          domain: domain,
+          email: rawEmail,
+          status: 'skipped_duplicate_email',
+        });
+        continue;
+      }
+      if (isBlockedPrimaryEmail(rawEmail)) {
+        blockedEmailNote = 'Blocked/invalid primary inbox rejected (' + rawEmail + ')';
+      } else {
+        primaryEmail = rawEmail;
+      }
+    }
+
+    let isSpanish;
+    if (typeof item.isSpanish === 'boolean') {
+      isSpanish = item.isSpanish;
+    } else if (typeof item.language === 'string') {
+      isSpanish = item.language.trim().toLowerCase() === 'es';
+    } else {
+      isSpanish = Boolean(defaultIsSpanish);
+    }
+
+    const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
+    let sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      if (isSpanish) setupSpanishOutreachTab();
+      else setupEnglishOutreachTab();
+      sheet = ss.getSheetByName(tabName);
+    }
+
+    let company = String(item.company || '').trim();
+    if (!company) {
+      const label = domain.split('.')[0] || domain;
+      company = label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    const category = resolveCategoryFromKey(item.categoryKey, domain, company, isSpanish);
+    const pitch = buildDynamicOutreachPitch({
+      company: company,
+      domain: domain,
+      categoryKey: category.key,
+      isSpanish: isSpanish,
+    });
+
+    const contactForm = String(item.contactForm || '').trim();
+    const socials = item.socials && typeof item.socials === 'object' ? item.socials : {};
+    let fallbackChannel = 'Web Form / Direct';
+    let fallbackUrl = /^https?:\/\//i.test(contactForm) ? contactForm : 'https://' + domain;
+    if (socials.twitter) {
+      fallbackUrl += ' (Twitter: ' + String(socials.twitter).trim() + ')';
+      fallbackChannel = contactForm ? 'Web Form / Twitter DM' : 'Twitter DM';
+    } else if (socials.linkedin) {
+      fallbackUrl += ' (LinkedIn: ' + String(socials.linkedin).trim() + ')';
+      fallbackChannel = contactForm ? 'Web Form / LinkedIn' : 'LinkedIn';
+    }
+
+    const relevanceScore = Number(item.relevanceScore || 0);
+    const mxVerified = item.mxVerified === true;
+    const sourceTag = String(item.source || 'discovery').trim();
+
+    let initialStatus;
+    let notesLog;
+    if (!primaryEmail) {
+      initialStatus = 'NEEDS_FALLBACK';
+      summary.insertedNeedsFallback++;
+      notesLog =
+        'Auto-discovered (' +
+        sourceTag +
+        ') from ' +
+        domain +
+        (blockedEmailNote ? ' — ' + blockedEmailNote : ' — No verified public email');
+    } else if (mxVerified && relevanceScore >= MIN_READY_RELEVANCE_SCORE) {
+      initialStatus = 'READY';
+      summary.insertedReady++;
+      notesLog =
+        'Auto-discovered & MX-verified (' +
+        sourceTag +
+        ', score=' +
+        relevanceScore +
+        ') from ' +
+        domain;
+    } else {
+      initialStatus = 'PENDING_REVIEW';
+      summary.insertedPendingReview++;
+      notesLog =
+        'Auto-discovered (' +
+        sourceTag +
+        ', score=' +
+        relevanceScore +
+        ', mx=' +
+        mxVerified +
+        ') — Needs manual review';
+    }
+
+    sheet.appendRow(
+      sanitizeRow([
+        initialStatus,
+        company,
+        category.label,
+        primaryEmail,
+        fallbackChannel,
+        fallbackUrl,
+        pitch.subject,
+        pitch.body,
+        '',
+        notesLog,
+      ])
+    );
+
+    const lastRow = sheet.getLastRow();
+    const statusRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(STATUS_OPTIONS, true)
+      .build();
+    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+
+    batchDomains.add(domain);
+    if (primaryEmail) {
+      batchEmails.add(primaryEmail);
+      existingEmails.add(primaryEmail);
+    }
+    summary.details.push({
+      domain: domain,
+      company: company,
+      email: primaryEmail,
+      tab: tabName,
+      status: initialStatus,
+    });
+  }
+
+  return summary;
+}
+
+/**
+ * Reads a tab-share configuration property (accepting 1..99 percent or 0.01..0.99 decimal).
+ */
+function getConfiguredShareFraction(propertyName, defaultPct) {
+  const fallback = Math.min(99, Math.max(1, defaultPct)) / 100;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props ? props.getProperty(propertyName) : null;
+    if (raw === null || raw === undefined || String(raw).trim() === '') {
+      return fallback;
+    }
+    const parsed = parseFloat(String(raw).trim());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return fallback;
+    }
+    if (parsed > 0 && parsed < 1) {
+      return Math.min(0.99, Math.max(0.01, parsed));
+    }
+    if (parsed >= 1 && parsed <= 99) {
+      return parsed / 100;
+    }
+    return fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+/**
+ * Evaluates the bounce-rate circuit breaker across both outreach tabs.
+ * Pauses automatic sending when hard bounces exceed the configured rate or single-run burst cap.
+ */
+function evaluateBounceCircuitBreaker(ss, runHardBounces) {
+  const spreadsheet = ss || getTargetSpreadsheet();
+  const maxBounceRatePct = getConfiguredIntProperty(
+    BOUNCE_RATE_MAX_PCT_PROPERTY,
+    DEFAULT_BOUNCE_RATE_MAX_PCT,
+    1
+  );
+  const minSample = getConfiguredIntProperty(
+    BOUNCE_MIN_SAMPLE_PROPERTY,
+    DEFAULT_BOUNCE_MIN_SAMPLE,
+    1
+  );
+  const maxRunBounces = getConfiguredIntProperty(
+    BOUNCE_RUN_MAX_PROPERTY,
+    DEFAULT_BOUNCE_RUN_MAX,
+    1
+  );
+
+  let bouncedCount = 0;
+  let totalDispatched = 0;
+  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+
+  for (let t = 0; t < tabs.length; t++) {
+    const sheet = spreadsheet.getSheetByName(tabs[t]);
+    if (!sheet) continue;
+    const data = sheet.getDataRange().getValues();
+    for (let r = 1; r < data.length; r++) {
+      const status = String(data[r][0] || '')
+        .trim()
+        .toUpperCase();
+      if (SUPPRESSED_SEND_STATUSES.indexOf(status) === -1) continue;
+      totalDispatched++;
+      if (status === 'BOUNCED') {
+        bouncedCount++;
+      }
+    }
+  }
+
+  const bounceRatePct =
+    totalDispatched > 0 ? Math.round((bouncedCount / totalDispatched) * 10000) / 100 : 0;
+  const recentRunBounces = Math.max(0, Number(runHardBounces || 0));
+  const rateTripped = totalDispatched >= minSample && bounceRatePct >= maxBounceRatePct;
+  const runBurstTripped = recentRunBounces >= maxRunBounces;
+
+  return {
+    tripped: rateTripped || runBurstTripped,
+    reason: runBurstTripped ? 'run_bounce_burst' : rateTripped ? 'bounce_rate_exceeded' : 'ok',
+    bouncedCount: bouncedCount,
+    totalDispatched: totalDispatched,
+    bounceRatePct: bounceRatePct,
+    runHardBounces: recentRunBounces,
+    maxBounceRatePct: maxBounceRatePct,
+    minSample: minSample,
+    maxRunBounces: maxRunBounces,
+  };
+}
+
+/**
+ * Dispatches a quota-safe, throttled bilingual batch across both Outreach - English and
+ * Outreach - Spanish tabs with LockService, quota reserve, suppression map, jittered delays,
+ * immediate SpreadsheetApp.flush(), and MAX_EXECUTION_MS budgeting.
+ */
+function sendDailyBilingualBatch(startTimeMs) {
+  const lock = LockService.getScriptLock();
+  if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
+    Logger.log('Daily bilingual send skipped: script lock unavailable.');
+    return {
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'locked',
+      remainingQuota: null,
+    };
+  }
+
+  const startedAt = typeof startTimeMs === 'number' ? startTimeMs : Date.now();
+
+  try {
+    const ss = getTargetSpreadsheet();
+    const dailyCap = getConfiguredIntProperty(DAILY_SEND_CAP_PROPERTY, DEFAULT_DAILY_SEND_CAP, 1);
+    const quotaReserve = getConfiguredIntProperty(QUOTA_RESERVE_PROPERTY, DEFAULT_QUOTA_RESERVE, 0);
+    const enShare = getConfiguredShareFraction(PER_TAB_SHARE_PROPERTY, DEFAULT_PER_TAB_SHARE_PCT);
+
+    let remainingQuota = MailApp.getRemainingDailyQuota();
+    if (remainingQuota <= quotaReserve) {
+      Logger.log(
+        'Daily bilingual send stopped before starting: remaining quota (' +
+          remainingQuota +
+          ') <= reserve (' +
+          quotaReserve +
+          ').'
+      );
+      return {
+        sent: 0,
+        sentEn: 0,
+        sentEs: 0,
+        skipped: 0,
+        errors: 0,
+        stoppedReason: 'quota_reserve',
+        remainingQuota: remainingQuota,
+      };
+    }
+
+    const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+
+    const buildQueue = (tabName) => {
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) return { tabName: tabName, sheet: null, rows: [], cursor: 0, sent: 0 };
+      const data = sheet.getDataRange().getValues();
+      const rows = [];
+      for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+        const status = String(row[0] || '')
+          .trim()
+          .toUpperCase();
+        const recipient = String(row[3] || '').trim();
+        if (status === 'READY' && recipient && recipient.includes('@')) {
+          rows.push({
+            rowIndex: i + 1,
+            company: row[1],
+            recipient: recipient,
+            subject: String(row[6] || '').trim(),
+            body: String(row[7] || '').trim(),
+          });
+        }
+      }
+      return { tabName: tabName, sheet: sheet, rows: rows, cursor: 0, sent: 0 };
+    };
+
+    const enQueue = buildQueue(OUTREACH_TAB_EN);
+    const esQueue = buildQueue(OUTREACH_TAB_ES);
+    const targetEn = Math.min(dailyCap, Math.max(1, Math.round(dailyCap * enShare)));
+    const targetEs = Math.max(0, dailyCap - targetEn);
+
+    let totalSent = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    let stoppedReason = 'completed';
+    let turnIndex = 0;
+
+    while (totalSent < dailyCap) {
+      const enHasMore = enQueue.cursor < enQueue.rows.length;
+      const esHasMore = esQueue.cursor < esQueue.rows.length;
+      if (!enHasMore && !esHasMore) {
+        break;
+      }
+
+      if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+        stoppedReason = 'time_limit';
+        break;
+      }
+
+      // Interleave EN and ES tabs up to their per-tab share; allow spillover when one tab is empty
+      let chosen = null;
+      const enEligible = enHasMore && (enQueue.sent < targetEn || !esHasMore);
+      const esEligible = esHasMore && (esQueue.sent < targetEs || !enHasMore);
+
+      if (enEligible && esEligible) {
+        chosen = turnIndex % 2 === 0 ? enQueue : esQueue;
+        turnIndex++;
+      } else if (enEligible) {
+        chosen = enQueue;
+      } else if (esEligible) {
+        chosen = esQueue;
+      } else {
+        // Both tabs met their individual share; spill over to whichever still has READY rows
+        chosen = enHasMore ? enQueue : esQueue;
+      }
+
+      const item = chosen.rows[chosen.cursor++];
+      const normalizedRecipient = item.recipient.toLowerCase();
+
+      if (suppressedRecipients.has(normalizedRecipient)) {
+        const matchInfo = suppressedRecipients.get(normalizedRecipient);
+        const dedupeNote =
+          'Skipped duplicate recipient: already marked ' +
+          matchInfo.status +
+          ' in ' +
+          matchInfo.tab;
+        chosen.sheet.getRange(item.rowIndex, 1).setValue('SKIP');
+        chosen.sheet.getRange(item.rowIndex, 10).setValue(sanitizeCellValue(dedupeNote));
+        safeSpreadsheetFlush();
+        skippedCount++;
+        continue;
+      }
+
+      if (!item.subject || !item.body) {
+        const missingFields =
+          !item.subject && !item.body ? 'subject and body' : !item.subject ? 'subject' : 'body';
+        errorCount++;
+        chosen.sheet.getRange(item.rowIndex, 1).setValue('ERROR');
+        chosen.sheet
+          .getRange(item.rowIndex, 10)
+          .setValue(sanitizeCellValue('Blocked send: blank email ' + missingFields));
+        safeSpreadsheetFlush();
+        continue;
+      }
+
+      remainingQuota = MailApp.getRemainingDailyQuota();
+      if (remainingQuota <= quotaReserve) {
+        stoppedReason = 'quota_reserve';
+        break;
+      }
+
+      try {
+        GmailApp.sendEmail(item.recipient, item.subject, item.body, {
+          name: SENDER_NAME,
+        });
+
+        chosen.sheet.getRange(item.rowIndex, 1).setValue('SENT');
+        chosen.sheet.getRange(item.rowIndex, 9).setValue(new Date().toISOString());
+        chosen.sheet
+          .getRange(item.rowIndex, 10)
+          .setValue('Successfully dispatched via daily auto-send');
+        safeSpreadsheetFlush();
+
+        chosen.sent++;
+        totalSent++;
+        suppressedRecipients.set(normalizedRecipient, { status: 'SENT', tab: chosen.tabName });
+        Logger.log(
+          'Daily auto-send dispatched [' +
+            chosen.tabName +
+            '] to: ' +
+            item.recipient +
+            ' (' +
+            item.company +
+            ')'
+        );
+
+        if (totalSent >= dailyCap) {
+          stoppedReason = 'daily_cap';
+          break;
+        }
+
+        if (Date.now() - startedAt < MAX_EXECUTION_MS) {
+          Utilities.sleep(getRandomSendDelayMs());
+        }
+      } catch (err) {
+        errorCount++;
+        chosen.sheet.getRange(item.rowIndex, 1).setValue('ERROR');
+        chosen.sheet
+          .getRange(item.rowIndex, 10)
+          .setValue(sanitizeCellValue(err.message || String(err)));
+        safeSpreadsheetFlush();
+        Logger.log('Daily auto-send error for ' + item.recipient + ': ' + err);
+      }
+    }
+
+    remainingQuota = MailApp.getRemainingDailyQuota();
+    return {
+      sent: totalSent,
+      sentEn: enQueue.sent,
+      sentEs: esQueue.sent,
+      skipped: skippedCount,
+      errors: errorCount,
+      stoppedReason: stoppedReason,
+      remainingQuota: remainingQuota,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * ⏰ Daily orchestrated outreach pipeline:
+ * 1. Runs scanRepliesAndOptOuts() first so opt-outs and replies are suppressed immediately.
+ * 2. Runs detectAndMarkBounces() second so bounced addresses are suppressed immediately.
+ * 3. Checks OUTREACH_AUTO_SEND_ENABLED kill-switch (defaults to false).
+ * 4. Checks the bounce-rate circuit breaker.
+ * 5. Dispatches a quota-safe throttled batch across both EN and ES tabs.
+ */
+function runDailyOutreachPipeline() {
+  const startTimeMs = Date.now();
+  const replies = scanRepliesAndOptOuts();
+  const bounces = detectAndMarkBounces();
+  const autoSendEnabled = getConfiguredBoolProperty(AUTO_SEND_ENABLED_PROPERTY, false);
+
+  if (!autoSendEnabled) {
+    const remainingQuota = MailApp.getRemainingDailyQuota();
+    Logger.log(
+      'Daily outreach pipeline complete (auto-send disabled). Unsubscribed: ' +
+        replies.unsubscribed +
+        ', Replied: ' +
+        replies.replied +
+        ', Bounced: ' +
+        bounces.bounced +
+        ', RemainingQuota: ' +
+        remainingQuota
+    );
+    return {
+      replies: replies,
+      bounces: bounces,
+      autoSendEnabled: false,
+      circuitBreaker: null,
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'auto_send_disabled',
+      remainingQuota: remainingQuota,
+    };
+  }
+
+  const ss = getTargetSpreadsheet();
+  const circuitBreaker = evaluateBounceCircuitBreaker(ss, bounces.bounced || 0);
+  if (circuitBreaker.tripped) {
+    const remainingQuota = MailApp.getRemainingDailyQuota();
+    Logger.log(
+      'Daily outreach pipeline PAUSED by bounce circuit breaker (' +
+        circuitBreaker.reason +
+        '): rate=' +
+        circuitBreaker.bounceRatePct +
+        '% (' +
+        circuitBreaker.bouncedCount +
+        '/' +
+        circuitBreaker.totalDispatched +
+        '), runBounces=' +
+        circuitBreaker.runHardBounces
+    );
+    return {
+      replies: replies,
+      bounces: bounces,
+      autoSendEnabled: true,
+      circuitBreaker: circuitBreaker,
+      sent: 0,
+      sentEn: 0,
+      sentEs: 0,
+      skipped: 0,
+      errors: 0,
+      stoppedReason: 'bounce_circuit_breaker',
+      remainingQuota: remainingQuota,
+    };
+  }
+
+  const batch = sendDailyBilingualBatch(startTimeMs);
+  Logger.log(
+    'Daily outreach pipeline complete. Sent: ' +
+      batch.sent +
+      ' (EN: ' +
+      batch.sentEn +
+      ', ES: ' +
+      batch.sentEs +
+      '), Skipped: ' +
+      batch.skipped +
+      ', Errors: ' +
+      batch.errors +
+      ', StoppedReason: ' +
+      batch.stoppedReason +
+      ', RemainingQuota: ' +
+      batch.remainingQuota
+  );
+  return {
+    replies: replies,
+    bounces: bounces,
+    autoSendEnabled: true,
+    circuitBreaker: circuitBreaker,
+    sent: batch.sent,
+    sentEn: batch.sentEn,
+    sentEs: batch.sentEs,
+    skipped: batch.skipped,
+    errors: batch.errors,
+    stoppedReason: batch.stoppedReason,
+    remainingQuota: batch.remainingQuota,
+  };
+}
+
+/**
+ * Installs a single daily time-driven trigger for runDailyOutreachPipeline(),
+ * deduplicating any existing triggers targeting the same handler.
+ */
+function installDailyOutreachPipelineTrigger() {
+  const existingTriggers = ScriptApp.getProjectTriggers();
+  let removedExisting = 0;
+
+  for (let i = 0; i < existingTriggers.length; i++) {
+    const trigger = existingTriggers[i];
+    if (
+      trigger &&
+      typeof trigger.getHandlerFunction === 'function' &&
+      trigger.getHandlerFunction() === DAILY_PIPELINE_HANDLER
+    ) {
+      ScriptApp.deleteTrigger(trigger);
+      removedExisting++;
+    }
+  }
+
+  ScriptApp.newTrigger(DAILY_PIPELINE_HANDLER).timeBased().everyDays(1).atHour(9).create();
+
+  Logger.log(
+    'Installed daily outreach pipeline trigger for ' +
+      DAILY_PIPELINE_HANDLER +
+      ' (removed ' +
+      removedExisting +
+      ' existing).'
+  );
+  showUiAlertIfAvailable(
+    'Daily Outreach Pipeline Trigger Installed',
+    'Scheduled ' +
+      DAILY_PIPELINE_HANDLER +
+      ' to run daily at 09:00.\nAuto-send remains paused until Script Property ' +
+      AUTO_SEND_ENABLED_PROPERTY +
+      ' is set to "true".'
+  );
+  return {
+    installed: true,
+    handler: DAILY_PIPELINE_HANDLER,
+    removedExisting: removedExisting,
+  };
+}
+
+/**
  * ⏰ Daily unattended monitor: scans replies/opt-outs FIRST (so opt-outs and replies
  * are protected), then runs hardened bounce detection.
  */
@@ -3759,6 +4536,29 @@ function doPost(e) {
       const res = prospectAndAddDomain(domain, isSpanish);
       return ContentService.createTextOutput(
         JSON.stringify({ status: 'ok', result: res })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'list_existing_domains') {
+      const snapshot = listExistingDomainsAndEmails(getTargetSpreadsheet());
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'list_existing_domains',
+          domains: snapshot.domains,
+          emails: snapshot.emails,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (action === 'ingest_verified_prospects') {
+      const res = ingestVerifiedProspects(payload.prospects, payload.isSpanish);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'ok',
+          action: 'ingest_verified_prospects',
+          result: res,
+        })
       ).setMimeType(ContentService.MimeType.JSON);
     }
 

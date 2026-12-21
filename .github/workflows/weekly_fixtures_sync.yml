@@ -143,18 +143,37 @@ jobs:
             GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
               git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
           )"
+          if [ -n "$REMOTE_SHA" ]; then
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          fi
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
           GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
             git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
 
+          PR_BODY_FILE="$(mktemp)"
+          trap 'rm -f "$PR_BODY_FILE"' EXIT
+          cat <<'EOF' > "$PR_BODY_FILE"
+          Automated weekly sync of `data/raw_api/football_data_raw.json`, `data/fixtures_calendar.json`, and `data/puzzle_schedule_ledger.json`.
+
+          Verified with:
+          - `scripts/sync_fixtures_calendar.py --validate --strict-raw-cache`
+          - `scripts/contextual_puzzle_scheduler.py --audit-freeze`
+          - `tests/test_contextual_scheduler.py` & `tests/test_pipeline_expansion_and_copy.py`
+          - `scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run`
+          EOF
+
           EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body-file "$PR_BODY_FILE"
             echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
           else
             gh pr create \
               --base main \
               --head "$BRANCH" \
               --title "chore(fixtures): weekly fixture calendar & schedule ledger sync" \
-              --body "Automated weekly sync of \`data/raw_api/football_data_raw.json\`, \`data/fixtures_calendar.json\`, and \`data/puzzle_schedule_ledger.json\`.\n\nVerified with:\n- \`scripts/sync_fixtures_calendar.py --validate\`\n- \`scripts/contextual_puzzle_scheduler.py --audit-freeze\`\n- \`tests/test_contextual_scheduler.py\` & \`tests/test_pipeline_expansion_and_copy.py\`\n- \`scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run\`"
+              --body-file "$PR_BODY_FILE"
           fi

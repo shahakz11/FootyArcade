@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (104 canonical EN/ES URLs; zero archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (118 canonical EN/ES URLs: 104 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Daily Schedule & Archive:** All 12 daily puzzles reset simultaneously at 00:00 UTC every day, with a playable 7-day back-in-time archive.
 - **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at 00:00 UTC; underlying Transfermarkt dataset snapshot covers records through June 2026 (junio de 2026) for 11 modes and September 2025 (septiembre de 2025) for More or Less / Más o Menos (editorial review: December 2026 / diciembre de 2026).
