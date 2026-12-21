@@ -21,6 +21,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 try:
@@ -48,6 +49,7 @@ GAMES_JSON_PATH = os.path.join(DATA_DIR, "daily_linem_up_games.json")
 STATS_SUMMARY_PATH = os.path.join(DATA_DIR, "player_career_stats_summary.json")
 
 DEFAULT_PORTRAIT_TIMEOUT_SEC = 3.0
+DEFAULT_PORTRAIT_MAX_WORKERS = 8
 MAX_PORTRAIT_BYTES = 5 * 1024 * 1024
 VALID_PORTRAIT_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -341,14 +343,14 @@ def format_currency_eur(value: float) -> str:
         return "€0"
     if value >= 1_000_000:
         val_m = value / 1_000_000
-        if val_m == int(val_m):
-            return f"€{int(val_m)}M"
-        return f"€{val_m:.1f}M".rstrip("0").rstrip(".") + "M"
+        formatted = f"{val_m:.1f}".rstrip("0").rstrip(".")
+        return f"€{formatted}M"
     if value >= 1_000:
         val_k = value / 1_000
-        if val_k == int(val_k):
-            return f"€{int(val_k)}K"
-        return f"€{val_k:.1f}K".rstrip("0").rstrip(".") + "K"
+        if round(val_k, 1) >= 1_000:
+            return "€1M"
+        formatted = f"{val_k:.1f}".rstrip("0").rstrip(".")
+        return f"€{formatted}K"
     return f"€{int(value)}"
 
 
@@ -395,6 +397,7 @@ class LineUpVideoExtractor:
         portraits_dir: str = PORTRAITS_DIR,
         cache_portraits: bool = True,
         portrait_timeout: float = DEFAULT_PORTRAIT_TIMEOUT_SEC,
+        portrait_max_workers: int = DEFAULT_PORTRAIT_MAX_WORKERS,
         url_opener: Any | None = None,
     ):
         self.games_path = games_path
@@ -402,6 +405,7 @@ class LineUpVideoExtractor:
         self.portraits_dir = portraits_dir
         self.cache_portraits = cache_portraits
         self.portrait_timeout = portrait_timeout
+        self.portrait_max_workers = max(1, int(portrait_max_workers))
         self._url_opener = url_opener
         self._games_cache: list[dict[str, Any]] | None = None
         self._stats_cache: dict[str, Any] | None = None
@@ -512,8 +516,83 @@ class LineUpVideoExtractor:
                     pass
             return remote_url
 
+    @staticmethod
+    def _is_hidden_starter(starter: dict[str, Any], hidden_names_normalized: set[str]) -> bool:
+        """Determines whether a starter is hidden in the daily puzzle."""
+        norm_name = normalize_str(starter.get("player_name", ""))
+        return bool(starter.get("is_hidden")) or (norm_name in hidden_names_normalized)
+
+    @staticmethod
+    def _resolve_remote_portrait_url(
+        pid: int, profile: dict[str, Any], fallback: dict[str, Any]
+    ) -> str:
+        """Resolves the canonical remote Transfermarkt portrait URL for a player."""
+        return (
+            profile.get("image_url")
+            or fallback.get("image_url")
+            or f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
+        )
+
+    def _prefetch_visible_portraits(
+        self,
+        lineups: list[tuple[list[dict[str, Any]], set[str]]],
+    ) -> dict[int, str]:
+        """Pre-fetches missing portraits for visible starters concurrently with bounded workers."""
+        if not self.cache_portraits:
+            return {}
+
+        stats_profiles = self._load_stats()
+        resolved: dict[int, str] = {}
+        tasks: dict[int, str] = {}
+
+        for starters, hidden_names_normalized in lineups:
+            for starter in starters:
+                if self._is_hidden_starter(starter, hidden_names_normalized):
+                    continue
+                pid = starter["player_id"]
+                if pid in resolved or pid in tasks:
+                    continue
+                profile = stats_profiles.get(str(pid), {})
+                fallback = FALLBACK_PLAYERS.get(pid, {})
+                remote_url = self._resolve_remote_portrait_url(pid, profile, fallback)
+                if not remote_url or not (
+                    remote_url.startswith("http://") or remote_url.startswith("https://")
+                ):
+                    resolved[pid] = remote_url
+                    continue
+                cached_path = self._find_cached_portrait(pid)
+                if cached_path:
+                    resolved[pid] = cached_path
+                    continue
+                tasks[pid] = remote_url
+
+        if not tasks:
+            return resolved
+
+        os.makedirs(self.portraits_dir, exist_ok=True)
+        worker_count = min(self.portrait_max_workers, len(tasks))
+        with ThreadPoolExecutor(max_workers=worker_count) as executor:
+            futures = {
+                pid: executor.submit(
+                    self._cache_player_portrait, pid, remote_url, allow_download=True
+                )
+                for pid, remote_url in tasks.items()
+            }
+            for pid, future in futures.items():
+                try:
+                    resolved[pid] = future.result()
+                except Exception:
+                    resolved[pid] = tasks[pid]
+
+        return resolved
+
     def _enrich_player(
-        self, starter: dict[str, Any], club_name: str, club_crest: str, hidden_names_normalized: set
+        self,
+        starter: dict[str, Any],
+        club_name: str,
+        club_crest: str,
+        hidden_names_normalized: set,
+        prefetched_portraits: dict[int, str] | None = None,
     ) -> dict[str, Any]:
         """Enriches starting lineup player object with career statistics, peak value, and cached portrait."""
         pid = starter["player_id"]
@@ -527,20 +606,18 @@ class LineUpVideoExtractor:
         autocomplete_name = starter.get("autocomplete_name") or profile.get("name") or player_name
 
         # Determine if hidden starter (check starter['is_hidden'] or normalized name match)
-        norm_name = normalize_str(player_name)
-        is_hidden_starter = bool(starter.get("is_hidden")) or (norm_name in hidden_names_normalized)
+        is_hidden_starter = self._is_hidden_starter(starter, hidden_names_normalized)
 
         # Image URL resolution (cache Transfermarkt portrait locally under assets/portraits/)
-        remote_image_url = (
-            profile.get("image_url")
-            or fallback.get("image_url")
-            or f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
-        )
-        image_url = self._cache_player_portrait(
-            pid,
-            remote_image_url,
-            allow_download=not is_hidden_starter,
-        )
+        remote_image_url = self._resolve_remote_portrait_url(pid, profile, fallback)
+        if prefetched_portraits is not None and pid in prefetched_portraits:
+            image_url = prefetched_portraits[pid]
+        else:
+            image_url = self._cache_player_portrait(
+                pid,
+                remote_image_url,
+                allow_download=not is_hidden_starter,
+            )
 
         # Market values
         market_value_eur = float(starter.get("market_value") or 0.0)
@@ -829,14 +906,28 @@ class LineUpVideoExtractor:
         home_hidden_norm = {normalize_str(n) for n in game.get("home_hidden_players", [])}
         away_hidden_norm = {normalize_str(n) for n in game.get("away_hidden_players", [])}
 
-        # Enrich home & away starters
+        # Pre-fetch missing portraits for visible starters concurrently
+        home_lineup = game.get("home_lineup", [])
+        away_lineup = game.get("away_lineup", [])
+        prefetched_portraits = self._prefetch_visible_portraits(
+            [
+                (home_lineup, home_hidden_norm),
+                (away_lineup, away_hidden_norm),
+            ]
+        )
+
+        # Enrich home & away starters in deterministic order
         enriched_home_all = [
-            self._enrich_player(p, home_club_name, home_crest, home_hidden_norm)
-            for p in game.get("home_lineup", [])
+            self._enrich_player(
+                p, home_club_name, home_crest, home_hidden_norm, prefetched_portraits
+            )
+            for p in home_lineup
         ]
         enriched_away_all = [
-            self._enrich_player(p, away_club_name, away_crest, away_hidden_norm)
-            for p in game.get("away_lineup", [])
+            self._enrich_player(
+                p, away_club_name, away_crest, away_hidden_norm, prefetched_portraits
+            )
+            for p in away_lineup
         ]
 
         # Filter out hidden puzzle players so the video doesn't spoil today's puzzle

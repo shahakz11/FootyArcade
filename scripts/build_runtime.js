@@ -92,6 +92,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  { src: 'src/hub-cards.css', out: 'games/hub-cards.min.css', css: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
     out: `games/engines/${game}.min.js`,
@@ -630,6 +631,8 @@ function buildStandaloneTarget(target, bilingualKeys) {
   let content = result.outputFiles[0].text;
   if (target.js) {
     content = compactHtmlTemplateWhitespace(content);
+  } else if (target.css) {
+    content = compactMinifiedCss(content);
   }
   return [{ relOut: target.out, absOut: outfile, content }];
 }

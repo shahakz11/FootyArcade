@@ -57,29 +57,19 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     (!rawUrl && isSpanishLocale())
       ? '/es/'
       : '/';
-  const buildPermBase = (pathname, gId, pNum) =>
-    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}_p${pNum}.html`;
-  const buildLeagueBase = (pathname, gId) =>
-    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}.html`;
+  const buildGameBase = (pathname, gId, suffix = '') =>
+    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}${suffix}.html`;
   try {
     const parsed = new URL(base, 'https://playmaker.best');
     const resolvedGameId = resolveCampaignGameId(parsed.pathname);
     const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
     const isSameOriginOrLocal =
-      parsed.hostname === 'playmaker.best' ||
-      parsed.hostname === 'www.playmaker.best' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      (typeof window !== 'undefined' &&
-        window.location &&
-        parsed.hostname === window.location.hostname);
+      /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(parsed.hostname) ||
+      (typeof window !== 'undefined' && parsed.hostname === window.location?.hostname);
 
-    const queryLeague = (parsed.searchParams.get('league') || '').trim().toLowerCase();
-    const rawActiveLeague =
-      typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-        ? window.FootyLeagueMode.active
-        : null;
     const psp = parsed.searchParams;
+    const queryLeague = (psp.get('league') || '').trim().toLowerCase();
+    const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
     const activeLeague =
       rawActiveLeague?.slug &&
@@ -92,7 +82,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
 
     let targetUrl;
     if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
-      targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
+      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId));
       const tsp = targetUrl.searchParams;
       tsp.set('league', leagueSlug);
       const leagueMatch =
@@ -115,22 +105,15 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
         if (leaguePage > 0) tsp.set('p', String(leaguePage));
       }
     } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
-      targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));
+      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId, `_p${resolvedPuzzleNum}`));
     } else {
       targetUrl = parsed;
     }
 
     const sp = targetUrl.searchParams;
-    [
-      'utm_source',
-      'utm_medium',
-      'utm_campaign',
-      'utm_content',
-      'utm_term',
-      'ref',
-      'source',
-      'c',
-    ].forEach((k) => sp.delete(k));
+    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
+      .split(',')
+      .forEach((k) => sp.delete(k));
     if (source) {
       sp.set('utm_source', source);
       sp.set('utm_medium', 'social_share');
@@ -143,12 +126,12 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
     return targetUrl.toString();
   } catch (e) {
-    const clean = (base || 'https://playmaker.best/').split('#')[0].split('?')[0];
+    const clean = (base || 'https://playmaker.best/').split(/[?#]/)[0];
     const resolvedGameId = resolveCampaignGameId(clean);
     const resolvedPuzzleNum = resolvePuzzleNum(clean);
     const finalBase =
       resolvedGameId && resolvedPuzzleNum > 0
-        ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
+        ? buildGameBase(clean, resolvedGameId, `_p${resolvedPuzzleNum}`)
         : clean;
     const parts = [];
     if (source) {
@@ -639,27 +622,19 @@ export function shareWhatsApp(opts) {
 
 export function remapEmojiGrid(gridStr) {
   if (!gridStr) return '';
-  const prefs = getDisplayPrefs();
+  const { contrast, theme } = getDisplayPrefs();
   let out = String(gridStr);
-  if (prefs.contrast === 'high') {
-    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  }
-  if (prefs.theme === 'light') {
-    out = out.replace(/⬛/g, '⬜');
-  }
-  return out;
+  if (contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+  return theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
 }
 
 export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  const cells = [];
+  let out = '';
   for (let i = 0; i < maxScore; i++) {
-    cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+    if (i && !(i % 5)) out += '\n';
+    out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
   }
-  const rows = [];
-  for (let i = 0; i < cells.length; i += 5) {
-    rows.push(cells.slice(i, i + 5).join(''));
-  }
-  return remapEmojiGrid(rows.join('\n'));
+  return remapEmojiGrid(out);
 }
 
 function _showManualCopyBox(text) {

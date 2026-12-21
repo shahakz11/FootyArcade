@@ -67,10 +67,8 @@ export function readRawChallengeParam(
   loc = typeof window !== 'undefined' ? window.location : null
 ) {
   try {
-    return loc
-      ? (new URLSearchParams((loc.hash || '').replace(/^#/, '')).get('c') ??
-          new URLSearchParams(loc.search || '').get('c'))
-      : null;
+    const getC = (s) => new URLSearchParams(s || '').get('c');
+    return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
   } catch (_) {
     return null;
   }
@@ -320,7 +318,7 @@ const GAME_START_TRIGGER_EVENTS = new Set([
   'game_end',
 ]);
 const NAVIGATION_EVENTS = new Set(
-  'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+  'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
     ','
   )
 );
@@ -901,8 +899,8 @@ function findClosestControl(target, selector) {
 
 const SOCIAL_HOST_RE =
   /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
-const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html(?:[?#].*)?$/i;
-const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
+const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
+const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
 const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
 
 function resolveSocialPlatform(href) {

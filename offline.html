@@ -1,355 +1,355 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Offline | Playmaker</title>
-  <meta name="robots" content="noindex, nofollow"/>
-  <script>
-    (function () {
-      var theme = 'dark', contrast = 'default';
-      try {
-        var raw = localStorage.getItem('footy_v2_display_prefs');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            if (parsed.theme === 'light' || parsed.theme === 'dark') theme = parsed.theme;
-            if (parsed.contrast === 'high' || parsed.contrast === 'default') contrast = parsed.contrast;
-          }
-        }
-      } catch (e) {}
-      var root = document.documentElement;
-      if (root) {
-        root.setAttribute('data-theme', theme);
-        root.setAttribute('data-contrast', contrast);
-        if (root.classList) {
-          if (theme === 'light') root.classList.remove('dark');
-          else root.classList.add('dark');
-        }
-      }
-    })();
-  </script>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #080b12;
-      --header-bg: rgba(8, 11, 18, 0.88);
-      --header-border: rgba(255, 255, 255, 0.08);
-      --surface: rgba(17, 23, 38, 0.92);
-      --surface-border: rgba(255, 255, 255, 0.12);
-      --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-      --grid-line: rgba(255, 255, 255, 0.03);
-      --bg-glow: rgba(57, 255, 20, 0.12);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --footer-muted: rgba(203, 213, 225, 0.65);
-      --accent: #39ff14;
-      --accent-dark: #051404;
-      --accent-soft: rgba(57, 255, 20, 0.1);
-      --accent-soft-hover: rgba(57, 255, 20, 0.2);
-      --accent-border: rgba(57, 255, 20, 0.4);
-      --accent-shadow: rgba(57, 255, 20, 0.22);
-      --amber: #f59e0b;
-      --amber-soft: rgba(245, 158, 11, 0.14);
-      --amber-border: rgba(245, 158, 11, 0.35);
-      --btn-secondary-bg: rgba(255, 255, 255, 0.06);
-      --btn-secondary-hover: rgba(255, 255, 255, 0.12);
-      --btn-secondary-border: rgba(255, 255, 255, 0.14);
-      --focus-primary: #ffffff;
-    }
-    :root[data-theme="light"] {
-      color-scheme: light;
-      --bg: #f6f7f9;
-      --header-bg: rgba(255, 255, 255, 0.92);
-      --header-border: rgba(15, 23, 42, 0.1);
-      --surface: #ffffff;
-      --surface-border: rgba(15, 23, 42, 0.12);
-      --card-shadow: 0 20px 48px rgba(15, 23, 42, 0.1);
-      --grid-line: rgba(15, 23, 42, 0.04);
-      --bg-glow: rgba(13, 122, 58, 0.08);
-      --text: #111827;
-      --muted: #475569;
-      --footer-muted: #64748b;
-      --accent: #0d7a3a;
-      --accent-dark: #ffffff;
-      --accent-soft: rgba(13, 122, 58, 0.08);
-      --accent-soft-hover: rgba(13, 122, 58, 0.16);
-      --accent-border: rgba(13, 122, 58, 0.35);
-      --accent-shadow: rgba(13, 122, 58, 0.22);
-      --amber: #b45309;
-      --amber-soft: rgba(180, 83, 9, 0.1);
-      --amber-border: rgba(180, 83, 9, 0.3);
-      --btn-secondary-bg: #f1f4f8;
-      --btn-secondary-hover: #e2e8f0;
-      --btn-secondary-border: rgba(15, 23, 42, 0.16);
-      --focus-primary: #0f172a;
-    }
-    :root[data-contrast="high"] {
-      --accent: #f5793a;
-      --accent-dark: #051404;
-      --accent-soft: rgba(245, 121, 58, 0.14);
-      --accent-soft-hover: rgba(245, 121, 58, 0.24);
-      --accent-border: rgba(245, 121, 58, 0.55);
-      --accent-shadow: rgba(245, 121, 58, 0.25);
-      --bg-glow: rgba(245, 121, 58, 0.14);
-      --amber: #85c0f9;
-      --amber-soft: rgba(133, 192, 249, 0.14);
-      --amber-border: rgba(133, 192, 249, 0.45);
-    }
-    :root[data-theme="light"][data-contrast="high"] {
-      --accent: #c2410c;
-      --accent-dark: #ffffff;
-      --accent-soft: rgba(194, 65, 12, 0.1);
-      --accent-soft-hover: rgba(194, 65, 12, 0.18);
-      --accent-border: rgba(194, 65, 12, 0.45);
-      --accent-shadow: rgba(194, 65, 12, 0.22);
-      --bg-glow: rgba(194, 65, 12, 0.08);
-      --amber: #0369a1;
-      --amber-soft: rgba(3, 105, 161, 0.1);
-      --amber-border: rgba(3, 105, 161, 0.35);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 50% 0%, var(--bg-glow), transparent 55%),
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-      background-size: 100% 100%, 36px 36px, 36px 36px;
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      line-height: 1.5;
-    }
-    header {
-      width: 100%;
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid var(--header-border);
-      background: var(--header-bg);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.625rem;
-      color: var(--text);
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 1.125rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent-border);
-      flex-shrink: 0;
-    }
-    .header-link {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 0.8125rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 0.45rem 0.85rem;
-      border-radius: 0.5rem;
-      border: 1px solid var(--accent-border);
-      background: var(--accent-soft);
-    }
-    .header-link:hover, .header-link:focus-visible {
-      background: var(--accent-soft-hover);
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    main {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1.5rem;
-    }
-    .card {
-      width: 100%;
-      max-width: 28rem;
-      background: var(--surface);
-      border: 1px solid var(--surface-border);
-      border-radius: 1.25rem;
-      padding: 2rem 1.75rem;
-      text-align: center;
-      box-shadow: var(--card-shadow);
-    }
-    .icon-wrap {
-      width: 4rem;
-      height: 4rem;
-      margin: 0 auto 1.25rem;
-      border-radius: 1rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--amber-soft);
-      border: 1px solid var(--amber-border);
-      color: var(--amber);
-    }
-    .badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--amber);
-      margin-bottom: 0.5rem;
-    }
-    h1 {
-      font-size: 1.875rem;
-      font-weight: 900;
-      letter-spacing: -0.01em;
-      text-transform: uppercase;
-      font-style: italic;
-      margin-bottom: 0.75rem;
-      color: var(--text);
-    }
-    p {
-      color: var(--muted);
-      font-size: 0.95rem;
-      margin-bottom: 1.75rem;
-    }
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .btn-primary {
-      width: 100%;
-      appearance: none;
-      border: none;
-      border-radius: 0.75rem;
-      padding: 0.875rem 1.25rem;
-      background: var(--accent);
-      color: var(--accent-dark);
-      font-size: 0.95rem;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      box-shadow: 0 10px 24px var(--accent-shadow);
-    }
-    .btn-primary:hover, .btn-primary:focus-visible {
-      filter: brightness(1.08);
-      outline: 2px solid var(--focus-primary);
-      outline-offset: 2px;
-    }
-    .btn-secondary {
-      width: 100%;
-      display: inline-block;
-      text-decoration: none;
-      border-radius: 0.75rem;
-      padding: 0.825rem 1.25rem;
-      background: var(--btn-secondary-bg);
-      border: 1px solid var(--btn-secondary-border);
-      color: var(--text);
-      font-size: 0.925rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      text-transform: uppercase;
-    }
-    .btn-secondary:hover, .btn-secondary:focus-visible {
-      background: var(--btn-secondary-hover);
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .lang-row {
-      margin-top: 1.25rem;
-      font-size: 0.8125rem;
-      color: var(--muted);
-    }
-    .lang-row a {
-      color: var(--accent);
-      text-decoration: underline;
-    }
-    footer {
-      text-align: center;
-      padding: 1rem 1.5rem 1.5rem;
-      font-size: 0.75rem;
-      color: var(--footer-muted);
-    }
-    footer a {
-      color: var(--muted);
-      text-decoration: none;
-      margin: 0 0.4rem;
-    }
-    footer a:hover {
-      color: var(--accent);
-      text-decoration: underline;
-    }
-  </style>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Offline | Playmaker</title>
+<meta name="robots" content="noindex, nofollow"/>
+<script>
+(function () {
+var theme = 'dark', contrast = 'default';
+try {
+var raw = localStorage.getItem('footy_v2_display_prefs');
+if (raw) {
+var parsed = JSON.parse(raw);
+if (parsed && typeof parsed === 'object') {
+if (parsed.theme === 'light' || parsed.theme === 'dark') theme = parsed.theme;
+if (parsed.contrast === 'high' || parsed.contrast === 'default') contrast = parsed.contrast;
+}
+}
+} catch (e) {}
+var root = document.documentElement;
+if (root) {
+root.setAttribute('data-theme', theme);
+root.setAttribute('data-contrast', contrast);
+if (root.classList) {
+if (theme === 'light') root.classList.remove('dark');
+else root.classList.add('dark');
+}
+}
+})();
+</script>
+<style>
+:root {
+color-scheme: dark;
+--bg: #080b12;
+--header-bg: rgba(8, 11, 18, 0.88);
+--header-border: rgba(255, 255, 255, 0.08);
+--surface: rgba(17, 23, 38, 0.92);
+--surface-border: rgba(255, 255, 255, 0.12);
+--card-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+--grid-line: rgba(255, 255, 255, 0.03);
+--bg-glow: rgba(57, 255, 20, 0.12);
+--text: #f8fafc;
+--muted: #cbd5e1;
+--footer-muted: rgba(203, 213, 225, 0.65);
+--accent: #39ff14;
+--accent-dark: #051404;
+--accent-soft: rgba(57, 255, 20, 0.1);
+--accent-soft-hover: rgba(57, 255, 20, 0.2);
+--accent-border: rgba(57, 255, 20, 0.4);
+--accent-shadow: rgba(57, 255, 20, 0.22);
+--amber: #f59e0b;
+--amber-soft: rgba(245, 158, 11, 0.14);
+--amber-border: rgba(245, 158, 11, 0.35);
+--btn-secondary-bg: rgba(255, 255, 255, 0.06);
+--btn-secondary-hover: rgba(255, 255, 255, 0.12);
+--btn-secondary-border: rgba(255, 255, 255, 0.14);
+--focus-primary: #ffffff;
+}
+:root[data-theme="light"] {
+color-scheme: light;
+--bg: #f6f7f9;
+--header-bg: rgba(255, 255, 255, 0.92);
+--header-border: rgba(15, 23, 42, 0.1);
+--surface: #ffffff;
+--surface-border: rgba(15, 23, 42, 0.12);
+--card-shadow: 0 20px 48px rgba(15, 23, 42, 0.1);
+--grid-line: rgba(15, 23, 42, 0.04);
+--bg-glow: rgba(13, 122, 58, 0.08);
+--text: #111827;
+--muted: #475569;
+--footer-muted: #64748b;
+--accent: #0d7a3a;
+--accent-dark: #ffffff;
+--accent-soft: rgba(13, 122, 58, 0.08);
+--accent-soft-hover: rgba(13, 122, 58, 0.16);
+--accent-border: rgba(13, 122, 58, 0.35);
+--accent-shadow: rgba(13, 122, 58, 0.22);
+--amber: #b45309;
+--amber-soft: rgba(180, 83, 9, 0.1);
+--amber-border: rgba(180, 83, 9, 0.3);
+--btn-secondary-bg: #f1f4f8;
+--btn-secondary-hover: #e2e8f0;
+--btn-secondary-border: rgba(15, 23, 42, 0.16);
+--focus-primary: #0f172a;
+}
+:root[data-contrast="high"] {
+--accent: #f5793a;
+--accent-dark: #051404;
+--accent-soft: rgba(245, 121, 58, 0.14);
+--accent-soft-hover: rgba(245, 121, 58, 0.24);
+--accent-border: rgba(245, 121, 58, 0.55);
+--accent-shadow: rgba(245, 121, 58, 0.25);
+--bg-glow: rgba(245, 121, 58, 0.14);
+--amber: #85c0f9;
+--amber-soft: rgba(133, 192, 249, 0.14);
+--amber-border: rgba(133, 192, 249, 0.45);
+}
+:root[data-theme="light"][data-contrast="high"] {
+--accent: #c2410c;
+--accent-dark: #ffffff;
+--accent-soft: rgba(194, 65, 12, 0.1);
+--accent-soft-hover: rgba(194, 65, 12, 0.18);
+--accent-border: rgba(194, 65, 12, 0.45);
+--accent-shadow: rgba(194, 65, 12, 0.22);
+--bg-glow: rgba(194, 65, 12, 0.08);
+--amber: #0369a1;
+--amber-soft: rgba(3, 105, 161, 0.1);
+--amber-border: rgba(3, 105, 161, 0.35);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+justify-content: space-between;
+background-color: var(--bg);
+background-image:
+radial-gradient(circle at 50% 0%, var(--bg-glow), transparent 55%),
+linear-gradient(var(--grid-line) 1px, transparent 1px),
+linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+background-size: 100% 100%, 36px 36px, 36px 36px;
+color: var(--text);
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+line-height: 1.5;
+}
+header {
+width: 100%;
+padding: 1rem 1.5rem;
+border-bottom: 1px solid var(--header-border);
+background: var(--header-bg);
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 1rem;
+}
+.brand {
+display: inline-flex;
+align-items: center;
+gap: 0.625rem;
+color: var(--text);
+text-decoration: none;
+font-weight: 800;
+font-size: 1.125rem;
+letter-spacing: 0.08em;
+text-transform: uppercase;
+}
+.brand-dot {
+width: 10px;
+height: 10px;
+border-radius: 999px;
+background: var(--accent);
+box-shadow: 0 0 12px var(--accent-border);
+flex-shrink: 0;
+}
+.header-link {
+color: var(--accent);
+text-decoration: none;
+font-size: 0.8125rem;
+font-weight: 700;
+text-transform: uppercase;
+letter-spacing: 0.05em;
+padding: 0.45rem 0.85rem;
+border-radius: 0.5rem;
+border: 1px solid var(--accent-border);
+background: var(--accent-soft);
+}
+.header-link:hover, .header-link:focus-visible {
+background: var(--accent-soft-hover);
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+}
+main {
+flex: 1;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 1.5rem;
+}
+.card {
+width: 100%;
+max-width: 28rem;
+background: var(--surface);
+border: 1px solid var(--surface-border);
+border-radius: 1.25rem;
+padding: 2rem 1.75rem;
+text-align: center;
+box-shadow: var(--card-shadow);
+}
+.icon-wrap {
+width: 4rem;
+height: 4rem;
+margin: 0 auto 1.25rem;
+border-radius: 1rem;
+display: flex;
+align-items: center;
+justify-content: center;
+background: var(--amber-soft);
+border: 1px solid var(--amber-border);
+color: var(--amber);
+}
+.badge {
+display: inline-block;
+font-size: 0.75rem;
+font-weight: 700;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+color: var(--amber);
+margin-bottom: 0.5rem;
+}
+h1 {
+font-size: 1.875rem;
+font-weight: 900;
+letter-spacing: -0.01em;
+text-transform: uppercase;
+font-style: italic;
+margin-bottom: 0.75rem;
+color: var(--text);
+}
+p {
+color: var(--muted);
+font-size: 0.95rem;
+margin-bottom: 1.75rem;
+}
+.actions {
+display: flex;
+flex-direction: column;
+gap: 0.75rem;
+}
+.btn-primary {
+width: 100%;
+appearance: none;
+border: none;
+border-radius: 0.75rem;
+padding: 0.875rem 1.25rem;
+background: var(--accent);
+color: var(--accent-dark);
+font-size: 0.95rem;
+font-weight: 800;
+letter-spacing: 0.04em;
+text-transform: uppercase;
+cursor: pointer;
+box-shadow: 0 10px 24px var(--accent-shadow);
+}
+.btn-primary:hover, .btn-primary:focus-visible {
+filter: brightness(1.08);
+outline: 2px solid var(--focus-primary);
+outline-offset: 2px;
+}
+.btn-secondary {
+width: 100%;
+display: inline-block;
+text-decoration: none;
+border-radius: 0.75rem;
+padding: 0.825rem 1.25rem;
+background: var(--btn-secondary-bg);
+border: 1px solid var(--btn-secondary-border);
+color: var(--text);
+font-size: 0.925rem;
+font-weight: 700;
+letter-spacing: 0.03em;
+text-transform: uppercase;
+}
+.btn-secondary:hover, .btn-secondary:focus-visible {
+background: var(--btn-secondary-hover);
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+}
+.lang-row {
+margin-top: 1.25rem;
+font-size: 0.8125rem;
+color: var(--muted);
+}
+.lang-row a {
+color: var(--accent);
+text-decoration: underline;
+}
+footer {
+text-align: center;
+padding: 1rem 1.5rem 1.5rem;
+font-size: 0.75rem;
+color: var(--footer-muted);
+}
+footer a {
+color: var(--muted);
+text-decoration: none;
+margin: 0 0.4rem;
+}
+footer a:hover {
+color: var(--accent);
+text-decoration: underline;
+}
+</style>
 </head>
 <body>
-  <header>
-    <a href="/" class="brand">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <span>Playmaker</span>
-    </a>
-    <a href="/" class="header-link">Arcade Lobby</a>
-  </header>
+<header>
+<a href="/" class="brand">
+<span class="brand-dot" aria-hidden="true"></span>
+<span>Playmaker</span>
+</a>
+<a href="/" class="header-link">Arcade Lobby</a>
+</header>
 
-  <main>
-    <section class="card" aria-labelledby="offline-heading">
-      <div class="icon-wrap" aria-hidden="true">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="2" y1="2" x2="22" y2="22"/>
-          <path d="M8.5 16.5a5 5 0 0 1 7 0"/>
-          <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
-          <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
-          <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
-          <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
-          <line x1="12" y1="20" x2="12.01" y2="20"/>
-        </svg>
-      </div>
-      <div class="badge">Connection Lost</div>
-      <h1 id="offline-heading">You're Offline</h1>
-      <p>
-        This match hasn't been saved for offline play yet. Check your internet connection and try again, or return to the Playmaker lobby.
-      </p>
-      <div class="actions">
-        <button type="button" id="retry-btn" class="btn-primary">Try Again</button>
-        <a href="/" class="btn-secondary">Back to Arcade Lobby</a>
-      </div>
-      <div class="lang-row">
-        ¿Prefieres español? <a href="/es/offline.html">Ver en español</a>
-      </div>
-    </section>
-  </main>
+<main>
+<section class="card" aria-labelledby="offline-heading">
+<div class="icon-wrap" aria-hidden="true">
+<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="2" y1="2" x2="22" y2="22"/>
+<path d="M8.5 16.5a5 5 0 0 1 7 0"/>
+<path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+<path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+<path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+<path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+<line x1="12" y1="20" x2="12.01" y2="20"/>
+</svg>
+</div>
+<div class="badge">Connection Lost</div>
+<h1 id="offline-heading">You're Offline</h1>
+<p>
+This match hasn't been saved for offline play yet. Check your internet connection and try again, or return to the Playmaker lobby.
+</p>
+<div class="actions">
+<button type="button" id="retry-btn" class="btn-primary">Try Again</button>
+<a href="/" class="btn-secondary">Back to Arcade Lobby</a>
+</div>
+<div class="lang-row">
+¿Prefieres español? <a href="/es/offline.html">Ver en español</a>
+</div>
+</section>
+</main>
 
-  <footer>
-    <div>PLAYMAKER &copy; 2026</div>
-    <div>
-      <a href="/">Home</a>
-      <span aria-hidden="true">&middot;</span>
-      <a href="/es/">Español</a>
-    </div>
-  </footer>
+<footer>
+<div>PLAYMAKER &copy; 2026</div>
+<div>
+<a href="/">Home</a>
+<span aria-hidden="true">&middot;</span>
+<a href="/es/">Español</a>
+</div>
+</footer>
 
-  <script>
-    (function () {
-      var btn = document.getElementById('retry-btn');
-      if (btn) {
-        btn.addEventListener('click', function () {
-          window.location.reload();
-        });
-      }
-      window.addEventListener('online', function () {
-        window.location.reload();
-      });
-    })();
-  </script>
+<script>
+(function () {
+var btn = document.getElementById('retry-btn');
+if (btn) {
+btn.addEventListener('click', function () {
+window.location.reload();
+});
+}
+window.addEventListener('online', function () {
+window.location.reload();
+});
+})();
+</script>
 </body>
 </html>
