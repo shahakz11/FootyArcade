@@ -57,29 +57,19 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     (!rawUrl && isSpanishLocale())
       ? '/es/'
       : '/';
-  const buildPermBase = (pathname, gId, pNum) =>
-    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}_p${pNum}.html`;
-  const buildLeagueBase = (pathname, gId) =>
-    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}.html`;
+  const buildGameBase = (pathname, gId, suffix = '') =>
+    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}${suffix}.html`;
   try {
     const parsed = new URL(base, 'https://playmaker.best');
     const resolvedGameId = resolveCampaignGameId(parsed.pathname);
     const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
     const isSameOriginOrLocal =
-      parsed.hostname === 'playmaker.best' ||
-      parsed.hostname === 'www.playmaker.best' ||
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      (typeof window !== 'undefined' &&
-        window.location &&
-        parsed.hostname === window.location.hostname);
+      /^(?:(?:www\.)?playmaker\.best|localhost|127\.0\.0\.1)$/.test(parsed.hostname) ||
+      (typeof window !== 'undefined' && parsed.hostname === window.location?.hostname);
 
-    const queryLeague = (parsed.searchParams.get('league') || '').trim().toLowerCase();
-    const rawActiveLeague =
-      typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-        ? window.FootyLeagueMode.active
-        : null;
     const psp = parsed.searchParams;
+    const queryLeague = (psp.get('league') || '').trim().toLowerCase();
+    const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
     const activeLeague =
       rawActiveLeague?.slug &&
@@ -92,7 +82,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
 
     let targetUrl;
     if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
-      targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
+      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId));
       const tsp = targetUrl.searchParams;
       tsp.set('league', leagueSlug);
       const leagueMatch =
@@ -115,22 +105,15 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
         if (leaguePage > 0) tsp.set('p', String(leaguePage));
       }
     } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
-      targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));
+      targetUrl = new URL(buildGameBase(parsed.pathname, resolvedGameId, `_p${resolvedPuzzleNum}`));
     } else {
       targetUrl = parsed;
     }
 
     const sp = targetUrl.searchParams;
-    [
-      'utm_source',
-      'utm_medium',
-      'utm_campaign',
-      'utm_content',
-      'utm_term',
-      'ref',
-      'source',
-      'c',
-    ].forEach((k) => sp.delete(k));
+    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
+      .split(',')
+      .forEach((k) => sp.delete(k));
     if (source) {
       sp.set('utm_source', source);
       sp.set('utm_medium', 'social_share');
@@ -143,12 +126,12 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
     return targetUrl.toString();
   } catch (e) {
-    const clean = (base || 'https://playmaker.best/').split('#')[0].split('?')[0];
+    const clean = (base || 'https://playmaker.best/').split(/[?#]/)[0];
     const resolvedGameId = resolveCampaignGameId(clean);
     const resolvedPuzzleNum = resolvePuzzleNum(clean);
     const finalBase =
       resolvedGameId && resolvedPuzzleNum > 0
-        ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
+        ? buildGameBase(clean, resolvedGameId, `_p${resolvedPuzzleNum}`)
         : clean;
     const parts = [];
     if (source) {
@@ -166,19 +149,14 @@ function _buildChallengePayloadFromOpts(opts) {
     return opts.challengePayload;
   }
   const score = opts.score;
-  const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
-  if (
-    score === undefined ||
-    score === null ||
-    !Number.isInteger(Number(maxScore)) ||
-    Number(maxScore) < 1
-  ) {
+  const maxScore = opts.maxScore ?? 10;
+  if (score == null || !Number.isInteger(Number(maxScore)) || Number(maxScore) < 1) {
     return null;
   }
   const won = !!opts.won;
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-  const lives = opts.lives !== undefined && opts.lives !== null ? opts.lives : 0;
-  const name = opts.challengerName !== undefined ? opts.challengerName : getChallengeName();
+  const lives = opts.lives ?? 0;
+  const name = opts.challengerName ?? getChallengeName();
   const payload = { score, maxScore, lives, outcome, name };
   if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
     payload.rarityScore = Math.round(Number(opts.rarityScore));
@@ -186,9 +164,20 @@ function _buildChallengePayloadFromOpts(opts) {
   return payload;
 }
 
+export function extractRarityEventFields(opts) {
+  if (!opts || !Number.isFinite(opts.rarityScore)) return;
+  const tier = opts.rarityTierKey || opts.rarityTier;
+  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+  return {
+    rarity_score: Math.round(opts.rarityScore),
+    ...(tier && { rarity_tier: tier }),
+    ...(pick && { rarest_pick: pick }),
+  };
+}
+
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
-  const shareSurface = (opts && (opts.shareSurface || opts.share_surface)) || '';
-  const eventParams = {
+  const shareSurface = opts?.shareSurface || opts?.share_surface;
+  trackEvent('share', {
     method,
     shareChannel,
     shareUrl,
@@ -199,24 +188,22 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
     score: opts.score,
     maxScore: opts.maxScore,
     lives: opts.lives,
-  };
-  if (shareSurface) {
-    eventParams.share_surface = shareSurface;
-  }
-  trackEvent('share', eventParams);
+    ...(shareSurface && { share_surface: shareSurface }),
+    ...extractRarityEventFields(opts),
+  });
 }
 
 export function buildShareText(opts, source) {
   opts = opts || runtimeState.lastEndGameOpts || {};
   const meta = getActiveGameMetadata();
   const gameId = opts.gameId || meta.gameId;
-  const puzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-  const score = opts.score !== undefined ? opts.score : 0;
-  const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
+  const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+  const score = opts.score ?? 0;
+  const maxScore = opts.maxScore ?? 10;
   const won = !!opts.won;
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
   const isPartial = outcome === 'partial';
-  const lives = opts.lives !== undefined ? opts.lives : 0;
+  const lives = opts.lives ?? 0;
   const shareSource = source || opts.shareSource || opts.source || 'share';
   const challengePayload = _buildChallengePayloadFromOpts(opts);
   const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
@@ -236,16 +223,13 @@ export function buildShareText(opts, source) {
     try {
       resolvedSharePath = new URL(opts.url, 'https://playmaker.best').pathname;
     } catch (_) {
-      resolvedSharePath = String(opts.url).split('?')[0].split('#')[0];
+      resolvedSharePath = String(opts.url).split(/[?#]/)[0];
     }
-  } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-    resolvedSharePath = window.location.pathname;
+  } else if (typeof window !== 'undefined') {
+    resolvedSharePath = window.location?.pathname || '';
   }
   const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedSharePath);
-  const rawActiveLeague =
-    typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-      ? window.FootyLeagueMode.active
-      : null;
+  const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
   const activeLeagueName =
     rawActiveLeague?.slug &&
     rawActiveLeague?.leagueName &&
@@ -508,16 +492,19 @@ export function buildShareText(opts, source) {
 
 function isMobileOrTouchDevice() {
   if (typeof navigator === 'undefined') return false;
-  if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) return true;
-  const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
-  if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+  if (
+    navigator.maxTouchPoints > 0 ||
+    /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent || ''
+    )
+  ) {
     return true;
   }
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    try {
-      if (window.matchMedia('(pointer: coarse)').matches) return true;
-    } catch (_) {}
-  }
+  try {
+    return Boolean(
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
+    );
+  } catch (_) {}
   return false;
 }
 
@@ -574,7 +561,7 @@ export function share(opts) {
   opts = opts || runtimeState.lastEndGameOpts || {};
   const meta = getActiveGameMetadata();
   const resolvedGameId = opts.gameId || meta.gameId;
-  const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
   const fallbackSource = opts.source || opts.shareSource || 'share';
 
   if (
@@ -626,7 +613,7 @@ export function shareWhatsApp(opts) {
   const meta = getActiveGameMetadata();
   const shareSource = 'whatsapp';
   const resolvedGameId = opts.gameId || meta.gameId;
-  const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
   const text = buildShareText(opts, shareSource);
   const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
   _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
@@ -639,27 +626,19 @@ export function shareWhatsApp(opts) {
 
 export function remapEmojiGrid(gridStr) {
   if (!gridStr) return '';
-  const prefs = getDisplayPrefs();
+  const { contrast, theme } = getDisplayPrefs();
   let out = String(gridStr);
-  if (prefs.contrast === 'high') {
-    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  }
-  if (prefs.theme === 'light') {
-    out = out.replace(/⬛/g, '⬜');
-  }
-  return out;
+  if (contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+  return theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
 }
 
 export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  const cells = [];
+  let out = '';
   for (let i = 0; i < maxScore; i++) {
-    cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+    if (i && !(i % 5)) out += '\n';
+    out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
   }
-  const rows = [];
-  for (let i = 0; i < cells.length; i += 5) {
-    rows.push(cells.slice(i, i + 5).join(''));
-  }
-  return remapEmojiGrid(rows.join('\n'));
+  return remapEmojiGrid(out);
 }
 
 function _showManualCopyBox(text) {
@@ -680,23 +659,14 @@ function _showManualCopyBox(text) {
   let labelEl = $id('fa-manual-copy-label');
 
   if (!box) {
-    box = $el('div');
-    box.id = 'fa-manual-copy-box';
-    box.className = 'fa-manual-copy-box';
-
-    labelEl = $el('label');
-    labelEl.id = 'fa-manual-copy-label';
-    labelEl.className = 'fa-manual-copy-label';
+    const mk = (tag, id) => Object.assign($el(tag), { id, className: id });
+    box = mk('div', 'fa-manual-copy-box');
+    labelEl = mk('label', 'fa-manual-copy-label');
     labelEl.setAttribute?.('for', 'fa-manual-copy-textarea');
-
-    textarea = $el('textarea');
-    textarea.id = 'fa-manual-copy-textarea';
-    textarea.className = 'fa-manual-copy-textarea';
-    textarea.readOnly = true;
+    textarea = Object.assign(mk('textarea', 'fa-manual-copy-textarea'), { readOnly: true });
     textarea.setAttribute?.('readonly', 'readonly');
     textarea.setAttribute?.('rows', '4');
     textarea.setAttribute?.('aria-label', promptText);
-
     box.appendChild(labelEl);
     box.appendChild(textarea);
 
@@ -722,10 +692,8 @@ function _showManualCopyBox(text) {
 
 function _fallbackShare(text) {
   let copied;
-  const ta = $el('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.opacity = '0';
+  const ta = Object.assign($el('textarea'), { value: text });
+  Object.assign(ta.style, { position: 'fixed', opacity: '0' });
   document.body.appendChild(ta);
   try {
     ta.select();
@@ -733,13 +701,9 @@ function _fallbackShare(text) {
   } catch (_) {
     copied = false;
   } finally {
-    if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') {
-      ta.parentNode.removeChild(ta);
-    } else if (document.body && typeof document.body.removeChild === 'function') {
-      try {
-        document.body.removeChild(ta);
-      } catch (_) {}
-    }
+    try {
+      (ta.parentNode || document.body)?.removeChild?.(ta);
+    } catch (_) {}
   }
 
   if (copied) {
