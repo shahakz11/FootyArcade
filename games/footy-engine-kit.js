@@ -609,29 +609,80 @@
   }
 
   /**
+   * Resolve shared class modifier, tooltip title, and localized screen-reader text for a rarity badge.
+   *
+   * @param {number} weight
+   * @param {string} [variant] - 'pick' (default) | 'popular' | 'rarest' | 'missed'
+   * @returns {{ toneClass: string, title: string, srText: string }}
+   */
+  function getRarityBadgeMeta(weight, variant) {
+    const isEs = isSpanishLocale();
+    if (variant === 'popular') {
+      return {
+        toneClass: 'fa-pick-rarity-badge--popular',
+        title: isEs ? `Más popular (${weight})` : `Most popular (${weight})`,
+        srText: translate(
+          'rarity_badge_popular_sr',
+          isEs
+            ? `Puntuación de rareza más popular ${weight}`
+            : `Most popular rarity score ${weight}`,
+          { weight }
+        ),
+      };
+    }
+    if (variant === 'rarest') {
+      return {
+        toneClass: 'fa-pick-rarity-badge--rarest',
+        title: isEs ? `Más raro posible (${weight})` : `Rarest possible (${weight})`,
+        srText: translate(
+          'rarity_badge_rarest_sr',
+          isEs
+            ? `Puntuación de rareza más rara posible ${weight}`
+            : `Rarest possible rarity score ${weight}`,
+          { weight }
+        ),
+      };
+    }
+    if (variant === 'missed') {
+      return {
+        toneClass: 'fa-pick-rarity-badge--missed',
+        title: isEs ? `Casilla fallada (+${weight})` : `Missed slot (+${weight})`,
+        srText: translate(
+          'rarity_badge_missed_sr',
+          isEs ? `Penalización por casilla fallada ${weight}` : `Missed slot penalty ${weight}`,
+          { weight }
+        ),
+      };
+    }
+    return {
+      toneClass: 'fa-pick-rarity-badge--pick',
+      title: isEs ? `Rareza: ${weight} (menor es más raro)` : `Rarity: ${weight} (lower is rarer)`,
+      srText: translate(
+        'rarity_badge_pick_sr',
+        isEs
+          ? `Puntuación de rareza ${weight}, menor es más raro`
+          : `Rarity score ${weight}, lower is rarer`,
+        { weight }
+      ),
+    };
+  }
+
+  /**
    * Build a compact inline monospace rarity weight badge HTML string for solved board cards.
    *
    * @param {number} weight
    * @param {Object} [opts]
-   * @param {string} [opts.variant] - 'pick' (default) | 'popular' | 'rarest'
+   * @param {string} [opts.variant] - 'pick' (default) | 'popular' | 'rarest' | 'missed'
    * @param {string} [opts.prefix]
    * @returns {string}
    */
   function renderRarityBadgeHtml(weight, opts) {
-    const w = clampWeight(weight);
     const variant = (opts && opts.variant) || 'pick';
-    const isEs = isSpanishLocale();
+    const w = variant === 'missed' ? Math.round(Number(weight) || 100) : clampWeight(weight);
     const prefix = opts && opts.prefix ? `${escapeHtml(opts.prefix)} ` : '';
-    let tone = 'bg-accent/15 text-accent border-accent/30';
-    let title = isEs ? `Rareza: ${w} (menor es más raro)` : `Rarity: ${w} (lower is rarer)`;
-    if (variant === 'popular') {
-      tone = 'bg-white/10 text-on-surface-variant border-white/15';
-      title = isEs ? `Más popular (${w})` : `Most popular (${w})`;
-    } else if (variant === 'rarest') {
-      tone = 'bg-accent/15 text-accent border-accent/40';
-      title = isEs ? `Más raro posible (${w})` : `Rarest possible (${w})`;
-    }
-    return `<span class="fa-pick-rarity-badge inline-flex items-center font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${tone}" title="${escapeHtml(title)}">${prefix}${w}</span>`;
+    const meta = getRarityBadgeMeta(w, variant);
+    const compactClass = opts && opts.compact ? ' fa-pick-rarity-badge--compact' : '';
+    return `<span class="fa-pick-rarity-badge ${meta.toneClass}${compactClass}" title="${escapeHtml(meta.title)}"><span class="fa-sr-only">${escapeHtml(meta.srText)}</span><span aria-hidden="true">${prefix}${w}</span></span>`;
   }
 
   /**
@@ -645,23 +696,22 @@
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
       return null;
     }
-    const w = clampWeight(weight);
     const variant = (opts && opts.variant) || 'pick';
-    const isEs = isSpanishLocale();
+    const w = variant === 'missed' ? Math.round(Number(weight) || 100) : clampWeight(weight);
     const prefix = opts && opts.prefix ? `${opts.prefix} ` : '';
-    let tone = 'bg-accent/15 text-accent border-accent/30';
-    let title = isEs ? `Rareza: ${w} (menor es más raro)` : `Rarity: ${w} (lower is rarer)`;
-    if (variant === 'popular') {
-      tone = 'bg-white/10 text-on-surface-variant border-white/15';
-      title = isEs ? `Más popular (${w})` : `Most popular (${w})`;
-    } else if (variant === 'rarest') {
-      tone = 'bg-accent/15 text-accent border-accent/40';
-      title = isEs ? `Más raro posible (${w})` : `Rarest possible (${w})`;
-    }
+    const meta = getRarityBadgeMeta(w, variant);
+    const compactClass = opts && opts.compact ? ' fa-pick-rarity-badge--compact' : '';
     const span = document.createElement('span');
-    span.className = `fa-pick-rarity-badge inline-flex items-center font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${tone}`;
-    span.title = title;
-    span.textContent = `${prefix}${w}`;
+    span.className = `fa-pick-rarity-badge ${meta.toneClass}${compactClass}`;
+    span.title = meta.title;
+    const srSpan = document.createElement('span');
+    srSpan.className = 'fa-sr-only';
+    srSpan.textContent = meta.srText;
+    const visualSpan = document.createElement('span');
+    visualSpan.setAttribute('aria-hidden', 'true');
+    visualSpan.textContent = `${prefix}${w}`;
+    span.appendChild(srSpan);
+    span.appendChild(visualSpan);
     return span;
   }
 
@@ -855,97 +905,132 @@
     if (breakdown.length > 0) {
       const tableWrap = mk(
         'div',
-        'mt-2 pt-2 border-t border-white/10 space-y-1 text-[11px]',
+        'mt-2 pt-2 border-t border-white/10 text-[11px]',
         null,
         'modal-rarity-breakdown',
         rarityRow
       );
 
-      const header = mk(
-        'div',
-        'flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant pb-1',
-        null,
-        null,
-        tableWrap
+      const rowsWrap = mk('div', 'fa-rarity-breakdown-scroll', null, null, tableWrap);
+      rowsWrap.setAttribute('tabindex', '0');
+      rowsWrap.setAttribute('role', 'region');
+      rowsWrap.setAttribute(
+        'aria-label',
+        translate(
+          'rarity_breakdown_region',
+          isEs ? 'Desglose de rareza por elección' : 'Per-pick rarity breakdown'
+        )
       );
-      mk('span', 'flex-1 min-w-0', isEs ? 'Tu Elección' : 'Your Pick', null, header);
-      const hPop = mk('span', 'text-right shrink-0', isEs ? 'Más Pop.' : 'Most Pop.', null, header);
-      hPop.style.width = '4.25rem';
-      const hRare = mk('span', 'text-right shrink-0', isEs ? 'Más Raro' : 'Rarest', null, header);
-      hRare.style.width = '3.5rem';
 
-      const rowsWrap = mk('div', 'space-y-1 max-h-44 overflow-y-auto', null, null, tableWrap);
+      const table = mk('table', 'fa-rarity-breakdown-table', null, null, rowsWrap);
+      mk(
+        'caption',
+        'fa-sr-only',
+        translate(
+          'rarity_breakdown_caption',
+          isEs
+            ? 'Comparación de rareza por elección frente a las respuestas más populares y más raras posibles'
+            : 'Per-pick rarity comparison against most popular and rarest possible answers'
+        ),
+        null,
+        table
+      );
+
+      const thead = mk('thead', '', null, null, table);
+      const headerRow = mk('tr', '', null, null, thead);
+      const hPick = mk(
+        'th',
+        '',
+        translate('rarity_col_pick', isEs ? 'Tu Elección' : 'Your Pick'),
+        null,
+        headerRow
+      );
+      hPick.setAttribute('scope', 'col');
+      const hPop = mk(
+        'th',
+        '',
+        translate('rarity_col_popular', isEs ? 'Más Pop.' : 'Most Pop.'),
+        null,
+        headerRow
+      );
+      hPop.setAttribute('scope', 'col');
+      const hRare = mk(
+        'th',
+        '',
+        translate('rarity_col_rarest', isEs ? 'Más Raro' : 'Rarest'),
+        null,
+        headerRow
+      );
+      hRare.setAttribute('scope', 'col');
+
+      const tbody = mk('tbody', '', null, null, table);
+      const missedLabel = translate('rarity_missed_label', isEs ? 'Fallado' : 'Missed');
 
       for (let i = 0; i < breakdown.length; i++) {
         const entry = breakdown[i];
         if (!entry) continue;
-        const row = mk(
-          'div',
-          'flex items-center justify-between gap-2 py-1 border-t border-white/5',
-          null,
-          null,
-          rowsWrap
-        );
+        const row = mk('tr', '', null, null, tbody);
 
-        const pickCell = mk('div', 'flex-1 flex items-center gap-1.5 min-w-0', null, null, row);
+        const pickTd = mk('td', '', null, null, row);
+        const pickCell = mk('div', 'fa-rarity-pick-cell', null, null, pickTd);
         const pickText = entry.name
           ? entry.label
             ? `${entry.label} · ${entry.name}`
             : entry.name
           : entry.label
-            ? `${entry.label} · ${isEs ? 'Fallado' : 'Missed'}`
-            : isEs
-              ? 'Fallado'
-              : 'Missed';
+            ? `${entry.label} · ${missedLabel}`
+            : missedLabel;
         const nameSpan = mk(
           'span',
-          entry.name ? 'text-white font-medium truncate' : 'text-error font-medium truncate',
+          entry.name
+            ? 'fa-rarity-pick-name text-white font-medium'
+            : 'fa-rarity-pick-name text-error font-medium',
           pickText,
           null,
           pickCell
         );
         nameSpan.title = pickText;
 
-        if (entry.name && typeof entry.weight === 'number') {
+        const pickBadge =
+          entry.name && typeof entry.weight === 'number'
+            ? createRarityBadge(entry.weight, { variant: 'pick', compact: true })
+            : createRarityBadge(100, { variant: 'missed', compact: true });
+        if (pickBadge) {
+          pickCell.appendChild(pickBadge);
+        }
+
+        const popTd = mk('td', 'fa-rarity-benchmark-cell', null, null, row);
+        if (entry.mostPopular) {
+          const popWeight = clampWeight(entry.mostPopular.weight);
           mk(
             'span',
-            'font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent/15 text-accent border border-accent/30 shrink-0',
-            String(clampWeight(entry.weight)),
+            'fa-rarity-benchmark-weight text-on-surface-variant',
+            String(popWeight),
             null,
-            pickCell
+            popTd
           );
+          if (entry.mostPopular.name) {
+            mk('span', 'fa-rarity-benchmark-name', entry.mostPopular.name, null, popTd);
+          }
         } else {
+          mk('span', 'fa-rarity-benchmark-weight text-on-surface-variant', '—', null, popTd);
+        }
+
+        const rareTd = mk('td', 'fa-rarity-benchmark-cell', null, null, row);
+        if (entry.rarestPossible) {
+          const rareWeight = clampWeight(entry.rarestPossible.weight);
           mk(
             'span',
-            'font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-error/10 text-error border border-error/30 shrink-0',
-            '100',
+            'fa-rarity-benchmark-weight text-accent font-semibold',
+            String(rareWeight),
             null,
-            pickCell
+            rareTd
           );
-        }
-
-        const popCell = mk(
-          'span',
-          'text-right font-mono text-on-surface-variant shrink-0',
-          entry.mostPopular ? String(clampWeight(entry.mostPopular.weight)) : '—',
-          null,
-          row
-        );
-        popCell.style.width = '4.25rem';
-        if (entry.mostPopular && entry.mostPopular.name) {
-          popCell.title = `${entry.mostPopular.name} (${clampWeight(entry.mostPopular.weight)})`;
-        }
-
-        const rareCell = mk(
-          'span',
-          'text-right font-mono text-accent font-semibold shrink-0',
-          entry.rarestPossible ? String(clampWeight(entry.rarestPossible.weight)) : '—',
-          null,
-          row
-        );
-        rareCell.style.width = '3.5rem';
-        if (entry.rarestPossible && entry.rarestPossible.name) {
-          rareCell.title = `${entry.rarestPossible.name} (${clampWeight(entry.rarestPossible.weight)})`;
+          if (entry.rarestPossible.name) {
+            mk('span', 'fa-rarity-benchmark-name', entry.rarestPossible.name, null, rareTd);
+          }
+        } else {
+          mk('span', 'fa-rarity-benchmark-weight text-accent font-semibold', '—', null, rareTd);
         }
       }
     }

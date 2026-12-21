@@ -2988,6 +2988,257 @@ class TestContrastAccessibility(unittest.TestCase):
             finally:
                 ctx.close()
 
+    def test_rarity_badges_and_breakdown_accessibility_across_all_modes(self):
+        """Verify rarity badges (>=4.5:1), semantic breakdown table, keyboard scroll, and 320px reflow across all 4 modes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, "r", encoding="utf-8") as f:
+            axe_src = f.read()
+
+        modes = (
+            ("dark/default", "dark", "default", (14, 14, 14)),
+            ("dark/high", "dark", "high", (14, 14, 14)),
+            ("light/default", "light", "default", (246, 247, 249)),
+            ("light/high", "light", "high", (246, 247, 249)),
+        )
+
+        for mode_name, theme, contrast, base_rgb in modes:
+            ctx = self._new_context(browser, viewport={"width": 1280, "height": 800})
+            try:
+                page = ctx.new_page()
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
+                    localStorage.setItem('playmaker_htp_seen_anyone_but', '1');
+                    localStorage.setItem('playmaker_consent_v1', JSON.stringify({{analytics: false, decidedAt: Date.now()}}));
+                    """
+                )
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/anyone_but.html", wait_until="networkidle"
+                )
+                for close_sel in ("#close-how-to-play-btn2", "#close-how-to-play-btn"):
+                    btn = page.locator(close_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        page.wait_for_timeout(120)
+                        break
+
+                # Solve 5 slots so breakdown overflows max-height and scrolls
+                answers = page.evaluate(
+                    """() => {
+                        const g = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : window.DAILY_ANYONEBUT_GAME;
+                        if (!g || !Array.isArray(g.tables)) return [];
+                        const out = [];
+                        for (const tbl of g.tables) {
+                            if (Array.isArray(tbl.answers)) {
+                                for (const a of tbl.answers.slice(0, 2)) {
+                                    if (!out.includes(a)) out.push(a);
+                                    if (out.length >= 5) return out;
+                                }
+                            }
+                        }
+                        return out;
+                    }"""
+                )
+                self.assertGreaterEqual(
+                    len(answers), 5, f"{mode_name} expected >=5 Anyone But answers"
+                )
+                for ans in answers:
+                    page.fill("#guess-input", ans)
+                    page.click("#submit-btn")
+                    page.wait_for_timeout(80)
+
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    confirm_btn = page.locator(conf_sel)
+                    if confirm_btn.count() > 0 and confirm_btn.is_visible():
+                        confirm_btn.click()
+                        page.wait_for_timeout(250)
+                        break
+
+                # Also ensure a missed breakdown row is present to verify --missed badge contrast
+                page.evaluate(
+                    """() => {
+                        const row = document.getElementById('modal-rarity-row');
+                        if (!row || !window.FootyEngineKit) return;
+                        const existing = Array.from(row.querySelectorAll('tbody tr')).map((tr, i) => ({
+                            name: 'Player ' + (i + 1),
+                            label: 'Category ' + (i + 1),
+                            weight: 20 + i * 10,
+                            mostPopular: { name: 'Popular Star ' + (i + 1), weight: 85 },
+                            rarestPossible: { name: 'Rare Gem ' + (i + 1), weight: 10 },
+                        }));
+                        existing.push({
+                            name: null,
+                            solved: false,
+                            label: 'Missed Category',
+                            mostPopular: { name: 'Top Pick', weight: 90 },
+                            rarestPossible: { name: 'Hidden Gem', weight: 5 },
+                        });
+                        window.FootyEngineKit.renderModalRarityRow(row, {
+                            rarityScore: 350,
+                            rarityTierKey: 'rarity_tier_cult_hero',
+                            rarityTier: 'Cult Hero',
+                            rarestPick: { name: 'Player 1', weight: 20 },
+                            pickBreakdown: existing,
+                        });
+                    }"""
+                )
+                page.wait_for_timeout(100)
+
+                # 1. Run axe-core on #modal-rarity-row
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('#modal-rarity-row', {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    len(violations),
+                    0,
+                    f"{mode_name} #modal-rarity-row axe violations: {json.dumps(violations, indent=2)}",
+                )
+
+                # 2. Verify composited contrast >= 4.5:1 on every rarity badge variant
+                badge_styles = page.evaluate(
+                    """() => {
+                        const selectors = [
+                            '.fa-rarity-badge',
+                            '.fa-pick-rarity-badge--pick',
+                            '.fa-pick-rarity-badge--popular',
+                            '.fa-pick-rarity-badge--rarest',
+                            '.fa-pick-rarity-badge--missed',
+                        ];
+                        return selectors.map(sel => {
+                            const el = document.querySelector(sel);
+                            if (!el) return { sel, found: false };
+                            const cs = getComputedStyle(el);
+                            return {
+                                sel,
+                                found: true,
+                                color: cs.color,
+                                bg: cs.backgroundColor,
+                                hasSr: Boolean(el.querySelector('.fa-sr-only')),
+                            };
+                        });
+                    }"""
+                )
+                for item in badge_styles:
+                    self.assertTrue(
+                        item["found"], f"{mode_name} missing badge selector {item['sel']}"
+                    )
+                    bg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["bg"]), base_rgb)
+                    fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["color"]), bg_rgb)
+                    ratio = contrast_ratio(fg_rgb, bg_rgb)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"{mode_name} {item['sel']} contrast {ratio:.2f}:1 < 4.5:1 ({fg_rgb} on {bg_rgb})",
+                    )
+                    if item["sel"].startswith(".fa-pick-rarity-badge"):
+                        self.assertTrue(
+                            item["hasSr"],
+                            f"{mode_name} {item['sel']} must include .fa-sr-only accessible text",
+                        )
+
+                # 3. Verify semantic table, inline benchmark names, keyboard focus ring & arrow-key scroll
+                a11y_info = page.evaluate(
+                    """() => {
+                        const wrap = document.querySelector('#modal-rarity-breakdown .fa-rarity-breakdown-scroll');
+                        const table = wrap && wrap.querySelector('table');
+                        const caption = table && table.querySelector('caption.fa-sr-only');
+                        const ths = table ? Array.from(table.querySelectorAll('thead th[scope="col"]')) : [];
+                        const names = table ? Array.from(table.querySelectorAll('.fa-rarity-benchmark-name')).map(n => n.textContent.trim()).filter(Boolean) : [];
+                        return {
+                            hasWrap: Boolean(wrap),
+                            tabindex: wrap ? wrap.getAttribute('tabindex') : null,
+                            role: wrap ? wrap.getAttribute('role') : null,
+                            ariaLabel: wrap ? wrap.getAttribute('aria-label') : null,
+                            hasTable: Boolean(table),
+                            hasCaption: Boolean(caption && caption.textContent.trim()),
+                            thCount: ths.length,
+                            inlineNameCount: names.length,
+                            scrollable: wrap ? wrap.scrollHeight > wrap.clientHeight : false,
+                        };
+                    }"""
+                )
+                self.assertTrue(a11y_info["hasWrap"], f"{mode_name} missing scroll region")
+                self.assertEqual(a11y_info["tabindex"], "0")
+                self.assertEqual(a11y_info["role"], "region")
+                self.assertTrue(bool(a11y_info["ariaLabel"]))
+                self.assertTrue(a11y_info["hasTable"], f"{mode_name} missing semantic <table>")
+                self.assertTrue(
+                    a11y_info["hasCaption"], f"{mode_name} missing <caption class='fa-sr-only'>"
+                )
+                self.assertEqual(a11y_info["thCount"], 3)
+                self.assertGreaterEqual(a11y_info["inlineNameCount"], 10)
+                self.assertTrue(
+                    a11y_info["scrollable"], f"{mode_name} breakdown should be scrollable"
+                )
+
+                # Focus scroll region via Tab key and verify :focus-visible outline + arrow-key scrolling
+                for _ in range(12):
+                    page.keyboard.press("Tab")
+                    if page.evaluate(
+                        "() => document.activeElement?.classList?.contains('fa-rarity-breakdown-scroll')"
+                    ):
+                        break
+                focus_state = page.evaluate(
+                    """() => {
+                        const el = document.activeElement;
+                        const cs = el ? getComputedStyle(el) : null;
+                        return {
+                            isScrollRegion: Boolean(el && el.classList && el.classList.contains('fa-rarity-breakdown-scroll')),
+                            focusVisible: Boolean(el && el.matches(':focus-visible')),
+                            outlineStyle: cs ? cs.outlineStyle : 'none',
+                            outlineWidth: cs ? parseFloat(cs.outlineWidth) || 0 : 0,
+                            scrollTop: el ? el.scrollTop : 0,
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    focus_state["isScrollRegion"],
+                    f"{mode_name} Tab key should reach .fa-rarity-breakdown-scroll",
+                )
+                self.assertTrue(
+                    focus_state["focusVisible"],
+                    f"{mode_name} .fa-rarity-breakdown-scroll should match :focus-visible on Tab",
+                )
+                self.assertNotEqual(focus_state["outlineStyle"], "none")
+                self.assertGreaterEqual(focus_state["outlineWidth"], 2.0)
+
+                scroll_before = focus_state["scrollTop"]
+                page.keyboard.press("ArrowDown")
+                page.wait_for_function(
+                    "(prev) => document.activeElement && document.activeElement.scrollTop > prev",
+                    arg=scroll_before,
+                    timeout=2000,
+                )
+                scroll_after = page.evaluate("() => document.activeElement.scrollTop")
+                self.assertGreater(
+                    scroll_after,
+                    scroll_before,
+                    f"{mode_name} ArrowDown should scroll #modal-rarity-breakdown region",
+                )
+
+                # 4. Verify 320px viewport has zero horizontal page overflow
+                page.set_viewport_size({"width": 320, "height": 640})
+                page.wait_for_timeout(100)
+                overflow = page.evaluate(
+                    "() => ({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth })"
+                )
+                self.assertLessEqual(
+                    overflow["scrollW"],
+                    overflow["innerW"],
+                    f"{mode_name} horizontal overflow at 320px: {overflow}",
+                )
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
