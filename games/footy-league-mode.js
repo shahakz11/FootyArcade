@@ -421,69 +421,71 @@
       'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);}' +
       '#fa-league-mode-bar{' +
       'width:100%;max-width:48rem;margin:0 auto 1rem;padding:.625rem .875rem;' +
-      'border-radius:1rem;border:1px solid rgba(255,255,255,.12);' +
-      'background:linear-gradient(135deg,rgba(20,22,26,.94),rgba(14,14,16,.96));' +
+      'border-radius:1rem;border:1px solid var(--fa-input-border-resting);' +
+      'background:var(--fa-strip-bg);' +
       'backdrop-filter:blur(12px);display:flex;flex-wrap:wrap;align-items:center;' +
-      'justify-content:space-between;gap:.5rem .75rem;box-shadow:0 8px 24px rgba(0,0,0,.35);' +
+      'justify-content:space-between;gap:.5rem .75rem;box-shadow:var(--fa-strip-shadow);' +
       'box-sizing:border-box;overflow-wrap:anywhere;}' +
       '#fa-league-mode-bar .fa-lm-left,#fa-league-mode-bar .fa-lm-actions{' +
       'display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;}' +
       '#fa-league-mode-bar .fa-lm-badge{' +
       'display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;' +
-      'letter-spacing:.06em;text-transform:uppercase;color:var(--fa-accent,#39ff14);}' +
+      'letter-spacing:.06em;text-transform:uppercase;color:rgb(var(--fa-accent-rgb,57,255,20));}' +
       '#fa-league-mode-bar .fa-lm-counter{' +
       'display:inline-flex;align-items:center;padding:.18rem .55rem;border-radius:9999px;' +
-      'background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);' +
-      'color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;}' +
+      'background:var(--fa-surface-subtle-bg);border:1px solid var(--fa-input-border-resting);' +
+      'color:var(--fa-text-primary);font-size:.72rem;font-weight:700;letter-spacing:.04em;}' +
       '#fa-league-mode-bar .fa-lm-replay-badge{' +
       'display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:9999px;' +
-      'background:rgba(var(--fa-accent-rgb,57,255,20),.14);border:1px solid rgba(var(--fa-accent-rgb,57,255,20),.42);' +
-      'color:var(--fa-accent,#39ff14);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      'background:rgba(var(--fa-accent-rgb,57,255,20),.12);border:1px solid rgb(var(--fa-accent-rgb,57,255,20));' +
+      'color:rgb(var(--fa-accent-rgb,57,255,20));font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
       '#fa-league-mode-bar .fa-lm-btn,.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-err-btn{' +
       'display:inline-flex;align-items:center;justify-content:center;}' +
       '#fa-league-mode-bar .fa-lm-btn{' +
       'gap:.2rem;min-height:36px;padding:.35rem .65rem;border-radius:.625rem;' +
-      'border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);' +
-      'color:#f3f4f6;font-size:.72rem;font-weight:600;text-decoration:none;' +
+      'border:1px solid var(--fa-input-border-resting);background:var(--fa-surface-subtle-bg);' +
+      'color:var(--fa-text-primary);font-size:.72rem;font-weight:600;text-decoration:none;' +
       'letter-spacing:.04em;text-transform:uppercase;transition:background .15s,border-color .15s;white-space:nowrap;}' +
-      '#fa-league-mode-bar .fa-lm-btn:hover:not(.fa-lm-disabled){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);}' +
-      '#fa-league-mode-bar .fa-lm-btn.fa-lm-daily{border-color:rgba(var(--fa-accent-rgb,57,255,20),.4);color:var(--fa-accent,#39ff14);background:rgba(var(--fa-accent-rgb,57,255,20),.08);}' +
+      '#fa-league-mode-bar .fa-lm-btn:hover:not(.fa-lm-disabled){background:var(--fa-surface-subtle-hover-bg);border-color:var(--fa-text-secondary);}' +
+      '#fa-league-mode-bar .fa-lm-btn.fa-lm-daily{border-color:rgb(var(--fa-accent-rgb,57,255,20));color:rgb(var(--fa-accent-rgb,57,255,20));background:rgba(var(--fa-accent-rgb,57,255,20),.08);}' +
       '#fa-league-mode-bar .fa-lm-btn.fa-lm-disabled{opacity:.35;pointer-events:none;cursor:default;}' +
-      '#fa-league-hub-progress{background:linear-gradient(180deg,rgba(22,27,23,.88) 0%,rgba(16,20,17,.94) 100%);' +
-      'backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:.875rem;' +
+      '#fa-league-hub-progress{background:var(--fa-strip-bg);' +
+      'backdrop-filter:blur(12px);border:1px solid var(--fa-input-border-resting);border-radius:.875rem;' +
       'padding:.875rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;' +
-      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:0 12px 32px -8px rgba(0,0,0,.6);}' +
+      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:var(--fa-strip-shadow);}' +
       '#fa-league-hub-progress.hidden{display:none!important;}' +
       '.fa-lm-hub-left{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;min-width:0;}' +
       '.fa-lm-hub-title-row{display:flex;align-items:center;gap:.6rem;}' +
-      '.fa-lm-hub-icon{width:28px;height:28px;border-radius:.375rem;border:1px solid rgba(57,255,20,.3);background:rgba(57,255,20,.1);color:#39ff14;flex-shrink:0;}' +
-      '.fa-lm-hub-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e5e7eb;}' +
+      '.fa-lm-hub-icon{width:28px;height:28px;border-radius:.375rem;border:1px solid var(--fa-correct-hex);background:rgba(var(--fa-correct-rgb,57,255,20),.12);color:var(--fa-correct-hex);flex-shrink:0;}' +
+      '.fa-lm-hub-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fa-text-strong);}' +
       '.fa-lm-hub-bar-wrap{display:flex;align-items:center;gap:.75rem;}' +
-      '.fa-lm-hub-track{width:9rem;height:6px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;flex-shrink:0;}' +
-      '.fa-lm-hub-fill{height:100%;border-radius:9999px;background:#39ff14;box-shadow:0 0 8px rgba(57,255,20,.8);transition:width .3s ease;}' +
-      '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:#9ca3af;white-space:nowrap;}' +
-      '.fa-lm-hub-cta{gap:.45rem;border-radius:9999px;background:#39ff14;color:#06120c;padding:.45rem 1rem;' +
+      '.fa-lm-hub-track{width:9rem;height:6px;box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg);border:1px solid var(--fa-input-border-resting);overflow:hidden;flex-shrink:0;}' +
+      '.fa-lm-hub-fill{height:100%;border-radius:9999px;background:var(--fa-correct-hex);transition:width .3s ease;}' +
+      '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:var(--fa-text-muted);white-space:nowrap;}' +
+      '.fa-lm-hub-cta{gap:.45rem;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;' +
       'font-size:.75rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;' +
-      'box-shadow:0 0 16px rgba(57,255,20,.35);transition:filter .15s ease;flex-shrink:0;}' +
+      'box-shadow:var(--fa-cta-shadow);transition:filter .15s ease;flex-shrink:0;}' +
       '.fa-lm-hub-cta:hover{filter:brightness(1.1);}' +
       '.fa-lm-card-progress{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;}' +
-      '.fa-lm-card-track{flex:1 1 auto;height:4px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;}' +
-      '.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease;}' +
+      '.fa-lm-card-track{flex:1 1 auto;height:4px;box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg);border:1px solid var(--fa-input-border-resting);overflow:hidden;}' +
+      '.fa-lm-card-fill{height:100%;border-radius:9999px;background:var(--fa-lm-fill,var(--fa-correct-hex));transition:width .3s ease;}' +
       '.fa-lm-card-count{font-size:.6875rem;font-weight:600;white-space:nowrap;}' +
+      '.fa-lm-card-count:not([class*="fa-accent-"]){color:var(--fa-text-muted);}' +
       '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end;}' +
-      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid;font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid currentColor;font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      '.fa-lm-completed-badge[class*="fa-accent-badge-"]{border-color:currentColor;}' +
       '#fa-league-error-banner{width:100%;max-width:48rem;margin:0 auto 1.25rem;padding:1rem 1.25rem;border-radius:1rem;' +
-      'border:1px solid rgba(255,77,77,.45);background:linear-gradient(135deg,rgba(40,16,18,.95),rgba(18,14,16,.97));' +
-      'box-shadow:0 12px 32px rgba(0,0,0,.45);color:#f3f4f6;box-sizing:border-box;}' +
+      'border:1px solid var(--fa-error-banner-border);background:var(--fa-error-banner-bg);' +
+      'box-shadow:var(--fa-strip-shadow);color:var(--fa-error-banner-text);box-sizing:border-box;}' +
       '.fa-lm-err-head{display:flex;align-items:flex-start;gap:.65rem;margin-bottom:.75rem;}' +
-      '.fa-lm-err-icon{color:#ff6b6b;flex-shrink:0;margin-top:2px;}' +
-      '.fa-lm-err-title{margin:0 0 .2rem;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fca5a5;}' +
-      '.fa-lm-err-desc{margin:0;font-size:.84rem;line-height:1.45;color:#d1d5db;}' +
+      '.fa-lm-err-icon{color:var(--fa-error-text);flex-shrink:0;margin-top:2px;}' +
+      '.fa-lm-err-title{margin:0 0 .2rem;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--fa-error-text);}' +
+      '.fa-lm-err-desc{margin:0;font-size:.84rem;line-height:1.45;color:var(--fa-text-secondary);}' +
       '.fa-lm-err-actions{display:flex;flex-wrap:wrap;gap:.5rem;}' +
-      '.fa-lm-err-btn{gap:.35rem;min-height:38px;padding:.45rem .85rem;border-radius:.625rem;border:1px solid rgba(255,255,255,.16);' +
-      'background:rgba(255,255,255,.07);color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer;}' +
-      '.fa-lm-err-btn:hover{background:rgba(255,255,255,.15);}' +
-      '.fa-lm-err-btn.is-primary{background:#39ff14;color:#06120c;border-color:#39ff14;}' +
+      '.fa-lm-err-btn{gap:.35rem;min-height:38px;padding:.45rem .85rem;border-radius:.625rem;border:1px solid var(--fa-input-border-resting);' +
+      'background:var(--fa-surface-subtle-bg);color:var(--fa-text-primary);font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer;}' +
+      '.fa-lm-err-btn:hover{background:var(--fa-surface-subtle-hover-bg);}' +
+      '.fa-lm-err-btn.is-primary{background:var(--fa-cta-start);color:var(--fa-cta-text);border-color:var(--fa-cta-start);}' +
       '.fa-lm-err-btn.is-primary:hover{filter:brightness(1.08);}' +
       '@media(max-width:640px){' +
       '#fa-league-mode-bar{padding:.6rem .7rem;gap:.5rem;}' +
@@ -719,6 +721,50 @@
     }
   }
 
+  const ACCENT_HEX_TO_HUE = {
+    '#00f0ff': 'cyan',
+    '#39ff14': 'green',
+    '#f59e0b': 'amber',
+    '#a3e635': 'lime',
+    '#e879f9': 'fuchsia',
+    '#38bdf8': 'sky',
+    '#f97316': 'orange',
+    '#10b981': 'emerald',
+    '#c084fc': 'purple',
+    '#ff6699': 'pink',
+    '#06b6d4': 'teal',
+    '#fb7185': 'rose',
+  };
+
+  const ACCENT_HUE_RE =
+    /\bfa-accent-(?:(?:badge|border|hover)-)?(cyan|green|amber|lime|fuchsia|sky|orange|emerald|purple|pink|teal|rose)\b/;
+
+  function resolveCardAccentHue(card) {
+    if (card) {
+      const selfClass = typeof card.className === 'string' ? card.className : '';
+      const selfMatch = ACCENT_HUE_RE.exec(selfClass);
+      if (selfMatch) return selfMatch[1];
+
+      if (typeof card.querySelector === 'function') {
+        const accented = card.querySelector('[class*="fa-accent-"]');
+        const childClass =
+          accented && typeof accented.className === 'string' ? accented.className : '';
+        const childMatch = ACCENT_HUE_RE.exec(childClass);
+        if (childMatch) return childMatch[1];
+      }
+
+      const rawHex = String(
+        (typeof card.getAttribute === 'function' && card.getAttribute('data-accent-color')) || ''
+      )
+        .trim()
+        .toLowerCase();
+      if (rawHex && Object.prototype.hasOwnProperty.call(ACCENT_HEX_TO_HUE, rawHex)) {
+        return ACCENT_HEX_TO_HUE[rawHex];
+      }
+    }
+    return 'green';
+  }
+
   function hydrateLeagueHub() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
       return null;
@@ -741,7 +787,7 @@
       const slug = card.getAttribute('data-league-slug') || '';
       const gameId = card.getAttribute('data-game-id') || '';
       const packTotal = Math.max(0, parseInt(card.getAttribute('data-pack-total') || '0', 10) || 0);
-      const accent = card.getAttribute('data-accent-color') || '#39ff14';
+      const hue = resolveCardAccentHue(card);
       if (!slug || !gameId || packTotal <= 0) return;
       if (!leagueSlug) leagueSlug = slug;
 
@@ -804,11 +850,10 @@
         ? `${solved} / ${packTotal} RESUELTOS`
         : `${solved} / ${packTotal} SOLVED`;
       const fillWidth = solved > 0 ? Math.max(4, pct) : 0;
-      const countColor = solved > 0 ? accent : '#9ca3af';
-      const fillGlow = isCompleted ? `box-shadow:0 0 8px ${accent}99;` : '';
+      const countClass = solved > 0 ? `fa-lm-card-count fa-accent-${hue}` : 'fa-lm-card-count';
       const progHtml =
-        `<div class="fa-lm-card-track"><div class="fa-lm-card-fill" style="width:${fillWidth}%;background:${escapeHtml(accent)};${fillGlow}"></div></div>` +
-        `<span class="fa-lm-card-count" style="color:${escapeHtml(countColor)}">${escapeHtml(solvedText)}</span>`;
+        `<div class="fa-lm-card-track"><div class="fa-lm-card-fill" style="width:${fillWidth}%;--fa-lm-fill:var(--fa-accent-${hue})"></div></div>` +
+        `<span class="${countClass}">${escapeHtml(solvedText)}</span>`;
 
       if (!progRow) {
         progRow = document.createElement('div');
@@ -834,10 +879,7 @@
           const wrap = document.createElement('div');
           wrap.className = 'fa-lm-badge-group';
           const badge = document.createElement('span');
-          badge.className = 'fa-lm-completed-badge';
-          badge.style.background = `${accent}26`;
-          badge.style.borderColor = `${accent}66`;
-          badge.style.color = accent;
+          badge.className = `fa-lm-completed-badge fa-accent-badge-${hue}`;
           badge.textContent = es ? 'COMPLETADO' : 'COMPLETED';
           if (typeof topRow.insertBefore === 'function') {
             topRow.insertBefore(wrap, tagSpan);
