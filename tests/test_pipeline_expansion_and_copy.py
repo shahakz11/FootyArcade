@@ -581,6 +581,198 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             '--force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA"',
         ):
             self.assertIn(token, content, f"weekly_fixtures_sync.yml missing {token!r}")
+        self.assertIn("--strict-raw-cache", content)
+
+    def test_two_day_deduplication_retains_api_date_and_merges_curated_metadata(self):
+        """+/-2-day deduplication retains API date/clubs and merges curated display metadata."""
+        api_events = [
+            {
+                "date": "2026-10-31",
+                "clash_name": "Milan vs Inter",
+                "competition": "Serie A",
+                "home_club": "Milan",
+                "away_club": "Inter",
+                "hashtags": ["#Milan", "#Inter", "#SerieA"],
+                "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+            },
+            {
+                "date": "2027-05-01",
+                "clash_name": "Chelsea vs Liverpool",
+                "competition": "Premier League",
+                "home_club": "Liverpool",
+                "away_club": "Chelsea",
+                "hashtags": ["#CHELIV", "#Liverpool", "#Chelsea", "#PremierLeague"],
+                "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
+            },
+            # Second leg 7 days later must NOT be deduplicated
+            {
+                "date": "2027-05-08",
+                "clash_name": "Chelsea vs Liverpool",
+                "competition": "Premier League",
+                "home_club": "Chelsea",
+                "away_club": "Liverpool",
+                "hashtags": ["#CHELIV"],
+                "hook": "⚔️ RETURN CLASH!",
+            },
+        ]
+        curated_events = [
+            # 1-day off from API Milan vs Inter -> merge metadata onto 2026-10-31
+            {
+                "date": "2026-11-01",
+                "clash_name": "Derby della Madonnina",
+                "competition": "Serie A",
+                "home_club": "Inter",
+                "away_club": "Milan",
+                "hashtags": ["#InterMilan", "#DerbyMilano", "#SerieA"],
+                "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
+            },
+            # 1-day off from API Liverpool vs Chelsea (reversed home/away) -> merge onto 2027-05-01
+            {
+                "date": "2027-05-02",
+                "clash_name": "Chelsea vs Liverpool Special",
+                "competition": "Premier League",
+                "home_club": "Chelsea",
+                "away_club": "Liverpool",
+                "hashtags": ["#CHELIV", "#Special"],
+                "hook": "⚔️ CURATED BLOCKBUSTER!",
+            },
+            # Distinct clash on 2027-05-02 must be preserved
+            {
+                "date": "2027-05-02",
+                "clash_name": "Milan vs Lazio",
+                "competition": "Serie A",
+                "home_club": "Milan",
+                "away_club": "Lazio",
+                "hashtags": ["#Milan", "#Lazio", "#SerieA"],
+                "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
+            },
+        ]
+
+        deduped = sync_fixtures_calendar.deduplicate_fixtures(
+            api_events, curated_events, window_days=2
+        )
+        self.assertEqual(len(deduped), 4)
+
+        milan_inter = [e for e in deduped if {e["home_club"], e["away_club"]} == {"Milan", "Inter"}]
+        self.assertEqual(len(milan_inter), 1)
+        self.assertEqual(milan_inter[0]["date"], "2026-10-31")
+        self.assertEqual(milan_inter[0]["clash_name"], "Derby della Madonnina")
+        self.assertEqual(milan_inter[0]["hook"], "⚔️ DERBY DELLA MADONNINA SPECIAL!")
+        self.assertEqual(milan_inter[0]["hashtags"], ["#InterMilan", "#DerbyMilano", "#SerieA"])
+
+        che_liv = [
+            e for e in deduped if {e["home_club"], e["away_club"]} == {"Chelsea", "Liverpool"}
+        ]
+        self.assertEqual(len(che_liv), 2)
+        self.assertEqual([e["date"] for e in che_liv], ["2027-05-01", "2027-05-08"])
+        self.assertEqual(che_liv[0]["clash_name"], "Chelsea vs Liverpool Special")
+        self.assertEqual(che_liv[0]["home_club"], "Liverpool")
+
+    def test_validate_fixtures_detects_duplicates_collisions_and_raw_cache_gaps(self):
+        """validate_fixtures catches +/-2-day duplicates, international-vs-club collisions, and raw cache errors."""
+        # 1. Duplicate within 2 days fails validation
+        dup_fixtures = [
+            {
+                "date": "2026-10-31",
+                "clash_name": "Derby della Madonnina",
+                "competition": "Serie A",
+                "home_club": "Milan",
+                "away_club": "Inter",
+            },
+            {
+                "date": "2026-11-01",
+                "clash_name": "Derby della Madonnina",
+                "competition": "Serie A",
+                "home_club": "Inter",
+                "away_club": "Milan",
+            },
+        ]
+        self.assertFalse(
+            sync_fixtures_calendar.validate_fixtures(dup_fixtures, raw_cache_path=None)
+        )
+
+        # 2. Curated international date colliding with club fixture fails validation
+        colliding_intl = [
+            {
+                "date": "2026-10-10",
+                "clash_name": "Italy vs Belgium",
+                "competition": "UEFA Nations League",
+                "home_club": "Italy",
+                "away_club": "Belgium",
+            },
+            {
+                "date": "2026-10-10",
+                "clash_name": "Tottenham vs Manchester United",
+                "competition": "Premier League",
+                "home_club": "Tottenham",
+                "away_club": "Manchester United",
+            },
+        ]
+        self.assertFalse(
+            sync_fixtures_calendar.validate_fixtures(colliding_intl, raw_cache_path=None)
+        )
+
+        # 3. validate_raw_api_cache rejects missing FL1 or null fetched_at, and passes when all 6 are valid
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_cache = os.path.join(tmpdir, "bad_raw.json")
+            with open(bad_cache, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "PL": {"matches": [], "fetched_at": None},
+                        "PD": {"matches": [], "fetched_at": "2026-12-20T00:00:00Z"},
+                        "SA": {"matches": [], "fetched_at": "2026-12-20T00:00:00Z"},
+                        "BL1": {"matches": [], "fetched_at": "2026-12-20T00:00:00Z"},
+                        "CL": {"matches": [], "fetched_at": "2026-12-20T00:00:00Z"},
+                    },
+                    f,
+                )
+            ok, errs = sync_fixtures_calendar.validate_raw_api_cache(bad_cache)
+            self.assertFalse(ok)
+            self.assertTrue(any("FL1" in e for e in errs))
+            self.assertTrue(any("PL" in e and "fetched_at" in e for e in errs))
+            self.assertFalse(
+                sync_fixtures_calendar.validate_fixtures(
+                    [], raw_cache_path=bad_cache, check_raw_cache=True
+                )
+            )
+
+            good_cache = os.path.join(tmpdir, "good_raw.json")
+            with open(good_cache, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        comp: {"matches": [], "fetched_at": "2026-12-20T00:00:00Z"}
+                        for comp in sync_fixtures_calendar.REQUIRED_COMPETITIONS
+                    },
+                    f,
+                )
+            ok_good, errs_good = sync_fixtures_calendar.validate_raw_api_cache(good_cache)
+            self.assertTrue(ok_good, f"Expected valid cache, got: {errs_good}")
+            self.assertTrue(
+                sync_fixtures_calendar.validate_fixtures(
+                    [], raw_cache_path=good_cache, check_raw_cache=True
+                )
+            )
+
+        # 4. Committed fixtures_calendar.json removes phantom 2027-05-02 Chelsea vs Liverpool
+        #    and has zero curated Nations League dates colliding with club matchdays
+        cal = sync_fixtures_calendar.load_fixtures()
+        may2 = [e for e in cal if e["date"] == "2027-05-02"]
+        self.assertTrue(
+            all(e["competition"] == "Serie A" for e in may2),
+            f"Expected only real Serie A fixtures on 2027-05-02, got: {may2}",
+        )
+        self.assertFalse(
+            any({e["home_club"], e["away_club"]} == {"Chelsea", "Liverpool"} for e in may2)
+        )
+        for bad_intl_date in ("2026-10-09", "2026-10-10", "2026-10-13"):
+            self.assertFalse(
+                any(
+                    e["date"] == bad_intl_date
+                    and e["competition"] in sync_fixtures_calendar.INTERNATIONAL_COMPETITIONS
+                    for e in cal
+                ),
+                f"Colliding Nations League entry still present on {bad_intl_date}",
+            )
 
 
 if __name__ == "__main__":
