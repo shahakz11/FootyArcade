@@ -3111,6 +3111,13 @@ async function runSupportFormTests() {
           return true;
         },
       });
+      const bootPageViews = fetchCalls.filter((c) => c.body && c.body.eventName === 'page_view');
+      assert.strictEqual(
+        bootPageViews.length,
+        1,
+        'Initial page_view must dispatch via fetch (not sendBeacon)'
+      );
+      assert.strictEqual(beaconCalls.length, 0, 'Initial page_view must not use sendBeacon');
       fetchCalls.length = 0;
       gtagCalls.length = 0;
       beaconCalls.length = 0;
@@ -3155,11 +3162,12 @@ async function runSupportFormTests() {
         );
       }
 
-      // Non-navigation events (page_view, game_end) must NOT use sendBeacon or set transport_type: 'beacon'
+      // Non-navigation events (game_end) must NOT use sendBeacon or set transport_type: 'beacon'
       beaconCalls.length = 0;
       fetchCalls.length = 0;
       gtagCalls.length = 0;
 
+      // Repeat page_view on the same page is deduplicated by hasTrackedPageView
       FootyUI.trackEvent('page_view');
       FootyUI.trackGameEnd({ won: true, outcome: 'win', score: 5, maxScore: 5 });
 
@@ -3170,8 +3178,8 @@ async function runSupportFormTests() {
       );
       assert.deepStrictEqual(
         fetchCalls.map((c) => c.body && c.body.eventName),
-        ['page_view', 'game_start', 'game_end'],
-        'Non-navigation events must continue dispatching via fetch'
+        ['game_start', 'game_end'],
+        'Non-navigation events must continue dispatching via fetch while duplicate page_view is suppressed'
       );
       const gtagPageViews = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
       assert.strictEqual(gtagPageViews.length, 0, 'page_view must remain deduplicated on gtag');
@@ -4229,6 +4237,16 @@ async function runSupportFormTests() {
       sb.FootyI18n = sb.window.FootyI18n;
       vm.runInContext(FOOTY_UI_CODE, ctx);
 
+      sb.window.FootyUI.trackGuess({
+        gameId: 'club_connect',
+        puzzleNum: 10,
+        puzzleId: 1010,
+        guess: 'Arsenal',
+        isCorrect: false,
+        lives: 0,
+      });
+      events.length = 0;
+
       sb.window.FootyUI.startVarReview({
         gameId: 'club_connect',
         puzzleNum: 10,
@@ -4236,15 +4254,18 @@ async function runSupportFormTests() {
         guess: 'Arsenal',
         theme: 'Club Connect',
         context: 'test',
-        onVarAccepted,
+        onVarAccepted:
+          typeof onVarAccepted === 'function'
+            ? (res) => onVarAccepted(res, sb.window.FootyUI)
+            : onVarAccepted,
       });
       await new Promise((r) => setImmediate(r));
       await new Promise((r) => setImmediate(r));
-      return events.filter((e) => e.eventName === 'var_decision');
+      return events;
     }
 
-    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true
-    const rejectedDecisions = await runVarCase({
+    // 1. Server accepts, client callback rejects -> isCorrect: false + client_rejected: true, 0 var_error
+    const rejectedEvents = await runVarCase({
       fetchBehavior: () =>
         Promise.resolve({
           ok: true,
@@ -4253,28 +4274,61 @@ async function runSupportFormTests() {
         }),
       onVarAccepted: () => false,
     });
+    const rejectedDecisions = rejectedEvents.filter((e) => e.eventName === 'var_decision');
     assert.strictEqual(rejectedDecisions.length, 1, 'Client-rejected VAR must emit 1 var_decision');
+    assert.strictEqual(
+      rejectedEvents.filter((e) => e.eventName === 'var_error').length,
+      0,
+      'Client-rejected VAR must not emit var_error'
+    );
     assert.strictEqual(rejectedDecisions[0].isCorrect, false);
     assert.ok(
       rejectedDecisions[0].extraDetails.includes('client_rejected: true'),
       `Expected client_rejected context, got: ${rejectedDecisions[0].extraDetails}`
     );
 
-    // 2. Server accepts, client callback accepts -> isCorrect: true
-    const acceptedDecisions = await runVarCase({
+    // 2. Server accepts, client callback triggers extra_life + game_end -> var_decision precedes both
+    const acceptedEvents = await runVarCase({
       fetchBehavior: () =>
         Promise.resolve({
           ok: true,
           text: () =>
             Promise.resolve(JSON.stringify({ accepted: true, reason: 'Verified', stat: '5/5' })),
         }),
+      onVarAccepted: (_res, ui) => {
+        const lives = new ui.FootyLives({ initial: 0 });
+        lives.add(1, 'var');
+        ui.trackGameEnd({ won: true, outcome: 'win', score: 3, maxScore: 5 });
+        return true;
+      },
+    });
+    assert.deepStrictEqual(
+      acceptedEvents.map((e) => e.eventName),
+      ['var_appeal', 'var_decision', 'extra_life', 'game_end'],
+      `Accepted VAR must emit var_decision before extra_life and game_end, got: ${JSON.stringify(acceptedEvents.map((e) => e.eventName))}`
+    );
+    const acceptedDecision = acceptedEvents.find((e) => e.eventName === 'var_decision');
+    assert.strictEqual(acceptedDecision.isCorrect, true);
+
+    // 3. Server rejects -> single var_decision with isCorrect: false, 0 var_error
+    const serverRejectedEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(JSON.stringify({ accepted: false, reason: 'Did not play for club' })),
+        }),
       onVarAccepted: () => true,
     });
-    assert.strictEqual(acceptedDecisions.length, 1, 'Accepted VAR must emit 1 var_decision');
-    assert.strictEqual(acceptedDecisions[0].isCorrect, true);
+    const serverRejectedDecisions = serverRejectedEvents.filter(
+      (e) => e.eventName === 'var_decision'
+    );
+    assert.strictEqual(serverRejectedDecisions.length, 1);
+    assert.strictEqual(serverRejectedDecisions[0].isCorrect, false);
+    assert.strictEqual(serverRejectedEvents.filter((e) => e.eventName === 'var_error').length, 0);
 
-    // 3. Network timeout -> single var_decision with error: timeout
-    const timeoutDecisions = await runVarCase({
+    // 4. Network timeout -> single var_error with error: timeout, 0 var_decision
+    const timeoutEvents = await runVarCase({
       fetchBehavior: () => {
         const err = new Error('Aborted');
         err.name = 'AbortError';
@@ -4282,12 +4336,76 @@ async function runSupportFormTests() {
       },
       onVarAccepted: () => true,
     });
-    assert.strictEqual(timeoutDecisions.length, 1, 'Timeout VAR must emit exactly 1 var_decision');
-    assert.strictEqual(timeoutDecisions[0].isCorrect, false);
-    assert.ok(timeoutDecisions[0].extraDetails.includes('error: timeout'));
+    assert.strictEqual(
+      timeoutEvents.filter((e) => e.eventName === 'var_decision').length,
+      0,
+      'Timeout VAR must not emit var_decision'
+    );
+    const timeoutErrors = timeoutEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(timeoutErrors.length, 1, 'Timeout VAR must emit exactly 1 var_error');
+    assert.strictEqual(timeoutErrors[0].isCorrect, undefined);
+    assert.ok(timeoutErrors[0].extraDetails.includes('error: timeout'));
+
+    // 5. Network failure -> single var_error with connection error, 0 var_decision
+    const netFailEvents = await runVarCase({
+      fetchBehavior: () => Promise.reject(new TypeError('Failed to fetch')),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(netFailEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const netFailErrors = netFailEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(netFailErrors.length, 1, 'Network error VAR must emit exactly 1 var_error');
+    assert.strictEqual(netFailErrors[0].isCorrect, undefined);
+    assert.ok(netFailErrors[0].extraDetails.includes('error: unable to reach VAR review server'));
+
+    // 6. Invalid JSON -> single var_error with error: invalid_json, 0 var_decision
+    const invalidJsonEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve('<html>502 Bad Gateway</html>'),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(invalidJsonEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const invalidJsonErrors = invalidJsonEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(
+      invalidJsonErrors.length,
+      1,
+      'Invalid JSON VAR response must emit exactly 1 var_error'
+    );
+    assert.strictEqual(invalidJsonErrors[0].isCorrect, undefined);
+    assert.ok(invalidJsonErrors[0].extraDetails.includes('error: invalid_json'));
+
+    // 7. Rate-limited response -> single var_error with error: rate_limited, 0 var_decision
+    const rateLimitedEvents = await runVarCase({
+      fetchBehavior: () =>
+        Promise.resolve({
+          ok: true,
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                accepted: false,
+                rateLimited: true,
+                rateLimitScope: 'window',
+                retryAfterSec: 45,
+                reason: 'Too many VAR appeals',
+              })
+            ),
+        }),
+      onVarAccepted: () => true,
+    });
+    assert.strictEqual(rateLimitedEvents.filter((e) => e.eventName === 'var_decision').length, 0);
+    const rateLimitedErrors = rateLimitedEvents.filter((e) => e.eventName === 'var_error');
+    assert.strictEqual(
+      rateLimitedErrors.length,
+      1,
+      'Rate-limited VAR response must emit exactly 1 var_error'
+    );
+    assert.strictEqual(rateLimitedErrors[0].isCorrect, undefined);
+    assert.ok(rateLimitedErrors[0].extraDetails.includes('error: rate_limited'));
 
     console.log(
-      '  ✓ Test 18 Passed: var_decision emits once after opts.onVarAccepted with client rejection context and timeout dedupe'
+      '  ✓ Test 18 Passed: var_decision precedes extra_life/game_end on approval, preserves client rejection context, and emits var_error on technical failures'
     );
   }
 
@@ -4407,6 +4525,304 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 17 Passed: display_setting_toggle, /answers/ _p{N}.html archive_replay_click, and how_to_play_close forward all parameters cleanly'
+    );
+  }
+
+  // ── Test 19: hasTrackedPageView re-entry guard (footy-ui + footy-shell) and League Mode early-consent deduplication ──
+  {
+    // 19a. hasTrackedPageView re-entry guard suppresses repeat page_view calls in footy-ui.js and footy-shell.js
+    const FOOTY_SHELL_CODE = fs.readFileSync(
+      path.join(REPO_ROOT, 'games', 'footy-shell.js'),
+      'utf8'
+    );
+    const uiEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+    uiEnv.FootyUI.trackEvent('page_view');
+    uiEnv.FootyUI.trackEvent('page_view', { puzzleNum: 999 });
+    assert.strictEqual(
+      uiEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'page_view').length,
+      1,
+      'footy-ui.js must emit page_view at most once per page load'
+    );
+
+    const shellFetchCalls = [];
+    const shellStore = { playmaker_cookie_consent: 'granted' };
+    const shellDoc = {
+      readyState: 'complete',
+      referrer: '',
+      documentElement: { lang: 'en', style: { setProperty: () => {} } },
+      head: createMockElement('head', 'HEAD'),
+      body: createMockElement('body', 'BODY'),
+      createElement: (tag) => createMockElement('', tag),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const shellWin = {
+      location: {
+        href: 'https://playmaker.best/',
+        hostname: 'playmaker.best',
+        pathname: '/',
+        search: '',
+        hash: '',
+      },
+      document: shellDoc,
+      gtag: () => {},
+      dataLayer: [],
+      fetch: (u, opts) => {
+        shellFetchCalls.push({ url: u, body: opts && opts.body ? JSON.parse(opts.body) : null });
+        return Promise.resolve({ ok: true, text: () => Promise.resolve('{}') });
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      matchMedia: () => ({ matches: false }),
+    };
+    shellWin.window = shellWin;
+    const shellSandbox = {
+      window: shellWin,
+      self: shellWin,
+      globalThis: shellWin,
+      document: shellDoc,
+      location: shellWin.location,
+      localStorage: {
+        getItem: (k) => (k in shellStore ? shellStore[k] : null),
+        setItem: (k, v) => {
+          shellStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete shellStore[k];
+        },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      navigator: { language: 'en-US', userAgent: 'node-vm-test' },
+      fetch: shellWin.fetch,
+      gtag: shellWin.gtag,
+      dataLayer: shellWin.dataLayer,
+      URL,
+      URLSearchParams,
+      console,
+      Date,
+      Math,
+      JSON,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      crypto: { randomUUID: () => '33333333-4444-5555-6666-777777777777' },
+    };
+    vm.runInNewContext(FOOTY_SHELL_CODE, shellSandbox);
+    shellWin.FootyUI.trackEvent('page_view');
+    shellWin.FootyUI.trackEvent('page_view');
+    assert.strictEqual(
+      shellFetchCalls.filter((c) => c.body && c.body.eventName === 'page_view').length,
+      1,
+      'footy-shell.js must emit page_view at most once per page load'
+    );
+
+    // 19b. League Mode early-consent deduplication (consent granted while async pack fetch is in flight)
+    const PERMALINK_CODE = fs.readFileSync(
+      path.join(REPO_ROOT, 'games', 'footy-permalink.js'),
+      'utf8'
+    );
+    const LEAGUE_MODE_CODE = fs.readFileSync(
+      path.join(REPO_ROOT, 'games', 'footy-league-mode.js'),
+      'utf8'
+    );
+
+    const runEarlyConsentLeagueCase = async ({ packOk }) => {
+      const ls = {};
+      const ss = {};
+      const tracked = [];
+      const docListeners = {};
+      let resolvePackFetch = null;
+      const head = createMockElement('head', 'HEAD');
+      const main = createMockElement('main', 'MAIN');
+      const body = createMockElement('body', 'BODY');
+      const doc = {
+        readyState: 'loading',
+        referrer: '',
+        documentElement: { lang: 'en', style: { setProperty: () => {} } },
+        head,
+        body,
+        scripts: [],
+        createElement: (tag) => createMockElement('', tag),
+        getElementById: () => null,
+        querySelector: (sel) => (sel === 'main' ? main : null),
+        querySelectorAll: () => [],
+        addEventListener: (ev, fn) => {
+          if (!docListeners[ev]) docListeners[ev] = [];
+          docListeners[ev].push(fn);
+        },
+        removeEventListener: () => {},
+      };
+      const win = {
+        location: {
+          href: 'https://playmaker.best/games/top_scorers.html?league=premier-league',
+          origin: 'https://playmaker.best',
+          hostname: 'playmaker.best',
+          pathname: '/games/top_scorers.html',
+          search: '?league=premier-league',
+          hash: '',
+        },
+        document: doc,
+        PUZZLE_NUMBER: 99,
+        PUZZLE_ID: 99,
+        gtag: () => {},
+        dataLayer: [],
+        fetch: (u, opts) => {
+          if (opts && opts.body) {
+            tracked.push(JSON.parse(opts.body));
+            return Promise.resolve({
+              ok: true,
+              text: () => Promise.resolve('{"status":"success"}'),
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(u).includes('/index.json')) {
+            return new Promise((resolve) => {
+              resolvePackFetch = () => {
+                if (!packOk) {
+                  resolve({ ok: false, status: 500 });
+                  return;
+                }
+                resolve({
+                  ok: true,
+                  json: async () => ({
+                    league: 'premier-league',
+                    name_en: 'Premier League',
+                    hub_en: '/leagues/premier-league/',
+                    game_id: 'top_scorers',
+                    count: 1,
+                    chunk_size: 10,
+                    chunks: ['v1'],
+                  }),
+                });
+              };
+            });
+          }
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              puzzles: [{ id: 'pl-2025', puzzle_num: 1, data: { name: 'PL 24/25', scorers: [] } }],
+            }),
+          });
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        matchMedia: () => ({ matches: false }),
+      };
+      win.window = win;
+      const sb = {
+        window: win,
+        self: win,
+        globalThis: win,
+        document: doc,
+        location: win.location,
+        localStorage: {
+          getItem: (k) => (k in ls ? ls[k] : null),
+          setItem: (k, v) => {
+            ls[k] = String(v);
+          },
+          removeItem: (k) => {
+            delete ls[k];
+          },
+        },
+        sessionStorage: {
+          getItem: (k) => (k in ss ? ss[k] : null),
+          setItem: (k, v) => {
+            ss[k] = String(v);
+          },
+          removeItem: (k) => {
+            delete ss[k];
+          },
+        },
+        navigator: { language: 'en-US', userAgent: 'node-vm-test' },
+        fetch: win.fetch,
+        gtag: win.gtag,
+        dataLayer: win.dataLayer,
+        URL,
+        URLSearchParams,
+        encodeURIComponent,
+        decodeURIComponent,
+        console,
+        Date,
+        Math,
+        JSON,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        crypto: { randomUUID: () => '44444444-5555-6666-7777-888888888888' },
+      };
+      const ctx = vm.createContext(sb);
+      vm.runInContext(FOOTY_UI_CODE, ctx);
+      vm.runInContext(PERMALINK_CODE, ctx);
+      vm.runInContext(LEAGUE_MODE_CODE, ctx);
+
+      // Fire DOMContentLoaded with consent=null -> marks pendingLoad, defers page_view
+      doc.readyState = 'complete';
+      (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+      assert.strictEqual(win.FootyLeagueMode.pendingLoad, true);
+      assert.strictEqual(tracked.length, 0);
+
+      // Start async League Mode boot (fetch is still pending)
+      const bootPromise = win.FootyUI.bootGamePermalink(
+        {
+          gameId: 'top_scorers',
+          embeddedData: { name: 'Daily', scorers: [] },
+          embeddedPuzzleNum: 99,
+        },
+        () => {}
+      );
+
+      // Visitor accepts cookies BEFORE the league pack resolves
+      win.FootyUI.FootyConsent.setConsent('granted');
+      const pageViewsBeforeResolve = tracked.filter((e) => e.eventName === 'page_view');
+      assert.strictEqual(
+        pageViewsBeforeResolve.length,
+        0,
+        'Granting consent while League Mode pack is pending must NOT emit premature daily page_view'
+      );
+
+      // Now resolve the async pack fetch
+      resolvePackFetch();
+      await bootPromise;
+      return { win, tracked };
+    };
+
+    const okCase = await runEarlyConsentLeagueCase({ packOk: true });
+    const okPageViews = okCase.tracked.filter((e) => e.eventName === 'page_view');
+    assert.strictEqual(
+      okPageViews.length,
+      1,
+      'League Mode must emit exactly one page_view once pack resolves after early consent'
+    );
+    assert.strictEqual(okPageViews[0].puzzleNum, 1);
+    assert.strictEqual(okPageViews[0].puzzleId, 'pl-2025');
+    assert.strictEqual(okPageViews[0].league_id, 'premier-league');
+    assert.strictEqual(okCase.win.FootyLeagueMode.pendingLoad, false);
+
+    const errCase = await runEarlyConsentLeagueCase({ packOk: false });
+    assert.strictEqual(
+      errCase.win.FootyLeagueMode.pendingLoad,
+      false,
+      'League Mode .catch() must clear pendingLoad flag'
+    );
+    // Once pendingLoad is cleared, granting consent or fallback trackEvent('page_view') emits once
+    errCase.win.FootyUI.FootyConsent.setConsent('granted');
+    const errPageViews = errCase.tracked.filter((e) => e.eventName === 'page_view');
+    assert.strictEqual(
+      errPageViews.length,
+      1,
+      'After pack failure clears pendingLoad, fallback page_view fires once'
+    );
+
+    console.log(
+      '  ✓ Test 19 Passed: hasTrackedPageView guards footy-ui/footy-shell and League Mode early consent emits single league page_view'
     );
   }
 

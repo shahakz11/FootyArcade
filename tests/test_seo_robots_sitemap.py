@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime, UTC
+from datetime import UTC, datetime, timedelta
 
 try:
     from PIL import Image as _PILImage
@@ -723,6 +723,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
         # Verify every expected URL exists, is crawlable, has a valid file on disk, and valid lastmod
+        daily_urls = (
+            {"https://playmaker.best/", "https://playmaker.best/es/"}
+            | set(en_game_urls)
+            | set(es_game_urls)
+            | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
+        )
         daily_dates = set()
         for expected in expected_pages:
             self.assertIn(expected, urls_by_loc, f"Sitemap missing canonical URL: {expected}")
@@ -736,7 +742,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 r"^\d{4}-\d{2}-\d{2}$",
                 f"Invalid lastmod format for {expected}: {lastmod}",
             )
-            if expected not in utility_urls:
+            if expected in daily_urls:
                 daily_dates.add(lastmod)
 
             # Verify local file exists on disk
@@ -1888,6 +1894,215 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertIn(">About</a>", en_page)
             self.assertIn('href="../about.html"', es_page)
             self.assertIn(">Acerca de</a>", es_page)
+
+    def test_non_daily_lastmod_manifest_stability_and_hash_invariance(self):
+        """Verify data/lastmod_manifest.json tracks all 44 non-daily routes, ignores volatile metadata, and stays stable on new build dates."""
+        from scripts import jsonld_graph
+
+        manifest_path = os.path.join(self.root_dir, "data", "lastmod_manifest.json")
+        self.assertTrue(os.path.exists(manifest_path), "data/lastmod_manifest.json must exist")
+        manifest = jsonld_graph.load_lastmod_manifest(root_dir=self.root_dir)
+        routes = manifest.get("routes", {})
+        self.assertEqual(
+            len(routes),
+            44,
+            f"Expected exactly 44 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+        )
+        for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
+            self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
+            entry = routes[rel_route]
+            self.assertRegex(
+                entry.get("sha256", ""),
+                r"^[0-9a-f]{64}$",
+                f"Invalid sha256 digest for {rel_route}",
+            )
+            self.assertRegex(
+                entry.get("lastmod", ""),
+                r"^\d{4}-\d{2}-\d{2}$",
+                f"Invalid lastmod date for {rel_route}",
+            )
+
+        # Volatile metadata (dateModified, ISO timestamps, ?v=N cache-busters) must NOT change the hash
+        sample_a = (
+            '<html><head><link rel="stylesheet" href="games/tailwind.min.css?v=19"/>'
+            '<script type="application/ld+json">{"dateModified": "2026-12-21"}</script>'
+            "</head><body><p>Stable body copy.</p><!-- 2026-12-21T00:00:00Z --></body></html>"
+        )
+        sample_b = (
+            '<html><head><link rel="stylesheet" href="games/tailwind.min.css?v=99"/>'
+            '<script type="application/ld+json">{"dateModified": "2027-01-15"}</script>'
+            "</head><body><p>Stable body copy.</p><!-- 2027-01-15T12:34:56Z --></body></html>"
+        )
+        sample_c = (
+            '<html><head><link rel="stylesheet" href="games/tailwind.min.css?v=19"/>'
+            '<script type="application/ld+json">{"dateModified": "2026-12-21"}</script>'
+            "</head><body><p>Updated substantive body copy.</p></body></html>"
+        )
+        self.assertEqual(
+            jsonld_graph.compute_normalized_content_hash(sample_a),
+            jsonld_graph.compute_normalized_content_hash(sample_b),
+            "Volatile metadata must not alter normalized content hash",
+        )
+        self.assertNotEqual(
+            jsonld_graph.compute_normalized_content_hash(sample_a),
+            jsonld_graph.compute_normalized_content_hash(sample_c),
+            "Substantive body copy change must alter normalized content hash",
+        )
+
+        # Simulate a future daily build in an isolated temp workspace using the committed manifest:
+        # 42 daily routes (28 core + 14 rolling dated answer archives) must advance to future_date,
+        # while all 44 non-daily routes remain unchanged, and editing substantive body copy on a
+        # non-daily route advances its manifest lastmod.
+        future_date = "2027-01-15"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            jsonld_graph.save_lastmod_manifest(manifest, root_dir=tmpdir)
+            future_sitemap = fetch_daily.generate_sitemap_xml(
+                self.games, root_dir=tmpdir, build_date=future_date
+            )
+            tree = ET.parse(future_sitemap)
+            ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            future_locs = {
+                n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
+                for n in tree.getroot().findall("sm:url", ns)
+            }
+            self.assertEqual(len(future_locs), 86)
+
+            future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
+            future_dated_urls = {
+                f"https://playmaker.best/answers/{(future_base_dt - timedelta(days=d)).isoformat()}/"
+                for d in range(1, 8)
+            } | {
+                f"https://playmaker.best/es/respuestas/{(future_base_dt - timedelta(days=d)).isoformat()}/"
+                for d in range(1, 8)
+            }
+            daily_urls = (
+                {"https://playmaker.best/", "https://playmaker.best/es/"}
+                | {f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs}
+                | {f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs}
+                | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
+                | future_dated_urls
+            )
+            self.assertEqual(len(daily_urls), 42)
+            for loc, lm in future_locs.items():
+                if loc in daily_urls:
+                    self.assertEqual(
+                        lm,
+                        future_date,
+                        f"Daily route {loc} must advance to {future_date}, got {lm}",
+                    )
+                else:
+                    rel_key = jsonld_graph.normalize_manifest_route(
+                        loc.replace("https://playmaker.best/", "", 1)
+                    )
+                    self.assertEqual(
+                        lm,
+                        routes[rel_key]["lastmod"],
+                        f"Non-daily route {loc} inflated lastmod on routine daily build ({lm} != {routes[rel_key]['lastmod']})",
+                    )
+
+            # Verify substantive edit updates manifest lastmod for that route only
+            updated_lm = jsonld_graph.resolve_manifest_lastmod(
+                "about.html",
+                html_content=sample_c,
+                build_date=future_date,
+                root_dir=tmpdir,
+            )
+            self.assertEqual(updated_lm, future_date)
+            self.assertEqual(
+                jsonld_graph.get_manifest_lastmod("about.html", root_dir=tmpdir),
+                future_date,
+            )
+
+    def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
+        """Verify all 86 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
+        tree = ET.parse(self.sitemap_xml_path)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [
+            n.findtext("sm:loc", default="", namespaces=ns).strip()
+            for n in tree.getroot().findall("sm:url", ns)
+        ]
+        self.assertEqual(len(locs), 86, f"Expected 86 canonical sitemap URLs, got {len(locs)}")
+
+        verified_images = {}
+        max_bytes = 150 * 1024
+
+        def _get_meta(html_text, attr_name, key):
+            m = re.search(
+                rf'<meta\b[^>]*{attr_name}=["\']{re.escape(key)}["\'][^>]*content=["\']([^"\']*)["\']',
+                html_text,
+                flags=re.IGNORECASE,
+            )
+            if not m:
+                m = re.search(
+                    rf'<meta\b[^>]*content=["\']([^"\']*)["\'][^>]*{attr_name}=["\']{re.escape(key)}["\']',
+                    html_text,
+                    flags=re.IGNORECASE,
+                )
+            return html_lib.unescape(m.group(1)).strip() if m else ""
+
+        for loc in locs:
+            rel = loc.replace("https://playmaker.best/", "", 1)
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            fpath = os.path.join(self.root_dir, rel)
+            self.assertTrue(os.path.exists(fpath), f"Missing canonical file: {rel}")
+            with open(fpath, "r", encoding="utf-8") as f:
+                html_text = f.read()
+
+            is_es = rel.startswith("es/")
+            expected_suffix = "-es.png" if is_es else "-en.png"
+
+            og_site_name = _get_meta(html_text, "property", "og:site_name")
+            og_image = _get_meta(html_text, "property", "og:image")
+            og_image_alt = _get_meta(html_text, "property", "og:image:alt")
+            twitter_image = _get_meta(html_text, "name", "twitter:image")
+            twitter_image_alt = _get_meta(html_text, "name", "twitter:image:alt")
+
+            self.assertEqual(og_site_name, "Playmaker", f"{rel} missing og:site_name='Playmaker'")
+            self.assertTrue(og_image_alt, f"{rel} missing non-empty og:image:alt")
+            self.assertTrue(twitter_image_alt, f"{rel} missing non-empty twitter:image:alt")
+            self.assertEqual(
+                og_image,
+                twitter_image,
+                f"{rel} og:image ({og_image}) must match twitter:image ({twitter_image})",
+            )
+            self.assertTrue(
+                og_image.startswith("https://playmaker.best/assets/og/"),
+                f"{rel} og:image must point to assets/og/, got {og_image}",
+            )
+            self.assertTrue(
+                og_image.endswith(expected_suffix),
+                f"{rel} og:image must be language-matched ({expected_suffix}), got {og_image}",
+            )
+
+            if og_image not in verified_images:
+                img_rel = og_image.replace("https://playmaker.best/", "", 1)
+                img_path = os.path.join(self.root_dir, *img_rel.split("/"))
+                self.assertTrue(os.path.exists(img_path), f"Missing OG image on disk: {img_rel}")
+                with open(img_path, "rb") as img_f:
+                    raw = img_f.read()
+                self.assertTrue(
+                    raw.startswith(b"\x89PNG\r\n\x1a\n"),
+                    f"{img_rel} must be a valid PNG file",
+                )
+                width, height = struct.unpack(">II", raw[16:24])
+                self.assertEqual(
+                    (width, height),
+                    (1200, 630),
+                    f"{img_rel} must be 1200x630, got {width}x{height}",
+                )
+                self.assertLessEqual(
+                    len(raw),
+                    max_bytes,
+                    f"{img_rel} exceeds 150 KB budget ({len(raw)} bytes)",
+                )
+                verified_images[og_image] = (width, height, len(raw))
+
+        self.assertGreaterEqual(
+            len(verified_images),
+            34,
+            f"Expected all 34 localized OG cards referenced across 72 pages, found {len(verified_images)}",
+        )
 
 
 class TestSocialSharePngHelper(unittest.TestCase):
