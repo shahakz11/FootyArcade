@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Loop, Sequence, Video, staticFile, useVideoConfig } from 'remotion';
+import { Loop, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
 import { Round, getAvatarClip, getRoundTimings } from '../types';
 
 interface AvatarLayerProps {
@@ -166,7 +166,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
             layout="none"
           >
             <Loop durationInFrames={clipDurationFrames}>
-              <Video
+              <OffthreadVideo
                 src={staticFile(segment.clip)}
                 style={{
                   width: 1080,
