@@ -2139,6 +2139,7 @@ def render_head(
     <link rel="alternate" hreflang="x-default" href="{en_url}"/>
 
     <link rel="manifest" href="{manifest_href}"/>
+    <meta name="theme-color" content="#0e0e0e"/>
     <link rel="shortcut icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/png" sizes="32x32" href="{asset_prefix}assets/favicon-32.png"/>

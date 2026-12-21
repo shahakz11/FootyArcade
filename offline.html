@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Offline | Playmaker</title>
 <meta name="robots" content="noindex, nofollow"/>
+<link rel="manifest" href="manifest.json"/>
+<meta name="theme-color" content="#0e0e0e"/>
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>
 <script>
 (function () {
 var theme = 'dark', contrast = 'default';
@@ -27,6 +30,8 @@ if (theme === 'light') root.classList.remove('dark');
 else root.classList.add('dark');
 }
 }
+var meta = document.querySelector('meta[name="theme-color"]');
+if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7f9' : '#0e0e0e');
 })();
 </script>
 <style>
