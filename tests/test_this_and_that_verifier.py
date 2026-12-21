@@ -447,6 +447,70 @@ class TestThisAndThatVerifier(unittest.TestCase):
             after_error_contents = f.read()
         self.assertEqual(after_error_contents, original_contents)
 
+    def test_update_puzzle_in_csv_syncs_valid_player_ids_and_detail_player_id(self):
+        """update_puzzle_in_csv must update valid_player_ids and set player_id on new answer_details entries."""
+        fd, path = tempfile.mkstemp(suffix=".csv")
+        os.close(fd)
+        self.addCleanup(lambda: os.path.exists(path) and os.unlink(path))
+        fieldnames = [
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "valid_player_ids",
+            "answer_details",
+        ]
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "category": "trophy_club",
+                    "statement_a": "Won the UCL",
+                    "statement_b": "Played for West Ham United",
+                    "statement_a_es": "Ganó la UCL",
+                    "statement_b_es": "Jugó en el West Ham",
+                    "total_answers": "1",
+                    "answer_names": json.dumps(["Frank Lampard"]),
+                    "valid_player_ids": json.dumps([3163]),
+                    "answer_details": json.dumps([{"name": "Frank Lampard", "player_id": 3163}]),
+                }
+            )
+
+        catalog_with_ids = {
+            _normalize_name("Frank Lampard"): {
+                "Name": "Frank Lampard",
+                "player_id": 3163,
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 110_000_000,
+            },
+            _normalize_name("Joe Cole"): {
+                "Name": "Joe Cole",
+                "player_id": 3876,
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 35_000_000,
+            },
+        }
+        updated, added = update_puzzle_in_csv(
+            1, ["Joe Cole"], csv_path=path, catalog=catalog_with_ids, dry_run=False
+        )
+        self.assertTrue(updated)
+        self.assertEqual(added, ["Joe Cole"])
+
+        with open(path, "r", encoding="utf-8") as f:
+            row = next(csv.DictReader(f))
+        self.assertEqual(json.loads(row["answer_names"]), ["Frank Lampard", "Joe Cole"])
+        self.assertEqual(json.loads(row["valid_player_ids"]), [3163, 3876])
+        details = json.loads(row["answer_details"])
+        self.assertEqual(details[1]["player_id"], 3876)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -184,6 +184,7 @@ def get_comment_reply_templates(
     platform: str = "instagram",
     is_played_with: bool = False,
     game_id: str | None = None,
+    lang: str = "en",
     games_json_path: str | Path | None = None,
 ) -> list[str]:
     """Return platform-appropriate comment reply templates with live mode count.
@@ -195,6 +196,7 @@ def get_comment_reply_templates(
     if normalized_platform not in ("youtube", "instagram"):
         raise ValueError(f"Unsupported comment reply platform: {platform!r}")
 
+    normalized_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     mode_count = get_active_mode_count(games_json_path=games_json_path)
     resolved_game_id = game_id or ("played_with" if is_played_with else None)
     campaign = f"{resolved_game_id}_reply" if resolved_game_id else "comment_reply"
@@ -205,8 +207,27 @@ def get_comment_reply_templates(
             medium="comment_reply",
             campaign=campaign,
             game_id=resolved_game_id,
+            lang=normalized_lang,
+            content="es" if normalized_lang == "es" else None,
             games_json_path=games_json_path,
         )
+        if normalized_lang == "es":
+            if is_played_with:
+                return [
+                    f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Juega los {mode_count} retos diarios gratis aquí: {play_url} ⚽",
+                    f"🔥 ¡Boom! ¡{{player}} es 100% correcto! 🧠 Supera el reto completo de hoy en {play_url} 🏆",
+                    f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios: {play_url}",
+                    f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} juegos diarios gratis en {play_url} 🎮",
+                    f"🎯 ¡Verificado! {{player}} es el futbolista misterioso ⚽ Resuelve el reto de hoy aquí: {play_url}",
+                ]
+            return [
+                f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Juega los {mode_count} retos diarios gratis aquí: {play_url} ⚽",
+                f"🔥 ¡{{player}}! ¡100% verificado! 🧠 Supera el reto completo de hoy en {play_url} 🏆",
+                f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis: {play_url}",
+                f"👏 ¡Gran respuesta con {{player}}! Exacto. Pon a prueba tus conocimientos con {mode_count} juegos diarios en {play_url} 🎮",
+                f"🎯 ¡Verificado! {{player}} está en las respuestas oficiales ⚽ Supera el reto de hoy aquí: {play_url}",
+            ]
+
         if is_played_with:
             return [
                 f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try all {mode_count} daily puzzles here: {play_url} ⚽",
@@ -224,6 +245,23 @@ def get_comment_reply_templates(
         ]
 
     # Instagram retains bio-appropriate CTAs while dynamically reporting live mode count.
+    if normalized_lang == "es":
+        if is_played_with:
+            return [
+                f"🎯 ¡Clavado! ¡Es {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en playmaker.best/es/ (enlace en la bio) ⚽",
+                "🔥 ¡Boom! ¡{player} es 100% correcto! 🧠 ¿Puedes superar el reto completo de hoy en playmaker.best/es/? (enlace en la bio) 🏆",
+                f"🧠 ¡Qué crack! Efectivamente es {{player}} ⚽ Pon a prueba tu fútbol con {mode_count} juegos diarios en playmaker.best/es/ (enlace en la bio)!",
+                f"👏 ¡Acertaste con {{player}}! Impecable. Juega los {mode_count} retos diarios gratis en playmaker.best/es/ (enlace en la bio) 🎮",
+                "🎯 ¡Verificado! {player} es el futbolista misterioso ⚽ Resuelve el reto de hoy en playmaker.best/es/ (enlace en la bio)!",
+            ]
+        return [
+            f"🎯 ¡Clavado con {{player}}! Nivel top de fútbol 👏 Prueba los {mode_count} retos diarios en playmaker.best/es/ (enlace en la bio) ⚽",
+            "🔥 ¡{player}! ¡100% verificado! 🧠 ¿Puedes superar el reto completo de hoy en playmaker.best/es/? (enlace en la bio) 🏆",
+            f"🧠 ¡Cuánto fútbol sabes! {{player}} es correcto ⚽ Juega los {mode_count} juegos diarios gratis en playmaker.best/es/ (enlace en la bio)!",
+            f"👏 ¡Gran respuesta con {{player}}! Exacto. Juega {mode_count} retos diarios gratis en playmaker.best/es/ (enlace en la bio) 🎮",
+            "🎯 ¡Verificado! {player} está en las respuestas oficiales ⚽ Supera el reto de hoy en playmaker.best/es/ (enlace en la bio)!",
+        ]
+
     if is_played_with:
         return [
             f"🎯 Spot on! It's {{player}}! Elite ball knowledge 👏 Try today's {mode_count} daily puzzles at playmaker.best (link in bio) ⚽",
@@ -246,6 +284,7 @@ def format_comment_reply(
     platform: str = "instagram",
     is_played_with: bool = False,
     game_id: str | None = None,
+    lang: str = "en",
     template_index: int | None = None,
     games_json_path: str | Path | None = None,
 ) -> str:
@@ -254,6 +293,7 @@ def format_comment_reply(
         platform=platform,
         is_played_with=is_played_with,
         game_id=game_id,
+        lang=lang,
         games_json_path=games_json_path,
     )
     if template_index is not None:

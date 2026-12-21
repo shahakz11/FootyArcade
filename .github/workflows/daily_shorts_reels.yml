@@ -22,6 +22,14 @@ on:
         required: false
         default: ''
         type: string
+      lang:
+        description: 'Content language (en or es)'
+        required: false
+        default: 'en'
+        type: choice
+        options:
+          - en
+          - es
       dry_run:
         description: 'Dry run (render only, do not upload)'
         required: false
@@ -181,6 +189,7 @@ jobs:
           CI: "true"
           INPUT_MODE: ${{ github.event.inputs.mode }}
           INPUT_GAME: ${{ github.event.inputs.game }}
+          INPUT_LANG: ${{ github.event.inputs.lang }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           INPUT_FAST: ${{ github.event.inputs.fast }}
           INPUT_FORCE: ${{ github.event.inputs.force }}
@@ -199,6 +208,13 @@ jobs:
               exit 1
             fi
             CMD+=(--game "$INPUT_GAME")
+          fi
+          if [ -n "$INPUT_LANG" ]; then
+            if [[ ! "$INPUT_LANG" =~ ^(en|es)$ ]]; then
+              echo "❌ Invalid lang: must be 'en' or 'es'." >&2
+              exit 1
+            fi
+            CMD+=(--lang "$INPUT_LANG")
           fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             CMD+=(--dry-run)
