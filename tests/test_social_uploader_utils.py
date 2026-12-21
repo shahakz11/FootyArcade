@@ -328,6 +328,67 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
         self.assertIn(
             "Especial de Jornada: Real Madrid vs FC Barcelona (La Liga)", matched_es["yt_desc"]
         )
+        # Without hook_es in ctx, Spanish must fall back to Spanish default_hook and never leak English hook
+        self.assertTrue(matched_es["yt_title"].startswith("⚔️ ¡ESPECIAL DE JORNADA!"))
+        self.assertTrue(matched_es["ig_caption"].startswith("⚔️ ¡ESPECIAL DE JORNADA!\n"))
+        self.assertTrue(matched_es["tt_caption"].startswith("⚔️ ¡ESPECIAL DE JORNADA!\n"))
+        self.assertNotIn("EL CLASICO SPECIAL", matched_es["yt_title"])
+        self.assertNotIn("EL CLASICO SPECIAL", matched_es["ig_caption"])
+        self.assertNotIn("EL CLASICO SPECIAL", matched_es["tt_caption"])
+
+        # With hook_es present, Spanish uses hook_es
+        ctx_with_es = dict(ctx, hook_es="⚔️ ¡ESPECIAL EL CLÁSICO!")
+        matched_es_hook = apply_matchday_metadata(
+            **{**base_kwargs, "matchday_context": ctx_with_es}, is_matched=True, lang="es"
+        )
+        self.assertTrue(matched_es_hook["yt_title"].startswith("⚔️ ¡ESPECIAL EL CLÁSICO!"))
+        self.assertTrue(matched_es_hook["ig_caption"].startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
+        self.assertTrue(matched_es_hook["tt_caption"].startswith("⚔️ ¡ESPECIAL EL CLÁSICO!\n"))
+
+    def test_all_72_ledger_matchdays_have_hook_es_and_decorate_spanish_cleanly(self):
+        ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
+        with open(ledger_path, "r", encoding="utf-8") as f:
+            ledger = json.load(f)
+
+        matchday_entries = [
+            (date_key, entry["matchday_context"])
+            for date_key, entry in ledger.items()
+            if isinstance(entry, dict) and isinstance(entry.get("matchday_context"), dict)
+        ]
+        self.assertEqual(len(matchday_entries), 72)
+
+        for date_key, ctx in matchday_entries:
+            hook_en = str(ctx.get("hook") or "").strip()
+            hook_es = str(ctx.get("hook_es") or "").strip()
+            self.assertTrue(hook_es, f"Missing hook_es for matchday {date_key}")
+            self.assertNotEqual(
+                hook_es, hook_en, f"hook_es matches English hook for matchday {date_key}"
+            )
+
+            decorated = apply_matchday_metadata(
+                yt_title="Adivina el jugador misterioso ⚽ #Shorts",
+                yt_desc="Juega hoy en playmaker.best/es/\n\n#Shorts #futbol",
+                yt_tags=["Shorts", "futbol"],
+                ig_caption="¡Comenta tu respuesta!\n\n#reels #futbol",
+                tt_caption="¡Comenta tu respuesta!\n\n#fyp #futbol",
+                matchday_context=ctx,
+                is_matched=True,
+                lang="es",
+            )
+            self.assertTrue(
+                decorated["yt_title"].startswith(hook_es),
+                f"yt_title did not start with hook_es for {date_key}: {decorated['yt_title']}",
+            )
+            self.assertTrue(
+                decorated["ig_caption"].startswith(f"{hook_es}\n"),
+                f"ig_caption did not start with hook_es for {date_key}",
+            )
+            self.assertTrue(
+                decorated["tt_caption"].startswith(f"{hook_es}\n"),
+                f"tt_caption did not start with hook_es for {date_key}",
+            )
+            self.assertNotIn(hook_en, decorated["ig_caption"])
+            self.assertNotIn(hook_en, decorated["tt_caption"])
 
 
 if __name__ == "__main__":

@@ -96,7 +96,7 @@ CRITERIA_SUB_LABELS: dict[str, dict[str, str]] = {
     },
     "es": {
         "club": "JUGÓ EN",
-        "nation": "REPRESENTÓ A",
+        "nation": "SELECCIÓN",
         "trophy": "GANÓ",
         "league": "JUGÓ EN",
         "custom": "CRITERIO",
@@ -229,6 +229,50 @@ DEFAULT_SOUND_EVENTS = [
     ("tick_go", 8.0),
 ]
 
+NATION_ES_NAMES = {
+    "England": "Inglaterra",
+    "France": "Francia",
+    "Argentina": "Argentina",
+    "Portugal": "Portugal",
+    "Brazil": "Brasil",
+    "Germany": "Alemania",
+    "Spain": "España",
+    "Italy": "Italia",
+    "Netherlands": "Países Bajos",
+    "Belgium": "Bélgica",
+    "Uruguay": "Uruguay",
+    "Nigeria": "Nigeria",
+    "Switzerland": "Suiza",
+    "Ireland": "Irlanda",
+    "Sweden": "Suecia",
+    "Mexico": "México",
+    "Norway": "Noruega",
+    "Poland": "Polonia",
+    "Colombia": "Colombia",
+    "Chile": "Chile",
+    "Denmark": "Dinamarca",
+    "Serbia": "Serbia",
+    "Wales": "Gales",
+    "Croatia": "Croacia",
+    "Scotland": "Escocia",
+    "Morocco": "Marruecos",
+    "Senegal": "Senegal",
+    "Egypt": "Egipto",
+    "Japan": "Japón",
+    "South Korea": "Corea del Sur",
+    "United States": "Estados Unidos",
+    "Algeria": "Argelia",
+    "Cameroon": "Camerún",
+    "Ghana": "Ghana",
+    "Ivory Coast": "Costa de Marfil",
+    "Turkey": "Turquía",
+    "Austria": "Austria",
+    "Czech Republic": "República Checa",
+    "Ukraine": "Ucrania",
+    "Peru": "Perú",
+    "Ecuador": "Ecuador",
+}
+
 
 def normalize_lang(lang: str | None = "en") -> str:
     """Normalizes requested language code to 'en' or 'es'."""
@@ -315,10 +359,11 @@ def resolve_criteria_info(statement: str, lang: str = "en") -> dict:
     if s.startswith("Represented ") and "internationally" in s:
         nat = s.replace("Represented ", "", 1).replace(" internationally", "").strip()
         flag = FLAG_EMOJIS.get(nat, "🌍")
+        display_nat = NATION_ES_NAMES.get(nat, nat) if norm_lang == "es" else nat
         return {
             "type": "nation",
             "sub": labels["nation"],
-            "main": nat,
+            "main": display_nat,
             "badge_path": None,
             "emoji": flag,
         }
@@ -472,10 +517,13 @@ def prepare_stadium_html(
     copy = UI_COPY[norm_lang]
 
     html = inject_base_href(template_html, base_dir=base_dir)
+    html = html.replace("{html_lang}", norm_lang)
     html = html.replace('<html lang="en">', f'<html lang="{norm_lang}">', 1)
     html = html.replace("{header_prompt}", copy["header_prompt"])
+    html = html.replace("{connector_and}", "Y" if norm_lang == "es" else "&")
     html = html.replace("{footer_cta_text}", copy["footer_cta_text"])
     html = html.replace("{footer_btn_text}", copy["footer_btn_text"])
+    html = html.replace("{playmaker_pill_btn}", copy["footer_btn_text"])
     html = html.replace("{card_icon_a}", card_icon_a)
     html = html.replace("{card_icon_b}", card_icon_b)
     html = html.replace("{crit_sub_a}", crit_a["sub"])
@@ -706,7 +754,8 @@ async def render_video(game_day: int = 2, output_mp4: str | None = None, lang: s
             }
         )
 
-    final_out = output_mp4 or f"output_this_and_that_day_{game_day}.mp4"
+    lang_suffix = "_es" if norm_lang == "es" else ""
+    final_out = output_mp4 or f"output_this_and_that_day_{game_day}{lang_suffix}.mp4"
     out_dir = os.path.dirname(os.path.abspath(final_out))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

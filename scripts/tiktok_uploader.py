@@ -262,6 +262,7 @@ def init_video_publish(
     disable_stitch=False,
     chunk_size=DEFAULT_CHUNK_SIZE,
     is_aigc=True,
+    lang="en",
 ):
     """
     Initializes a video publish request via TikTok Content Posting API v2.
@@ -288,8 +289,9 @@ def init_video_publish(
     token = get_valid_access_token()
     url = "https://open.tiktokapis.com/v2/post/publish/video/init/"
 
+    norm_lang = _normalize_lang(lang)
     raw_text = title or caption or ""
-    post_title = clean_tiktok_caption(raw_text)[:2200]
+    post_title = clean_tiktok_caption(raw_text, lang=norm_lang)[:2200]
 
     body = {
         "post_info": {
@@ -517,6 +519,7 @@ def upload_tiktok_now(
     disable_stitch=False,
     poll_status=True,
     is_aigc=True,
+    lang="en",
 ):
     """
     High-level function: initializes, uploads chunks, and optionally polls status.
@@ -532,6 +535,7 @@ def upload_tiktok_now(
         disable_comment=disable_comment,
         disable_stitch=disable_stitch,
         is_aigc=is_aigc,
+        lang=lang,
     )
 
     upload_video_chunks(video_path, upload_url, chunk_size, total_size)
@@ -613,18 +617,19 @@ def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None
 # ── Caption Helper ────────────────────────────────────────────────────────────
 
 
-def clean_tiktok_caption(caption: str) -> str:
+def clean_tiktok_caption(caption: str, lang: str = "en") -> str:
     """
     Sanitizes caption for TikTok:
     - Strips #reels, #reel, #linkinbio, #enlaceenlabio hashtags
     - Strips 'link in bio' / '(link in bio!)' / '(enlace en la bio)' references
-    - Ensures TikTok discovery hashtags (#fyp, #footballtiktok, #foryou)
+    - Ensures TikTok discovery hashtags (#fyp #futboltiktok #parati for ES, #fyp #footballtiktok #foryou for EN)
     - Normalizes spacing and clean line breaks
     """
     if not caption:
         return ""
     import re
 
+    norm_lang = _normalize_lang(lang)
     text = caption
     # Remove #reels, #reel, #linkinbio, #enlaceenlabio hashtags (case-insensitive)
     text = re.sub(r"(?i)#reels\b", "", text)
@@ -646,8 +651,11 @@ def clean_tiktok_caption(caption: str) -> str:
     text = rewrite_utm_params(text, source="tiktok", medium="video")
 
     # Ensure TikTok specific discovery tags
-    if "#fyp" not in text:
-        text = text.strip() + " #fyp #footballtiktok #foryou"
+    if "#fyp" not in text.lower():
+        if norm_lang == "es":
+            text = text.strip() + " #fyp #futboltiktok #parati"
+        else:
+            text = text.strip() + " #fyp #footballtiktok #foryou"
 
     return text.strip()
 
@@ -666,7 +674,7 @@ def build_tiktok_caption(
         raw_cap = build_instagram_caption(
             game_id, target_name, matchday_context, date_str, lang=norm_lang
         )
-        return clean_tiktok_caption(raw_cap)
+        return clean_tiktok_caption(raw_cap, lang=norm_lang)
     except Exception:
         # Fallback if instagram uploader is not imported
         play_url = build_utm_url(
@@ -679,10 +687,12 @@ def build_tiktok_caption(
         )
         if norm_lang == "es":
             return clean_tiktok_caption(
-                f"¡Reto diario de fútbol! ¿Adivinas {target_name or 'la respuesta'}? ⚽ Juega en {play_url} #futbol #triviafutbol #playmaker"
+                f"¡Reto diario de fútbol! ¿Adivinas {target_name or 'la respuesta'}? ⚽ Juega en {play_url} #futbol #triviafutbol #playmaker",
+                lang=norm_lang,
             )
         return clean_tiktok_caption(
-            f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ Play at {play_url} #football #soccer #trivia #playmaker"
+            f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ Play at {play_url} #football #soccer #trivia #playmaker",
+            lang=norm_lang,
         )
 
 
@@ -768,6 +778,7 @@ def main():
                 privacy_level=args.privacy,
                 title=args.title,
                 poll_status=not args.no_poll,
+                lang=args.lang,
             )
             today_str = datetime.date.today().strftime("%Y-%m-%d")
             mark_as_posted(

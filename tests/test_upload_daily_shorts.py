@@ -1090,5 +1090,192 @@ class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
         mock_matchup.assert_called_once_with(date_str="2026-10-20")
 
 
+class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
+    """Verifies Spanish TTS pronunciation, renderer lang forwarding, and cron-job.org Job 7 dedup."""
+
+    def test_clean_text_for_speech_spanish_pronunciation(self):
+        from narration_tts import _clean_text_for_speech
+
+        es_out = _clean_text_for_speech("Juega en playmaker.best XI FC", lang="es")
+        self.assertIn("Playmaker punto best", es_out)
+        self.assertIn("once", es_out)
+        self.assertIn("efe ce", es_out)
+        self.assertNotIn("dot best", es_out.lower())
+        self.assertNotIn("eleven", es_out.lower())
+
+        en_out = _clean_text_for_speech("Play at playmaker.best XI FC", lang="en")
+        self.assertIn("Playmaker dot best", en_out)
+        self.assertIn("eleven", en_out)
+        self.assertNotIn("punto best", en_out.lower())
+
+    def test_cronjob_org_job7_deduplication_across_consecutive_runs(self):
+        import json
+        from unittest.mock import MagicMock
+
+        from scripts.setup_cronjob_org import JOB_SPECS, deploy_via_cronjob_api
+
+        stored_jobs = []
+        next_job_id = [100]
+
+        def fake_urlopen(req, timeout=20):
+            resp = MagicMock()
+            method = req.get_method()
+            if method == "GET":
+                payload = {"jobs": list(stored_jobs)}
+            elif method == "PUT":
+                body = json.loads(req.data.decode("utf-8"))
+                job_obj = dict(body["job"])
+                job_obj["jobId"] = next_job_id[0]
+                next_job_id[0] += 1
+                stored_jobs.append(job_obj)
+                payload = {"jobId": job_obj["jobId"]}
+            else:
+                raise AssertionError(f"Unexpected HTTP method: {method}")
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch("time.sleep", return_value=None),
+        ):
+            # First run: creates all jobs (including Job 7 [ES]: UGC Trivia Short)
+            deploy_via_cronjob_api("test-cron-key", "test-gh-pat")
+            self.assertEqual(len(stored_jobs), len(JOB_SPECS))
+            titles = [j["title"] for j in stored_jobs]
+            self.assertTrue(any("[ES]" in t and "UGC" in t for t in titles))
+            self.assertTrue(any("UGC" in t and "[ES]" not in t for t in titles))
+
+            # Second consecutive run: must skip all jobs (including Job 7) with zero duplicates
+            deploy_via_cronjob_api("test-cron-key", "test-gh-pat")
+            self.assertEqual(len(stored_jobs), len(JOB_SPECS))
+
+    def test_this_and_that_resolve_criteria_info_spanish(self):
+        from render_this_and_that_final_video import resolve_criteria_info
+
+        club_es = resolve_criteria_info("Played for Real Madrid", lang="es")
+        self.assertEqual(club_es["sub"], "JUGÓ EN")
+        self.assertEqual(club_es["main"], "Real Madrid")
+
+        nation_es = resolve_criteria_info("Represented Spain internationally", lang="es")
+        self.assertEqual(nation_es["sub"], "SELECCIÓN")
+        self.assertEqual(nation_es["main"], "España")
+
+        trophy_es = resolve_criteria_info("Won the Ballon d'Or", lang="es")
+        self.assertEqual(trophy_es["sub"], "GANÓ")
+
+        club_en = resolve_criteria_info("Played for Real Madrid", lang="en")
+        self.assertEqual(club_en["sub"], "PLAYED FOR")
+
+    def test_linemup_spanish_payload_isolation(self):
+        import tempfile
+
+        from scripts.extract_linem_up_video_payload import extract_lineup_video_payload
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_es = os.path.join(tmpdir, "linemup_day_1_es.json")
+            out_en = os.path.join(tmpdir, "linemup_day_1.json")
+            payload_es = extract_lineup_video_payload(game_day=1, out_path=out_es, lang="es")
+            self.assertEqual(payload_es["lang"], "es")
+            self.assertIn("¿ADIVINAS", payload_es["outroCta"]["headline"])
+            self.assertIn("/es/games/linem_up.html", payload_es["outroCta"]["url"])
+
+            payload_en = extract_lineup_video_payload(game_day=1, out_path=out_en, lang="en")
+            self.assertEqual(payload_en["lang"], "en")
+            self.assertIn("CAN YOU GUESS", payload_en["outroCta"]["headline"])
+            self.assertNotIn("/es/", payload_en["outroCta"]["url"])
+
+    async def test_process_all_games_forwards_lang_es_to_all_six_renderers(self):
+        from unittest.mock import AsyncMock
+
+        # 1. this_and_that -> render_video(lang="es")
+        fake_tat = os.path.join(BASE_DIR, "output_shorts", "mock_tat_es.mp4")
+        os.makedirs(os.path.dirname(fake_tat), exist_ok=True)
+        with open(fake_tat, "w") as f:
+            f.write("mock")
+        try:
+            with (
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "render_this_and_that_final_video.render_video",
+                    new_callable=AsyncMock,
+                    return_value=fake_tat,
+                ) as mock_tat_render,
+            ):
+                await process_all_games(
+                    mode="this_and_that",
+                    selected_game="this_and_that",
+                    dry_run=True,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=True,
+                    lang="es",
+                )
+            self.assertEqual(mock_tat_render.call_args.kwargs.get("lang"), "es")
+        finally:
+            if os.path.exists(fake_tat):
+                os.remove(fake_tat)
+
+        # 2. linem_up -> render_linemup_short(lang="es")
+        def fake_linemup_render(*args, **kwargs):
+            out = kwargs.get("output")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "w") as f:
+                f.write("mock")
+            return 0
+
+        with (
+            patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+            patch(
+                "scripts.render_linemup_short.render_linemup_short",
+                side_effect=fake_linemup_render,
+            ) as mock_lm_render,
+        ):
+            results_lm = await process_all_games(
+                mode="linem_up",
+                selected_game="linem_up",
+                dry_run=True,
+                day=1,
+                no_youtube=True,
+                no_instagram=True,
+                no_tiktok=True,
+                lang="es",
+            )
+        self.assertEqual(mock_lm_render.call_args.kwargs.get("lang"), "es")
+        self.assertEqual(results_lm[0]["yt_status"], "Rendered (Dry Run)")
+
+        # 3. top_transfers, transfer_destination, club_connect, top_scorers -> record_short_video(lang="es")
+        for gid in ("top_transfers", "transfer_destination", "club_connect", "top_scorers"):
+            fake_vid = os.path.join(BASE_DIR, "output_shorts", f"mock_{gid}_es.mp4")
+            with open(fake_vid, "w") as f:
+                f.write("mock")
+            try:
+                with (
+                    patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                    patch(
+                        "scripts.upload_daily_shorts.record_short_video",
+                        new_callable=AsyncMock,
+                        return_value=(fake_vid, "Real Madrid"),
+                    ) as mock_rec,
+                ):
+                    res = await process_all_games(
+                        mode=gid,
+                        selected_game=gid,
+                        dry_run=True,
+                        day=1,
+                        no_youtube=True,
+                        no_instagram=True,
+                        no_tiktok=True,
+                        lang="es",
+                    )
+                self.assertEqual(mock_rec.call_args.kwargs.get("lang"), "es")
+                self.assertEqual(res[0]["yt_status"], "Rendered (Dry Run)")
+            finally:
+                if os.path.exists(fake_vid):
+                    os.remove(fake_vid)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,7 +66,9 @@ def _build_temp_html(lang: str) -> str:
     template = (REPO_ROOT / "tight_header_stadium.html").read_text(encoding="utf-8")
     base_uri = REPO_ROOT.as_uri().rstrip("/") + "/"
     html = template.replace("<head>", f'<head>\n<base href="{base_uri}">', 1)
+    html = html.replace("{html_lang}", lang)
     html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
+    html = html.replace("{connector_and}", "Y" if lang == "es" else "&")
     fixture = LOCALIZED_FIXTURES[lang]
     html = html.replace("{card_icon_a}", '<div class="crit-emoji">⚽</div>')
     html = html.replace("{card_icon_b}", '<div class="crit-emoji">🏆</div>')

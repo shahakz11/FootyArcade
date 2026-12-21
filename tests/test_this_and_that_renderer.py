@@ -100,9 +100,14 @@ class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
         self.assertEqual(en_nat["emoji"], "🇩🇪")
 
         es_nat = tat.resolve_criteria_info("Representó a Alemania a nivel internacional", lang="es")
-        self.assertEqual(es_nat["sub"], "REPRESENTÓ A")
+        self.assertEqual(es_nat["sub"], "SELECCIÓN")
         self.assertEqual(es_nat["main"], "Alemania")
         self.assertEqual(es_nat["emoji"], "🇩🇪")
+
+        es_nat_from_en = tat.resolve_criteria_info("Represented Spain internationally", lang="es")
+        self.assertEqual(es_nat_from_en["sub"], "SELECCIÓN")
+        self.assertEqual(es_nat_from_en["main"], "España")
+        self.assertEqual(es_nat_from_en["emoji"], "🇪🇸")
 
         en_trophy = tat.resolve_criteria_info("Won the FIFA World Cup", lang="en")
         self.assertEqual(en_trophy["sub"], "WON THE")
@@ -158,6 +163,8 @@ class TestThisAndThatLocalizationAndHtml(unittest.TestCase):
             self.assertIn(f'<html lang="{lang}">', rendered)
             self.assertIn(expected_prompt, rendered)
             self.assertIn(expected_btn, rendered)
+            self.assertNotIn("{html_lang}", rendered)
+            self.assertNotIn("{connector_and}", rendered)
             self.assertNotIn("{header_prompt}", rendered)
             self.assertNotIn("{footer_cta_text}", rendered)
             self.assertNotIn("{footer_btn_text}", rendered)

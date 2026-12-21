@@ -167,7 +167,10 @@ def apply_matchday_metadata(
 
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     default_hook = "⚔️ ¡ESPECIAL DE JORNADA!" if norm_lang == "es" else "⚔️ MATCHDAY SPECIAL!"
-    hook = (matchday_context.get("hook") or default_hook).strip()
+    if norm_lang == "es":
+        hook = (matchday_context.get("hook_es") or default_hook).strip()
+    else:
+        hook = (matchday_context.get("hook") or default_hook).strip()
     clash_name = (matchday_context.get("clash_name") or "").strip()
     comp = (matchday_context.get("competition") or "").strip()
     raw_hashtags = [t for t in (matchday_context.get("hashtags") or []) if str(t or "").strip()]
