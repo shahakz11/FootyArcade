@@ -12,7 +12,27 @@
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
+    entryScriptUrl: '',
   };
+
+  // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
+  const varState = {
+    checkedPlayers: new Set(),
+    tokens: 1, // Player starts with 1 token!
+    successfulUses: 0, // Number of successful appeals
+    maxSuccess: 3, // Hard cap: max 3 successful reviews per game
+  };
+
+  const activeWrongGuessesInstances = new Set();
+
+  function canAppealGuessWithVar(normGuess) {
+    if (!normGuess) return false;
+    return (
+      varState.tokens > 0 &&
+      varState.successfulUses < varState.maxSuccess &&
+      !varState.checkedPlayers.has(normGuess)
+    );
+  }
 
   // ── Module: src/footy-ui/js/core.js ──
   // Core DOM helpers, configuration, i18n lookup, and shared formatting utilities
@@ -356,6 +376,148 @@
     if (!el?.classList) return;
     el.classList.add('animate-shake');
     setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+  }
+
+  // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
+  const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
+  const DEFAULT_DISPLAY_PREFS = Object.freeze({
+    theme: 'dark',
+    contrast: 'default',
+  });
+
+  let _memoryDisplayPrefs = null;
+
+  function _normalizePrefs(raw) {
+    const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
+    const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
+    return { theme, contrast };
+  }
+
+  function getDisplayPrefs() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const normalized = _normalizePrefs(parsed);
+          _memoryDisplayPrefs = normalized;
+          return { ...normalized };
+        }
+      }
+    } catch (e) {}
+
+    if (_memoryDisplayPrefs) {
+      return { ..._memoryDisplayPrefs };
+    }
+    return { ...DEFAULT_DISPLAY_PREFS };
+  }
+
+  function applyDisplayPrefs(prefs) {
+    const normalized = _normalizePrefs(prefs);
+    _memoryDisplayPrefs = normalized;
+
+    if (typeof document !== 'undefined' && document.documentElement) {
+      const root = document.documentElement;
+      if (typeof root.setAttribute === 'function') {
+        root.setAttribute('data-theme', normalized.theme);
+        root.setAttribute('data-contrast', normalized.contrast);
+      }
+      if (root.classList) {
+        if (normalized.theme === 'light') {
+          root.classList.remove('dark');
+        } else {
+          root.classList.add('dark');
+        }
+      }
+    }
+
+    return normalized;
+  }
+
+  function _syncSettingsSwitchStates(prefs) {
+    const current = _normalizePrefs(prefs);
+    $id('fa-toggle-dark-theme')?.setAttribute?.(
+      'aria-checked',
+      current.theme === 'dark' ? 'true' : 'false'
+    );
+    $id('fa-toggle-high-contrast')?.setAttribute?.(
+      'aria-checked',
+      current.contrast === 'high' ? 'true' : 'false'
+    );
+  }
+
+  function setDisplayPrefs(partial) {
+    const current = getDisplayPrefs();
+    const next = _normalizePrefs({ ...current, ...(partial || {}) });
+    _memoryDisplayPrefs = next;
+
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch (e) {}
+
+    applyDisplayPrefs(next);
+    _syncSettingsSwitchStates(next);
+
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        const evt =
+          typeof CustomEvent === 'function'
+            ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+            : { type: 'footy:display-prefs-changed', detail: { ...next } };
+        window.dispatchEvent(evt);
+      } catch (e) {}
+    }
+
+    return next;
+  }
+
+  const isPendingLeagueLoad = (gameId) =>
+    Boolean(
+      typeof window !== 'undefined' &&
+      window.FootyLeagueMode?.parseLeagueParams?.(
+        window.location?.search,
+        window.location?.pathname,
+        gameId
+      ) &&
+      !window.FootyLeagueMode.active
+    );
+
+  function remapEmojiGrid(gridStr) {
+    if (!gridStr) return '';
+    const prefs = getDisplayPrefs();
+    let out = String(gridStr);
+    if (prefs.contrast === 'high') {
+      out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+    }
+    if (prefs.theme === 'light') {
+      out = out.replace(/⬛/g, '⬜');
+    }
+    return out;
+  }
+
+  function buildEmojiGrid(score, maxScore, won, isPartial = false) {
+    const cells = [];
+    for (let i = 0; i < maxScore; i++) {
+      cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+    }
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 5) {
+      rows.push(cells.slice(i, i + 5).join(''));
+    }
+    return remapEmojiGrid(rows.join('\n'));
+  }
+
+  function extractRarityEventFields(opts) {
+    if (!opts || !Number.isFinite(opts.rarityScore)) return;
+    const tier = opts.rarityTierKey || opts.rarityTier;
+    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+    return {
+      rarity_score: Math.round(opts.rarityScore),
+      ...(tier && { rarity_tier: tier }),
+      ...(pick && { rarest_pick: pick }),
+    };
   }
 
   // ── Module: src/footy-ui/js/registry.js ──
@@ -3239,25 +3401,28 @@
     const isEs = isSpanishLocale();
     const t = _tKey;
 
-    // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
-    const trigger = $el('button');
-    trigger.type = 'button';
-    trigger.className = 'fa-feedback-trigger';
-    trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `
+    // Reuse pre-mounted feedback trigger if present, otherwise create it
+    let trigger = $id('fa-feedback-btn');
+    if (!trigger) {
+      trigger = $el('button');
+      trigger.type = 'button';
+      trigger.className = 'fa-feedback-trigger';
+      trigger.id = 'fa-feedback-btn';
+      trigger.innerHTML = `
           ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
-    const dock = $el('div');
-    dock.className = 'fa-feedback-dock';
-    dock.appendChild(trigger);
+      const dock = $el('div');
+      dock.className = 'fa-feedback-dock';
+      dock.appendChild(trigger);
 
-    const feedbackHost =
-      (typeof document.querySelector === 'function'
-        ? document.querySelector('footer') || document.querySelector('main')
-        : null) || document.body;
-    if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
-      feedbackHost.appendChild(dock);
+      const feedbackHost =
+        (typeof document.querySelector === 'function'
+          ? document.querySelector('footer') || document.querySelector('main')
+          : null) || document.body;
+      if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
+        feedbackHost.appendChild(dock);
+      }
     }
 
     const localePrefix = isEs ? '/es' : '';
@@ -4294,100 +4459,6 @@
   // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
   // and persisted Light Mode / High Contrast Mode preferences.
 
-  const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-  const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'dark',
-    contrast: 'default',
-  });
-
-  let _memoryDisplayPrefs = null;
-
-  function _normalizePrefs(raw) {
-    const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
-    const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
-    return { theme, contrast };
-  }
-
-  function getDisplayPrefs() {
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const normalized = _normalizePrefs(parsed);
-          _memoryDisplayPrefs = normalized;
-          return { ...normalized };
-        }
-      }
-    } catch (e) {}
-
-    if (_memoryDisplayPrefs) {
-      return { ..._memoryDisplayPrefs };
-    }
-    return { ...DEFAULT_DISPLAY_PREFS };
-  }
-
-  function applyDisplayPrefs(prefs) {
-    const normalized = _normalizePrefs(prefs);
-    _memoryDisplayPrefs = normalized;
-
-    if (typeof document !== 'undefined' && document.documentElement) {
-      const root = document.documentElement;
-      if (typeof root.setAttribute === 'function') {
-        root.setAttribute('data-theme', normalized.theme);
-        root.setAttribute('data-contrast', normalized.contrast);
-      }
-      if (root.classList) {
-        if (normalized.theme === 'light') {
-          root.classList.remove('dark');
-        } else {
-          root.classList.add('dark');
-        }
-      }
-    }
-
-    return normalized;
-  }
-
-  function setDisplayPrefs(partial) {
-    const current = getDisplayPrefs();
-    const next = _normalizePrefs({ ...current, ...(partial || {}) });
-    _memoryDisplayPrefs = next;
-
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-      }
-    } catch (e) {}
-
-    applyDisplayPrefs(next);
-    _syncSettingsSwitchStates(next);
-
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      try {
-        const evt =
-          typeof CustomEvent === 'function'
-            ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-            : { type: 'footy:display-prefs-changed', detail: { ...next } };
-        window.dispatchEvent(evt);
-      } catch (e) {}
-    }
-
-    return next;
-  }
-
-  function _syncSettingsSwitchStates(prefs) {
-    const current = _normalizePrefs(prefs);
-    $id('fa-toggle-dark-theme')?.setAttribute?.(
-      'aria-checked',
-      current.theme === 'dark' ? 'true' : 'false'
-    );
-    $id('fa-toggle-high-contrast')?.setAttribute?.(
-      'aria-checked',
-      current.contrast === 'high' ? 'true' : 'false'
-    );
-  }
-
   function _ensureSettingsModal() {
     let modal = $id('fa-settings-modal');
     if (!modal) {
@@ -4582,19 +4653,6 @@
    * Modular source lives under `src/footy-ui/js/` and is bundled into
    * `games/footy-shell.js` and `games/footy-shell.min.js` via `npm run build:runtime`.
    */
-
-  function remapEmojiGrid(gridStr) {
-    if (!gridStr) return '';
-    const prefs = getDisplayPrefs();
-    let out = String(gridStr);
-    if (prefs.contrast === 'high') {
-      out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-    }
-    if (prefs.theme === 'light') {
-      out = out.replace(/⬛/g, '⬜');
-    }
-    return out;
-  }
 
   function initFootyShellRuntime(global) {
     if (enforceCanonicalDomain()) {
