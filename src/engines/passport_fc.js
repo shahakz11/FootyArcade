@@ -321,13 +321,43 @@ FootyUI.bootGamePermalink(
             // Skip unscoped overrides instead of injecting into all steps
             if (matchedSteps.length === 0) return;
 
+            let poolPid = null;
             matchedSteps.forEach((step) => {
               if (!Array.isArray(step.valid_players)) return;
-              const exists = step.valid_players.some((p) => FootyUI.isPlayerMatch(p, playerName));
-              if (!exists) step.valid_players.push(playerName);
+              const pid = FootyUI.resolveOverridePlayerId
+                ? FootyUI.resolveOverridePlayerId(ov, allPlayersList, {
+                    nationality: step.nationality || ov.nationality,
+                  })
+                : ov.player_id || null;
+              const normPid =
+                pid != null && String(pid).trim() && String(pid).trim() !== '0'
+                  ? String(pid).trim()
+                  : null;
+              if (normPid && poolPid === null) poolPid = pid;
+              const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+              const exists =
+                (normPid && ids && ids.some((v) => v != null && String(v).trim() === normPid)) ||
+                step.valid_players.some(
+                  (p, i) =>
+                    FootyUI.isPlayerMatch(p, playerName) &&
+                    (!normPid ||
+                      !ids ||
+                      ids[i] == null ||
+                      String(ids[i]).trim() === '' ||
+                      String(ids[i]).trim() === normPid)
+                );
+              if (!exists) {
+                if (ids) while (ids.length < step.valid_players.length) ids.push(null);
+                step.valid_players.push(playerName);
+                if (ids) ids.push(normPid ? pid : null);
+              }
             });
 
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Position: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              poolPid != null ? { Position: '', player_id: poolPid } : { Position: '' }
+            );
           });
         });
       }

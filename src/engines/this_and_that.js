@@ -426,16 +426,35 @@ FootyUI.bootGamePermalink(
             const playerName = ov.player_name;
             if (!playerName) return;
             const nVal = norm(playerName);
-            if (!(nVal in validNormMap)) {
+            const pid = FootyUI.resolveOverridePlayerId
+              ? FootyUI.resolveOverridePlayerId(ov, allPlayersList)
+              : normalizePid(ov.player_id);
+            const normPid = normalizePid(pid);
+            const existing = validNormMap[nVal];
+            const exists =
+              (normPid && normPid in validIdMap) ||
+              (existing &&
+                (!normPid ||
+                  !normalizePid(existing.player_id) ||
+                  normalizePid(existing.player_id) === normPid));
+            if (!exists) {
               const targetIndex = validAnswerNames.length;
+              const storedPid = normPid ? pid : null;
               validAnswerNames.push(playerName);
-              validNormMap[nVal] = { name: playerName, index: targetIndex };
+              validPlayerIds.push(storedPid);
+              const entry = { name: playerName, index: targetIndex, player_id: storedPid };
+              if (!existing) validNormMap[nVal] = entry;
+              if (normPid) validIdMap[normPid] = entry;
               totalAnswers = validAnswerNames.length;
               const totalEl = document.getElementById('total-count');
               if (totalEl) totalEl.textContent = totalAnswers;
               if (grid) grid.appendChild(createAnswerCard(targetIndex));
             }
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Nationality: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              normPid ? { Nationality: '', player_id: pid } : { Nationality: '' }
+            );
           });
         });
       }

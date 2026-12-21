@@ -5946,7 +5946,7 @@ def _resolve_catalog_player_id(player_name):
     return _REVIEW_PLAYER_ID_MAP.get(normalize_str(str(player_name)))
 
 
-def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names):
+def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, explicit_ids=None):
     """Keeps a CSV pool ID column (e.g. valid_player_ids) 1:1 aligned with updated names."""
     if not id_col or id_col not in fieldnames:
         return
@@ -5966,6 +5966,8 @@ def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names):
     for name in new_names:
         norm_name = normalize_str(str(name))
         pid = name_to_id.get(norm_name)
+        if pid is None and explicit_ids:
+            pid = explicit_ids.get(norm_name)
         if pid is None:
             pid = _resolve_catalog_player_id(name)
         synced_ids.append(pid)
@@ -6397,6 +6399,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     norm_target = normalize_str(player_name)
+    raw_item_pid = str(item.get("player_id") or "").strip()
+    if raw_item_pid == "0":
+        raw_item_pid = ""
+    explicit_pool_ids = None
+    if raw_item_pid:
+        parsed_pid = int(raw_item_pid) if re.fullmatch(r"\d+", raw_item_pid) else raw_item_pid
+        explicit_pool_ids = {norm_target: parsed_pid}
 
     if gid == "top_transfers":
         try:
@@ -6436,6 +6445,12 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             new_row = {col: "" for col in fieldnames}
             new_row["game_day"] = str(pnum)
             new_row["player_name"] = player_name
+            if "player_id" in fieldnames:
+                pid_str = raw_item_pid
+                if not pid_str:
+                    resolved_pid = _resolve_catalog_player_id(player_name)
+                    pid_str = str(resolved_pid).strip() if resolved_pid is not None else ""
+                new_row["player_id"] = pid_str
             new_row["from_club_name"] = from_club
             new_row["transfer_fee"] = str(fee_val)
             new_row["transfer_date"] = transfer_date
@@ -6504,7 +6519,11 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             if "nationality" in fieldnames:
                 new_row["nationality"] = str(item.get("nationality") or "").strip()
             if "player_id" in fieldnames:
-                new_row["player_id"] = str(item.get("player_id") or "").strip()
+                pid_str = raw_item_pid
+                if not pid_str:
+                    resolved_pid = _resolve_catalog_player_id(player_name)
+                    pid_str = str(resolved_pid).strip() if resolved_pid is not None else ""
+                new_row["player_id"] = pid_str
 
             combined = day_rows + [new_row]
             combined.sort(key=lambda r: int(r.get("goals", 0) or 0), reverse=True)
@@ -6537,7 +6556,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
             if gid == "player_chain":
-                _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
+                _sync_pool_player_ids(
+                    r,
+                    fieldnames,
+                    "valid_player_ids",
+                    existing_list,
+                    new_list,
+                    explicit_ids=explicit_pool_ids,
+                )
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
 
@@ -6553,7 +6579,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answer_names"] = json.dumps(new_list, ensure_ascii=False)
-            _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
+            _sync_pool_player_ids(
+                r,
+                fieldnames,
+                "valid_player_ids",
+                existing_list,
+                new_list,
+                explicit_ids=explicit_pool_ids,
+            )
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
             if "answer_details" in fieldnames and r.get("answer_details"):
@@ -6616,6 +6649,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
+            _sync_pool_player_ids(
+                r,
+                fieldnames,
+                "answer_player_ids",
+                existing_list,
+                new_list,
+                explicit_ids=explicit_pool_ids,
+            )
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
 
