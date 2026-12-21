@@ -12,7 +12,7 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
+  ({ gameData: activeGameData, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
     if (activeGameData) {
@@ -920,8 +920,13 @@ FootyUI.bootGamePermalink(
             ? `${canonicalName} no encaja en las tablas activas. Perdiste 1 vida.`
             : `${canonicalName} doesn't fit any active table. Lost 1 life.`,
           guess: canonicalName,
+          player_id:
+            matchCandidate && typeof matchCandidate === 'object' && matchCandidate.player_id != null
+              ? matchCandidate.player_id
+              : null,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
+          puzzleId: puzzleId,
           theme: `Excluded: ${activeGameData.excluded_player}`,
           context: `Anyone But puzzle with 3 distinct criteria tables: [${criteriaContext}]. Excluded star: ${activeGameData.excluded_player}. Guess: ${canonicalName}. YOU MUST VERIFY which specific table (1, 2, or 3) this player qualifies for. In your JSON response, return "table_number": (1, 2, or 3) and "table_numbers": [1, 2, or 3], and in "reason" explicitly state "Qualifies for Table X: ...".`,
           canVar: true,
