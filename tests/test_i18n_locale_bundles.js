@@ -10,7 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SRC_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
 const EN_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.js'), 'utf8');
 const ES_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
-const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.min.js'), 'utf8');
+const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 
 function loadI18n(code, pathname = '/', hreflangMap = {}) {
   const storage = {};

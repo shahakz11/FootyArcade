@@ -11,6 +11,7 @@ export default [
       'video_engine/out/**',
       'video_engine/build/**',
       'games/*.min.js',
+      'games/chunks/**',
       'games/engines/*.min.js',
       'games/footy-ui.js',
       'games/footy-shell.js',
