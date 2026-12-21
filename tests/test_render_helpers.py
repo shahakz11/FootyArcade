@@ -749,5 +749,124 @@ class TestNoDuplicateDefinitionsInRenderScripts(unittest.TestCase):
                     )
 
 
+class TestSharedNarrationAndAssHelpers(unittest.TestCase):
+    def test_prepare_narrated_audio_and_captions_mixes_and_cleans_up_temp_wavs(self):
+        with tempfile.TemporaryDirectory() as outer_dir:
+            bed_wav = os.path.join(outer_dir, "bed.wav")
+            with open(bed_wav, "wb") as fh:
+                fh.write(b"RIFFbed")
+
+            async def _fake_gen(cues, duration, out_wav, **kwargs):
+                with open(out_wav, "wb") as fh:
+                    fh.write(b"RIFFnarr")
+                timeline = [
+                    {
+                        "wav_path": f"/tmp/clip_{i}.wav",
+                        "requested_start": ts,
+                        "start": ts,
+                        "end": ts + 1.4,
+                        "duration": 1.4,
+                    }
+                    for i, (_txt, ts) in enumerate(cues)
+                ]
+                return out_wav, timeline
+
+            def _fake_run(cmd, **kwargs):
+                out_path = cmd[-1]
+                with open(out_path, "wb") as fh:
+                    fh.write(b"RIFFmixed")
+                self.assertIn("amix=inputs=2", " ".join(cmd))
+                return SimpleNamespace(returncode=0)
+
+            yielded_audio_path = None
+            with (
+                patch("narration_tts.generate_narration_audio_track", side_effect=_fake_gen),
+                patch.object(rh.subprocess, "run", side_effect=_fake_run),
+            ):
+                with rh.prepare_narrated_audio_and_captions(
+                    [("Who am I?", 0.2), ("Drop your guess!", 3.0)],
+                    7.5,
+                    bed_audio_path=bed_wav,
+                    lang="en",
+                ) as (audio_path, schedule):
+                    yielded_audio_path = audio_path
+                    self.assertIsNotNone(audio_path)
+                    self.assertTrue(os.path.exists(audio_path))
+                    self.assertNotEqual(audio_path, bed_wav)
+                    self.assertEqual(len(schedule), 2)
+                    self.assertEqual(schedule[0]["text"], "Who am I?")
+                    self.assertEqual(schedule[1]["text"], "Drop your guess!")
+
+            # Temp WAV and directory must be cleaned up on exit
+            self.assertFalse(os.path.exists(yielded_audio_path))
+            self.assertFalse(os.path.exists(os.path.dirname(yielded_audio_path)))
+
+    def test_prepare_narrated_audio_degrades_gracefully_offline(self):
+        with tempfile.TemporaryDirectory() as outer_dir:
+            bed_wav = os.path.join(outer_dir, "bed.wav")
+            with open(bed_wav, "wb") as fh:
+                fh.write(b"RIFFbed")
+
+            async def _boom(*args, **kwargs):
+                raise RuntimeError("offline edge-tts timeout")
+
+            with patch("narration_tts.generate_narration_audio_track", side_effect=_boom):
+                with rh.prepare_narrated_audio_and_captions(
+                    [("Hook", 0.2)],
+                    7.0,
+                    bed_audio_path=bed_wav,
+                    lang="es",
+                ) as (audio_path, schedule):
+                    self.assertEqual(audio_path, bed_wav)
+                    self.assertEqual(schedule, [])
+
+    def test_build_ass_subtitles_from_schedule_respects_safe_zone(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ass_path = os.path.join(tmpdir, "captions.ass")
+            rh.build_ass_subtitles_from_schedule(
+                [{"start": 0.25, "end": 2.1, "text": "Casillas or Courtois? Courtois!"}],
+                ass_path,
+            )
+            content = open(ass_path, "r", encoding="utf-8").read()
+            self.assertIn("PlayResX: 1080", content)
+            self.assertIn("PlayResY: 1920", content)
+            self.assertIn("Space Grotesk", content)
+            self.assertIn("Dialogue: 0,0:00:00.25,0:00:02.10,PlaymakerCaption", content)
+            self.assertIn("Casillas or Courtois? Courtois!", content)
+            # MarginL = 60, MarginR = 1080 - 910 = 170, MarginV = 1920 - 1510 = 410
+            self.assertIn(",60,170,410,1", content)
+
+    def test_ugc_narration_cues_bilingual_and_caption_overlay(self):
+        import render_ugc_short as rugc
+
+        pc_data = {
+            "mode": "player_chain",
+            "entity_1": "Real Madrid",
+            "entity_2": "Chelsea",
+            "is_country": False,
+            "seed_player": "Eden Hazard",
+        }
+        en_cues = rugc.build_ugc_narration_cues(pc_data, duration=7.0, lang="en")
+        es_cues = rugc.build_ugc_narration_cues(pc_data, duration=7.0, lang="es")
+        self.assertEqual(len(en_cues), 3)
+        self.assertEqual(len(es_cues), 3)
+        self.assertIn("Real Madrid", en_cues[0][0])
+        self.assertIn("Eden Hazard", en_cues[1][0])
+        self.assertIn("comments", en_cues[2][0].lower())
+        self.assertIn("comentarios", es_cues[2][0].lower())
+
+        pf_data = {
+            "mode": "passport_fc",
+            "entity_1": "Barcelona",
+            "entity_2": "Brazil",
+            "seed_player": "Neymar",
+        }
+        pf_en = rugc.build_ugc_narration_cues(pf_data, duration=7.0, lang="en")
+        pf_es = rugc.build_ugc_narration_cues(pf_data, duration=7.0, lang="es")
+        self.assertIn("Brazil", pf_en[0][0])
+        self.assertIn("Barcelona", pf_en[0][0])
+        self.assertIn("Brazil", pf_es[0][0])
+
+
 if __name__ == "__main__":
     unittest.main()

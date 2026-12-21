@@ -26,12 +26,25 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
 # Root workspace paths
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
+
+from scripts.render_helpers import (
+    DEFAULT_CAPTION_SAFE_X,
+    DEFAULT_CAPTION_SAFE_Y,
+    DEFAULT_LOUDNORM_FILTER,
+    FFMPEG_EXE,
+    build_ass_subtitles_from_schedule,
+    prepare_narrated_audio_and_captions,
+)
+
 VIDEO_ENGINE_DIR = WORKSPACE_ROOT / "video_engine"
 DATA_DIR = WORKSPACE_ROOT / "data"
 GAMES_FILE = DATA_DIR / "daily_linem_up_games.json"
@@ -339,6 +352,202 @@ def execute_remotion_render(
     return res.returncode, res.stdout, res.stderr, duration
 
 
+def _escape_ffmpeg_filter_path(path: str | Path) -> str:
+    """Escapes a filesystem path for use inside an FFmpeg filter argument."""
+    return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+
+
+def build_linemup_narration_cues(
+    payload: dict[str, Any],
+    lang: str = "en",
+) -> list[tuple[str, float]]:
+    """Builds concise bilingual narration cues from Line'm Up payload rounds."""
+    norm_lang = _normalize_lang(lang)
+    title = str(payload.get("title") or "Line'm Up").strip()
+    duration_sec = float(payload.get("duration_sec") or payload.get("durationSec") or 32.0)
+    rounds = payload.get("rounds") or []
+
+    if norm_lang == "es":
+        cues: list[tuple[str, float]] = [(f"{title}. ¿Quién entra en el once?", 0.15)]
+    else:
+        cues = [(f"{title}. Who makes the combined XI?", 0.15)]
+
+    for rnd in rounds:
+        start_val = rnd.get("start_sec")
+        if start_val is None:
+            start_val = rnd.get("startSec")
+        if start_val is None:
+            continue
+        left_obj = rnd.get("player_left") or rnd.get("playerLeft") or {}
+        right_obj = rnd.get("player_right") or rnd.get("playerRight") or {}
+        decision_obj = rnd.get("decision") or {}
+        left_name = str(left_obj.get("name") or "").strip()
+        right_name = str(right_obj.get("name") or "").strip()
+        winner = str(
+            decision_obj.get("winning_player_name") or decision_obj.get("winningPlayerName") or ""
+        ).strip()
+        if not left_name or not right_name:
+            continue
+
+        ts = max(0.2, float(start_val) + 0.1)
+        if winner:
+            text = (
+                f"¿{left_name} o {right_name}? ¡{winner}!"
+                if norm_lang == "es"
+                else f"{left_name} or {right_name}? {winner}!"
+            )
+        else:
+            text = (
+                f"¡{left_name} contra {right_name}!"
+                if norm_lang == "es"
+                else f"{left_name} versus {right_name}!"
+            )
+        cues.append((text, ts))
+
+    cta_ts = max(2.0, duration_sec - 2.6)
+    cta_text = (
+        "¡Deja tu once combinado en comentarios!"
+        if norm_lang == "es"
+        else "Drop your combined XI in the comments!"
+    )
+    cues.append((cta_text, cta_ts))
+    return cues
+
+
+def build_linemup_postprocess_cmd(
+    input_mp4: str | Path,
+    output_mp4: str | Path,
+    *,
+    narration_wav: str | Path | None = None,
+    ass_path: str | Path | None = None,
+    fonts_dir: str | Path | None = None,
+    bed_volume: float = 0.25,
+    voice_volume: float = 1.0,
+    ffmpeg_exe: str | None = None,
+) -> list[str]:
+    """
+    Constructs the single-pass FFmpeg post-processing command for Line'm Up:
+    - Ducks Remotion's audio stream under Edge-TTS voiceover (when available)
+    - Burns in Playmaker-branded ASS captions strictly inside the vertical safe zone
+    - Normalizes integrated loudness with DEFAULT_LOUDNORM_FILTER (-14 LUFS)
+    """
+    cmd: list[str] = [ffmpeg_exe or FFMPEG_EXE, "-y", "-i", str(input_mp4)]
+    has_narration = bool(narration_wav)
+    if has_narration:
+        cmd.extend(["-i", str(narration_wav)])
+
+    if ass_path:
+        escaped_ass = _escape_ffmpeg_filter_path(ass_path)
+        vf = f"ass='{escaped_ass}'"
+        if fonts_dir:
+            escaped_fonts = _escape_ffmpeg_filter_path(fonts_dir)
+            vf = f"{vf}:fontsdir='{escaped_fonts}'"
+        cmd.extend(
+            ["-vf", vf, "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"]
+        )
+    else:
+        cmd.extend(["-c:v", "copy"])
+
+    if has_narration:
+        filter_complex = (
+            f"[0:a]volume={bed_volume:.2f}[bed];"
+            f"[1:a]volume={voice_volume:.2f}[vo];"
+            f"[bed][vo]amix=inputs=2:duration=first:dropout_transition=2,"
+            f"{DEFAULT_LOUDNORM_FILTER}[aout]"
+        )
+        cmd.extend(["-filter_complex", filter_complex, "-map", "0:v:0", "-map", "[aout]"])
+    else:
+        cmd.extend(["-af", DEFAULT_LOUDNORM_FILTER])
+
+    cmd.extend(["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"])
+    if has_narration:
+        cmd.append("-shortest")
+    cmd.append(str(output_mp4))
+    return cmd
+
+
+def postprocess_linemup_video(
+    video_path: str | Path,
+    payload: dict[str, Any],
+    *,
+    lang: str = "en",
+    workspace_root: Path = WORKSPACE_ROOT,
+    ffmpeg_exe: str | None = None,
+    postprocess_runner: Any | None = None,
+) -> bool:
+    """
+    Runs the Python FFmpeg post-pass on a Remotion-rendered Line'm Up MP4:
+    synthesizes bilingual Edge-TTS narration, burns in safe-zone ASS captions,
+    applies -14 LUFS loudness normalization, atomically replaces `video_path` on
+    success, and cleans up all temporary files on exit.
+    """
+    target_path = Path(video_path).resolve()
+    if not target_path.exists() or target_path.stat().st_size == 0:
+        return False
+
+    norm_lang = _normalize_lang(lang)
+    duration_sec = float(payload.get("duration_sec") or payload.get("durationSec") or 32.0)
+    cues = build_linemup_narration_cues(payload, lang=norm_lang)
+    fonts_dir = workspace_root / "assets" / "fonts"
+    staged_output = target_path.parent / f".{target_path.stem}.post_{os.getpid()}.mp4"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="linemup_post_") as temp_dir:
+            with prepare_narrated_audio_and_captions(
+                cues,
+                duration_sec,
+                bed_audio_path=None,
+                lang=norm_lang,
+                rate="+24%",
+                ffmpeg_exe=ffmpeg_exe,
+            ) as (narration_wav, caption_schedule):
+                ass_path: str | None = None
+                if caption_schedule:
+                    ass_path = os.path.join(temp_dir, f"linemup_captions_{norm_lang}.ass")
+                    build_ass_subtitles_from_schedule(
+                        caption_schedule,
+                        ass_path,
+                        safe_x=DEFAULT_CAPTION_SAFE_X,
+                        safe_y=DEFAULT_CAPTION_SAFE_Y,
+                    )
+
+                cmd = build_linemup_postprocess_cmd(
+                    target_path,
+                    staged_output,
+                    narration_wav=narration_wav,
+                    ass_path=ass_path,
+                    fonts_dir=fonts_dir if fonts_dir.exists() else None,
+                    ffmpeg_exe=ffmpeg_exe,
+                )
+                if postprocess_runner is not None:
+                    returncode = int(postprocess_runner(cmd))
+                else:
+                    res = subprocess.run(
+                        cmd,
+                        capture_output=True,
+                        text=True,
+                        timeout=300,
+                    )
+                    returncode = res.returncode
+
+                if returncode == 0 and staged_output.exists() and staged_output.stat().st_size > 0:
+                    os.replace(staged_output, target_path)
+                    return True
+                sys.stderr.write(
+                    f"⚠️ Line'm Up FFmpeg post-pass skipped/failed (exit={returncode}); keeping base render.\n"
+                )
+                return False
+    except Exception as e:
+        sys.stderr.write(f"⚠️ Line'm Up FFmpeg post-pass warning: {e}\n")
+        return False
+    finally:
+        if staged_output.exists():
+            try:
+                staged_output.unlink()
+            except OSError:
+                pass
+
+
 def render_linemup_short(
     day: int = 1,
     match_id: int | None = None,
@@ -512,6 +721,15 @@ def render_linemup_short(
     if file_size == 0:
         sys.stderr.write(f"Error: Rendered output file is 0 bytes: {out_path}\n")
         return 1
+
+    # 10. Python FFmpeg Post-Pass (Bilingual Edge-TTS Narration, ASS Safe-Zone Captions, -14 LUFS Loudnorm)
+    postprocess_linemup_video(
+        out_path,
+        payload,
+        lang=norm_lang,
+        workspace_root=workspace_root,
+    )
+    file_size = out_path.stat().st_size
 
     size_mb = file_size / (1024 * 1024)
     print("==================================================================")
