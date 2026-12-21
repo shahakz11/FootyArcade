@@ -309,4 +309,5 @@ jobs:
             tests/test_passport_fc_initial_load.py \
             tests/test_league_mode_e2e.py \
             tests/test_offline_recovery_e2e.py \
+            tests/test_lobby_and_i18n_e2e.py \
             tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
