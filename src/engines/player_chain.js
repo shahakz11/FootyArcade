@@ -73,86 +73,127 @@ FootyUI.bootGamePermalink(
 
     const stepValidIndexCache = new WeakMap();
 
+    function normalizePidValue(raw) {
+      if (raw == null) return null;
+      if (typeof raw === 'string') {
+        const len = raw.length;
+        if (len === 0) return null;
+        if (raw.charCodeAt(0) > 32 && raw.charCodeAt(len - 1) > 32) return raw;
+        const trimmed = raw.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+      if (typeof raw === 'number') {
+        return Number.isFinite(raw) ? String(raw) : null;
+      }
+      const trimmed = String(raw).trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+
     function getStepValidIndex(step) {
       if (!step || typeof step !== 'object') {
-        return { byId: new Map(), byNormNoId: new Map(), byNorm: new Map(), objects: [] };
+        return {
+          byId: new Set(),
+          byNormNoId: new Map(),
+          byNorm: new Map(),
+          objects: [],
+          hasStringWithoutId: false,
+          normBuilt: true,
+        };
       }
       let cached = stepValidIndexCache.get(step);
       if (cached) return cached;
 
-      const byId = new Map();
-      const byNormNoId = new Map();
-      const byNorm = new Map();
+      const byId = new Set();
       const objects = [];
+      let hasStringWithoutId = false;
       const list = Array.isArray(step.valid_players) ? step.valid_players : [];
       const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+      const idsLen = ids ? ids.length : 0;
       for (let i = 0; i < list.length; i++) {
         const entry = list[i];
-        const rawPid =
-          ids && i < ids.length && ids[i] != null && String(ids[i]).trim() !== ''
-            ? ids[i]
-            : entry &&
-                typeof entry === 'object' &&
-                entry.player_id != null &&
-                String(entry.player_id).trim() !== ''
-              ? entry.player_id
-              : null;
-        const normPid = rawPid !== null ? String(rawPid).trim() : null;
+        let normPid = i < idsLen ? normalizePidValue(ids[i]) : null;
         if (typeof entry === 'string') {
-          const norm = FootyUI.normalizeStr(entry);
           if (normPid !== null) {
-            const entryObj = { Name: entry, player_id: rawPid };
-            if (!byId.has(normPid)) {
-              byId.set(normPid, entryObj);
-            }
-            if (norm && !byNorm.has(norm)) {
-              byNorm.set(norm, entryObj);
-            }
-          } else if (norm) {
-            if (!byNormNoId.has(norm)) {
-              byNormNoId.set(norm, entry);
-            }
-            if (!byNorm.has(norm)) {
-              byNorm.set(norm, entry);
-            }
+            byId.add(normPid);
+          } else {
+            hasStringWithoutId = true;
           }
         } else if (entry && typeof entry === 'object') {
-          if (normPid !== null && !byId.has(normPid)) {
-            byId.set(normPid, entry);
-          }
+          if (normPid === null) normPid = normalizePidValue(entry.player_id);
+          if (normPid !== null) byId.add(normPid);
           objects.push(entry);
         }
       }
-      cached = { byId, byNormNoId, byNorm, objects };
+      cached = {
+        byId,
+        byNormNoId: null,
+        byNorm: null,
+        objects,
+        hasStringWithoutId,
+        normBuilt: false,
+      };
       stepValidIndexCache.set(step, cached);
       return cached;
+    }
+
+    function ensureStepNormIndex(step, stepIndex) {
+      if (stepIndex.normBuilt) return stepIndex;
+      const byNormNoId = new Map();
+      const byNorm = new Map();
+      const list = Array.isArray(step.valid_players) ? step.valid_players : [];
+      const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+      const idsLen = ids ? ids.length : 0;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (typeof entry !== 'string') continue;
+        const rawPid = i < idsLen ? ids[i] : null;
+        const normPid = normalizePidValue(rawPid);
+        const norm = FootyUI.normalizeStr(entry);
+        if (!norm) continue;
+        if (normPid !== null) {
+          if (!byNorm.has(norm)) {
+            byNorm.set(norm, { Name: entry, player_id: rawPid });
+          }
+        } else {
+          if (!byNormNoId.has(norm)) {
+            byNormNoId.set(norm, entry);
+          }
+          if (!byNorm.has(norm)) {
+            byNorm.set(norm, entry);
+          }
+        }
+      }
+      stepIndex.byNormNoId = byNormNoId;
+      stepIndex.byNorm = byNorm;
+      stepIndex.normBuilt = true;
+      return stepIndex;
     }
 
     function isPlayerInStep(candidate, step) {
       if (!candidate || !step) return false;
       const stepIndex = getStepValidIndex(step);
       const isObj = typeof candidate === 'object';
-      const candPid =
-        isObj && candidate.player_id != null && String(candidate.player_id).trim() !== ''
-          ? String(candidate.player_id).trim()
-          : null;
+      const candPid = isObj ? normalizePidValue(candidate.player_id) : null;
       if (candPid !== null && stepIndex.byId.has(candPid)) return true;
 
-      const normLookup = candPid !== null ? stepIndex.byNormNoId : stepIndex.byNorm;
-      const rawName = isObj
-        ? candidate.Name || candidate.name || candidate.player_name || ''
-        : String(candidate);
-      if (rawName) {
-        const normName = FootyUI.normalizeStr(rawName);
-        if (normName && normLookup.has(normName)) return true;
-        const aliases =
-          isObj && Array.isArray(candidate.Aliases || candidate.aliases)
-            ? candidate.Aliases || candidate.aliases
-            : null;
-        if (aliases) {
-          for (let i = 0; i < aliases.length; i++) {
-            const normAlias = FootyUI.normalizeStr(aliases[i]);
-            if (normAlias && normLookup.has(normAlias)) return true;
+      if (candPid === null || stepIndex.hasStringWithoutId) {
+        const rawName = isObj
+          ? candidate.Name || candidate.name || candidate.player_name || ''
+          : String(candidate);
+        if (rawName) {
+          ensureStepNormIndex(step, stepIndex);
+          const normLookup = candPid !== null ? stepIndex.byNormNoId : stepIndex.byNorm;
+          const normName = FootyUI.normalizeStr(rawName);
+          if (normName && normLookup.has(normName)) return true;
+          const aliases =
+            isObj && Array.isArray(candidate.Aliases || candidate.aliases)
+              ? candidate.Aliases || candidate.aliases
+              : null;
+          if (aliases) {
+            for (let i = 0; i < aliases.length; i++) {
+              const normAlias = FootyUI.normalizeStr(aliases[i]);
+              if (normAlias && normLookup.has(normAlias)) return true;
+            }
           }
         }
       }
@@ -816,6 +857,39 @@ FootyUI.bootGamePermalink(
             })
             .join('<span class="text-on-surface-variant text-[10px] px-0.5">&amp;</span>');
 
+          const hasKit = typeof FootyEngineKit !== 'undefined';
+          const buckets = activeGameData && activeGameData.rarity_buckets;
+          const pickWeight =
+            (isSolved || isInstant) &&
+            rec &&
+            rec.guessed &&
+            hasKit &&
+            typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
+              ? FootyEngineKit.lookupPlayerRarityWeight(
+                  rec.guessed,
+                  step.valid_players,
+                  step.rarity_weights,
+                  buckets
+                )
+              : null;
+          const pickRarityHtml =
+            pickWeight !== null && typeof FootyEngineKit.renderRarityBadgeHtml === 'function'
+              ? ` ${FootyEngineKit.renderRarityBadgeHtml(pickWeight)}`
+              : '';
+          const stepBenchmarksHtml =
+            gameOver &&
+            hasKit &&
+            typeof FootyEngineKit.getSlotRarityBenchmarks === 'function' &&
+            typeof FootyEngineKit.renderCandidateBenchmarksHtml === 'function'
+              ? FootyEngineKit.renderCandidateBenchmarksHtml(
+                  FootyEngineKit.getSlotRarityBenchmarks(
+                    step.valid_players,
+                    step.rarity_weights,
+                    buckets
+                  )
+                )
+              : '';
+
           nodeEl.innerHTML = `
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-3">
@@ -832,17 +906,17 @@ FootyUI.bootGamePermalink(
                                 </span>
                             </div>
                         </div>
-                        <div class="text-right shrink-0">
+                        <div class="text-right shrink-0 flex items-center gap-1.5 justify-end">
                             <span class="font-headline text-sm sm:text-base tracking-wide ${isSolved ? 'text-correct' : isInstant ? 'text-amber-700 dark:text-amber-400' : 'text-amber-800 dark:text-amber-500/70'}">
                                 ${rec ? rec.guessed || FootyI18n.t('passport_skipped', 'Skipped') : FootyI18n.t('passport_skipped', 'Skipped')}
-                            </span>
+                            </span>${pickRarityHtml}
                         </div>
                     </div>
 
                     <div class="pt-1.5 border-t border-white/5 flex flex-wrap items-center gap-1 text-[11px] text-on-surface-variant">
                         <span class="text-[10px] font-mono uppercase text-on-surface-variant mr-1">${FootyI18n.t('pc_clubs_label', 'Clubs:')}</span>
                         ${clubChipsHtml}
-                    </div>
+                    </div>${stepBenchmarksHtml}
                 </div>
             `;
         } else {
@@ -927,7 +1001,7 @@ FootyUI.bootGamePermalink(
           ? dropdown.getTopMatch(rawGuess)
           : null);
       if (!resolvedObj && currStep && normGuess) {
-        const stepIndex = getStepValidIndex(currStep);
+        const stepIndex = ensureStepNormIndex(currStep, getStepValidIndex(currStep));
         const stepEntry = stepIndex.byNorm.get(normGuess);
         if (stepEntry) {
           resolvedObj = typeof stepEntry === 'string' ? { Name: stepEntry } : stepEntry;
@@ -1250,20 +1324,33 @@ FootyUI.bootGamePermalink(
       const buckets = activeGameData && activeGameData.rarity_buckets;
       steps.forEach((st, idx) => {
         const rec = stepRecords[idx];
-        if (rec && (rec.status === 'correct' || rec.status === 'instant_win') && rec.guessed) {
-          const w = FootyEngineKit.lookupPlayerRarityWeight(
-            rec.guessed,
-            st.valid_players,
-            st.rarity_weights,
-            buckets
-          );
-          picks.push({ name: rec.guessed, weight: w });
+        const isSolved = Boolean(
+          rec && (rec.status === 'correct' || rec.status === 'instant_win') && rec.guessed
+        );
+        if (isSolved || !isInstantWin) {
+          const w = isSolved
+            ? FootyEngineKit.lookupPlayerRarityWeight(
+                rec.guessed,
+                st.valid_players,
+                st.rarity_weights,
+                buckets
+              )
+            : null;
+          picks.push({
+            name: isSolved ? rec.guessed : null,
+            weight: w,
+            label: st.club || `#${st.step_number}`,
+            solved: isSolved,
+            candidates: st.valid_players,
+            weightStr: st.rarity_weights,
+            buckets,
+          });
         }
       });
       return FootyEngineKit.computeRaritySummary(
         picks,
         (activeGameData && activeGameData.total_steps) || steps.length,
-        { instantWin: Boolean(isInstantWin) }
+        { instantWin: Boolean(isInstantWin), buckets }
       );
     }
 
@@ -1472,7 +1559,15 @@ FootyUI.bootGamePermalink(
         leftCol.appendChild(stepMeta);
         leftCol.appendChild(playedForP);
 
+        const hasKit = typeof FootyEngineKit !== 'undefined';
+        const buckets = activeGameData && activeGameData.rarity_buckets;
+        const stepBenchmarks =
+          hasKit && typeof FootyEngineKit.getSlotRarityBenchmarks === 'function'
+            ? FootyEngineKit.getSlotRarityBenchmarks(validList, step.rarity_weights, buckets)
+            : null;
+
         const rightCol = document.createElement('div');
+        rightCol.className = 'flex items-center gap-1.5 flex-wrap justify-end';
         if (rec && rec.guessed) {
           const isWinPick = rec.status === 'instant_win';
           const pickSpan = document.createElement('span');
@@ -1483,6 +1578,20 @@ FootyUI.bootGamePermalink(
           guessStrong.textContent = rec.guessed;
           pickSpan.appendChild(guessStrong);
           rightCol.appendChild(pickSpan);
+          if (
+            hasKit &&
+            typeof FootyEngineKit.lookupPlayerRarityWeight === 'function' &&
+            typeof FootyEngineKit.createRarityBadge === 'function'
+          ) {
+            const pw = FootyEngineKit.lookupPlayerRarityWeight(
+              rec.guessed,
+              validList,
+              step.rarity_weights,
+              buckets
+            );
+            const rBadge = FootyEngineKit.createRarityBadge(pw);
+            if (rBadge) rightCol.appendChild(rBadge);
+          }
         } else if (rec && rec.status === 'skipped') {
           const skipSpan = document.createElement('span');
           skipSpan.className =
@@ -1494,6 +1603,15 @@ FootyUI.bootGamePermalink(
         topRow.appendChild(leftCol);
         topRow.appendChild(rightCol);
         card.appendChild(topRow);
+
+        if (
+          stepBenchmarks &&
+          hasKit &&
+          typeof FootyEngineKit.createCandidateBenchmarksStrip === 'function'
+        ) {
+          const strip = FootyEngineKit.createCandidateBenchmarksStrip(stepBenchmarks);
+          if (strip) card.appendChild(strip);
+        }
 
         const details = document.createElement('details');
         details.className = 'group cursor-pointer';
@@ -1532,6 +1650,15 @@ FootyUI.bootGamePermalink(
           const end = Math.min(renderedCount + PAGE_SIZE, validList.length);
           const fragment = document.createDocumentFragment();
 
+          const popNorm =
+            stepBenchmarks && stepBenchmarks.mostPopular
+              ? FootyUI.normalizeStr(stepBenchmarks.mostPopular.name)
+              : '';
+          const rareNorm =
+            stepBenchmarks && stepBenchmarks.rarestPossible
+              ? FootyUI.normalizeStr(stepBenchmarks.rarestPossible.name)
+              : '';
+
           for (let i = renderedCount; i < end; i++) {
             const p = validList[i];
             const pName =
@@ -1539,13 +1666,18 @@ FootyUI.bootGamePermalink(
             const normP = FootyUI.normalizeStr(pName);
             const isTarget = Boolean(targetNorm && normP === targetNorm);
             const isUserGuessed = Boolean(normP && guessedNormSet.has(normP));
+            const isRarest = Boolean(rareNorm && normP === rareNorm);
+            const isPop = Boolean(popNorm && normP === popNorm && !isRarest);
 
-            let cls = 'px-2.5 py-1 rounded-lg text-xs font-mono border transition-all ';
+            let cls =
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono border transition-all ';
             if (isTarget) {
               cls +=
                 'bg-amber-500/15 dark:bg-amber-400/20 text-amber-800 dark:text-amber-300 border-amber-600/40 dark:border-amber-400/40 font-bold shadow-sm';
-            } else if (isUserGuessed) {
+            } else if (isUserGuessed || isRarest) {
               cls += 'bg-accent/15 text-accent border-accent/30 font-bold';
+            } else if (isPop) {
+              cls += 'bg-white/10 text-white border-white/25 font-semibold';
             } else {
               cls +=
                 'bg-surface-container-high text-on-surface-variant border-white/5 hover:border-white/10';
@@ -1554,6 +1686,18 @@ FootyUI.bootGamePermalink(
             const badge = document.createElement('span');
             badge.className = cls;
             badge.textContent = isTarget ? `${pName} ⭐` : pName;
+            if (hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function') {
+              const pw = FootyEngineKit.lookupPlayerRarityWeight(
+                pName,
+                validList,
+                step.rarity_weights,
+                buckets
+              );
+              const wSpan = document.createElement('span');
+              wSpan.className = 'text-[10px] opacity-75';
+              wSpan.textContent = String(pw);
+              badge.appendChild(wSpan);
+            }
             fragment.appendChild(badge);
           }
 

@@ -1,10 +1,17 @@
 // Standardised Game-Specific Share Cards, WhatsApp Share & Clipboard Fallbacks
-import { $id, $el, isSpanishLocale, _tKey } from './core.js';
+import {
+  $id,
+  $el,
+  isSpanishLocale,
+  _tKey,
+  remapEmojiGrid,
+  buildEmojiGrid,
+  extractRarityEventFields,
+} from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { getDisplayPrefs } from './settings.js';
 import { encodeChallengePayload, getChallengeName } from './challenge.js';
 
 // ────────────────────────────────────────────────────────
@@ -157,18 +164,11 @@ function _buildChallengePayloadFromOpts(opts) {
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
   const lives = opts.lives ?? 0;
   const name = opts.challengerName ?? getChallengeName();
-  return { score, maxScore, lives, outcome, name };
-}
-
-export function extractRarityEventFields(opts) {
-  if (!opts || !Number.isFinite(opts.rarityScore)) return;
-  const tier = opts.rarityTierKey || opts.rarityTier;
-  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
-  return {
-    rarity_score: Math.round(opts.rarityScore),
-    ...(tier && { rarity_tier: tier }),
-    ...(pick && { rarest_pick: pick }),
-  };
+  const payload = { score, maxScore, lives, outcome, name };
+  if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
+    payload.rarityScore = Math.round(Number(opts.rarityScore));
+  }
+  return payload;
 }
 
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
@@ -621,23 +621,6 @@ export function shareWhatsApp(opts) {
     '_blank',
     'noopener,noreferrer'
   );
-}
-
-export function remapEmojiGrid(gridStr) {
-  if (!gridStr) return '';
-  const { contrast, theme } = getDisplayPrefs();
-  let out = String(gridStr);
-  if (contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  return theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
-}
-
-export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  let out = '';
-  for (let i = 0; i < maxScore; i++) {
-    if (i && !(i % 5)) out += '\n';
-    out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
-  }
-  return remapEmojiGrid(out);
 }
 
 function _showManualCopyBox(text) {

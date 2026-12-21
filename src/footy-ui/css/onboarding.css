@@ -179,6 +179,10 @@
   background: var(--fa-surface-subtle-hover-bg);
   border-color: rgb(var(--fa-accent-rgb));
 }
+.htp-v.htp-c-a {
+  background: transparent;
+  color: var(--fa-text-strong);
+}
 .htp-l {
   max-width: 100%;
 }

@@ -215,6 +215,7 @@ jobs:
             tests/test_extract_linem_up_video_payload.py \
             tests/test_h2h_carousel_pipeline.py \
             tests/test_instagram_deduplication.py \
+            tests/test_optimize_web_images.py \
             tests/test_played_with_e2e_pipeline.py \
             tests/test_played_with_short.py \
             tests/test_player_chain_phases.py \
@@ -304,4 +305,5 @@ jobs:
             tests/test_responsive_reflow.py \
             tests/test_focus_indicator_accessibility.py \
             tests/test_passport_fc_initial_load.py \
+            tests/test_offline_recovery_e2e.py \
             tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll

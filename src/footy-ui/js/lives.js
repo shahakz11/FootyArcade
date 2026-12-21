@@ -1,5 +1,7 @@
-// Animated life counter with ARIA live announcements
-import { $id, isSpanishLocale, _tKey } from './core.js';
+// Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
+import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
+import { normalizeStr } from './normalization.js';
+import { activeWrongGuessesInstances, canAppealGuessWithVar } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
@@ -113,4 +115,327 @@ export function FootyLives(cfg, onDeadCb) {
   // Render initial value
   if (counterEl) counterEl.textContent = lives;
   syncAddBtn();
+}
+
+export function createVarLifecycleController(cfg = {}) {
+  const isFn = (v) => typeof v === 'function';
+  const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
+  const defMs = toMs(cfg.defaultDelayMs, 5800);
+  let timer = null;
+  let suppress = false;
+  let lastLc = null;
+  let lastEnd = null;
+  const isOver = (o) => {
+    const f = o !== undefined ? o : cfg.isGameOver;
+    return !!(isFn(f) ? f() : f);
+  };
+  const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
+  const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+  const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+  const clearPendingLoss = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const schedulePendingLoss = (ms = defMs, ov = {}) => {
+    clearPendingLoss();
+    timer = setTimeout(
+      () => {
+        timer = null;
+        if (isOver(ov.isGameOver)) return;
+        if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+        if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+          schedulePendingLoss(1000, ov);
+          return;
+        }
+        getEnd(ov.onEndGame)?.();
+      },
+      toMs(ms, defMs)
+    );
+  };
+  const handleLifeLoss = ({
+    livesCtrl,
+    guessName,
+    onEndGame,
+    delayMs = defMs,
+    amount = 1,
+  } = {}) => {
+    const lc = getLc(livesCtrl);
+    if (lc) lastLc = lc;
+    if (isFn(onEndGame)) lastEnd = onEndGame;
+    if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
+    const isFinalLife = lc.get ? lc.get() <= amount : false;
+    const varAvailable = isFinalLife && canOfferVar(guessName);
+    suppress = varAvailable;
+    try {
+      lc.lose(amount);
+    } finally {
+      suppress = false;
+    }
+    const isDead = !!lc.isDead?.();
+    if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+    return { isFinalLife, varAvailable, isDead };
+  };
+  const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
+    if (isOver(isGameOver)) return false;
+    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+      return false;
+    }
+    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+      return false;
+    const out = isFn(onApprove) ? onApprove(res) : true;
+    if (out === false) return false;
+    clearPendingLoss();
+    return out === undefined ? true : !!out;
+  };
+  return {
+    canOfferVar,
+    handleLifeLoss,
+    schedulePendingLoss,
+    clearPendingLoss,
+    guardApproval,
+    isAutoDeadSuppressed: () => suppress,
+  };
+}
+
+// ────────────────────────────────────────────────────────
+// 6. FootyWrongGuesses — Wrong guess badge renderer
+// ────────────────────────────────────────────────────────
+/**
+ * @param {string} sectionId   — ID of the wrapper section (hidden by default)
+ * @param {string} containerId — ID of the flex container for badges
+ */
+export function FootyWrongGuesses(sectionId, containerId) {
+  let section = $id(sectionId);
+  let container = $id(containerId);
+
+  // Auto-correct if arguments were passed in reverse
+  if (
+    section &&
+    typeof sectionId === 'string' &&
+    sectionId.includes('container') &&
+    typeof containerId === 'string' &&
+    containerId.includes('section')
+  ) {
+    const tmp = section;
+    section = container;
+    container = tmp;
+  }
+
+  const entries = new Map();
+  const varAppeals = new Map();
+  const badgeElements = new Map();
+
+  function parseEntry(item) {
+    if (!item) return null;
+    if (typeof item === 'object') {
+      const label = String(item.Name || item.name || item.player_name || '').trim();
+      const rawId = item.player_id ?? item.id;
+      const id = (rawId != null && String(rawId).trim()) || null;
+      const norm = label ? normalizeStr(label) : '';
+      if (!norm && !id) return null;
+      return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
+    }
+    const label = String(item).trim();
+    const norm = normalizeStr(label);
+    if (!norm) return null;
+    return { id: null, label, norm, key: norm };
+  }
+
+  function findMatchKey(parsed) {
+    if (!parsed) return null;
+    if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
+    const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
+    let fallbackKey = null;
+    entries.forEach((entry, k) => {
+      if (parsed.id !== null && entry.id !== null) {
+        if (entry.id === parsed.id) {
+          fallbackKey = k;
+        } else if (
+          !(isNumQuery && /^\d+$/.test(entry.id)) &&
+          parsed.norm &&
+          entry.norm === parsed.norm
+        ) {
+          fallbackKey = k;
+        }
+      } else if (parsed.norm && entry.norm === parsed.norm) {
+        fallbackKey = k;
+      }
+    });
+    return fallbackKey;
+  }
+
+  function renderBadgeVarButton(badge, entryKey) {
+    if (!badge) return;
+    const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
+    const appealOpts = varAppeals.get(entryKey);
+    const entry = entries.get(entryKey);
+    const varNorm = (entry && entry.norm) || entryKey;
+    const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
+
+    if (!eligible) {
+      existingBtn?.remove?.();
+      badge.classList?.remove('has-var-action');
+      return;
+    }
+
+    badge.classList?.add('has-var-action');
+    if (existingBtn) return;
+
+    const btn = $el('button');
+    btn.type = 'button';
+    btn.className = 'fa-wrong-var-btn';
+    btn.textContent = uiT('var_check_btn', 'Check VAR');
+    btn.setAttribute?.(
+      'aria-label',
+      uiT('var_check_for_aria', { guess: appealOpts.guess }, `Check VAR for ${appealOpts.guess}`)
+    );
+    btn.addEventListener?.('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+      const latestOpts = varAppeals.get(entryKey) || appealOpts;
+      if (latestOpts) window.FootyUI?.startVarReview?.(latestOpts);
+    });
+    badge.appendChild?.(btn);
+  }
+
+  this.has = (item) => {
+    const parsed = parseEntry(item);
+    return parsed ? findMatchKey(parsed) !== null : false;
+  };
+
+  this.getAll = () =>
+    Array.from(entries.values()).map((e) =>
+      e.id !== null ? { name: e.label, player_id: e.id } : e.norm
+    );
+  this.getGuesses = this.getAll;
+
+  this.setVarAppeal = (item, appealOpts) => {
+    if (!item || !appealOpts) return;
+    const key = findMatchKey(parseEntry(item));
+    if (!key) return;
+    varAppeals.set(key, appealOpts);
+    renderBadgeVarButton(badgeElements.get(key), key);
+  };
+
+  this.refreshVarButtons = () => {
+    badgeElements.forEach((badge, key) => {
+      renderBadgeVarButton(badge, key);
+    });
+  };
+
+  this.restore = (list) => {
+    if (Array.isArray(list)) {
+      list.forEach((item) => {
+        if (item) this.add(item);
+      });
+    }
+  };
+
+  this.add = (item, appealOpts) => {
+    const parsed = parseEntry(item);
+    if (!parsed) return;
+    const existingKey = findMatchKey(parsed);
+    if (existingKey !== null) {
+      if (appealOpts) {
+        this.setVarAppeal(item, appealOpts);
+      }
+      return;
+    }
+    entries.set(parsed.key, parsed);
+    if (appealOpts) {
+      varAppeals.set(parsed.key, appealOpts);
+    }
+
+    section?.classList.remove('hidden');
+    const badge = $el('span');
+    badge.className = 'fa-wrong-badge';
+    if (badge.dataset) {
+      badge.dataset.guessNorm = parsed.norm;
+      badge.dataset.guessKey = parsed.key;
+    } else {
+      badge._guessNorm = parsed.norm;
+      badge._guessKey = parsed.key;
+    }
+
+    if (typeof badge.appendChild === 'function') {
+      const nameSpan = $el('span');
+      nameSpan.className = 'fa-wrong-badge-name';
+      nameSpan.textContent = parsed.label;
+      badge.appendChild(nameSpan);
+    } else {
+      badge.textContent = parsed.label;
+    }
+
+    badgeElements.set(parsed.key, badge);
+    renderBadgeVarButton(badge, parsed.key);
+    container?.appendChild(badge);
+  };
+
+  this.delete = (item) => {
+    const parsed = parseEntry(item);
+    if (!parsed) return;
+    const key = findMatchKey(parsed);
+    if (!key) return;
+    const removed = entries.get(key);
+    entries.delete(key);
+    varAppeals.delete(key);
+    badgeElements.delete(key);
+
+    if (container) {
+      const badges = container.querySelectorAll('.fa-wrong-badge');
+      badges.forEach((b) => {
+        const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
+        const badgeNorm =
+          (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
+        if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
+          b.remove();
+        }
+      });
+    }
+    if (entries.size === 0 && section) {
+      section.classList.add('hidden');
+    }
+  };
+  this.remove = this.delete;
+
+  this.clear = () => {
+    entries.clear();
+    varAppeals.clear();
+    badgeElements.clear();
+    if (container) container.innerHTML = '';
+    section?.classList.add('hidden');
+  };
+
+  activeWrongGuessesInstances.add(this);
+}
+
+export function resolveOverridePlayerId(ov, list, opts) {
+  if (!ov || typeof ov !== 'object') return null;
+  const idOf = (v) => {
+    const s = String(v ?? '').trim();
+    return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+  };
+  let id = idOf(ov.player_id);
+  if (id !== null) return id;
+  const raw = String(ov.player_name || '').trim();
+  const name = normalizeStr(raw);
+  if (!name) return null;
+  const nat = normalizeStr(opts?.nationality || ov.nationality);
+  const scan = (arr) => {
+    for (const p of arr || []) {
+      const pid = idOf(p?.player_id);
+      if (pid === null || normalizeStr(p.Name || p.name) !== name) continue;
+      if (!nat || normalizeStr(p.Nationality || p.nationality) === nat) return pid;
+      id ??= pid;
+    }
+    return id;
+  };
+  const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+  return (
+    scan(list) ??
+    (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
+    idOf(cat?.findCached?.('players', raw)?.player_id)
+  );
 }
