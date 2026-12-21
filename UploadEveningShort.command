@@ -5,10 +5,13 @@
 # ==============================================================================
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$DIR"
+cd "$DIR" || exit 1
 
 export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-[ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc" > /dev/null 2>&1
+if [ -f "$HOME/.zshrc" ]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.zshrc" > /dev/null 2>&1
+fi
 
 echo "=========================================================="
 echo "   ⚽  PLAYMAKER — EVENING SHORT UPLOAD (TRANSFER DESTINATION)"
@@ -40,7 +43,7 @@ if [ $IG_STATUS -ne 0 ]; then
 fi
 
 echo ""
-read -p "Press [Enter] to render & upload Transfer Destination LIVE now (or Ctrl+C to cancel)..."
+read -r -p "Press [Enter] to render & upload Transfer Destination LIVE now (or Ctrl+C to cancel)..."
 echo ""
 
 python3 scripts/upload_daily_shorts.py --evening
