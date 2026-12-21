@@ -615,6 +615,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     head_html = head_html.replace('src="../assets/', 'src="../../assets/')
     head_html = head_html.replace('href="../games/', 'href="../../games/')
     head_html = head_html.replace('src="../games/', 'src="../../games/')
+    head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
     head_html = head_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     head_html = render_head_metadata_and_jsonld(
@@ -637,6 +638,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('src="../assets/', 'src="../../assets/')
     es_html = es_html.replace('href="../games/', 'href="../../games/')
     es_html = es_html.replace('src="../games/', 'src="../../games/')
+    es_html = es_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
     es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = re.sub(
@@ -2588,9 +2590,13 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
-    return pattern.sub(rf"\1?v={version}\2", html_text)
+    updated = pattern.sub(rf"\1?v={version}\2", html_text)
+    inline_i18n_pattern = re.compile(
+        r'(["\'](?:\.\./|/)*games/footy-i18n\.(?:en|es)\.min\.js)(?:\?v=[^"\']*)?(["\'])'
+    )
+    return inline_i18n_pattern.sub(rf"\1?v={version}\2", updated)
 
 
 def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
@@ -2606,7 +2612,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
