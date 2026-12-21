@@ -238,10 +238,38 @@ jobs:
           python3 scripts/run_unittest.py --fail-on-skip \
             tests.test_seo_robots_sitemap.TestSocialSharePngHelper
 
-  playwright-e2e-tests:
-    name: Playwright E2E Tests
+  playwright-e2e-shard:
+    name: Playwright E2E (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            name: contrast-a11y
+            scripts: ''
+            unittest_targets: >-
+              tests/test_contrast_accessibility.py
+          - shard: 2
+            name: gameplay-e2e
+            scripts: >-
+              tests/test_played_with_e2e.py
+              tests/test_teammates_e2e.py
+            unittest_targets: >-
+              tests/test_passport_fc_initial_load.py
+              tests/test_permalinks_e2e.py
+              tests/test_league_mode_e2e.py
+              tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
+          - shard: 3
+            name: focus-layout-e2e
+            scripts: ''
+            unittest_targets: >-
+              tests/test_hint_focus_preservation.py
+              tests/test_text_spacing.py
+              tests/test_responsive_reflow.py
+              tests/test_focus_indicator_accessibility.py
+              tests/test_offline_recovery_e2e.py
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -286,27 +314,63 @@ jobs:
           key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium dependencies
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+          if [ "$CACHE_HIT" != "true" ]; then
             python3 -m playwright install --with-deps chromium
           else
-            python3 -m playwright install-deps chromium
+            mapfile -t chrome_bins < <(find -L "$HOME/.cache/ms-playwright" -maxdepth 4 -path '*/chromium*' -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \) -executable 2>/dev/null || true)
+            missing_libs=0
+            if [ "${#chrome_bins[@]}" -eq 0 ]; then
+              missing_libs=1
+            else
+              for bin in "${chrome_bins[@]}"; do
+                if ! ldd_out="$(ldd "$bin" 2>&1)" || grep -q "not found" <<< "$ldd_out"; then
+                  missing_libs=1
+                  break
+                fi
+              done
+            fi
+            if [ "$missing_libs" -eq 0 ]; then
+              echo "✅ Cached Chromium binaries (${chrome_bins[*]}) have all shared libraries present; skipping playwright install-deps."
+            else
+              echo "ℹ️ Missing Chromium binary or shared libraries; running playwright install-deps chromium."
+              python3 -m playwright install-deps chromium
+            fi
           fi
 
-      - name: Run Playwright E2E test suites
+      - name: Run Playwright E2E shard (${{ matrix.name }})
         env:
           AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
+          SHARD_SCRIPTS: ${{ matrix.scripts }}
+          SHARD_UNITTEST_TARGETS: ${{ matrix.unittest_targets }}
         run: |
-          python3 tests/test_played_with_e2e.py
-          python3 tests/test_teammates_e2e.py
-          python3 scripts/run_unittest.py --fail-on-skip \
-            tests/test_permalinks_e2e.py \
-            tests/test_hint_focus_preservation.py \
-            tests/test_contrast_accessibility.py \
-            tests/test_text_spacing.py \
-            tests/test_responsive_reflow.py \
-            tests/test_focus_indicator_accessibility.py \
-            tests/test_passport_fc_initial_load.py \
-            tests/test_league_mode_e2e.py \
-            tests/test_offline_recovery_e2e.py \
-            tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
+          if [ -n "$SHARD_SCRIPTS" ]; then
+            read -r -a script_list <<< "$SHARD_SCRIPTS"
+            for script in "${script_list[@]}"; do
+              python3 "$script"
+            done
+          fi
+          if [ -n "$SHARD_UNITTEST_TARGETS" ]; then
+            read -r -a target_list <<< "$SHARD_UNITTEST_TARGETS"
+            python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
+          fi
+
+  playwright-e2e-tests:
+    name: Playwright E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - playwright-e2e-shard
+    if: always()
+    steps:
+      - name: Verify all Playwright E2E shards passed
+        env:
+          SHARD_RESULT: ${{ needs.playwright-e2e-shard.result }}
+        run: |
+          echo "playwright-e2e-shard result: ${SHARD_RESULT}"
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "❌ One or more Playwright E2E shards did not succeed (result=${SHARD_RESULT})." >&2
+            exit 1
+          fi

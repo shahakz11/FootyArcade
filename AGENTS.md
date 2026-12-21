@@ -155,7 +155,7 @@ Notes:
 
 ### Parallel Test & Build CI Suite (`.github/workflows/ci.yml`)
 
-`.github/workflows/ci.yml` runs on every `pull_request` to `main`, `push` to `main`, and `workflow_dispatch` across six parallel jobs without slowing down `deploy.yml`:
+`.github/workflows/ci.yml` runs on every `pull_request` to `main`, `push` to `main`, and `workflow_dispatch` across parallel jobs without slowing down `deploy.yml`:
 
 1. **JavaScript Tests (`js-tests`)** — Node.js 22, zero dependencies:
    ```bash
@@ -178,7 +178,7 @@ Notes:
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
 
 4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only, zero-skip enforced:
-   Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-tests` and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+   Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-shard` (aggregated by `playwright-e2e-tests`) and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
 5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`, zero-skip enforced:
    Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite) via `python3 scripts/run_unittest.py --fail-on-skip`:
@@ -187,25 +187,36 @@ Notes:
    ```
    See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + Node.js 22 (`npm ci` for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`), zero-skip enforced:
+6. **Playwright E2E Tests (`playwright-e2e-shard` → `playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + Node.js 22 (`npm ci` for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 3 parallel matrix runners (`fail-fast: false`) and aggregated under the required `Playwright E2E Tests` (`playwright-e2e-tests`) status check:
    ```bash
    npm ci --no-audit --no-fund
+
+   # Shard 1 (contrast-a11y)
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_contrast_accessibility.py
+
+   # Shard 2 (gameplay-e2e)
    python3 tests/test_played_with_e2e.py
    python3 tests/test_teammates_e2e.py
-   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+   python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_passport_fc_initial_load.py \
+     tests/test_permalinks_e2e.py \
+     tests/test_league_mode_e2e.py \
+     tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
+
+   # Shard 3 (focus-layout-e2e)
+   python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_hint_focus_preservation.py \
-     tests/test_contrast_accessibility.py \
      tests/test_text_spacing.py \
      tests/test_responsive_reflow.py \
      tests/test_focus_indicator_accessibility.py \
-     tests/test_passport_fc_initial_load.py \
-     tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
+     tests/test_offline_recovery_e2e.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity
-- All CI, deploy, and scheduled workflow Python `unittest` entrypoints (`python-stdlib-tests`, `python-pipeline-tests`, `video-engine-build`, `playwright-e2e-tests`, `compile_and_stage`, `verify_puzzle_integrity`, `detect_changes`, and `sync-fixtures-and-ledger`) execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips. `tests/test_ci_parity.py` scans every `.github/workflows/*.yml` file and every `scripts/verify_ci.py` stage to ban raw `-m unittest` invocations and enforce `--fail-on-skip`.
+- All CI, deploy, and scheduled workflow Python `unittest` entrypoints (`python-stdlib-tests`, `python-pipeline-tests`, `video-engine-build`, `playwright-e2e-shard`, `compile_and_stage`, `verify_puzzle_integrity`, `detect_changes`, and `sync-fixtures-and-ledger`) execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips. `tests/test_ci_parity.py` scans every `.github/workflows/*.yml` file and every `scripts/verify_ci.py` stage to ban raw `-m unittest` invocations and enforce `--fail-on-skip`.
 - Running `npm test` (`python3 -m unittest discover tests`) locally without `FAIL_ON_SKIP=1` preserves existing `skipTest` / `skipUnless` fallbacks in minimal environments without Playwright, Pillow, or `axe-core`.
-- `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-tests` and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
+- `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-shard` (aggregated by `playwright-e2e-tests`) and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
 
 ## Python Dependencies & Workflow Validation
 
