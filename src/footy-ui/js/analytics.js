@@ -352,6 +352,18 @@ const NAVIGATION_EVENTS = new Set(
 const PRE_CONSENT_QUEUE_MAX = 20;
 const preConsentQueue = [];
 let hasQueuedGameStart = false;
+let heldEvents = null;
+
+export function withEventHold(fn, beforeFlush) {
+  const q = (heldEvents = []);
+  try {
+    fn();
+  } finally {
+    heldEvents = null;
+  }
+  beforeFlush?.();
+  for (const e of q) trackEvent(e[0], e[1], e[2]);
+}
 
 export function clearPreConsentEvents() {
   preConsentQueue.length = 0;
@@ -386,6 +398,14 @@ export function detachGameStartListeners() {
 }
 
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+  if (heldEvents) {
+    heldEvents.push([
+      eventName,
+      params && typeof params === 'object' ? { ...params } : {},
+      queuedTimestamp,
+    ]);
+    return;
+  }
   const consent = FootyConsent.getConsent();
   if (consent !== 'granted') {
     if (consent === null && eventName !== 'page_view') {

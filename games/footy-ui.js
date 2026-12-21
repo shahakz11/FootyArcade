@@ -5180,6 +5180,18 @@
   const PRE_CONSENT_QUEUE_MAX = 20;
   const preConsentQueue = [];
   let hasQueuedGameStart = false;
+  let heldEvents = null;
+
+  function withEventHold(fn, beforeFlush) {
+    const q = (heldEvents = []);
+    try {
+      fn();
+    } finally {
+      heldEvents = null;
+    }
+    beforeFlush?.();
+    for (const e of q) trackEvent(e[0], e[1], e[2]);
+  }
 
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
@@ -5214,6 +5226,14 @@
   }
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+    if (heldEvents) {
+      heldEvents.push([
+        eventName,
+        params && typeof params === 'object' ? { ...params } : {},
+        queuedTimestamp,
+      ]);
+      return;
+    }
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
       if (consent === null && eventName !== 'page_view') {
@@ -9295,16 +9315,9 @@
 
   const activeWrongGuessesInstances = new Set();
 
-  const ephemeralVarToken = (() => {
-    const c = typeof crypto !== 'undefined' && crypto;
-    if (c && c.randomUUID) return c.randomUUID();
-    if (c && c.getRandomValues) {
-      return Array.from(c.getRandomValues(new Uint8Array(16)), (b) =>
-        b.toString(16).padStart(2, '0')
-      ).join('');
-    }
-    return (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
-  })();
+  const ephemeralVarToken =
+    (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
+    (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
 
   function canAppealGuessWithVar(normGuess) {
     if (!normGuess) return false;
@@ -9438,31 +9451,26 @@
 
     dismissTimer = setTimeout(dismiss, dismissDelay);
 
+    const bindAction = (sel, fn) => {
+      const btn = card.querySelector(sel);
+      btn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearTimeout(dismissTimer);
+        backdrop.remove();
+        fn(btn);
+      });
+    };
     if (canShowVar) {
-      const varBtn = card.querySelector('#fa-feedback-var-btn');
-      if (varBtn) {
-        varBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          clearTimeout(dismissTimer);
-          backdrop.remove();
-          startVarReview(opts);
-        });
-      }
+      bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
     } else if (canShowReportIssue) {
-      const reportBtn = card.querySelector('#fa-feedback-report-btn');
-      if (reportBtn) {
-        reportBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          clearTimeout(dismissTimer);
-          backdrop.remove();
-          openFeedback({
-            category: 'Wrong / Missing Answer',
-            guess: opts.guess || '',
-            gameId,
-            triggerEl: reportBtn,
-          });
-        });
-      }
+      bindAction('#fa-feedback-report-btn', (triggerEl) =>
+        openFeedback({
+          category: 'Wrong / Missing Answer',
+          guess: opts.guess || '',
+          gameId,
+          triggerEl,
+        })
+      );
     }
   }
 
@@ -9609,38 +9617,25 @@
       context: opts.context || '',
       url: window.location.href,
     };
+    const cleanStr = (v) => (v != null ? String(v).trim() : '');
+    const cleanArr = (a) => (Array.isArray(a) ? a.map(cleanStr).filter(Boolean) : []);
     if (opts.step_number != null && opts.step_number !== '') {
       payload.step_number = parseInt(opts.step_number, 10) || 0;
     }
-    if (opts.player_id != null && String(opts.player_id).trim() !== '') {
-      payload.player_id = String(opts.player_id).trim();
-    }
-    if (Array.isArray(opts.players) && opts.players.length > 0) {
-      const cleanPlayers = opts.players
-        .map((p) => (p != null ? String(p).trim() : ''))
-        .filter(Boolean);
-      if (cleanPlayers.length > 0) {
-        payload.players = cleanPlayers;
-      }
-    }
+    const pid = cleanStr(opts.player_id);
+    if (pid) payload.player_id = pid;
+    const pls = cleanArr(opts.players);
+    if (pls.length) payload.players = pls;
     if (opts.revealedCount != null && opts.revealedCount !== '') {
-      const parsedRevealed = parseInt(opts.revealedCount, 10);
-      if (Number.isFinite(parsedRevealed) && parsedRevealed > 0) {
-        payload.revealedCount = parsedRevealed;
-      }
+      const n = parseInt(opts.revealedCount, 10);
+      if (n > 0) payload.revealedCount = n;
     }
-    if (Array.isArray(opts.clubs) && opts.clubs.length > 0) {
-      const cleanClubs = opts.clubs.map((c) => (c != null ? String(c).trim() : '')).filter(Boolean);
-      if (cleanClubs.length > 0) {
-        payload.clubs = cleanClubs;
-      }
-    }
-    if (opts.destination_club != null && String(opts.destination_club).trim() !== '') {
-      payload.destination_club = String(opts.destination_club).trim();
-    }
-    if (opts.transfer_year != null && String(opts.transfer_year).trim() !== '') {
-      payload.transfer_year = String(opts.transfer_year).trim();
-    }
+    const clbs = cleanArr(opts.clubs);
+    if (clbs.length) payload.clubs = clbs;
+    const dest = cleanStr(opts.destination_club);
+    if (dest) payload.destination_club = dest;
+    const yr = cleanStr(opts.transfer_year);
+    if (yr) payload.transfer_year = yr;
     if (hasConsent) {
       payload.visitorId = getVisitorId();
       payload.sessionId = getSessionId();
@@ -9673,13 +9668,17 @@
         let data;
         try {
           data = JSON.parse(text);
+          if (!data || typeof data !== 'object') throw 0;
         } catch (jsonErr) {
           console.warn('VAR:', text);
-          data = {
-            accepted: false,
-            isError: true,
-            reason: varT('var_invalid_response', 'VAR error.'),
-          };
+          return renderDecision(
+            {
+              accepted: false,
+              isError: true,
+              reason: varT('var_invalid_response', 'VAR error.'),
+            },
+            'error: invalid_json'
+          );
         }
         renderDecision(data);
       })
@@ -9725,6 +9724,8 @@
           'div',
           `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
         );
+        const monoUp =
+          "font-family:'Space Grotesk',monospace;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;";
         if (icon) {
           const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
           const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
@@ -9740,11 +9741,7 @@
           box.appendChild(row);
         } else {
           box.appendChild(
-            mk(
-              'div',
-              `font-family:'Space Grotesk',monospace;color:${color};font-weight:700;font-size:0.75rem;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;`,
-              heading
-            )
+            mk('div', `${monoUp}color:${color};font-size:0.75rem;margin-bottom:6px;`, heading)
           );
         }
         box.appendChild(
@@ -9754,41 +9751,43 @@
             reason
           )
         );
-        if (note) {
-          box.appendChild(
-            mk(
-              'div',
-              "font-family:'Space Grotesk',monospace;font-size:0.68rem;font-weight:700;color:#39ff14;letter-spacing:0.05em;text-transform:uppercase;",
-              note
-            )
-          );
-        }
+        if (note) box.appendChild(mk('div', `${monoUp}font-size:0.68rem;color:#39ff14;`, note));
         statusTextEl.appendChild(box);
       };
 
-      let clientAccepted = Boolean(result.accepted);
+      const isTechnicalError = Boolean(result.isError || result.rateLimited === true);
+      let clientAccepted = Boolean(result.accepted) && !isTechnicalError;
       let rejectedByClient = false;
-      if (clientAccepted && typeof opts.onVarAccepted === 'function') {
-        const callbackOutcome = opts.onVarAccepted(result);
-        if (callbackOutcome === false) {
-          clientAccepted = false;
-          rejectedByClient = true;
-        }
-      }
-
-      if (!hasTrackedVarDecision) {
+      const emitOutcome = () => {
+        if (hasTrackedVarDecision) return;
         hasTrackedVarDecision = true;
-        const decisionDetails =
+        const r = result.reason || '';
+        const extraDetails =
           overrideExtraDetails ||
-          `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
-            (rejectedByClient
-              ? ` | client_rejected: true | server_accepted: ${result.accepted}`
-              : '');
-        trackEvent('var_decision', {
-          ...baseTrack,
-          isCorrect: clientAccepted,
-          extraDetails: decisionDetails,
-        });
+          (isTechnicalError
+            ? result.rateLimited === true
+              ? `error: rate_limited | scope: ${result.rateLimitScope || 'window'} | reason: ${r}`
+              : `error: ${r || 'var_error'}`
+            : `accepted: ${clientAccepted} | reason: ${r} | stat: ${result.stat || ''}` +
+              (rejectedByClient
+                ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+                : ''));
+        if (isTechnicalError) {
+          trackEvent('var_error', { ...baseTrack, extraDetails });
+        } else {
+          trackEvent('var_decision', { ...baseTrack, isCorrect: clientAccepted, extraDetails });
+        }
+      };
+      if (clientAccepted && typeof opts.onVarAccepted === 'function') {
+        withEventHold(() => {
+          const callbackOutcome = opts.onVarAccepted(result);
+          if (callbackOutcome === false) {
+            clientAccepted = false;
+            rejectedByClient = true;
+          }
+        }, emitOutcome);
+      } else {
+        emitOutcome();
       }
 
       if (clientAccepted) {
@@ -9837,7 +9836,7 @@
           varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
           'polite'
         );
-      } else if ((result.isError || result.rateLimited === true) && !rejectedByClient) {
+      } else if (isTechnicalError) {
         const isRateLimited = result.rateLimited === true;
         const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
         modalCard.classList.add('var-error');
@@ -10014,11 +10013,8 @@
       if (!item) return null;
       if (typeof item === 'object') {
         const label = String(item.Name || item.name || item.player_name || '').trim();
-        const rawId = item.player_id !== undefined ? item.player_id : item.id;
-        const id =
-          rawId !== null && rawId !== undefined && String(rawId).trim() !== ''
-            ? String(rawId).trim()
-            : null;
+        const rawId = item.player_id ?? item.id;
+        const id = (rawId != null && String(rawId).trim()) || null;
         const norm = label ? normalizeStr(label) : '';
         if (!norm && !id) return null;
         return { id, label: label || id, norm, key: id ? `id:${id}` : norm };

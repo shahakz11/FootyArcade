@@ -642,13 +642,16 @@ FootyUI.bootGamePermalink(
             applyManualReveal();
           }
 
+          const remainingLives = livesCtrl
+            ? Math.max(0, livesCtrl.get() - 1)
+            : Math.max(0, INITIAL_LIVES - 1);
           if (typeof FootyUI.trackHint === 'function') {
             FootyUI.trackHint({
               gameId: GAME_ID,
               puzzleNum,
               step: index + 1,
               target: name,
-              lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+              lives: remainingLives,
               hintType: 'manual_reveal',
               hintText: name,
             });

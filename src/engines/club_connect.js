@@ -523,21 +523,22 @@ FootyUI.bootGamePermalink(
         const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
         const isFinalLife = livesCtrl.get() <= 1;
         const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
 
         wrongGuesses.add(guessedName);
-        suppressAutoDead = varAvailableOnFinalLife;
-        livesCtrl.lose();
-        suppressAutoDead = false;
-
         FootyUI.trackGuess({
           guess: guessedName,
           isCorrect: false,
           step: cardsAtGuess,
           target: activeGameData.club,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: cardsAtGuess,
           maxScore: totalPlayers,
         });
+
+        suppressAutoDead = varAvailableOnFinalLife;
+        livesCtrl.lose();
+        suppressAutoDead = false;
 
         if (!livesCtrl.isDead()) {
           // Reveal the next player card
