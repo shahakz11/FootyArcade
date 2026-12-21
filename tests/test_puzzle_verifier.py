@@ -27,7 +27,6 @@ from scripts.verify_daily_puzzles import (
     load_master_entities,
     normalize_str,
     footy_canonical_club,
-    footy_is_club_match,
     calculate_puzzle_num,
     parse_offsets_arg,
     call_ai_api,
@@ -941,10 +940,6 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(footy_canonical_club("PSG"), "paris saint germain")
         self.assertEqual(footy_canonical_club("Athletic Bilbao"), "athletic bilbao")
         self.assertEqual(footy_canonical_club("Athletic Club"), "athletic bilbao")
-        self.assertTrue(footy_is_club_match("Manchester City", "Man City"))
-        self.assertTrue(footy_is_club_match("Athletic Club", "Athletic Bilbao"))
-        self.assertTrue(footy_is_club_match("Athletic Club", "Athletic"))
-        self.assertFalse(footy_is_club_match("Athletic Club", "Unknown Ghost FC"))
 
         # Canonical primary catalog names pass; drifted aliases flag Non-canonical; unselectable names flag FootyUI.isClubMatch
         mixed_td = {

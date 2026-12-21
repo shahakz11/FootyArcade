@@ -161,16 +161,6 @@ def has_mixed_cyrillic_latin(text):
     return bool(_CYRILLIC_RE.search(s) and _LATIN_ASCII_RE.search(s))
 
 
-def clean_cyrillic_homoglyphs(text):
-    """Replaces Cyrillic homoglyph characters with Latin lookalikes when mixed with Latin text."""
-    if not text:
-        return ""
-    s = str(text)
-    if not has_mixed_cyrillic_latin(s):
-        return s
-    return s.translate(_CYRILLIC_HOMOGLYPH_TRANS)
-
-
 def transliterate_cyrillic_to_latin(text):
     """Deterministically transliterates Cyrillic characters (and mixed homoglyphs) to Latin."""
     if not text:
