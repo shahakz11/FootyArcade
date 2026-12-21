@@ -658,6 +658,7 @@
             `${matched.Name} is not on the list. Lost 1 life.`
           ),
           guess: matched.Name,
+          player_id: matched && matched.player_id != null ? matched.player_id : null,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
           puzzleId: puzzleId,
@@ -676,7 +677,7 @@
 
       const parsed =
         typeof config.parseVarApproval === 'function'
-          ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool)
+          ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool, playerOrName)
           : null;
       if (!parsed || !parsed.record) return false;
 

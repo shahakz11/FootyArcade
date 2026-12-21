@@ -232,6 +232,156 @@ class TestLlmVerifyUtils(unittest.TestCase):
         self.assertEqual(updated[1]["answer_count"], "2")
         self.assertIn("Claudio Bravo", t2)
 
+    def test_shared_pool_writers_sync_player_ids_and_detail_player_id(self):
+        from scripts.llm_verify_utils import (
+            update_pool_csv_rows,
+            update_this_and_that_csv_pools,
+        )
+
+        mock_catalog = [
+            {
+                "Name": "Ederson",
+                "Aliases": [],
+                "player_id": 238223,
+                "Nationality": "Brazil",
+                "Position": "Goalkeeper",
+                "MarketValue": 70_000_000,
+            },
+            {
+                "Name": "Ángel Di María",
+                "Aliases": ["Fideo"],
+                "player_id": 45320,
+                "Nationality": "Argentina",
+                "Position": "Attack",
+                "MarketValue": 65_000_000,
+            },
+            {
+                "Name": "Frank Lampard",
+                "Aliases": [],
+                "player_id": 3163,
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 110_000_000,
+            },
+            {
+                "Name": "Joe Cole",
+                "Aliases": [],
+                "player_id": 3876,
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 35_000_000,
+            },
+        ]
+
+        # Anyone But with answer_player_ids column
+        ab_csv = os.path.join(self.tmpdir, "ab_ids.csv")
+        with open(ab_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=[
+                    "game_day",
+                    "table_number",
+                    "answers",
+                    "answer_player_ids",
+                    "answer_count",
+                ],
+            )
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "table_number": "1",
+                    "answers": json.dumps(["Ederson"]),
+                    "answer_player_ids": json.dumps([238223]),
+                    "answer_count": "1",
+                }
+            )
+
+        self.assertTrue(
+            update_anyone_but_csv_pools(
+                [(1, 1, ["Fideo", "Ederson"])], csv_path=ab_csv, catalog=mock_catalog
+            )
+        )
+        with open(ab_csv, "r", encoding="utf-8") as f:
+            ab_row = next(csv.DictReader(f))
+        self.assertEqual(json.loads(ab_row["answers"]), ["Ederson", "Ángel Di María"])
+        self.assertEqual(json.loads(ab_row["answer_player_ids"]), [238223, 45320])
+        self.assertEqual(ab_row["answer_count"], "2")
+
+        # This & That with valid_player_ids + answer_details[].player_id
+        tat_csv = os.path.join(self.tmpdir, "tat_ids.csv")
+        with open(tat_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=[
+                    "game_day",
+                    "statement_a",
+                    "statement_b",
+                    "statement_a_es",
+                    "statement_b_es",
+                    "total_answers",
+                    "answer_names",
+                    "valid_player_ids",
+                    "answer_details",
+                ],
+            )
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "statement_a": "A",
+                    "statement_b": "B",
+                    "statement_a_es": "A_es",
+                    "statement_b_es": "B_es",
+                    "total_answers": "1",
+                    "answer_names": json.dumps(["Frank Lampard"]),
+                    "valid_player_ids": json.dumps([3163]),
+                    "answer_details": json.dumps([{"name": "Frank Lampard", "player_id": 3163}]),
+                }
+            )
+
+        updated, added_by_day = update_this_and_that_csv_pools(
+            [(1, ["Joe Cole"])], csv_path=tat_csv, catalog=mock_catalog
+        )
+        self.assertTrue(updated)
+        self.assertEqual(added_by_day[1], ["Joe Cole"])
+        with open(tat_csv, "r", encoding="utf-8") as f:
+            tat_row = next(csv.DictReader(f))
+        self.assertEqual(json.loads(tat_row["answer_names"]), ["Frank Lampard", "Joe Cole"])
+        self.assertEqual(json.loads(tat_row["valid_player_ids"]), [3163, 3876])
+        details = json.loads(tat_row["answer_details"])
+        self.assertEqual(details[1]["player_id"], 3876)
+
+        # Player Chain via update_pool_csv_rows
+        pc_csv = os.path.join(self.tmpdir, "pc_ids.csv")
+        with open(pc_csv, "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(
+                f,
+                fieldnames=["game_day", "step_number", "valid_players", "valid_player_ids"],
+            )
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "2",
+                    "step_number": "2",
+                    "valid_players": json.dumps(["Frank Lampard"]),
+                    "valid_player_ids": json.dumps([3163]),
+                }
+            )
+        pc_updated, _ = update_pool_csv_rows(
+            pc_csv,
+            [(2, 2, ["Fideo"])],
+            pool_col="valid_players",
+            key_col="step_number",
+            id_col="valid_player_ids",
+            catalog=mock_catalog,
+        )
+        self.assertTrue(pc_updated)
+        with open(pc_csv, "r", encoding="utf-8") as f:
+            pc_row = next(csv.DictReader(f))
+        self.assertEqual(json.loads(pc_row["valid_players"]), ["Frank Lampard", "Ángel Di María"])
+        self.assertEqual(json.loads(pc_row["valid_player_ids"]), [3163, 45320])
+
     def test_call_gemini_empty_candidates_records_prompt_feedback_without_index_error(self):
         payload = json.dumps(
             {"candidates": [], "promptFeedback": {"blockReason": "SAFETY"}}
