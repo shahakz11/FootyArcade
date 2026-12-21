@@ -1124,18 +1124,58 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.ok(injectedStyle && injectedStyle.textContent, 'Injected styles must be present');
     assert.ok(
       injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-strip-shadow)') &&
         injectedStyle.textContent.includes('var(--fa-stats-bar-bg)') &&
         injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
+        injectedStyle.textContent.includes('var(--fa-text-primary)') &&
+        injectedStyle.textContent.includes('var(--fa-text-muted)') &&
         injectedStyle.textContent.includes('var(--fa-error-banner-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-error-banner-border)') &&
+        injectedStyle.textContent.includes('var(--fa-error-banner-text)') &&
         injectedStyle.textContent.includes('var(--fa-cta-start)') &&
+        injectedStyle.textContent.includes('var(--fa-cta-text)') &&
         injectedStyle.textContent.includes('border-color:currentColor'),
       'Injected styles must use semantic --fa-* tokens and currentColor badge borders'
+    );
+    assert.ok(
+      /\.fa-lm-hub-cta\{[^}]*min-height:36px/.test(injectedStyle.textContent),
+      '.fa-lm-hub-cta must enforce a 36px+ touch target height'
     );
     assert.ok(
       !injectedStyle.textContent.includes('#39ff14') &&
         !injectedStyle.textContent.includes('rgba(255,255,255,.1)'),
       'Injected styles must not contain hardcoded #39ff14 or dark-only track rgba'
     );
+
+    const hubRelPaths = [
+      'leagues/premier-league/index.html',
+      'leagues/la-liga/index.html',
+      'leagues/champions-league/index.html',
+      'leagues/serie-a/index.html',
+      'leagues/bundesliga/index.html',
+      'leagues/ligue-1/index.html',
+      'leagues/world-cup/index.html',
+      'leagues/index.html',
+      'es/ligas/premier-league/index.html',
+      'es/ligas/la-liga/index.html',
+      'es/ligas/champions-league/index.html',
+      'es/ligas/serie-a/index.html',
+      'es/ligas/bundesliga/index.html',
+      'es/ligas/ligue-1/index.html',
+      'es/ligas/mundial/index.html',
+      'es/ligas/index.html',
+    ];
+    for (const relPath of hubRelPaths) {
+      const html = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      assert.ok(
+        !html.includes('text-white/25'),
+        `${relPath} must not hardcode text-white/25 on breadcrumb separators`
+      );
+      assert.ok(
+        html.includes('<span aria-hidden="true" class="text-on-surface-variant">/</span>'),
+        `${relPath} must use theme-aware text-on-surface-variant on breadcrumb slashes`
+      );
+    }
     assert.strictEqual(c3.ctaSpan.textContent, 'START PACK');
   }
 
