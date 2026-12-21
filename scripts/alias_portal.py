@@ -30,6 +30,7 @@ from scripts.alias_utils import (
     is_youth_or_reserve_club_name,
     normalize_search_text,
     separate_alias,
+    validate_aliases_config,
 )
 
 try:
@@ -130,8 +131,18 @@ def _summarize_process_error(res, fallback="Process failed"):
     return tail[:300]
 
 
+VERIFY_DAILY_PUZZLES_FLAGS = [
+    "--no-ai-guard",
+    "--audit-master-entities",
+    "--no-fix",
+    "--no-report-sheet",
+    "--dry-run",
+]
+VERIFY_DAILY_PUZZLES_CMD_LABEL = "verify_daily_puzzles.py " + " ".join(VERIFY_DAILY_PUZZLES_FLAGS)
+
+
 def _run_sync_and_verify():
-    """Runs fetch_daily.py followed immediately by scripts/verify_daily_puzzles.py --no-ai."""
+    """Runs fetch_daily.py followed immediately by read-only CI-aligned puzzle verification."""
     started = _utc_now_iso()
     with _SYNC_STATUS_LOCK:
         SYNC_STATUS.clear()
@@ -192,7 +203,7 @@ def _run_sync_and_verify():
 
         print("[alias_portal] ✅ Daily games synchronized. Running puzzle verification...")
         with _SYNC_STATUS_LOCK:
-            SYNC_STATUS["summary"] = "Running verify_daily_puzzles.py --no-ai..."
+            SYNC_STATUS["summary"] = f"Running {VERIFY_DAILY_PUZZLES_CMD_LABEL}..."
             SYNC_STATUS["fetch_daily"] = {
                 "status": "passed",
                 "returncode": 0,
@@ -202,12 +213,12 @@ def _run_sync_and_verify():
             SYNC_STATUS["verify_daily_puzzles"] = {
                 "status": "running",
                 "returncode": None,
-                "summary": "Running verify_daily_puzzles.py --no-ai...",
+                "summary": f"Running {VERIFY_DAILY_PUZZLES_CMD_LABEL}...",
                 "error": "",
             }
 
         verify_res = subprocess.run(
-            [sys.executable, "scripts/verify_daily_puzzles.py", "--no-ai"],
+            [sys.executable, "scripts/verify_daily_puzzles.py", *VERIFY_DAILY_PUZZLES_FLAGS],
             cwd=ROOT_DIR,
             capture_output=True,
             text=True,
@@ -224,11 +235,13 @@ def _run_sync_and_verify():
                 SYNC_STATUS["verify_daily_puzzles"] = {
                     "status": "passed",
                     "returncode": 0,
-                    "summary": "verify_daily_puzzles.py --no-ai passed",
+                    "summary": f"{VERIFY_DAILY_PUZZLES_CMD_LABEL} passed",
                     "error": "",
                 }
         else:
-            err_msg = _summarize_process_error(verify_res, "verify_daily_puzzles.py --no-ai failed")
+            err_msg = _summarize_process_error(
+                verify_res, f"{VERIFY_DAILY_PUZZLES_CMD_LABEL} failed"
+            )
             print(f"[alias_portal] ⚠️ Verification error: {err_msg}")
             with _SYNC_STATUS_LOCK:
                 SYNC_STATUS["state"] = "failed"
@@ -239,7 +252,7 @@ def _run_sync_and_verify():
                 SYNC_STATUS["verify_daily_puzzles"] = {
                     "status": "failed",
                     "returncode": verify_res.returncode,
-                    "summary": "verify_daily_puzzles.py --no-ai failed",
+                    "summary": f"{VERIFY_DAILY_PUZZLES_CMD_LABEL} failed",
                     "error": err_msg,
                 }
     except Exception as e:
@@ -263,7 +276,7 @@ def _run_sync_and_verify():
 
 
 def trigger_game_sync():
-    """Runs fetch_daily.py and verify_daily_puzzles.py --no-ai in a background thread."""
+    """Runs fetch_daily.py and read-only CI-aligned verify_daily_puzzles.py in a background thread."""
     if app.config.get("TESTING") or os.environ.get("TESTING") == "1":
         print("[alias_portal] ℹ️ Skipping game sync during test execution.")
         return
@@ -853,19 +866,8 @@ def api_save_config():
     clubs_data = data.get("clubs", {})
     players_data = data.get("players", {})
 
-    try:
-        sanitized_club_groups = _sanitize_groups(
-            clubs_data.get("groups", []), validate_youth_clubs=True
-        )
-    except YouthClubAliasError as exc:
-        return jsonify(
-            {
-                "status": "error",
-                "message": str(exc),
-                "rejected_aliases": exc.rejected_aliases,
-                "violations": exc.violations,
-            }
-        ), 400
+    sanitized_club_groups = _sanitize_groups(clubs_data.get("groups", []))
+    sanitized_player_groups = _sanitize_groups(players_data.get("groups", []))
 
     sanitized = {
         "version": data.get("version", 1),
@@ -878,10 +880,22 @@ def api_save_config():
             ],
         },
         "players": {
-            "groups": _sanitize_groups(players_data.get("groups", [])),
+            "groups": sanitized_player_groups,
             "hidden": _sanitize_hidden_players(players_data.get("hidden", [])),
         },
     }
+
+    violations = validate_aliases_config(sanitized, all_clubs=get_all_clubs())
+    if violations:
+        rejected_aliases = list(dict.fromkeys(v["alias"] for v in violations if v.get("alias")))
+        return jsonify(
+            {
+                "status": "error",
+                "message": "; ".join(v["message"] for v in violations),
+                "rejected_aliases": rejected_aliases,
+                "violations": violations,
+            }
+        ), 400
 
     save_aliases_config(sanitized, ROOT_DIR)
     trigger_game_sync()
@@ -2227,7 +2241,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             const state = syncStatus.state || 'idle';
             const fetchStep = syncStatus.fetch_daily || {};
             const verifyStep = syncStatus.verify_daily_puzzles || {};
-            const tooltip = `fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py --no-ai: ${verifyStep.status || 'idle'}` +
+            const tooltip = `fetch_daily.py: ${fetchStep.status || 'idle'} | verify_daily_puzzles.py (--audit-master-entities --dry-run): ${verifyStep.status || 'idle'}` +
                 (syncStatus.error ? ` | Error: ${syncStatus.error}` : '');
             badge.title = tooltip;
 
@@ -2323,7 +2337,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                     if (saveBanner) saveBanner.classList.add('hidden');
                     const rejected = Array.isArray(data.rejected_aliases) ? data.rejected_aliases : [];
                     const title = rejected.length > 0
-                        ? `Save Rejected: ${rejected.length} Youth / Reserve Club Alias${rejected.length === 1 ? '' : 'es'} Blocked`
+                        ? `Save Rejected: ${rejected.length} Alias Validation Issue${rejected.length === 1 ? '' : 's'}`
                         : 'Error Saving Config';
                     showPortalError(title, data.message || 'Could not save config.', rejected);
                     await reloadSavedConfig();

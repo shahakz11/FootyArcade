@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 from scripts import build_content_hubs, build_league_packs
+from scripts.stage_hosting_dist import MAX_LEAGUE_PACKS_BYTES, MAX_LEAGUE_PACKS_FILES
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKS_ROOT = REPO_ROOT / "games" / "league-packs"
@@ -154,12 +155,20 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         self.assertTrue(data.get("club"))
                         self.assertGreater(len(data.get("players", [])), 0)
                 elif mode == "this_and_that":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_THIS_AND_THAT_PUZZLES_PER_LEAGUE,
+                    )
                     for entry in puzzles:
                         data = entry["data"]
                         if is_intl:
                             self.assertEqual(data.get("category"), "club_nation")
                         self.assertGreater(len(data.get("answer_names", [])), 0)
                 elif mode == "passport_fc":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE,
+                    )
                     prev_champ_hits = None
                     for entry in puzzles:
                         data = entry["data"]
@@ -212,6 +221,10 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         if is_intl:
                             self.assertIn(data.get("target_nationality"), champ_set)
                 elif mode == "played_with":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_PLAYED_WITH_PUZZLES_PER_LEAGUE,
+                    )
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertTrue(data.get("mystery_player"))
@@ -219,26 +232,40 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         if is_intl:
                             self.assertIn(data.get("mystery_nationality"), champ_set)
                 elif mode == "anyone_but":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_ANYONE_BUT_PUZZLES_PER_LEAGUE,
+                    )
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertTrue(data.get("excluded_player"))
                         self.assertGreater(len(data.get("tables", [])), 0)
-                elif mode == "transfer_destination" and is_intl:
-                    for entry in puzzles:
-                        data = entry["data"]
-                        self.assertIn(
-                            data.get("nationality"),
-                            champ_set,
-                            f"world-cup/transfer_destination has non-champion nation: {data.get('nationality')}",
-                        )
-                elif mode == "teammates" and is_intl:
-                    for entry in puzzles:
-                        data = entry["data"]
-                        self.assertIn(
-                            data["main_player"].get("nationality"),
-                            champ_set,
-                            f"world-cup/teammates has non-champion nation: {data['main_player'].get('nationality')}",
-                        )
+                elif mode == "transfer_destination":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_TRANSFER_DESTINATION_PUZZLES_PER_LEAGUE,
+                    )
+                    if is_intl:
+                        for entry in puzzles:
+                            data = entry["data"]
+                            self.assertIn(
+                                data.get("nationality"),
+                                champ_set,
+                                f"world-cup/transfer_destination has non-champion nation: {data.get('nationality')}",
+                            )
+                elif mode == "teammates":
+                    self.assertLessEqual(
+                        len(puzzles),
+                        build_league_packs.MAX_TEAMMATES_PUZZLES_PER_LEAGUE,
+                    )
+                    if is_intl:
+                        for entry in puzzles:
+                            data = entry["data"]
+                            self.assertIn(
+                                data["main_player"].get("nationality"),
+                                champ_set,
+                                f"world-cup/teammates has non-champion nation: {data['main_player'].get('nationality')}",
+                            )
                 elif mode == "more_or_less":
                     self.assertLessEqual(
                         len(puzzles),
@@ -287,11 +314,15 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"Chunk {p.relative_to(PACKS_ROOT)} exceeds 16 KiB gzip ({gz_sz} B)",
                 )
 
-        self.assertLess(total_files, 1000, f"Too many league-packs files: {total_files}")
+        self.assertLess(
+            total_files,
+            MAX_LEAGUE_PACKS_FILES,
+            f"Too many league-packs files: {total_files} (ceiling: {MAX_LEAGUE_PACKS_FILES})",
+        )
         self.assertLess(
             total_bytes,
-            int(18.0 * 1_000_000),
-            f"Total games/league-packs/ size ({total_bytes} B) must stay below 18.0 MB",
+            MAX_LEAGUE_PACKS_BYTES,
+            f"Total games/league-packs/ size ({total_bytes} B) must stay below {MAX_LEAGUE_PACKS_BYTES} B",
         )
 
         fb = json.loads((REPO_ROOT / "firebase.json").read_text(encoding="utf-8"))

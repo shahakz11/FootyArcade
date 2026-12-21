@@ -1,0 +1,332 @@
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest import mock
+
+import scripts.deploy_gas_outreach as deploy_gas_outreach
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKFLOW_PATH = os.path.join(ROOT_DIR, ".github", "workflows", "deploy.yml")
+OUTREACH_README_PATH = os.path.join(ROOT_DIR, "gas_outreach", "README.md")
+OUTREACH_MANIFEST_PATH = os.path.join(ROOT_DIR, "gas_outreach", "appsscript.json")
+
+
+class _FakeResponse:
+    def __init__(self, status, body):
+        self.status = status
+        self._body = body.encode("utf-8")
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+class TestDeployGasOutreachScript(unittest.TestCase):
+    def test_validate_clasp_config_accepts_root_outreach_config(self):
+        root_clasp = os.path.join(ROOT_DIR, ".clasp.json")
+        cfg = deploy_gas_outreach.validate_clasp_config(root_clasp)
+        self.assertEqual(cfg["scriptId"], deploy_gas_outreach.EXPECTED_SCRIPT_ID)
+        self.assertEqual(cfg["rootDir"], deploy_gas_outreach.EXPECTED_ROOT_DIR)
+
+    def test_validate_clasp_config_rejects_backend_script_id(self):
+        backend_clasp = os.path.join(ROOT_DIR, "gas", ".clasp.json")
+        with self.assertRaises(RuntimeError) as cm:
+            deploy_gas_outreach.validate_clasp_config(backend_clasp)
+        self.assertIn("Unexpected scriptId", str(cm.exception))
+
+    def test_validate_clasp_config_rejects_wrong_root_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_clasp = os.path.join(tmpdir, ".clasp.json")
+            with open(bad_clasp, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "scriptId": deploy_gas_outreach.EXPECTED_SCRIPT_ID,
+                        "rootDir": "gas",
+                    },
+                    fh,
+                )
+            with self.assertRaises(RuntimeError) as cm:
+                deploy_gas_outreach.validate_clasp_config(bad_clasp)
+            self.assertIn("Unexpected rootDir", str(cm.exception))
+
+    def test_validate_appsscript_manifest_accepts_current_manifest_with_scriptapp_scope(self):
+        manifest = deploy_gas_outreach.validate_appsscript_manifest(OUTREACH_MANIFEST_PATH)
+        self.assertIn(
+            "https://www.googleapis.com/auth/script.scriptapp",
+            manifest["oauthScopes"],
+        )
+
+    def test_validate_appsscript_manifest_rejects_missing_scriptapp_scope(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bad_manifest = os.path.join(tmpdir, "appsscript.json")
+            with open(bad_manifest, "w", encoding="utf-8") as fh:
+                json.dump(
+                    {
+                        "oauthScopes": [
+                            "https://www.googleapis.com/auth/spreadsheets",
+                            "https://www.googleapis.com/auth/gmail.readonly",
+                            "https://www.googleapis.com/auth/gmail.send",
+                        ]
+                    },
+                    fh,
+                )
+            with self.assertRaises(RuntimeError) as cm:
+                deploy_gas_outreach.validate_appsscript_manifest(bad_manifest)
+            self.assertIn("script.scriptapp", str(cm.exception))
+
+    def test_dry_run_exits_zero_without_running_clasp(self):
+        with mock.patch("scripts.deploy_gas_outreach.subprocess.run") as mock_run:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas_outreach.main(["--dry-run"])
+            self.assertEqual(cm.exception.code, 0)
+            self.assertIn("Dry Run", buf.getvalue())
+            mock_run.assert_not_called()
+
+    def test_live_push_runs_clasp_push_force_from_repo_root(self):
+        fake_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="Pushed 2 files.", stderr=""
+        )
+        with mock.patch(
+            "scripts.deploy_gas_outreach.subprocess.run", return_value=fake_ok
+        ) as mock_run:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                deploy_gas_outreach.main([])
+            mock_run.assert_called_once()
+            cmd = mock_run.call_args.args[0]
+            self.assertEqual(cmd[-2:], ["push", "-f"])
+            self.assertEqual(mock_run.call_args.kwargs["cwd"], deploy_gas_outreach.ROOT_DIR)
+
+    def test_build_clasp_cmd_prefers_local_bin_and_falls_back_to_pinned_npx(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fallback_cmd = deploy_gas_outreach.build_clasp_cmd(["push", "-f"], root_dir=tmpdir)
+            self.assertEqual(
+                fallback_cmd,
+                [
+                    "npx",
+                    "--yes",
+                    f"@google/clasp@{deploy_gas_outreach.CLASP_VERSION}",
+                    "push",
+                    "-f",
+                ],
+            )
+
+            bin_dir = os.path.join(tmpdir, "node_modules", ".bin")
+            os.makedirs(bin_dir)
+            bin_name = "clasp.cmd" if os.name == "nt" else "clasp"
+            bin_path = os.path.join(bin_dir, bin_name)
+            with open(bin_path, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\n")
+
+            local_cmd = deploy_gas_outreach.build_clasp_cmd(["push", "-f"], root_dir=tmpdir)
+            self.assertEqual(local_cmd, [bin_path, "push", "-f"])
+
+
+class TestDetectOutreachChanges(unittest.TestCase):
+    def _init_repo_with_history(self, tmpdir):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
+
+        git("init")
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "Test")
+
+        os.makedirs(os.path.join(tmpdir, "gas_outreach"), exist_ok=True)
+        os.makedirs(os.path.join(tmpdir, "gas"), exist_ok=True)
+        os.makedirs(os.path.join(tmpdir, "scripts"), exist_ok=True)
+        for rel, body in (
+            ("index.html", "v1"),
+            ("gas/Code.js", "v1"),
+            ("gas_outreach/Code.js", "v1"),
+            (".clasp.json", '{"scriptId":"1"}'),
+            ("scripts/deploy_gas_outreach.py", "v1"),
+        ):
+            with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                fh.write(body)
+        git("add", ".")
+        git("commit", "-m", "initial")
+        sha_initial = git("rev-parse", "HEAD")
+
+        # Commit 1: backend-only gas/ change (must NOT trigger outreach deploy)
+        with open(os.path.join(tmpdir, "gas/Code.js"), "w", encoding="utf-8") as fh:
+            fh.write("v2")
+        git("add", "gas/Code.js")
+        git("commit", "-m", "backend gas change")
+        sha_backend_gas = git("rev-parse", "HEAD")
+
+        # Commit 2: gas_outreach/Code.js change (MUST trigger outreach deploy)
+        with open(os.path.join(tmpdir, "gas_outreach/Code.js"), "w", encoding="utf-8") as fh:
+            fh.write("v2")
+        git("add", "gas_outreach/Code.js")
+        git("commit", "-m", "outreach change")
+        sha_outreach = git("rev-parse", "HEAD")
+
+        # Commit 3: frontend-only change
+        with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+            fh.write("v2")
+        git("add", "index.html")
+        git("commit", "-m", "frontend change")
+        sha_frontend = git("rev-parse", "HEAD")
+
+        return sha_initial, sha_backend_gas, sha_outreach, sha_frontend
+
+    def test_detect_changes_events_and_path_isolation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+
+            def run_detect(event_name, before_sha="", current_sha="", dispatch_input=""):
+                gh_out = os.path.join(tmpdir, "github_output.txt")
+                if os.path.exists(gh_out):
+                    os.remove(gh_out)
+                env_overrides = {
+                    "EVENT_NAME": event_name,
+                    "BEFORE_SHA": before_sha,
+                    "CURRENT_SHA": current_sha,
+                    "DISPATCH_DEPLOY_GAS_OUTREACH": dispatch_input,
+                    "GITHUB_REPOSITORY": "",
+                    "GITHUB_TOKEN": "",
+                    "GITHUB_REF_NAME": "main",
+                    "GITHUB_RUN_ID": "",
+                    "GITHUB_OUTPUT": gh_out,
+                }
+                buf = io.StringIO()
+                with (
+                    mock.patch.dict(os.environ, env_overrides, clear=False),
+                    redirect_stdout(buf),
+                ):
+                    rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=tmpdir)
+                self.assertEqual(rc, 0)
+                with open(gh_out, "r", encoding="utf-8") as fh:
+                    return fh.read().strip()
+
+            self.assertEqual(
+                run_detect("push", sha_initial, sha_backend_gas), "deploy_gas_outreach=false"
+            )
+            self.assertEqual(
+                run_detect("push", sha_backend_gas, sha_outreach), "deploy_gas_outreach=true"
+            )
+            self.assertEqual(
+                run_detect("push", sha_outreach, sha_frontend), "deploy_gas_outreach=false"
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", "", sha_frontend, "true"),
+                "deploy_gas_outreach=true",
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", "", sha_outreach, "false"),
+                "deploy_gas_outreach=false",
+            )
+            self.assertEqual(
+                run_detect("pull_request", sha_backend_gas, sha_outreach, ""),
+                "deploy_gas_outreach=false",
+            )
+            self.assertEqual(
+                run_detect("schedule", sha_backend_gas, sha_outreach, ""),
+                "deploy_gas_outreach=false",
+            )
+
+    def test_cancelled_intermediate_outreach_push_recovered_via_api(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+            api_payload = json.dumps(
+                {
+                    "workflow_runs": [
+                        {"id": 502, "conclusion": "cancelled", "head_sha": sha_outreach},
+                        {"id": 501, "conclusion": "success", "head_sha": sha_backend_gas},
+                    ]
+                }
+            )
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                return_value=_FakeResponse(200, api_payload),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="503",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+
+class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(WORKFLOW_PATH, "r", encoding="utf-8") as fh:
+            cls.workflow_text = fh.read()
+
+    def test_deploy_workflow_wires_outreach_detection_and_independent_job(self):
+        self.assertIn("deploy_gas_outreach:", self.workflow_text)
+        self.assertIn("python3 scripts/deploy_gas_outreach.py --dry-run", self.workflow_text)
+        self.assertIn("python3 scripts/deploy_gas_outreach.py --detect-changes", self.workflow_text)
+        self.assertIn(
+            "deploy_gas_outreach: ${{ steps.outreach_changes.outputs.deploy_gas_outreach }}",
+            self.workflow_text,
+        )
+
+        job_start = self.workflow_text.index("\n  deploy_gas_outreach:")
+        job_end = self.workflow_text.index("\n  compile_and_stage:", job_start)
+        job_block = self.workflow_text[job_start:job_end]
+
+        self.assertIn(
+            "github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true'",
+            job_block,
+        )
+        self.assertIn("npm ci --no-audit --no-fund", job_block)
+        self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", job_block)
+        self.assertIn("umask 077", job_block)
+        self.assertIn('chmod 600 "$HOME/.clasprc.json"', job_block)
+        self.assertIn("python3 scripts/deploy_gas_outreach.py", job_block)
+        self.assertRegex(
+            job_block,
+            r"name: Clean up clasp credentials\n        if: always\(\)\n        run: \|\n          rm -f \"\$HOME/\.clasprc\.json\"",
+        )
+
+        # Hosting deploy job must stay independent of deploy_gas_outreach
+        deploy_start = self.workflow_text.index("\n  deploy:\n")
+        deploy_end = self.workflow_text.index("\n  proactive_ai_fact_check:", deploy_start)
+        deploy_block = self.workflow_text[deploy_start:deploy_end]
+        self.assertNotIn("deploy_gas_outreach", deploy_block)
+
+    def test_outreach_readme_documents_deploy_oauth_and_script_properties(self):
+        self.assertTrue(os.path.isfile(OUTREACH_README_PATH))
+        with open(OUTREACH_README_PATH, "r", encoding="utf-8") as fh:
+            readme = fh.read()
+        for required_token in (
+            "scripts/deploy_gas_outreach.py",
+            "CLASPRC_JSON",
+            "script.scriptapp",
+            "OUTREACH_API_TOKEN",
+            "OUTREACH_BATCH_SEND_CAP",
+            "OUTREACH_QUOTA_RESERVE",
+            "OUTREACH_AUTO_RESUME_ENABLED",
+            "OUTREACH_AUTO_RESUME_BATCH_CAP",
+        ):
+            self.assertIn(
+                required_token, readme, msg=f"Missing {required_token!r} in gas_outreach/README.md"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -63,6 +63,14 @@ _WORLD_CUP_DEMONYM_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(d) for d in _WORLD_CUP_CHAMPION_DEMONYMS) + r")\b"
 )
 
+_WORLD_CUP_NATION_OR_DEMONYM_RE = re.compile(
+    r"\b(?:"
+    + "|".join(
+        re.escape(term) for term in (*WORLD_CUP_CHAMPION_NATIONS, *_WORLD_CUP_CHAMPION_DEMONYMS)
+    )
+    + r")\b"
+)
+
 # Full League Mode pack coverage across all 12 active modes (also rendered on league hubs)
 DOMESTIC_MODES: tuple[str, ...] = (
     "top_scorers",
@@ -95,9 +103,15 @@ INTERNATIONAL_MODES: tuple[str, ...] = (
 HUB_DOMESTIC_MODES: tuple[str, ...] = DOMESTIC_MODES
 HUB_INTERNATIONAL_MODES: tuple[str, ...] = INTERNATIONAL_MODES
 
-# Cap player_chain and more_or_less puzzles per league pack to keep fetches compact
+# Cap per-league pack sizes to keep fetches compact and within hosting budgets
 MAX_PLAYER_CHAIN_PUZZLES_PER_LEAGUE: int = 45
 MAX_MORE_OR_LESS_PUZZLES_PER_LEAGUE: int = 30
+MAX_TEAMMATES_PUZZLES_PER_LEAGUE: int = 80
+MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE: int = 60
+MAX_THIS_AND_THAT_PUZZLES_PER_LEAGUE: int = 70
+MAX_ANYONE_BUT_PUZZLES_PER_LEAGUE: int = 80
+MAX_PLAYED_WITH_PUZZLES_PER_LEAGUE: int = 70
+MAX_TRANSFER_DESTINATION_PUZZLES_PER_LEAGUE: int = 80
 # Number of puzzles per windowed chunk file (c0.json, c1.json, ...)
 LEAGUE_PACK_CHUNK_SIZE: int = 10
 
@@ -531,6 +545,7 @@ def _load_transfer_destination_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]] | None = None,
+    max_per_league: int = MAX_TRANSFER_DESTINATION_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Transfer Destination packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_destination_games.csv")
@@ -541,7 +556,7 @@ def _load_transfer_destination_packs(
             by_day[day].append(row)
 
     # Pre-build cleaned puzzles once across all days, deduplicated by player_id / player_name
-    all_puzzles: list[tuple[dict, set[str]]] = []
+    all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
     normalized_alias_map = fetch_daily.build_normalized_club_alias_map(alias_map)
     for day in sorted(by_day.keys()):
@@ -599,26 +614,46 @@ def _load_transfer_destination_packs(
             "position": (first.get("position") or "").strip(),
             "transfers": transfers,
         }
-        all_puzzles.append((game_data, clubs_touched))
+        all_puzzles.append((day, game_data, clubs_touched))
 
     champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
-        matched: list[dict] = []
+        slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            for game_data, _ in all_puzzles:
-                if game_data["nationality"] in champ_set:
-                    matched.append(game_data)
+            scored = [
+                (-len(game_data["transfers"]), day, game_data)
+                for day, game_data, _ in all_puzzles
+                if game_data["nationality"] in champ_set
+            ]
+            scored.sort(key=lambda t: (t[0], t[1]))
+            matched = [g for _, _, g in (scored[:max_per_league] if max_per_league > 0 else scored)]
         else:
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
             matcher = (
-                league_matchers[cfg["slug"]]
-                if league_matchers and cfg["slug"] in league_matchers
-                else _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+                league_matchers[slug]
+                if league_matchers and slug in league_matchers
+                else core_matcher
             )
-            for game_data, clubs_touched in all_puzzles:
-                if any(_club_matches(c, matcher, alias_map) for c in clubs_touched):
-                    matched.append(game_data)
-        results[cfg["slug"]] = [
+            strict_scored: list[tuple[int, int, int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, int, int, dict]] = []
+            for day, game_data, clubs_touched in all_puzzles:
+                full_hits = sum(1 for c in clubs_touched if _club_matches(c, matcher, alias_map))
+                if full_hits == 0:
+                    continue
+                core_hits = sum(
+                    1 for c in clubs_touched if _club_matches(c, core_matcher, alias_map)
+                )
+                row_tuple = (-core_hits, -full_hits, -len(game_data["transfers"]), day, game_data)
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or core_hits >= 1 or full_hits >= 2:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
+            matched = [
+                g for _, _, _, _, g in (chosen[:max_per_league] if max_per_league > 0 else chosen)
+            ]
+        results[slug] = [
             {
                 "id": str(g["player_id"])
                 if g["player_id"] is not None
@@ -636,16 +671,18 @@ def _load_teammates_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]] | None = None,
+    max_per_league: int = MAX_TEAMMATES_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Teammates packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
-    all_puzzles: list[tuple[dict, set[str]]] = []
+    all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
 
     with open(csv_path, "r", encoding="utf-8") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: int(r.get("game_day", 0) or 0))
 
     for row in rows:
+        day = int(row.get("game_day", 0) or 0)
         pid = int(row.get("player_id", 0) or 0)
         name = (row.get("name") or "").strip()
         if not name:
@@ -671,7 +708,7 @@ def _load_teammates_packs(
                         clubs_touched.add(c.strip())
 
         game_data = {
-            "game_day": int(row.get("game_day", 0) or 0),
+            "game_day": day,
             "main_player": {
                 "player_id": pid,
                 "name": name,
@@ -682,26 +719,64 @@ def _load_teammates_packs(
             },
             "teammates": teammates,
         }
-        all_puzzles.append((game_data, clubs_touched))
+        all_puzzles.append((day, game_data, clubs_touched))
 
     champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
-        matched: list[dict] = []
+        slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            for game_data, _ in all_puzzles:
-                if game_data["main_player"]["nationality"] in champ_set:
-                    matched.append(game_data)
+            scored = []
+            for day, game_data, _ in all_puzzles:
+                if game_data["main_player"]["nationality"] not in champ_set:
+                    continue
+                champ_tm_hits = sum(
+                    1 for tm in game_data["teammates"] if tm.get("nationality") in champ_set
+                )
+                scored.append(
+                    (
+                        -champ_tm_hits,
+                        -game_data["main_player"]["peak_value_eur"],
+                        day,
+                        game_data,
+                    )
+                )
+            scored.sort(key=lambda t: (t[0], t[1], t[2]))
+            matched = [
+                g for _, _, _, g in (scored[:max_per_league] if max_per_league > 0 else scored)
+            ]
         else:
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
             matcher = (
-                league_matchers[cfg["slug"]]
-                if league_matchers and cfg["slug"] in league_matchers
-                else _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+                league_matchers[slug]
+                if league_matchers and slug in league_matchers
+                else core_matcher
             )
-            for game_data, clubs_touched in all_puzzles:
-                if any(_club_matches(c, matcher, alias_map) for c in clubs_touched):
-                    matched.append(game_data)
-        results[cfg["slug"]] = [
+            strict_scored: list[tuple[int, int, int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, int, int, dict]] = []
+            for day, game_data, clubs_touched in all_puzzles:
+                full_hits = sum(1 for c in clubs_touched if _club_matches(c, matcher, alias_map))
+                if full_hits == 0:
+                    continue
+                core_hits = sum(
+                    1 for c in clubs_touched if _club_matches(c, core_matcher, alias_map)
+                )
+                row_tuple = (
+                    -core_hits,
+                    -full_hits,
+                    -game_data["main_player"]["peak_value_eur"],
+                    day,
+                    game_data,
+                )
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or core_hits >= 1 or full_hits >= 2:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
+            matched = [
+                g for _, _, _, _, g in (chosen[:max_per_league] if max_per_league > 0 else chosen)
+            ]
+        results[slug] = [
             {
                 "id": str(g["main_player"]["player_id"])
                 if g["main_player"]["player_id"]
@@ -778,21 +853,25 @@ def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, dict]]:
     return entries
 
 
-def _load_passport_fc_world_cup_pack(root_dir: str) -> list[dict]:
+def _load_passport_fc_world_cup_pack(
+    root_dir: str,
+    max_per_league: int = MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE,
+) -> list[dict]:
     """Build Passport FC pack for World Cup hub (champion-nation puzzles only, highest count first)."""
-    entries = [
-        (-champ_hits, day, game_data)
-        for champ_hits, day, game_data in _parse_passport_fc_entries(root_dir)
-        if champ_hits > 0
-    ]
+    parsed = _parse_passport_fc_entries(root_dir)
+    strict_entries = [(-ch, day, g) for ch, day, g in parsed if ch >= 2]
+    entries = (
+        strict_entries if strict_entries else [(-ch, day, g) for ch, day, g in parsed if ch > 0]
+    )
     entries.sort(key=lambda t: (t[0], t[1]))
+    selected = entries[:max_per_league] if max_per_league > 0 else entries
     return [
         {
             "id": f"{_slugify(g['club'])}-{idx}",
             "puzzle_num": idx,
             "data": g,
         }
-        for idx, (_, _, g) in enumerate(entries, start=1)
+        for idx, (_, _, g) in enumerate(selected, start=1)
     ]
 
 
@@ -801,6 +880,7 @@ def _load_passport_fc_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]],
+    max_per_league: int = MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Passport FC packs for all 7 hubs (domestic/CL by club, World Cup by champion nations)."""
     entries = _parse_passport_fc_entries(root_dir)
@@ -808,28 +888,43 @@ def _load_passport_fc_packs(
     for cfg in league_configs:
         slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            wc_entries = [(-ch, day, g) for ch, day, g in entries if ch > 0]
+            strict_wc = [(-ch, day, g) for ch, day, g in entries if ch >= 2]
+            wc_entries = (
+                strict_wc if strict_wc else [(-ch, day, g) for ch, day, g in entries if ch > 0]
+            )
             wc_entries.sort(key=lambda t: (t[0], t[1]))
+            selected_wc = wc_entries[:max_per_league] if max_per_league > 0 else wc_entries
             results[slug] = [
                 {
                     "id": f"{_slugify(g['club'])}-{idx}",
                     "puzzle_num": idx,
                     "data": g,
                 }
-                for idx, (_, _, g) in enumerate(wc_entries, start=1)
+                for idx, (_, _, g) in enumerate(selected_wc, start=1)
             ]
         else:
-            matcher = league_matchers.get(slug) or _build_club_matcher(
-                cfg.get("transfer_clubs", []), alias_map
-            )
-            matched = [g for _, _, g in entries if _club_matches(g["club"], matcher, alias_map)]
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = league_matchers.get(slug) or core_matcher
+            strict_scored: list[tuple[int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, dict]] = []
+            for _, day, g in entries:
+                if not _club_matches(g["club"], matcher, alias_map):
+                    continue
+                is_core = 0 if _club_matches(g["club"], core_matcher, alias_map) else 1
+                row_tuple = (is_core, day, g)
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or is_core == 0:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1]))
+            selected = chosen[:max_per_league] if max_per_league > 0 else chosen
             results[slug] = [
                 {
                     "id": f"{_slugify(g['club'])}-{idx}",
                     "puzzle_num": idx,
                     "data": g,
                 }
-                for idx, g in enumerate(matched, start=1)
+                for idx, (_, _, g) in enumerate(selected, start=1)
             ]
     return results
 
@@ -848,16 +943,18 @@ def _load_this_and_that_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]],
+    max_per_league: int = MAX_THIS_AND_THAT_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build This & That packs for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_this_and_that_games.csv")
-    all_entries: list[tuple[dict, list[str]]] = []
+    all_entries: list[tuple[int, dict, list[str]]] = []
     seen_sigs: set[tuple[str, str]] = set()
 
     with open(csv_path, "r", encoding="utf-8") as f:
         rows = sorted(csv.DictReader(f), key=lambda r: int(r.get("game_day", 0) or 0))
 
     for row in rows:
+        day = int(row.get("game_day", 0) or 0)
         category = (row.get("category") or "club_club").strip()
         stmt_a = (row.get("statement_a") or "").strip()
         stmt_b = (row.get("statement_b") or "").strip()
@@ -891,37 +988,56 @@ def _load_this_and_that_packs(
         }
         if valid_player_ids:
             game_data["valid_player_ids"] = valid_player_ids
-        all_entries.append((game_data, _extract_this_and_that_clubs(stmt_a, stmt_b)))
+        all_entries.append((day, game_data, _extract_this_and_that_clubs(stmt_a, stmt_b)))
 
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
         slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            matched = [g for g, _ in all_entries if g["category"] == "club_nation"]
+            strict_wc: list[tuple[int, int, dict]] = []
+            fallback_wc: list[tuple[int, int, dict]] = []
+            for day, g, _ in all_entries:
+                if g["category"] != "club_nation":
+                    continue
+                row_tuple = (-len(g["answer_names"]), day, g)
+                fallback_wc.append(row_tuple)
+                if _WORLD_CUP_NATION_OR_DEMONYM_RE.search(f"{g['statement_a']} {g['statement_b']}"):
+                    strict_wc.append(row_tuple)
+            chosen_wc = strict_wc if strict_wc else fallback_wc
+            chosen_wc.sort(key=lambda t: (t[0], t[1]))
+            selected_wc = chosen_wc[:max_per_league] if max_per_league > 0 else chosen_wc
             results[slug] = [
                 {
                     "id": f"club-nation-{idx}",
                     "puzzle_num": idx,
                     "data": g,
                 }
-                for idx, g in enumerate(matched, start=1)
+                for idx, (_, _, g) in enumerate(selected_wc, start=1)
             ]
         else:
-            matcher = league_matchers.get(slug) or _build_club_matcher(
-                cfg.get("transfer_clubs", []), alias_map
-            )
-            matched = [
-                g
-                for g, clubs in all_entries
-                if any(_club_matches(c, matcher, alias_map) for c in clubs)
-            ]
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = league_matchers.get(slug) or core_matcher
+            strict_scored: list[tuple[int, int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, int, dict]] = []
+            for day, g, clubs in all_entries:
+                full_hits = sum(1 for c in clubs if _club_matches(c, matcher, alias_map))
+                if full_hits == 0:
+                    continue
+                core_hits = sum(1 for c in clubs if _club_matches(c, core_matcher, alias_map))
+                row_tuple = (-core_hits, -full_hits, day, g)
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or core_hits >= 1 or full_hits >= 2:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1], t[2]))
+            selected = chosen[:max_per_league] if max_per_league > 0 else chosen
             results[slug] = [
                 {
                     "id": f"{slug}-tat-{idx}",
                     "puzzle_num": idx,
                     "data": g,
                 }
-                for idx, g in enumerate(matched, start=1)
+                for idx, (_, _, _, g) in enumerate(selected, start=1)
             ]
     return results
 
@@ -1095,6 +1211,7 @@ def _load_played_with_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]],
+    max_per_league: int = MAX_PLAYED_WITH_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Played With packs from daily_played_with_games.csv for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_played_with_games.csv")
@@ -1104,7 +1221,7 @@ def _load_played_with_packs(
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
 
-    all_puzzles: list[tuple[dict, set[str]]] = []
+    all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
     for day in sorted(by_day.keys()):
         rows = sorted(by_day[day], key=lambda x: int(x.get("step_number", 1) or 1))
@@ -1149,22 +1266,43 @@ def _load_played_with_packs(
             "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
             "steps": steps,
         }
-        all_puzzles.append((game_data, clubs_touched))
+        all_puzzles.append((day, game_data, clubs_touched))
 
     champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
         slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            matched = [g for g, _ in all_puzzles if g["mystery_nationality"] in champ_set]
-        else:
-            matcher = league_matchers.get(slug) or _build_club_matcher(
-                cfg.get("transfer_clubs", []), alias_map
-            )
+            scored = []
+            for day, g, _ in all_puzzles:
+                if g["mystery_nationality"] not in champ_set:
+                    continue
+                champ_step_hits = sum(
+                    1 for st in g["steps"] if st.get("teammate_nationality") in champ_set
+                )
+                scored.append((-champ_step_hits, -g["mystery_peak_value"], day, g))
+            scored.sort(key=lambda t: (t[0], t[1], t[2]))
             matched = [
-                g
-                for g, clubs in all_puzzles
-                if any(_club_matches(c, matcher, alias_map) for c in clubs)
+                g for _, _, _, g in (scored[:max_per_league] if max_per_league > 0 else scored)
+            ]
+        else:
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = league_matchers.get(slug) or core_matcher
+            strict_scored: list[tuple[int, int, int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, int, int, dict]] = []
+            for day, g, clubs in all_puzzles:
+                full_hits = sum(1 for c in clubs if _club_matches(c, matcher, alias_map))
+                if full_hits == 0:
+                    continue
+                core_hits = sum(1 for c in clubs if _club_matches(c, core_matcher, alias_map))
+                row_tuple = (-core_hits, -full_hits, -g["mystery_peak_value"], day, g)
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or core_hits >= 1 or full_hits >= 2:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
+            matched = [
+                g for _, _, _, _, g in (chosen[:max_per_league] if max_per_league > 0 else chosen)
             ]
         results[slug] = [
             {
@@ -1202,6 +1340,7 @@ def _load_anyone_but_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]],
+    max_per_league: int = MAX_ANYONE_BUT_PUZZLES_PER_LEAGUE,
 ) -> dict[str, list[dict]]:
     """Build Anyone But packs from daily_anyone_but_games.csv for all 7 hubs."""
     csv_path = os.path.join(root_dir, "daily_anyone_but_games.csv")
@@ -1211,7 +1350,7 @@ def _load_anyone_but_packs(
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
 
-    all_puzzles: list[tuple[dict, set[str], bool]] = []
+    all_puzzles: list[tuple[int, dict, set[str], int]] = []
     seen_players: set[str] = set()
     for day in sorted(by_day.keys()):
         rows = sorted(by_day[day], key=lambda x: int(x.get("table_number", 1) or 1))
@@ -1250,28 +1389,42 @@ def _load_anyone_but_packs(
         if not tables:
             continue
         clubs = _extract_anyone_but_clubs(labels)
-        has_champ_demonym = any(_WORLD_CUP_DEMONYM_RE.search(lbl) for lbl in labels)
+        champ_table_hits = sum(1 for lbl in labels if _WORLD_CUP_DEMONYM_RE.search(lbl))
         game_data = {
             "excluded_player": excluded_player,
             "excluded_player_id": excl_id,
             "total_tables": int(first.get("total_tables", len(tables)) or len(tables)),
             "tables": tables,
         }
-        all_puzzles.append((game_data, clubs, has_champ_demonym))
+        all_puzzles.append((day, game_data, clubs, champ_table_hits))
 
     results: dict[str, list[dict]] = {}
     for cfg in league_configs:
         slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
-            matched = [g for g, _, has_champ in all_puzzles if has_champ]
+            scored = [
+                (-champ_hits, day, g) for day, g, _, champ_hits in all_puzzles if champ_hits > 0
+            ]
+            scored.sort(key=lambda t: (t[0], t[1]))
+            matched = [g for _, _, g in (scored[:max_per_league] if max_per_league > 0 else scored)]
         else:
-            matcher = league_matchers.get(slug) or _build_club_matcher(
-                cfg.get("transfer_clubs", []), alias_map
-            )
+            core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
+            matcher = league_matchers.get(slug) or core_matcher
+            strict_scored: list[tuple[int, int, int, dict]] = []
+            fallback_scored: list[tuple[int, int, int, dict]] = []
+            for day, g, clubs, _ in all_puzzles:
+                full_hits = sum(1 for c in clubs if _club_matches(c, matcher, alias_map))
+                if full_hits == 0:
+                    continue
+                core_hits = sum(1 for c in clubs if _club_matches(c, core_matcher, alias_map))
+                row_tuple = (-core_hits, -full_hits, day, g)
+                fallback_scored.append(row_tuple)
+                if slug != "champions-league" or core_hits >= 1 or full_hits >= 2:
+                    strict_scored.append(row_tuple)
+            chosen = strict_scored if strict_scored else fallback_scored
+            chosen.sort(key=lambda t: (t[0], t[1], t[2]))
             matched = [
-                g
-                for g, clubs, _ in all_puzzles
-                if any(_club_matches(c, matcher, alias_map) for c in clubs)
+                g for _, _, _, g in (chosen[:max_per_league] if max_per_league > 0 else chosen)
             ]
         results[slug] = [
             {
