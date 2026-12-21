@@ -1625,6 +1625,7 @@ def render_homepage_faqs(games, lang="en", indent="        "):
 
 FOOTER_HUB_LINKS = {
     "en": [
+        ("/leagues/", "All Leagues"),
         ("/leagues/premier-league/", "Premier League Trivia"),
         ("/leagues/la-liga/", "La Liga Trivia"),
         ("/leagues/champions-league/", "Champions League Trivia"),
@@ -1642,9 +1643,14 @@ FOOTER_HUB_LINKS = {
         ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
         ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
         ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+        ("/guides/club-connect-strategy/", "Club Connect Strategy"),
+        ("/guides/player-chain-strategy/", "Player Chain Strategy"),
+        ("/guides/teammates-strategy/", "Teammates Strategy"),
+        ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
         ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
     ],
     "es": [
+        ("/es/ligas/", "Todas las Ligas"),
         ("/es/ligas/premier-league/", "Premier League"),
         ("/es/ligas/la-liga/", "LaLiga / La Liga"),
         ("/es/ligas/champions-league/", "Champions League"),
@@ -1662,6 +1668,10 @@ FOOTER_HUB_LINKS = {
         ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
         ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
         ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+        ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
+        ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
+        ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
+        ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
         ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
     ],
 }
@@ -1685,6 +1695,79 @@ MODE_STRATEGY_GUIDES = {
     "top_transfers": {
         "en": ("/guides/top-transfers-strategy/", "Top Transfers Strategy Guide"),
         "es": ("/es/guias/estrategia-top-fichajes/", "Guía de Estrategia Top Fichajes"),
+    },
+    "club_connect": {
+        "en": ("/guides/club-connect-strategy/", "Club Connect Strategy Guide"),
+        "es": ("/es/guias/estrategia-conexion-de-clubes/", "Guía de Estrategia Conexión de Clubes"),
+    },
+    "player_chain": {
+        "en": ("/guides/player-chain-strategy/", "Player Chain Strategy Guide"),
+        "es": (
+            "/es/guias/estrategia-cadena-de-jugadores/",
+            "Guía de Estrategia Cadena de Jugadores",
+        ),
+    },
+    "teammates": {
+        "en": ("/guides/teammates-strategy/", "Teammates Strategy Guide"),
+        "es": ("/es/guias/estrategia-companeros/", "Guía de Estrategia Compañeros"),
+    },
+    "top_scorers": {
+        "en": ("/guides/top-scorers-strategy/", "Top Scorers Strategy Guide"),
+        "es": (
+            "/es/guias/estrategia-maximos-goleadores/",
+            "Guía de Estrategia Máximos Goleadores",
+        ),
+    },
+}
+
+PROMOTED_MODE_LEAGUE_LINKS = {
+    "club_connect": {
+        "en": [
+            ("/leagues/premier-league/club-connect/", "Premier League"),
+            ("/leagues/la-liga/club-connect/", "La Liga"),
+            ("/leagues/champions-league/club-connect/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/conexion-de-clubes/", "Premier League"),
+            ("/es/ligas/la-liga/conexion-de-clubes/", "La Liga"),
+            ("/es/ligas/champions-league/conexion-de-clubes/", "Champions League"),
+        ],
+    },
+    "top_transfers": {
+        "en": [
+            ("/leagues/premier-league/top-transfers/", "Premier League"),
+            ("/leagues/la-liga/top-transfers/", "La Liga"),
+            ("/leagues/champions-league/top-transfers/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/top-fichajes/", "Premier League"),
+            ("/es/ligas/la-liga/top-fichajes/", "La Liga"),
+            ("/es/ligas/champions-league/top-fichajes/", "Champions League"),
+        ],
+    },
+    "top_scorers": {
+        "en": [
+            ("/leagues/premier-league/top-scorers/", "Premier League"),
+            ("/leagues/la-liga/top-scorers/", "La Liga"),
+            ("/leagues/champions-league/top-scorers/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/maximos-goleadores/", "Premier League"),
+            ("/es/ligas/la-liga/maximos-goleadores/", "La Liga"),
+            ("/es/ligas/champions-league/maximos-goleadores/", "Champions League"),
+        ],
+    },
+    "linem_up": {
+        "en": [
+            ("/leagues/premier-league/linem-up/", "Premier League"),
+            ("/leagues/la-liga/linem-up/", "La Liga"),
+            ("/leagues/champions-league/linem-up/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/once-inicial/", "Premier League"),
+            ("/es/ligas/la-liga/once-inicial/", "La Liga"),
+            ("/es/ligas/champions-league/once-inicial/", "Champions League"),
+        ],
     },
 }
 
@@ -1864,6 +1947,31 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     guide_back_lines.append('        <span aria-hidden="true"> · </span>')
     guide_back_lines.append(f'        <a href="{alt_href}">{_escape_text(alt_label)}</a>')
 
+    league_strip_lines = []
+    league_links = PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    if league_links:
+        strip_label = "Jugar por Liga:" if is_es else "Play by League:"
+        all_leagues_href, all_leagues_label = (
+            ("/es/ligas/", "Todas las Ligas") if is_es else ("/leagues/", "All Leagues")
+        )
+        league_strip_lines.append(
+            '    <div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-2">'
+        )
+        league_strip_lines.append(
+            f'        <span class="uppercase tracking-wider font-bold text-on-background">{_escape_text(strip_label)}</span>'
+        )
+        for idx, (l_href, l_label) in enumerate(league_links):
+            if idx > 0:
+                league_strip_lines.append('        <span aria-hidden="true">·</span>')
+            league_strip_lines.append(
+                f'        <a href="{l_href}" class="text-accent hover:underline font-semibold">{_escape_text(l_label)}</a>'
+            )
+        league_strip_lines.append('        <span aria-hidden="true">·</span>')
+        league_strip_lines.append(
+            f'        <a href="{all_leagues_href}" class="hover:text-accent hover:underline transition-colors">{_escape_text(all_leagues_label)}</a>'
+        )
+        league_strip_lines.append("    </div>")
+
     raw = "\n".join(
         [
             '<section class="fa-suggestions-wrapper">',
@@ -1874,6 +1982,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             '    <div class="fa-suggestions-grid">',
             *card_lines,
             "    </div>",
+            *league_strip_lines,
             '    <div class="fa-suggestions-back">',
             *guide_back_lines,
             "    </div>",
