@@ -2005,27 +2005,31 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertEqual(len(future_locs), 120)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
-            future_dated_urls = {
-                f"https://playmaker.best/answers/{(future_base_dt - timedelta(days=d)).isoformat()}/"
-                for d in range(1, 8)
-            } | {
-                f"https://playmaker.best/es/respuestas/{(future_base_dt - timedelta(days=d)).isoformat()}/"
-                for d in range(1, 8)
-            }
+            future_dated_urls = {}
+            for d in range(1, 8):
+                d_str = (future_base_dt - timedelta(days=d)).isoformat()
+                future_dated_urls[f"https://playmaker.best/answers/{d_str}/"] = d_str
+                future_dated_urls[f"https://playmaker.best/es/respuestas/{d_str}/"] = d_str
             daily_urls = (
                 {"https://playmaker.best/", "https://playmaker.best/es/"}
                 | {f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs}
                 | {f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs}
                 | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
-                | future_dated_urls
             )
-            self.assertEqual(len(daily_urls), 42)
+            self.assertEqual(len(daily_urls), 28)
+            self.assertEqual(len(future_dated_urls), 14)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
                     self.assertEqual(
                         lm,
                         future_date,
                         f"Daily route {loc} must advance to {future_date}, got {lm}",
+                    )
+                elif loc in future_dated_urls:
+                    self.assertEqual(
+                        lm,
+                        future_dated_urls[loc],
+                        f"Dated archive route {loc} must pin to archive date {future_dated_urls[loc]}, got {lm}",
                     )
                 else:
                     rel_key = jsonld_graph.normalize_manifest_route(
@@ -2036,6 +2040,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         routes[rel_key]["lastmod"],
                         f"Non-daily route {loc} inflated lastmod on routine daily build ({lm} != {routes[rel_key]['lastmod']})",
                     )
+
+            # Verify consecutive daily builds keep identical lastmod for overlapping historical archives
+            next_future_date = "2027-01-16"
+            next_sitemap = fetch_daily.generate_sitemap_xml(
+                self.games, root_dir=tmpdir, build_date=next_future_date
+            )
+            next_tree = ET.parse(next_sitemap)
+            next_locs = {
+                n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
+                for n in next_tree.getroot().findall("sm:url", ns)
+            }
+            overlapping_archives = [loc for loc in future_dated_urls if loc in next_locs]
+            self.assertEqual(len(overlapping_archives), 12)
+            for loc in overlapping_archives:
+                self.assertEqual(
+                    future_locs[loc],
+                    next_locs[loc],
+                    f"Historical dated archive {loc} lastmod churned across daily builds ({future_locs[loc]} -> {next_locs[loc]})",
+                )
 
             # Verify substantive edit updates manifest lastmod for that route only
             updated_lm = jsonld_graph.resolve_manifest_lastmod(
