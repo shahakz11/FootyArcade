@@ -18,6 +18,7 @@ Regression test suite verifying:
 import ast
 import asyncio
 import glob
+import io
 import os
 import sys
 import tempfile
@@ -375,13 +376,12 @@ class TestAvatarLayerAndThisAndThatCleanup(unittest.TestCase):
         self.assertNotIn(" Sequence, Video,", src)
 
     def test_this_and_that_cleans_up_temp_dir_on_exception_after_capture(self):
+        buf = io.BytesIO()
+        Image.new("RGBA", (1080, 1920), (14, 14, 14, 255)).save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+
         fake_page = AsyncMock()
-
-        async def fake_screenshot(path, **_kwargs):
-            with open(path, "wb") as f:
-                f.write(b"\xff\xd8\xff\xd9")
-
-        fake_page.screenshot.side_effect = fake_screenshot
+        fake_page.screenshot.return_value = png_bytes
         fake_browser = AsyncMock()
         fake_browser.new_page.return_value = fake_page
         fake_playwright = AsyncMock()
@@ -394,12 +394,19 @@ class TestAvatarLayerAndThisAndThatCleanup(unittest.TestCase):
             async def __aexit__(self, *args):
                 return False
 
+        @contextmanager
+        def failing_pipe(_cmd):
+            raise RuntimeError("Simulated FFmpeg fail")
+            yield  # pragma: no cover
+
         pattern = os.path.join(tempfile.gettempdir(), "this_and_that_render_*")
         before_dirs = set(glob.glob(pattern))
 
         with (
             patch.object(rtat, "async_playwright", return_value=FakeAsyncPlaywright()),
-            patch.object(rtat.subprocess, "run", side_effect=RuntimeError("Simulated FFmpeg fail")),
+            patch.object(rtat, "verify_brand_fonts_loaded", new=AsyncMock(return_value=[])),
+            patch.object(rtat, "pre_synthesize_voice_script", new=AsyncMock(return_value={})),
+            patch.object(rtat, "open_rawvideo_ffmpeg_pipe", side_effect=failing_pipe),
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(rtat.render_video(game_day=1, output_mp4="/tmp/unused_tat.mp4"))

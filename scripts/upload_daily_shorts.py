@@ -1029,7 +1029,9 @@ async def process_all_games(
                         "output_shorts",
                         f"this_and_that_day_{game_day}_{today_str}{lang_suffix}.mp4",
                     )
-                    video_path = await render_video(game_day=game_day, output_mp4=video_out)
+                    video_path = await render_video(
+                        game_day=game_day, output_mp4=video_out, lang=norm_lang
+                    )
 
                 elif game_id == "linem_up":
                     with open(
