@@ -2844,6 +2844,367 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_var_feedback_and_ios_pwa_overlays_contrast(self):
+        """WCAG 2.2 SC 1.4.3, SC 1.4.11 & Failure F24: VAR modal states, transient feedback card, and iOS PWA sheet pass axe color-contrast and >=3:1 icon contrast across all 4 display modes."""
+        # Static Failure F24 check: no hardcoded dark inline colors on tokenized overlays
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "var.js"), encoding="utf-8"
+        ) as fh:
+            var_js = fh.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "pwa.js"), encoding="utf-8"
+        ) as fh:
+            pwa_js = fh.read()
+        for forbidden in ("#39ff14", "#ff4d4d", "#f59e0b", "#e5e2e1", "#a3a3a3", "color:#fff"):
+            self.assertNotIn(
+                forbidden,
+                var_js,
+                f"src/footy-ui/js/var.js must not hardcode inline dark color {forbidden}",
+            )
+        for forbidden in ("#39ff14", "rgba(255,255,255,0.7)"):
+            self.assertNotIn(
+                forbidden,
+                pwa_js,
+                f"src/footy-ui/js/pwa.js must not hardcode inline dark color {forbidden}",
+            )
+
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+        if not axe_path:
+            self.skipTest("axe-core bundle not found (set AXE_CORE_PATH to run live axe audit)")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        def run_axe_on(page, selector):
+            if not page.evaluate("() => typeof window.axe !== 'undefined'"):
+                page.add_script_tag(path=axe_path)
+            return page.evaluate(
+                """async (sel) => {
+                    const target = document.querySelector(sel);
+                    if (!target) return [{ id: 'missing-target', description: sel }];
+                    const res = await axe.run(target, {
+                        runOnly: { type: 'rule', values: ['color-contrast'] }
+                    });
+                    return res.violations;
+                }""",
+                selector,
+            )
+
+        def effective_surface(bg_css, fallback_rgb):
+            rgba = _parse_css_rgba(bg_css)
+            return _composite_rgba_over_rgb(rgba, fallback_rgb)
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                modes = (
+                    ("dark", "dark", "default", (19, 19, 19)),
+                    ("hc-dark", "dark", "high", (19, 19, 19)),
+                    ("light", "light", "default", (255, 255, 255)),
+                    ("hc-light", "light", "high", (255, 255, 255)),
+                )
+                for mode_name, theme, contrast, base_rgb in modes:
+                    prefs = json.dumps({"theme": theme, "contrast": contrast})
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "\n".join(
+                            [
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');",
+                                f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});",
+                                "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');",
+                            ]
+                        )
+                    )
+                    page = ctx.new_page()
+                    page.route(
+                        "**/*",
+                        lambda route: (
+                            route.continue_()
+                            if f"127.0.0.1:{port}" in route.request.url
+                            else route.abort()
+                        ),
+                    )
+                    game_url = f"http://127.0.0.1:{port}/games/top_transfers.html"
+
+                    # 1. Transient feedback card (correct & incorrect with VAR button)
+                    page.goto(game_url, wait_until="networkidle")
+                    for is_correct, title, msg in (
+                        (True, "Top 10 Signing!", "Julian Alvarez is #1 on the list."),
+                        (False, "Not in Top 10", "Sample Player was not found."),
+                    ):
+                        page.evaluate(
+                            """([isCorrect, title, message]) => {
+                                window.FootyUI.showFeedback({
+                                    isCorrect,
+                                    title,
+                                    message,
+                                    guess: 'Sample Player',
+                                    gameId: 'top_transfers',
+                                    canVar: !isCorrect,
+                                });
+                            }""",
+                            [is_correct, title, msg],
+                        )
+                        page.wait_for_timeout(120)
+                        violations = run_axe_on(page, ".fa-feedback-card")
+                        self.assertEqual(
+                            len(violations),
+                            0,
+                            f"{mode_name} feedback (correct={is_correct}) axe violations: {json.dumps(violations, indent=2)}",
+                        )
+                        ico_info = page.evaluate(
+                            """() => {
+                                const card = document.querySelector('.fa-feedback-card');
+                                const ico = card && card.querySelector('.fa-feedback-ico');
+                                if (!card || !ico) return null;
+                                return {
+                                    fg: getComputedStyle(ico).color,
+                                    bg: getComputedStyle(card).backgroundColor,
+                                };
+                            }"""
+                        )
+                        self.assertIsNotNone(ico_info)
+                        card_rgb = effective_surface(ico_info["bg"], base_rgb)
+                        ico_rgb = effective_surface(ico_info["fg"], card_rgb)
+                        self.assertGreaterEqual(
+                            contrast_ratio(ico_rgb, card_rgb),
+                            3.0,
+                            f"{mode_name} feedback icon contrast < 3.0:1 ({ico_rgb} on {card_rgb})",
+                        )
+                        page.evaluate(
+                            "document.querySelectorAll('.fa-feedback-backdrop').forEach(e => e.remove())"
+                        )
+
+                    # 2. VAR modal — loading state
+                    page.reload(wait_until="networkidle")
+                    page.evaluate(
+                        """() => {
+                            window.fetch = () => new Promise(() => {});
+                            window.FootyUI.startVarReview({
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                guess: 'Julian Alvarez',
+                                theme: 'Atletico Madrid',
+                            });
+                        }"""
+                    )
+                    page.wait_for_timeout(150)
+                    violations = run_axe_on(page, ".fa-var-modal-card")
+                    self.assertEqual(
+                        len(violations),
+                        0,
+                        f"{mode_name} VAR loading axe violations: {json.dumps(violations, indent=2)}",
+                    )
+                    loading_metrics = page.evaluate(
+                        """() => {
+                            const card = document.querySelector('.fa-var-modal-card');
+                            const ico = document.querySelector('.fa-var-brand-ico');
+                            const lbl = document.querySelector('.fa-var-spinner-lbl');
+                            const mon = document.querySelector('.fa-var-monitor');
+                            return {
+                                cardBg: getComputedStyle(card).backgroundColor,
+                                icoFg: getComputedStyle(ico).color,
+                                lblFg: getComputedStyle(lbl).color,
+                                monBg: getComputedStyle(mon).backgroundColor,
+                            };
+                        }"""
+                    )
+                    card_rgb = effective_surface(loading_metrics["cardBg"], base_rgb)
+                    self.assertGreaterEqual(
+                        contrast_ratio(
+                            effective_surface(loading_metrics["icoFg"], card_rgb), card_rgb
+                        ),
+                        3.0,
+                        f"{mode_name} VAR brand icon contrast < 3.0:1",
+                    )
+                    mon_rgb = effective_surface(loading_metrics["monBg"], (0, 0, 0))
+                    self.assertEqual(
+                        mon_rgb, (0, 0, 0), f"{mode_name} .fa-var-monitor must be #000"
+                    )
+                    self.assertGreaterEqual(
+                        contrast_ratio(
+                            effective_surface(loading_metrics["lblFg"], mon_rgb), mon_rgb
+                        ),
+                        4.5,
+                        f"{mode_name} VAR monitor spinner label contrast < 4.5:1",
+                    )
+
+                    # 3. VAR modal — accepted, rejected, rate-limited, and technical error states
+                    var_states = (
+                        (
+                            "accepted",
+                            {"accepted": True, "reason": "Verified €75M transfer in 2024."},
+                            True,
+                        ),
+                        (
+                            "rejected",
+                            {"accepted": False, "reason": "Fee is below the top 10 cutoff."},
+                            True,
+                        ),
+                        (
+                            "rate_limited",
+                            {
+                                "accepted": False,
+                                "isError": True,
+                                "rateLimited": True,
+                                "rateLimitScope": "window",
+                                "retryAfterSec": 45,
+                                "reason": "Too many VAR appeals.",
+                            },
+                            False,
+                        ),
+                        (
+                            "error",
+                            {
+                                "accepted": False,
+                                "isError": True,
+                                "reason": "VAR server timed out. Token restored.",
+                            },
+                            False,
+                        ),
+                    )
+                    for state_name, payload, has_box_icon in var_states:
+                        page.reload(wait_until="networkidle")
+                        page.evaluate(
+                            """(resp) => {
+                                window.fetch = () => Promise.resolve({
+                                    text: () => Promise.resolve(JSON.stringify(resp)),
+                                });
+                                window.FootyUI.startVarReview({
+                                    gameId: 'top_transfers',
+                                    puzzleNum: 1,
+                                    guess: 'Sample Player',
+                                    theme: 'Atletico Madrid',
+                                });
+                            }""",
+                            payload,
+                        )
+                        page.wait_for_timeout(200)
+                        violations = run_axe_on(page, ".fa-var-modal-card")
+                        self.assertEqual(
+                            len(violations),
+                            0,
+                            f"{mode_name} VAR {state_name} axe violations: {json.dumps(violations, indent=2)}",
+                        )
+                        if has_box_icon:
+                            box_metrics = page.evaluate(
+                                """() => {
+                                    const card = document.querySelector('.fa-var-modal-card');
+                                    const box = document.querySelector('.fa-var-box');
+                                    const ico = box && box.querySelector('.fa-var-box-ico');
+                                    return {
+                                        cardBg: getComputedStyle(card).backgroundColor,
+                                        boxBg: getComputedStyle(box).backgroundColor,
+                                        icoFg: getComputedStyle(ico).color,
+                                    };
+                                }"""
+                            )
+                            c_rgb = effective_surface(box_metrics["cardBg"], base_rgb)
+                            b_rgb = effective_surface(box_metrics["boxBg"], c_rgb)
+                            i_rgb = effective_surface(box_metrics["icoFg"], b_rgb)
+                            self.assertGreaterEqual(
+                                contrast_ratio(i_rgb, b_rgb),
+                                3.0,
+                                f"{mode_name} VAR {state_name} icon contrast < 3.0:1 ({i_rgb} on {b_rgb})",
+                            )
+                        if state_name == "rejected":
+                            has_close_cls = page.evaluate(
+                                "() => document.querySelector('#var-dismiss-btn')?.classList.contains('fa-var-close-btn')"
+                            )
+                            self.assertTrue(
+                                has_close_cls,
+                                f"{mode_name} rejected VAR dismiss button must reuse .fa-var-close-btn",
+                            )
+                        if state_name == "error":
+                            paused_lbl = page.evaluate(
+                                """() => {
+                                    const lbl = document.querySelector('.fa-var-paused-lbl');
+                                    const mon = document.querySelector('.fa-var-monitor');
+                                    return {
+                                        fg: getComputedStyle(lbl).color,
+                                        bg: getComputedStyle(mon).backgroundColor,
+                                    };
+                                }"""
+                            )
+                            m_rgb = effective_surface(paused_lbl["bg"], (0, 0, 0))
+                            p_rgb = effective_surface(paused_lbl["fg"], m_rgb)
+                            self.assertGreaterEqual(
+                                contrast_ratio(p_rgb, m_rgb),
+                                4.5,
+                                f"{mode_name} VAR paused signal label contrast < 4.5:1 ({p_rgb} on {m_rgb})",
+                            )
+
+                    # 4. iOS PWA install sheet
+                    page.reload(wait_until="networkidle")
+                    page.evaluate("window.FootyUI.showIOSInstallSheet()")
+                    page.wait_for_timeout(150)
+                    violations = run_axe_on(page, ".fa-pwa-ios-sheet")
+                    self.assertEqual(
+                        len(violations),
+                        0,
+                        f"{mode_name} iOS PWA sheet axe violations: {json.dumps(violations, indent=2)}",
+                    )
+                    pwa_icons = page.evaluate(
+                        """() => {
+                            const sheet = document.querySelector('.fa-pwa-ios-sheet');
+                            const sheetBg = getComputedStyle(sheet).backgroundColor;
+                            return Array.from(sheet.querySelectorAll('.fa-pwa-ios-ico, .fa-pwa-ios-ico-inline')).map(el => {
+                                const step = el.closest('.fa-pwa-ios-step');
+                                return {
+                                    cls: el.getAttribute('class'),
+                                    fg: getComputedStyle(el).color,
+                                    stepBg: step ? getComputedStyle(step).backgroundColor : null,
+                                    sheetBg,
+                                };
+                            });
+                        }"""
+                    )
+                    self.assertEqual(
+                        len(pwa_icons),
+                        3,
+                        f"{mode_name} expected 3 themed SVG icons in iOS PWA install sheet",
+                    )
+                    for item in pwa_icons:
+                        sheet_rgb = effective_surface(item["sheetBg"], base_rgb)
+                        bg_rgb = (
+                            effective_surface(item["stepBg"], sheet_rgb)
+                            if item["stepBg"]
+                            else sheet_rgb
+                        )
+                        fg_rgb = effective_surface(item["fg"], bg_rgb)
+                        self.assertGreaterEqual(
+                            contrast_ratio(fg_rgb, bg_rgb),
+                            3.0,
+                            f"{mode_name} iOS PWA icon ({item['cls']}) contrast < 3.0:1 ({fg_rgb} on {bg_rgb})",
+                        )
+
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
