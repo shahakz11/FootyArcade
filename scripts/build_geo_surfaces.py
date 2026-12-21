@@ -317,6 +317,7 @@ def render_llms_txt(games):
         f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
         f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
         f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
+        f"- **Leagues & Competitions Index (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
         f"- **La Liga / LaLiga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
         f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
@@ -585,6 +586,12 @@ MODE_STRATEGY_GUIDE_LINKS = {
 
 
 LLMS_FULL_LEAGUE_HUBS = [
+    (
+        "Leagues & Competitions Index / Índice de Ligas",
+        "/leagues/",
+        "/es/ligas/",
+        "Directory of all 7 Transfermarkt-grounded football and soccer competition hubs (Premier League, La Liga, Champions League, Serie A, Bundesliga, Ligue 1, and World Cup).",
+    ),
     (
         "Premier League",
         "/leagues/premier-league/",

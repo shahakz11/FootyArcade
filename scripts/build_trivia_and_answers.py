@@ -1270,7 +1270,7 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     return "", []
 
 
-def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
+def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date, root_dir=None):
     """
     Loads day_offset=1 answers, day_offset=1..7 dated solution recaps,
     and day_offset=1..7 archive schedule for all live modes.
@@ -1278,6 +1278,7 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
     """
     import fetch_daily
 
+    resolved_root = root_dir or _ROOT_DIR
     live_games = [g for g in games if g.get("status") != "coming_soon"]
     yesterday_date = build_date - timedelta(days=1)
     yesterday_str = yesterday_date.strftime("%Y-%m-%d")
@@ -1299,12 +1300,24 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
         days_cells = []
         for d in range(1, 8):
             pd_num, cid_d = puzzle_for_offset_fn(d, launch, game_id=gid)
+            en_rel = os.path.join("games", f"{gid}_d{d}.html")
+            es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
+            href_en = (
+                f"/games/{gid}_d{d}.html"
+                if os.path.isfile(os.path.join(resolved_root, en_rel))
+                else None
+            )
+            href_es = (
+                f"/es/games/{gid}_d{d}.html"
+                if os.path.isfile(os.path.join(resolved_root, es_rel))
+                else None
+            )
             days_cells.append(
                 {
                     "offset": d,
                     "puzzle_num": pd_num,
-                    "href_en": f"/games/{gid}_d{d}.html",
-                    "href_es": f"/es/games/{gid}_d{d}.html",
+                    "href_en": href_en,
+                    "href_es": href_es,
                 }
             )
             gd_d = None
@@ -1326,6 +1339,8 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
                             "puzzle_num": pd_num,
                             "content_id": cid_d,
                             "date_str": date_str,
+                            "href_en": href_en,
+                            "href_es": href_es,
                             "prompt_en": prompt_en,
                             "prompt_es": prompt_es,
                             "bullets_en": bullets_en,
@@ -1341,8 +1356,8 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
                         "color": g.get("accentHex", "#39ff14"),
                         "puzzle_num": pd_num,
                         "date_str": date_str,
-                        "href_en": f"/games/{gid}_d{d}.html",
-                        "href_es": f"/es/games/{gid}_d{d}.html",
+                        "href_en": href_en,
+                        "href_es": href_es,
                         "prompt_en": prompt_en,
                         "prompt_es": prompt_es,
                         "bullets_en": bullets_en,
@@ -1993,7 +2008,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         prompt = c["prompt_es"] if is_es else c["prompt_en"]
         bullets = c["bullets_es"] if is_es else c["bullets_en"]
         live_href = f"{game_prefix}{c['id']}.html"
-        d1_href = f"{game_prefix}{c['id']}_d1.html"
+        d1_href = c.get("href_es") if is_es else c.get("href_en")
         toggle_lbl = (
             f"Revelar respuesta de ayer (#{c['puzzle_num']})"
             if is_es
@@ -2001,6 +2016,18 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         )
         play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
         play_yest_lbl = "Jugar tablero de ayer" if is_es else "Play yesterday's board"
+        no_archive_lbl = "Archivo no disponible" if is_es else "Archive unavailable"
+        d1_action_html = (
+            f"""                        <a href="{d1_href}" class="text-on-surface-variant hover:text-on-background transition-colors inline-flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
+                            <span>{esc(play_yest_lbl)}</span>
+                        </a>"""
+            if d1_href
+            else f"""                        <span class="text-on-surface-variant/60 inline-flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
+                            <span>{esc(no_archive_lbl)}</span>
+                        </span>"""
+        )
 
         bullet_items = "\n".join(
             f'                            <li class="font-body text-sm text-on-background leading-relaxed">{esc(b)}</li>'
@@ -2038,10 +2065,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                             <span>{esc(play_today_lbl)}</span>
                             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                         </a>
-                        <a href="{d1_href}" class="text-on-surface-variant hover:text-on-background transition-colors inline-flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
-                            <span>{esc(play_yest_lbl)}</span>
-                        </a>
+{d1_action_html}
                     </div>
                 </article>""")
 
@@ -2068,8 +2092,16 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             mname = entry["name_es"] if is_es else entry["name_en"]
             prompt = entry["prompt_es"] if is_es else entry["prompt_en"]
             bullets = entry["bullets_es"] if is_es else entry["bullets_en"]
-            arch_href = entry["href_es"] if is_es else entry["href_en"]
+            arch_href = entry.get("href_es") if is_es else entry.get("href_en")
             play_arch_lbl = "Jugar archivo" if is_es else "Play archive"
+            arch_action_html = (
+                f"""                                    <a href="{arch_href}" class="shrink-0 font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 text-on-surface-variant transition-colors inline-flex items-center gap-1">
+                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">history</span>
+                                        <span>{esc(play_arch_lbl)}</span>
+                                    </a>"""
+                if arch_href
+                else ""
+            )
             bullet_lis = "\n".join(
                 f'                                    <li class="font-body text-xs sm:text-sm text-on-background leading-relaxed">{esc(b)}</li>'
                 for b in bullets
@@ -2080,10 +2112,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                                         <h3 class="font-headline text-lg italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
                                         <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"RETO" if is_es else "PUZZLE"} #{entry["puzzle_num"]} · {esc(d_str)} UTC</div>
                                     </div>
-                                    <a href="{arch_href}" class="shrink-0 font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 text-on-surface-variant transition-colors inline-flex items-center gap-1">
-                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">history</span>
-                                        <span>{esc(play_arch_lbl)}</span>
-                                    </a>
+{arch_action_html}
                                 </div>
                                 <p class="font-body text-xs sm:text-sm text-on-surface-variant leading-relaxed">{esc(prompt)}</p>
                                 <ul class="pt-2 border-t border-white/10 space-y-1 list-disc list-inside">
@@ -2113,11 +2142,15 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         col = row["color"]
         cells_html = []
         for cell in row["cells"]:
-            href = cell["href_es"] if is_es else cell["href_en"]
+            href = cell.get("href_es") if is_es else cell.get("href_en")
             pnum = cell["puzzle_num"]
-            if pnum is not None:
+            if pnum is not None and href:
                 cells_html.append(
                     f'<td class="py-2.5 px-2 text-center"><a href="{href}" class="inline-block px-2 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 transition-colors">#{pnum}</a></td>'
+                )
+            elif pnum is not None:
+                cells_html.append(
+                    f'<td class="py-2.5 px-2 text-center text-on-surface-variant"><span class="inline-block px-2 py-1 rounded-lg bg-white/5 border border-white/5 opacity-60">#{pnum}</span></td>'
                 )
             else:
                 cells_html.append(
@@ -2260,7 +2293,9 @@ def generate_trivia_and_answer_hubs(
 
     exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
     questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx, games=games)
-    answers_data = build_yesterday_answers_data(games, resolved_fn, resolved_date)
+    answers_data = build_yesterday_answers_data(
+        games, resolved_fn, resolved_date, root_dir=root_dir
+    )
 
     written = []
     date_modified = resolved_date.isoformat()

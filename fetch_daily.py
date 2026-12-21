@@ -275,6 +275,22 @@ def _escape_attr_value(value, quote='"'):
     return escaped.replace("'", "&#x27;")
 
 
+def _remove_meta_tag(head_html, attr_name, attr_val):
+    """Removes any existing <meta attr_name="attr_val" ...> tag from head_html."""
+
+    def _strip_match(match):
+        tag = match.group(0)
+        if re.search(
+            rf'\b{re.escape(attr_name)}\s*=\s*(["\']){re.escape(attr_val)}\1',
+            tag,
+            flags=re.IGNORECASE,
+        ):
+            return ""
+        return tag
+
+    return re.sub(r"[ \t]*<meta\b[^>]*>[ \t]*\r?\n?", _strip_match, head_html, flags=re.IGNORECASE)
+
+
 def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_after_pattern=None):
     """Updates an existing <meta attr_name="attr_val" content="..."> tag or inserts it if missing."""
     found = False
@@ -453,6 +469,8 @@ def render_head_metadata_and_jsonld(
                 entry["keywords"],
                 insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
             )
+        elif lang == "es":
+            head_html = _remove_meta_tag(head_html, "name", "keywords")
         head_html = _set_or_insert_meta_tag(
             head_html,
             "property",
@@ -1569,6 +1587,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
         # More or Less specific static template strings
+        ('alt="Anchor player portrait"', 'alt="Retrato del jugador base"'),
+        ('alt="Challenger player portrait"', 'alt="Retrato del jugador retador"'),
         (">ANCHOR<", ">BASE<"),
         (">CHALLENGER<", ">RETADOR<"),
         (">MORE<", ">MÁS<"),
@@ -3666,6 +3686,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     content_hub_pairs = [
+        ("leagues/", "es/ligas/", "weekly", "0.85"),
         ("leagues/premier-league/", "es/ligas/premier-league/", "weekly", "0.85"),
         ("leagues/la-liga/", "es/ligas/la-liga/", "weekly", "0.85"),
         ("leagues/champions-league/", "es/ligas/champions-league/", "weekly", "0.85"),

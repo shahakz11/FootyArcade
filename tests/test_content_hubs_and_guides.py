@@ -205,6 +205,42 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}"', html)
                 self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{en_url}"', html)
 
+                # 3-level BreadcrumbList and HTML breadcrumb anchor pointing to /leagues/ or /es/ligas/
+                expected_leagues_href = "/es/ligas/" if lang == "es" else "/leagues/"
+                self.assertIn(
+                    f'href="{expected_leagues_href}"',
+                    html,
+                    f"{rel_path} missing HTML breadcrumb link to {expected_leagues_href}",
+                )
+                ld_nodes = []
+                for raw_ld in re.findall(
+                    r'<script type="application/ld\+json">(.*?)</script>', html, flags=re.S
+                ):
+                    parsed_ld = json.loads(raw_ld)
+                    ld_nodes.extend(
+                        parsed_ld.get("@graph", [parsed_ld]) if isinstance(parsed_ld, dict) else []
+                    )
+                bc_node = next(
+                    (
+                        n
+                        for n in ld_nodes
+                        if isinstance(n, dict) and n.get("@type") == "BreadcrumbList"
+                    ),
+                    None,
+                )
+                self.assertIsNotNone(bc_node, f"{rel_path} missing BreadcrumbList JSON-LD")
+                bc_items = bc_node.get("itemListElement", [])
+                self.assertEqual(
+                    len(bc_items),
+                    3,
+                    f"{rel_path} league hub BreadcrumbList must have 3 levels, got {len(bc_items)}",
+                )
+                self.assertEqual(
+                    bc_items[1].get("item"),
+                    f"{SITE_ORIGIN}{expected_leagues_href}",
+                    f"{rel_path} level-2 breadcrumb must point to {SITE_ORIGIN}{expected_leagues_href}",
+                )
+
                 # Word count >= 600 in <article>
                 article_match = re.search(r"<article[^>]*>(.*?)</article>", html, flags=re.S)
                 self.assertIsNotNone(article_match, f"Missing <article> in {rel_path}")
@@ -498,11 +534,13 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 104, f"Expected 104 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 106, f"Expected 106 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
             f"{SITE_ORIGIN}/es/games/this_and_that.html",
+            f"{SITE_ORIGIN}/leagues/",
+            f"{SITE_ORIGIN}/es/ligas/",
             f"{SITE_ORIGIN}/leagues/premier-league/",
             f"{SITE_ORIGIN}/es/ligas/premier-league/",
             f"{SITE_ORIGIN}/leagues/la-liga/",
@@ -593,6 +631,50 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertIn(guide, es_home)
             self.assertIn(f"/es/{guide}", llms_txt)
         self.assertIn("/es/guias/verificacion-datos-fichajes/", llms_txt)
+        self.assertIn(f"{SITE_ORIGIN}/leagues/", llms_txt)
+        self.assertIn(f"{SITE_ORIGIN}/es/ligas/", llms_txt)
+        llms_full_txt = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertIn(f"{SITE_ORIGIN}/leagues/", llms_full_txt)
+        self.assertIn(f"{SITE_ORIGIN}/es/ligas/", llms_full_txt)
+
+    def test_leagues_index_pages_exist_with_valid_schema_and_all_7_hubs(self):
+        en_url = f"{SITE_ORIGIN}/leagues/"
+        es_url = f"{SITE_ORIGIN}/es/ligas/"
+        for lang, rel_path, expected_canonical in (
+            ("en", "leagues/index.html", en_url),
+            ("es", "es/ligas/index.html", es_url),
+        ):
+            page_path = REPO_ROOT / rel_path
+            self.assertTrue(page_path.exists(), f"Missing league index page: {rel_path}")
+            html = page_path.read_text(encoding="utf-8")
+
+            self.assertIn(f'<link rel="canonical" href="{expected_canonical}"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="en" href="{en_url}"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{en_url}"', html)
+
+            ld_nodes = []
+            for raw_ld in re.findall(
+                r'<script type="application/ld\+json">(.*?)</script>', html, flags=re.S
+            ):
+                parsed_ld = json.loads(raw_ld)
+                ld_nodes.extend(
+                    parsed_ld.get("@graph", [parsed_ld]) if isinstance(parsed_ld, dict) else []
+                )
+            types = {n.get("@type") for n in ld_nodes if isinstance(n, dict)}
+            self.assertIn("CollectionPage", types, f"{rel_path} missing CollectionPage JSON-LD")
+            self.assertIn("ItemList", types, f"{rel_path} missing ItemList JSON-LD")
+            self.assertIn("BreadcrumbList", types, f"{rel_path} missing BreadcrumbList JSON-LD")
+
+            item_list = next(n for n in ld_nodes if n.get("@type") == "ItemList")
+            self.assertEqual(item_list.get("numberOfItems"), 7)
+            for _en_rel, _es_rel, en_p, es_p, _comp in LEAGUE_HUB_PAIRS:
+                target_href = es_p if lang == "es" else en_p
+                self.assertIn(
+                    f'href="{target_href}"',
+                    html,
+                    f"{rel_path} missing link to competition hub {target_href}",
+                )
 
     def test_hubs_and_guides_have_localized_footer_legal_links(self):
         all_pairs = [(en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS] + [

@@ -2481,7 +2481,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-    leagues_anchor = "/es/#explora-ligas" if is_es else "/#explore-leagues"
+    leagues_anchor = "/es/ligas/" if is_es else "/leagues/"
     league_name = cfg["name_es"] if is_es else cfg["name_en"]
     award_name = cfg["award_es"] if is_es else cfg["award_en"]
     title = cfg["title_es"] if is_es else cfg["title_en"]
@@ -2576,7 +2576,11 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 ],
             },
             build_breadcrumb_node(
-                [("Inicio" if is_es else "Home", home_url), (league_name, canonical_url)],
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_anchor}"),
+                    (league_name, canonical_url),
+                ],
                 node_id=breadcrumb_id,
             ),
             {
@@ -5641,6 +5645,264 @@ def render_guides_index(games, lang, date_modified=None):
 """
 
 
+def render_leagues_index(games, records_by_league, lang, date_modified=None):
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    mode_count = len(games)
+    asset_prefix = "../../" if is_es else "../"
+    en_path = "/leagues/"
+    es_path = "/es/ligas/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    league_visuals = {
+        "premier-league": ("#00f0ff", "emoji_events"),
+        "la-liga": ("#f59e0b", "sports_soccer"),
+        "champions-league": ("#a855f7", "military_tech"),
+        "serie-a": ("#39ff14", "shield"),
+        "bundesliga": ("#fb7185", "bolt"),
+        "ligue-1": ("#06b6d4", "star"),
+        "world-cup": ("#10b981", "public"),
+    }
+
+    if is_es:
+        title = "Hubs de Trivia por Liga de Fútbol | Playmaker"
+        description = (
+            "Explora 7 hubs de trivia de fútbol: Premier League, La Liga, "
+            "Champions League, Serie A, Bundesliga, Ligue 1 y Mundial con datos de Transfermarkt."
+        )
+        h1_html = (
+            'TRIVIA DE FÚTBOL <span class="text-primary-container neon-text-glow">POR LIGA</span>'
+        )
+        subtitle = (
+            f"Directorio de las 7 grandes competiciones con tablas verificadas de Transfermarkt, "
+            f"fichajes récord y acceso directo a los {mode_count} modos diarios gratuitos."
+        )
+        crumb_label = "Ligas"
+        modes_heading = f"LOS {mode_count} MODOS DIARIOS ACTIVOS"
+        hubs_heading = "EXPLORA GUÍAS, TRIVIA Y RESPUESTAS"
+        guides_href, guides_lbl = "/es/guias/", "Todas las Guías"
+        trivia_href, trivia_lbl = "/es/trivia/", "Preguntas de Trivia"
+        answers_href, answers_lbl = "/es/respuestas/", "Respuestas de Ayer"
+        itemlist_name = "Hubs de Ligas y Competiciones de Playmaker"
+        cta_label = "Explorar Hub"
+    else:
+        title = "Football League Trivia Hubs | Playmaker"
+        description = (
+            "Explore 7 football and soccer trivia hubs: Premier League, La Liga, "
+            "Champions League, Serie A, Bundesliga, Ligue 1, and World Cup backed by Transfermarkt."
+        )
+        h1_html = (
+            'FOOTBALL LEAGUE <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>'
+        )
+        subtitle = (
+            f"Directory of 7 major competitions with verified Transfermarkt scorer tables, record "
+            f"transfer ledgers, and instant play across all {mode_count} free daily modes."
+        )
+        crumb_label = "Leagues"
+        modes_heading = f"ALL {mode_count} ACTIVE DAILY MODES"
+        hubs_heading = "EXPLORE GUIDES, TRIVIA & ANSWERS"
+        guides_href, guides_lbl = "/guides/", "All Guides"
+        trivia_href, trivia_lbl = "/trivia/", "Football Trivia Bank"
+        answers_href, answers_lbl = "/answers/", "Yesterday's Answers"
+        itemlist_name = "Playmaker League & Competition Hubs"
+        cta_label = "Explore Hub"
+
+    league_items = []
+    for cfg in LEAGUE_CONFIGS:
+        slug = cfg["slug"]
+        rec = records_by_league.get(slug, {})
+        href = cfg["es_path"] if is_es else cfg["en_path"]
+        name = cfg["name_es"] if is_es else cfg["name_en"]
+        accent, icon = league_visuals.get(slug, ("#39ff14", "sports_soccer"))
+        is_intl = bool(rec.get("is_international"))
+        if is_intl:
+            nat_rows = rec.get("nationality_transfer_rows_count", 0)
+            nat_count = rec.get("nationality_count", 0)
+            pfc_rows = rec.get("passport_total_rows", 0)
+            badge = (
+                f"8 CAMPEONES · {nat_count} PAÍSES"
+                if is_es
+                else f"8 CHAMPIONS · {nat_count} NATIONS"
+            )
+            stat_line = (
+                f"{nat_rows:,} fichajes por selección · {pfc_rows} sellos en Pasaporte FC"
+                if is_es
+                else f"{nat_rows:,} nation transfer records · {pfc_rows} Passport FC stamps"
+            )
+        else:
+            season_count = rec.get("season_count", 0)
+            linem_count = rec.get("linem_count", 0)
+            top_tr = rec.get("top_transfer", {})
+            peak = rec.get("peak", {})
+            badge = (
+                f"{season_count} TEMPORADAS · {linem_count} ONCES"
+                if is_es
+                else f"{season_count} SEASONS · {linem_count} LINEUPS"
+            )
+            if top_tr.get("player_name") and top_tr.get("fee_str"):
+                stat_line = (
+                    f"Récord: {top_tr['player_name']} ({top_tr['fee_str']}) · "
+                    f"Tope: {peak.get('scorers', '')} ({peak.get('goals', '')} goles)"
+                    if is_es
+                    else f"Record: {top_tr['player_name']} ({top_tr['fee_str']}) · "
+                    f"Peak: {peak.get('scorers', '')} ({peak.get('goals', '')} goals)"
+                )
+            else:
+                stat_line = cfg["hero_sub_es"] if is_es else cfg["hero_sub_en"]
+        league_items.append(
+            {
+                "slug": slug,
+                "href": href,
+                "url": f"{SITE_URL}{href}",
+                "name": name,
+                "badge": badge,
+                "desc": cfg["hero_sub_es"] if is_es else cfg["hero_sub_en"],
+                "stat_line": stat_line,
+                "accent": accent,
+                "icon": icon,
+            }
+        )
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            {
+                "@type": "CollectionPage",
+                "@id": canonical_url,
+                "name": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": resolved_date_modified,
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
+            },
+            {
+                "@type": "ItemList",
+                "@id": itemlist_id,
+                "name": itemlist_name,
+                "numberOfItems": len(league_items),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": item["name"],
+                        "url": item["url"],
+                    }
+                    for idx, item in enumerate(league_items, start=1)
+                ],
+            },
+            build_breadcrumb_node(
+                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+                node_id=breadcrumb_id,
+            ),
+        ],
+    }
+
+    league_cards_html = "\n".join(
+        f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">{esc(item["badge"])}</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-{accent_hue_from_hex(item["accent"])}">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item["icon"]}</span>
+                        </span>
+                    </div>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{esc(item["name"])}</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{esc(item["desc"])}</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">{esc(item["stat_line"])}</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">
+                    <span>{esc(cta_label)}</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>"""
+        for item in league_items
+    )
+
+    mode_pills_html = "\n".join(
+        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+    head_html = render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(crumb_label)}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+{league_cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_heading)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{mode_pills_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(hubs_heading)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{guides_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(guides_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{trivia_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-purple transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-purple">{esc(trivia_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-purple text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{answers_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-emerald transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-emerald">{esc(answers_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def write_page(root_dir, url_path, html_content):
     rel_dir = url_path.strip("/")
     out_dir = os.path.join(root_dir, rel_dir)
@@ -5717,6 +5979,23 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
                 build_date=date_modified,
             )
         )
+
+    written.append(
+        write_manifest_page(
+            root_dir,
+            "/leagues/",
+            lambda dm: render_leagues_index(games, records_by_league, lang="en", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            "/es/ligas/",
+            lambda dm: render_leagues_index(games, records_by_league, lang="es", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
 
     written.extend(
         build_league_mode_pages.generate_all_league_mode_pages(

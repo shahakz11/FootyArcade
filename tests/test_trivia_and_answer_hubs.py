@@ -180,11 +180,70 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 for d in range(1, 8):
                     if p0 is not None and p0 - d < 1:
                         continue
-                    self.assertIn(
-                        f'href="{prefix}{gid}_d{d}.html"',
-                        html,
-                        f"{rel_path} missing archive link {gid}_d{d}.html",
-                    )
+                    rel_archive = f"{prefix.lstrip('/')}{gid}_d{d}.html"
+                    if (REPO_ROOT / rel_archive).is_file():
+                        self.assertIn(
+                            f'href="{prefix}{gid}_d{d}.html"',
+                            html,
+                            f"{rel_path} missing archive link {gid}_d{d}.html",
+                        )
+                    else:
+                        self.assertNotIn(
+                            f'href="{prefix}{gid}_d{d}.html"',
+                            html,
+                            f"{rel_path} emitted dead archive link for missing file {rel_archive}",
+                        )
+
+            # Every emitted archive anchor on the answers hub must resolve to an existing file on disk
+            emitted_archive_hrefs = set(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
+            )
+            self.assertTrue(emitted_archive_hrefs, f"{rel_path} emitted zero archive links")
+            for href in sorted(emitted_archive_hrefs):
+                disk_path = REPO_ROOT / href.lstrip("/")
+                self.assertTrue(
+                    disk_path.is_file(),
+                    f"{rel_path} links to non-existent archive file: {href}",
+                )
+
+    def test_missing_archive_files_omit_dead_links_and_keep_solution_recaps(self):
+        """Missing d1..d7 archive HTML files must produce href=None and non-linked plain-text cells."""
+        import os
+        import tempfile
+
+        from scripts import build_content_hubs
+
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Create only one archive file (top_transfers_d1.html) in EN and none in ES
+            os.makedirs(os.path.join(tmpdir, "games"), exist_ok=True)
+            with open(os.path.join(tmpdir, "games", "top_transfers_d1.html"), "w") as f:
+                f.write("<html></html>")
+
+            answers_data = build_trivia_and_answers.build_yesterday_answers_data(
+                self.live_games, pfn, today_date, root_dir=tmpdir
+            )
+            en_html = build_trivia_and_answers.render_answers_hub(
+                build_content_hubs, answers_data, lang="en"
+            )
+            es_html = build_trivia_and_answers.render_answers_hub(
+                build_content_hubs, answers_data, lang="es"
+            )
+
+            self.assertIn('href="/games/top_transfers_d1.html"', en_html)
+            self.assertNotIn('href="/games/top_transfers_d2.html"', en_html)
+            self.assertNotIn('href="/es/games/top_transfers_d1.html"', es_html)
+            self.assertEqual(
+                re.findall(r'href="/es/games/[a-z0-9_]+_d[1-7]\.html"', es_html),
+                [],
+                "ES answers hub must emit zero archive links when no ES archive files exist",
+            )
+            # Solution recaps must still be preserved even when archive links are omitted
+            self.assertIn('id="recap-d1"', en_html)
+            self.assertIn('id="recap-d1"', es_html)
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
@@ -306,11 +365,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 104 URLs including all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides
+        # sitemap.xml has 106 URLs including /leagues/, /es/ligas/, all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 104)
+        self.assertEqual(len(locs), 106)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 
