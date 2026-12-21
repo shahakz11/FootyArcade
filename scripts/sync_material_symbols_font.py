@@ -2,8 +2,8 @@
 """Sync self-hosted subsetted Material Symbols Outlined WOFF2 font & manifest.
 
 Downloads the subsetted variable-FILL (`wght,FILL@400,0..1`) WOFF2 binary from
-Google Fonts for all icons in the manifest (plus any newly referenced icons
-discovered in the codebase) and writes:
+Google Fonts for the exact set of active icons (referenced icons discovered in
+the codebase, plus `DYNAMIC_ICONS` and any `--add-icons`) and writes:
   - games/fonts/material-symbols-outlined.woff2
   - src/footy-ui/material-symbols-manifest.json
 
@@ -31,70 +31,14 @@ WOFF2_USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
 
-# Baseline icon set covering all static/dynamic icons across lobby, games, guides, and modals.
-DEFAULT_ICONS: tuple[str, ...] = (
-    "add_box",
-    "add_circle",
-    "alt_route",
-    "arrow_back",
-    "arrow_forward",
+# Explicit allowlist of active dynamic icons referenced outside collect_referenced_icons()
+# (guides, answer archives, lobby JS, onboarding JS, and league mode JS).
+DYNAMIC_ICONS: tuple[str, ...] = (
     "auto_awesome",
-    "cancel",
-    "chat",
-    "check",
-    "check_circle",
-    "chevron_left",
-    "chevron_right",
-    "close",
-    "cookie",
-    "dangerous",
-    "diversity_3",
-    "download",
-    "emoji_events",
-    "expand_more",
-    "fast_forward",
-    "favorite",
-    "flag",
-    "flight_takeoff",
-    "grid_view",
-    "group",
-    "help",
-    "help_outline",
     "history",
-    "home",
-    "hub",
-    "info",
-    "install_mobile",
-    "ios_share",
-    "join_inner",
-    "leaderboard",
-    "lightbulb",
-    "link",
     "live_tv",
-    "lock",
-    "military_tech",
-    "payments",
-    "person",
-    "person_off",
-    "person_search",
-    "public",
-    "radio_button_checked",
-    "rate_review",
     "rotate_right",
-    "rule",
-    "schedule",
-    "scoreboard",
-    "share",
-    "shield",
-    "skip_next",
-    "sports_soccer",
-    "stairs",
-    "star",
-    "stars",
-    "sync",
     "timelapse",
-    "tips_and_updates",
-    "visibility",
     "warning",
 )
 
@@ -141,15 +85,12 @@ def main() -> int:
     manifest_path = ROOT_DIR / MANIFEST_REL_PATH
     font_path = ROOT_DIR / FONT_REL_PATH
 
-    icons: set[str] = set(DEFAULT_ICONS)
-    if manifest_path.is_file():
-        existing = json.loads(manifest_path.read_text(encoding="utf-8"))
-        icons.update(existing.get("icons", []))
+    icons: set[str] = set(DYNAMIC_ICONS)
 
     if args.add_icons.strip():
         icons.update(name.strip() for name in args.add_icons.split(",") if name.strip())
 
-    # Include any newly referenced icons discovered by the test scanner
+    # Build exact active icon set from codebase scanner + dynamic allowlist
     sys.path.insert(0, str(ROOT_DIR))
     from tests.test_material_symbols_subset import collect_referenced_icons
 
