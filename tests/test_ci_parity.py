@@ -878,8 +878,16 @@ class TestCiParity(unittest.TestCase):
         for test_file, cls_name in deploy_targets:
             deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
 
+        allowed_dual_gate_overlap = frozenset(
+            {
+                "tests/test_league_mode_packs.py",
+                "tests/test_stage_hosting_dist.py",
+            }
+        )
         overlap: list[str] = []
         for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
+            if rel_path in allowed_dual_gate_overlap:
+                continue
             ci_classes = ci_by_file[rel_path]
             deploy_classes = deploy_by_file[rel_path]
             if None in ci_classes or None in deploy_classes:

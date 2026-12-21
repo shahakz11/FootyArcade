@@ -52,6 +52,7 @@ jobs:
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
             tests/test_kaggle_cache.py \
+            tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_llm_verify_utils.py \
@@ -78,6 +79,7 @@ jobs:
             tests/test_sharded_catalogs_and_assets.py \
             tests/test_social_config_and_brand_alignment.py \
             tests/test_social_uploader_utils.py \
+            tests/test_stage_hosting_dist.py \
             tests/test_this_and_that_dataset.py \
             tests/test_this_and_that_frontend.py \
             tests/test_this_and_that_verifier.py \
