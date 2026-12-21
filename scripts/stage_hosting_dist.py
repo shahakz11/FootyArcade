@@ -820,6 +820,18 @@ def verify_staged_dist(
     )
     errors.extend(league_pack_errors)
 
+    # 10. Verify every ESM chunk imported by dist/games/footy-ui.min.js exists under dist/games/chunks/.
+    footy_ui_min = dist_dir / "games" / "footy-ui.min.js"
+    if footy_ui_min.is_file():
+        ui_text = footy_ui_min.read_text(encoding="utf-8")
+        chunk_refs = sorted(set(re.findall(r"""['"]\./(chunks/[^'"]+\.js)['"]""", ui_text)))
+        for chunk_rel in chunk_refs:
+            chunk_path = dist_dir / "games" / chunk_rel
+            if not chunk_path.is_file():
+                errors.append(
+                    f"Missing ESM chunk referenced by games/footy-ui.min.js in dist/: games/{chunk_rel}"
+                )
+
     return errors, {
         "files": total_files,
         "bytes": total_bytes,

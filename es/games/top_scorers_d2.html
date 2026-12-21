@@ -94,12 +94,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>MÁXIMOS GOLEADORES</span> <span class="fa-h1-mod">· Quiz de Goleadores de Fútbol</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
+<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
+<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -136,7 +136,7 @@ Completa la tabla de goleadores para la liga o competición indicada. Usa el bus
 <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Vida
 </button>
-<button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
+<button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Rendirse
 </button>
 </div>
@@ -608,10 +608,10 @@ Guía de Estrategia de Máximos Goleadores
 </div>
 
 <script src="../../games/footy-i18n.es.min.js?v=19"></script>
-<script src="../../games/footy-ui.min.js?v=19"></script>
-<script src="../../games/footy-permalink.min.js?v=19"></script>
-<script src="../../games/footy-league-mode.min.js?v=19"></script>
-<script src="../../games/footy-top10-engine.min.js?v=19"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=19"></script>
+<script defer src="../../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=19"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Premier League 2024/25", "scorers": [{"player_id": 148455, "player_name": "Mohamed Salah", "club_name": "Liverpool", "goals": 29, "appearances": 38, "nationality": "Egypt"}, {"player_id": 349066, "player_name": "Alexander Isak", "club_name": "Newcastle United", "goals": 23, "appearances": 34, "nationality": "Sweden"}, {"player_id": 418560, "player_name": "Erling Haaland", "club_name": "Manchester City", "goals": 22, "appearances": 31, "nationality": "Norway"}, {"player_id": 108725, "player_name": "Chris Wood", "club_name": "Nottingham Forest", "goals": 20, "appearances": 36, "nationality": "New Zealand"}, {"player_id": 413039, "player_name": "Bryan Mbeumo", "club_name": "Brentford", "goals": 20, "appearances": 38, "nationality": "Cameroon"}, {"player_id": 388165, "player_name": "Yoane Wissa", "club_name": "Brentford", "goals": 19, "appearances": 35, "nationality": "DR Congo"}, {"player_id": 324358, "player_name": "Ollie Watkins", "club_name": "Aston Villa", "goals": 16, "appearances": 38, "nationality": "England"}, {"player_id": 517894, "player_name": "Matheus Cunha", "club_name": "Wolves", "goals": 15, "appearances": 33, "nationality": "Brazil"}, {"player_id": 568177, "player_name": "Cole Palmer", "club_name": "Chelsea", "goals": 15, "appearances": 37, "nationality": "England"}, {"player_id": 429983, "player_name": "Jørgen Strand Larsen", "club_name": "Wolves", "goals": 14, "appearances": 35, "nationality": "Norway"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -623,6 +623,6 @@ Guía de Estrategia de Máximos Goleadores
         const DAY_OFFSET       = 2;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../../games/engines/top_scorers.min.js?v=19"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=19"></script>
 </body>
 </html>

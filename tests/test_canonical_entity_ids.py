@@ -777,35 +777,54 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { pathToFileURL } = require('url');
 
 const root = process.argv[1];
+(async () => {
 for (const bundleRel of ['games/footy-ui.js', 'games/footy-ui.min.js']) {
-    const code = fs.readFileSync(path.join(root, bundleRel), 'utf8');
-    const sandbox = {
-        console,
-        window: {},
-        document: {
-            readyState: 'loading',
-            head: { appendChild() {} },
-            body: { appendChild() {} },
-            getElementById: () => null,
-            querySelector: () => null,
-            querySelectorAll: () => [],
-            createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
-            documentElement: { lang: 'en' },
-            addEventListener: () => {}
-        },
-        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-        navigator: { userAgent: '' },
-        location: { pathname: '/games/top_scorers.html', search: '', href: 'https://playmaker.best/games/top_scorers.html' },
-        addEventListener: () => {},
-        setTimeout,
-        clearTimeout,
+    let FootyUI;
+    const mockDoc = {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
     };
-    sandbox.window = sandbox;
-    vm.createContext(sandbox);
-    vm.runInContext(code, sandbox);
-    const FootyUI = sandbox.FootyUI;
+    const mockStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const mockLoc = { pathname: '/games/top_scorers.html', search: '', href: 'https://playmaker.best/games/top_scorers.html' };
+    if (bundleRel.endsWith('.min.js')) {
+        const mockWin = { document: mockDoc, localStorage: mockStorage, sessionStorage: mockStorage, location: mockLoc, addEventListener: () => {} };
+        globalThis.window = mockWin;
+        globalThis.document = mockDoc;
+        globalThis.localStorage = mockStorage;
+        globalThis.sessionStorage = mockStorage;
+        globalThis.location = mockLoc;
+        globalThis.addEventListener = () => {};
+        Object.defineProperty(globalThis, 'navigator', { value: { userAgent: '' }, configurable: true, writable: true });
+        await import(pathToFileURL(path.join(root, bundleRel)).href);
+        FootyUI = mockWin.FootyUI;
+    } else {
+        const code = fs.readFileSync(path.join(root, bundleRel), 'utf8');
+        const sandbox = {
+            console,
+            window: {},
+            document: mockDoc,
+            localStorage: mockStorage,
+            navigator: { userAgent: '' },
+            location: mockLoc,
+            addEventListener: () => {},
+            setTimeout,
+            clearTimeout,
+        };
+        sandbox.window = sandbox;
+        vm.createContext(sandbox);
+        vm.runInContext(code, sandbox);
+        FootyUI = sandbox.FootyUI;
+    }
 
     // Exact numeric ID match succeeds even with different spelling
     assert.strictEqual(
@@ -886,6 +905,10 @@ for (const bundleRel of ['games/footy-ui.js', 'games/footy-ui.min.js']) {
     );
 }
 console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});
 """
         proc = subprocess.run(
             ["node", "-e", node_script, ROOT_DIR],

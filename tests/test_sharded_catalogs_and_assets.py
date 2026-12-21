@@ -588,12 +588,14 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
             )
 
-        # Verify Node vm execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
-        # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION>
+        # Verify Node execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
+        # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION> (both via script tag and import.meta.url)
         node_script = f"""
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const {{ pathToFileURL }} = require('url');
 
 function makeSandbox(scriptSrc) {{
   const store = {{}};
@@ -607,7 +609,7 @@ function makeSandbox(scriptSrc) {{
     documentElement: {{ lang: 'en', style: {{ setProperty() {{}} }} }},
     head: {{ appendChild() {{}} }},
     body: {{ appendChild() {{}}, classList: {{ add() {{}}, remove() {{}} }} }},
-    scripts: [{{ getAttribute: (a) => (a === 'src' ? scriptSrc : null), src: scriptSrc }}],
+    scripts: scriptSrc ? [{{ getAttribute: (a) => (a === 'src' ? scriptSrc : null), src: scriptSrc }}] : [],
     currentScript: null,
     addEventListener() {{}},
     querySelector() {{ return null; }},
@@ -645,45 +647,74 @@ function makeSandbox(scriptSrc) {{
 
 const i18nEnCode = fs.readFileSync('games/footy-i18n.en.min.js', 'utf8');
 const i18nEsCode = fs.readFileSync('games/footy-i18n.es.min.js', 'utf8');
-const uiCode = fs.readFileSync('games/footy-ui.min.js', 'utf8');
 const shellCode = fs.readFileSync('games/footy-shell.min.js', 'utf8');
 const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
 const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
 const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
+const uiMinHref = pathToFileURL(path.resolve('games/footy-ui.min.js')).href;
+
+async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBundle = i18nEnCode) {{
+  const {{ sandbox, fetchedUrls }} = makeSandbox(scriptSrc);
+  vm.runInContext(i18nBundle, sandbox);
+  const g = globalThis;
+  g.window = g;
+  g.self = g;
+  g.document = sandbox.document;
+  g.localStorage = sandbox.localStorage;
+  g.sessionStorage = sandbox.sessionStorage;
+  g.location = sandbox.location;
+  g.matchMedia = sandbox.matchMedia;
+  g.addEventListener = sandbox.addEventListener;
+  g.FootyI18n = sandbox.window.FootyI18n;
+  Object.defineProperty(g, 'navigator', {{ value: sandbox.navigator, configurable: true, writable: true }});
+  Object.defineProperty(g, 'fetch', {{ value: sandbox.fetch, configurable: true, writable: true }});
+  delete g.FootyUI;
+  delete g.FootyLobby;
+  delete g.FootyTop10;
+  delete g.FootyEngineKit;
+
+  await import(uiMinHref + '?v={expected_v}&case=' + caseTag);
+  if (runDependents) {{
+    sandbox.window.FootyUI = g.FootyUI;
+    vm.runInContext(lobbyCode, sandbox);
+    vm.runInContext(top10Code, sandbox);
+    vm.runInContext(engineKitCode, sandbox);
+  }}
+  return {{ windowObj: runDependents ? sandbox.window : g, fetchedUrls }};
+}}
 
 (async () => {{
-  const {{ sandbox: sb1, fetchedUrls: urls1 }} = makeSandbox('../games/footy-ui.min.js?v={expected_v}');
-  vm.runInContext(i18nEnCode, sb1);
-  vm.runInContext(uiCode, sb1);
-  vm.runInContext(lobbyCode, sb1);
-  vm.runInContext(top10Code, sb1);
-  vm.runInContext(engineKitCode, sb1);
+  const {{ windowObj: w1, fetchedUrls: urls1 }} = await loadFootyUiEsm('../games/footy-ui.min.js?v={expected_v}', 'en', true, i18nEnCode);
 
-  assert.strictEqual(typeof sb1.window.FootyI18n, 'object', 'window.FootyI18n missing');
-  assert.strictEqual(typeof sb1.window.FootyUI, 'object', 'window.FootyUI missing');
-  assert.strictEqual(typeof sb1.window.FootyLobby, 'object', 'window.FootyLobby missing');
-  assert.strictEqual(typeof sb1.window.FootyTop10, 'object', 'window.FootyTop10 missing');
-  assert.strictEqual(typeof sb1.window.FootyTop10.init, 'function', 'window.FootyTop10.init missing');
-  assert.strictEqual(typeof sb1.window.FootyEngineKit, 'object', 'window.FootyEngineKit missing');
+  assert.strictEqual(typeof w1.FootyI18n, 'object', 'window.FootyI18n missing');
+  assert.strictEqual(typeof w1.FootyUI, 'object', 'window.FootyUI missing');
+  assert.strictEqual(typeof w1.FootyLobby, 'object', 'window.FootyLobby missing');
+  assert.strictEqual(typeof w1.FootyTop10, 'object', 'window.FootyTop10 missing');
+  assert.strictEqual(typeof w1.FootyTop10.init, 'function', 'window.FootyTop10.init missing');
+  assert.strictEqual(typeof w1.FootyEngineKit, 'object', 'window.FootyEngineKit missing');
   for (const fn of ['onReady', 'createStandardUI', 'bindGiveUpButton', 'bindGuessEnter', 'createPersistenceLifecycle']) {{
-    assert.strictEqual(typeof sb1.window.FootyEngineKit[fn], 'function', 'window.FootyEngineKit.' + fn + ' missing');
+    assert.strictEqual(typeof w1.FootyEngineKit[fn], 'function', 'window.FootyEngineKit.' + fn + ' missing');
   }}
-  assert.strictEqual(typeof sb1.window.FootyUI.FootyCatalog, 'object', 'FootyUI.FootyCatalog missing');
+  assert.strictEqual(typeof w1.FootyUI.FootyCatalog, 'object', 'FootyUI.FootyCatalog missing');
 
-  await sb1.window.FootyUI.FootyCatalog.loadShard('players', 'me');
+  await w1.FootyUI.FootyCatalog.loadShard('players', 'me');
   assert.strictEqual(urls1[0], '../games/catalog/players/me.json?v={expected_v}', 'Unexpected EN shard URL: ' + urls1[0]);
 
-  const {{ sandbox: sb2, fetchedUrls: urls2 }} = makeSandbox('../../games/footy-ui.min.js?v={expected_v}');
-  vm.runInContext(i18nEsCode, sb2);
-  vm.runInContext(uiCode, sb2);
-  await sb2.window.FootyUI.FootyCatalog.loadShard('clubs', 'ba');
+  const {{ windowObj: w2, fetchedUrls: urls2 }} = await loadFootyUiEsm('../../games/footy-ui.min.js?v={expected_v}', 'es', false, i18nEsCode);
+  await w2.FootyUI.FootyCatalog.loadShard('clubs', 'ba');
   assert.strictEqual(urls2[0], '../../games/catalog/clubs/ba.json?v={expected_v}', 'Unexpected ES shard URL: ' + urls2[0]);
 
-  const {{ sandbox: sb3, fetchedUrls: urls3 }} = makeSandbox('/games/footy-ui.min.js?v={expected_v}');
-  vm.runInContext(i18nEnCode, sb3);
-  vm.runInContext(uiCode, sb3);
-  await sb3.window.FootyUI.FootyCatalog.loadShard('players', 'pe');
+  const {{ windowObj: w3, fetchedUrls: urls3 }} = await loadFootyUiEsm('/games/footy-ui.min.js?v={expected_v}', 'root', false, i18nEnCode);
+  await w3.FootyUI.FootyCatalog.loadShard('players', 'pe');
   assert.strictEqual(urls3[0], '/games/catalog/players/pe.json?v={expected_v}', 'Unexpected root shard URL: ' + urls3[0]);
+
+  // Verify import.meta.url fallback when document.currentScript is null and document.scripts has no match
+  const {{ windowObj: w4, fetchedUrls: urls4 }} = await loadFootyUiEsm(null, 'meta');
+  await w4.FootyUI.FootyCatalog.loadShard('players', 'me');
+  assert.ok(
+    urls4[0].endsWith('/games/catalog/players/me.json?v={expected_v}'),
+    'Unexpected import.meta.url fallback shard URL: ' + urls4[0]
+  );
 
   // Verify footy-shell.min.js executes cleanly with footy-lobby.min.js and feedback calls
   const {{ sandbox: sbShell }} = makeSandbox('games/footy-shell.min.js?v={expected_v}');
@@ -946,12 +977,14 @@ const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
 
         node_script = f"""
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
+const {{ pathToFileURL }} = require('url');
 
 const expected = {json.dumps(expected_manifest)};
 
-async function checkBundle(bundlePath) {{
+async function checkBundle(bundlePath, isEsm) {{
   const fetchedUrls = [];
   const store = {{}};
   const storage = {{
@@ -972,33 +1005,52 @@ async function checkBundle(bundlePath) {{
     getElementById() {{ return null; }},
     createElement() {{ return {{ style: {{}}, setAttribute() {{}}, appendChild() {{}}, classList: {{ add() {{}} }} }}; }},
   }};
-  const sandbox = {{
-    console,
-    setTimeout,
-    clearTimeout,
-    URL,
-    URLSearchParams,
-    encodeURIComponent,
-    decodeURIComponent,
-    fetch: async (url) => {{
-      fetchedUrls.push(url);
-      return {{ ok: true, status: 200, json: async () => [] }};
-    }},
-    document: doc,
-    localStorage: storage,
-    sessionStorage: storage,
-    navigator: {{ language: 'en-US', userAgent: 'node-test' }},
-    location: {{ pathname: '/games/top_transfers.html', search: '', origin: 'https://playmaker.best', href: 'https://playmaker.best/games/top_transfers.html' }},
-    matchMedia: () => ({{ matches: false, addEventListener() {{}} }}),
-    addEventListener() {{}},
+  const fetchFn = async (url) => {{
+    fetchedUrls.push(url);
+    return {{ ok: true, status: 200, json: async () => [] }};
   }};
-  sandbox.window = sandbox;
-  sandbox.self = sandbox;
-  sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox);
+  let catalog;
+  if (isEsm) {{
+    const g = globalThis;
+    g.window = g;
+    g.self = g;
+    g.document = doc;
+    g.localStorage = storage;
+    g.sessionStorage = storage;
+    g.location = {{ pathname: '/games/top_transfers.html', search: '', origin: 'https://playmaker.best', href: 'https://playmaker.best/games/top_transfers.html' }};
+    g.matchMedia = () => ({{ matches: false, addEventListener() {{}} }});
+    g.addEventListener = () => {{}};
+    Object.defineProperty(g, 'navigator', {{ value: {{ language: 'en-US', userAgent: 'node-test' }}, configurable: true, writable: true }});
+    Object.defineProperty(g, 'fetch', {{ value: fetchFn, configurable: true, writable: true }});
+    delete g.FootyUI;
+    await import(pathToFileURL(path.resolve(bundlePath)).href + '?v=1');
+    catalog = g.FootyUI.FootyCatalog;
+  }} else {{
+    const sandbox = {{
+      console,
+      setTimeout,
+      clearTimeout,
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      fetch: fetchFn,
+      document: doc,
+      localStorage: storage,
+      sessionStorage: storage,
+      navigator: {{ language: 'en-US', userAgent: 'node-test' }},
+      location: {{ pathname: '/games/top_transfers.html', search: '', origin: 'https://playmaker.best', href: 'https://playmaker.best/games/top_transfers.html' }},
+      matchMedia: () => ({{ matches: false, addEventListener() {{}} }}),
+      addEventListener() {{}},
+    }};
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(bundlePath, 'utf8'), sandbox);
+    catalog = sandbox.window.FootyUI.FootyCatalog;
+  }}
 
-  const catalog = sandbox.window.FootyUI.FootyCatalog;
   const res = await catalog.loadManifest('players');
   assert.strictEqual(res.ok, true, bundlePath + ': loadManifest must return ok: true');
   assert.strictEqual(res.cached, true, bundlePath + ': embedded manifest must be pre-cached');
@@ -1025,8 +1077,8 @@ async function checkBundle(bundlePath) {{
 }}
 
 (async () => {{
-  await checkBundle('games/footy-ui.js');
-  await checkBundle('games/footy-ui.min.js');
+  await checkBundle('games/footy-ui.js', false);
+  await checkBundle('games/footy-ui.min.js', true);
 }})().catch((err) => {{
   console.error(err);
   process.exit(1);
@@ -1057,10 +1109,18 @@ async function checkBundle(bundlePath) {{
             shell_min_bytes = f.read()
         with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.js"), "rb") as f:
             ui_min_bytes = f.read()
+        chunk_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js")))
+        ui_total_raw_bytes = len(ui_min_bytes)
+        ui_total_gz_bytes = len(gzip.compress(ui_min_bytes, compresslevel=6))
+        for chunk_path in chunk_paths:
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            ui_total_raw_bytes += len(cbytes)
+            ui_total_gz_bytes += len(gzip.compress(cbytes, compresslevel=6))
 
         shell_raw_kb = len(shell_min_bytes) / 1024.0
         shell_gz_kb = len(gzip.compress(shell_min_bytes, compresslevel=6)) / 1024.0
-        ui_gz_kb = len(gzip.compress(ui_min_bytes, compresslevel=6)) / 1024.0
+        ui_total_gz_kb = ui_total_gz_bytes / 1024.0
 
         self.assertLess(
             len(shell_min_bytes),
@@ -1078,19 +1138,19 @@ async function checkBundle(bundlePath) {{
             f"footy-shell.min.js gz6 size too large: {shell_gz_kb:.2f} KB (cap 28 KB)",
         )
         self.assertGreaterEqual(
-            ui_gz_kb - shell_gz_kb,
+            ui_total_gz_kb - shell_gz_kb,
             35.0,
-            f"footy-shell.min.js must save >=35 KB gz6 vs footy-ui.min.js (saved {ui_gz_kb - shell_gz_kb:.2f} KB)",
+            f"footy-shell.min.js must save >=35 KB gz6 vs full footy-ui ESM runtime (saved {ui_total_gz_kb - shell_gz_kb:.2f} KB)",
         )
         self.assertGreaterEqual(
-            1.0 - (len(shell_min_bytes) / len(ui_min_bytes)),
+            1.0 - (len(shell_min_bytes) / ui_total_raw_bytes),
             0.50,
-            "footy-shell.min.js must cut raw JS by >=50% vs footy-ui.min.js",
+            "footy-shell.min.js must cut raw JS by >=50% vs full footy-ui ESM runtime",
         )
         self.assertGreaterEqual(
-            1.0 - (shell_gz_kb / ui_gz_kb),
+            1.0 - (shell_gz_kb / ui_total_gz_kb),
             0.50,
-            "footy-shell.min.js must cut gz6 JS by >=50% vs footy-ui.min.js",
+            "footy-shell.min.js must cut gz6 JS by >=50% vs full footy-ui ESM runtime",
         )
 
         shell_min_text = shell_min_bytes.decode("utf-8")
@@ -1307,6 +1367,113 @@ vm.createContext(sandbox);
                     f"English page {rel_posix} must not load Spanish i18n bundle",
                 )
                 self.assertNotIn("footy-i18n.min.js", html)
+
+    def test_footy_ui_esm_code_splitting_and_script_order(self):
+        """Verify ESM code-split entry reduction, modal chunk isolation, and module/defer script order across all game pages."""
+        baseline_raw = 194025
+        baseline_gz = 69878
+
+        entry_path = os.path.join(ROOT_DIR, "games", "footy-ui.min.js")
+        with open(entry_path, "rb") as f:
+            entry_bytes = f.read()
+        entry_text = entry_bytes.decode("utf-8")
+        entry_raw = len(entry_bytes)
+        entry_gz = len(gzip.compress(entry_bytes, compresslevel=6))
+
+        # Entry chunk alone must drop by >=25% raw and >=25% gz6 vs 168afeed
+        self.assertGreaterEqual(
+            1.0 - (entry_raw / baseline_raw),
+            0.25,
+            f"footy-ui.min.js raw size {entry_raw} B must drop >=25% vs {baseline_raw} B",
+        )
+        self.assertGreaterEqual(
+            1.0 - (entry_gz / baseline_gz),
+            0.25,
+            f"footy-ui.min.js gz6 size {entry_gz} B must drop >=25% vs {baseline_gz} B",
+        )
+
+        # Entry + statically imported shared core chunks must also drop by >=25% raw and gz6
+        static_chunks = sorted(set(re.findall(r'from"\./chunks/([^"]+\.js)"', entry_text)))
+        dynamic_chunks = sorted(set(re.findall(r'import\("\./chunks/([^"]+\.js)"\)', entry_text)))
+        initial_raw = entry_raw
+        initial_gz = entry_gz
+        for chunk_name in static_chunks:
+            chunk_path = os.path.join(ROOT_DIR, "games", "chunks", chunk_name)
+            self.assertTrue(os.path.isfile(chunk_path), f"Missing static chunk {chunk_name}")
+            with open(chunk_path, "rb") as f:
+                cbytes = f.read()
+            initial_raw += len(cbytes)
+            initial_gz += len(gzip.compress(cbytes, compresslevel=6))
+
+        self.assertGreaterEqual(
+            1.0 - (initial_raw / baseline_raw),
+            0.25,
+            f"Initial ESM graph raw size {initial_raw} B must drop >=25% vs {baseline_raw} B",
+        )
+        self.assertGreaterEqual(
+            1.0 - (initial_gz / baseline_gz),
+            0.25,
+            f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
+        )
+
+        # All 7 modal feature chunks must be dynamically imported and never statically imported by entry
+        for feature in ("settings", "stats", "onboarding", "feedback", "share", "challenge", "var"):
+            self.assertTrue(
+                any(c.startswith(f"{feature}-") for c in dynamic_chunks),
+                f"Expected dynamic import for {feature} chunk in games/footy-ui.min.js; got {dynamic_chunks}",
+            )
+            self.assertFalse(
+                any(c.startswith(f"{feature}-") for c in static_chunks),
+                f"Modal chunk {feature} must not be statically imported by games/footy-ui.min.js",
+            )
+
+        # Every game page, template, and league x mode page must load footy-ui.min.js with type="module"
+        # and dependent runtime/engine scripts with defer in strict document order.
+        expected_v = fetch_daily.ASSET_VERSION
+        game_pages = (
+            sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "*", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
+        )
+        self.assertGreaterEqual(
+            len(game_pages), 200, f"Unexpectedly few game pages: {len(game_pages)}"
+        )
+
+        ui_mod_re = re.compile(
+            r'<script\s+type="module"\s+src="[^"]*footy-ui\.min\.js(?:\?v=(?:'
+            + re.escape(str(expected_v))
+            + r'|\{\{ASSET_VERSION\}\}))"\s*></script>'
+        )
+        dep_script_re = re.compile(
+            r'<script\b([^>]*)src="([^"]*(?:footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-top10-engine\.min\.js|games/engines/[^"]+\.min\.js)[^"]*)"([^>]*)>'
+        )
+        for path in game_pages:
+            with open(path, "r", encoding="utf-8") as f:
+                html = f.read()
+            rel = os.path.relpath(path, ROOT_DIR)
+            if "footy-ui.min.js" not in html:
+                continue
+            m_ui = ui_mod_re.search(html)
+            self.assertIsNotNone(
+                m_ui,
+                f'{rel} must load footy-ui.min.js with type="module"',
+            )
+            ui_pos = m_ui.start()
+            for m_dep in dep_script_re.finditer(html):
+                attrs = (m_dep.group(1) or "") + " " + (m_dep.group(3) or "")
+                dep_src = m_dep.group(2)
+                self.assertRegex(
+                    attrs,
+                    r"\bdefer\b",
+                    f"{rel}: dependent script {dep_src} must have defer attribute",
+                )
+                self.assertGreater(
+                    m_dep.start(),
+                    ui_pos,
+                    f"{rel}: dependent script {dep_src} must appear after footy-ui.min.js",
+                )
 
 
 if __name__ == "__main__":
