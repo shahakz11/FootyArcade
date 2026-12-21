@@ -47,6 +47,7 @@ from narration_tts import (
     generate_narration_audio_track_from_cues,
     pre_synthesize_voice_script,
 )
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -66,7 +67,6 @@ FPS = 30
 DURATION_SEC = 10.5
 MAX_SAFE_WIDTH = 840
 
-LAUNCH_DATE = datetime.date(2026, 9, 27)
 CSV_PATH = os.path.join(BASE_DIR, "daily_teammates_games.csv")
 PORTRAIT_CACHE_DIR = os.path.join(BASE_DIR, "assets", "portraits")
 
@@ -228,11 +228,13 @@ def download_or_cache_portrait(
 
 
 def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> int:
-    """Maps calendar date to 1-indexed puzzle number based on launchDate."""
-    diff = (date_obj - LAUNCH_DATE).days
-    if diff < 0:
-        return 1
-    return (diff % max(1, total_puzzles)) + 1
+    """Maps calendar date to 1-indexed puzzle content ID via schedule_resolver."""
+    _, content_id = resolve_game_puzzle_ids(
+        "teammates",
+        target_date=date_obj,
+        default_cycle_days=max(1, total_puzzles),
+    )
+    return content_id if content_id is not None else 1
 
 
 def _parse_shared_clubs(raw_val: Any) -> list[str]:

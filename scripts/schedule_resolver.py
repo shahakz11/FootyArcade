@@ -14,7 +14,9 @@ present, falling back to the linear chronological puzzle number when absent.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+import json
+import os
+from datetime import UTC, date, datetime
 
 # First date where contextual matchday scheduling in data/puzzle_schedule_ledger.json
 # activates (matches scripts/contextual_puzzle_scheduler.py TODAY_DATE = 2026-09-15).
@@ -23,6 +25,10 @@ LEDGER_CUTOVER_DATE = "2026-09-16"
 DEFAULT_LAUNCH_DATE_STR = "2026-07-27"
 DEFAULT_LAUNCH_DATE = date(2026, 7, 27)
 DEFAULT_TOTAL_DAYS = 180
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_GAMES_JSON_PATH = os.path.join(REPO_ROOT, "games.json")
+DEFAULT_SCHEDULE_LEDGER_PATH = os.path.join(REPO_ROOT, "data", "puzzle_schedule_ledger.json")
 
 
 def _to_date(value) -> date:
@@ -89,3 +95,70 @@ def resolve_puzzle_ids(
                 content_id = int(ledger_content)
 
     return chrono_pnum, content_id
+
+
+def load_game_schedule_config(
+    game_id: str,
+    games_json_path: str = DEFAULT_GAMES_JSON_PATH,
+) -> tuple[str, int | None]:
+    """Return `(launch_date_str, cycle_days)` for `game_id` from `games.json`."""
+    if not game_id or not games_json_path or not os.path.exists(games_json_path):
+        return "", None
+    with open(games_json_path, encoding="utf-8") as f:
+        games = json.load(f)
+    if not isinstance(games, list):
+        return "", None
+    for entry in games:
+        if isinstance(entry, dict) and entry.get("id") == game_id:
+            launch_date_str = str(entry.get("launchDate") or "")
+            raw_cycle = entry.get("cycleDays")
+            cycle_days = int(raw_cycle) if raw_cycle and int(raw_cycle) > 0 else None
+            return launch_date_str, cycle_days
+    return "", None
+
+
+def load_schedule_ledger(ledger_path: str = DEFAULT_SCHEDULE_LEDGER_PATH) -> dict:
+    """Load `data/puzzle_schedule_ledger.json`, returning `{}` when absent."""
+    if not ledger_path or not os.path.exists(ledger_path):
+        return {}
+    with open(ledger_path, encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, dict) else {}
+
+
+def resolve_game_puzzle_ids(
+    game_id: str,
+    target_date=None,
+    *,
+    games_json_path: str = DEFAULT_GAMES_JSON_PATH,
+    ledger_path: str = DEFAULT_SCHEDULE_LEDGER_PATH,
+    schedule_ledger=None,
+    cycle_days=None,
+    cutover_date=LEDGER_CUTOVER_DATE,
+    default_cycle_days=DEFAULT_TOTAL_DAYS,
+):
+    """Resolve `(chrono_pnum, content_id)` for `game_id` using `games.json` and the ledger.
+
+    Defaults `target_date` to the current UTC calendar date when omitted.
+    Returns `(None, None)` if `target_date` precedes the game's `launchDate`.
+    """
+    if target_date is None:
+        target_date = datetime.now(UTC).date()
+    launch_date_str, config_cycle_days = load_game_schedule_config(
+        game_id, games_json_path=games_json_path
+    )
+    effective_cycle = cycle_days if (cycle_days and int(cycle_days) > 0) else config_cycle_days
+    ledger = (
+        schedule_ledger
+        if schedule_ledger is not None
+        else load_schedule_ledger(ledger_path=ledger_path)
+    )
+    return resolve_puzzle_ids(
+        target_date,
+        launch_date_str=launch_date_str,
+        game_id=game_id,
+        cycle_days=effective_cycle,
+        schedule_ledger=ledger,
+        cutover_date=cutover_date,
+        default_cycle_days=default_cycle_days,
+    )

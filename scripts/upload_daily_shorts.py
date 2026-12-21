@@ -42,6 +42,7 @@ from render_ugc_short import (
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_config import build_utm_url, rewrite_utm_params
 from scripts.youtube_uploader import (
     upload_short,
@@ -246,6 +247,15 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
     return slots
 
 
+def _resolve_short_game_day(game_id, day=None, date_override=None):
+    """Resolve puzzle content ID for a Short, preserving explicit day overrides."""
+    if day is not None:
+        return int(day)
+    op_date = get_operational_date(date_override)
+    _, content_id = resolve_game_puzzle_ids(game_id, target_date=op_date)
+    return content_id if content_id is not None else 1
+
+
 def get_target_name_from_game(game_id, day=None, date_str=None):
     """
     Extracts the daily puzzle target name/theme directly from the compiled HTML or UGC puzzle dataset.
@@ -282,12 +292,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             import pandas as pd
 
             df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-            launch_date = datetime.date(2026, 11, 2)
-            if day is not None:
-                game_day = day
-            else:
-                op_date = get_operational_date(date_str)
-                game_day = max(1, (op_date - launch_date).days + 1)
+            game_day = _resolve_short_game_day("this_and_that", day=day, date_override=date_str)
             row = (
                 df[df["game_day"] == game_day].iloc[0]
                 if len(df[df["game_day"] == game_day]) > 0
@@ -304,12 +309,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
             with open(json_path, "r", encoding="utf-8") as f:
                 games_list = json.load(f)
-            launch_date = datetime.date(2026, 11, 23)
-            if day is not None:
-                game_day = day
-            else:
-                op_date = get_operational_date(date_str)
-                game_day = max(1, (op_date - launch_date).days + 1)
+            game_day = _resolve_short_game_day("linem_up", day=day, date_override=date_str)
             game_day_cycled = ((game_day - 1) % len(games_list)) + 1
             row = next(
                 (g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0]
@@ -837,12 +837,7 @@ async def process_all_games(
                     import pandas as pd
 
                     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-                    launch_date = datetime.date(2026, 11, 2)
-                    if day is not None:
-                        game_day = day
-                    else:
-                        op_date = get_operational_date(date)
-                        game_day = max(1, (op_date - launch_date).days + 1)
+                    game_day = _resolve_short_game_day("this_and_that", day=day, date_override=date)
                     row = (
                         df[df["game_day"] == game_day].iloc[0]
                         if len(df[df["game_day"] == game_day]) > 0
@@ -903,12 +898,7 @@ async def process_all_games(
                         encoding="utf-8",
                     ) as f:
                         games_list = json.load(f)
-                    launch_date = datetime.date(2026, 11, 23)
-                    if day is not None:
-                        game_day = day
-                    else:
-                        op_date = get_operational_date(date)
-                        game_day = max(1, (op_date - launch_date).days + 1)
+                    game_day = _resolve_short_game_day("linem_up", day=day, date_override=date)
                     game_day_cycled = ((game_day - 1) % len(games_list)) + 1
                     match_entry = next(
                         (g for g in games_list if g.get("game_day") == game_day_cycled),

@@ -23,6 +23,7 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -86,27 +87,18 @@ COUNTRY_FLAGS = {
 }
 
 
-def get_today_puzzle_day(game_id):
-    """Calculates today's puzzle number based on games.json configuration."""
-    games_json_path = os.path.join(BASE_DIR, "games.json")
-    if os.path.exists(games_json_path):
-        with open(games_json_path, "r", encoding="utf-8") as f:
-            games = json.load(f)
-        for g in games:
-            if g["id"] == game_id:
-                launch_str = g.get("launchDate", "2026-07-10")
-                launch_d = datetime.datetime.strptime(launch_str, "%Y-%m-%d").date()
-                cycle_days = int(g.get("cycleDays") or 180)
-                today = datetime.date.today()
-                diff = (today - launch_d).days
-                return (diff % cycle_days) + 1 if diff >= 0 else 1
-    return 1
+def get_today_puzzle_day(game_id, target_date=None):
+    """Resolves the puzzle content ID for target_date (default: today UTC) via schedule_resolver."""
+    if target_date is None:
+        target_date = datetime.datetime.now(datetime.UTC).date()
+    _, content_id = resolve_game_puzzle_ids(game_id, target_date=target_date)
+    return content_id if content_id is not None else 1
 
 
-def extract_puzzle_data(game_type, day=None, custom_seed=None):
+def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None):
     """Extracts Step 2 challenge data and a random right answer from daily CSVs."""
     if day is None:
-        day = get_today_puzzle_day(game_type)
+        day = get_today_puzzle_day(game_type, target_date=target_date)
 
     if game_type == "player_chain":
         csv_path = os.path.join(BASE_DIR, "daily_player_chain_games.csv")
