@@ -816,23 +816,22 @@ def _parse_passport_fc_entries(root_dir: str) -> list[tuple[int, int, dict]]:
         steps = []
         champ_hits = 0
         for r in rows:
-            v_players = fetch_daily._dedupe_canonical_names(
-                json.loads(r.get("valid_players", "[]"))
-            )
+            raw_v_players = json.loads(r.get("valid_players", "[]") or "[]")
+            raw_v_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+            if isinstance(raw_v_ids, list) and len(raw_v_ids) == len(raw_v_players) and raw_v_ids:
+                v_players, v_player_ids = fetch_daily._dedupe_players_by_id(
+                    raw_v_players, raw_v_ids
+                )
+            else:
+                v_players = fetch_daily._dedupe_canonical_names(raw_v_players)
+                v_player_ids = []
             s_players = fetch_daily._dedupe_canonical_names(
-                json.loads(r.get("sample_players", "[]"))
+                json.loads(r.get("sample_players", "[]") or "[]")
             )
             p_size = len(v_players) if v_players else int(r.get("pool_size", 0) or 0)
             step_nat = (r.get("nationality") or "").strip()
             if step_nat in champ_set:
                 champ_hits += 1
-            v_player_ids = []
-            seen_vpids: set[str] = set()
-            for vp in v_players:
-                for pid in fetch_daily._resolve_catalog_player_ids(vp, step_nat):
-                    if str(pid) not in seen_vpids:
-                        seen_vpids.add(str(pid))
-                        v_player_ids.append(pid)
             steps.append(
                 {
                     "step_number": int(r.get("step_number", 1) or 1),
@@ -1617,12 +1616,37 @@ def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
             if not isinstance(st, dict):
                 continue
             nat = st.get("nationality", "")
-            for field in ("valid_players", "sample_players"):
-                if not isinstance(st.get(field), list):
-                    continue
+            raw_vp = st.get("valid_players")
+            raw_vp_ids = st.get("valid_player_ids")
+            if (
+                isinstance(raw_vp, list)
+                and isinstance(raw_vp_ids, list)
+                and len(raw_vp_ids) == len(raw_vp)
+                and raw_vp_ids
+            ):
+                seen_pids: set[str] = set()
+                new_vp: list[str] = []
+                new_vp_ids: list[object] = []
+                for raw_p, raw_pid in zip(raw_vp, raw_vp_ids):
+                    pid = fetch_daily.normalize_entity_id(raw_pid)
+                    if pid is None:
+                        continue
+                    pid_key = str(pid)
+                    if pid_key in seen_pids:
+                        continue
+                    seen_pids.add(pid_key)
+                    canon_p = resolver.canonical_name_for_id(pid) or str(raw_p or "").strip()
+                    if not canon_p:
+                        continue
+                    new_vp.append(canon_p)
+                    new_vp_ids.append(pid)
+                st["valid_players"] = new_vp
+                st["valid_player_ids"] = new_vp_ids
+                st["pool_size"] = len(new_vp)
+            elif isinstance(raw_vp, list):
                 seen_keys: set[str] = set()
                 deduped: list[str] = []
-                for raw_p in st[field]:
+                for raw_p in raw_vp:
                     pid = resolver.resolve_player_id(name=raw_p, nationality=nat)
                     canon_p = resolver.resolve_name(player_id=pid, name=raw_p, nationality=nat)
                     ikey = resolver.canonical_identity_key(
@@ -1631,18 +1655,22 @@ def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
                     if ikey not in seen_keys:
                         seen_keys.add(ikey)
                         deduped.append(canon_p)
-                st[field] = deduped
-            if isinstance(st.get("valid_players"), list):
-                st["pool_size"] = len(st["valid_players"])
-                if "valid_player_ids" in st:
-                    v_player_ids = []
-                    seen_vpids: set[str] = set()
-                    for vp in st["valid_players"]:
-                        for pid in fetch_daily._resolve_catalog_player_ids(vp, nat):
-                            if str(pid) not in seen_vpids:
-                                seen_vpids.add(str(pid))
-                                v_player_ids.append(pid)
-                    st["valid_player_ids"] = v_player_ids
+                st["valid_players"] = deduped
+                st["pool_size"] = len(deduped)
+
+            if isinstance(st.get("sample_players"), list):
+                seen_sp: set[str] = set()
+                deduped_sp: list[str] = []
+                for raw_p in st["sample_players"]:
+                    pid = resolver.resolve_player_id(name=raw_p, nationality=nat)
+                    canon_p = resolver.resolve_name(player_id=pid, name=raw_p, nationality=nat)
+                    ikey = resolver.canonical_identity_key(
+                        player_id=pid, name=canon_p, nationality=nat
+                    )
+                    if ikey not in seen_sp:
+                        seen_sp.add(ikey)
+                        deduped_sp.append(canon_p)
+                st["sample_players"] = deduped_sp
     elif game_id == "player_chain":
         tp_id = data.get("target_player_id")
         tp = data.get("target_player", "")

@@ -2298,9 +2298,14 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                for vp in json.loads(r.get("valid_players") or "[]"):
-                    if vp and not _has_player(vp):
-                        _record("passport_fc", vp)
+                v_players = json.loads(r.get("valid_players") or "[]")
+                v_ids = json.loads(r.get("valid_player_ids") or "[]")
+                has_aligned_ids = isinstance(v_ids, list) and len(v_ids) == len(v_players)
+                for idx, vp in enumerate(v_players):
+                    vpid = v_ids[idx] if has_aligned_ids else None
+                    if vp and not _has_player(vp, vpid, strict_id=has_aligned_ids):
+                        label = f"{vp} (id={vpid})" if has_aligned_ids else vp
+                        _record("passport_fc", label)
 
     # 7. played_with
     p = _csv_path("daily_played_with_games.csv")
@@ -3115,6 +3120,33 @@ def _dedupe_canonical_names_with_ids(names, ids):
     return deduped_names, aligned_ids
 
 
+def _dedupe_players_by_id(names, ids):
+    """
+    Deduplicate aligned (valid_players, valid_player_ids) lists strictly by normalized player_id
+    so legitimate same-club homonyms remain distinct while duplicate IDs are removed.
+    """
+    if not isinstance(names, list):
+        return [], []
+    if not isinstance(ids, list) or len(ids) != len(names):
+        return _dedupe_canonical_names(names), []
+
+    deduped_names = []
+    deduped_ids = []
+    seen_pids = set()
+    for raw_name, raw_id in zip(names, ids):
+        name = str(raw_name or "").strip()
+        norm_pid = normalize_entity_id(raw_id)
+        if not name or norm_pid is None:
+            continue
+        pid_key = str(norm_pid)
+        if pid_key in seen_pids:
+            continue
+        seen_pids.add(pid_key)
+        deduped_names.append(name)
+        deduped_ids.append(norm_pid)
+    return deduped_names, deduped_ids
+
+
 def load_passport_fc(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the passport_fc game."""
     csv_path = "daily_passport_fc_games.csv"
@@ -3140,17 +3172,16 @@ def load_passport_fc(puzzle_num):
     }
 
     for r in rows:
-        v_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
-        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]")))
+        raw_v_players = json.loads(r.get("valid_players", "[]") or "[]")
+        raw_v_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+        if isinstance(raw_v_ids, list) and len(raw_v_ids) == len(raw_v_players) and raw_v_ids:
+            v_players, v_player_ids = _dedupe_players_by_id(raw_v_players, raw_v_ids)
+        else:
+            v_players = _dedupe_canonical_names(raw_v_players)
+            v_player_ids = []
+        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]") or "[]"))
         p_size = len(v_players) if v_players else int(r.get("pool_size", 0))
         step_nat = r.get("nationality", "")
-        v_player_ids = []
-        seen_vpids = set()
-        for vp in v_players:
-            for pid in _resolve_catalog_player_ids(vp, step_nat):
-                if str(pid) not in seen_vpids:
-                    seen_vpids.add(str(pid))
-                    v_player_ids.append(pid)
         game_data["steps"].append(
             {
                 "step_number": int(r.get("step_number", 1)),
