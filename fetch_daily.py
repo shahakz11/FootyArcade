@@ -2252,11 +2252,11 @@ def _get_club_catalog_index():
     return _CACHED_CLUB_INDEX
 
 
-def _resolve_catalog_club(raw_club_name):
+def _resolve_catalog_club(raw_club_name, club_index=None):
     """Resolves a raw club name to its canonical (display_name, club_id) from the exported club catalog."""
     if not raw_club_name:
         return "", None
-    by_norm, by_canon = _get_club_catalog_index()
+    by_norm, by_canon = _get_club_catalog_index() if club_index is None else club_index
     n = normalize_catalog_str(raw_club_name)
     hit = by_norm.get(n)
     if not hit:
@@ -2274,11 +2274,11 @@ def _get_player_catalog_index():
     return load_canonical_player_indexes(path="all_players.json")["fetch_daily"]
 
 
-def _resolve_catalog_player_ids(player_name, nationality=""):
+def _resolve_catalog_player_ids(player_name, nationality="", player_index=None):
     """Resolves a player name (with optional nationality) to matching canonical player_id(s)."""
     if not player_name:
         return []
-    by_name_nat, by_name, _ = _get_player_catalog_index()
+    by_name_nat, by_name, _ = _get_player_catalog_index() if player_index is None else player_index
     nn = normalize_catalog_str(player_name)
     if not nn:
         return []
@@ -2832,8 +2832,9 @@ def _get_club_connect_answer_clubs_json(csv_index):
                 answer_clubs.add(club_name)
 
     canon_answer_clubs = {}
+    club_index = _get_club_catalog_index()
     for c in answer_clubs:
-        c_name, c_id = _resolve_catalog_club(c)
+        c_name, c_id = _resolve_catalog_club(c, club_index=club_index)
         key = str(c_id) if c_id is not None else c_name.lower()
         if key not in canon_answer_clubs:
             canon_answer_clubs[key] = {"club_id": c_id, "name": c_name}
@@ -2915,9 +2916,12 @@ def load_transfer_destination(puzzle_num):
     cleaned_transfers = clean_career_transfers(
         day_rows, alias_map, normalized_alias_map=normalized_alias_map
     )
+    club_index = _get_club_catalog_index()
     for tr in cleaned_transfers:
-        from_name, from_cid = _resolve_catalog_club(tr.get("from_club_name", ""))
-        to_name, to_cid = _resolve_catalog_club(tr.get("to_club_name", ""))
+        from_name, from_cid = _resolve_catalog_club(
+            tr.get("from_club_name", ""), club_index=club_index
+        )
+        to_name, to_cid = _resolve_catalog_club(tr.get("to_club_name", ""), club_index=club_index)
         if not is_numeric_entity_id(from_cid):
             raw_from_cid = normalize_entity_id(tr.get("from_club_id"))
             if is_numeric_entity_id(raw_from_cid):
