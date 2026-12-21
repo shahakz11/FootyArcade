@@ -1594,6 +1594,85 @@ class TestGeoParity(unittest.TestCase):
             self.assertEqual(vg["dateModified"], "2026-07-15")
             self.assertEqual(vg["publisher"], {"@id": f"{SITE_URL}/#organization"})
 
+    def test_freshness_config_consistency_across_about_llms_and_org_schema(self):
+        """Verify data/freshness_config.json is consistent across about.html, es/about.html, llms.txt, llms-full.txt, and Organization.description."""
+        import xml.etree.ElementTree as ET
+
+        from scripts import jsonld_graph
+
+        cfg_path = os.path.join(ROOT_DIR, "data", "freshness_config.json")
+        self.assertTrue(os.path.exists(cfg_path), "data/freshness_config.json must exist")
+        cfg = jsonld_graph.load_freshness_config(root_dir=ROOT_DIR)
+
+        self.assertEqual(cfg["daily_puzzle_cadence"]["reset_time_utc"], "00:00 UTC")
+        self.assertEqual(cfg["editorial_review"]["en"], "December 2026")
+        self.assertEqual(cfg["editorial_review"]["es"], "diciembre de 2026")
+        self.assertEqual(cfg["dataset_cutoff"]["default"]["en"], "June 2026")
+        self.assertEqual(cfg["dataset_cutoff"]["default"]["es"], "junio de 2026")
+        self.assertEqual(
+            cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["en"], "September 2025"
+        )
+        self.assertEqual(
+            cfg["dataset_cutoff"]["mode_overrides"]["more_or_less"]["es"], "septiembre de 2025"
+        )
+
+        # about.html and es/about.html must separate daily cadence, editorial review, and Transfermarkt cutoff
+        with open(os.path.join(ROOT_DIR, "about.html"), "r", encoding="utf-8") as f:
+            about_en = f.read()
+        with open(os.path.join(ROOT_DIR, "es", "about.html"), "r", encoding="utf-8") as f:
+            about_es = f.read()
+
+        self.assertNotIn("Updated December 2026", about_en)
+        self.assertIn("Editorial Review: December 2026", about_en)
+        self.assertIn("00:00 UTC", about_en)
+        self.assertIn("June 2026", about_en)
+        self.assertIn("September 2025", about_en)
+
+        self.assertNotIn("Actualizado diciembre de 2026", about_es)
+        self.assertIn("Revisión editorial: diciembre de 2026", about_es)
+        self.assertIn("00:00 UTC", about_es)
+        self.assertIn("junio de 2026", about_es)
+        self.assertIn("septiembre de 2025", about_es)
+
+        # llms.txt and llms-full.txt must reflect both daily 00:00 UTC cadence and verified cutoffs
+        for fname in ("llms.txt", "llms-full.txt"):
+            with open(os.path.join(ROOT_DIR, fname), "r", encoding="utf-8") as f:
+                txt = f.read()
+            self.assertIn("00:00 UTC", txt, f"{fname} missing 00:00 UTC daily cadence")
+            self.assertIn("June 2026", txt, f"{fname} missing June 2026 cutoff")
+            self.assertIn(
+                "September 2025", txt, f"{fname} missing September 2025 more_or_less cutoff"
+            )
+            self.assertIn("December 2026", txt, f"{fname} missing December 2026 editorial review")
+
+        # Organization.description across all 72 canonical pages must match build_org_description()
+        expected_org_en = jsonld_graph.build_org_description(self.games, lang="en")
+        expected_org_es = jsonld_graph.build_org_description(self.games, lang="es")
+        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        for u in tree.getroot().findall("sm:url", ns):
+            loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
+            rel = loc.replace(SITE_URL, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                html_text = f.read()
+            ld_blocks = _extract_jsonld(html_text)
+            org_node = None
+            for raw in ld_blocks:
+                parsed = json.loads(raw)
+                for node in parsed.get("@graph", [parsed]):
+                    if isinstance(node, dict) and node.get("@type") == "Organization":
+                        org_node = node
+                        break
+            self.assertIsNotNone(org_node, f"{rel} missing Organization JSON-LD node")
+            expected_desc = expected_org_es if rel.startswith("es/") else expected_org_en
+            self.assertEqual(
+                org_node.get("description"),
+                expected_desc,
+                f"{rel} Organization.description out of sync with freshness_config.json",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

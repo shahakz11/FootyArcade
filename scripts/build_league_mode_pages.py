@@ -34,7 +34,6 @@ from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
     SITE_URL,
-    SOCIAL_SHARE_URL,
     WEBSITE_ID,
     build_breadcrumb_node,
     build_organization_node,
@@ -578,7 +577,7 @@ def _render_jsonld(
             },
             "publisher": {"@id": ORG_ID},
             "isPartOf": {"@id": WEBSITE_ID},
-            "image": SOCIAL_SHARE_URL,
+            "image": f"{SITE_URL}/assets/og/game-{mode['game_id']}-{'es' if is_es else 'en'}.png",
             "datePublished": DATE_PUBLISHED,
             "dateModified": date_modified,
         },
@@ -916,6 +915,12 @@ def render_league_mode_page(
         count=1,
     )
     html_text = re.sub(
+        r'<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*/?>',
+        f'<meta name="twitter:image:alt" content="{esc_title}"/>',
+        html_text,
+        count=1,
+    )
+    html_text = re.sub(
         r'<meta\s+name="twitter:title"\s+content="[^"]*"\s*/?>',
         f'<meta name="twitter:title" content="{esc_title}"/>',
         html_text,
@@ -1018,6 +1023,7 @@ def generate_all_league_mode_pages(
     records_by_league,
     games,
     write_page_fn,
+    write_manifest_page_fn=None,
     date_modified=None,
 ):
     """Generate all 24 curated playable League x Mode static pages (12 EN + 12 ES)."""
@@ -1025,22 +1031,54 @@ def generate_all_league_mode_pages(
     for entry in PROMOTED_LEAGUE_MODE_PAIRS:
         league_slug = entry["league_slug"]
         records = records_by_league[league_slug]
-        en_html = render_league_mode_page(
-            root_dir=root_dir,
-            entry=entry,
-            records=records,
-            games=games,
-            lang="en",
-            date_modified=date_modified,
-        )
-        es_html = render_league_mode_page(
-            root_dir=root_dir,
-            entry=entry,
-            records=records,
-            games=games,
-            lang="es",
-            date_modified=date_modified,
-        )
-        written.append(write_page_fn(root_dir, entry["en_path"], en_html))
-        written.append(write_page_fn(root_dir, entry["es_path"], es_html))
+        if write_manifest_page_fn is not None:
+            written.append(
+                write_manifest_page_fn(
+                    root_dir,
+                    entry["en_path"],
+                    lambda dm, _entry=entry, _rec=records: render_league_mode_page(
+                        root_dir=root_dir,
+                        entry=_entry,
+                        records=_rec,
+                        games=games,
+                        lang="en",
+                        date_modified=dm,
+                    ),
+                    build_date=date_modified,
+                )
+            )
+            written.append(
+                write_manifest_page_fn(
+                    root_dir,
+                    entry["es_path"],
+                    lambda dm, _entry=entry, _rec=records: render_league_mode_page(
+                        root_dir=root_dir,
+                        entry=_entry,
+                        records=_rec,
+                        games=games,
+                        lang="es",
+                        date_modified=dm,
+                    ),
+                    build_date=date_modified,
+                )
+            )
+        else:
+            en_html = render_league_mode_page(
+                root_dir=root_dir,
+                entry=entry,
+                records=records,
+                games=games,
+                lang="en",
+                date_modified=date_modified,
+            )
+            es_html = render_league_mode_page(
+                root_dir=root_dir,
+                entry=entry,
+                records=records,
+                games=games,
+                lang="es",
+                date_modified=date_modified,
+            )
+            written.append(write_page_fn(root_dir, entry["en_path"], en_html))
+            written.append(write_page_fn(root_dir, entry["es_path"], es_html))
     return written

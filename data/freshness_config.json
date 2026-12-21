@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "daily_puzzle_cadence": {
+    "reset_time_utc": "00:00 UTC",
+    "archive_days": 7,
+    "en": "Daily puzzles reset at 00:00 UTC",
+    "es": "Nuevos retos diarios a las 00:00 UTC"
+  },
+  "editorial_review": {
+    "iso_date": "2026-12",
+    "en": "December 2026",
+    "es": "diciembre de 2026"
+  },
+  "dataset_cutoff": {
+    "default": {
+      "iso_date": "2026-06",
+      "en": "June 2026",
+      "es": "junio de 2026"
+    },
+    "mode_overrides": {
+      "more_or_less": {
+        "iso_date": "2025-09",
+        "en": "September 2025",
+        "es": "septiembre de 2025"
+      }
+    }
+  }
+}

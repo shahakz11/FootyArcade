@@ -59,7 +59,9 @@ from scripts.jsonld_graph import (
     build_breadcrumb_node,
     build_organization_node,
     build_website_node,
+    get_manifest_lastmod,
     resolve_date_modified,
+    resolve_manifest_lastmod,
 )
 
 DATE_MODIFIED = resolve_date_modified()
@@ -2032,6 +2034,23 @@ def compute_league_records(
     }
 
 
+def _resolve_hub_og_image_url(canonical_path, lang):
+    """Returns the localized 1200x630 OG card URL for a hub, guide, trivia, or answers route."""
+    norm = str(canonical_path or "").strip().lower()
+    lang_code = "es" if lang == "es" else "en"
+    if norm.startswith(("/leagues/", "/es/ligas/")):
+        category = "leagues"
+    elif norm.startswith(("/guides/", "/es/guias/")):
+        category = "guides"
+    elif norm.startswith(("/trivia/", "/es/trivia/")):
+        category = "trivia"
+    elif norm.startswith(("/answers/", "/es/respuestas/")):
+        category = "answers"
+    else:
+        return f"{SITE_URL}/assets/og/default-{lang_code}.png"
+    return f"{SITE_URL}/assets/og/hub-{category}-{lang_code}.png"
+
+
 def render_head(
     lang,
     title,
@@ -2042,12 +2061,16 @@ def render_head(
     asset_prefix,
     jsonld_obj,
     og_type="website",
+    og_image_url=None,
+    og_image_alt=None,
 ):
     canonical_url = f"{SITE_URL}{canonical_path}"
     en_url = f"{SITE_URL}{en_path}"
     es_url = f"{SITE_URL}{es_path}"
     og_locale = "es_ES" if lang == "es" else "en_US"
     og_locale_alt = "en_US" if lang == "es" else "es_ES"
+    resolved_og_image = og_image_url or _resolve_hub_og_image_url(canonical_path, lang)
+    resolved_og_alt = og_image_alt or f"Playmaker — {title.replace(' | Playmaker', '')}"
     jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
     indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
@@ -2072,21 +2095,24 @@ def render_head(
     <link rel="icon" type="image/png" sizes="512x512" href="{asset_prefix}assets/favicon.png"/>
     <link rel="apple-touch-icon" sizes="180x180" href="{asset_prefix}assets/apple-touch-icon.png"/>
 
+    <meta property="og:site_name" content="Playmaker"/>
     <meta property="og:title" content="{esc_attr(title)}"/>
     <meta property="og:description" content="{esc_attr(description)}"/>
     <meta property="og:url" content="{canonical_url}"/>
-    <meta property="og:image" content="{SOCIAL_IMAGE_URL}"/>
-    <meta property="og:image:secure_url" content="{SOCIAL_IMAGE_URL}"/>
+    <meta property="og:image" content="{resolved_og_image}"/>
+    <meta property="og:image:secure_url" content="{resolved_og_image}"/>
     <meta property="og:image:type" content="image/png"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="{esc_attr(resolved_og_alt)}"/>
     <meta property="og:type" content="{og_type}"/>
     <meta property="og:locale" content="{og_locale}"/>
     <meta property="og:locale:alternate" content="{og_locale_alt}"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="{esc_attr(title)}"/>
     <meta name="twitter:description" content="{esc_attr(description)}"/>
-    <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
+    <meta name="twitter:image" content="{resolved_og_image}"/>
+    <meta name="twitter:image:alt" content="{esc_attr(resolved_og_alt)}"/>
 
     {render_inline_consent_init_tag()}
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
@@ -5625,6 +5651,25 @@ def write_page(root_dir, url_path, html_content):
     return out_file
 
 
+def write_manifest_page(root_dir, url_path, render_fn, build_date=None):
+    """
+    Renders a non-daily static page with a content-hash-backed lastmod date from
+    data/lastmod_manifest.json so routine daily builds do not inflate dateModified.
+    """
+    fallback_date = resolve_date_modified(build_date)
+    hint_date = get_manifest_lastmod(url_path, root_dir=root_dir, fallback_date=fallback_date)
+    html_out = render_fn(hint_date)
+    resolved_date = resolve_manifest_lastmod(
+        url_path,
+        html_content=html_out,
+        build_date=fallback_date,
+        root_dir=root_dir,
+    )
+    if resolved_date != hint_date:
+        html_out = render_fn(resolved_date)
+    return write_page(root_dir, url_path, html_out)
+
+
 def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
     from scripts import build_league_mode_pages, build_league_packs, build_trivia_and_answers
 
@@ -5652,14 +5697,26 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             passport_fc=passport_fc,
         )
         records_by_league[cfg["slug"]] = records
-        en_html = render_league_hub(
-            cfg, records, lang="en", games=games, date_modified=date_modified
+        written.append(
+            write_manifest_page(
+                root_dir,
+                cfg["en_path"],
+                lambda dm, _cfg=cfg, _rec=records: render_league_hub(
+                    _cfg, _rec, lang="en", games=games, date_modified=dm
+                ),
+                build_date=date_modified,
+            )
         )
-        es_html = render_league_hub(
-            cfg, records, lang="es", games=games, date_modified=date_modified
+        written.append(
+            write_manifest_page(
+                root_dir,
+                cfg["es_path"],
+                lambda dm, _cfg=cfg, _rec=records: render_league_hub(
+                    _cfg, _rec, lang="es", games=games, date_modified=dm
+                ),
+                build_date=date_modified,
+            )
         )
-        written.append(write_page(root_dir, cfg["en_path"], en_html))
-        written.append(write_page(root_dir, cfg["es_path"], es_html))
 
     written.extend(
         build_league_mode_pages.generate_all_league_mode_pages(
@@ -5667,64 +5724,73 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             records_by_league=records_by_league,
             games=games,
             write_page_fn=write_page,
+            write_manifest_page_fn=write_manifest_page,
             date_modified=date_modified,
         )
     )
 
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["guides_index"]["en_path"],
-            render_guides_index(games, lang="en", date_modified=date_modified),
+            lambda dm: render_guides_index(games, lang="en", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["guides_index"]["es_path"],
-            render_guides_index(games, lang="es", date_modified=date_modified),
+            lambda dm: render_guides_index(games, lang="es", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["en_path"],
-            render_wordle_guide(games, lang="en", date_modified=date_modified),
+            lambda dm: render_wordle_guide(games, lang="en", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["football_wordle"]["es_path"],
-            render_wordle_guide(games, lang="es", date_modified=date_modified),
+            lambda dm: render_wordle_guide(games, lang="es", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["how_to_play"]["en_path"],
-            render_how_to_play_guide(games, lang="en", date_modified=date_modified),
+            lambda dm: render_how_to_play_guide(games, lang="en", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["how_to_play"]["es_path"],
-            render_how_to_play_guide(games, lang="es", date_modified=date_modified),
+            lambda dm: render_how_to_play_guide(games, lang="es", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["transfer_fact_check"]["en_path"],
-            render_transfer_fact_check_guide(games, lang="en", date_modified=date_modified),
+            lambda dm: render_transfer_fact_check_guide(games, lang="en", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["transfer_fact_check"]["es_path"],
-            render_transfer_fact_check_guide(games, lang="es", date_modified=date_modified),
+            lambda dm: render_transfer_fact_check_guide(games, lang="es", date_modified=dm),
+            build_date=date_modified,
         )
     )
     for strategy_key in (
@@ -5738,35 +5804,39 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         "top_scorers_strategy",
     ):
         written.append(
-            write_page(
+            write_manifest_page(
                 root_dir,
                 GUIDE_ROUTES[strategy_key]["en_path"],
-                render_mode_strategy_guide(
-                    strategy_key, games, lang="en", date_modified=date_modified
+                lambda dm, _sk=strategy_key: render_mode_strategy_guide(
+                    _sk, games, lang="en", date_modified=dm
                 ),
+                build_date=date_modified,
             )
         )
         written.append(
-            write_page(
+            write_manifest_page(
                 root_dir,
                 GUIDE_ROUTES[strategy_key]["es_path"],
-                render_mode_strategy_guide(
-                    strategy_key, games, lang="es", date_modified=date_modified
+                lambda dm, _sk=strategy_key: render_mode_strategy_guide(
+                    _sk, games, lang="es", date_modified=dm
                 ),
+                build_date=date_modified,
             )
         )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["daily_alternatives"]["en_path"],
-            render_alternatives_guide(games, lang="en", date_modified=date_modified),
+            lambda dm: render_alternatives_guide(games, lang="en", date_modified=dm),
+            build_date=date_modified,
         )
     )
     written.append(
-        write_page(
+        write_manifest_page(
             root_dir,
             GUIDE_ROUTES["daily_alternatives"]["es_path"],
-            render_alternatives_guide(games, lang="es", date_modified=date_modified),
+            lambda dm: render_alternatives_guide(games, lang="es", date_modified=dm),
+            build_date=date_modified,
         )
     )
 
