@@ -1808,7 +1808,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "   * ANTI-SPOILER RULE: When setting accepted=false, NEVER name, quote, or hint at any unrevealed/hidden puzzle players in 'reason'. Simply state concisely that not all 5 puzzle players played for '" +
       guess +
       "'.\n" +
-      "   * Return 'club' matching the guessed club.",
+      "   * Return 'club' matching the guessed club. When accepted=true, you MUST also return 'verified_players' as a JSON array containing all 5 required puzzle player names.",
     anyone_but:
       "- For 'anyone_but':\n" +
       '   * The context specifies the 3 criteria tables and the excluded player. Guessed player (' +
@@ -1820,7 +1820,8 @@ function getVarGameCriteria_(gameId, theme, guess) {
       '   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (' +
       guess +
       ') MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n' +
-      '   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.',
+      '   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.\n' +
+      "   * When accepted=true, you MUST return non-empty factual strings in both 'statement_a_evidence' and 'statement_b_evidence' (at least 8 characters each) proving Statement A and Statement B separately.",
   };
 
   if (Object.prototype.hasOwnProperty.call(criteriaByGame, gameId)) {
@@ -1927,7 +1928,10 @@ function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
     '  "appearances": "10",\n' +
     '  "nationality": "Country Name",\n' +
     '  "table_number": 1,\n' +
-    '  "table_numbers": [1]\n' +
+    '  "table_numbers": [1],\n' +
+    '  "verified_players": [],\n' +
+    '  "statement_a_evidence": "",\n' +
+    '  "statement_b_evidence": ""\n' +
     '}'
   );
 }
@@ -2251,6 +2255,8 @@ function handleVarCheck(payload) {
         nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
         table_number: parseInt(cachedRuling.table_number, 10) || 0,
         table_numbers: Array.isArray(cachedRuling.table_numbers) ? cachedRuling.table_numbers : [],
+        statement_a_evidence: sanitizeVarText(cachedRuling.statement_a_evidence || '', 240),
+        statement_b_evidence: sanitizeVarText(cachedRuling.statement_b_evidence || '', 240),
         isError: false,
       });
     }
@@ -2296,6 +2302,8 @@ function handleVarCheck(payload) {
     nationality: '',
     table_number: 0,
     table_numbers: [],
+    statement_a_evidence: '',
+    statement_b_evidence: '',
     isError: false,
   };
 
@@ -2396,6 +2404,8 @@ function handleVarCheck(payload) {
           parsed.player_id !== undefined && parsed.player_id !== null
             ? sanitizeVarText(String(parsed.player_id), 64)
             : '';
+        varResult.statement_a_evidence = sanitizeVarText(parsed.statement_a_evidence || '', 240);
+        varResult.statement_b_evidence = sanitizeVarText(parsed.statement_b_evidence || '', 240);
         success = true;
       }
 
@@ -2450,6 +2460,13 @@ function handleVarCheck(payload) {
               'Transfer destination club does not match ' +
               theme +
               ' (club mode requires an incoming signing).';
+          } else if (
+            isNationalityMode &&
+            (!varResult.nationality || !nationalityMatches_(varResult.nationality, theme))
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify that ' + guess + ' represents ' + theme + ' internationally.';
           } else if (
             !isNationalityMode &&
             varResult.from_club &&
@@ -2583,8 +2600,11 @@ function handleVarCheck(payload) {
             tierOutcome && tierOutcome.parsed && Array.isArray(tierOutcome.parsed.verified_players)
               ? sanitizeVarStringArray_(tierOutcome.parsed.verified_players, 10, 120)
               : null;
-          var allFiveVerified = true;
-          if (clubVerifiedPlayers !== null) {
+          var allFiveVerified =
+            clubVerifiedPlayers !== null &&
+            clubVerifiedPlayers.length >= 5 &&
+            requiredPlayers.length >= 5;
+          if (allFiveVerified) {
             var normVerifiedSet = {};
             for (var vi = 0; vi < clubVerifiedPlayers.length; vi++) {
               var nv = normalizeVarText_(clubVerifiedPlayers[vi]);
@@ -2628,7 +2648,14 @@ function handleVarCheck(payload) {
               '.';
           }
         } else if (gameId === 'this_and_that') {
-          if (!rawParsedReason || rawParsedReason.length < 12) {
+          var stmtAEv = String(varResult.statement_a_evidence || '').trim();
+          var stmtBEv = String(varResult.statement_b_evidence || '').trim();
+          if (
+            !rawParsedReason ||
+            rawParsedReason.length < 12 ||
+            stmtAEv.length < 8 ||
+            stmtBEv.length < 8
+          ) {
             varResult.accepted = false;
             varResult.reason = 'VAR could not verify factual career evidence for both statements.';
           }
@@ -2644,13 +2671,57 @@ function handleVarCheck(payload) {
         payloadRevealedCount < payloadPlayers.length
       ) {
         var normReason = normalizeVarText_(varResult.reason || '');
+        var paddedNormReason = ' ' + normReason + ' ';
         var hiddenPlayers = payloadPlayers.slice(payloadRevealedCount);
+        var ignoredSpoilerParticles = {
+          de: true,
+          da: true,
+          di: true,
+          do: true,
+          du: true,
+          la: true,
+          le: true,
+          el: true,
+          al: true,
+          van: true,
+          von: true,
+          dos: true,
+          das: true,
+          del: true,
+          della: true,
+          der: true,
+          den: true,
+          ter: true,
+          ten: true,
+          los: true,
+          las: true,
+          san: true,
+          santa: true,
+          santo: true,
+          saint: true,
+        };
+        var leakedHiddenPlayer = false;
         for (var hi = 0; hi < hiddenPlayers.length; hi++) {
           var normHidden = normalizeVarText_(hiddenPlayers[hi]);
-          if (normHidden && normReason.indexOf(normHidden) !== -1) {
-            varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
+          if (!normHidden) continue;
+          if (normReason.indexOf(normHidden) !== -1) {
+            leakedHiddenPlayer = true;
             break;
           }
+          var hiddenTokens = normHidden.split(' ');
+          for (var ti = 0; ti < hiddenTokens.length; ti++) {
+            var tok = hiddenTokens[ti];
+            if (tok.length >= 4 && !ignoredSpoilerParticles[tok]) {
+              if (paddedNormReason.indexOf(' ' + tok + ' ') !== -1) {
+                leakedHiddenPlayer = true;
+                break;
+              }
+            }
+          }
+          if (leakedHiddenPlayer) break;
+        }
+        if (leakedHiddenPlayer) {
+          varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
         }
       }
     } catch (apiErr) {
@@ -2943,6 +3014,8 @@ function handleVarCheck(payload) {
     nationality: sanitizeVarText(varResult.nationality, 80),
     table_number: varResult.table_number || 0,
     table_numbers: varResult.table_numbers || [],
+    statement_a_evidence: sanitizeVarText(varResult.statement_a_evidence, 240),
+    statement_b_evidence: sanitizeVarText(varResult.statement_b_evidence, 240),
     isError: varResult.isError === true,
   };
 
@@ -4091,29 +4164,89 @@ function normalizeVarText_(str) {
 function stripClubAffixes_(normStr) {
   return String(normStr || '')
     .replace(
-      /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+      /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
       ' '
     )
     .replace(/\s+/g, ' ')
     .trim();
 }
 
+var VAR_CLUB_ALIASES_ = (function () {
+  var spec =
+    'manchester city|man city;manchester united|man utd|man united;tottenham hotspur|spurs|tottenham;' +
+    'newcastle united|newcastle;west ham united|west ham;wolverhampton wanderers|wolves|wolverhampton;' +
+    'leicester city|leicester;leeds united|leeds;brighton and hove albion|brighton|brighton hove albion;' +
+    'nottingham forest|nott m forest|nottm forest;ipswich town|ipswich;norwich city|norwich;' +
+    'swansea city|swansea;cardiff city|cardiff;new york city|new york;aston villa;' +
+    'barcelona|barca|fc barcelona;barcelona sc|barcelona sporting club|barcelona guayaquil;' +
+    'real madrid;atletico madrid|atletico|atletico de madrid;' +
+    'athletic bilbao|athletic|athletic club;sevilla|sevilla fc;real betis|betis;real sociedad;' +
+    'villarreal|villarreal cf;valencia|valencia cf;celta vigo|celta de vigo;espanyol|rcd espanyol;' +
+    'mallorca|rcd mallorca;bayern munich|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
+    'borussia dortmund|dortmund|b dortmund|bor dortmund;' +
+    'bayer leverkusen|leverkusen|b leverkusen|bayer 04 leverkusen;' +
+    'rb leipzig|leipzig|rasenballsport leipzig;borussia monchengladbach|m gladbach|borussia m gladbach;' +
+    'schalke 04|schalke|fc schalke 04;tsg hoffenheim|hoffenheim|tsg 1899 hoffenheim|1899 hoffenheim;' +
+    'mainz 05|mainz|1 fsv mainz 05|fsv mainz 05;eintracht frankfurt|frankfurt;vfb stuttgart|stuttgart;' +
+    'vfl wolfsburg|wolfsburg;1 fc nurnberg|nuremberg|nurnberg|1 fc nuremberg;' +
+    '1 fc koln|koln|cologne|fc koln;inter milan|inter|internazionale|fc internazionale|fc internazionale milano;' +
+    'ac milan|milan;juventus|juve|juventus fc;as roma|roma;ssc napoli|napoli;ss lazio|lazio;' +
+    'atalanta|atalanta bc;acf fiorentina|fiorentina;paris saint germain|psg|paris sg;' +
+    'marseille|om|olympique marseille|olympique de marseille;lyon|ol|olympique lyon|olympique lyonnais;' +
+    'as monaco|monaco;lille osc|lille|losc lille;stade rennais|rennes|stade rennais fc;' +
+    'sporting cp|sporting|sporting lisbon;sl benfica|benfica;fc porto|porto;afc ajax|ajax;' +
+    'psv eindhoven|psv;feyenoord rotterdam|feyenoord;red bull salzburg|salzburg|rb salzburg;' +
+    'club brugge|brugge|bruges;lyngby|lyngby bk|lyngby boldklub;fc copenhagen|copenhagen';
+  var out = {};
+  var groups = spec.split(';');
+  for (var gi = 0; gi < groups.length; gi++) {
+    var parts = groups[gi].split('|');
+    var canon = parts[0];
+    if (!canon) continue;
+    for (var pi = 0; pi < parts.length; pi++) {
+      if (parts[pi]) out[parts[pi]] = canon;
+    }
+  }
+  return out;
+})();
+
 /**
- * Checks whether a returned club name matches a required target/theme club name.
+ * Canonicalizes a club name using exact alias lookup before affix stripping so
+ * distinct homonyms (e.g. FC Barcelona vs Barcelona SC, AC Milan vs Inter Milan)
+ * never collapse into one another.
+ */
+function canonicalVarClub_(clubName) {
+  if (!clubName) return '';
+  var raw = String(clubName).trim();
+  var norm = normalizeVarText_(raw);
+  if (!norm) return '';
+  if (VAR_CLUB_ALIASES_[norm]) return VAR_CLUB_ALIASES_[norm];
+  // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
+  if (/-[A-Z]{2}$/.test(raw)) return norm;
+  var stripped = norm
+    .replace(
+      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
+      ''
+    )
+    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
+    .trim();
+  if (VAR_CLUB_ALIASES_[stripped]) return VAR_CLUB_ALIASES_[stripped];
+  return stripped || norm;
+}
+
+/**
+ * Checks whether a returned club name matches a required target/theme club name
+ * using normalized exact equality, stripped-affix equality, and canonical aliases
+ * (without unconstrained substring fallback).
  */
 function clubMatchesTheme_(clubName, themeName) {
   var normClub = normalizeVarText_(clubName);
   var normTheme = normalizeVarText_(themeName);
   if (!normClub || !normTheme) return false;
   if (normClub === normTheme) return true;
-  var coreClub = stripClubAffixes_(normClub) || normClub;
-  var coreTheme = stripClubAffixes_(normTheme) || normTheme;
-  if (coreClub === coreTheme) return true;
-  if (coreClub.length >= 4 && coreTheme.length >= 4) {
-    if (normClub.indexOf(coreTheme) !== -1 || normTheme.indexOf(coreClub) !== -1) {
-      return true;
-    }
-  }
+  var canonClub = canonicalVarClub_(clubName);
+  var canonTheme = canonicalVarClub_(themeName);
+  if (canonClub && canonTheme && canonClub === canonTheme) return true;
   return false;
 }
 
@@ -4131,8 +4264,9 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   }
   // Support abbreviated dotted club prefixes such as "E. Frankfurt" -> "Eintracht Frankfurt",
   // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
-  // "Vit. Guimarães" -> "Vitória Guimarães".
-  var abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep)\s+([a-z]{5,}(?:\s+[a-z]{3,})?)$/);
+  // "Vit. Guimarães" -> "Vitória Guimarães", "Indep. Santa Fe" -> "Independiente Santa Fe",
+  // "Ph. Union Acad" -> "Philadelphia Union Academy".
+  var abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
   if (abbrevMatch && abbrevMatch[1] && normEvidence.indexOf(abbrevMatch[1]) !== -1) {
     return true;
   }
