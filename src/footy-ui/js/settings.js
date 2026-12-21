@@ -8,103 +8,12 @@ import {
   escapeStatsHtml,
   faIconSvg,
   ICON_CLOSE,
+  getDisplayPrefs,
+  setDisplayPrefs,
+  applyDisplayPrefs,
 } from './core.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { trackEvent } from './analytics.js';
-
-export const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-const DEFAULT_DISPLAY_PREFS = Object.freeze({
-  theme: 'dark',
-  contrast: 'default',
-});
-
-let _memoryDisplayPrefs = null;
-
-function _normalizePrefs(raw) {
-  const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
-  const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
-  return { theme, contrast };
-}
-
-export function getDisplayPrefs() {
-  try {
-    if (typeof localStorage !== 'undefined' && localStorage) {
-      const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const normalized = _normalizePrefs(parsed);
-        _memoryDisplayPrefs = normalized;
-        return { ...normalized };
-      }
-    }
-  } catch (e) {}
-
-  if (_memoryDisplayPrefs) {
-    return { ..._memoryDisplayPrefs };
-  }
-  return { ...DEFAULT_DISPLAY_PREFS };
-}
-
-export function applyDisplayPrefs(prefs) {
-  const normalized = _normalizePrefs(prefs);
-  _memoryDisplayPrefs = normalized;
-
-  if (typeof document !== 'undefined' && document.documentElement) {
-    const root = document.documentElement;
-    if (typeof root.setAttribute === 'function') {
-      root.setAttribute('data-theme', normalized.theme);
-      root.setAttribute('data-contrast', normalized.contrast);
-    }
-    if (root.classList) {
-      if (normalized.theme === 'light') {
-        root.classList.remove('dark');
-      } else {
-        root.classList.add('dark');
-      }
-    }
-  }
-
-  return normalized;
-}
-
-export function setDisplayPrefs(partial) {
-  const current = getDisplayPrefs();
-  const next = _normalizePrefs({ ...current, ...(partial || {}) });
-  _memoryDisplayPrefs = next;
-
-  try {
-    if (typeof localStorage !== 'undefined' && localStorage) {
-      localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-    }
-  } catch (e) {}
-
-  applyDisplayPrefs(next);
-  _syncSettingsSwitchStates(next);
-
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    try {
-      const evt =
-        typeof CustomEvent === 'function'
-          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-          : { type: 'footy:display-prefs-changed', detail: { ...next } };
-      window.dispatchEvent(evt);
-    } catch (e) {}
-  }
-
-  return next;
-}
-
-function _syncSettingsSwitchStates(prefs) {
-  const current = _normalizePrefs(prefs);
-  $id('fa-toggle-dark-theme')?.setAttribute?.(
-    'aria-checked',
-    current.theme === 'dark' ? 'true' : 'false'
-  );
-  $id('fa-toggle-high-contrast')?.setAttribute?.(
-    'aria-checked',
-    current.contrast === 'high' ? 'true' : 'false'
-  );
-}
 
 function _ensureSettingsModal() {
   let modal = $id('fa-settings-modal');

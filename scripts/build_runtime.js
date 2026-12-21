@@ -73,6 +73,7 @@ const ENGINE_GAMES = [
 
 const STANDALONE_TARGETS = [
   { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
+  { src: 'games/footy-route-prefetch.js', out: 'games/footy-route-prefetch.min.js', js: true },
   {
     src: 'games/footy-i18n.js',
     out: 'games/footy-i18n.en.min.js',
@@ -145,7 +146,178 @@ function stripModuleSyntax(source) {
   let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\n?/gm, '');
   // Remove leading `export ` keyword on top-level declarations.
   out = out.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
+  // Replace ESM-only import.meta.url for compatibility IIFE bundles.
+  out = out.replace(/\bimport\.meta\.url\b/g, "''");
   return out.trim();
+}
+
+function buildFootyUiCompatEntry() {
+  return `function initFootyUIRuntime(global) {
+  if (enforceCanonicalDomain()) {
+    return;
+  }
+
+  bindGameStartListeners();
+
+  const _te = (name) => (params) => trackEvent(name, params);
+  const _challengeApi = {
+    getActiveChallenge,
+    compareChallengeResults,
+    getChallengeName,
+    setChallengeName,
+  };
+
+  // ────────────────────────────────────────────────────────
+  // Public API
+  // ────────────────────────────────────────────────────────
+  global.FootyUI = {
+    FootyAnnouncer,
+    announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
+    announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
+    announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
+    FootyCatalog,
+    loadCatalog: (type) => FootyCatalog.loadSeed(type),
+    FootyDialog,
+    moveFocusSafely,
+    preserveFocusOnRemoval,
+    FootyDropdown,
+    formatPlayerBadge,
+    reportCatalogError,
+    FootyLives,
+    FootyModal,
+    FootyStorage,
+    FootyWrongGuesses,
+    buildBackInTimeLinks,
+    initAccentColor,
+    initGameNote,
+    isSpanishLocale,
+    showGuessError,
+    shakeElement,
+    share,
+    shareWhatsApp,
+    buildShareText,
+    buildShareUrl,
+    getUrlSource,
+    buildEmojiGrid,
+    remapEmojiGrid,
+    formatFee,
+    formatCompetition,
+    formatMatchDate,
+    todayStr,
+    toast,
+    confirm: confirmModal,
+    showFeedback,
+    openFeedback,
+    getActiveGameMetadata,
+    submitFeedbackPayload,
+    initContactForm,
+    initReportBugForm,
+    initSupportForms,
+    startVarReview,
+    createVarLifecycleController,
+    getVarState: () => varState,
+    trackEvent,
+    trackGuess: _te('guess'),
+    trackHint: _te('hint'),
+    trackSkip: _te('skip'),
+    trackGiveUp: _te('give_up'),
+    trackExtraLife: _te('extra_life'),
+    trackVarAppeal: _te('var_appeal'),
+    trackVarDecision: _te('var_decision'),
+    trackGameEnd: _te('game_end'),
+    syncPuzzleOverrides,
+    resolveOverrideSteps,
+    resolveOverridePlayerId,
+    upsertOverridePlayer,
+    getVisitorId,
+    getSessionId,
+    normalizeStr,
+    CLUB_ALIASES,
+    canonicalClub,
+    stripClubAffixes,
+    evidenceMentionsClub,
+    isClubMatch,
+    isPlayerMatch,
+    dedupePlayers,
+    initPWAInstall,
+    showIOSInstallSheet,
+    renderPWABanner,
+    initLanguageSwitcher,
+    initHowToPlay,
+    ONBOARDING_REGISTRY,
+    resolveOnboardingGameId,
+    shouldAutoOpenHowToPlay,
+    initStatsModal,
+    openStatsModal,
+    closeStatsModal,
+    computeGameStatsData,
+    DISPLAY_PREFS_STORAGE_KEY,
+    getDisplayPrefs,
+    setDisplayPrefs,
+    applyDisplayPrefs,
+    initDisplaySettings,
+    openSettingsModal,
+    closeSettingsModal,
+    CHALLENGE_SCHEMA_VERSION,
+    CHALLENGE_NAME_STORAGE_KEY,
+    sanitizeChallengeName,
+    getChallengeName,
+    setChallengeName,
+    encodeChallengePayload,
+    decodeChallengePayload,
+    compareChallengeResults,
+    getActiveChallenge,
+    syncChallengePuzzleNum,
+    dismissChallengeBanner,
+    renderChallengeBanner,
+    initChallenge,
+    _challengeApi,
+    _loadChallenge: () => Promise.resolve(_challengeApi),
+    initGameSuggestions,
+    GAMES_REGISTRY,
+    FootyDailyProgress,
+    isNewGame,
+    getGamePuzzleNum,
+    prefersReducedMotion,
+    scrollToElement,
+    renderOutcomeBadge,
+    FootyConsent,
+  };
+
+  global.FootyConsent = FootyConsent;
+
+  // DOM Ready Auto-initializations
+  const _bootFootyUI = () => {
+    FootyAnnouncer.init();
+    initAnalyticsAndConsent();
+    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const hasActiveLeague = Boolean(global.FootyLeagueMode && global.FootyLeagueMode.active);
+    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
+    if (!pendingLeague && !hasActiveLeague) trackEvent('page_view');
+    initFeedbackSystem();
+    initSupportForms();
+    initPWAInstall();
+    initLanguageSwitcher();
+    initDelegatedAnalyticsTracking();
+    initHowToPlay();
+    initStatsModal();
+    initDisplaySettings();
+    if (!pendingLeague && !hasActiveLeague) {
+      initChallenge();
+      autoInitSuggestions();
+    }
+  };
+  if (
+    document.readyState === 'loading' ||
+    (document.readyState === 'interactive' && document.currentScript?.defer)
+  ) {
+    document.addEventListener('DOMContentLoaded', _bootFootyUI);
+  } else {
+    _bootFootyUI();
+  }
+}
+
+initFootyUIRuntime(window);`;
 }
 
 function compactDiacriticMapSource(rawSource) {
@@ -334,13 +506,17 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
 }
 async function buildFootyUiJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
-  const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
-  const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
-  const manifestPath = path.join(ROOT, 'games', 'catalog', 'players', '_manifest.json');
+  const gamesDir = path.join(ROOT, 'games');
+  const devOutfile = path.join(gamesDir, 'footy-ui.js');
+  const manifestPath = path.join(gamesDir, 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
+    if (modName === 'index.js') {
+      chunks.push(`  // ── Module: src/footy-ui/js/index.js ──\n${buildFootyUiCompatEntry()}`);
+      continue;
+    }
     const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
     const body = stripModuleSyntax(raw).replace(
       /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
@@ -367,9 +543,12 @@ async function buildFootyUiJs(bilingualKeys) {
   });
 
   const minResult = await esbuild.build({
-    entryPoints: [path.join(jsDir, 'index.js')],
+    entryPoints: { 'footy-ui.min': path.join(jsDir, 'index.js') },
     bundle: true,
-    format: 'iife',
+    format: 'esm',
+    splitting: true,
+    outdir: gamesDir,
+    chunkNames: 'chunks/[name]-[hash]',
     target: 'es2022',
     minify: true,
     charset: 'utf8',
@@ -400,16 +579,17 @@ async function buildFootyUiJs(bilingualKeys) {
       },
     ],
     write: false,
-    outfile: minOutfile,
   });
-  const minContent = compactMinJsInlineStyles(
-    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
-  );
 
-  return [
-    { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
-    { relOut: 'games/footy-ui.min.js', absOut: minOutfile, content: minContent },
-  ];
+  const esmOutputs = minResult.outputFiles
+    .map((file) => {
+      const relOut = path.relative(ROOT, file.path).split(path.sep).join('/');
+      const content = compactMinJsInlineStyles(compactHtmlTemplateWhitespace(file.text));
+      return { relOut, absOut: file.path, content };
+    })
+    .sort((a, b) => a.relOut.localeCompare(b.relOut));
+
+  return [{ relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent }, ...esmOutputs];
 }
 
 async function buildFootyShellJs(bilingualKeys) {
@@ -688,6 +868,13 @@ async function main() {
     outputs.push(...buildStandaloneTarget(target, bilingualKeys));
   }
 
+  const chunksDir = path.join(ROOT, 'games', 'chunks');
+  const expectedChunks = new Set(
+    outputs
+      .filter((item) => item.relOut.startsWith('games/chunks/'))
+      .map((item) => path.basename(item.relOut))
+  );
+
   const stale = [];
   for (const item of outputs) {
     const kb = (Buffer.byteLength(item.content, 'utf8') / 1024).toFixed(1);
@@ -703,6 +890,21 @@ async function main() {
       fs.mkdirSync(path.dirname(item.absOut), { recursive: true });
       fs.writeFileSync(item.absOut, item.content, 'utf8');
       console.log(`  ${item.relOut}  ${kb}kb`);
+    }
+  }
+
+  if (fs.existsSync(chunksDir)) {
+    for (const name of fs.readdirSync(chunksDir).sort()) {
+      if (!expectedChunks.has(name)) {
+        const relChunk = `games/chunks/${name}`;
+        if (checkOnly) {
+          stale.push(`${relChunk} (orphaned)`);
+          console.log(`  [check] ${relChunk}  ORPHANED`);
+        } else {
+          fs.unlinkSync(path.join(chunksDir, name));
+          console.log(`  [removed orphan] ${relChunk}`);
+        }
+      }
     }
   }
 

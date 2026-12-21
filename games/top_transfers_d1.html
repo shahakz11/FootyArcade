@@ -49,6 +49,7 @@
 </noscript>
 <link rel="stylesheet" href="../games/tailwind.min.css?v=19"/>
 <link rel="stylesheet" href="../games/footy-ui.min.css?v=19"/>
+    <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",_=m.includes("/es/games/")?"../../games/":"../games/",f=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(f),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${_}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||/^(?:top_scorers|linem_up|club_connect)$/.test(s)))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${_}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,p=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",h=p?`${y}/_pools/${$(p)}.json${g(e.pools?.[p]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=h,t.poolPromise=h?c(h):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(f),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
@@ -94,12 +95,12 @@
 <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
 <div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+<a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Prev</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
+<a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Next</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
@@ -136,7 +137,7 @@ Fill the transfers table below for the given club or nationality. Use the search
 <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
 </button>
-<button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
+<button id="give-up-btn" class="inline-flex items-center gap-1 min-h-[36px] px-3 py-2 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
 <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
 </button>
 </div>
@@ -613,11 +614,11 @@ CLOSE
 </div>
 </div>
 
-<script src="../games/footy-i18n.en.min.js?v=19"></script>
-<script src="../games/footy-ui.min.js?v=19"></script>
-<script src="../games/footy-permalink.min.js?v=19"></script>
-<script src="../games/footy-league-mode.min.js?v=19"></script>
-<script src="../games/footy-top10-engine.min.js?v=19"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=19"></script>
+<script type="module" src="../games/footy-ui.min.js?v=19"></script>
+<script defer src="../games/footy-permalink.min.js?v=19"></script>
+<script defer src="../games/footy-league-mode.min.js?v=19"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=19"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Al-Rayyan", "transfers": [{"player_id": 742095, "player_name": "Gabriel Pereira", "from_club_name": "New York City", "to_club_name": "Al-Rayyan", "transfer_fee": "10000000.0", "transfer_date": "2023-07-22"}, {"player_id": 22750, "player_name": "Nilmar", "from_club_name": "Villarreal", "to_club_name": "Al-Rayyan", "transfer_fee": "10000000.0", "transfer_date": "2012-07-16"}, {"player_id": 348263, "player_name": "Róger Guedes", "from_club_name": "Corinthians", "to_club_name": "Al-Rayyan", "transfer_fee": "9100000.0", "transfer_date": "2023-08-09"}, {"player_id": 298589, "player_name": "David García", "from_club_name": "Osasuna", "to_club_name": "Al-Rayyan", "transfer_fee": "8750000.0", "transfer_date": "2024-08-01"}, {"player_id": 964580, "player_name": "Wesley", "from_club_name": "Internacional", "to_club_name": "Al-Rayyan", "transfer_fee": "8500000.0", "transfer_date": "2025-09-03"}, {"player_id": 88103, "player_name": "James Rodríguez", "from_club_name": "Everton", "to_club_name": "Al-Rayyan", "transfer_fee": "8000000.0", "transfer_date": "2021-09-22"}, {"player_id": 29287, "player_name": "Amara Diané", "from_club_name": "Paris Saint-Germain", "to_club_name": "Al-Rayyan", "transfer_fee": "8000000.0", "transfer_date": "2008-07-01"}, {"player_id": 637782, "player_name": "André Amaro", "from_club_name": "Vit. Guimarães", "to_club_name": "Al-Rayyan", "transfer_fee": "7750000.0", "transfer_date": "2023-08-09"}, {"player_id": 129592, "player_name": "Julien De Sart", "from_club_name": "KAA Gent", "to_club_name": "Al-Rayyan", "transfer_fee": "7000000.0", "transfer_date": "2024-07-30"}, {"player_id": 546036, "player_name": "Gregore", "from_club_name": "Botafogo", "to_club_name": "Al-Rayyan", "transfer_fee": "6020000.0", "transfer_date": "2025-07-19"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -628,6 +629,6 @@ CLOSE
         const DAY_OFFSET       = 1;
     </script>
 <!-- Micro-interaction Script -->
-<script src="../games/engines/top_transfers.min.js?v=19"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=19"></script>
 </body>
 </html>

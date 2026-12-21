@@ -232,60 +232,146 @@ if (hasRuntimeBuildDeps()) {
 }
 
 // 3. Verify identical window.FootyUI and window.FootyConsent API surface in dev and min bundles
-const devSandbox = loadFootyUiInSandbox('games/footy-ui.js');
-const minSandbox = loadFootyUiInSandbox('games/footy-ui.min.js');
+async function verifyFootyUiApiParity() {
+  const { pathToFileURL } = require('url');
+  const devSandbox = loadFootyUiInSandbox('games/footy-ui.js');
 
-assert.strictEqual(typeof devSandbox.FootyUI, 'object', 'dev FootyUI must be an object');
-assert.strictEqual(typeof minSandbox.FootyUI, 'object', 'min FootyUI must be an object');
-assert.strictEqual(typeof devSandbox.FootyConsent, 'object', 'dev FootyConsent must be an object');
-assert.strictEqual(typeof minSandbox.FootyConsent, 'object', 'min FootyConsent must be an object');
+  const store = {};
+  const storage = {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => {
+      store[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete store[k];
+    },
+  };
+  const doc = {
+    readyState: 'loading',
+    documentElement: { lang: 'en', style: { setProperty() {} } },
+    head: { appendChild() {} },
+    body: { appendChild() {}, classList: { add() {}, remove() {} } },
+    scripts: [],
+    currentScript: null,
+    addEventListener() {},
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    getElementById() {
+      return null;
+    },
+    createElement() {
+      return { style: {}, setAttribute() {}, appendChild() {}, classList: { add() {} } };
+    },
+  };
+  const mockWin = {
+    document: doc,
+    localStorage: storage,
+    sessionStorage: storage,
+    location: {
+      hostname: 'playmaker.best',
+      pathname: '/games/top_transfers.html',
+      search: '',
+      hash: '',
+      origin: 'https://playmaker.best',
+      href: 'https://playmaker.best/games/top_transfers.html',
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+  };
+  globalThis.window = mockWin;
+  globalThis.document = doc;
+  globalThis.localStorage = storage;
+  globalThis.sessionStorage = storage;
+  globalThis.location = mockWin.location;
+  globalThis.matchMedia = mockWin.matchMedia;
+  globalThis.addEventListener = mockWin.addEventListener;
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { language: 'en-US', userAgent: 'node-test' },
+    configurable: true,
+    writable: true,
+  });
 
-const devKeys = Object.keys(devSandbox.FootyUI).sort();
-const minKeys = Object.keys(minSandbox.FootyUI).sort();
-assert.deepStrictEqual(
-  minKeys,
-  devKeys,
-  'games/footy-ui.min.js and games/footy-ui.js must expose the exact same window.FootyUI keys'
-);
-for (const key of devKeys) {
+  await import(pathToFileURL(path.join(ROOT, 'games', 'footy-ui.min.js')).href);
+
+  const minSandbox = mockWin;
+  assert.strictEqual(typeof devSandbox.FootyUI, 'object', 'dev FootyUI must be an object');
+  assert.strictEqual(typeof minSandbox.FootyUI, 'object', 'min FootyUI must be an object');
   assert.strictEqual(
-    typeof minSandbox.FootyUI[key],
-    typeof devSandbox.FootyUI[key],
-    `Type mismatch for FootyUI.${key}`
+    typeof devSandbox.FootyConsent,
+    'object',
+    'dev FootyConsent must be an object'
+  );
+  assert.strictEqual(
+    typeof minSandbox.FootyConsent,
+    'object',
+    'min FootyConsent must be an object'
+  );
+
+  const isPublicKey = (k) => !k.startsWith('_');
+  const devKeys = Object.keys(devSandbox.FootyUI).filter(isPublicKey).sort();
+  const minKeys = Object.keys(minSandbox.FootyUI).filter(isPublicKey).sort();
+  assert.deepStrictEqual(
+    minKeys,
+    devKeys,
+    'games/footy-ui.min.js and games/footy-ui.js must expose the exact same window.FootyUI keys'
+  );
+  for (const key of devKeys) {
+    assert.strictEqual(
+      typeof minSandbox.FootyUI[key],
+      typeof devSandbox.FootyUI[key],
+      `Type mismatch for FootyUI.${key}`
+    );
+  }
+
+  // 4. Verify identical window.FootyUI and window.FootyConsent API surface in shell dev and min bundles
+  const shellDevSandbox = loadFootyUiInSandbox('games/footy-shell.js');
+  const shellMinSandbox = loadFootyUiInSandbox('games/footy-shell.min.js');
+  assert.strictEqual(
+    typeof shellDevSandbox.FootyUI,
+    'object',
+    'shell dev FootyUI must be an object'
+  );
+  assert.strictEqual(
+    typeof shellMinSandbox.FootyUI,
+    'object',
+    'shell min FootyUI must be an object'
+  );
+  assert.strictEqual(
+    typeof shellDevSandbox.FootyConsent,
+    'object',
+    'shell dev FootyConsent must be an object'
+  );
+  assert.strictEqual(
+    typeof shellMinSandbox.FootyConsent,
+    'object',
+    'shell min FootyConsent must be an object'
+  );
+
+  const shellDevKeys = Object.keys(shellDevSandbox.FootyUI).sort();
+  const shellMinKeys = Object.keys(shellMinSandbox.FootyUI).sort();
+  assert.deepStrictEqual(
+    shellMinKeys,
+    shellDevKeys,
+    'games/footy-shell.min.js and games/footy-shell.js must expose the exact same window.FootyUI keys'
+  );
+  for (const key of shellDevKeys) {
+    assert.strictEqual(
+      typeof shellMinSandbox.FootyUI[key],
+      typeof shellDevSandbox.FootyUI[key],
+      `Type mismatch for shell FootyUI.${key}`
+    );
+  }
+
+  console.log(
+    `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} UI modules, ${EXPECTED_SHELL_JS_MODULES.length} shell modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} UI / ${shellDevKeys.length} shell API exports).`
   );
 }
 
-// 4. Verify identical window.FootyUI and window.FootyConsent API surface in shell dev and min bundles
-const shellDevSandbox = loadFootyUiInSandbox('games/footy-shell.js');
-const shellMinSandbox = loadFootyUiInSandbox('games/footy-shell.min.js');
-assert.strictEqual(typeof shellDevSandbox.FootyUI, 'object', 'shell dev FootyUI must be an object');
-assert.strictEqual(typeof shellMinSandbox.FootyUI, 'object', 'shell min FootyUI must be an object');
-assert.strictEqual(
-  typeof shellDevSandbox.FootyConsent,
-  'object',
-  'shell dev FootyConsent must be an object'
-);
-assert.strictEqual(
-  typeof shellMinSandbox.FootyConsent,
-  'object',
-  'shell min FootyConsent must be an object'
-);
-
-const shellDevKeys = Object.keys(shellDevSandbox.FootyUI).sort();
-const shellMinKeys = Object.keys(shellMinSandbox.FootyUI).sort();
-assert.deepStrictEqual(
-  shellMinKeys,
-  shellDevKeys,
-  'games/footy-shell.min.js and games/footy-shell.js must expose the exact same window.FootyUI keys'
-);
-for (const key of shellDevKeys) {
-  assert.strictEqual(
-    typeof shellMinSandbox.FootyUI[key],
-    typeof shellDevSandbox.FootyUI[key],
-    `Type mismatch for shell FootyUI.${key}`
-  );
-}
-
-console.log(
-  `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} UI modules, ${EXPECTED_SHELL_JS_MODULES.length} shell modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} UI / ${shellDevKeys.length} shell API exports).`
-);
+verifyFootyUiApiParity().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

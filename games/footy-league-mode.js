@@ -201,7 +201,9 @@
     const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
+      window.FootyUI?.initChallenge?.();
       window.FootyUI?.initHowToPlay?.();
+      window.FootyUI?.initGameSuggestions?.();
     }
     return res;
   }
@@ -308,6 +310,21 @@
     } catch (_) {
       return '';
     }
+  }
+
+  function normalizePrefetchUrl(url) {
+    if (typeof url !== 'string' || !url) return '';
+    try {
+      if (
+        typeof URL === 'function' &&
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.href
+      ) {
+        return new URL(url, window.location.href).href;
+      }
+    } catch (_) {}
+    return url;
   }
 
   function resolveLeaguePackUrl(league, gameId) {
@@ -1241,26 +1258,42 @@
           return origBoot(opts, startFn);
         }
 
-        const fetchFn =
-          opts && typeof opts.fetchFn === 'function'
-            ? opts.fetchFn
-            : typeof fetch === 'function'
-              ? fetch
-              : null;
-        if (!fetchFn) {
+        const hasCustomFetch = Boolean(opts && typeof opts.fetchFn === 'function');
+        const fetchFn = hasCustomFetch ? opts.fetchFn : typeof fetch === 'function' ? fetch : null;
+
+        const manifestUrl = resolveLeaguePackUrl(parsed.league, gameId);
+        let consumedPrefetch = null;
+        if (!hasCustomFetch && typeof window !== 'undefined' && window.__faRoutePrefetch) {
+          const prefetch = window.__faRoutePrefetch;
+          if (
+            prefetch.type === 'league' &&
+            prefetch.manifestPromise &&
+            normalizePrefetchUrl(prefetch.manifestUrl) === normalizePrefetchUrl(manifestUrl)
+          ) {
+            window.__faRoutePrefetch = null;
+            consumedPrefetch = prefetch;
+          }
+        }
+
+        if (!fetchFn && !consumedPrefetch) {
           return fallbackToDaily(opts, startFn, origBoot);
         }
 
         pendingLoad = true;
 
-        const fetchJson = (url) =>
-          fetchFn(url).then((resp) => {
+        const fetchJson = (url) => {
+          if (!fetchFn) return Promise.reject(new Error('Fetch unavailable'));
+          return fetchFn(url).then((resp) => {
             if (!resp || !resp.ok) throw new Error('League pack HTTP error');
             return resp.json();
           });
+        };
 
-        const manifestUrl = resolveLeaguePackUrl(parsed.league, gameId);
-        return fetchJson(manifestUrl)
+        const manifestPromise = consumedPrefetch
+          ? consumedPrefetch.manifestPromise
+          : fetchJson(manifestUrl);
+
+        return manifestPromise
           .then((manifest) => {
             const total =
               manifest && Number.isFinite(Number(manifest.count)) ? Number(manifest.count) : 0;
@@ -1290,10 +1323,23 @@
               prefetchedPoolId && manifest.pools && manifest.pools[prefetchedPoolId]
                 ? String(manifest.pools[prefetchedPoolId])
                 : '';
+            const prefetchedPoolUrl = prefetchedPoolId
+              ? resolveLeaguePoolUrl(prefetchedPoolId, prefetchedPoolHash)
+              : '';
 
-            const chunkPromise = fetchJson(chunkUrl);
+            const chunkPromise =
+              consumedPrefetch &&
+              consumedPrefetch.chunkPromise &&
+              normalizePrefetchUrl(consumedPrefetch.chunkUrl) === normalizePrefetchUrl(chunkUrl)
+                ? consumedPrefetch.chunkPromise
+                : fetchJson(chunkUrl);
             const poolPromise = prefetchedPoolId
-              ? fetchJson(resolveLeaguePoolUrl(prefetchedPoolId, prefetchedPoolHash))
+              ? consumedPrefetch &&
+                consumedPrefetch.poolPromise &&
+                normalizePrefetchUrl(consumedPrefetch.poolUrl) ===
+                  normalizePrefetchUrl(prefetchedPoolUrl)
+                ? consumedPrefetch.poolPromise
+                : fetchJson(prefetchedPoolUrl)
               : Promise.resolve(null);
 
             return Promise.all([chunkPromise, poolPromise]).then(([chunk, prefetchedPool]) => {

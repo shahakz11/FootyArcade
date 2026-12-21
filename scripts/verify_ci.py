@@ -112,6 +112,15 @@ STAGES: dict[str, tuple[Check, ...]] = {
             ),
         ),
         Check(
+            name="Verify web PNG dimensions and byte budgets",
+            runtime="python",
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_web_image_budgets.py",
+            ),
+        ),
+        Check(
             name="Verify VAR guardrails on compiled pages",
             runtime="python",
             args=(

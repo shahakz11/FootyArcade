@@ -136,13 +136,6 @@ FootyUI.bootGamePermalink(
           heroDisplay.textContent = pName;
           heroDisplay.classList.add('text-accent');
         }
-        const heroMeta = document.getElementById('mystery-player-meta-display');
-        const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
-        if (heroMeta) {
-          heroMeta.textContent = `${pNat} · ${pPos} · ${peakStr}`;
-          heroMeta.classList.remove('hidden');
-        }
-
         const natVal =
           typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
             ? FootyI18n.translateNationality(pNat)
@@ -151,6 +144,14 @@ FootyUI.bootGamePermalink(
           typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
             ? FootyI18n.translatePosition(pPos)
             : pPos;
+
+        const heroMeta = document.getElementById('mystery-player-meta-display');
+        const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+        if (heroMeta) {
+          heroMeta.textContent = `${natVal} · ${posVal} · ${peakStr}`;
+          heroMeta.classList.remove('hidden');
+        }
+
         const natEl = document.getElementById('mystery-nat-text');
         if (natEl) natEl.textContent = natVal;
         const posEl = document.getElementById('mystery-pos-text');
@@ -161,7 +162,8 @@ FootyUI.bootGamePermalink(
         document.getElementById('player-pos-badge')?.classList.remove('hidden');
 
         document.getElementById('modal-mystery-player').textContent = pName;
-        document.getElementById('modal-player-meta').textContent = `${pNat} · ${pPos} · ${peakStr}`;
+        document.getElementById('modal-player-meta').textContent =
+          `${natVal} · ${posVal} · ${peakStr}`;
 
         document.getElementById('modal-best').textContent = stats.bestStreak || 0;
 
@@ -715,14 +717,6 @@ FootyUI.bootGamePermalink(
         heroDisplay.textContent = pName;
         heroDisplay.classList.add('text-accent');
       }
-      const heroMeta = document.getElementById('mystery-player-meta-display');
-      const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
-      if (heroMeta) {
-        heroMeta.textContent = `${pNat} · ${pPos} · ${peakStr}`;
-        heroMeta.classList.remove('hidden');
-      }
-
-      // Reveal hint badges
       const natVal =
         typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function'
           ? FootyI18n.translateNationality(pNat)
@@ -731,6 +725,15 @@ FootyUI.bootGamePermalink(
         typeof FootyI18n !== 'undefined' && typeof FootyI18n.translatePosition === 'function'
           ? FootyI18n.translatePosition(pPos)
           : pPos;
+
+      const heroMeta = document.getElementById('mystery-player-meta-display');
+      const peakStr = FootyI18n.t('teammates_peak_value', { val: Math.round(pVal / 1000000) });
+      if (heroMeta) {
+        heroMeta.textContent = `${natVal} · ${posVal} · ${peakStr}`;
+        heroMeta.classList.remove('hidden');
+      }
+
+      // Reveal hint badges
       const natEl = document.getElementById('mystery-nat-text');
       if (natEl) natEl.textContent = natVal;
       const posEl = document.getElementById('mystery-pos-text');
@@ -741,7 +744,8 @@ FootyUI.bootGamePermalink(
       document.getElementById('player-pos-badge')?.classList.remove('hidden');
 
       document.getElementById('modal-mystery-player').textContent = pName;
-      document.getElementById('modal-player-meta').textContent = `${pNat} · ${pPos} · ${peakStr}`;
+      document.getElementById('modal-player-meta').textContent =
+        `${natVal} · ${posVal} · ${peakStr}`;
       document.getElementById('modal-best').textContent = stats.bestStreak || 0;
 
       const bitLinks = isBackInTime

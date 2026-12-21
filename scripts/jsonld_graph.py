@@ -30,6 +30,9 @@ LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
 
 # All 76 non-daily canonical routes tracked via content-hash manifest
 NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
+    # 2 Bilingual League Directory Indexes (EN + ES)
+    "leagues/index.html",
+    "es/ligas/index.html",
     # 14 League & Competition Hubs (7 EN + 7 ES)
     "leagues/premier-league/index.html",
     "leagues/la-liga/index.html",

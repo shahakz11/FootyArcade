@@ -291,11 +291,19 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     pd_num, _ = pfn(d_off, g.get("launchDate", ""), game_id=gid)
                     if pd_num is None:
                         continue
-                    self.assertIn(
-                        f'href="{game_prefix}{gid}_d{d_off}.html"',
-                        html,
-                        f"{rel_dir} missing playable archive link for {gid} d{d_off}",
-                    )
+                    rel_archive = f"{game_prefix.lstrip('/')}{gid}_d{d_off}.html"
+                    if (REPO_ROOT / rel_archive).is_file():
+                        self.assertIn(
+                            f'href="{game_prefix}{gid}_d{d_off}.html"',
+                            html,
+                            f"{rel_dir} missing playable archive link for {gid} d{d_off}",
+                        )
+                    else:
+                        self.assertNotIn(
+                            f'href="{game_prefix}{gid}_d{d_off}.html"',
+                            html,
+                            f"{rel_dir} emitted dead archive link for missing file {rel_archive}",
+                        )
                     mname = g.get("name_es", g["name"]) if lang == "es" else g["name"]
                     p0 = today_pnums.get(gid)
                     if p0 is not None and p0 != pd_num:
@@ -304,6 +312,73 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                             html,
                             f"Today's {gid} puzzle #{p0} leaked into {rel_dir}",
                         )
+
+                # Every emitted archive anchor on the dated archive page must resolve to an existing file on disk
+                emitted_archive_hrefs = set(
+                    re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
+                )
+                for href in sorted(emitted_archive_hrefs):
+                    disk_path = REPO_ROOT / href.lstrip("/")
+                    self.assertTrue(
+                        disk_path.is_file(),
+                        f"{rel_dir} links to non-existent archive file: {href}",
+                    )
+
+    def test_missing_archive_files_omit_dead_links_and_keep_solution_recaps(self):
+        """Missing d1..d7 archive HTML files must produce href=None and omit dead archive links."""
+        import os
+
+        from scripts import build_content_hubs
+
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Create only one archive file (top_transfers_d1.html) in EN and none in ES
+            os.makedirs(os.path.join(tmpdir, "games"), exist_ok=True)
+            with open(os.path.join(tmpdir, "games", "top_transfers_d1.html"), "w") as f:
+                f.write("<html></html>")
+
+            answers_data = build_trivia_and_answers.build_yesterday_answers_data(
+                self.live_games, pfn, today_date, root_dir=tmpdir
+            )
+            en_html = build_trivia_and_answers.render_answers_hub(
+                build_content_hubs, answers_data, lang="en"
+            )
+            es_html = build_trivia_and_answers.render_answers_hub(
+                build_content_hubs, answers_data, lang="es"
+            )
+
+            self.assertIn('href="/games/top_transfers_d1.html"', en_html)
+            self.assertNotIn('href="/games/top_transfers_d2.html"', en_html)
+            self.assertNotIn('href="None"', en_html)
+            self.assertNotIn('href="/es/games/top_transfers_d1.html"', es_html)
+            self.assertEqual(
+                re.findall(r'href="/es/games/[a-z0-9_]+_d[1-7]\.html"', es_html),
+                [],
+                "ES answers hub must emit zero archive links when no ES archive files exist",
+            )
+            # Solution recaps must still be preserved even when archive links are omitted
+            self.assertIn('id="recap-d1"', en_html)
+            self.assertIn('id="recap-d1"', es_html)
+
+            # Dated archive pages must also omit dead links and never emit href="None"
+            day1 = answers_data["recap_days"][0]
+            dated_en = build_trivia_and_answers.render_dated_answers_archive_page(
+                build_content_hubs, answers_data, day1, lang="en"
+            )
+            dated_es = build_trivia_and_answers.render_dated_answers_archive_page(
+                build_content_hubs, answers_data, day1, lang="es"
+            )
+            self.assertIn('href="/games/top_transfers_d1.html"', dated_en)
+            self.assertNotIn('href="None"', dated_en)
+            self.assertNotIn('href="None"', dated_es)
+            self.assertEqual(
+                re.findall(r'href="/es/games/[a-z0-9_]+_d[1-7]\.html"', dated_es),
+                [],
+                "ES dated archive page must emit zero archive links when no ES archive files exist",
+            )
 
     def test_prune_stale_dated_archives_removes_old_directories(self):
         """Verify stale YYYY-MM-DD directories older than 7 days are pruned under answers/ and es/respuestas/."""
@@ -444,11 +519,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 118 URLs (104 core canonical pages including all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides + 14 rolling dated answer archives)
+        # sitemap.xml has 120 URLs (106 core canonical pages including /leagues/, /es/ligas/, all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides + 14 rolling dated answer archives)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 118)
+        self.assertEqual(len(locs), 120)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 
