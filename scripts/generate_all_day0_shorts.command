@@ -11,7 +11,7 @@ echo ""
 
 # 1. Health check local HTTP server on port 8080
 check_server() {
-    curl -s -o /null -w "%{http_code}" http://localhost:8080/games/top_transfers.html 2>/dev/null
+    curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/games/top_transfers.html 2>/dev/null
 }
 
 HTTP_CODE=$(check_server)
@@ -22,7 +22,11 @@ if [ "$HTTP_CODE" != "200" ]; then
     PORT_PID=$(lsof -t -i :8080 2>/dev/null)
     if [ -n "$PORT_PID" ]; then
         echo "🧹 Clearing stale server process (PID $PORT_PID)..."
-        kill -9 $PORT_PID 2>/dev/null || true
+        while IFS= read -r pid; do
+            if [ -n "$pid" ]; then
+                kill -9 "$pid" 2>/dev/null || true
+            fi
+        done <<< "$PORT_PID"
         sleep 1
     fi
     # Start fresh server
@@ -54,4 +58,4 @@ echo "======================================================="
 echo ""
 
 # Keep window open briefly if clicked in Finder
-read -t 5 -p "Press enter to exit..." || true
+read -r -t 5 -p "Press enter to exit..." || true

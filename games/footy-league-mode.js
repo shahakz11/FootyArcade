@@ -47,6 +47,28 @@
 
   let activeState = null;
   let pendingLoad = false;
+  const replaySessions = typeof WeakMap === 'function' ? new WeakMap() : null;
+  let fallbackReplaySession = null;
+
+  function getReplaySession(st) {
+    if (!st) return null;
+    if (replaySessions) {
+      let sess = replaySessions.get(st);
+      if (!sess) {
+        sess = { results: Object.create(null), inProgress: Object.create(null) };
+        replaySessions.set(st, sess);
+      }
+      return sess;
+    }
+    if (!fallbackReplaySession || fallbackReplaySession.state !== st) {
+      fallbackReplaySession = {
+        state: st,
+        results: Object.create(null),
+        inProgress: Object.create(null),
+      };
+    }
+    return fallbackReplaySession;
+  }
 
   function resolveLeagueHubUrl(slug, es) {
     if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) return es ? '/es/' : '/';
@@ -81,11 +103,29 @@
     const st = activeState;
     if (!st || (gameIdArg && st.gameId !== gameIdArg)) return null;
     const total = Math.max(1, Number(st.total) || 1);
+    const puzzles = Array.isArray(st.puzzles) ? st.puzzles : null;
+    const hrefSource = puzzles || st.manifest || null;
+
+    if (st.isReplay) {
+      const currentDone = Math.min(total, Math.max(1, (Number(st.index) || 0) + 1));
+      const hasNext = st.index + 1 < total;
+      const nextIdx = hasNext ? st.index + 1 : -1;
+      const nextHref =
+        nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource, true) : null;
+      return {
+        solved: currentDone,
+        total,
+        remaining: Math.max(0, total - currentDone),
+        percent: Math.round((currentDone / total) * 100),
+        allCompleted: !hasNext,
+        nextIndex: nextIdx,
+        nextHref,
+      };
+    }
+
     const data = readLeagueStorage(st.gameId, st.slug);
     const solvedSet = getSolvedPuzzleNums(data);
     const solved = Math.min(total, solvedSet.size);
-    const puzzles = Array.isArray(st.puzzles) ? st.puzzles : null;
-    const hrefSource = puzzles || st.manifest || null;
 
     let nextIdx = -1;
     if (solved < total) {
@@ -103,7 +143,8 @@
       }
     }
 
-    const nextHref = nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource) : null;
+    const nextHref =
+      nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource, false) : null;
     return {
       solved,
       total,
@@ -137,7 +178,7 @@
     try {
       const params = new URLSearchParams(window.location.search);
       let changed = false;
-      for (const k of ['league', 'p', 'idx', 'match']) {
+      for (const k of ['league', 'p', 'idx', 'match', 'replay']) {
         if (params.has(k)) {
           params.delete(k);
           changed = true;
@@ -220,8 +261,10 @@
     const rawPage = params ? params.get('p') || params.get('idx') || '1' : '1';
     const parsedPage = parseInt(rawPage, 10);
     const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const rawReplay = params ? (params.get('replay') || '').trim().toLowerCase() : '';
+    const replay = rawReplay === '1' || rawReplay === 'true';
 
-    return { league: slug, match, page, isStatic: Boolean(!querySlug && staticSlug) };
+    return { league: slug, match, page, replay, isStatic: Boolean(!querySlug && staticSlug) };
   }
 
   function resolveLeaguePacksBase() {
@@ -322,8 +365,18 @@
     return Math.max(0, Math.min(total - 1, page - 1));
   }
 
-  function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles) {
+  function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles, replay) {
     const isStatic = getStaticLeagueSlug() === slug;
+    const useReplay =
+      replay !== undefined
+        ? Boolean(replay)
+        : Boolean(
+            activeState &&
+            activeState.isReplay &&
+            activeState.gameId === gameId &&
+            activeState.slug === slug
+          );
+    const replaySuffix = useReplay ? '&replay=1' : '';
     if (gameId === 'linem_up' && manifestOrPuzzles) {
       let mid = '';
       if (Array.isArray(manifestOrPuzzles)) {
@@ -338,13 +391,13 @@
       }
       if (mid) {
         return isStatic
-          ? `?match=${encodeURIComponent(mid)}`
-          : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}`;
+          ? `?match=${encodeURIComponent(mid)}${replaySuffix}`
+          : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}${replaySuffix}`;
       }
     }
     return isStatic
-      ? `?p=${index + 1}`
-      : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}`;
+      ? `?p=${index + 1}${replaySuffix}`
+      : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}${replaySuffix}`;
   }
 
   const lmIcon = (name, size = 16) =>
@@ -382,6 +435,10 @@
       'display:inline-flex;align-items:center;padding:.18rem .55rem;border-radius:9999px;' +
       'background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);' +
       'color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;}' +
+      '#fa-league-mode-bar .fa-lm-replay-badge{' +
+      'display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:9999px;' +
+      'background:rgba(var(--fa-accent-rgb,57,255,20),.14);border:1px solid rgba(var(--fa-accent-rgb,57,255,20),.42);' +
+      'color:var(--fa-accent,#39ff14);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
       '#fa-league-mode-bar .fa-lm-btn,.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-err-btn{' +
       'display:inline-flex;align-items:center;justify-content:center;}' +
       '#fa-league-mode-bar .fa-lm-btn{' +
@@ -446,11 +503,11 @@
       const es = isSpanish();
       const prevHref =
         state.index > 0
-          ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles)
+          ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles, state.isReplay)
           : null;
       const nextHref =
         state.index < state.total - 1
-          ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles)
+          ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles, state.isReplay)
           : null;
 
       const prevLabel = es ? 'Anterior' : 'Previous';
@@ -475,10 +532,15 @@
       bar.id = 'fa-league-mode-bar';
       bar.setAttribute('aria-label', navAria);
       bar.setAttribute('data-league', state.slug);
+      const replayBadgeHtml = state.isReplay
+        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${es ? 'REPETICION' : 'REPLAY'}</span>`
+        : '';
+
       bar.innerHTML =
         `<div class="fa-lm-left">` +
         `<span class="fa-lm-badge">${lmIcon(iconName)}<span>${escapeHtml(state.leagueName)}</span></span>` +
         `<span id="fa-lm-counter" class="fa-lm-counter">${state.index + 1} / ${state.total}</span>` +
+        replayBadgeHtml +
         `</div>` +
         `<div class="fa-lm-actions">` +
         prevHtml +
@@ -638,6 +700,25 @@
     }
   }
 
+  function stripCardQueryParams(href) {
+    const str = String(href || '');
+    const qIdx = str.indexOf('?');
+    if (qIdx === -1) return str;
+    const pathPart = str.slice(0, qIdx);
+    const hashIdx = str.indexOf('#', qIdx);
+    const queryPart = hashIdx === -1 ? str.slice(qIdx + 1) : str.slice(qIdx + 1, hashIdx);
+    const hashPart = hashIdx === -1 ? '' : str.slice(hashIdx);
+    try {
+      const params = new URLSearchParams(queryPart);
+      params.delete('p');
+      params.delete('replay');
+      const qs = params.toString();
+      return `${pathPart}${qs ? `?${qs}` : ''}${hashPart}`;
+    } catch (_) {
+      return str.replace(/[?&](?:p=\d+|replay=[^&#]*)/gi, '');
+    }
+  }
+
   function hydrateLeagueHub() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
       return null;
@@ -684,11 +765,11 @@
       totalPuzzles += packTotal;
 
       const rawHref = card.getAttribute('data-base-href') || card.getAttribute('href') || '';
-      const baseHref = rawHref.replace(/[?&]p=\d+$/i, '');
+      const baseHref = stripCardQueryParams(rawHref);
       card.setAttribute('data-base-href', baseHref);
       const sep = baseHref.includes('?') ? '&' : '?';
       const targetHref = isCompleted
-        ? `${baseHref}${sep}p=1`
+        ? `${baseHref}${sep}p=1&replay=1`
         : solved > 0
           ? `${baseHref}${sep}p=${nextNum}`
           : baseHref;
@@ -818,16 +899,85 @@
     return { leagueSlug, totalSolved, totalPuzzles, resumeTarget: firstResume || firstUnfinished };
   }
 
+  function injectModalReplayCta() {
+    const st = activeState;
+    if (!st || typeof document === 'undefined') return;
+    const ctaWrap = document.getElementById('fa-modal-next-game-wrap');
+    if (!ctaWrap) return;
+    const hasHubCta = Boolean(
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-hub-cta')) ||
+      String(ctaWrap.innerHTML || '').includes('fa-modal-league-hub-cta')
+    );
+    if (!hasHubCta) return;
+
+    const existing =
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-replay-link')) ||
+      (Array.isArray(ctaWrap.children)
+        ? ctaWrap.children.find((ch) => ch && ch.id === 'fa-modal-league-replay-link')
+        : null);
+    if (existing && existing.parentNode && typeof existing.parentNode.removeChild === 'function') {
+      existing.parentNode.removeChild(existing);
+    }
+
+    const es = isSpanish();
+    const replayHref = buildPuzzleHref(
+      st.gameId,
+      st.slug,
+      0,
+      st.manifest || st.puzzles || null,
+      true
+    );
+    const replayLabel = es ? 'REPETIR PACK' : 'REPLAY PACK';
+    const replayLink = document.createElement('a');
+    replayLink.id = 'fa-modal-league-replay-link';
+    replayLink.className = 'fa-modal-league-hub-link';
+    replayLink.setAttribute('href', replayHref);
+    replayLink.setAttribute('data-league', st.slug);
+    replayLink.innerHTML = `${lmIcon('rotate_right', 14)}<span>${escapeHtml(replayLabel)}</span>`;
+    if (typeof replayLink.addEventListener === 'function') {
+      replayLink.addEventListener('click', () => {
+        const track = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
+        if (typeof track !== 'function') return;
+        track('league_nav_click', {
+          league_id: st.slug,
+          method: 'replay_pack',
+          to_game: st.gameId,
+          useBeacon: true,
+          extraDetails: 'surface: end_modal | action: replay_pack',
+        });
+      });
+    }
+
+    const dailyLink =
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-daily-link')) ||
+      null;
+    if (
+      dailyLink &&
+      dailyLink.parentNode === ctaWrap &&
+      typeof ctaWrap.insertBefore === 'function'
+    ) {
+      ctaWrap.insertBefore(replayLink, dailyLink);
+    } else if (typeof ctaWrap.appendChild === 'function') {
+      ctaWrap.appendChild(replayLink);
+    }
+  }
+
   function installRuntimeWrappers() {
     if (typeof window === 'undefined') return;
     window.FootyUI = window.FootyUI || {};
 
     const origBoot = window.FootyUI.bootGamePermalink;
     const origStorage = window.FootyUI.FootyStorage;
+    const origModal = window.FootyUI.FootyModal;
     const origInitDayNav = window.FootyUI.initDayNavigation;
     const origBuildBit = window.FootyUI.buildBackInTimeLinks;
 
-    if (typeof origStorage === 'function' && typeof origStorage.setScopeResolver === 'function') {
+    const hasScopeResolver =
+      typeof origStorage === 'function' && typeof origStorage.setScopeResolver === 'function';
+    if (hasScopeResolver) {
       origStorage.setScopeResolver((gameId) => {
         if (!activeState || !gameId || String(gameId).indexOf('_league_') !== -1) return gameId;
         const supported = LEAGUE_MODES[activeState.slug];
@@ -836,18 +986,175 @@
         }
         return gameId;
       });
-    } else if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
+    }
+    if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
       function ScopedFootyStorage(gameId, opts) {
         if (opts && opts.dailyOnly) {
           return new origStorage(gameId, opts);
         }
-        const isLeagueActive = Boolean(activeState && activeState.gameId === gameId);
-        const scopedId = isLeagueActive ? activeState.storageGameId : gameId;
-        const nextOpts = isLeagueActive ? Object.assign({ persistentPack: true }, opts) : opts;
-        return new origStorage(scopedId, nextOpts);
+        let base;
+        if (hasScopeResolver) {
+          base = new origStorage(gameId, opts);
+        } else {
+          const isLeagueActive = Boolean(activeState && activeState.gameId === gameId);
+          const scopedId = isLeagueActive ? activeState.storageGameId : gameId;
+          const nextOpts = isLeagueActive ? Object.assign({ persistentPack: true }, opts) : opts;
+          base = new origStorage(scopedId, nextOpts);
+        }
+        if (!base || typeof base !== 'object') return base;
+
+        const isReplayForGame = () =>
+          Boolean(activeState && activeState.isReplay && activeState.gameId === gameId);
+
+        const origGetPuzzleResult =
+          typeof base.getPuzzleResult === 'function' ? base.getPuzzleResult.bind(base) : null;
+        const origHasPlayedPuzzle =
+          typeof base.hasPlayedPuzzle === 'function' ? base.hasPlayedPuzzle.bind(base) : null;
+        const origRecordResult =
+          typeof base.recordResult === 'function' ? base.recordResult.bind(base) : null;
+        const origSaveInProgress =
+          typeof base.saveInProgress === 'function' ? base.saveInProgress.bind(base) : null;
+        const origGetInProgress =
+          typeof base.getInProgress === 'function' ? base.getInProgress.bind(base) : null;
+        const origClearInProgress =
+          typeof base.clearInProgress === 'function' ? base.clearInProgress.bind(base) : null;
+        const origResetPuzzle =
+          typeof base.resetPuzzle === 'function' ? base.resetPuzzle.bind(base) : null;
+
+        if (origGetPuzzleResult) {
+          base.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              return (sess && sess.results[String(puzzleNum)]) || null;
+            }
+            return origGetPuzzleResult(puzzleNum, isBackInTime);
+          };
+        }
+        if (origHasPlayedPuzzle) {
+          base.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              return Boolean(sess && sess.results[String(puzzleNum)]);
+            }
+            return origHasPlayedPuzzle(puzzleNum, isBackInTime);
+          };
+        }
+        if (origRecordResult) {
+          base.recordResult = (
+            puzzleNum,
+            won,
+            score,
+            maxScore,
+            isBackInTime = false,
+            outcome = null,
+            extra = null
+          ) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (sess) {
+                delete sess.inProgress[key];
+                const resolvedOutcome = outcome || (won ? 'win' : 'loss');
+                const today = new Date().toISOString().slice(0, 10);
+                const baseRes = {
+                  won: Boolean(won),
+                  outcome: resolvedOutcome,
+                  score,
+                  maxScore,
+                  date: today,
+                };
+                sess.results[key] =
+                  extra && typeof extra === 'object' && !Array.isArray(extra)
+                    ? Object.assign({}, extra, baseRes)
+                    : baseRes;
+              }
+              return typeof base.getStats === 'function'
+                ? base.getStats()
+                : { played: 1, won: won ? 1 : 0, streak: 0, bestStreak: 0, history: {} };
+            }
+            return origRecordResult(puzzleNum, won, score, maxScore, isBackInTime, outcome, extra);
+          };
+        }
+        if (origSaveInProgress) {
+          base.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (sess && !sess.results[key]) {
+                sess.inProgress[key] = state;
+              }
+              return;
+            }
+            return origSaveInProgress(puzzleNum, state, isBackInTime);
+          };
+        }
+        if (origGetInProgress) {
+          base.getInProgress = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (!sess || sess.results[key]) return null;
+              return Object.prototype.hasOwnProperty.call(sess.inProgress, key)
+                ? sess.inProgress[key]
+                : null;
+            }
+            return origGetInProgress(puzzleNum, isBackInTime);
+          };
+        }
+        if (origClearInProgress) {
+          base.clearInProgress = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              if (sess) {
+                if (puzzleNum != null) {
+                  delete sess.inProgress[String(puzzleNum)];
+                } else {
+                  sess.inProgress = Object.create(null);
+                }
+              }
+              return;
+            }
+            return origClearInProgress(puzzleNum, isBackInTime);
+          };
+        }
+        if (origResetPuzzle) {
+          base.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              if (sess) {
+                const key = String(puzzleNum);
+                delete sess.results[key];
+                delete sess.inProgress[key];
+              }
+              return typeof base.getStats === 'function' ? base.getStats() : { history: {} };
+            }
+            return origResetPuzzle(puzzleNum, isBackInTime);
+          };
+        }
+        return base;
+      }
+      if (hasScopeResolver) {
+        ScopedFootyStorage.setScopeResolver = origStorage.setScopeResolver;
       }
       ScopedFootyStorage.__faLeagueWrapped = true;
       window.FootyUI.FootyStorage = ScopedFootyStorage;
+    }
+
+    if (typeof origModal === 'function' && !origModal.__faLeagueWrapped) {
+      function WrappedFootyModal(cfg) {
+        const instance = new origModal(cfg);
+        if (instance && typeof instance.show === 'function') {
+          const origShow = instance.show.bind(instance);
+          instance.show = function (opts) {
+            const res = origShow(opts);
+            injectModalReplayCta();
+            return res;
+          };
+        }
+        return instance;
+      }
+      WrappedFootyModal.__faLeagueWrapped = true;
+      window.FootyUI.FootyModal = WrappedFootyModal;
     }
 
     if (typeof origInitDayNav === 'function' && !origInitDayNav.__faLeagueWrapped) {
@@ -1006,11 +1313,13 @@
                 : idx + 1;
 
             const prevHref =
-              idx > 0 ? buildPuzzleHref(gameId, parsed.league, idx - 1, manifest) : null;
+              idx > 0
+                ? buildPuzzleHref(gameId, parsed.league, idx - 1, manifest, parsed.replay)
+                : null;
             const nextIndex = idx + 1 < total ? idx + 1 : null;
             const nextHref =
               nextIndex !== null
-                ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest)
+                ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest, parsed.replay)
                 : null;
 
             activeState = {
@@ -1024,6 +1333,7 @@
               prevHref,
               nextIndex,
               nextHref,
+              isReplay: Boolean(parsed.replay),
               puzzleNum,
               puzzleId: entry.id || puzzleNum,
               matchId: entry.match_id || '',

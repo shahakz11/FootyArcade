@@ -125,6 +125,19 @@ jobs:
       - name: Run actionlint
         run: actionlint .github/workflows/*.yml
 
+      - name: Run shell syntax and ShellCheck lint
+        run: |
+          set -euo pipefail
+          mapfile -t shell_files < <(git ls-files '*.command' '*.sh')
+          if [ "${#shell_files[@]}" -eq 0 ]; then
+            echo "No tracked .command or .sh files found."
+            exit 0
+          fi
+          for script in "${shell_files[@]}"; do
+            bash -n "$script"
+          done
+          shellcheck "${shell_files[@]}"
+
       - name: Install pinned pre-commit
         run: python -m pip install --disable-pip-version-check pre-commit==4.7.0
 

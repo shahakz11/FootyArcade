@@ -1142,5 +1142,314 @@ class TestBilingualSpanishAutoReply(unittest.TestCase):
         self.assertIn("enlace en la bio", ig_es.lower())
 
 
+class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
+    """Tests for all 5 daily video mode pool loaders, Passport FC exact nationality
+    matching across all 1,440 rows, Lin'em Up & Career Flight caption extraction and
+    routing, strict Career Flight club matching, and YouTube dry-run ledger guard."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.all_pools = get_all_active_daily_answer_pools()
+
+    def test_get_all_active_daily_answer_pools_loads_all_five_daily_video_modes(self):
+        pool_types = {p.get("type") for p in self.all_pools}
+        for required_type in (
+            "passport_fc",
+            "player_chain",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+            "career_flight",
+        ):
+            self.assertIn(
+                required_type,
+                pool_types,
+                f"Expected pool type {required_type!r} in get_all_active_daily_answer_pools()",
+            )
+
+        lu_pools = [p for p in self.all_pools if p.get("type") == "linem_up"]
+        cf_pools = [p for p in self.all_pools if p.get("type") == "career_flight"]
+        self.assertGreater(len(lu_pools), 0)
+        self.assertGreater(len(cf_pools), 0)
+
+        # Verify Lin'em Up pool structure (game_day, clash_name, 6 hidden starters)
+        first_lu = lu_pools[0]
+        self.assertIsInstance(first_lu["game_day"], int)
+        self.assertTrue(first_lu["clash_name"])
+        self.assertEqual(len(first_lu["players"]), 6)
+
+        # Verify Career Flight pool structure (game_day, player_name, ordered clubs)
+        first_cf = cf_pools[0]
+        self.assertIsInstance(first_cf["game_day"], int)
+        self.assertTrue(first_cf["player_name"])
+        self.assertGreaterEqual(len(first_cf["players"]), 2)
+
+    def test_all_1440_passport_fc_rows_resolve_without_misses_or_country_collisions(self):
+        import csv
+        import json
+
+        csv_path = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+
+        self.assertEqual(len(rows), 1440, f"Expected 1,440 Passport FC rows, found {len(rows)}")
+
+        # Map each unique (club, nationality) to its first occurrence pool
+        first_by_key = {}
+        for row in rows:
+            key = (normalize_text(row["club"]), normalize_text(row["nationality"]))
+            first_by_key.setdefault(key, json.loads(row["valid_players"]))
+
+        passport_pools = [p for p in self.all_pools if p.get("type") == "passport_fc"]
+        self.assertEqual(len(passport_pools), 1440)
+
+        for idx, row in enumerate(rows, start=1):
+            club = row["club"]
+            nat = row["nationality"]
+            expected = first_by_key[(normalize_text(club), normalize_text(nat))]
+
+            yt_title = f"Name ONE {nat} player for {club} (No one else will say) ⚽️ #Shorts"
+            extracted = extract_pool_from_caption(yt_title, passport_pools)
+            self.assertIsNotNone(
+                extracted,
+                f"Row {idx} ({club} / {nat}) returned None for caption: {yt_title!r}",
+            )
+            self.assertEqual(
+                extracted,
+                expected,
+                f"Row {idx} ({club} / {nat}) resolved to wrong pool",
+            )
+
+        # Explicitly verify Ireland vs Northern Ireland collision rows (1114, 1150, 1217)
+        for row_num, expected_club, expected_nat in (
+            (1114, "Manchester City", "Northern Ireland"),
+            (1150, "Newcastle United", "Northern Ireland"),
+            (1217, "Manchester United", "Ireland"),
+        ):
+            row = rows[row_num - 1]
+            self.assertEqual(row["club"], expected_club)
+            self.assertEqual(row["nationality"], expected_nat)
+            expected_players = json.loads(row["valid_players"])
+
+            for caption in (
+                f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
+                f"Name ONE {expected_nat} player to play for {expected_club} that NO ONE ELSE in the comments will say.",
+                f"Nombra UN jugador de {expected_nat} en {expected_club} (Nadie más lo dirá) ⚽️ #Shorts",
+            ):
+                extracted = extract_pool_from_caption(caption, passport_pools)
+                self.assertEqual(
+                    extracted,
+                    expected_players,
+                    f"Collision on row {row_num} ({expected_club} / {expected_nat}) for {caption!r}",
+                )
+
+        # Verify multi-word and hyphenated nationalities resolve in both EN and ES
+        for target_nat in (
+            "Bosnia and Herzegovina",
+            "Guinea-Bissau",
+            "Central African Republic",
+            "Trinidad and Tobago",
+            "United Arab Emirates",
+        ):
+            sample = next(r for r in rows if r["nationality"] == target_nat)
+            expected_players = json.loads(sample["valid_players"])
+            en_cap = f"Name ONE {target_nat} player for {sample['club']} (No one else will say) ⚽️ #Shorts"
+            es_cap = f"Nombra UN jugador de {target_nat} en {sample['club']} (Nadie más lo dirá) ⚽️ #Shorts"
+            self.assertEqual(extract_pool_from_caption(en_cap, passport_pools), expected_players)
+            self.assertEqual(extract_pool_from_caption(es_cap, passport_pools), expected_players)
+
+    def test_linem_up_caption_extraction_and_youtube_mode_routing(self):
+        import json
+        from scripts.auto_reply_comments import build_reply_message
+
+        json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
+        with open(json_path, "r", encoding="utf-8") as f:
+            games = json.load(f)
+
+        entry = games[0]
+        day = entry["game_day"]
+        clash = entry["clash_name"]
+        season = entry["season"]
+        round_name = entry["round"]
+        expected_hidden = list(
+            dict.fromkeys(entry["home_hidden_players"] + entry["away_hidden_players"])
+        )
+
+        # YouTube EN (title + description) and Instagram EN/ES captions matching upload_daily_shorts.py
+        yt_caption_en = (
+            f"{clash}: Who was BETTER in their prime? ⚔️ #Shorts\n"
+            f"⚔️ LINE'M UP #{day}: {clash} ({season} {round_name})!\n\n"
+            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?"
+        )
+        ig_caption_es = (
+            f"⚔️ LINE'M UP #{day}: {clash} ({season} {round_name})\n\n"
+            f"¡8 duelos de titulares en su mejor momento!"
+        )
+
+        for cap in (yt_caption_en, ig_caption_es):
+            extracted = extract_pool_from_caption(cap, self.all_pools)
+            self.assertEqual(extracted, expected_hidden)
+            matched_pool = next(p for p in self.all_pools if p.get("players") is extracted)
+            self.assertEqual(matched_pool["type"], "linem_up")
+
+        # Verify hidden starter matching and YouTube reply UTM routing
+        starter = expected_hidden[0]
+        self.assertEqual(
+            match_comment_to_pool(starter, expected_hidden, pool_type="linem_up"), starter
+        )
+        reply = build_reply_message(starter, platform="youtube", game_id="linem_up", lang="en")
+        self.assertIn("/games/linem_up.html", reply)
+        self.assertIn("utm_medium=comment_reply", reply)
+
+    def test_career_flight_caption_extraction_strict_club_matching_and_routing(self):
+        from scripts.auto_reply_comments import build_reply_message
+
+        cf_pools = [p for p in self.all_pools if p.get("type") == "career_flight"]
+        sample_players = ["Sam Beukema", "Anthony Elanga", "N'Golo Kanté", "Matt O'Riley"]
+
+        for player_name in sample_players:
+            pool_entry = next((p for p in cf_pools if p.get("player_name") == player_name), None)
+            self.assertIsNotNone(pool_entry, f"Expected Career Flight pool for {player_name}")
+            expected_clubs = pool_entry["players"]
+
+            for cap in (
+                f"{player_name}'s Career Flight Map! ✈️🌍 Where Did He Play? #Shorts",
+                f"✈️🌍 {player_name.upper()}'S COMPLETE CAREER FLIGHT MAP!\n12,000 km flown",
+                f"🚗 {player_name.upper()}'S COMPLETE CAREER ROAD TRIP!\n500 km driven",
+                f"✈️🚗 {player_name.upper()}'S COMPLETE CAREER JOURNEY!\n5,000 km traveled",
+                f"¡Mapa de vuelos de {player_name}! ✈️🌍 ¿Dónde jugó? #Shorts",
+                f"✈️🚗 ¡TODA LA TRAYECTORIA DE {player_name.upper()}!\n5,000 km recorridos",
+            ):
+                extracted = extract_pool_from_caption(cap, self.all_pools)
+                self.assertEqual(extracted, expected_clubs, f"Failed on caption: {cap!r}")
+                matched_pool = next(p for p in self.all_pools if p.get("players") is extracted)
+                self.assertEqual(matched_pool["type"], "career_flight")
+
+        # Strict club matching: full club names & safe affix-stripped names match;
+        # generic words ("united", "city", "forest") and common chatter ("nice video") do NOT.
+        clubs_pool = ["Manchester United", "Nottingham Forest", "Atalanta BC", "Nice"]
+        self.assertEqual(
+            match_comment_to_pool(
+                "Manchester United for sure", clubs_pool, pool_type="career_flight"
+            ),
+            "Manchester United",
+        )
+        self.assertEqual(
+            match_comment_to_pool("Atalanta!", clubs_pool, pool_type="career_flight"),
+            "Atalanta BC",
+        )
+        self.assertEqual(
+            match_comment_to_pool("OGC Nice", clubs_pool, pool_type="career_flight"),
+            "Nice",
+        )
+        self.assertEqual(
+            match_comment_to_pool("Nice", clubs_pool, pool_type="career_flight"),
+            "Nice",
+        )
+        self.assertIsNone(match_comment_to_pool("United", clubs_pool, pool_type="career_flight"))
+        self.assertIsNone(match_comment_to_pool("Forest", clubs_pool, pool_type="career_flight"))
+        self.assertIsNone(
+            match_comment_to_pool("Nice video bro!", clubs_pool, pool_type="career_flight")
+        )
+        self.assertIsNone(
+            match_comment_to_pool("Great career journey", clubs_pool, pool_type="career_flight")
+        )
+
+        # Verify YouTube reply routes career_flight via GAME_ROUTE_ALIASES to transfer_destination
+        reply = build_reply_message(
+            "Manchester United", platform="youtube", game_id="career_flight", lang="en"
+        )
+        self.assertIn("/games/transfer_destination.html", reply)
+        self.assertIn("utm_medium=comment_reply", reply)
+
+    def test_youtube_dry_run_does_not_create_or_modify_ledger_on_already_replied_comment(self):
+        import json
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ledger_path = os.path.join(tmpdir, "youtube_replies_ledger.json")
+
+            mock_yt = MagicMock()
+            mock_yt.channels.return_value.list.return_value.execute.return_value = {
+                "items": [{"id": "UC_PLAYMAKER", "snippet": {"title": "Playmaker"}}]
+            }
+            mock_yt.commentThreads.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "thread_already",
+                        "snippet": {
+                            "videoId": "vid_lu_1",
+                            "totalReplyCount": 1,
+                            "topLevelComment": {
+                                "id": "comment_already_1",
+                                "snippet": {
+                                    "authorDisplayName": "Viewer1",
+                                    "authorChannelId": {"value": "UC_VIEWER"},
+                                    "textOriginal": "Cristiano Ronaldo",
+                                },
+                            },
+                        },
+                        "replies": {
+                            "comments": [
+                                {
+                                    "snippet": {
+                                        "authorChannelId": {"value": "UC_PLAYMAKER"},
+                                    }
+                                }
+                            ]
+                        },
+                    }
+                ]
+            }
+            mock_yt.videos.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "vid_lu_1",
+                        "snippet": {
+                            "title": "Real Madrid vs Atlético de Madrid: Who was BETTER? #Shorts",
+                            "description": "⚔️ LINE'M UP #1: Real Madrid vs Atlético de Madrid",
+                        },
+                    }
+                ]
+            }
+
+            # Case 1: Ledger file does not exist -> must remain absent after dry_run=True
+            with (
+                patch.object(ar, "YT_LEDGER_FILE", ledger_path),
+                patch.object(ar, "get_youtube_service", return_value=mock_yt),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=self.all_pools),
+            ):
+                ar.run_youtube_auto_replies(dry_run=True, limit=5)
+
+            self.assertFalse(
+                os.path.exists(ledger_path),
+                "dry_run=True must not create YT_LEDGER_FILE",
+            )
+            mock_yt.comments.return_value.insert.assert_not_called()
+
+            # Case 2: Ledger file already exists -> must remain byte-for-byte unmodified after dry_run=True
+            initial_data = {"existing_comment": {"status": "replied"}}
+            with open(ledger_path, "w", encoding="utf-8") as f:
+                json.dump(initial_data, f)
+            with open(ledger_path, "r", encoding="utf-8") as f:
+                before_content = f.read()
+
+            with (
+                patch.object(ar, "YT_LEDGER_FILE", ledger_path),
+                patch.object(ar, "get_youtube_service", return_value=mock_yt),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=self.all_pools),
+            ):
+                ar.run_youtube_auto_replies(dry_run=True, limit=5)
+
+            with open(ledger_path, "r", encoding="utf-8") as f:
+                after_content = f.read()
+            self.assertEqual(
+                after_content,
+                before_content,
+                "dry_run=True must not modify an existing YT_LEDGER_FILE",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
