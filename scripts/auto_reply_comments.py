@@ -323,50 +323,167 @@ def load_played_with_pools(csv_path=None):
         return []
 
 
+def load_linem_up_pools(json_path=None):
+    """
+    Ingests data/daily_linem_up_games.json and returns structured answer pools:
+    [
+        {
+            "type": "linem_up",
+            "game_day": int,
+            "clash_name": str,
+            "players": [hidden_starter_1, ..., hidden_starter_6],
+        },
+        ...
+    ]
+    """
+    if json_path is None:
+        json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
+
+    if not os.path.exists(json_path):
+        return []
+
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            entries = json.load(f)
+
+        pools = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                day = int(entry.get("game_day", 0))
+            except (ValueError, TypeError):
+                continue
+            clash_name = str(entry.get("clash_name") or "").strip()
+            home_hidden = entry.get("home_hidden_players") or []
+            away_hidden = entry.get("away_hidden_players") or []
+            hidden_players = list(
+                dict.fromkeys(
+                    p.strip()
+                    for p in (*home_hidden, *away_hidden)
+                    if isinstance(p, str) and p.strip()
+                )
+            )
+            if not hidden_players:
+                continue
+            pools.append(
+                {
+                    "type": "linem_up",
+                    "game_day": day,
+                    "clash_name": clash_name,
+                    "players": hidden_players,
+                }
+            )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading linem_up games from {json_path}: {e}")
+        return []
+
+
+def load_career_flight_pools(csv_path=None):
+    """
+    Ingests daily_destination_games.csv, groups by (game_day, player_name),
+    and returns structured answer pools containing each player's ordered clubs:
+    [
+        {
+            "type": "career_flight",
+            "game_day": int,
+            "player_name": str,
+            "players": [club_1, club_2, ...],
+        },
+        ...
+    ]
+    """
+    if csv_path is None:
+        csv_path = os.path.join(BASE_DIR, "daily_destination_games.csv")
+
+    if not os.path.exists(csv_path):
+        return []
+
+    import csv
+    from collections import OrderedDict
+
+    puzzles = OrderedDict()
+    try:
+        with open(csv_path, "r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                try:
+                    day = int(row.get("game_day", 0))
+                except (ValueError, TypeError):
+                    continue
+                player_name = str(row.get("player_name") or "").strip()
+                if not player_name:
+                    continue
+                key = (day, player_name)
+                if key not in puzzles:
+                    puzzles[key] = []
+                for col in ("from_club_name", "to_club_name"):
+                    club = str(row.get(col) or "").strip()
+                    if club and club not in puzzles[key]:
+                        puzzles[key].append(club)
+
+        pools = []
+        for (day, player_name), clubs in puzzles.items():
+            if not clubs:
+                continue
+            pools.append(
+                {
+                    "type": "career_flight",
+                    "game_day": day,
+                    "player_name": player_name,
+                    "players": clubs,
+                }
+            )
+        return pools
+    except Exception as e:
+        print(f"⚠️ Error loading career_flight games from {csv_path}: {e}")
+        return []
+
+
 def get_all_active_daily_answer_pools():
-    """Extracts answer pools from all daily CSVs for broad matching."""
+    """Extracts answer pools from all daily CSVs and JSONs for broad matching."""
+    import csv
+
+    csv.field_size_limit(max(csv.field_size_limit(), 10 * 1024 * 1024))
     pools = []
 
     # 1. Passport FC
     p_csv = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
     if os.path.exists(p_csv):
         try:
-            import pandas as pd
-
-            df = pd.read_csv(p_csv)
-            for _, row in df.iterrows():
-                valid = json.loads(row.get("valid_players", "[]"))
-                pools.append(
-                    {
-                        "type": "passport_fc",
-                        "entity_1": row.get("club"),
-                        "entity_2": row.get("nationality"),
-                        "players": valid,
-                    }
-                )
-        except Exception:
-            pass
+            with open(p_csv, "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    valid = json.loads(row.get("valid_players") or "[]")
+                    pools.append(
+                        {
+                            "type": "passport_fc",
+                            "entity_1": row.get("club") or "",
+                            "entity_2": row.get("nationality") or "",
+                            "players": valid,
+                        }
+                    )
+        except Exception as e:
+            print(f"⚠️ Error loading passport_fc games: {e}")
 
     # 2. Player Chain
     c_csv = os.path.join(BASE_DIR, "daily_player_chain_games.csv")
     if os.path.exists(c_csv):
         try:
-            import pandas as pd
-
-            df = pd.read_csv(c_csv)
-            for _, row in df.iterrows():
-                valid = json.loads(row.get("valid_players", "[]"))
-                clubs = json.loads(row.get("active_clubs", "[]"))
-                pools.append(
-                    {
-                        "type": "player_chain",
-                        "entity_1": clubs[0] if len(clubs) > 0 else "",
-                        "entity_2": clubs[1] if len(clubs) > 1 else "",
-                        "players": valid,
-                    }
-                )
-        except Exception:
-            pass
+            with open(c_csv, "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    valid = json.loads(row.get("valid_players") or "[]")
+                    clubs = json.loads(row.get("active_clubs") or "[]")
+                    pools.append(
+                        {
+                            "type": "player_chain",
+                            "entity_1": clubs[0] if len(clubs) > 0 else "",
+                            "entity_2": clubs[1] if len(clubs) > 1 else "",
+                            "players": valid,
+                        }
+                    )
+        except Exception as e:
+            print(f"⚠️ Error loading player_chain games: {e}")
 
     # 3. Played With
     try:
@@ -379,22 +496,34 @@ def get_all_active_daily_answer_pools():
     tt_csv = os.path.join(BASE_DIR, "daily_this_and_that_games.csv")
     if os.path.exists(tt_csv):
         try:
-            import pandas as pd
-
-            df = pd.read_csv(tt_csv)
-            for _, row in df.iterrows():
-                valid = json.loads(row.get("answer_names", "[]"))
-                pools.append(
-                    {
-                        "type": "this_and_that",
-                        "game_day": int(row.get("game_day", 1)),
-                        "statement_a": row.get("statement_a", ""),
-                        "statement_b": row.get("statement_b", ""),
-                        "players": valid,
-                    }
-                )
+            with open(tt_csv, "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    valid = json.loads(row.get("answer_names") or "[]")
+                    pools.append(
+                        {
+                            "type": "this_and_that",
+                            "game_day": int(row.get("game_day") or 1),
+                            "statement_a": row.get("statement_a") or "",
+                            "statement_b": row.get("statement_b") or "",
+                            "players": valid,
+                        }
+                    )
         except Exception as e:
             print(f"⚠️ Error loading this_and_that games: {e}")
+
+    # 5. Lin'em Up
+    try:
+        lu_pools = load_linem_up_pools()
+        pools.extend(lu_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading linem_up games: {e}")
+
+    # 6. Career Flight (Transfer Destination)
+    try:
+        cf_pools = load_career_flight_pools()
+        pools.extend(cf_pools)
+    except Exception as e:
+        print(f"⚠️ Error loading career_flight games: {e}")
 
     return pools
 
@@ -403,12 +532,15 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     """
     Parses a video title or caption to extract the corresponding answer pool.
     Supports:
+    - This & That: day number or statement pair
+    - Lin'em Up: 'LINE'M UP #<day>' header or clash name
+    - Career Flight: player career flight/journey/road trip headers (EN & ES)
     - Played With day numbers: e.g. 'Played With #19', 'Played With Day 19', 'Who Am I? #19'
-    - Passport FC: (Country + Club)
+    - Passport FC: (Country + Club) with exact normalized nationality equality
     - Player Chain: (Club A + Club B)
     - Played With teammate clue list: if >= 2 teammates match a puzzle's teammate list
 
-    Returns list of valid player names, or None if unrecognized.
+    Returns list of valid answers, or None if unrecognized.
     Guards against returning all historical players.
     """
     if not caption_or_title:
@@ -447,6 +579,52 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 sb = normalize_text(pool.get("statement_b", ""))
                 if sa and sb and sa in norm_text and sb in norm_text:
                     return pool.get("players", [])
+
+    # ── Pattern 0b: Lin'em Up (Day Number or Clash Name) ──
+    pattern_lu = r"\bline['’]?m\s+up\b[^\w\d\n\r]*(?:(?:day|dia|puzzle|reto)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    pattern_lu_tag = r"#linemup_?(\d+)\b"
+    m_lu = re.search(pattern_lu, caption_or_title, re.IGNORECASE) or re.search(
+        pattern_lu_tag, caption_or_title, re.IGNORECASE
+    )
+    if m_lu:
+        lu_day = int(next(g for g in m_lu.groups() if g is not None))
+        for pool in all_pools:
+            if pool.get("type") == "linem_up" and pool.get("game_day") == lu_day:
+                return pool.get("players", [])
+
+    if (
+        "line m up" in norm_text
+        or "linem up" in norm_text
+        or "linemup" in norm_text
+        or "hidden starters" in norm_text
+    ):
+        for pool in all_pools:
+            if pool.get("type") == "linem_up":
+                norm_clash = normalize_text(pool.get("clash_name", ""))
+                if norm_clash and norm_clash in norm_text:
+                    return pool.get("players", [])
+
+    # ── Pattern 0c: Career Flight (Player Header Match, EN & ES) ──
+    cf_patterns = (
+        r"([^\n!?.]+?)['’]s\s+(?:complete\s+)?career\s+(?:flight\s+map|flight\s+journey|flight\s*&\s*road\s+journey|road\s+trip|journey)\b",
+        r"(?:mapa\s+de\s+vuelos|toda\s+la\s+trayectoria|trayectoria|toda\s+la\s+ruta|ruta\s+por\s+carretera|ruta)\s+de\s+([^\n!?.]+?)(?:[!?.]|$)",
+        r"la\s+carrera\s+de\s+([^\n!?.]+?)(?:\s+por\s+el\s+mundo|[!?.]|$)",
+    )
+    cf_candidates = []
+    for cf_pat in cf_patterns:
+        for m_cf in re.finditer(cf_pat, caption_or_title, re.IGNORECASE):
+            cand = normalize_text(m_cf.group(1))
+            if cand.startswith("tracing "):
+                cand = cand[len("tracing ") :].strip()
+            if cand and cand not in cf_candidates:
+                cf_candidates.append(cand)
+    if cf_candidates:
+        for cand in cf_candidates:
+            for pool in all_pools:
+                if pool.get("type") == "career_flight":
+                    p_name = normalize_text(pool.get("player_name", ""))
+                    if p_name and cand == p_name:
+                        return pool.get("players", [])
 
     # ── Pattern 1: Played With / Who Am I / Jugó Con / ¿Quién soy? Day Number ──
     # Matches "Played With #19", "Played With Day 19", "Who Am I? #19", "Jugó Con #19", "¿Quién soy? #19", etc.
@@ -490,14 +668,14 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
     m_country = re.search(
-        r"name one (\w+(?:\s+\w+)?) player (?:to play for|for) (.+?)(?: that| \n|\.|\(|$)",
+        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_country:
         m_country = re.search(
-            r"nombra (?:a )?un jugador de (\w+(?:\s+\w+)?) (?:que jugo en|que jugo para|en|para) (.+?)(?: que| \n|\.|\(|$)",
-            norm_text,
+            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.|\(|$)",
+            caption_or_title,
             re.IGNORECASE,
         )
     if m_country:
@@ -505,14 +683,33 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         club = m_country.group(2).strip()
         norm_nat = normalize_text(nat)
         norm_club = normalize_text(club)
-        for pool in all_pools:
-            if pool.get("type") == "passport_fc":
-                p_club = normalize_text(pool.get("entity_1", ""))
-                p_nat = normalize_text(pool.get("entity_2", ""))
-                if (norm_nat in p_nat or p_nat in norm_nat) and (
-                    norm_club in p_club or p_club in norm_club
-                ):
-                    return pool["players"]
+        passport_pools = [p for p in all_pools if p.get("type") == "passport_fc"]
+        # First pass: exact normalized nationality and exact normalized club
+        for pool in passport_pools:
+            p_club = normalize_text(pool.get("entity_1", ""))
+            p_nat = normalize_text(pool.get("entity_2", ""))
+            if (
+                norm_nat
+                and p_nat
+                and norm_nat == p_nat
+                and norm_club
+                and p_club
+                and norm_club == p_club
+            ):
+                return pool["players"]
+        # Second pass: exact normalized nationality and substring club fallback
+        for pool in passport_pools:
+            p_club = normalize_text(pool.get("entity_1", ""))
+            p_nat = normalize_text(pool.get("entity_2", ""))
+            if (
+                norm_nat
+                and p_nat
+                and norm_nat == p_nat
+                and norm_club
+                and p_club
+                and (norm_club in p_club or p_club in norm_club)
+            ):
+                return pool["players"]
 
     # ── Pattern 3: Player Chain / Cadena de Jugadores: Club A + Club B ──
     # ("played for BOTH Barcelona and Benfica" / "jugó en AMBOS Barcelona y Benfica")
@@ -1313,10 +1510,129 @@ def _find_valid_match_span(comment_words, target_words, player_words):
     return False
 
 
-def match_comment_to_pool(comment_text, valid_players):
+_CLUB_AFFIX_TOKENS = frozenset(
+    {
+        "fc",
+        "cf",
+        "ac",
+        "bc",
+        "sc",
+        "as",
+        "rc",
+        "ss",
+        "sv",
+        "vfl",
+        "vfb",
+        "rb",
+        "tsg",
+        "bsc",
+        "afc",
+        "ogc",
+        "r",
+        "cd",
+        "ud",
+        "sd",
+        "ca",
+        "fk",
+        "sk",
+        "bk",
+        "if",
+    }
+)
+_GENERIC_CLUB_TOKENS = frozenset(
+    {
+        "united",
+        "city",
+        "town",
+        "rovers",
+        "wanderers",
+        "athletic",
+        "atletico",
+        "sporting",
+        "real",
+        "club",
+        "olympique",
+        "dynamo",
+        "spartak",
+        "red",
+        "star",
+        "west",
+        "east",
+        "north",
+        "south",
+        "forest",
+        "albion",
+        "palace",
+        "villa",
+        "hotspur",
+        "county",
+        "saint",
+        "san",
+        "de",
+        "la",
+        "el",
+        "los",
+        "las",
+        "le",
+        "les",
+    }
+)
+_AMBIGUOUS_SINGLE_WORD_CLUBS = frozenset({"nice"})
+
+
+def _match_club_comment_to_pool(comment_words, valid_clubs):
     """
-    Checks if comment_text contains a valid player name, nickname, or last name.
-    Returns the canonical player name if matched, else None.
+    Matches a viewer comment against a list of club names (e.g. Career Flight)
+    using strict token boundaries so common words do not trigger false positives.
+    """
+    sorted_clubs = sorted(valid_clubs, key=lambda x: len(x), reverse=True)
+    for club in sorted_clubs:
+        norm_club = normalize_text(club)
+        parts = norm_club.split()
+        if not parts:
+            continue
+        club_words = set(parts)
+
+        # Single-word clubs that are also common English words (e.g. "Nice")
+        # must appear standalone or with an explicit club affix (e.g. "OGC Nice", "Nice FC").
+        if len(parts) == 1 and parts[0] in _AMBIGUOUS_SINGLE_WORD_CLUBS:
+            if comment_words == parts:
+                return club
+            for i, w in enumerate(comment_words):
+                if w == parts[0]:
+                    prev_w = comment_words[i - 1] if i > 0 else None
+                    next_w = comment_words[i + 1] if (i + 1) < len(comment_words) else None
+                    if prev_w in _CLUB_AFFIX_TOKENS or next_w in _CLUB_AFFIX_TOKENS:
+                        return club
+            continue
+
+        # 1. Exact full normalized club name with strict token boundaries
+        if len(norm_club) >= 3:
+            if _find_valid_match_span(comment_words, parts, club_words):
+                return club
+
+        # 2. Core club name without standard club affixes (e.g. "Atalanta" for "Atalanta BC",
+        #    "Strasbourg" for "R. Strasbourg") when unambiguous and >= 4 chars
+        if len(parts) >= 2:
+            core_parts = [w for w in parts if w not in _CLUB_AFFIX_TOKENS]
+            if core_parts and core_parts != parts:
+                core_str = " ".join(core_parts)
+                if (
+                    len(core_str) >= 4
+                    and not (len(core_parts) == 1 and core_parts[0] in _GENERIC_CLUB_TOKENS)
+                    and not (len(core_parts) == 1 and core_parts[0] in _AMBIGUOUS_SINGLE_WORD_CLUBS)
+                ):
+                    if _find_valid_match_span(comment_words, core_parts, club_words):
+                        return club
+
+    return None
+
+
+def match_comment_to_pool(comment_text, valid_players, pool_type=None):
+    """
+    Checks if comment_text contains a valid player name, nickname, or last name
+    (or a valid club name when pool_type == 'career_flight').
+    Returns the canonical answer if matched, else None.
     Guards against collisions with different players sharing parts (e.g. 'Felix Kroos', 'Gabriel Jesus').
     """
     if not comment_text or not valid_players:
@@ -1326,6 +1642,9 @@ def match_comment_to_pool(comment_text, valid_players):
     if not norm_comment:
         return None
     comment_words = norm_comment.split()
+
+    if pool_type == "career_flight":
+        return _match_club_comment_to_pool(comment_words, valid_players)
 
     # 1. Nicknames and typo dictionary check
     for nick, canonical in NICKNAMES.items():
@@ -1548,8 +1867,9 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
                 print(f"⚠️ [AUTO-REPLY] Failed to paginate replies for comment {c_id}: {e}")
 
         if already_replied:
-            ledger[c_id] = {"status": "already_replied_manually"}
-            save_ledger(YT_LEDGER_FILE, ledger)
+            if not dry_run:
+                ledger[c_id] = {"status": "already_replied_manually"}
+                save_ledger(YT_LEDGER_FILE, ledger)
             continue
 
         # Extract answer pool from combined title and description
@@ -1563,16 +1883,13 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
             continue
 
         # Check matched pool type for mode-specific YouTube UTM routing
-        is_played_with = False
-        matched_game_id = None
-        for p in all_pools:
-            if p.get("players") == pool:
-                matched_game_id = p.get("type")
-                if matched_game_id == "played_with":
-                    is_played_with = True
-                break
+        matched_pool = next((p for p in all_pools if p.get("players") is pool), None)
+        if matched_pool is None:
+            matched_pool = next((p for p in all_pools if p.get("players") == pool), None)
+        matched_game_id = matched_pool.get("type") if matched_pool else None
+        is_played_with = matched_game_id == "played_with"
 
-        matched_player = match_comment_to_pool(text, pool)
+        matched_player = match_comment_to_pool(text, pool, pool_type=matched_game_id)
         if matched_player:
             total_matched += 1
             reply_lang = detect_comment_language(text, caption_text)
@@ -1786,12 +2103,12 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
             )
             continue
 
-        # Check if matched pool is a played_with mystery player puzzle
-        is_played_with = False
-        for p in all_pools:
-            if p.get("type") == "played_with" and p.get("players") == pool:
-                is_played_with = True
-                break
+        # Check matched pool type for mode-specific matching and routing
+        matched_pool = next((p for p in all_pools if p.get("players") is pool), None)
+        if matched_pool is None:
+            matched_pool = next((p for p in all_pools if p.get("players") == pool), None)
+        matched_game_id = matched_pool.get("type") if matched_pool else None
+        is_played_with = matched_game_id == "played_with"
 
         for c in comments:
             total_checked += 1
@@ -1825,7 +2142,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
                     save_ledger(IG_LEDGER_FILE, ledger)
                 continue
 
-            matched_player = match_comment_to_pool(c_text, pool)
+            matched_player = match_comment_to_pool(c_text, pool, pool_type=matched_game_id)
             if matched_player:
                 total_matched += 1
                 reply_lang = detect_comment_language(c_text, caption)
@@ -1833,6 +2150,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
                     matched_player,
                     platform="instagram",
                     is_played_with=is_played_with,
+                    game_id=matched_game_id,
                     lang=reply_lang,
                 )
 
