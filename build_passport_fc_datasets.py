@@ -18,7 +18,9 @@ import os
 import csv
 import json
 import math
+import pickle
 import re
+import sys
 from collections import defaultdict, Counter
 
 try:
@@ -29,7 +31,9 @@ from build_player_chain_datasets import clean_club_name
 from scripts.alias_utils import (
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
+    get_club_alias_map,
     load_aliases_config,
+    normalize_entity_id,
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
@@ -469,7 +473,7 @@ def load_data():
         norm = normalize_name(canon_name).lower()
         player_prominence[norm] = max(player_prominence[norm], 100_000_000.0)
 
-    # Sort each nation's players by prominence descending while preserving exact all_players.json names
+    # Sort each nation's players by prominence descending while preserving exact (name, entity_id) pairs
     club_nat_sorted = {}
     club_nat_prominence = {}
 
@@ -479,16 +483,31 @@ def load_data():
         nat_sorted = {}
         nat_prom = {}
         for nat, entity_map in nats.items():
-            # Preserve exact canonical names keyed by entity_id (no cross-spelling flip)
-            unique_names = list(dict.fromkeys(entity_map.values()))
+            # Preserve exact (canonical_name, entity_id) pairs keyed by entity_id
+            unique_pairs = []
+            seen_eids = set()
+            for ekey, canon_name in entity_map.items():
+                if not canon_name:
+                    continue
+                norm_eid = normalize_entity_id(ekey)
+                if norm_eid is None:
+                    continue
+                eid_key = str(norm_eid)
+                if eid_key in seen_eids:
+                    continue
+                seen_eids.add(eid_key)
+                unique_pairs.append((canon_name, norm_eid))
             plist_sorted = sorted(
-                unique_names,
-                key=lambda x: player_prominence.get(normalize_name(x).lower(), 0),
+                unique_pairs,
+                key=lambda pair: (
+                    player_prominence.get(normalize_name(pair[0]).lower(), 0),
+                    str(pair[1]),
+                ),
                 reverse=True,
             )
             if plist_sorted:
                 nat_sorted[nat] = plist_sorted
-                nat_prom[nat] = player_prominence.get(normalize_name(plist_sorted[0]).lower(), 0)
+                nat_prom[nat] = player_prominence.get(normalize_name(plist_sorted[0][0]).lower(), 0)
 
         club_nat_sorted[cname] = nat_sorted
         club_nat_prominence[cname] = nat_prom
@@ -497,6 +516,163 @@ def load_data():
         f"Data loading complete! Mapped {len(club_nat_sorted)} clubs with player_id-keyed nationality isolation."
     )
     return club_nat_sorted, club_nat_prominence, player_prominence
+
+
+PASSPORT_CLUB_ALIAS_OVERRIDES = {
+    "leipzig": "rb leipzig",
+    "e frankfurt": "eintracht frankfurt",
+    "frankfurt": "eintracht frankfurt",
+    "as monaco": "monaco",
+    "atalanta bc": "atalanta",
+    "milan": "ac milan",
+    "tottenham": "tottenham hotspur",
+    "fenerbahce": "fenerbahce",
+    "bayer 04 leverkusen": "bayer leverkusen",
+    "fc bayern munich": "bayern munich",
+    "fc barcelona": "barcelona",
+    "fc porto": "porto",
+    "sl benfica": "benfica",
+    "ss lazio": "lazio",
+    "as roma": "roma",
+    "ssc napoli": "napoli",
+    "inter milan": "inter",
+    "fc internazionale milano": "inter",
+    "olympique lyonnais": "lyon",
+    "olympique de marseille": "marseille",
+    "losc lille": "lille",
+    "afc ajax": "ajax",
+    "vfl wolfsburg": "wolfsburg",
+}
+
+
+def normalize_passport_club_key(club_name, club_alias_norm=None):
+    """Normalize a club name to a canonical lowercase key for Passport FC career matching."""
+    if not club_name:
+        return ""
+    norm = normalize_name(str(club_name).strip()).lower()
+    if norm in PASSPORT_CLUB_ALIAS_OVERRIDES:
+        norm = PASSPORT_CLUB_ALIAS_OVERRIDES[norm]
+    if club_alias_norm and norm in club_alias_norm:
+        norm = club_alias_norm[norm]
+    if norm in PASSPORT_CLUB_ALIAS_OVERRIDES:
+        norm = PASSPORT_CLUB_ALIAS_OVERRIDES[norm]
+    return norm
+
+
+def load_offline_career_club_index(base_dir=None):
+    """
+    Build an offline {str(player_id): set(canonical_club_keys)} index from
+    .player_career_db.pkl, historical_careers.json, and data/player_career_stats_summary.json.
+    Returns (entity_to_clubs, club_alias_norm).
+    """
+    if base_dir is None:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+
+    cfg = load_aliases_config()
+    club_alias_map = get_club_alias_map(cfg)
+    club_alias_norm = {
+        normalize_name(k).lower(): normalize_name(v).lower() for k, v in club_alias_map.items()
+    }
+    entity_to_clubs = defaultdict(set)
+
+    pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
+    if os.path.exists(pkl_path):
+        with open(pkl_path, "rb") as f:
+            career_db = pickle.load(f)
+        if isinstance(career_db, tuple) and len(career_db) >= 5:
+            entity_clubs = career_db[4]
+            for eid, clubs in entity_clubs.items():
+                neid = normalize_entity_id(eid)
+                if neid is None:
+                    continue
+                pid_key = str(neid)
+                for club in clubs or ():
+                    ckey = normalize_passport_club_key(club, club_alias_norm)
+                    if ckey:
+                        entity_to_clubs[pid_key].add(ckey)
+
+    hist_path = os.path.join(base_dir, "historical_careers.json")
+    if os.path.exists(hist_path):
+        with open(hist_path, "r", encoding="utf-8") as f:
+            hist_careers = json.load(f)
+        for _h_name, data in hist_careers.items():
+            if not isinstance(data, dict):
+                continue
+            neid = normalize_entity_id(data.get("player_id"))
+            if neid is None:
+                continue
+            pid_key = str(neid)
+            for club in data.get("clubs") or ():
+                ckey = normalize_passport_club_key(club, club_alias_norm)
+                if ckey:
+                    entity_to_clubs[pid_key].add(ckey)
+
+    stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
+    if os.path.exists(stats_path):
+        with open(stats_path, "r", encoding="utf-8") as f:
+            stats_data = json.load(f)
+        profiles = stats_data.get("profiles", {}) if isinstance(stats_data, dict) else {}
+        if isinstance(profiles, dict):
+            for pid_str, prof in profiles.items():
+                if not isinstance(prof, dict):
+                    continue
+                neid = normalize_entity_id(prof.get("player_id", pid_str))
+                if neid is None:
+                    continue
+                pid_key = str(neid)
+                clubs = (prof.get("club") or {}).get("clubs") or ()
+                for club in clubs:
+                    ckey = normalize_passport_club_key(club, club_alias_norm)
+                    if ckey:
+                        entity_to_clubs[pid_key].add(ckey)
+
+    return entity_to_clubs, club_alias_norm
+
+
+def _dedupe_player_entries_by_id(entries):
+    """
+    Accept a list of (canonical_name, player_id) tuples (or plain name strings)
+    and return (valid_players, valid_player_ids, sample_players) with strict index alignment.
+    Deduplicates by player_id so legitimate same-club homonyms remain distinct.
+    """
+    valid_players = []
+    valid_player_ids = []
+    seen_pids = set()
+    seen_names = set()
+
+    for entry in entries or ():
+        if isinstance(entry, (tuple, list)) and len(entry) >= 2:
+            name, raw_pid = str(entry[0] or "").strip(), entry[1]
+            norm_pid = normalize_entity_id(raw_pid)
+            if not name or norm_pid is None:
+                continue
+            pid_key = str(norm_pid)
+            if pid_key in seen_pids:
+                continue
+            seen_pids.add(pid_key)
+            valid_players.append(name)
+            valid_player_ids.append(norm_pid)
+        else:
+            name = str(entry or "").strip()
+            if not name:
+                continue
+            nkey = normalize_name(name).lower()
+            if nkey in seen_names:
+                continue
+            seen_names.add(nkey)
+            valid_players.append(name)
+
+    sample_players = []
+    seen_samples = set()
+    for name in valid_players:
+        nkey = normalize_name(name).lower()
+        if nkey not in seen_samples:
+            seen_samples.add(nkey)
+            sample_players.append(name)
+        if len(sample_players) >= 3:
+            break
+
+    return valid_players, valid_player_ids, sample_players
 
 
 def _read_existing_passport_prefix(csv_path, preserve_max_day=180):
@@ -626,7 +802,12 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserv
         raw_nats = club_nat_players.get(chosen_club, {})
         if existing_max_day > 0 and all_players_norm:
             nats = {
-                n: [p for p in pl if normalize_name(p).lower() in all_players_norm]
+                n: [
+                    p
+                    for p in pl
+                    if normalize_name(p[0] if isinstance(p, (tuple, list)) else p).lower()
+                    in all_players_norm
+                ]
                 for n, pl in raw_nats.items()
             }
             nats = {n: pl for n, pl in nats.items() if pl}
@@ -794,29 +975,29 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserv
         day = p["game_day"]
         club = p["club"]
         for s in p["steps"]:
-            canon_players = deduplicate_canonical_names(s["players"])
-            samples = canon_players[:3]
+            canon_players, canon_ids, samples = _dedupe_player_entries_by_id(s["players"])
 
-            csv_rows.append(
-                {
-                    "game_day": day,
-                    "club": club,
-                    "step_number": s["step"],
-                    "total_steps": 4,
-                    "difficulty": s["difficulty"],
-                    "nationality": s["nationality"],
-                    "pool_size": len(canon_players),
-                    "sample_players": json.dumps(samples, ensure_ascii=False),
-                    "valid_players": json.dumps(canon_players, ensure_ascii=False),
-                }
-            )
+            row_dict = {
+                "game_day": day,
+                "club": club,
+                "step_number": s["step"],
+                "total_steps": 4,
+                "difficulty": s["difficulty"],
+                "nationality": s["nationality"],
+                "pool_size": len(canon_players),
+                "sample_players": json.dumps(samples, ensure_ascii=False),
+                "valid_players": json.dumps(canon_players, ensure_ascii=False),
+                "valid_player_ids": json.dumps(canon_ids, ensure_ascii=False),
+            }
+            csv_rows.append(row_dict)
 
     df_new = pd.DataFrame(csv_rows)
     if existing_max_day > 0:
         with open(out_csv, "w", encoding="utf-8", newline="") as f_out:
             f_out.write(raw_prefix)
             if not df_new.empty:
-                f_out.write(df_new[existing_cols].to_csv(index=False, header=False))
+                cols_to_write = [c for c in existing_cols if c in df_new.columns]
+                f_out.write(df_new[cols_to_write].to_csv(index=False, header=False))
         df_out = pd.read_csv(out_csv)
     else:
         df_out = df_new
@@ -836,20 +1017,30 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
     print(f"Enriching existing puzzle schedule in {out_csv}...")
     df = pd.read_csv(out_csv)
     updated_rows = []
-    for idx, row in df.iterrows():
+    for _idx, row in df.iterrows():
         cname = row["club"]
         nat = row["nationality"]
         matching = list(club_nat_players.get(cname, {}).get(nat, []))
-        dedup = deduplicate_canonical_names(matching)
-        sorted_players = sorted(
-            dedup, key=lambda x: player_prominence.get(normalize_name(x).lower(), 0), reverse=True
-        )
-        if sorted_players:
+        canon_players, canon_ids, samples = _dedupe_player_entries_by_id(matching)
+        if canon_players:
+            paired = sorted(
+                zip(canon_players, canon_ids)
+                if len(canon_ids) == len(canon_players)
+                else [(p, None) for p in canon_players],
+                key=lambda pair: player_prominence.get(normalize_name(pair[0]).lower(), 0),
+                reverse=True,
+            )
+            sorted_players = [p[0] for p in paired]
+            sorted_ids = [p[1] for p in paired if p[1] is not None]
             valid_json = json.dumps(sorted_players, ensure_ascii=False)
-            sample_json = json.dumps(sorted_players[:3], ensure_ascii=False)
+            valid_ids_json = json.dumps(sorted_ids, ensure_ascii=False)
+            sample_json = json.dumps(
+                deduplicate_canonical_names(sorted_players)[:3], ensure_ascii=False
+            )
             pool_sz = len(sorted_players)
         else:
             valid_json = row["valid_players"]
+            valid_ids_json = row.get("valid_player_ids", "[]")
             sample_json = row["sample_players"]
             pool_sz = row["pool_size"]
         updated_rows.append(
@@ -863,6 +1054,7 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
                 "pool_size": pool_sz,
                 "sample_players": sample_json,
                 "valid_players": valid_json,
+                "valid_player_ids": valid_ids_json,
             }
         )
     df_out = pd.DataFrame(updated_rows)
@@ -873,8 +1065,17 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
     return df_out
 
 
-def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
-    """Canonicalize player names and enforce all_players.json nationality parity in daily_passport_fc_games.csv offline."""
+def backfill_valid_player_ids(out_csv=None, base_dir=None):
+    """
+    Deterministic offline backfill that populates canonical `valid_player_ids` for all existing
+    rows of daily_passport_fc_games.csv using .player_career_db.pkl, historical_careers.json,
+    data/player_career_stats_summary.json, and all_players.json.
+
+    Disambiguates every (club, nationality, name) entry by verified club membership, preserving
+    multiple IDs only when distinct same-name players actually played for the same club, and
+    preserving schedule stability (game_day, club, step_number, difficulty, nationality unchanged).
+    """
+    csv.field_size_limit(sys.maxsize)
     if base_dir is None:
         base_dir = os.path.dirname(os.path.abspath(__file__))
     if out_csv is None:
@@ -883,70 +1084,254 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
         return None
 
     (
-        _canon_players,
+        all_players_data,
         _ap_by_pid,
+        _by_norm_nat,
+        _exact_name_nats,
+        player_prominence,
+    ) = _load_canonical_all_players_index(base_dir)
+
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir)
+
+    # Index all catalog candidates per (norm_name, canonical_nat), keeping all distinct player_ids
+    candidates_by_norm_nat = defaultdict(list)
+    seen_cand_keys = set()
+    for p in all_players_data:
+        pname = (p.get("Name") or "").strip()
+        if not pname or re.search(r"\(\s*all\s*\)$", pname, re.I):
+            continue
+        nat = clean_nation_name(p.get("Nationality", ""))
+        pid = normalize_entity_id(p.get("player_id"))
+        if not nat or pid is None:
+            continue
+        mv = float(p.get("MarketValue") or 0.0)
+        rec = (pid, pname, mv)
+        names_to_index = [pname] + [a for a in (p.get("Aliases") or []) if a]
+        for raw_n in names_to_index:
+            nk = (normalize_name(raw_n).lower(), nat)
+            dedupe_key = (nk, str(pid))
+            if nk[0] and dedupe_key not in seen_cand_keys:
+                seen_cand_keys.add(dedupe_key)
+                candidates_by_norm_nat[nk].append(rec)
+
+    with open(out_csv, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+
+    if "valid_player_ids" not in fieldnames:
+        fieldnames.append("valid_player_ids")
+
+    club_verified_count = 0
+    unique_fallback_count = 0
+    multi_same_club_count = 0
+    dropped_unverified_homonyms = 0
+
+    for row in rows:
+        club = (row.get("club") or "").strip()
+        club_key = normalize_passport_club_key(club, club_alias_norm)
+        nat = clean_nation_name(row.get("nationality", ""))
+        vp = json.loads(row.get("valid_players") or "[]")
+
+        resolved_pairs = []
+        seen_pids = set()
+
+        for raw_name in vp:
+            norm = normalize_name(raw_name).lower()
+            cands = candidates_by_norm_nat.get((norm, nat), [])
+            if not cands:
+                continue
+
+            club_matched = [
+                rec
+                for rec in cands
+                if club_key and club_key in entity_to_clubs.get(str(rec[0]), set())
+            ]
+            if club_matched:
+                club_verified_count += 1
+                if len(club_matched) > 1:
+                    multi_same_club_count += 1
+                chosen = club_matched
+            elif len(cands) == 1:
+                unique_fallback_count += 1
+                chosen = cands
+            else:
+                # Multiple same-nationality homonyms exist in catalog and none are verified for this club.
+                # Drop rather than injecting phantom homonym IDs.
+                dropped_unverified_homonyms += 1
+                continue
+
+            for pid, canon_name, mv in chosen:
+                pid_key = str(pid)
+                if pid_key not in seen_pids:
+                    seen_pids.add(pid_key)
+                    prom = max(mv, player_prominence.get(normalize_name(canon_name).lower(), 0.0))
+                    resolved_pairs.append((canon_name, pid, prom))
+
+        resolved_pairs.sort(key=lambda item: (item[2], str(item[1])), reverse=True)
+        new_vp = [item[0] for item in resolved_pairs]
+        new_vids = [item[1] for item in resolved_pairs]
+        new_sp = []
+        seen_sp = set()
+        for name in new_vp:
+            nk = normalize_name(name).lower()
+            if nk not in seen_sp:
+                seen_sp.add(nk)
+                new_sp.append(name)
+            if len(new_sp) >= 3:
+                break
+
+        row["valid_players"] = json.dumps(new_vp, ensure_ascii=False)
+        row["valid_player_ids"] = json.dumps(new_vids, ensure_ascii=False)
+        row["sample_players"] = json.dumps(new_sp, ensure_ascii=False)
+        row["pool_size"] = str(len(new_vp))
+
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(
+        f"Backfilled valid_player_ids for {len(rows)} rows in {out_csv} "
+        f"(club_verified={club_verified_count}, unique_catalog={unique_fallback_count}, "
+        f"same_club_homonyms={multi_same_club_count}, dropped_unverified_homonyms={dropped_unverified_homonyms})"
+    )
+    return rows
+
+
+def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
+    """Canonicalize player names, enforce nationality parity, and synchronize valid_player_ids in daily_passport_fc_games.csv offline."""
+    csv.field_size_limit(sys.maxsize)
+    if base_dir is None:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+    if out_csv is None:
+        out_csv = os.path.join(base_dir, "daily_passport_fc_games.csv")
+    if not os.path.exists(out_csv):
+        return None
+
+    (
+        all_players_data,
+        ap_by_pid,
         by_norm_nat,
         exact_name_nats,
         player_prominence,
     ) = _load_canonical_all_players_index(base_dir)
 
     resolver = get_canonical_player_resolver(root_dir=base_dir)
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index(base_dir)
 
-    def _resolve_for_nationality(name, nat):
+    candidates_by_norm_nat = defaultdict(list)
+    seen_cand_keys = set()
+    for p in all_players_data:
+        pname = (p.get("Name") or "").strip()
+        if not pname or re.search(r"\(\s*all\s*\)$", pname, re.I):
+            continue
+        nat = clean_nation_name(p.get("Nationality", ""))
+        pid = normalize_entity_id(p.get("player_id"))
+        if not nat or pid is None:
+            continue
+        mv = float(p.get("MarketValue") or 0.0)
+        rec = (pid, pname, mv)
+        for raw_n in [pname] + [a for a in (p.get("Aliases") or []) if a]:
+            nk = (normalize_name(raw_n).lower(), nat)
+            dedupe_key = (nk, str(pid))
+            if nk[0] and dedupe_key not in seen_cand_keys:
+                seen_cand_keys.add(dedupe_key)
+                candidates_by_norm_nat[nk].append(rec)
+
+    def _resolve_for_nationality_and_club(name, nat, club_key, existing_pid=None):
         if not name or not nat:
-            return None
+            return []
+        norm_existing_pid = normalize_entity_id(existing_pid)
+        if norm_existing_pid is not None:
+            rec = resolver.get_record_by_id(norm_existing_pid)
+            if rec and clean_nation_name(rec.get("Nationality", "")) == nat:
+                canon = resolver.canonical_name_for_id(norm_existing_pid) or rec.get("Name") or name
+                return [(norm_existing_pid, canon)]
+
+        cands = candidates_by_norm_nat.get((normalize_name(name).lower(), nat), [])
+        if cands:
+            if club_key:
+                club_matched = [
+                    (pid, cname)
+                    for pid, cname, _mv in cands
+                    if club_key in entity_to_clubs.get(str(pid), set())
+                ]
+                if club_matched:
+                    return club_matched
+                if len(cands) == 1:
+                    return [(cands[0][0], cands[0][1])]
+                return []
+            return [(cands[0][0], cands[0][1])]
+
         pid = resolver.resolve_player_id(name=name, nationality=nat)
         if pid is not None:
             rec = resolver.get_record_by_id(pid)
             if rec and clean_nation_name(rec.get("Nationality", "")) == nat:
-                return resolver.canonical_name_for_id(pid) or name
-        # Exact match in all_players.json with matching nationality
+                return [(normalize_entity_id(pid), resolver.canonical_name_for_id(pid) or name)]
         if name in exact_name_nats and nat in exact_name_nats[name]:
-            return name
-        # Normalized-name or alias match in all_players.json for the step's exact nationality
+            nk = (normalize_name(name).lower(), nat)
+            rec = by_norm_nat.get(nk)
+            if rec and rec.get("player_id") is not None:
+                return [(normalize_entity_id(rec["player_id"]), name)]
         nk = (normalize_name(name).lower(), nat)
         if nk in by_norm_nat:
-            return by_norm_nat[nk]["name"]
-        # Nationality contradicts all_players.json (or player absent for this nationality) -> drop
-        return None
+            rec = by_norm_nat[nk]
+            if rec.get("player_id") is not None:
+                return [(normalize_entity_id(rec["player_id"]), rec["name"])]
+        return []
 
     with open(out_csv, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
+        fieldnames = list(reader.fieldnames or [])
         rows = list(reader)
+
+    if "valid_player_ids" not in fieldnames:
+        fieldnames.append("valid_player_ids")
 
     replaced = 0
     removed = 0
     for row in rows:
         nat = clean_nation_name(row.get("nationality", ""))
         row["nationality"] = nat
+        club_key = normalize_passport_club_key(row.get("club", ""), club_alias_norm)
         vp = json.loads(row["valid_players"])
-        new_vp = []
-        seen_keys = set()
-        for x in vp:
-            rx = _resolve_for_nationality(x, nat)
-            if rx is None:
+        raw_vids = json.loads(row.get("valid_player_ids") or "[]")
+        has_aligned_ids = isinstance(raw_vids, list) and len(raw_vids) == len(vp)
+
+        resolved_pairs = []
+        seen_pids = set()
+        for idx, x in enumerate(vp):
+            existing_pid = raw_vids[idx] if has_aligned_ids else None
+            matches = _resolve_for_nationality_and_club(x, nat, club_key, existing_pid=existing_pid)
+            if not matches:
                 removed += 1
                 continue
-            if rx != x:
-                replaced += 1
-            ident_key = resolver.canonical_identity_key(name=rx, nationality=nat)
-            if ident_key not in seen_keys:
-                seen_keys.add(ident_key)
-                new_vp.append(rx)
-        new_vp = sorted(
-            new_vp, key=lambda x: player_prominence.get(normalize_name(x).lower(), 0), reverse=True
-        )
+            for pid, rx in matches:
+                if rx != x:
+                    replaced += 1
+                pid_key = str(pid)
+                if pid_key not in seen_pids:
+                    seen_pids.add(pid_key)
+                    prom = player_prominence.get(normalize_name(rx).lower(), 0)
+                    if isinstance(pid, int) and pid in ap_by_pid:
+                        prom = max(prom, ap_by_pid[pid].get("mv", 0))
+                    resolved_pairs.append((rx, pid, prom))
+
+        resolved_pairs.sort(key=lambda item: (item[2], str(item[1])), reverse=True)
+        new_vp = [item[0] for item in resolved_pairs]
+        new_vids = [item[1] for item in resolved_pairs]
         new_sp = []
-        seen_sp_keys = set()
+        seen_sp = set()
         for sx in new_vp:
-            sk = resolver.canonical_identity_key(name=sx, nationality=nat)
-            if sk not in seen_sp_keys:
-                seen_sp_keys.add(sk)
+            sk = normalize_name(sx).lower()
+            if sk not in seen_sp:
+                seen_sp.add(sk)
                 new_sp.append(sx)
             if len(new_sp) >= 3:
                 break
         row["valid_players"] = json.dumps(new_vp, ensure_ascii=False)
+        row["valid_player_ids"] = json.dumps(new_vids, ensure_ascii=False)
         row["sample_players"] = json.dumps(new_sp, ensure_ascii=False)
         row["pool_size"] = str(len(new_vp))
 
@@ -955,7 +1340,7 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
         writer.writeheader()
         writer.writerows(rows)
     print(
-        f"Canonicalized {replaced} entries and removed {removed} nationality contradictions in {out_csv}"
+        f"Canonicalized {replaced} entries and removed {removed} nationality/homonym contradictions in {out_csv}"
     )
     return rows
 
@@ -965,9 +1350,14 @@ def main():
 
     parser = argparse.ArgumentParser(description="Passport FC Dataset Builder & Enricher")
     parser.add_argument(
+        "--backfill-valid-player-ids",
+        action="store_true",
+        help="Deterministically backfill club-verified valid_player_ids for daily_passport_fc_games.csv offline",
+    )
+    parser.add_argument(
         "--canonicalize-existing",
         action="store_true",
-        help="Canonicalize alias-only player names in daily_passport_fc_games.csv offline",
+        help="Canonicalize alias-only player names and valid_player_ids in daily_passport_fc_games.csv offline",
     )
     parser.add_argument(
         "--regenerate-all",
@@ -989,6 +1379,10 @@ def main():
         help="Append new puzzles for Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim",
     )
     args = parser.parse_args()
+
+    if args.backfill_valid_player_ids:
+        backfill_valid_player_ids()
+        return
 
     if args.canonicalize_existing:
         canonicalize_existing_puzzles()
