@@ -20,9 +20,15 @@ from narration_tts import (
     generate_narration_audio_track_from_cues,
 )
 from scripts.brand_tokens import (
+    FRAME_HEIGHT,
+    FRAME_WIDTH,
     MUTED_SLATE,
     PITCH_BLACK,
     PITCH_NEON,
+    SAFE_BOTTOM,
+    SAFE_LEFT,
+    SAFE_RIGHT,
+    SAFE_TOP,
     TEXT_CRISP,
 )
 from scripts.render_helpers import (
@@ -37,6 +43,32 @@ from scripts.render_helpers import (
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 RECORDING_LOCK_FILE = os.path.join(PRIVATE_DIR, "record_short_video.lock")
+
+VIEWPORT_WIDTH = 430
+VIEWPORT_HEIGHT = 932
+
+
+def compute_ui_safe_css_offsets(
+    viewport_width: int = VIEWPORT_WIDTH,
+    viewport_height: int = VIEWPORT_HEIGHT,
+) -> dict[str, int]:
+    """Derives CSS safe-zone offsets for the 430x932 Playwright viewport from brand_tokens."""
+    scale_x = FRAME_WIDTH / viewport_width
+    scale_y = FRAME_HEIGHT / viewport_height
+    body_padding_top = max(120, math.ceil(SAFE_TOP / scale_y) + 4)
+    timer_top = max(124, math.ceil(SAFE_TOP / scale_y) + 7)
+    timer_right = max(72, math.ceil((FRAME_WIDTH - SAFE_RIGHT) / scale_x) + 8)
+    cta_bottom = max(205, math.ceil((FRAME_HEIGHT - SAFE_BOTTOM) / scale_y) + 10)
+    cta_left = max(20, math.ceil(SAFE_LEFT / scale_x))
+    cta_right = timer_right
+    return {
+        "body_padding_top_px": body_padding_top,
+        "timer_top_px": timer_top,
+        "timer_right_px": timer_right,
+        "cta_bottom_px": cta_bottom,
+        "cta_left_px": cta_left,
+        "cta_right_px": cta_right,
+    }
 
 
 def acquire_recording_lock():
@@ -224,13 +256,14 @@ async def record_short_video(
                     await page.click("#nav-front-btn")
                     await page.wait_for_timeout(150)
 
+            css_offsets = compute_ui_safe_css_offsets()
             await page.add_style_tag(
                 content=f"""
                 header, footer, #how-to-play, #game-note-bar, section.text-center > p, main > section:last-child, #nav-back-btn, #nav-front-btn, #puzzle-badge, div:has(> #puzzle-badge), #toast-container, .toast {{
                     display: none !important;
                 }}
                 body {{
-                    padding-top: 10px !important;
+                    padding-top: {css_offsets["body_padding_top_px"]}px !important; /* Clears SAFE_TOP=240 on 1080x1920 */
                     padding-bottom: 240px !important;
                     background-color: {PITCH_BLACK} !important;
                 }}
@@ -248,9 +281,9 @@ async def record_short_video(
                 }}
                 #short-cta-banner {{
                     position: fixed;
-                    bottom: 205px; /* Scaled safe zone: clears y = 1520 on 1080x1920 */
-                    left: 4%;
-                    right: 16%; /* Clears right action rail (x <= 920 on 1080x1920) */
+                    bottom: {css_offsets["cta_bottom_px"]}px; /* Derived from SAFE_BOTTOM=1520 -> bottom: 205px */
+                    left: {css_offsets["cta_left_px"]}px;
+                    right: {css_offsets["cta_right_px"]}px; /* Clears right action rail (x <= 920 on 1080x1920) */
                     background: rgba(19, 19, 19, 0.94);
                     backdrop-filter: blur(16px);
                     border: 2px solid {PITCH_NEON};
@@ -263,8 +296,8 @@ async def record_short_video(
                 }}
                 #video-timer-widget {{
                     position: fixed;
-                    top: 124px; /* Scaled safe zone: clears y = 240 on 1080x1920 */
-                    right: 20px;
+                    top: {css_offsets["timer_top_px"]}px; /* Derived from SAFE_TOP=240 -> top: 124px */
+                    right: {css_offsets["timer_right_px"]}px; /* Clears SAFE_RIGHT=920 on 1080x1920 */
                     z-index: 10000;
                     background: rgba(19, 19, 19, 0.92);
                     backdrop-filter: blur(12px);
@@ -661,8 +694,6 @@ async def record_short_video(
                             txt,
                             width=WIDTH,
                             height=HEIGHT,
-                            safe_x=(70, 1010),
-                            safe_y=(1465, 1650),
                         )
 
                 last_caption_end_sec = None
