@@ -89,12 +89,22 @@ DIFFICULTY_TIERS = {
 }
 
 
-def get_difficulty_tier(round_num: int) -> tuple[str, tuple[int, int, int]]:
+DIFFICULTY_TIERS_ES = {
+    (1, 3): ("FÁCIL", (67, 160, 71)),
+    (4, 6): ("MEDIO", (253, 216, 53)),
+    (7, 8): ("DIFÍCIL", (251, 140, 0)),
+    (9, 10): ("EXPERTO", (229, 57, 53)),
+}
+
+
+def get_difficulty_tier(round_num: int, lang: str = "en") -> tuple[str, tuple[int, int, int]]:
     """Returns (label, RGB tuple) for a 1-indexed round (1..10)."""
-    for (lo, hi), val in DIFFICULTY_TIERS.items():
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    table = DIFFICULTY_TIERS_ES if norm_lang == "es" else DIFFICULTY_TIERS
+    for (lo, hi), val in table.items():
         if lo <= round_num <= hi:
             return val
-    return ("MEDIUM", (253, 216, 53))
+    return ("MEDIO", (253, 216, 53)) if norm_lang == "es" else ("MEDIUM", (253, 216, 53))
 
 
 def calculate_adaptive_font_size(
@@ -423,14 +433,65 @@ def load_teammates_puzzle(
     }
 
 
-def generate_social_copy(puzzle_data: dict[str, Any], round_num: int = 5) -> dict[str, Any]:
+def generate_social_copy(
+    puzzle_data: dict[str, Any], round_num: int = 5, lang: str = "en"
+) -> dict[str, Any]:
     """Generates YouTube Shorts title (<95 chars), caption, and hashtags."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     p_num = puzzle_data.get("puzzle_num", 1)
-    main_name = puzzle_data.get("main_player", {}).get("name", "this star")
+    main_name = puzzle_data.get("main_player", {}).get(
+        "name", "esta estrella" if norm_lang == "es" else "this star"
+    )
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
     tm = teammates[idx] if teammates else {}
-    clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or "top clubs"
+    clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or (
+        "grandes clubes" if norm_lang == "es" else "top clubs"
+    )
+
+    from scripts.social_config import build_utm_url
+
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="teammates_daily",
+        game_id="teammates",
+        lang=norm_lang,
+        content="es" if norm_lang == "es" else None,
+    )
+
+    if norm_lang == "es":
+        title = f"¡ADIVINA al compañero de {main_name}! #{p_num} ⚽️ ({clubs}) #Shorts"
+        if len(title) >= 95:
+            title = f"¡ADIVINA al compañero de {main_name}! #{p_num} ⚽️ #Shorts"
+        if len(title) >= 95:
+            title = f"Adivina al Compañero #{p_num} ⚽️ #Shorts"
+        hashtags = [
+            f"#companeros_{p_num}",
+            "#futbol",
+            "#fútbol",
+            "#quizdefutbol",
+            "#triviafutbol",
+            "#laliga",
+            "#premierleague",
+            "#championsleague",
+            "#shorts",
+            "#reels",
+        ]
+        caption = (
+            f"ADIVINA AL COMPAÑERO #{p_num} ⚽️🤔\n\n"
+            f"Jugador principal: {main_name}\n"
+            f"Club(es) en común: {clubs}\n"
+            f"Dificultad: Ronda {round_num}/10\n\n"
+            f"¿Lo acertaste antes de que el contador llegara a 0? 👇 ¡Deja tu puntuación abajo!\n\n"
+            f"🎮 Juega las 10 rondas diarias en {play_url} (enlace en la bio)\n\n"
+            + " ".join(hashtags)
+        )
+        return {
+            "youtube_title": title,
+            "caption": caption,
+            "hashtags": hashtags,
+        }
 
     title = f"GUESS {main_name}'s Teammate! #{p_num} ⚽️ ({clubs}) #Shorts"
     if len(title) >= 95:
@@ -450,14 +511,6 @@ def generate_social_copy(puzzle_data: dict[str, Any], round_num: int = 5) -> dic
         "#shorts",
         "#reels",
     ]
-    from scripts.social_config import build_utm_url
-
-    play_url = build_utm_url(
-        source="instagram",
-        medium="reels",
-        campaign="teammates_daily",
-        game_id="teammates",
-    )
     caption = (
         f"GUESS THE TEAMMATE #{p_num} ⚽️🤔\n\n"
         f"Main Player: {main_name}\n"
@@ -537,8 +590,10 @@ def _build_teammates_static_overlay(
     tm_name: str,
     peak_val_str: str,
     circ_portrait: Image.Image | None,
+    lang: str = "en",
 ) -> Image.Image:
     """Builds the static RGBA UI overlay (cards, portrait, typography) inside 1080x1920 safe zones."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     show_clue = phase != "intro"
     show_countdown = phase == "countdown"
     show_reveal = phase == "reveal"
@@ -623,12 +678,12 @@ def _build_teammates_static_overlay(
     draw_text_with_outline_and_shadow(
         draw,
         (WIDTH // 2, SAFE_TOP + 62),
-        "GUESS THE TEAMMATE",
-        font=get_font(56, bold=True, role="headline"),
+        "ADIVINA AL COMPAÑERO" if norm_lang == "es" else "GUESS THE TEAMMATE",
+        font=get_font(54 if norm_lang == "es" else 56, bold=True, role="headline"),
         fill_color=TEXT_CRISP_RGB,
         stroke_width=6,
     )
-    main_label = f"Played with: {main_name}"
+    main_label = f"Jugó con: {main_name}" if norm_lang == "es" else f"Played with: {main_name}"
     main_fs = calculate_adaptive_font_size(main_label, max_width=860, base_size=42, min_size=26)
     draw_text_with_outline_and_shadow(
         draw,
@@ -640,10 +695,15 @@ def _build_teammates_static_overlay(
     )
 
     # Difficulty Badge Text
+    round_label = (
+        f"RONDA {round_num}/10  •  {tier_label}"
+        if norm_lang == "es"
+        else f"ROUND {round_num}/10  •  {tier_label}"
+    )
     draw_text_with_outline_and_shadow(
         draw,
         (WIDTH // 2, SAFE_TOP + 225),
-        f"ROUND {round_num}/10  •  {tier_label}",
+        round_label,
         font=get_font(30, bold=True, role="ui"),
         fill_color=tier_color,
         stroke_width=4,
@@ -653,8 +713,8 @@ def _build_teammates_static_overlay(
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 760),
-            "WHO IS THIS BALLER?",
-            font=get_font(60, bold=True, role="headline"),
+            "¿QUIÉN ES ESTE CRACK?" if norm_lang == "es" else "WHO IS THIS BALLER?",
+            font=get_font(58 if norm_lang == "es" else 60, bold=True, role="headline"),
             fill_color=TEXT_CRISP_RGB,
             stroke_width=6,
         )
@@ -663,7 +723,7 @@ def _build_teammates_static_overlay(
         draw_text_with_outline_and_shadow(
             draw,
             (lower_cx, 908),
-            "SHARED CLUB(S)",
+            "CLUB(ES) EN COMÚN" if norm_lang == "es" else "SHARED CLUB(S)",
             font=get_font(28, bold=True, role="ui"),
             fill_color=PITCH_NEON_RGB,
             stroke_width=4,
@@ -684,7 +744,7 @@ def _build_teammates_static_overlay(
         draw_text_with_outline_and_shadow(
             draw,
             (lower_cx, 1082),
-            "LOCK IN YOUR GUESS!",
+            "¡SUELTA TU RESPUESTA!" if norm_lang == "es" else "LOCK IN YOUR GUESS!",
             font=get_font(32, bold=True, role="ui"),
             fill_color=PITCH_NEON_RGB,
             stroke_width=4,
@@ -703,7 +763,9 @@ def _build_teammates_static_overlay(
         draw_text_with_outline_and_shadow(
             draw,
             (lower_cx, 1205),
-            f"Peak Market Value: {peak_val_str}",
+            f"Valor Máximo: {peak_val_str}"
+            if norm_lang == "es"
+            else f"Peak Market Value: {peak_val_str}",
             font=get_font(36, bold=True, role="data"),
             fill_color=TEXT_CRISP_RGB,
             stroke_width=4,
@@ -713,16 +775,18 @@ def _build_teammates_static_overlay(
     draw_text_with_outline_and_shadow(
         draw,
         (lower_cx, SAFE_BOTTOM - 140),
-        "PLAY ALL 10 ROUNDS DAILY",
-        font=get_font(36, bold=True, role="headline"),
+        "JUEGA LAS 10 RONDAS DIARIAS" if norm_lang == "es" else "PLAY ALL 10 ROUNDS DAILY",
+        font=get_font(34 if norm_lang == "es" else 36, bold=True, role="headline"),
         fill_color=TEXT_CRISP_RGB,
         stroke_width=4,
     )
     draw_text_with_outline_and_shadow(
         draw,
         (lower_cx, SAFE_BOTTOM - 72),
-        "PLAYMAKER.BEST  •  DAILY TRIVIA",
-        font=get_font(30, bold=True, role="ui"),
+        "PLAYMAKER.BEST/ES  •  TRIVIA DIARIA"
+        if norm_lang == "es"
+        else "PLAYMAKER.BEST  •  DAILY TRIVIA",
+        font=get_font(28 if norm_lang == "es" else 30, bold=True, role="ui"),
         fill_color=PITCH_NEON_RGB,
         stroke_width=4,
     )
@@ -737,6 +801,7 @@ def render_teammates_frame(
     round_num: int = 5,
     frame_idx: int = 0,
     total_frames: int = 315,
+    lang: str = "en",
     render_cache: dict[str, Any] | None = None,
     caption_text: str | None = None,
     caption_cache: dict[Any, Image.Image] | None = None,
@@ -785,6 +850,7 @@ def render_teammates_frame(
     else:
         base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     progress = frame_idx / max(1, total_frames - 1)
     main_player = puzzle_data.get("main_player", {})
     main_name = main_player.get("name", "Mystery Star")
@@ -792,13 +858,17 @@ def render_teammates_frame(
     idx = max(0, min(len(teammates) - 1, round_num - 1))
     tm = teammates[idx] if teammates else {}
 
-    tm_name = tm.get("name", "Unknown Player")
+    tm_name = tm.get("name", "Jugador Desconocido" if norm_lang == "es" else "Unknown Player")
     shared_clubs = tm.get("shared_clubs", [])
-    clubs_text = ", ".join(shared_clubs[:3]) if shared_clubs else "Same Club"
+    clubs_text = (
+        ", ".join(shared_clubs[:3])
+        if shared_clubs
+        else ("Mismo Club" if norm_lang == "es" else "Same Club")
+    )
     if len(shared_clubs) > 3:
         clubs_text += f" +{len(shared_clubs) - 3}"
     peak_val_str = format_market_value(tm.get("peak_value_eur", 0))
-    tier_label, tier_color = get_difficulty_tier(round_num)
+    tier_label, tier_color = get_difficulty_tier(round_num, lang=norm_lang)
 
     # Determine discrete visual phase
     show_clue = progress >= 0.15
@@ -813,7 +883,7 @@ def render_teammates_frame(
     else:
         phase = "clue"
 
-    overlay_key = f"phase_overlay_{phase}"
+    overlay_key = f"phase_overlay_{phase}_{norm_lang}"
     static_overlay = render_cache.get(overlay_key) if render_cache is not None else None
     if static_overlay is None:
         circ_portrait = None
@@ -832,6 +902,7 @@ def render_teammates_frame(
             tm_name=tm_name,
             peak_val_str=peak_val_str,
             circ_portrait=circ_portrait,
+            lang=norm_lang,
         )
         if render_cache is not None:
             render_cache[overlay_key] = static_overlay
@@ -879,25 +950,41 @@ async def _synthesize_teammates_voice(
     round_num: int,
     duration: float,
     temp_dir: str,
+    lang: str = "en",
 ) -> tuple[str | None, list[dict[str, Any]]]:
     """
     Concurrently synthesizes TTS cues via pre_synthesize_voice_script, returning
     (master_voice_wav_path, resolved_caption_schedule).
     """
-    main_name = puzzle_data.get("main_player", {}).get("name", "this star")
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    main_name = puzzle_data.get("main_player", {}).get(
+        "name", "esta estrella" if norm_lang == "es" else "this star"
+    )
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
     tm = teammates[idx] if teammates else {}
     tm_name = tm.get("name", "")
-    clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or "the same club"
+    clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or (
+        "el mismo club" if norm_lang == "es" else "the same club"
+    )
 
-    cue_specs = [
-        ("intro", f"Guess {main_name}'s teammate!", 0.15),
-        ("clue", f"They played together at {clubs}.", duration * 0.22),
-        ("reveal", f"It's {tm_name}!" if tm_name else "Reveal time!", duration * 0.72),
-    ]
+    if norm_lang == "es":
+        cue_specs = [
+            ("intro", f"¡Adivina al compañero de {main_name}!", 0.15),
+            ("clue", f"Jugaron juntos en {clubs}.", duration * 0.22),
+            ("reveal", f"¡Es {tm_name}!" if tm_name else "¡Hora de revelar!", duration * 0.72),
+        ]
+    else:
+        cue_specs = [
+            ("intro", f"Guess {main_name}'s teammate!", 0.15),
+            ("clue", f"They played together at {clubs}.", duration * 0.22),
+            ("reveal", f"It's {tm_name}!" if tm_name else "Reveal time!", duration * 0.72),
+        ]
     script_dict = {key: txt for key, txt, _ in cue_specs if txt}
-    synthesized = await pre_synthesize_voice_script(script_dict, temp_dir)
+    if norm_lang != "en":
+        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir, lang=norm_lang)
+    else:
+        synthesized = await pre_synthesize_voice_script(script_dict, temp_dir)
 
     cue_placements = []
     meta_by_wav: dict[str, tuple[str, str]] = {}
@@ -933,10 +1020,12 @@ def render_teammates_video(
     fps: int = FPS,
     no_tts: bool = False,
     offline_portrait: bool = False,
+    lang: str = "en",
 ) -> str:
     """
     Renders 1080x1920 vertical MP4 for the Teammates puzzle with SFX & optional TTS.
     """
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     total_frames = max(1, int(round(duration * fps)))
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
@@ -977,7 +1066,9 @@ def render_teammates_video(
         if not no_tts:
             try:
                 voice_wav, caption_schedule = asyncio.run(
-                    _synthesize_teammates_voice(puzzle_data, round_num, duration, temp_dir)
+                    _synthesize_teammates_voice(
+                        puzzle_data, round_num, duration, temp_dir, lang=norm_lang
+                    )
                 )
             except Exception as e:
                 print(f"⚠️ TTS unavailable, falling back to SFX only: {e}")
@@ -1030,6 +1121,7 @@ def render_teammates_video(
                         round_num=round_num,
                         frame_idx=f_idx,
                         total_frames=total_frames,
+                        lang=norm_lang,
                         render_cache=render_cache,
                         caption_text=active_caption,
                         caption_cache=caption_cache,
@@ -1066,24 +1158,38 @@ def main():
         "--fast", action="store_true", help="Fast test mode (2.0s duration, no TTS, no B-roll)"
     )
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Language for on-screen text, captions, and narration (en or es)",
+    )
+    parser.add_argument(
         "--preview", action="store_true", help="Render single preview JPEG instead of MP4"
     )
     args = parser.parse_args()
 
     puzzle = load_teammates_puzzle(puzzle_num=args.puzzle_num, date_str=args.date)
-    social = generate_social_copy(puzzle, round_num=args.round)
+    social = generate_social_copy(puzzle, round_num=args.round, lang=args.lang)
     print(f"🎯 Loaded Teammates Puzzle #{puzzle['puzzle_num']}: {puzzle['main_player']['name']}")
     print(f"📺 YouTube Title: {social['youtube_title']}")
 
     if args.preview:
-        out_img = args.output or f"preview_teammates_{puzzle['puzzle_num']}.jpg"
+        lang_suffix = "_es" if args.lang == "es" else ""
+        out_img = args.output or f"preview_teammates_{puzzle['puzzle_num']}{lang_suffix}.jpg"
         teammates = puzzle.get("teammates", [])
         tm = teammates[max(0, min(len(teammates) - 1, args.round - 1))]
         portrait = download_or_cache_portrait(
             tm.get("image_url", ""), player_id=tm.get("player_id"), player_name=tm.get("name", "")
         )
         frame = render_teammates_frame(
-            None, puzzle, portrait, round_num=args.round, frame_idx=240, total_frames=315
+            None,
+            puzzle,
+            portrait,
+            round_num=args.round,
+            frame_idx=240,
+            total_frames=315,
+            lang=args.lang,
         )
         frame.convert("RGB").save(out_img, quality=95)
         print(f"📸 Preview saved to {out_img}")
@@ -1093,8 +1199,9 @@ def main():
     if not output_path:
         out_dir = os.path.join(BASE_DIR, "output")
         os.makedirs(out_dir, exist_ok=True)
+        lang_suffix = "_es" if args.lang == "es" else ""
         output_path = os.path.join(
-            out_dir, f"teammates_puzzle_{puzzle['puzzle_num']}_r{args.round}.mp4"
+            out_dir, f"teammates_puzzle_{puzzle['puzzle_num']}_r{args.round}{lang_suffix}.mp4"
         )
 
     dur = 2.0 if args.fast else args.duration
@@ -1109,6 +1216,7 @@ def main():
         duration=dur,
         fps=args.fps,
         no_tts=no_tts,
+        lang=args.lang,
     )
 
 

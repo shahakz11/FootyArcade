@@ -39,9 +39,9 @@ except ImportError:
     from alias_utils import normalize_text as _shared_normalize_text
 
 try:
-    from scripts.social_config import get_comment_reply_templates
+    from scripts.social_config import get_comment_reply_templates, get_game_name
 except ImportError:
-    from social_config import get_comment_reply_templates
+    from social_config import get_comment_reply_templates, get_game_name
 
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
@@ -201,12 +201,14 @@ def build_reply_message(
     platform="instagram",
     is_played_with=False,
     game_id=None,
+    lang="en",
 ):
     """Build a platform-appropriate reply message with live mode count and UTM link."""
     templates = get_comment_reply_templates(
         platform=platform,
         is_played_with=is_played_with,
         game_id=game_id,
+        lang=lang,
     )
     return random.choice(templates).format(player=matched_player)
 
@@ -417,16 +419,28 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     norm_text = normalize_text(caption_or_title)
 
-    # ── Pattern 0: This & That (Day Number or Criteria Match) ──
+    # ── Pattern 0: This & That / Esto y Aquello (Day Number or Criteria Match) ──
+    tt_name_es = normalize_text(get_game_name("this_and_that", lang="es"))
     pattern_tt = r"\bthis\s+(?:&|and)\s+that\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
-    m_tt = re.search(pattern_tt, caption_or_title, re.IGNORECASE)
+    pattern_tt_es = r"\besto\s+y\s+aquello\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_tt_tag = r"#(?:thisandthat|estoyaquello)_?(\d+)\b"
+    m_tt = (
+        re.search(pattern_tt, caption_or_title, re.IGNORECASE)
+        or re.search(pattern_tt_es, norm_text, re.IGNORECASE)
+        or re.search(pattern_tt_tag, caption_or_title, re.IGNORECASE)
+    )
     if m_tt:
-        tt_day = int(m_tt.group(1) or m_tt.group(2))
+        tt_day = int(next(g for g in m_tt.groups() if g is not None))
         for pool in all_pools:
             if pool.get("type") == "this_and_that" and pool.get("game_day") == tt_day:
                 return pool.get("players", [])
 
-    if "this that" in norm_text or "this and that" in norm_text:
+    if (
+        "this that" in norm_text
+        or "this and that" in norm_text
+        or "esto y aquello" in norm_text
+        or (tt_name_es and tt_name_es in norm_text)
+    ):
         for pool in all_pools:
             if pool.get("type") == "this_and_that":
                 sa = normalize_text(pool.get("statement_a", ""))
@@ -434,41 +448,58 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 if sa and sb and sa in norm_text and sb in norm_text:
                     return pool.get("players", [])
 
-    # ── Pattern 1: Played With / Who Am I Day Number ──
-    # Matches "Played With #19", "Played With Day 19", "Played With Puzzle #19", "Who Am I? #19", etc.
+    # ── Pattern 1: Played With / Who Am I / Jugó Con / ¿Quién soy? Day Number ──
+    # Matches "Played With #19", "Played With Day 19", "Who Am I? #19", "Jugó Con #19", "¿Quién soy? #19", etc.
+    pw_name_es = normalize_text(get_game_name("played_with", lang="es"))
     pattern_pw = (
         r"\bplayed\s+with\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
     )
     pattern_wai = (
         r"\bwho\s+am\s+i\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
     )
-    pattern_tag = r"#playedwith_?(\d+)\b"
+    pattern_pw_es = r"\bjugo\s+con\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_wai_es = r"\bquien\s+soy\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
+    pattern_tag = r"#(?:playedwith|jugocon)_?(\d+)\b"
 
-    m_pw = re.search(pattern_pw, caption_or_title, re.IGNORECASE)
     day_num = None
-    if m_pw:
-        day_num = int(m_pw.group(1) or m_pw.group(2))
-    else:
-        m_wai = re.search(pattern_wai, caption_or_title, re.IGNORECASE)
-        if m_wai:
-            day_num = int(m_wai.group(1) or m_wai.group(2))
-        else:
-            m_tag = re.search(pattern_tag, caption_or_title, re.IGNORECASE)
-            if m_tag:
-                day_num = int(m_tag.group(1))
+    for pat, source_txt in (
+        (pattern_pw, caption_or_title),
+        (pattern_wai, caption_or_title),
+        (pattern_pw_es, norm_text),
+        (pattern_wai_es, norm_text),
+        (pattern_tag, caption_or_title),
+    ):
+        m_hit = re.search(pat, source_txt, re.IGNORECASE)
+        if m_hit:
+            day_num = int(next(g for g in m_hit.groups() if g is not None))
+            break
+
+    if day_num is None and pw_name_es:
+        m_pw_dyn = re.search(
+            r"\b" + re.escape(pw_name_es) + r"\b[^\w\d\n\r]*(?:(?:dia|reto)\b[^\w\d\n\r]*)?(\d+)",
+            norm_text,
+        )
+        if m_pw_dyn:
+            day_num = int(m_pw_dyn.group(1))
 
     if day_num is not None:
         for pool in all_pools:
             if pool.get("type") == "played_with" and pool.get("game_day") == day_num:
                 return pool.get("players", [])
 
-    # ── Pattern 2: Passport FC: Country + Club ──
-    # ("Name ONE France player to play for Chelsea" / "France player for Chelsea")
+    # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
+    # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
     m_country = re.search(
         r"name one (\w+(?:\s+\w+)?) player (?:to play for|for) (.+?)(?: that| \n|\.|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
+    if not m_country:
+        m_country = re.search(
+            r"nombra (?:a )?un jugador de (\w+(?:\s+\w+)?) (?:que jugo en|que jugo para|en|para) (.+?)(?: que| \n|\.|\(|$)",
+            norm_text,
+            re.IGNORECASE,
+        )
     if m_country:
         nat = m_country.group(1).strip()
         club = m_country.group(2).strip()
@@ -483,13 +514,19 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 ):
                     return pool["players"]
 
-    # ── Pattern 3: Player Chain: Club A + Club B ──
-    # ("played for BOTH Barcelona and Benfica" / "played for Real Madrid & Juventus")
+    # ── Pattern 3: Player Chain / Cadena de Jugadores: Club A + Club B ──
+    # ("played for BOTH Barcelona and Benfica" / "jugó en AMBOS Barcelona y Benfica")
     m_clubs = re.search(
         r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that| \n|\.|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
+    if not m_clubs:
+        m_clubs = re.search(
+            r"(?:jugo en ambos|jugo para ambos|jugo en|jugo para|para) (.+?) (?:y|e|&|\+) (.+?)(?: que| \n|\.|\(|$)",
+            norm_text,
+            re.IGNORECASE,
+        )
     if m_clubs:
         c1 = normalize_text(m_clubs.group(1).strip())
         c2 = normalize_text(m_clubs.group(2).strip())
@@ -949,6 +986,288 @@ CHATTER_WORDS = {
     "tottenham",
 }
 
+# Normalized Spanish chatter tokens (diacritic-free ASCII lowercase matching normalize_text)
+SPANISH_CHATTER_WORDS = {
+    # Pronouns, articles, determiners & prepositions
+    "el",
+    "la",
+    "los",
+    "las",
+    "un",
+    "una",
+    "unos",
+    "unas",
+    "de",
+    "del",
+    "al",
+    "en",
+    "con",
+    "sin",
+    "por",
+    "para",
+    "y",
+    "o",
+    "pero",
+    "porque",
+    "que",
+    "como",
+    "cuando",
+    "donde",
+    "quien",
+    "cual",
+    "yo",
+    "tu",
+    "mi",
+    "mis",
+    "su",
+    "sus",
+    "te",
+    "se",
+    "nos",
+    "lo",
+    "le",
+    "les",
+    "ella",
+    "ellos",
+    "ellas",
+    "esto",
+    "ese",
+    "esa",
+    "eso",
+    "este",
+    "esta",
+    # Verbs & guessing phrases
+    "es",
+    "era",
+    "fue",
+    "son",
+    "sera",
+    "soy",
+    "eres",
+    "somos",
+    "creo",
+    "pienso",
+    "digo",
+    "apuesto",
+    "juro",
+    "parece",
+    "puede",
+    "ser",
+    "tiene",
+    "tengo",
+    "sabe",
+    "sabes",
+    "jugo",
+    "juega",
+    "jugaba",
+    "jugaron",
+    "gano",
+    "ganaron",
+    "adivinar",
+    "respuesta",
+    "nombre",
+    "duda",
+    "dudas",
+    "dudo",
+    # Certainty, adverbs & reactions
+    "si",
+    "obvio",
+    "obviamente",
+    "seguro",
+    "segurisimo",
+    "claro",
+    "claramente",
+    "clarisimo",
+    "facil",
+    "total",
+    "facilisimo",
+    "facilito",
+    "dificil",
+    "demasiado",
+    "muy",
+    "mas",
+    "menos",
+    "tambien",
+    "tampoco",
+    "siempre",
+    "nunca",
+    "ya",
+    "todavia",
+    "solo",
+    "solamente",
+    "literal",
+    "literalmente",
+    "realmente",
+    "totalmente",
+    "definitivamente",
+    "probablemente",
+    "quizas",
+    "quiza",
+    "tal",
+    "vez",
+    "exacto",
+    "correcto",
+    "cierto",
+    "verdad",
+    "fijo",
+    "cien",
+    "ciento",
+    "jaja",
+    "jajaja",
+    "jajajaja",
+    "jeje",
+    "buen",
+    "bueno",
+    "buena",
+    "gran",
+    "grande",
+    "mejor",
+    "peor",
+    "puro",
+    "pura",
+    "tremendo",
+    "brutal",
+    "increible",
+    "vamos",
+    "hola",
+    # Community, slang & football terms
+    "hermano",
+    "hermanito",
+    "amigo",
+    "amigos",
+    "pana",
+    "compa",
+    "wey",
+    "guey",
+    "tio",
+    "chaval",
+    "crack",
+    "maquina",
+    "bestia",
+    "fenomeno",
+    "idolo",
+    "leyenda",
+    "jugador",
+    "jugadores",
+    "futbolista",
+    "futbolistas",
+    "delantero",
+    "mediocampista",
+    "centrocampista",
+    "defensa",
+    "extremo",
+    "portero",
+    "arquero",
+    "capitan",
+    "equipo",
+    "seleccion",
+    "pais",
+    "liga",
+    "partido",
+    "juego",
+    "reto",
+    "desafio",
+    "futbol",
+    "balon",
+    "cancha",
+    "comentario",
+    "comentarios",
+    "hoy",
+    "dia",
+    "diario",
+    "diarios",
+    "gracias",
+    "porfa",
+    "favor",
+}
+
+# Spanish-specific tokens used for language detection (excluding ambiguous English words)
+SPANISH_DETECTION_TOKENS = SPANISH_CHATTER_WORDS - {
+    "a",
+    "no",
+    "me",
+    "o",
+    "y",
+    "son",
+    "ya",
+    "solo",
+    "literal",
+    "brutal",
+    "favor",
+    "liga",
+    "para",
+    "por",
+    "de",
+    "al",
+    "el",
+    "la",
+    "en",
+    "con",
+    "sin",
+    "un",
+    "mi",
+    "tu",
+    "su",
+    "te",
+    "se",
+    "lo",
+    "le",
+    "les",
+    "nos",
+    "mas",
+    "tal",
+    "vez",
+    "gran",
+    "puro",
+    "pura",
+    "dia",
+    "hoy",
+} | {
+    "es",
+    "creo",
+    "que",
+    "hermano",
+    "para",
+    "mi",
+    "obvio",
+    "seguro",
+    "yo",
+    "digo",
+    "facil",
+    "el",
+    "mejor",
+    "claro",
+    "si",
+    "jugador",
+    "leyenda",
+    "crack",
+}
+
+CHATTER_WORDS |= SPANISH_CHATTER_WORDS
+
+
+def detect_comment_language(comment_text, caption_or_title=""):
+    """Detects whether to reply in Spanish ('es') or English ('en').
+
+    Returns 'es' when the parent caption contains '/es/' or 'utm_content=es',
+    or when the comment uses Spanish punctuation or Spanish chatter tokens.
+    """
+    caption_lower = str(caption_or_title or "").lower()
+    if "/es/" in caption_lower or "utm_content=es" in caption_lower:
+        return "es"
+
+    raw_comment = str(comment_text or "")
+    if any(ch in raw_comment for ch in ("¿", "¡", "ñ", "Ñ")):
+        return "es"
+
+    norm_comment = normalize_text(raw_comment)
+    if norm_comment:
+        words = norm_comment.split()
+        if any(w in SPANISH_DETECTION_TOKENS for w in words):
+            return "es"
+
+    return "en"
+
 
 def _is_valid_adjacent_word(word, player_words):
     if not word:
@@ -1256,11 +1575,13 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         matched_player = match_comment_to_pool(text, pool)
         if matched_player:
             total_matched += 1
+            reply_lang = detect_comment_language(text, caption_text)
             reply_msg = build_reply_message(
                 matched_player,
                 platform="youtube",
                 is_played_with=is_played_with,
                 game_id=matched_game_id,
+                lang=reply_lang,
             )
 
             print("\n✨ [YOUTUBE MATCH FOUND!]")
@@ -1507,10 +1828,12 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username=None):
             matched_player = match_comment_to_pool(c_text, pool)
             if matched_player:
                 total_matched += 1
+                reply_lang = detect_comment_language(c_text, caption)
                 reply_msg = build_reply_message(
                     matched_player,
                     platform="instagram",
                     is_played_with=is_played_with,
+                    lang=reply_lang,
                 )
 
                 print("\n✨ [INSTAGRAM MATCH FOUND!]")

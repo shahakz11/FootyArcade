@@ -208,11 +208,18 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
 
 
 def update_puzzle_in_csv(
-    puzzle_num, table_num, additions, csv_path="daily_anyone_but_games.csv", dry_run=False
+    puzzle_num,
+    table_num,
+    additions,
+    csv_path="daily_anyone_but_games.csv",
+    dry_run=False,
+    catalog=None,
 ):
     if dry_run:
         return bool(additions)
-    return update_anyone_but_csv_pool(puzzle_num, table_num, additions, csv_path=csv_path)
+    return update_anyone_but_csv_pool(
+        puzzle_num, table_num, additions, csv_path=csv_path, catalog=catalog
+    )
 
 
 def verify_puzzle(
@@ -258,7 +265,12 @@ def verify_puzzle(
             all_ok = False
             if fix:
                 updated = update_puzzle_in_csv(
-                    puzzle_num, t_num, missing, csv_path=csv_path, dry_run=dry_run
+                    puzzle_num,
+                    t_num,
+                    missing,
+                    csv_path=csv_path,
+                    dry_run=dry_run,
+                    catalog=catalog,
                 )
                 if updated:
                     if dry_run:

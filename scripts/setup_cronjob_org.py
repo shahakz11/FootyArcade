@@ -148,6 +148,75 @@ JOB_SPECS = [
             "wdays": [-1],
         },
     },
+    {
+        "title": "⚽ Playmaker 5 [ES]: Played With — ¿QUIÉN SOY? (18:30 UTC)",
+        "description": "Publishes Spanish Played With vertical Short/Reel timed for Spain evening & LATAM afternoon peak",
+        "workflow": "daily_shorts_reels.yml",
+        "body": {
+            "ref": "main",
+            "inputs": {
+                "mode": "played_with",
+                "lang": "es",
+            },
+        },
+        "cron_display": "Every day at 18:30 UTC (20:30 CEST / 15:30 ART / 12:30 CST)",
+        "utc_hour": 18,
+        "utc_minute": 30,
+        "schedule": {
+            "timezone": "UTC",
+            "hours": [18],
+            "minutes": [30],
+            "mdays": [-1],
+            "months": [-1],
+            "wdays": [-1],
+        },
+    },
+    {
+        "title": "⚽ Playmaker 6 [ES]: Career Flight — ¿ADÓNDE FUE? (20:30 UTC)",
+        "description": "Publishes Spanish Career Flight vertical Short/Reel timed for Spain & LATAM prime time",
+        "workflow": "daily_shorts_reels.yml",
+        "body": {
+            "ref": "main",
+            "inputs": {
+                "mode": "career_flight",
+                "lang": "es",
+            },
+        },
+        "cron_display": "Every day at 20:30 UTC (22:30 CEST / 17:30 ART / 14:30 CST)",
+        "utc_hour": 20,
+        "utc_minute": 30,
+        "schedule": {
+            "timezone": "UTC",
+            "hours": [20],
+            "minutes": [30],
+            "mdays": [-1],
+            "months": [-1],
+            "wdays": [-1],
+        },
+    },
+    {
+        "title": "⚽ Playmaker 7 [ES]: UGC Trivia Short — LATAM Prime (01:30 UTC)",
+        "description": "Publishes Spanish UGC vertical Short/Reel timed for Mexico/Colombia/Argentina evening prime time",
+        "workflow": "daily_shorts_reels.yml",
+        "body": {
+            "ref": "main",
+            "inputs": {
+                "mode": "short",
+                "lang": "es",
+            },
+        },
+        "cron_display": "Every day at 01:30 UTC (22:30 ART / 20:30 COT / 19:30 CST)",
+        "utc_hour": 1,
+        "utc_minute": 30,
+        "schedule": {
+            "timezone": "UTC",
+            "hours": [1],
+            "minutes": [30],
+            "mdays": [-1],
+            "months": [-1],
+            "wdays": [-1],
+        },
+    },
 ]
 
 
@@ -227,9 +296,11 @@ def deploy_via_cronjob_api(api_key, github_token):
     for spec in JOB_SPECS:
         title = spec["title"]
 
-        # Check if already exists (matching start of title)
+        # Check if already exists (matching start of title and language tag [ES])
         already_id = None
         for etitle, ejid in existing_jobs.items():
+            if ("[ES]" in title) != ("[ES]" in etitle):
+                continue
             if (
                 ("Career Flight" in title and "Career Flight" in etitle)
                 or ("Evening" in title and "Evening" in etitle)
