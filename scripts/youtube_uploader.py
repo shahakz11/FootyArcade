@@ -252,10 +252,37 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
     return False
 
 
+def _normalize_lang(lang="en"):
+    return "es" if (lang or "en").strip().lower() == "es" else "en"
+
+
+def _detect_youtube_video_lang(title="", description=""):
+    combined = f"{title or ''}\n{description or ''}".lower()
+    es_markers = (
+        "/es/",
+        "utm_content=es",
+        "¿quién",
+        "¿quien",
+        "¿puedes",
+        "¿adivinas",
+        "¿a qué",
+        "¿dónde jugó",
+        "adivina ",
+        "trivia diaria de fútbol",
+        "#quizdefutbol",
+        "#triviafutbol",
+        "#futbol",
+    )
+    if any(marker in combined for marker in es_markers):
+        return "es"
+    return "en"
+
+
 def build_default_metadata(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
 ):
     """Generates high-converting title, description, and tags for Shorts, gating matchday context on relevance."""
+    norm_lang = _normalize_lang(lang)
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
 
@@ -269,7 +296,10 @@ def build_default_metadata(
         hook_prefix = f"{matchday_context.get('hook', '⚔️ MATCHDAY SPECIAL!')} "
         clash_name = matchday_context.get("clash_name", "")
         comp = matchday_context.get("competition", "")
-        extra_desc = f"⚔️ Today's Matchday Special: {clash_name} ({comp})\n\n"
+        if norm_lang == "es":
+            extra_desc = f"⚔️ Especial de Jornada: {clash_name} ({comp})\n\n"
+        else:
+            extra_desc = f"⚔️ Today's Matchday Special: {clash_name} ({comp})\n\n"
         for tag in matchday_context.get("hashtags", []):
             clean_tag = tag.lstrip("#")
             if clean_tag not in extra_tags:
@@ -277,6 +307,55 @@ def build_default_metadata(
         for club in [matchday_context.get("home_club"), matchday_context.get("away_club")]:
             if club and club not in extra_tags:
                 extra_tags.append(club)
+
+    play_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign=f"{game_id}_daily",
+        game_id=game_id,
+        lang=norm_lang,
+        content="es" if norm_lang == "es" else None,
+    )
+
+    if norm_lang == "es":
+        game_titles_es = {
+            "top_transfers": f"{hook_prefix}¿Adivinas los fichajes récord de {target_name or 'este club'}? ⚽ #Shorts",
+            "transfer_destination": f"{hook_prefix}¡Adivina la carrera del jugador misterioso al revés! ⚽ #Shorts",
+            "career_flight": f"{hook_prefix}¡Mapa de vuelos de {target_name or 'esta estrella'}! ✈️🌍 ¿Dónde jugó? #Shorts",
+            "player_chain": f"{hook_prefix}¿Puedes completar esta cadena de compañeros? ⚽ #Shorts",
+            "club_connect": f"{hook_prefix}¿A qué equipo ficharon todos estos jugadores? ⚽ #Shorts",
+            "top_scorers": f"{hook_prefix}¿Quién marcó más goles en {target_name or 'esta temporada'}? ⚽ #Shorts",
+            "passport_fc": f"{hook_prefix}¿Puedes completar el pasaporte de clubes de {target_name or 'hoy'}? ✈️ #Shorts",
+            "linem_up": f"{hook_prefix}{target_name or 'Partido Icónico'}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts",
+            "played_with": f"{hook_prefix}¿Quién soy? 5 compañeros de equipo ⚽ #Shorts",
+            "this_and_that": f"{hook_prefix}¿Adivinas qué jugador jugó en AMBOS clubes? ⚽ #Shorts",
+        }
+        title = game_titles_es.get(
+            game_id, f"{hook_prefix}¡Quiz diario de fútbol! ¿Cuántos aciertas? ⚽ #Shorts"
+        )
+        description = (
+            f"{extra_desc}"
+            f"⚽ Playmaker — Trivia Diaria de Fútbol\n\n"
+            f"¿Puedes superar el reto de hoy? ¡Comenta tu puntuación abajo! 👇\n\n"
+            f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
+            f"👉 {play_url}\n\n"
+            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #laliga #realmadrid #championsleague #playmaker"
+        )
+        tags = [
+            "Shorts",
+            "futbol",
+            "fútbol",
+            "quiz de futbol",
+            "trivia futbol",
+            "fichajes",
+            "la liga",
+            "champions league",
+            "playmaker",
+            "juego de futbol",
+        ]
+        if extra_tags:
+            tags = extra_tags + tags
+        return title, description, tags
 
     game_titles = {
         "top_transfers": f"{hook_prefix}Can you guess {target_name or 'the club'}'s record transfers? ⚽ #Shorts",
@@ -290,13 +369,6 @@ def build_default_metadata(
     }
 
     title = game_titles.get(game_id, f"{hook_prefix}Daily Football Quiz Challenge! ⚽ #Shorts")
-
-    play_url = build_utm_url(
-        source="youtube",
-        medium="shorts",
-        campaign=f"{game_id}_daily",
-        game_id=game_id,
-    )
 
     description = (
         f"{extra_desc}"
@@ -345,15 +417,21 @@ def get_channel_info(youtube=None):
         return None, None
 
 
-def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=None):
+def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=None, lang="en"):
     """
     Checks YouTube channel recent uploads via API.
     Returns (already_uploaded: bool, url_or_msg: str).
     """
+    norm_lang = _normalize_lang(lang)
     if not date_str:
         date_str = datetime.datetime.now(PLAYMAKER_TZ).strftime("%Y-%m-%d")
 
-    expected_title, _, _ = build_default_metadata(game_id, target_name, date_str=date_str)
+    if norm_lang == "en":
+        expected_title, _, _ = build_default_metadata(game_id, target_name, date_str=date_str)
+    else:
+        expected_title, _, _ = build_default_metadata(
+            game_id, target_name, date_str=date_str, lang=norm_lang
+        )
     clean_expected = expected_title.replace("#Shorts", "").replace("#shorts", "").strip().lower()
 
     if youtube is None:
@@ -377,26 +455,64 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
 
         # Game generic title prefixes for matching even if target name varies
         game_patterns = {
-            "top_transfers": ["record transfers", "top transfers"],
-            "transfer_destination": ["career path backwards", "transfer destination"],
-            "career_flight": ["career flight", "flight map", "career journey", "where did he play"],
-            "player_chain": ["player chain", "teammate chain"],
-            "club_connect": ["which team all of these players transferred to", "club connect"],
-            "top_scorers": ["scored the most goals", "top scorers"],
-            "passport_fc": ["passport fc", "club passport"],
+            "top_transfers": [
+                "record transfers",
+                "top transfers",
+                "fichajes récord",
+                "fichajes record",
+            ],
+            "transfer_destination": [
+                "career path backwards",
+                "transfer destination",
+                "carrera del jugador misterioso",
+            ],
+            "career_flight": [
+                "career flight",
+                "flight map",
+                "career journey",
+                "where did he play",
+                "mapa de vuelos",
+                "¿dónde jugó?",
+            ],
+            "player_chain": [
+                "player chain",
+                "teammate chain",
+                "cadena de compañeros",
+                "cadena de jugadores",
+            ],
+            "club_connect": [
+                "which team all of these players transferred to",
+                "club connect",
+                "a qué equipo ficharon",
+            ],
+            "top_scorers": ["scored the most goals", "top scorers", "marcó más goles"],
+            "passport_fc": ["passport fc", "club passport", "pasaporte fc", "pasaporte de clubes"],
             "played_with": [
                 "who am i?",
                 "i played with",
                 "guess this footballer from 5 teammates",
                 "#playedwith",
+                "¿quién soy?",
+                "jugué con",
+                "jugó con",
+                "#jugocon",
             ],
-            "this_and_that": ["this & that", "this and that", "who match both", "#thisandthat"],
+            "this_and_that": [
+                "this & that",
+                "this and that",
+                "who match both",
+                "#thisandthat",
+                "esto y aquello",
+                "jugó en ambos",
+                "#estoyaquello",
+            ],
             "linem_up": [
                 "line'm up",
                 "lin'em up",
                 "linem up",
                 "who was better in their prime",
                 "#linemup",
+                "¿quién fue mejor en su prime",
             ],
         }
         patterns = game_patterns.get(game_id, [])
@@ -408,6 +524,10 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
             clean_vtitle = vtitle.replace("#Shorts", "").replace("#shorts", "").strip().lower()
             vid_id = v["snippet"]["resourceId"]["videoId"]
             shorts_url = f"https://youtube.com/shorts/{vid_id}"
+
+            # Scope deduplication by language so EN and ES uploads on the same day never block each other
+            if _detect_youtube_video_lang(vtitle, vdesc) != norm_lang:
+                continue
 
             # If published on target date
             if pub_date == date_str:
@@ -447,6 +567,7 @@ def upload_short(
     category="17",
     privacy_status="public",
     publish_at=None,
+    lang="en",
 ):
     """
     Uploads a vertical Short to YouTube.
@@ -497,14 +618,25 @@ def upload_short(
     if len(clean_description) > 5000:
         clean_description = clean_description[:4990].rstrip() + "\n..."
 
+    norm_lang = _normalize_lang(lang)
     effective_privacy = "private" if publish_at else privacy_status
+    snippet = {
+        "title": clean_title,
+        "description": clean_description,
+        "tags": tags
+        or (
+            ["Shorts", "futbol", "fútbol"]
+            if norm_lang == "es"
+            else ["Shorts", "football", "soccer"]
+        ),
+        "categoryId": category,
+    }
+    if norm_lang == "es":
+        snippet["defaultLanguage"] = "es"
+        snippet["defaultAudioLanguage"] = "es"
+
     body = {
-        "snippet": {
-            "title": clean_title,
-            "description": clean_description,
-            "tags": tags or ["Shorts", "football", "soccer"],
-            "categoryId": category,
-        },
+        "snippet": snippet,
         "status": {"privacyStatus": effective_privacy, "selfDeclaredMadeForKids": False},
     }
     if publish_at:
@@ -570,6 +702,12 @@ def main():
         "--auth-only", action="store_true", help="Authorize OAuth credentials and exit"
     )
     parser.add_argument(
+        "--lang",
+        default="en",
+        choices=["en", "es"],
+        help="Content language for metadata and YouTube language tags (en or es)",
+    )
+    parser.add_argument(
         "--channel",
         action="store_true",
         help="Show currently authenticated YouTube channel info and exit",
@@ -586,7 +724,9 @@ def main():
         print("Error: --file argument is required unless using --auth-only or --channel.")
         sys.exit(1)
 
-    default_title, default_desc, default_tags = build_default_metadata(args.game, args.target)
+    default_title, default_desc, default_tags = build_default_metadata(
+        args.game, args.target, lang=args.lang
+    )
     title = args.title or default_title
     upload_short(
         video_path=args.file,
@@ -595,6 +735,7 @@ def main():
         tags=default_tags,
         privacy_status=args.privacy,
         publish_at=args.publish_at,
+        lang=args.lang,
     )
 
 
