@@ -207,9 +207,15 @@ function run() {
     fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
   );
 
-  // 1. Verify exact lead counts & 1:1 sync between CSVs and Code.js
-  assert.strictEqual(enCsvRows.length, 31, 'Expected 31 English leads in CSV');
-  assert.strictEqual(esCsvRows.length, 36, 'Expected 36 Spanish leads in CSV');
+  // 1. Verify minimum lead counts & 1:1 sync between CSVs and Code.js
+  assert.ok(
+    enCsvRows.length >= 50,
+    `Expected at least 50 English leads in CSV, got ${enCsvRows.length}`
+  );
+  assert.ok(
+    esCsvRows.length >= 50,
+    `Expected at least 50 Spanish leads in CSV, got ${esCsvRows.length}`
+  );
   assert.strictEqual(
     outreach.ENGLISH_LEADS.length,
     enCsvRows.length,
