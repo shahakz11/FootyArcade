@@ -35,6 +35,18 @@ from narration_tts import (
     schedule_cue_placements,
 )
 from audio_sfx import build_audio_track
+from scripts.brand_tokens import (
+    DEEP_CHARCOAL_RGB,
+    MUTED_SLATE_RGB,
+    PITCH_BLACK_RGB,
+    PITCH_NEON_RGB,
+    SAFE_BOTTOM,
+    SAFE_LEFT,
+    SAFE_RIGHT,
+    SAFE_TOP,
+    TEXT_CRISP_RGB,
+    rgba,
+)
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -42,14 +54,27 @@ FPS = 30
 BASE_TOTAL_DURATION = 19.0
 OUTRO_TAIL_BUFFER_SEC = 0.6
 
-# Brand colors
-NEON_GREEN = (57, 255, 20)  # #39FF14
-CYAN_SHOCK = (0, 240, 255)  # #00F0FF
-ACCENT_PINK = (255, 0, 85)  # #FF0055
+# Canonical Pitch Neon brand colors
+NEON_GREEN = PITCH_NEON_RGB  # #39FF14
+PITCH_BLACK = PITCH_BLACK_RGB  # #0E0E0E
+DEEP_CHARCOAL = DEEP_CHARCOAL_RGB  # #131313
+TEXT_CRISP = TEXT_CRISP_RGB  # #E5E2E1
+MUTED_SLATE = MUTED_SLATE_RGB  # #A3A3A3
 GOLD_STAR = (255, 215, 0)  # #FFD700
-WHITE = (255, 255, 255)
-DARK_SURFACE = (18, 24, 38, 230)
-CARD_BORDER = (255, 255, 255, 40)
+WHITE = TEXT_CRISP_RGB
+DARK_SURFACE = rgba(DEEP_CHARCOAL_RGB, 238)
+CARD_BORDER = rgba(TEXT_CRISP_RGB, 45)
+
+# Safe-zone layout coordinates (1080x1920)
+HEADER_Y = SAFE_TOP  # 240
+HEADER_HEIGHT = 200
+CARD_X = 60
+CARD_WIDTH = 860  # x1 = 920 <= SAFE_RIGHT
+CARD_STAGE_1_Y = 450
+CARD_STAGE_2_Y = 635
+CARD_MYSTERY_Y = 825
+CTA_HEIGHT = 220
+CTA_Y = SAFE_BOTTOM - CTA_HEIGHT  # 1300 (bottom = 1520 <= SAFE_BOTTOM)
 
 
 def format_fee(fee):
@@ -66,27 +91,24 @@ def format_fee(fee):
 
 
 def create_stadium_background(width=WIDTH, height=HEIGHT):
-    """Creates a sleek, atmospheric dark sports stadium background."""
-    img = Image.new("RGBA", (width, height), (10, 14, 22, 255))
+    """Creates a sleek, atmospheric Pitch Black sports stadium background."""
+    img = Image.new("RGBA", (width, height), rgba(PITCH_BLACK_RGB, 255))
     draw = ImageDraw.Draw(img)
 
-    # Vertical gradient
+    # Vertical Pitch Black -> Deep Charcoal gradient with subtle turf tint at bottom
     for y in range(height):
         ratio = y / height
-        # subtle green tint at bottom pitch
-        r = int(10 + 6 * ratio)
-        g = int(14 + 20 * (ratio**1.8))
-        b = int(22 + 15 * (1 - ratio))
+        r = int(14 + 5 * ratio)
+        g = int(14 + 14 * (ratio**1.8))
+        b = int(14 + 5 * (1 - ratio))
         draw.line([(0, y), (width, y)], fill=(r, g, b, 255))
 
-    # Stadium floodlight beams from top corners
+    # Stadium floodlight beams from top corners (Pitch Neon atmospheric wash)
     beam_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     bdraw = ImageDraw.Draw(beam_layer)
-    # Left beam
-    bdraw.polygon([(0, 0), (int(width * 0.45), height), (0, height)], fill=(0, 240, 255, 12))
-    # Right beam
+    bdraw.polygon([(0, 0), (int(width * 0.45), height), (0, height)], fill=rgba(PITCH_NEON_RGB, 10))
     bdraw.polygon(
-        [(width, 0), (width, height), (int(width * 0.55), height)], fill=(57, 255, 20, 12)
+        [(width, 0), (width, height), (int(width * 0.55), height)], fill=rgba(PITCH_NEON_RGB, 12)
     )
 
     # Pitch line arcs at bottom
@@ -94,43 +116,40 @@ def create_stadium_background(width=WIDTH, height=HEIGHT):
         [int(width * 0.1), height - 260, int(width * 0.9), height + 400],
         start=180,
         end=360,
-        fill=(255, 255, 255, 20),
+        fill=rgba(TEXT_CRISP_RGB, 20),
         width=3,
     )
-    bdraw.line([(0, height - 140), (width, height - 140)], fill=(255, 255, 255, 22), width=3)
+    bdraw.line([(0, height - 140), (width, height - 140)], fill=rgba(TEXT_CRISP_RGB, 22), width=3)
 
     img = Image.alpha_composite(img, beam_layer)
     return img
 
 
 def draw_player_silhouette(size=(220, 240)):
-    """Generates a clean athletic player silhouette with subtle neon edge glow."""
+    """Generates a clean athletic player silhouette with subtle Pitch Neon edge glow."""
     w, h = size
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(im)
 
-    # Athletic torso & neck/head
     center_x = w // 2
     head_r = int(w * 0.22)
     head_cy = int(h * 0.30)
     draw.ellipse(
         [center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r],
-        fill=(22, 30, 48, 240),
+        fill=(28, 28, 28, 240),
     )
 
-    # Shoulders / jersey
     torso_top = int(h * 0.48)
     draw.chord(
         [int(w * 0.05), torso_top, int(w * 0.95), int(h * 1.3)],
         start=180,
         end=360,
-        fill=(22, 30, 48, 240),
+        fill=(28, 28, 28, 240),
     )
 
-    # Subtle inner glow line
     draw.ellipse(
         [center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r],
-        outline=(57, 255, 20, 100),
+        outline=rgba(PITCH_NEON_RGB, 110),
         width=2,
     )
     return im
@@ -144,8 +163,8 @@ def render_transfer_card(
     rank=None,
     is_mystery=False,
     mystery_countdown=None,
-    card_width=920,
-    card_height=180,
+    card_width=CARD_WIDTH,
+    card_height=170,
 ):
     """
     Renders an individual glassmorphism transfer card with official club crests.
@@ -153,8 +172,8 @@ def render_transfer_card(
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    bg_fill = (18, 24, 38, 235) if not is_mystery else (26, 20, 38, 245)
-    border_color = (0, 240, 255, 180) if not is_mystery else (255, 215, 0, 220)
+    bg_fill = rgba(DEEP_CHARCOAL_RGB, 240) if not is_mystery else rgba(PITCH_BLACK_RGB, 246)
+    border_color = rgba(PITCH_NEON_RGB, 190) if not is_mystery else (255, 215, 0, 230)
     border_width = 3 if not is_mystery else 4
 
     # Card background
@@ -168,31 +187,31 @@ def render_transfer_card(
 
     # Rank badge on top left corner
     if rank is not None:
-        badge_w, badge_h = 70, 44
-        badge_fill = (57, 255, 20, 240) if not is_mystery else (255, 215, 0, 255)
-        badge_text_color = (0, 0, 0, 255)
-        draw.rounded_rectangle([18, -4, 18 + badge_w, badge_h], radius=12, fill=badge_fill)
-        font_rank = get_font(28, bold=True)
-        draw.text((36, 6), f"#{rank}", fill=badge_text_color, font=font_rank)
+        badge_w, badge_h = 70, 42
+        badge_fill = rgba(PITCH_NEON_RGB, 245) if not is_mystery else (255, 215, 0, 255)
+        badge_text_color = rgba(PITCH_BLACK_RGB, 255)
+        draw.rounded_rectangle([18, 6, 18 + badge_w, 6 + badge_h], radius=12, fill=badge_fill)
+        font_rank = get_font(26, bold=True, role="ui")
+        draw.text((53, 27), f"#{rank}", fill=badge_text_color, font=font_rank, anchor="mm")
 
     # Left: From Club Badge
-    badge_size = (110, 110)
+    badge_size = (104, 104)
     from_badge = get_club_badge(from_club, size=badge_size)
     badge_y = (card_height - badge_size[1]) // 2
-    card.alpha_composite(from_badge, (50, badge_y))
+    card.alpha_composite(from_badge, (46, badge_y))
 
     # Right: To Club Badge
     to_badge = get_club_badge(to_club, size=badge_size)
-    card.alpha_composite(to_badge, (card_width - 50 - badge_size[0], badge_y))
+    card.alpha_composite(to_badge, (card_width - 46 - badge_size[0], badge_y))
 
     # Center: Arrow & Transfer Fee
     center_x = card_width // 2
-    font_fee = get_font(34, bold=True)
-    draw.text((center_x, 52), fee_str, fill=(255, 255, 255, 255), font=font_fee, anchor="mm")
+    font_fee = get_font(34, bold=True, role="data")
+    draw.text((center_x, 48), fee_str, fill=rgba(TEXT_CRISP_RGB, 255), font=font_fee, anchor="mm")
 
     # Neon arrow
-    arrow_y = 88
-    arrow_color = (57, 255, 20, 255) if not is_mystery else (255, 215, 0, 255)
+    arrow_y = 84
+    arrow_color = rgba(PITCH_NEON_RGB, 255) if not is_mystery else (255, 215, 0, 255)
     draw.line([(center_x - 55, arrow_y), (center_x + 45, arrow_y)], fill=arrow_color, width=5)
     draw.polygon(
         [(center_x + 40, arrow_y - 8), (center_x + 58, arrow_y), (center_x + 40, arrow_y + 8)],
@@ -200,94 +219,98 @@ def render_transfer_card(
     )
 
     # Player Name or Mystery status
-    font_player = get_font(36, bold=True)
+    font_player = get_font(34, bold=True, role="ui")
     if is_mystery:
-        # Mystery indicator with pulsing text or countdown
         if mystery_countdown is not None and mystery_countdown > 0:
             status_text = f"⏱️ GUESS IN {int(math.ceil(mystery_countdown))}s..."
             status_color = (255, 215, 0, 255)
         else:
             status_text = "❓ WHO IS NUMBER ONE? ❓"
-            status_color = (255, 0, 85, 255)
-        draw.text((center_x, 138), status_text, fill=status_color, font=font_player, anchor="mm")
+            status_color = rgba(PITCH_NEON_RGB, 255)
+        draw.text((center_x, 132), status_text, fill=status_color, font=font_player, anchor="mm")
     else:
-        # Revealed player name with checkmark
         name_str = f"✔ {player_name.upper()}" if player_name else "✔ VERIFIED"
-        draw.text((center_x, 138), name_str, fill=(57, 255, 20, 255), font=font_player, anchor="mm")
+        draw.text(
+            (center_x, 132), name_str, fill=rgba(PITCH_NEON_RGB, 255), font=font_player, anchor="mm"
+        )
 
     return card
 
 
 def _build_mystery_spotlight_card_base(
-    from_club, to_club, fee_str, card_width=920, card_height=420
+    from_club, to_club, fee_str, card_width=CARD_WIDTH, card_height=400
 ):
     """Pre-renders the static portion of the Mystery Centerpiece Card."""
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    # Gold/Neon pulsating outline
+    # Pitch Neon pulsating outline on Deep Charcoal
     draw.rounded_rectangle(
         [0, 0, card_width, card_height],
-        radius=32,
-        fill=(16, 22, 38, 250),
-        outline=(255, 215, 0, 255),
+        radius=30,
+        fill=rgba(DEEP_CHARCOAL_RGB, 248),
+        outline=rgba(PITCH_NEON_RGB, 255),
         width=5,
     )
 
-    # Golden badge: NUMBER 1 RECORD SIGNING
+    # Badge: NUMBER 1 RECORD SIGNING
     draw.rounded_rectangle(
-        [card_width // 2 - 200, -8, card_width // 2 + 200, 50], radius=16, fill=(255, 215, 0, 255)
+        [card_width // 2 - 200, 12, card_width // 2 + 200, 62],
+        radius=16,
+        fill=rgba(PITCH_NEON_RGB, 255),
     )
-    font_head = get_font(30, bold=True)
+    font_head = get_font(28, bold=True, role="ui")
     draw.text(
-        (card_width // 2, 22),
+        (card_width // 2, 37),
         "🏆 #1 RECORD SIGNING",
-        fill=(0, 0, 0, 255),
+        fill=rgba(PITCH_BLACK_RGB, 255),
         font=font_head,
         anchor="mm",
     )
 
     # Club Badges
-    badge_size = (130, 130)
+    badge_size = (122, 122)
     from_badge = get_club_badge(from_club, size=badge_size)
     to_badge = get_club_badge(to_club, size=badge_size)
-    card.alpha_composite(from_badge, (50, 100))
-    card.alpha_composite(to_badge, (card_width - 50 - badge_size[0], 100))
+    card.alpha_composite(from_badge, (44, 102))
+    card.alpha_composite(to_badge, (card_width - 44 - badge_size[0], 102))
 
     # Center: Fee and Arrow
     center_x = card_width // 2
-    font_fee = get_font(46, bold=True)
-    draw.text((center_x, 115), fee_str, fill=(255, 255, 255, 255), font=font_fee, anchor="mm")
+    font_fee = get_font(44, bold=True, role="data")
+    draw.text((center_x, 112), fee_str, fill=rgba(TEXT_CRISP_RGB, 255), font=font_fee, anchor="mm")
 
-    arrow_y = 155
+    arrow_y = 148
     draw.line(
-        [(center_x - 65, arrow_y), (center_x + 55, arrow_y)], fill=(57, 255, 20, 255), width=6
+        [(center_x - 65, arrow_y), (center_x + 55, arrow_y)],
+        fill=rgba(PITCH_NEON_RGB, 255),
+        width=6,
     )
     draw.polygon(
         [(center_x + 50, arrow_y - 10), (center_x + 72, arrow_y), (center_x + 50, arrow_y + 10)],
-        fill=(57, 255, 20, 255),
+        fill=rgba(PITCH_NEON_RGB, 255),
     )
 
     # Center Silhouette
-    sil = draw_player_silhouette(size=(190, 200))
-    card.alpha_composite(sil, (center_x - 95, 175))
+    sil = draw_player_silhouette(size=(180, 185))
+    card.alpha_composite(sil, (center_x - 90, 168))
 
     # Circular Countdown Timer Dial
-    timer_cy = 280
-    dial_r = 52
+    timer_cy = 266
+    dial_r = 48
     draw.ellipse(
         [center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r],
-        fill=(10, 14, 24, 245),
-        outline=(57, 255, 20, 255),
+        fill=rgba(PITCH_BLACK_RGB, 245),
+        outline=rgba(PITCH_NEON_RGB, 255),
         width=4,
     )
 
     # Bottom Mystery Teaser Text
-    font_teaser = get_font(34, bold=True)
+    font_teaser = get_font(30, bold=True, role="headline")
     draw.text(
-        (center_x, 385),
+        (center_x, 366),
         "CAN YOU NAME HIM BEFORE TIME OUT?",
-        fill=(255, 215, 0, 255),
+        fill=rgba(TEXT_CRISP_RGB, 255),
         font=font_teaser,
         anchor="mm",
     )
@@ -296,7 +319,13 @@ def _build_mystery_spotlight_card_base(
 
 
 def render_mystery_spotlight_card(
-    from_club, to_club, fee_str, countdown_sec, card_width=920, card_height=420, base_card=None
+    from_club,
+    to_club,
+    fee_str,
+    countdown_sec,
+    card_width=CARD_WIDTH,
+    card_height=400,
+    base_card=None,
 ):
     """
     Renders the dramatic large Mystery Centerpiece Card with player silhouette,
@@ -313,8 +342,8 @@ def render_mystery_spotlight_card(
     if countdown_sec is not None:
         draw = ImageDraw.Draw(card)
         center_x = card_width // 2
-        timer_cy = 280
-        dial_r = 52
+        timer_cy = 266
+        dial_r = 48
         rem_clamped = max(0.0, min(3.0, countdown_sec))
         frac = rem_clamped / 3.0
         angle = int(360 * frac)
@@ -323,17 +352,17 @@ def render_mystery_spotlight_card(
                 [center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r],
                 start=-90,
                 end=-90 + angle,
-                fill=(255, 215, 0, 255),
+                fill=rgba(TEXT_CRISP_RGB, 255),
                 width=6,
             )
 
         display_sec = int(math.ceil(rem_clamped)) if rem_clamped > 0 else 0
         timer_text = f"{display_sec}s" if display_sec > 0 else "0s"
-        font_timer = get_font(42, bold=True)
+        font_timer = get_font(40, bold=True, role="headline")
         draw.text(
             (center_x, timer_cy - 2),
             timer_text,
-            fill=(57, 255, 20, 255),
+            fill=rgba(PITCH_NEON_RGB, 255),
             font=font_timer,
             anchor="mm",
         )
@@ -348,8 +377,8 @@ def render_career_step_card(
     fee_str,
     is_mystery=False,
     mystery_countdown=None,
-    card_width=920,
-    card_height=170,
+    card_width=CARD_WIDTH,
+    card_height=165,
 ):
     """
     Renders a backwards career path card for Transfer Destination.
@@ -357,63 +386,69 @@ def render_career_step_card(
     card = Image.new("RGBA", (card_width, card_height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(card)
 
-    bg_fill = (18, 24, 38, 235) if not is_mystery else (30, 20, 42, 245)
-    border_color = (57, 255, 20, 180) if not is_mystery else (255, 215, 0, 240)
+    bg_fill = rgba(DEEP_CHARCOAL_RGB, 240) if not is_mystery else rgba(PITCH_BLACK_RGB, 246)
+    border_color = rgba(PITCH_NEON_RGB, 195) if not is_mystery else (255, 215, 0, 240)
     draw.rounded_rectangle(
         [0, 0, card_width, card_height], radius=22, fill=bg_fill, outline=border_color, width=3
     )
 
     # Step indicator pill
-    font_step = get_font(24, bold=True)
-    draw.rounded_rectangle([20, 14, 130, 52], radius=10, fill=(0, 240, 255, 230))
-    draw.text((75, 33), f"STEP {step_num}", fill=(0, 0, 0, 255), font=font_step, anchor="mm")
+    font_step = get_font(22, bold=True, role="ui")
+    draw.rounded_rectangle([18, 12, 124, 48], radius=10, fill=rgba(PITCH_NEON_RGB, 240))
+    draw.text(
+        (71, 30), f"STEP {step_num}", fill=rgba(PITCH_BLACK_RGB, 255), font=font_step, anchor="mm"
+    )
 
     # Badges
-    badge_size = (100, 100)
+    badge_size = (96, 96)
     to_badge = get_club_badge(to_club, size=badge_size)
     from_badge = get_club_badge(from_club, size=badge_size) if not is_mystery else None
 
-    card.alpha_composite(to_badge, (50, 48))
+    card.alpha_composite(to_badge, (44, 54))
 
     center_x = card_width // 2
     # Arrow
-    draw.line([(center_x - 50, 95), (center_x + 40, 95)], fill=(0, 240, 255, 255), width=5)
+    draw.line([(center_x - 50, 92), (center_x + 40, 92)], fill=rgba(PITCH_NEON_RGB, 255), width=5)
     draw.polygon(
-        [(center_x - 50, 87), (center_x - 68, 95), (center_x - 50, 103)], fill=(0, 240, 255, 255)
+        [(center_x - 50, 84), (center_x - 68, 92), (center_x - 50, 100)],
+        fill=rgba(PITCH_NEON_RGB, 255),
     )
 
-    font_sub = get_font(24, bold=False)
+    font_sub = get_font(22, bold=False, role="data")
     draw.text(
-        (center_x, 62), "TRANSFERRED FROM", fill=(148, 163, 184, 255), font=font_sub, anchor="mm"
+        (center_x, 58),
+        "TRANSFERRED FROM",
+        fill=rgba(MUTED_SLATE_RGB, 255),
+        font=font_sub,
+        anchor="mm",
     )
 
     if is_mystery:
-        # Mystery box on right
         draw.rounded_rectangle(
-            [card_width - 160, 40, card_width - 40, 145],
+            [card_width - 150, 38, card_width - 36, 140],
             radius=16,
-            fill=(255, 215, 0, 40),
-            outline=(255, 215, 0, 240),
+            fill=rgba(PITCH_NEON_RGB, 35),
+            outline=rgba(PITCH_NEON_RGB, 240),
             width=3,
         )
-        font_q = get_font(52, bold=True)
-        draw.text((card_width - 100, 92), "❓", font=font_q, anchor="mm")
+        font_q = get_font(48, bold=True, role="headline")
+        draw.text((card_width - 93, 89), "❓", font=font_q, anchor="mm")
 
-        font_label = get_font(30, bold=True)
+        font_label = get_font(28, bold=True, role="ui")
         draw.text(
-            (center_x, 130),
+            (center_x, 128),
             "MYSTERY ORIGIN CLUB",
-            fill=(255, 215, 0, 255),
+            fill=rgba(PITCH_NEON_RGB, 255),
             font=font_label,
             anchor="mm",
         )
     else:
-        card.alpha_composite(from_badge, (card_width - 50 - badge_size[0], 48))
-        font_club = get_font(32, bold=True)
+        card.alpha_composite(from_badge, (card_width - 44 - badge_size[0], 54))
+        font_club = get_font(30, bold=True, role="ui")
         draw.text(
-            (center_x, 130),
+            (center_x, 128),
             normalize_club_name(from_club).upper(),
-            fill=(255, 255, 255, 255),
+            fill=rgba(TEXT_CRISP_RGB, 255),
             font=font_club,
             anchor="mm",
         )
@@ -422,52 +457,77 @@ def render_career_step_card(
 
 
 def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
-    """Renders the top neon arcade title banner."""
-    header = Image.new("RGBA", (WIDTH, 200), (0, 0, 0, 0))
+    """Renders the top Pitch Neon arcade title banner (composited at y >= SAFE_TOP)."""
+    header = Image.new("RGBA", (WIDTH, HEADER_HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(header)
 
     # Top Banner Box
-    bx0, by0, bx1, by1 = 50, 40, WIDTH - 50, 180
+    bx0, by0, bx1, by1 = SAFE_LEFT, 12, WIDTH - SAFE_LEFT, HEADER_HEIGHT - 12
     draw.rounded_rectangle(
-        [bx0, by0, bx1, by1], radius=24, fill=(10, 14, 26, 240), outline=NEON_GREEN, width=4
+        [bx0, by0, bx1, by1],
+        radius=24,
+        fill=rgba(DEEP_CHARCOAL_RGB, 244),
+        outline=rgba(PITCH_NEON_RGB, 255),
+        width=4,
     )
 
     # Title text
-    font_title = get_font(48, bold=True)
-    draw.text((WIDTH // 2, 85), title_text.upper(), fill=WHITE, font=font_title, anchor="mm")
+    font_title = get_font(48, bold=True, role="headline")
+    draw.text(
+        (WIDTH // 2, 72),
+        title_text.upper(),
+        fill=rgba(TEXT_CRISP_RGB, 255),
+        font=font_title,
+        anchor="mm",
+    )
 
-    # Subtitle pill
-    pill_w, pill_h = 440, 40
+    # Subtitle pill (Pitch Neon with Pitch Black text)
+    pill_w, pill_h = 460, 42
     px0 = (WIDTH - pill_w) // 2
     draw.rounded_rectangle(
-        [px0, 135, px0 + pill_w, 135 + pill_h], radius=12, fill=(255, 0, 85, 240)
+        [px0, 124, px0 + pill_w, 124 + pill_h], radius=12, fill=rgba(PITCH_NEON_RGB, 255)
     )
-    font_sub = get_font(24, bold=True)
-    draw.text((WIDTH // 2, 155), subtitle_text, fill=WHITE, font=font_sub, anchor="mm")
+    font_sub = get_font(22, bold=True, role="ui")
+    draw.text(
+        (WIDTH // 2, 145),
+        subtitle_text,
+        fill=rgba(PITCH_BLACK_RGB, 255),
+        font=font_sub,
+        anchor="mm",
+    )
 
     return header
 
 
 def render_bottom_cta():
-    """Renders the bottom high-contrast call to action banner."""
-    cta = Image.new("RGBA", (WIDTH, 220), (0, 0, 0, 0))
+    """Renders the bottom high-contrast Pitch Neon CTA banner (clears y <= 1520 & x <= 920)."""
+    cta = Image.new("RGBA", (WIDTH, CTA_HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(cta)
 
-    # CTA Button Box
-    bx0, by0, bx1, by1 = 60, 20, WIDTH - 60, 130
+    # CTA Button Box strictly left of right rail (x1 <= SAFE_RIGHT)
+    bx0, by0, bx1, by1 = 60, 10, SAFE_RIGHT, 118
+    cx = (bx0 + bx1) // 2
     draw.rounded_rectangle(
-        [bx0, by0, bx1, by1], radius=26, fill=(10, 14, 26, 245), outline=CYAN_SHOCK, width=4
+        [bx0, by0, bx1, by1],
+        radius=24,
+        fill=rgba(DEEP_CHARCOAL_RGB, 245),
+        outline=rgba(PITCH_NEON_RGB, 255),
+        width=4,
     )
 
-    font_cta = get_font(42, bold=True)
+    font_cta = get_font(40, bold=True, role="headline")
     draw.text(
-        (WIDTH // 2, 75), "👇 COMMENT YOUR ANSWER", fill=NEON_GREEN, font=font_cta, anchor="mm"
+        (cx, 64),
+        "👇 COMMENT YOUR ANSWER",
+        fill=rgba(PITCH_NEON_RGB, 255),
+        font=font_cta,
+        anchor="mm",
     )
 
-    # Website link
-    font_url = get_font(30, bold=True)
+    # Website link strictly above CTA_HEIGHT bottom
+    font_url = get_font(28, bold=True, role="ui")
     draw.text(
-        (WIDTH // 2, 170), "playmaker.best", fill=(200, 210, 230, 240), font=font_url, anchor="mm"
+        (cx, 152), "playmaker.best", fill=rgba(TEXT_CRISP_RGB, 245), font=font_url, anchor="mm"
     )
 
     return cta
@@ -739,10 +799,10 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
             faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
         )
-        # Pre-compose static canvas layers shared across all frames
+        # Pre-compose static canvas layers shared across all frames (strictly inside safe zone)
         base_canvas = bg_base.copy()
-        base_canvas.alpha_composite(header_base, (0, 40))
-        base_canvas.alpha_composite(cta_base, (0, HEIGHT - 240))
+        base_canvas.alpha_composite(header_base, (0, HEADER_Y))
+        base_canvas.alpha_composite(cta_base, (0, CTA_Y))
 
         frame_bytes_cache = {}
         with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
@@ -776,9 +836,9 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
 
                     if game_id == "top_transfers":
                         if has_stage_1 and static_card_5 is not None:
-                            frame_img.alpha_composite(static_card_5, (80, 260))
+                            frame_img.alpha_composite(static_card_5, (CARD_X, CARD_STAGE_1_Y))
                         if has_stage_2 and static_card_2 is not None:
-                            frame_img.alpha_composite(static_card_2, (80, 470))
+                            frame_img.alpha_composite(static_card_2, (CARD_X, CARD_STAGE_2_Y))
                         if has_mystery:
                             c1 = render_mystery_spotlight_card(
                                 from_club=mystery_from_club,
@@ -787,12 +847,12 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                                 countdown_sec=countdown_rem,
                                 base_card=static_mystery_base,
                             )
-                            frame_img.alpha_composite(c1, (80, 680))
+                            frame_img.alpha_composite(c1, (CARD_X, CARD_MYSTERY_Y))
                     else:  # transfer_destination
                         if has_stage_1 and static_step_1 is not None:
-                            frame_img.alpha_composite(static_step_1, (80, 260))
+                            frame_img.alpha_composite(static_step_1, (CARD_X, CARD_STAGE_1_Y))
                         if has_stage_2 and static_step_2 is not None:
-                            frame_img.alpha_composite(static_step_2, (80, 460))
+                            frame_img.alpha_composite(static_step_2, (CARD_X, CARD_STAGE_2_Y))
                         if has_mystery:
                             c_myst = render_mystery_spotlight_card(
                                 from_club=mystery_from_club,
@@ -801,7 +861,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                                 countdown_sec=countdown_rem,
                                 base_card=static_mystery_base,
                             )
-                            frame_img.alpha_composite(c_myst, (80, 660))
+                            frame_img.alpha_composite(c_myst, (CARD_X, CARD_MYSTERY_Y))
 
                     # Synchronized burned-in caption inside the 9:16 safe zone
                     if active_caption:
@@ -809,8 +869,8 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                             frame_img,
                             active_caption,
                             cache=caption_cache,
-                            safe_x=(70, 1010),
-                            safe_y=(1420, 1650),
+                            safe_x=(60, SAFE_RIGHT),
+                            safe_y=(1220, CTA_Y - 12),
                         )
 
                     frame_bytes = frame_img.convert("RGB").tobytes()

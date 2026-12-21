@@ -19,6 +19,12 @@ from narration_tts import (
     pre_synthesize_voice_script,
     generate_narration_audio_track_from_cues,
 )
+from scripts.brand_tokens import (
+    MUTED_SLATE,
+    PITCH_BLACK,
+    PITCH_NEON,
+    TEXT_CRISP,
+)
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -211,81 +217,84 @@ async def record_short_video(
                     await page.wait_for_timeout(150)
 
             await page.add_style_tag(
-                content="""
-                header, footer, #how-to-play, #game-note-bar, section.text-center > p, main > section:last-child, #nav-back-btn, #nav-front-btn, #puzzle-badge, div:has(> #puzzle-badge), #toast-container, .toast {
+                content=f"""
+                header, footer, #how-to-play, #game-note-bar, section.text-center > p, main > section:last-child, #nav-back-btn, #nav-front-btn, #puzzle-badge, div:has(> #puzzle-badge), #toast-container, .toast {{
                     display: none !important;
-                }
-                body {
+                }}
+                body {{
                     padding-top: 10px !important;
-                    padding-bottom: 120px !important;
-                }
-                main {
+                    padding-bottom: 240px !important;
+                    background-color: {PITCH_BLACK} !important;
+                }}
+                main {{
                     padding-top: 5px !important;
                     max-width: 100% !important;
-                }
-                #target-name, #player-name-display {
+                }}
+                #target-name, #player-name-display {{
                     font-size: 32px !important;
                     margin-bottom: 5px !important;
-                }
-                table th, table td {
+                }}
+                table th, table td {{
                     padding: 10px 8px !important;
                     font-size: 14px !important;
-                }
-                #short-cta-banner {
+                }}
+                #short-cta-banner {{
                     position: fixed;
-                    bottom: 15px;
+                    bottom: 205px; /* Scaled safe zone: clears y = 1520 on 1080x1920 */
                     left: 4%;
-                    right: 4%;
-                    background: rgba(15, 23, 42, 0.94);
+                    right: 16%; /* Clears right action rail (x <= 920 on 1080x1920) */
+                    background: rgba(19, 19, 19, 0.94);
                     backdrop-filter: blur(16px);
-                    border: 2px solid #ff0055;
+                    border: 2px solid {PITCH_NEON};
                     border-radius: 18px;
                     padding: 12px;
                     text-align: center;
                     z-index: 9999;
-                    box-shadow: 0 10px 30px rgba(255, 0, 85, 0.6);
-                }
-                #video-timer-widget {
+                    pointer-events: none;
+                    box-shadow: 0 10px 30px rgba(57, 255, 20, 0.35);
+                }}
+                #video-timer-widget {{
                     position: fixed;
-                    top: 110px; /* Safe zone: placed below Instagram/TikTok/YouTube Shorts top controls */
+                    top: 124px; /* Scaled safe zone: clears y = 240 on 1080x1920 */
                     right: 20px;
                     z-index: 10000;
-                    background: rgba(15, 23, 42, 0.92);
+                    background: rgba(19, 19, 19, 0.92);
                     backdrop-filter: blur(12px);
-                    border: 2.5px solid #00f0ff;
+                    border: 2.5px solid {PITCH_NEON};
                     border-radius: 16px;
                     padding: 8px 16px;
                     display: flex;
                     align-items: center;
                     gap: 10px;
-                    box-shadow: 0 8px 25px rgba(0, 240, 255, 0.4), 0 0 12px rgba(0, 0, 0, 0.6);
+                    pointer-events: none;
+                    box-shadow: 0 8px 25px rgba(57, 255, 20, 0.35), 0 0 12px rgba(0, 0, 0, 0.6);
                     transition: all 0.2s ease-in-out;
-                }
-                #timer-badge-icon {
+                }}
+                #timer-badge-icon {{
                     font-size: 22px;
                     line-height: 1;
-                }
-                #timer-text-container {
+                }}
+                #timer-text-container {{
                     display: flex;
                     flex-direction: column;
                     align-items: flex-end;
-                }
-                #timer-label {
+                }}
+                #timer-label {{
                     font-family: 'Space Grotesk', sans-serif;
                     font-size: 10px;
                     text-transform: uppercase;
                     letter-spacing: 1.2px;
-                    color: #94a3b8;
+                    color: {MUTED_SLATE};
                     font-weight: 700;
-                }
-                #timer-value {
+                }}
+                #timer-value {{
                     font-family: 'Anton', sans-serif;
                     font-size: 28px;
-                    color: #39ff14;
+                    color: {PITCH_NEON};
                     line-height: 1;
                     text-shadow: 0 0 12px rgba(57, 255, 20, 0.6);
-                }
-                #middle-feedback-modal {
+                }}
+                #middle-feedback-modal {{
                     position: fixed;
                     top: 42%;
                     left: 50%;
@@ -294,9 +303,9 @@ async def record_short_video(
                     opacity: 0;
                     pointer-events: none;
                     transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-                    background: rgba(15, 23, 42, 0.96);
+                    background: rgba(19, 19, 19, 0.96);
                     backdrop-filter: blur(20px);
-                    border: 3.5px solid #39ff14;
+                    border: 3.5px solid {PITCH_NEON};
                     border-radius: 24px;
                     padding: 24px 36px;
                     text-align: center;
@@ -307,7 +316,7 @@ async def record_short_video(
                     justify-content: center;
                     gap: 8px;
                     min-width: 280px;
-                }
+                }}
             """
             )
 
@@ -326,8 +335,8 @@ async def record_short_video(
                 const cta = document.createElement("div");
                 cta.id = "short-cta-banner";
                 cta.innerHTML = `
-                    <div style="font-family:'Anton', sans-serif; font-size:22px; color:#ffffff; font-style:italic; text-transform:uppercase;">{cta_title}</div>
-                    <div style="font-family:'Space Grotesk', sans-serif; font-size:14px; color:#00f0ff; font-weight:bold; margin-top:3px;">Comment below or play live at playmaker.best!</div>
+                    <div style="font-family:'Anton', sans-serif; font-size:20px; color:{TEXT_CRISP}; font-style:italic; text-transform:uppercase;">{cta_title}</div>
+                    <div style="font-family:'Space Grotesk', sans-serif; font-size:13px; color:{PITCH_NEON}; font-weight:bold; margin-top:3px;">Comment below or play live at playmaker.best!</div>
                 `;
                 document.body.appendChild(cta);
 
@@ -346,8 +355,8 @@ async def record_short_video(
                 feedbackModal.id = "middle-feedback-modal";
                 feedbackModal.innerHTML = `
                     <div id="modal-icon" style="font-size: 54px; line-height: 1;">✔</div>
-                    <div id="modal-title" style="font-family: 'Anton', sans-serif; font-size: 38px; color: #ffffff; letter-spacing: 1.5px; text-transform: uppercase;">CORRECT!</div>
-                    <div id="modal-sub" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: #39ff14; font-weight: bold;">GREAT GUESS!</div>
+                    <div id="modal-title" style="font-family: 'Anton', sans-serif; font-size: 38px; color: {TEXT_CRISP}; letter-spacing: 1.5px; text-transform: uppercase;">CORRECT!</div>
+                    <div id="modal-sub" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: {PITCH_NEON}; font-weight: bold;">GREAT GUESS!</div>
                 `;
                 document.body.appendChild(feedbackModal);
             """)
@@ -419,7 +428,7 @@ async def record_short_video(
                 """)
 
             async def set_timer_state(
-                label_text, value_text, color="#39ff14", border_color="#00f0ff", icon="⏱️"
+                label_text, value_text, color=PITCH_NEON, border_color=PITCH_NEON, icon="⏱️"
             ):
                 await page.evaluate(f"""
                     const label = document.getElementById("timer-label");
@@ -442,8 +451,8 @@ async def record_short_video(
                 sub_text = (
                     message if message else ("GREAT GUESS!" if is_correct else "NOT ON THE LIST!")
                 )
-                color = "#39ff14" if is_correct else "#ff0055"
-                border_color = "#39ff14" if is_correct else "#ff0055"
+                color = PITCH_NEON if is_correct else "#ef4444"
+                border_color = PITCH_NEON if is_correct else "#ef4444"
                 icon_symbol = "✔" if is_correct else "✖"
                 shadow_style = f"0 15px 45px {color}66, 0 0 30px rgba(0, 0, 0, 0.9)"
 
@@ -474,12 +483,12 @@ async def record_short_video(
             async def run_countdown(seconds=3):
                 """Runs a synchronized 2.0s visual countdown timer (20 frames per tick) and emits SFX audio ticks."""
                 await set_timer_visible(True)
-                colors = {3: "#39ff14", 2: "#fbbf24", 1: "#ef4444"}
-                borders = {3: "#00f0ff", 2: "#fbbf24", 1: "#ef4444"}
+                colors = {3: PITCH_NEON, 2: "#fbbf24", 1: "#ef4444"}
+                borders = {3: PITCH_NEON, 2: "#fbbf24", 1: "#ef4444"}
 
                 for sec in range(seconds, 0, -1):
-                    color = colors.get(sec, "#39ff14")
-                    border = borders.get(sec, "#00f0ff")
+                    color = colors.get(sec, PITCH_NEON)
+                    border = borders.get(sec, PITCH_NEON)
                     await set_timer_state(
                         "GUESS IN", f"{sec}s", color=color, border_color=border, icon="⏱️"
                     )
