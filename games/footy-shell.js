@@ -3957,7 +3957,10 @@
   function isIOSDevice() {
     if (typeof navigator === 'undefined') return false;
     const ua = (navigator.userAgent || '').toLowerCase();
-    return /iphone|ipad|ipod/.test(ua) && !ua.includes('crios') && !ua.includes('fxios');
+    const isTouchMac = /macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+    return (
+      (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !ua.includes('crios') && !ua.includes('fxios')
+    );
   }
 
   function isPWADismissedRecently() {
@@ -4025,9 +4028,9 @@
     const wrap = $el('div');
     wrap.id = 'fa-pwa-banner-wrap';
     wrap.className = 'fa-pwa-banner-wrap';
-    const iconPath = '/assets/favicon.png';
+    const iconPath = '/assets/favicon-192.png';
     wrap.innerHTML =
-      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
       `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
       `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
       `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
@@ -4037,14 +4040,26 @@
 
     const installBtn = $id('fa-pwa-btn-install');
     const closeBtn = $id('fa-pwa-btn-close');
+    let prompting = false;
     installBtn?.addEventListener('click', async () => {
+      if (prompting) return;
       trackEvent('pwa_install_click');
       if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        trackEvent('pwa_prompt_outcome', { outcome });
-        if (outcome === 'accepted') wrap.remove();
+        const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        prompting = true;
+        try {
+          promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          trackEvent('pwa_prompt_outcome', { outcome });
+          if (outcome === 'accepted') {
+            wrap.remove();
+          } else {
+            dismissPWAPrompt();
+          }
+        } finally {
+          prompting = false;
+        }
       } else if (isIOSDevice()) {
         showIOSInstallSheet();
       } else {
@@ -4060,12 +4075,17 @@
 
     // Register Service Worker
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        const swUrl = '/sw.js';
+      const swUrl = '/sw.js';
+      const registerSW = () => {
         navigator.serviceWorker.register(swUrl).catch((err) => {
           console.debug('SW:', err);
         });
-      });
+      };
+      if (document.readyState === 'complete') {
+        registerSW();
+      } else {
+        window.addEventListener('load', registerSW, { once: true });
+      }
     }
 
     // Catch native install prompt

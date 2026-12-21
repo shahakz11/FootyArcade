@@ -2717,6 +2717,9 @@ textarea.fa-manual-copy-textarea:focus-visible,
 .fa-var-spinner-ico {
   color: #39ff14;
 }
+:root[data-contrast=high] .fa-var-spinner-ico {
+  color: #f5793a;
+}
 .fa-var-spinner-lbl {
   font-size: 0.7rem;
   font-family: var(--fa-font-display);
