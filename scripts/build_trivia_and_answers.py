@@ -1695,6 +1695,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         jsonld_obj=jsonld_obj,
         og_type="website",
         compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -2045,6 +2046,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         jsonld_obj=jsonld_obj,
         og_type="website",
         compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -2296,6 +2298,7 @@ def render_dated_answers_archive_page(
         jsonld_obj=jsonld_obj,
         og_type="website",
         compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)

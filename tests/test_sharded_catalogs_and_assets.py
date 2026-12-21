@@ -772,8 +772,8 @@ const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
         )
         self.assertEqual(
             len(non_game_pages),
-            51,
-            f"Expected 51 non-game HTML pages, found {len(non_game_pages)}",
+            65,
+            f"Expected 65 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1010,7 +1010,7 @@ async function checkBundle(bundlePath) {{
         )
 
     def test_footy_shell_bundle_budget_and_non_game_pages(self):
-        """Verify games/footy-shell.min.js size budgets, Node vm parity with lobby/feedback, and adoption across all 51 non-game pages."""
+        """Verify games/footy-shell.min.js size budgets, Node vm parity with lobby/feedback, and adoption across all 65 non-game pages."""
         expected_v = fetch_daily.ASSET_VERSION
         shell_src_path = os.path.join(ROOT_DIR, "games", "footy-shell.js")
         shell_min_path = os.path.join(ROOT_DIR, "games", "footy-shell.min.js")
@@ -1229,8 +1229,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            51,
-            f"Expected 51 non-game HTML pages, found {len(non_game_pages)}",
+            65,
+            f"Expected 65 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:

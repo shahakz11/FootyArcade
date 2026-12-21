@@ -175,6 +175,7 @@ def compact_compiled_game_html(html_text):
                 flags=re.DOTALL,
             )
             cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
+            cleaned = re.sub(r"\n[ \t]+", "\n", cleaned)
             out.append(cleaned)
     return "".join(out)
 

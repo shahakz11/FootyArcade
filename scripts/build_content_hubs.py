@@ -2027,6 +2027,7 @@ def render_head(
     jsonld_obj,
     og_type="website",
     compact_jsonld=False,
+    extra_stylesheets=(),
 ):
     canonical_url = f"{SITE_URL}{canonical_path}"
     en_url = f"{SITE_URL}{en_path}"
@@ -2039,6 +2040,9 @@ def render_head(
         jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
         indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
+    extra_css_links = "".join(
+        f'\n    <link rel="stylesheet" href="{href}"/>' for href in extra_stylesheets
+    )
     return f"""<!DOCTYPE html>
 <html class="dark" lang="{lang}">
 <head>
@@ -2087,7 +2091,7 @@ def render_head(
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
-    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{extra_css_links}
     <style>
         :root {{
             --fa-accent-rgb: 57,255,20;
