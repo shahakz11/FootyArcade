@@ -24,26 +24,26 @@
  * Run this function once from the Apps Script editor toolbar to grant UrlFetchApp permissions!
  */
 function authorizeScript() {
-  var testUrl = 'https://httpbin.org/get';
-  var res = UrlFetchApp.fetch(testUrl);
+  const testUrl = 'https://httpbin.org/get';
+  const res = UrlFetchApp.fetch(testUrl);
   Logger.log('UrlFetchApp authorized successfully! Response code: ' + res.getResponseCode());
 }
 
-var CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
-var OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
-var APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
-var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
-var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
-var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
-var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
-var APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
-var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
-var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
-var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
-var OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
-var OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
-var PUZZLE_OVERRIDES_HEADERS = [
+const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
+const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
+const APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
+const SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
+const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
+const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
+const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
+const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
+const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
+const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
+const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
+const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
+const PUZZLE_OVERRIDES_HEADERS = [
   'Timestamp',
   'Game ID',
   'Puzzle Number',
@@ -79,9 +79,9 @@ function getUtf8ByteLength_(str) {
       return Utilities.newBlob(str).getBytes().length;
     } catch (e) {}
   }
-  var bytes = 0;
-  for (var i = 0; i < str.length; i++) {
-    var code = str.charCodeAt(i);
+  let bytes = 0;
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
     if (code < 0x80) {
       bytes += 1;
     } else if (code < 0x800) {
@@ -102,7 +102,8 @@ function getUtf8ByteLength_(str) {
  * pure-JS FIPS 180-4 SHA-256 fallback for Node unit-test sandboxes.
  */
 function computeSha256Hex_(str) {
-  var input = typeof str === 'string' ? str : String(str === undefined || str === null ? '' : str);
+  const input =
+    typeof str === 'string' ? str : String(str === undefined || str === null ? '' : str);
   if (
     typeof Utilities !== 'undefined' &&
     Utilities &&
@@ -113,23 +114,23 @@ function computeSha256Hex_(str) {
     Utilities.Charset.UTF_8
   ) {
     try {
-      var digestBytes = Utilities.computeDigest(
+      const digestBytes = Utilities.computeDigest(
         Utilities.DigestAlgorithm.SHA_256,
         input,
         Utilities.Charset.UTF_8
       );
-      var outHex = '';
-      for (var d = 0; d < digestBytes.length; d++) {
-        var b = digestBytes[d] & 0xff;
+      let outHex = '';
+      for (let d = 0; d < digestBytes.length; d++) {
+        const b = digestBytes[d] & 0xff;
         outHex += (b < 16 ? '0' : '') + b.toString(16);
       }
       return outHex;
     } catch (e) {}
   }
 
-  var utf8 = [];
-  for (var i = 0; i < input.length; i++) {
-    var code = input.charCodeAt(i);
+  const utf8 = [];
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
     if (code < 0x80) {
       utf8.push(code);
     } else if (code < 0x800) {
@@ -141,7 +142,7 @@ function computeSha256Hex_(str) {
       input.charCodeAt(i + 1) >= 0xdc00 &&
       input.charCodeAt(i + 1) <= 0xdfff
     ) {
-      var cp = 0x10000 + (((code & 0x3ff) << 10) | (input.charCodeAt(++i) & 0x3ff));
+      const cp = 0x10000 + (((code & 0x3ff) << 10) | (input.charCodeAt(++i) & 0x3ff));
       utf8.push(
         0xf0 | (cp >> 18),
         0x80 | ((cp >> 12) & 0x3f),
@@ -153,13 +154,13 @@ function computeSha256Hex_(str) {
     }
   }
 
-  var origByteLen = utf8.length;
+  const origByteLen = utf8.length;
   utf8.push(0x80);
   while (utf8.length % 64 !== 56) {
     utf8.push(0);
   }
-  var bitLenHi = Math.floor(origByteLen / 0x20000000);
-  var bitLenLo = (origByteLen << 3) >>> 0;
+  const bitLenHi = Math.floor(origByteLen / 0x20000000);
+  const bitLenLo = (origByteLen << 3) >>> 0;
   utf8.push(
     (bitLenHi >>> 24) & 0xff,
     (bitLenHi >>> 16) & 0xff,
@@ -171,7 +172,7 @@ function computeSha256Hex_(str) {
     bitLenLo & 0xff
   );
 
-  var K = [
+  const K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -181,41 +182,41 @@ function computeSha256Hex_(str) {
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
   ];
-  var H = [
+  const H = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
   ];
-  var W = new Array(64);
+  const W = new Array(64);
 
-  for (var offset = 0; offset < utf8.length; offset += 64) {
-    for (var j = 0; j < 16; j++) {
-      var idx = offset + j * 4;
+  for (let offset = 0; offset < utf8.length; offset += 64) {
+    for (let j = 0; j < 16; j++) {
+      const idx = offset + j * 4;
       W[j] =
         ((utf8[idx] << 24) | (utf8[idx + 1] << 16) | (utf8[idx + 2] << 8) | utf8[idx + 3]) >>> 0;
     }
-    for (var t = 16; t < 64; t++) {
-      var w15 = W[t - 15];
-      var s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
-      var w2 = W[t - 2];
-      var s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+    for (let t = 16; t < 64; t++) {
+      const w15 = W[t - 15];
+      const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+      const w2 = W[t - 2];
+      const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
       W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
     }
 
-    var a = H[0];
-    var b0 = H[1];
-    var c = H[2];
-    var d0 = H[3];
-    var e0 = H[4];
-    var f = H[5];
-    var g = H[6];
-    var h = H[7];
+    let a = H[0];
+    let b0 = H[1];
+    let c = H[2];
+    let d0 = H[3];
+    let e0 = H[4];
+    let f = H[5];
+    let g = H[6];
+    let h = H[7];
 
-    for (var r = 0; r < 64; r++) {
-      var S1 = ((e0 >>> 6) | (e0 << 26)) ^ ((e0 >>> 11) | (e0 << 21)) ^ ((e0 >>> 25) | (e0 << 7));
-      var ch = (e0 & f) ^ (~e0 & g);
-      var temp1 = (h + S1 + ch + K[r] + W[r]) >>> 0;
-      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-      var maj = (a & b0) ^ (a & c) ^ (b0 & c);
-      var temp2 = (S0 + maj) >>> 0;
+    for (let r = 0; r < 64; r++) {
+      const S1 = ((e0 >>> 6) | (e0 << 26)) ^ ((e0 >>> 11) | (e0 << 21)) ^ ((e0 >>> 25) | (e0 << 7));
+      const ch = (e0 & f) ^ (~e0 & g);
+      const temp1 = (h + S1 + ch + K[r] + W[r]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b0) ^ (a & c) ^ (b0 & c);
+      const temp2 = (S0 + maj) >>> 0;
 
       h = g;
       g = f;
@@ -237,8 +238,8 @@ function computeSha256Hex_(str) {
     H[7] = (H[7] + h) >>> 0;
   }
 
-  var hex = '';
-  for (var m = 0; m < 8; m++) {
+  let hex = '';
+  for (let m = 0; m < 8; m++) {
     hex += ('00000000' + H[m].toString(16)).slice(-8);
   }
   return hex;
@@ -268,11 +269,11 @@ function getScriptCacheSafe_() {
  */
 function safeCacheGetJson_(key) {
   try {
-    var cache = getScriptCacheSafe_();
+    const cache = getScriptCacheSafe_();
     if (!cache || typeof cache.get !== 'function') {
       return null;
     }
-    var raw = cache.get(key);
+    const raw = cache.get(key);
     if (!raw) {
       return null;
     }
@@ -289,11 +290,11 @@ function safeCacheGetJson_(key) {
  */
 function safeCachePutJson_(key, value, ttlSeconds) {
   try {
-    var cache = getScriptCacheSafe_();
+    const cache = getScriptCacheSafe_();
     if (!cache || typeof cache.put !== 'function') {
       return false;
     }
-    var serialized = JSON.stringify(value);
+    const serialized = JSON.stringify(value);
     if (getUtf8ByteLength_(serialized) > CACHE_MAX_BYTES) {
       return false;
     }
@@ -310,14 +311,14 @@ function safeCachePutJson_(key, value, ttlSeconds) {
  */
 function safeCacheRemoveKeys_(keys) {
   try {
-    var cache = getScriptCacheSafe_();
+    const cache = getScriptCacheSafe_();
     if (!cache || !Array.isArray(keys) || keys.length === 0) {
       return;
     }
     if (typeof cache.removeAll === 'function') {
       cache.removeAll(keys);
     } else if (typeof cache.remove === 'function') {
-      for (var i = 0; i < keys.length; i++) {
+      for (let i = 0; i < keys.length; i++) {
         cache.remove(keys[i]);
       }
     }
@@ -331,7 +332,7 @@ function safeCacheRemoveKeys_(keys) {
  * Uses a disjoint namespace from OVERRIDES_CACHE_KEY_ALL and restricts keys to allowlisted game IDs.
  */
 function getOverridesPerGameCacheKey_(gameId) {
-  var safeGame = String(gameId || '').trim();
+  const safeGame = String(gameId || '').trim();
   if (!safeGame || typeof VAR_ALLOWED_GAME_IDS !== 'object' || !VAR_ALLOWED_GAME_IDS) {
     return '';
   }
@@ -345,19 +346,19 @@ function getOverridesPerGameCacheKey_(gameId) {
  * Invalidates get_overrides cache entries (global and per-game).
  */
 function invalidateOverridesCache_(gameId) {
-  var keys = [OVERRIDES_CACHE_KEY_ALL];
-  var seen = {};
+  const keys = [OVERRIDES_CACHE_KEY_ALL];
+  const seen = {};
   seen[OVERRIDES_CACHE_KEY_ALL] = true;
 
-  var specificKey = getOverridesPerGameCacheKey_(gameId);
+  const specificKey = getOverridesPerGameCacheKey_(gameId);
   if (specificKey && !seen[specificKey]) {
     keys.push(specificKey);
     seen[specificKey] = true;
   }
   if (typeof VAR_ALLOWED_GAME_IDS === 'object' && VAR_ALLOWED_GAME_IDS) {
-    for (var gid in VAR_ALLOWED_GAME_IDS) {
+    for (const gid in VAR_ALLOWED_GAME_IDS) {
       if (Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, gid)) {
-        var gKey = getOverridesPerGameCacheKey_(gid);
+        const gKey = getOverridesPerGameCacheKey_(gid);
         if (gKey && !seen[gKey]) {
           keys.push(gKey);
           seen[gKey] = true;
@@ -420,48 +421,44 @@ function sanitizeRow(row) {
  * Resolves feedback payload into an array matching the sheet's actual header names dynamically.
  */
 function buildFeedbackRow(headers, payload, timestamp) {
-  return headers.map(function (header) {
-    var h = (header || '').toString().trim().toLowerCase();
-    if (h.indexOf('back') !== -1) {
+  return headers.map((header) => {
+    const h = (header || '').toString().trim().toLowerCase();
+    if (h.includes('back')) {
       return payload.isBackInTime !== undefined && payload.isBackInTime !== null
         ? payload.isBackInTime
         : '';
     }
-    if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) {
+    if (h.includes('time') || h.includes('date')) {
       return timestamp;
     }
-    if (h.indexOf('visitor') !== -1) {
+    if (h.includes('visitor')) {
       return payload.visitorId || '';
     }
-    if (h.indexOf('session') !== -1) {
+    if (h.includes('session')) {
       return payload.sessionId || '';
     }
-    if (h.indexOf('category') !== -1 || h.indexOf('type') !== -1) {
+    if (h.includes('category') || h.includes('type')) {
       return payload.category || '';
     }
-    if (
-      h.indexOf('message') !== -1 ||
-      h.indexOf('feedback') !== -1 ||
-      h.indexOf('comment') !== -1
-    ) {
+    if (h.includes('message') || h.includes('feedback') || h.includes('comment')) {
       return payload.message || '';
     }
-    if (h.indexOf('email') !== -1) {
+    if (h.includes('email')) {
       return payload.email || '';
     }
-    if (h.indexOf('url') !== -1 || h.indexOf('page') !== -1) {
+    if (h.includes('url') || h.includes('page')) {
       return payload.url || '';
     }
-    if (h.indexOf('game') !== -1) {
+    if (h.includes('game')) {
       return payload.gameId || '';
     }
-    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id') {
+    if (h.includes('puzzle id') || h === 'puzzle_id') {
       return payload.puzzleId !== undefined && payload.puzzleId !== null ? payload.puzzleId : '';
     }
-    if (h.indexOf('puzzle') !== -1) {
+    if (h.includes('puzzle')) {
       return payload.puzzleNum !== undefined && payload.puzzleNum !== null ? payload.puzzleNum : '';
     }
-    if (h.indexOf('guess') !== -1) {
+    if (h.includes('guess')) {
       return payload.guess || '';
     }
     return '';
@@ -473,28 +470,28 @@ function buildFeedbackRow(headers, payload, timestamp) {
  */
 function isInternalReferrer_(referrer) {
   if (!referrer) return false;
-  var raw = String(referrer).trim().toLowerCase();
+  const raw = String(referrer).trim().toLowerCase();
   if (!raw) return false;
-  var match = raw.match(/^(?:https?:)?\/\/([^/?#:]+)/);
-  var host = match ? match[1] : raw.split('/')[0].split('?')[0].split('#')[0];
+  const match = raw.match(/^(?:https?:)?\/\/([^/?#:]+)/);
+  const host = match ? match[1] : raw.split('/')[0].split('?')[0].split('#')[0];
   return host === 'playmaker.best' || host === 'www.playmaker.best';
 }
 
-var EVENT_TIMESTAMP_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
-var ISO_UTC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const EVENT_TIMESTAMP_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
+const ISO_UTC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 /**
  * Validates a client-supplied ISO-8601 UTC timestamp against a +/- 24 hour skew window.
  * Falls back to server ISO timestamp when missing, malformed, rolled-over, or out of window.
  */
 function resolveEventTimestamp(rawTimestamp, nowDate) {
-  var now = nowDate instanceof Date ? nowDate : new Date();
-  var fallback = now.toISOString();
+  const now = nowDate instanceof Date ? nowDate : new Date();
+  const fallback = now.toISOString();
   if (typeof rawTimestamp !== 'string' || !ISO_UTC_TIMESTAMP_RE.test(rawTimestamp)) {
     return fallback;
   }
-  var parsed = new Date(rawTimestamp);
-  var parsedMs = parsed.getTime();
+  const parsed = new Date(rawTimestamp);
+  const parsedMs = parsed.getTime();
   if (isNaN(parsedMs)) {
     return fallback;
   }
@@ -511,20 +508,19 @@ function resolveEventTimestamp(rawTimestamp, nowDate) {
  * Resolves event payload into an array matching the sheet's actual header names dynamically.
  */
 function buildEventsRow(headers, payload, timestamp) {
-  return headers.map(function (header) {
-    var h = (header || '').toString().trim().toLowerCase();
-    if (h.indexOf('back') !== -1)
-      return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
-    if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return timestamp;
-    if (h.indexOf('event') !== -1) return payload.eventName || '';
+  return headers.map((header) => {
+    const h = (header || '').toString().trim().toLowerCase();
+    if (h.includes('back')) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
+    if (h.includes('time') || h.includes('date')) return timestamp;
+    if (h.includes('event')) return payload.eventName || '';
     if (h === 'from game' || h === 'from_game') {
       return payload.from_game !== undefined && payload.from_game !== null ? payload.from_game : '';
     }
     if (h === 'to game' || h === 'to_game') {
       return payload.to_game !== undefined && payload.to_game !== null ? payload.to_game : '';
     }
-    if (h.indexOf('game') !== -1) return payload.gameId || '';
-    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id') {
+    if (h.includes('game')) return payload.gameId || '';
+    if (h.includes('puzzle id') || h === 'puzzle_id' || h === 'puzzle id') {
       return payload.puzzleId !== undefined
         ? payload.puzzleId
         : payload.puzzleNum !== undefined
@@ -532,8 +528,8 @@ function buildEventsRow(headers, payload, timestamp) {
           : 0;
     }
     if (
-      h.indexOf('puzzle') !== -1 ||
-      h.indexOf('puzzle num') !== -1 ||
+      h.includes('puzzle') ||
+      h.includes('puzzle num') ||
       h === 'puzzle number' ||
       h === 'puzzle #'
     ) {
@@ -543,16 +539,16 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.puzzleId
           : 0;
     }
-    if (h.indexOf('max') !== -1) return payload.maxScore !== undefined ? payload.maxScore : '';
+    if (h.includes('max')) return payload.maxScore !== undefined ? payload.maxScore : '';
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
-    if (h.indexOf('live') !== -1)
+    if (h.includes('live'))
       return payload.lives !== undefined
         ? payload.lives
         : payload.livesLeft !== undefined
           ? payload.livesLeft
           : '';
     if (h === 'won') return payload.won !== undefined ? payload.won : '';
-    if (h === 'outcome' || h.indexOf('outcome') !== -1)
+    if (h === 'outcome' || h.includes('outcome'))
       return payload.outcome !== undefined ? payload.outcome : '';
     if (h === 'source locale' || h === 'source_locale') {
       return payload.source_locale || payload.sourceLocale || '';
@@ -575,21 +571,16 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'share url' || h === 'share_url') {
       return payload.shareUrl || payload.share_url || '';
     }
-    if (
-      h === 'locale' ||
-      h === 'lang' ||
-      h.indexOf('locale') !== -1 ||
-      h.indexOf('language') !== -1
-    )
+    if (h === 'locale' || h === 'lang' || h.includes('locale') || h.includes('language'))
       return payload.locale || '';
-    if (h.indexOf('correct') !== -1)
+    if (h.includes('correct'))
       return payload.isCorrect !== undefined
         ? payload.isCorrect
         : payload.correct !== undefined
           ? payload.correct
           : '';
-    if (h.indexOf('guess') !== -1) return payload.guess !== undefined ? payload.guess : '';
-    if (h.indexOf('step') !== -1 || h.indexOf('slot') !== -1)
+    if (h.includes('guess')) return payload.guess !== undefined ? payload.guess : '';
+    if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
         : payload.slot !== undefined
@@ -600,7 +591,7 @@ function buildEventsRow(headers, payload, timestamp) {
         ? payload.target_status
         : '';
     }
-    if (h.indexOf('target') !== -1) return payload.target !== undefined ? payload.target : '';
+    if (h.includes('target')) return payload.target !== undefined ? payload.target : '';
     if (h === 'consent status' || h === 'consent_status') {
       return payload.consent_status !== undefined && payload.consent_status !== null
         ? payload.consent_status
@@ -674,30 +665,30 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.rarestPick
           : '';
     }
-    if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
-    if (h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium') {
+    if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
+    if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
     }
-    if (h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign') {
+    if (h.includes('utm campaign') || h === 'utm_campaign' || h === 'campaign') {
       return payload.utmCampaign || payload.utm_campaign || '';
     }
-    if (h.indexOf('utm content') !== -1 || h === 'utm_content' || h === 'content') {
+    if (h.includes('utm content') || h === 'utm_content' || h === 'content') {
       return payload.utmContent || payload.utm_content || '';
     }
-    if (h.indexOf('utm term') !== -1 || h === 'utm_term' || h === 'term') {
+    if (h.includes('utm term') || h === 'utm_term' || h === 'term') {
       return payload.utmTerm || payload.utm_term || '';
     }
-    if (h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1) {
-      var explicitSource = payload.urlSource || payload.source || payload.trafficSource || '';
+    if (h.includes('source') || h.includes('traffic') || h.includes('referrer')) {
+      const explicitSource = payload.urlSource || payload.source || payload.trafficSource || '';
       if (explicitSource) return explicitSource;
       if (payload.referrer && !isInternalReferrer_(payload.referrer)) {
         return payload.referrer;
       }
       return '';
     }
-    if (h.indexOf('visitor') !== -1) return payload.visitorId || '';
-    if (h.indexOf('session') !== -1) return payload.sessionId || '';
-    if (h === 'url' || h.indexOf('page') !== -1) return payload.url || '';
+    if (h.includes('visitor')) return payload.visitorId || '';
+    if (h.includes('session')) return payload.sessionId || '';
+    if (h === 'url' || h.includes('page')) return payload.url || '';
     return '';
   });
 }
@@ -730,22 +721,22 @@ function matchesHeaderSpec_(h, spec) {
   if (spec.match) {
     return spec.match(h);
   }
-  if (spec.excludeExact && spec.excludeExact.indexOf(h) !== -1) {
+  if (spec.excludeExact && spec.excludeExact.includes(h)) {
     return false;
   }
   if (spec.excludeIncludes) {
-    for (var i = 0; i < spec.excludeIncludes.length; i++) {
-      if (h.indexOf(spec.excludeIncludes[i]) !== -1) {
+    for (let i = 0; i < spec.excludeIncludes.length; i++) {
+      if (h.includes(spec.excludeIncludes[i])) {
         return false;
       }
     }
   }
-  if (spec.exact && spec.exact.indexOf(h) !== -1) {
+  if (spec.exact && spec.exact.includes(h)) {
     return true;
   }
   if (spec.includes) {
-    for (var j = 0; j < spec.includes.length; j++) {
-      if (h.indexOf(spec.includes[j]) !== -1) {
+    for (let j = 0; j < spec.includes.length; j++) {
+      if (h.includes(spec.includes[j])) {
         return true;
       }
     }
@@ -757,7 +748,7 @@ function matchesHeaderSpec_(h, spec) {
  * Returns true when any normalized header in the row satisfies the given column spec.
  */
 function hasExpectedHeader_(normHeaders, spec) {
-  return normHeaders.some(function (h) {
+  return normHeaders.some((h) => {
     return matchesHeaderSpec_(h, spec);
   });
 }
@@ -767,14 +758,14 @@ function hasExpectedHeader_(normHeaders, spec) {
  * for array-returning sheet header guards (Events, Feedback, VAR Reviews).
  */
 function ensureSheetHeaders_(sheet, config) {
-  var cachedHeaders = safeCacheGetJson_(config.cacheKey);
+  const cachedHeaders = safeCacheGetJson_(config.cacheKey);
   if (Array.isArray(cachedHeaders)) {
-    var cacheHit = false;
+    let cacheHit = false;
     if (typeof config.minCachedLength === 'number') {
       cacheHit = cachedHeaders.length >= config.minCachedLength;
     } else if (cachedHeaders.length > 0) {
-      var cachedNorm = normalizeHeaderRow_(cachedHeaders);
-      cacheHit = config.expectedCols.every(function (col) {
+      const cachedNorm = normalizeHeaderRow_(cachedHeaders);
+      cacheHit = config.expectedCols.every((col) => {
         return hasExpectedHeader_(cachedNorm, col);
       });
     }
@@ -783,21 +774,21 @@ function ensureSheetHeaders_(sheet, config) {
     }
   }
 
-  var lastCol = sheet.getLastColumn();
+  const lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
-    var initialHeaders = config.defaultHeaders.slice();
+    const initialHeaders = config.defaultHeaders.slice();
     sheet.appendRow(initialHeaders);
     styleHeaderRange_(sheet.getRange(1, 1, 1, initialHeaders.length), config.fontColor);
     safeCachePutJson_(config.cacheKey, initialHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return initialHeaders;
   }
 
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = normalizeHeaderRow_(headers);
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const norm = normalizeHeaderRow_(headers);
 
-  for (var i = 0; i < config.expectedCols.length; i++) {
+  for (let i = 0; i < config.expectedCols.length; i++) {
     if (!hasExpectedHeader_(norm, config.expectedCols[i])) {
-      var nextCol = sheet.getLastColumn() + 1;
+      const nextCol = sheet.getLastColumn() + 1;
       styleHeaderRange_(
         sheet.getRange(1, nextCol).setValue(config.expectedCols[i].name),
         config.fontColor
@@ -1007,10 +998,8 @@ function ensureVarReviewsHeaders(sheet) {
       { name: 'Game ID', includes: ['game'] },
       {
         name: 'Puzzle Number',
-        match: function (h) {
-          return (
-            (h.indexOf('puzzle') !== -1 && h.indexOf('id') === -1) || h.indexOf('puzzle num') !== -1
-          );
+        match(h) {
+          return (h.includes('puzzle') && !h.includes('id')) || h.includes('puzzle num');
         },
       },
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1040,21 +1029,21 @@ function ensureVarReviewsHeaders(sheet) {
  * Maps VAR review details dynamically to sheet headers.
  */
 function buildVarReviewsRow(headers, data) {
-  return headers.map(function (header) {
-    var h = (header || '').toString().trim().toLowerCase();
-    if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return data.timestamp || '';
-    if (h.indexOf('visitor') !== -1) return data.visitorId || '';
-    if (h.indexOf('session') !== -1) return data.sessionId || '';
-    if (h.indexOf('game') !== -1) return data.gameId || '';
-    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id')
+  return headers.map((header) => {
+    const h = (header || '').toString().trim().toLowerCase();
+    if (h.includes('time') || h.includes('date')) return data.timestamp || '';
+    if (h.includes('visitor')) return data.visitorId || '';
+    if (h.includes('session')) return data.sessionId || '';
+    if (h.includes('game')) return data.gameId || '';
+    if (h.includes('puzzle id') || h === 'puzzle_id' || h === 'puzzle id')
       return data.puzzleId !== undefined
         ? data.puzzleId
         : data.puzzleNum !== undefined
           ? data.puzzleNum
           : 0;
     if (
-      h.indexOf('puzzle') !== -1 ||
-      h.indexOf('puzzle num') !== -1 ||
+      h.includes('puzzle') ||
+      h.includes('puzzle num') ||
       h === 'puzzle number' ||
       h === 'puzzle #'
     )
@@ -1063,26 +1052,24 @@ function buildVarReviewsRow(headers, data) {
         : data.puzzleId !== undefined
           ? data.puzzleId
           : 0;
-    if (h.indexOf('theme') !== -1) return data.theme || '';
-    if (h.indexOf('guess') !== -1 || h.indexOf('player') !== -1) return data.guess || '';
-    if (h.indexOf('decision') !== -1 || h.indexOf('status') !== -1) return data.decision || '';
-    if (h.indexOf('reason') !== -1 || h.indexOf('explanation') !== -1) return data.reason || '';
-    if (h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1))
-      return data.stat || '';
-    if (h.indexOf('fee') !== -1) return data.fee_amount || 0;
+    if (h.includes('theme')) return data.theme || '';
+    if (h.includes('guess') || h.includes('player')) return data.guess || '';
+    if (h.includes('decision') || h.includes('status')) return data.decision || '';
+    if (h.includes('reason') || h.includes('explanation')) return data.reason || '';
+    if (h === 'stat' || (h.includes('stat') && !h.includes('status'))) return data.stat || '';
+    if (h.includes('fee')) return data.fee_amount || 0;
     if (h === 'year') return data.year || '';
-    if (h.indexOf('from') !== -1) return data.from_club || '';
-    if (h.indexOf('to') !== -1 && h.indexOf('visitor') === -1) return data.to_club || '';
-    if (h.indexOf('goal') !== -1) return data.goals || 0;
-    if (h.indexOf('app') !== -1) return data.appearances || '';
-    if (h.indexOf('nation') !== -1) return data.nationality || '';
-    if (h.indexOf('model') !== -1) return data.modelUsed || '';
-    if (h.indexOf('prompt') !== -1) return data.prompt || '';
-    if (h.indexOf('response') !== -1 || h.indexOf('raw') !== -1) return data.rawResponse || '';
-    if (h.indexOf('payload') !== -1 || h.indexOf('request') !== -1)
-      return data.requestPayload || '';
-    if (h.indexOf('error') !== -1 || h.indexOf('exception') !== -1) return data.errorDetails || '';
-    if (h === 'url' || h.indexOf('page') !== -1) return data.url || '';
+    if (h.includes('from')) return data.from_club || '';
+    if (h.includes('to') && !h.includes('visitor')) return data.to_club || '';
+    if (h.includes('goal')) return data.goals || 0;
+    if (h.includes('app')) return data.appearances || '';
+    if (h.includes('nation')) return data.nationality || '';
+    if (h.includes('model')) return data.modelUsed || '';
+    if (h.includes('prompt')) return data.prompt || '';
+    if (h.includes('response') || h.includes('raw')) return data.rawResponse || '';
+    if (h.includes('payload') || h.includes('request')) return data.requestPayload || '';
+    if (h.includes('error') || h.includes('exception')) return data.errorDetails || '';
+    if (h === 'url' || h.includes('page')) return data.url || '';
     return '';
   });
 }
@@ -1094,13 +1081,13 @@ function constantTimeEquals(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') {
     return false;
   }
-  var lenA = a.length;
-  var lenB = b.length;
-  var maxLen = Math.max(lenA, lenB);
-  var diff = lenA ^ lenB;
-  for (var i = 0; i < maxLen; i++) {
-    var codeA = i < lenA ? a.charCodeAt(i) : 0;
-    var codeB = i < lenB ? b.charCodeAt(i) : 0;
+  const lenA = a.length;
+  const lenB = b.length;
+  const maxLen = Math.max(lenA, lenB);
+  let diff = lenA ^ lenB;
+  for (let i = 0; i < maxLen; i++) {
+    const codeA = i < lenA ? a.charCodeAt(i) : 0;
+    const codeB = i < lenB ? b.charCodeAt(i) : 0;
     diff |= codeA ^ codeB;
   }
   return diff === 0;
@@ -1114,11 +1101,11 @@ function isValidAdminToken(providedToken) {
   if (typeof providedToken !== 'string') {
     return false;
   }
-  var trimmedProvided = providedToken.trim();
+  const trimmedProvided = providedToken.trim();
   if (!trimmedProvided) {
     return false;
   }
-  var expectedToken = (
+  const expectedToken = (
     PropertiesService.getScriptProperties().getProperty('ADMIN_API_TOKEN') || ''
   ).trim();
   if (!expectedToken) {
@@ -1146,7 +1133,7 @@ function buildUnauthorizedResponse() {
   });
 }
 
-var VAR_ALLOWED_GAME_IDS = {
+const VAR_ALLOWED_GAME_IDS = {
   top_transfers: true,
   transfer_destination: true,
   top_scorers: true,
@@ -1157,32 +1144,32 @@ var VAR_ALLOWED_GAME_IDS = {
   anyone_but: true,
 };
 
-var VAR_MAX_GUESS_LENGTH = 100;
-var VAR_MAX_THEME_LENGTH = 200;
-var VAR_MAX_CONTEXT_LENGTH = 600;
-var VAR_MAX_WATERFALL_ATTEMPTS = 8;
-var VAR_DEADLINE_MS = 22000;
-var VAR_RETRY_BASE_DELAY_MS = 500;
-var VAR_RETRY_MAX_DELAY_MS = 4000;
-var VAR_RETRY_JITTER_MS = 250;
-var VAR_MIN_REMAINING_FOR_NEXT_ATTEMPT_MS = 3000;
-var VAR_LOG_MAX_RAW_RESPONSE_CHARS = 8000;
-var VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS = 4000;
-var VAR_RATE_LIMIT_WINDOW_SEC = 60;
-var VAR_VISITOR_MAX_PER_WINDOW = 5;
-var VAR_ANON_POOL_MAX_PER_WINDOW = 20;
-var VAR_GLOBAL_MAX_PER_WINDOW = 30;
-var VAR_GLOBAL_MAX_PER_DAY = 300;
-var VAR_RATE_LIMIT_LOCK_TIMEOUT_MS = 3000;
-var VAR_DAILY_RL_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
-var VAR_DAILY_RL_PROP_KEY = 'VAR_DAILY_RL_STATE';
-var VAR_RULING_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+const VAR_MAX_GUESS_LENGTH = 100;
+const VAR_MAX_THEME_LENGTH = 200;
+const VAR_MAX_CONTEXT_LENGTH = 600;
+const VAR_MAX_WATERFALL_ATTEMPTS = 8;
+const VAR_DEADLINE_MS = 22000;
+const VAR_RETRY_BASE_DELAY_MS = 500;
+const VAR_RETRY_MAX_DELAY_MS = 4000;
+const VAR_RETRY_JITTER_MS = 250;
+const VAR_MIN_REMAINING_FOR_NEXT_ATTEMPT_MS = 3000;
+const VAR_LOG_MAX_RAW_RESPONSE_CHARS = 8000;
+const VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS = 4000;
+const VAR_RATE_LIMIT_WINDOW_SEC = 60;
+const VAR_VISITOR_MAX_PER_WINDOW = 5;
+const VAR_ANON_POOL_MAX_PER_WINDOW = 20;
+const VAR_GLOBAL_MAX_PER_WINDOW = 30;
+const VAR_GLOBAL_MAX_PER_DAY = 300;
+const VAR_RATE_LIMIT_LOCK_TIMEOUT_MS = 3000;
+const VAR_DAILY_RL_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+const VAR_DAILY_RL_PROP_KEY = 'VAR_DAILY_RL_STATE';
+const VAR_RULING_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 
 /**
  * Validates VAR appeal payload fields against strict allowlists and length bounds.
  */
 function validateVarPayload(payload) {
-  var gameId = typeof payload.gameId === 'string' ? payload.gameId.trim() : '';
+  const gameId = typeof payload.gameId === 'string' ? payload.gameId.trim() : '';
   if (!gameId || !Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, gameId)) {
     return 'Invalid or unsupported gameId';
   }
@@ -1219,11 +1206,11 @@ function parseNonNegativeIntStrict_(raw) {
   if (raw === null || raw === undefined || raw === '') {
     return 0;
   }
-  var str = String(raw);
+  const str = String(raw);
   if (!/^\d+$/.test(str)) {
     return NaN;
   }
-  var parsed = parseInt(str, 10);
+  const parsed = parseInt(str, 10);
   if (isNaN(parsed) || parsed < 0) {
     return NaN;
   }
@@ -1234,7 +1221,7 @@ function parseNonNegativeIntStrict_(raw) {
  * Normalizes a VAR guess string for deterministic CacheService deduplication keys.
  */
 function normalizeVarGuessForCache_(guess) {
-  var str = String(guess || '');
+  let str = String(guess || '');
   if (typeof str.normalize === 'function') {
     str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
@@ -1264,7 +1251,7 @@ function normalizeVarPromptFieldForCache_(value) {
  * Returns null if gameId is empty, puzzleId is absent/zero, or guess is empty.
  */
 function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, structuredOpts) {
-  var cleanGameId =
+  const cleanGameId =
     typeof gameId === 'string'
       ? gameId
           .trim()
@@ -1278,7 +1265,7 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
   if (puzzleId === undefined || puzzleId === null) {
     return null;
   }
-  var puzzleKey = String(puzzleId)
+  const puzzleKey = String(puzzleId)
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '')
@@ -1286,25 +1273,25 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
   if (!puzzleKey || puzzleKey === '0') {
     return null;
   }
-  var normGuess = normalizeVarGuessForCache_(guess).slice(0, 100);
+  const normGuess = normalizeVarGuessForCache_(guess).slice(0, 100);
   if (!normGuess) {
     return null;
   }
-  var promptFields = [
+  const promptFields = [
     normalizeVarPromptFieldForCache_(theme),
     normalizeVarPromptFieldForCache_(context),
   ];
   if (structuredOpts && typeof structuredOpts === 'object') {
-    var hasStructured = false;
-    var sPlayers = Array.isArray(structuredOpts.players) ? structuredOpts.players : [];
-    var sClubs = Array.isArray(structuredOpts.clubs) ? structuredOpts.clubs : [];
-    var sDest = structuredOpts.destination_club
+    let hasStructured = false;
+    const sPlayers = Array.isArray(structuredOpts.players) ? structuredOpts.players : [];
+    const sClubs = Array.isArray(structuredOpts.clubs) ? structuredOpts.clubs : [];
+    const sDest = structuredOpts.destination_club
       ? normalizeVarPromptFieldForCache_(structuredOpts.destination_club)
       : '';
-    var sYear = structuredOpts.transfer_year
+    const sYear = structuredOpts.transfer_year
       ? normalizeVarPromptFieldForCache_(structuredOpts.transfer_year)
       : '';
-    var sRevealed =
+    const sRevealed =
       typeof structuredOpts.revealedCount === 'number' && structuredOpts.revealedCount > 0
         ? structuredOpts.revealedCount
         : 0;
@@ -1321,8 +1308,8 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
       );
     }
   }
-  var canonicalPromptInput = JSON.stringify(promptFields);
-  var promptHash = computeSha256Hex_(canonicalPromptInput).slice(0, 32);
+  const canonicalPromptInput = JSON.stringify(promptFields);
+  const promptHash = computeSha256Hex_(canonicalPromptInput).slice(0, 32);
   return 'var_ruling_v2_' + cleanGameId + '_' + puzzleKey + '_' + normGuess + '_' + promptHash;
 }
 
@@ -1337,8 +1324,8 @@ function buildVarRulingCacheKey_(gameId, puzzleId, guess, theme, context, struct
  * Returns { allowed: boolean, scope?: string, retryAfterSec?: number }.
  */
 function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
-  var lock = null;
-  var lockAcquired = false;
+  let lock = null;
+  let lockAcquired = false;
   try {
     if (
       typeof CacheService === 'undefined' ||
@@ -1355,7 +1342,7 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
       return { allowed: false, scope: 'error', retryAfterSec: 0 };
     }
 
-    var cache = CacheService.getScriptCache();
+    const cache = CacheService.getScriptCache();
     if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') {
       return { allowed: false, scope: 'error', retryAfterSec: 0 };
     }
@@ -1370,44 +1357,44 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
     }
     lockAcquired = true;
 
-    var nowMs = Date.now();
-    var windowMs = VAR_RATE_LIMIT_WINDOW_SEC * 1000;
-    var bucket = Math.floor(nowMs / windowMs);
-    var retryAfterSec = Math.max(1, Math.ceil(((bucket + 1) * windowMs - nowMs) / 1000));
-    var utcDay = new Date(nowMs).toISOString().slice(0, 10);
-    var cleanVisitor =
+    const nowMs = Date.now();
+    const windowMs = VAR_RATE_LIMIT_WINDOW_SEC * 1000;
+    const bucket = Math.floor(nowMs / windowMs);
+    const retryAfterSec = Math.max(1, Math.ceil(((bucket + 1) * windowMs - nowMs) / 1000));
+    const utcDay = new Date(nowMs).toISOString().slice(0, 10);
+    const cleanVisitor =
       typeof visitorId === 'string'
         ? visitorId
             .trim()
             .replace(/[^a-zA-Z0-9_-]/g, '')
             .slice(0, 64)
         : '';
-    var cleanSession =
+    const cleanSession =
       typeof sessionId === 'string'
         ? sessionId
             .trim()
             .replace(/[^a-zA-Z0-9_-]/g, '')
             .slice(0, 64)
         : '';
-    var cleanToken =
+    const cleanToken =
       typeof varClientToken === 'string'
         ? varClientToken
             .trim()
             .replace(/[^a-zA-Z0-9_-]/g, '')
             .slice(0, 64)
         : '';
-    var isAnonymous = !cleanVisitor && !cleanSession;
-    var actorKey = cleanVisitor || cleanSession || (cleanToken ? 'anon_' + cleanToken : 'anon');
+    const isAnonymous = !cleanVisitor && !cleanSession;
+    const actorKey = cleanVisitor || cleanSession || (cleanToken ? 'anon_' + cleanToken : 'anon');
 
-    var visitorCacheKey = 'var_rl_v_' + bucket + '_' + actorKey;
-    var anonPoolCacheKey = 'var_rl_anon_pool_' + bucket;
-    var globalCacheKey = 'var_rl_g_' + bucket;
-    var dailyCacheKey = 'var_rl_d_' + utcDay;
+    const visitorCacheKey = 'var_rl_v_' + bucket + '_' + actorKey;
+    const anonPoolCacheKey = 'var_rl_anon_pool_' + bucket;
+    const globalCacheKey = 'var_rl_g_' + bucket;
+    const dailyCacheKey = 'var_rl_d_' + utcDay;
 
-    var visitorCount = parseNonNegativeIntStrict_(cache.get(visitorCacheKey));
-    var anonPoolCount = isAnonymous ? parseNonNegativeIntStrict_(cache.get(anonPoolCacheKey)) : 0;
-    var globalCount = parseNonNegativeIntStrict_(cache.get(globalCacheKey));
-    var cacheDailyCount = parseNonNegativeIntStrict_(cache.get(dailyCacheKey));
+    const visitorCount = parseNonNegativeIntStrict_(cache.get(visitorCacheKey));
+    const anonPoolCount = isAnonymous ? parseNonNegativeIntStrict_(cache.get(anonPoolCacheKey)) : 0;
+    const globalCount = parseNonNegativeIntStrict_(cache.get(globalCacheKey));
+    const cacheDailyCount = parseNonNegativeIntStrict_(cache.get(dailyCacheKey));
 
     if (
       isNaN(visitorCount) ||
@@ -1418,9 +1405,9 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
       return { allowed: false, scope: 'error', retryAfterSec: 0 };
     }
 
-    var dailyCap = VAR_GLOBAL_MAX_PER_DAY;
-    var propDailyCount = 0;
-    var scriptProps = null;
+    let dailyCap = VAR_GLOBAL_MAX_PER_DAY;
+    let propDailyCount = 0;
+    let scriptProps = null;
     if (
       typeof PropertiesService !== 'undefined' &&
       PropertiesService &&
@@ -1428,25 +1415,25 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
     ) {
       scriptProps = PropertiesService.getScriptProperties();
       if (scriptProps && typeof scriptProps.getProperty === 'function') {
-        var configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
+        const configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
         if (
           configuredDailyCap !== null &&
           configuredDailyCap !== undefined &&
           String(configuredDailyCap).trim() !== ''
         ) {
-          var parsedCap = parseNonNegativeIntStrict_(String(configuredDailyCap).trim());
+          const parsedCap = parseNonNegativeIntStrict_(String(configuredDailyCap).trim());
           if (!isNaN(parsedCap) && parsedCap > 0) {
             dailyCap = parsedCap;
           }
         }
-        var rawDailyProp = scriptProps.getProperty(VAR_DAILY_RL_PROP_KEY);
+        const rawDailyProp = scriptProps.getProperty(VAR_DAILY_RL_PROP_KEY);
         if (rawDailyProp !== null && rawDailyProp !== undefined && rawDailyProp !== '') {
-          var parsedDailyProp = JSON.parse(rawDailyProp);
+          const parsedDailyProp = JSON.parse(rawDailyProp);
           if (!parsedDailyProp || typeof parsedDailyProp !== 'object') {
             return { allowed: false, scope: 'error', retryAfterSec: 0 };
           }
           if (parsedDailyProp.day === utcDay) {
-            var parsedPropCount = parseNonNegativeIntStrict_(parsedDailyProp.count);
+            const parsedPropCount = parseNonNegativeIntStrict_(parsedDailyProp.count);
             if (isNaN(parsedPropCount)) {
               return { allowed: false, scope: 'error', retryAfterSec: 0 };
             }
@@ -1456,7 +1443,7 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
       }
     }
 
-    var dailyCount = Math.max(cacheDailyCount, propDailyCount);
+    const dailyCount = Math.max(cacheDailyCount, propDailyCount);
 
     if (visitorCount >= VAR_VISITOR_MAX_PER_WINDOW) {
       return { allowed: false, scope: 'visitor', retryAfterSec: retryAfterSec };
@@ -1471,8 +1458,8 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken) {
       return { allowed: false, scope: 'daily', retryAfterSec: 0 };
     }
 
-    var ttl = VAR_RATE_LIMIT_WINDOW_SEC + 5;
-    var nextDailyCount = dailyCount + 1;
+    const ttl = VAR_RATE_LIMIT_WINDOW_SEC + 5;
+    const nextDailyCount = dailyCount + 1;
     cache.put(visitorCacheKey, String(visitorCount + 1), ttl);
     if (isAnonymous) {
       cache.put(anonPoolCacheKey, String(anonPoolCount + 1), ttl);
@@ -1512,12 +1499,12 @@ function doPost(e) {
     }
 
     // Parse incoming payload
-    var payload = JSON.parse(e.postData.contents);
+    const payload = JSON.parse(e.postData.contents);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return jsonResponse_({ status: 'error', message: 'Invalid payload' });
     }
-    var type = payload.type || 'feedback';
-    var url = (payload.url || '').toLowerCase();
+    const type = payload.type || 'feedback';
+    const url = (payload.url || '').toLowerCase();
 
     // ── 1. VAR Review Appeal Request ─────────────────────────────
     if (type === 'var_check') {
@@ -1568,33 +1555,33 @@ function doPost(e) {
     // Only record events from the production domain, and never from template URLs
     if (
       url &&
-      (url.indexOf('playmaker.best') === -1 ||
-        url.indexOf('/templates/') !== -1 ||
-        url.indexOf('_template.html') !== -1)
+      (!url.includes('playmaker.best') ||
+        url.includes('/templates/') ||
+        url.includes('_template.html'))
     ) {
       return jsonResponse_({ status: 'ignored', reason: 'Non-production or template URL' });
     }
 
-    var doc = SpreadsheetApp.getActiveSpreadsheet();
-    var sheetName = type === 'feedback' ? 'Feedback' : 'Events';
-    var sheet = doc.getSheetByName(sheetName);
-    var now = new Date();
-    var timestamp = now.toISOString();
+    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    const sheetName = type === 'feedback' ? 'Feedback' : 'Events';
+    let sheet = doc.getSheetByName(sheetName);
+    const now = new Date();
+    const timestamp = now.toISOString();
 
     if (type === 'feedback') {
       if (!sheet) {
         sheet = doc.insertSheet(sheetName);
       }
-      var feedbackHeaders = ensureFeedbackHeaders(sheet);
-      var feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
+      const feedbackHeaders = ensureFeedbackHeaders(sheet);
+      const feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
       sheet.appendRow(sanitizeRow(feedbackRow));
     } else {
       if (!sheet) {
         sheet = doc.insertSheet(sheetName);
       }
-      var eventHeaders = ensureEventsHeaders(sheet);
-      var eventTimestamp = resolveEventTimestamp(payload.timestamp, now);
-      var eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
+      const eventHeaders = ensureEventsHeaders(sheet);
+      const eventTimestamp = resolveEventTimestamp(payload.timestamp, now);
+      const eventRow = buildEventsRow(eventHeaders, payload, eventTimestamp);
       sheet.appendRow(sanitizeRow(eventRow));
     }
 
@@ -1609,14 +1596,14 @@ function doPost(e) {
  */
 function redactSensitiveText(text, secrets) {
   if (text === null || text === undefined) return '';
-  var sanitized = String(text);
+  let sanitized = String(text);
   sanitized = sanitized.replace(/([?&](?:api_)?key=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
   if (Array.isArray(secrets)) {
-    for (var i = 0; i < secrets.length; i++) {
-      var secret = secrets[i];
+    for (let i = 0; i < secrets.length; i++) {
+      const secret = secrets[i];
       if (typeof secret === 'string' && secret.length > 0) {
         sanitized = sanitized.split(secret).join('[REDACTED]');
-        var encodedSecret = encodeURIComponent(secret);
+        const encodedSecret = encodeURIComponent(secret);
         if (encodedSecret && encodedSecret !== secret) {
           sanitized = sanitized.split(encodedSecret).join('[REDACTED]');
         }
@@ -1632,7 +1619,7 @@ function redactSensitiveText(text, secrets) {
  */
 function sanitizeVarText(value, maxLen) {
   if (value === null || value === undefined) return '';
-  var str = String(value);
+  let str = String(value);
   // Strip script/style blocks and HTML tags
   str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
   str = str.replace(/<[^>]*>/g, '');
@@ -1653,11 +1640,11 @@ function sanitizeVarText(value, maxLen) {
  */
 function truncateLogText_(text, maxChars) {
   if (text === null || text === undefined) return '';
-  var str = String(text);
+  const str = String(text);
   if (typeof maxChars !== 'number' || maxChars <= 0 || str.length <= maxChars) {
     return str;
   }
-  var suffix = '...[TRUNCATED]';
+  const suffix = '...[TRUNCATED]';
   if (maxChars <= suffix.length) {
     return str.substring(0, maxChars);
   }
@@ -1668,10 +1655,10 @@ function truncateLogText_(text, maxChars) {
  * Builds a lowercase header-name -> 0-based column index map from a sheet header row.
  */
 function buildHeaderIndexMap_(headerRow) {
-  var map = {};
+  const map = {};
   if (!Array.isArray(headerRow)) return map;
-  for (var i = 0; i < headerRow.length; i++) {
-    var key = (headerRow[i] || '').toString().trim().toLowerCase();
+  for (let i = 0; i < headerRow.length; i++) {
+    const key = (headerRow[i] || '').toString().trim().toLowerCase();
     if (key && !Object.prototype.hasOwnProperty.call(map, key)) {
       map[key] = i;
     }
@@ -1684,34 +1671,34 @@ function buildHeaderIndexMap_(headerRow) {
  * into a sorted, deduplicated array of positive integers.
  */
 function parseTableNumbersList_(rawVal, fallbackTableNum) {
-  var nums = [];
-  var seen = {};
-  var addNum = function (v) {
-    var n = parseInt(v, 10);
+  const nums = [];
+  const seen = {};
+  const addNum = (v) => {
+    const n = parseInt(v, 10);
     if (n > 0 && !seen[n]) {
       seen[n] = true;
       nums.push(n);
     }
   };
   if (Array.isArray(rawVal)) {
-    for (var i = 0; i < rawVal.length; i++) {
+    for (let i = 0; i < rawVal.length; i++) {
       addNum(rawVal[i]);
     }
   } else if (typeof rawVal === 'string') {
-    var trimmed = rawVal.trim();
+    const trimmed = rawVal.trim();
     if (trimmed) {
       if (trimmed.charAt(0) === '[') {
         try {
-          var parsed = JSON.parse(trimmed);
+          const parsed = JSON.parse(trimmed);
           if (Array.isArray(parsed)) {
-            for (var j = 0; j < parsed.length; j++) {
+            for (let j = 0; j < parsed.length; j++) {
               addNum(parsed[j]);
             }
           }
         } catch (e) {}
       } else {
-        var parts = trimmed.split(',');
-        for (var k = 0; k < parts.length; k++) {
+        const parts = trimmed.split(',');
+        for (let k = 0; k < parts.length; k++) {
           addNum(parts[k]);
         }
       }
@@ -1722,7 +1709,7 @@ function parseTableNumbersList_(rawVal, fallbackTableNum) {
   if (nums.length === 0 && fallbackTableNum) {
     addNum(fallbackTableNum);
   }
-  nums.sort(function (a, b) {
+  nums.sort((a, b) => {
     return a - b;
   });
   return nums;
@@ -1732,11 +1719,11 @@ function parseTableNumbersList_(rawVal, fallbackTableNum) {
  * Resolves the canonical string puzzleId (falling back to string puzzleNum when puzzleId is absent/0).
  */
 function normalizeOverridePuzzleId_(puzzleId, puzzleNum) {
-  var pidStr = puzzleId !== undefined && puzzleId !== null ? String(puzzleId).trim() : '';
+  const pidStr = puzzleId !== undefined && puzzleId !== null ? String(puzzleId).trim() : '';
   if (pidStr && pidStr !== '0') {
     return pidStr;
   }
-  var pnumStr = puzzleNum !== undefined && puzzleNum !== null ? String(puzzleNum).trim() : '';
+  const pnumStr = puzzleNum !== undefined && puzzleNum !== null ? String(puzzleNum).trim() : '';
   if (pnumStr && pnumStr !== '0') {
     return pnumStr;
   }
@@ -1748,11 +1735,11 @@ function normalizeOverridePuzzleId_(puzzleId, puzzleNum) {
  * using step_number, sorted table_numbers, or table_number.
  */
 function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber) {
-  var stepNum = parseInt(stepNumber, 10) || 0;
+  const stepNum = parseInt(stepNumber, 10) || 0;
   if (stepNum > 0) {
     return 'step:' + stepNum;
   }
-  var tables = parseTableNumbersList_(tableNumbers, tableNumber);
+  const tables = parseTableNumbersList_(tableNumbers, tableNumber);
   if (tables.length > 0) {
     return 'tables:' + tables.join(',');
   }
@@ -1764,7 +1751,7 @@ function buildOverrideScopeKey_(stepNumber, tableNumbers, tableNumber) {
  * gameId|puzzleId|guessLower|scopeKey.
  */
 function buildOverrideDedupKey_(gameId, puzzleId, guess, scopeOrOpts) {
-  var scopeKey = '';
+  let scopeKey = '';
   if (typeof scopeOrOpts === 'string') {
     scopeKey = scopeOrOpts.trim();
   } else if (scopeOrOpts && typeof scopeOrOpts === 'object') {
@@ -1793,7 +1780,7 @@ function buildOverrideDedupKey_(gameId, puzzleId, guess, scopeOrOpts) {
  * Returns the game-specific VAR verification criteria block scoped to the active gameId.
  */
 function getVarGameCriteria_(gameId, theme, guess) {
-  var criteriaByGame = {
+  const criteriaByGame = {
     top_transfers:
       "- For 'top_transfers':\n" +
       "   * Mode Check: Determine if the theme is a Club (e.g. 'Real Madrid', 'Arsenal', 'Wolverhampton Wanderers') or a Nationality (e.g. 'Ivory Coast', 'Brazil', 'France').\n" +
@@ -1879,7 +1866,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
  * shared anti-hallucination rules and the exact JSON output schema.
  */
 function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
-  var structuredLines = '';
+  let structuredLines = '';
   if (structuredOpts && typeof structuredOpts === 'object') {
     if (Array.isArray(structuredOpts.players) && structuredOpts.players.length > 0) {
       structuredLines +=
@@ -1977,7 +1964,7 @@ function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
  */
 function parseRetryAfterSeconds_(res) {
   if (!res) return null;
-  var headers = null;
+  let headers = null;
   try {
     if (typeof res.getHeaders === 'function') {
       headers = res.getHeaders();
@@ -1989,9 +1976,9 @@ function parseRetryAfterSeconds_(res) {
   }
   if (!headers || typeof headers !== 'object') return null;
 
-  var rawVal = null;
-  var keys = Object.keys(headers);
-  for (var i = 0; i < keys.length; i++) {
+  let rawVal = null;
+  const keys = Object.keys(headers);
+  for (let i = 0; i < keys.length; i++) {
     if (String(keys[i]).toLowerCase() === 'retry-after') {
       rawVal = headers[keys[i]];
       break;
@@ -2002,17 +1989,17 @@ function parseRetryAfterSeconds_(res) {
   }
   if (rawVal === null || rawVal === undefined) return null;
 
-  var strVal = String(rawVal).trim();
+  const strVal = String(rawVal).trim();
   if (!strVal) return null;
 
   if (/^\d+(?:\.\d+)?$/.test(strVal)) {
-    var sec = parseFloat(strVal);
+    const sec = parseFloat(strVal);
     return isFinite(sec) && sec >= 0 ? sec : null;
   }
 
-  var parsedDateMs = Date.parse(strVal);
+  const parsedDateMs = Date.parse(strVal);
   if (!isNaN(parsedDateMs)) {
-    var deltaSec = (parsedDateMs - Date.now()) / 1000;
+    const deltaSec = (parsedDateMs - Date.now()) / 1000;
     return deltaSec > 0 ? deltaSec : 0;
   }
   return null;
@@ -2022,11 +2009,11 @@ function parseRetryAfterSeconds_(res) {
  * Computes a bounded jittered backoff delay in milliseconds for HTTP 429/503 responses.
  */
 function computeVarRetryDelayMs_(retryAfterSec) {
-  var baseMs = VAR_RETRY_BASE_DELAY_MS;
+  let baseMs = VAR_RETRY_BASE_DELAY_MS;
   if (typeof retryAfterSec === 'number' && isFinite(retryAfterSec) && retryAfterSec >= 0) {
     baseMs = Math.min(Math.round(retryAfterSec * 1000), VAR_RETRY_MAX_DELAY_MS);
   }
-  var jitterMs = Math.floor(Math.random() * (VAR_RETRY_JITTER_MS + 1));
+  const jitterMs = Math.floor(Math.random() * (VAR_RETRY_JITTER_MS + 1));
   return Math.min(baseMs + jitterMs, VAR_RETRY_MAX_DELAY_MS);
 }
 
@@ -2035,11 +2022,11 @@ function computeVarRetryDelayMs_(retryAfterSec) {
  * along with the HTTP status code and parsed Retry-After seconds.
  */
 function evaluateGeminiVarResponse_(step, res) {
-  var code = res.getResponseCode();
-  var text = res.getContentText();
-  var retryAfterSec = parseRetryAfterSeconds_(res);
+  const code = res.getResponseCode();
+  const text = res.getContentText();
+  const retryAfterSec = parseRetryAfterSeconds_(res);
   if (code === 200) {
-    var resJson;
+    let resJson;
     try {
       resJson = JSON.parse(text);
     } catch (parseErr) {
@@ -2055,16 +2042,16 @@ function evaluateGeminiVarResponse_(step, res) {
           parseErr.toString(),
       };
     }
-    var candidate = resJson && resJson.candidates && resJson.candidates[0];
-    var partText = '';
+    const candidate = resJson && resJson.candidates && resJson.candidates[0];
+    let partText = '';
     if (candidate && candidate.content && candidate.content.parts) {
-      for (var p = 0; p < candidate.content.parts.length; p++) {
+      for (let p = 0; p < candidate.content.parts.length; p++) {
         if (candidate.content.parts[p].text) {
           partText += candidate.content.parts[p].text;
         }
       }
     }
-    var parsed = parseVarJsonResponse(partText);
+    const parsed = parseVarJsonResponse(partText);
     if (parsed && typeof parsed.accepted === 'boolean') {
       return {
         ok: true,
@@ -2100,11 +2087,11 @@ function evaluateGeminiVarResponse_(step, res) {
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
 function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs) {
-  var startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
-  var batchErrors = [];
-  var lastRawResponse = '';
+  const startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
+  const batchErrors = [];
+  let lastRawResponse = '';
 
-  for (var i = 0; i < tierSteps.length; i++) {
+  for (let i = 0; i < tierSteps.length; i++) {
     if (i > 0 && Date.now() - startMs >= VAR_DEADLINE_MS) {
       batchErrors.push(
         'VAR evaluation reached ' +
@@ -2116,10 +2103,10 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       break;
     }
 
-    var step = tierSteps[i];
-    var geminiUrl =
+    const step = tierSteps[i];
+    const geminiUrl =
       'https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent';
-    var geminiBody = {
+    const geminiBody = {
       contents: [
         {
           role: 'user',
@@ -2138,9 +2125,9 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       tools: [{ googleSearch: {} }],
     };
 
-    var evaluated = null;
+    let evaluated = null;
     try {
-      var res = UrlFetchApp.fetch(geminiUrl, {
+      const res = UrlFetchApp.fetch(geminiUrl, {
         method: 'post',
         contentType: 'application/json',
         headers: {
@@ -2171,14 +2158,14 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
     }
 
     // Bounded jittered backoff before fallback on HTTP 429 or HTTP 503 if deadline budget permits
-    var hasNextStep = i < tierSteps.length - 1;
+    const hasNextStep = i < tierSteps.length - 1;
     if (
       hasNextStep &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
-      var delayMs = computeVarRetryDelayMs_(evaluated.retryAfterSec);
-      var remainingMs = VAR_DEADLINE_MS - (Date.now() - startMs);
+      const delayMs = computeVarRetryDelayMs_(evaluated.retryAfterSec);
+      const remainingMs = VAR_DEADLINE_MS - (Date.now() - startMs);
       if (
         delayMs > 0 &&
         remainingMs > delayMs + VAR_MIN_REMAINING_FOR_NEXT_ATTEMPT_MS &&
@@ -2203,8 +2190,8 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
  * Handles real-time VAR checks using a sequential waterfall of distinct search-grounded Gemini models.
  */
 function handleVarCheck(payload) {
-  var requestStartMs = Date.now();
-  var validationError = validateVarPayload(payload);
+  const requestStartMs = Date.now();
+  const validationError = validateVarPayload(payload);
   if (validationError) {
     return jsonResponse_({
       status: 'error',
@@ -2215,33 +2202,33 @@ function handleVarCheck(payload) {
     });
   }
 
-  var visitorId = sanitizeVarText(payload.visitorId || '', 128);
-  var sessionId = sanitizeVarText(payload.sessionId || '', 128);
-  var varClientToken = sanitizeVarText(payload.varClientToken || '', 128);
-  var gameId = sanitizeVarText(payload.gameId || '', 64);
-  var puzzleNum = payload.puzzleNum || 0;
-  var puzzleId =
+  const visitorId = sanitizeVarText(payload.visitorId || '', 128);
+  const sessionId = sanitizeVarText(payload.sessionId || '', 128);
+  const varClientToken = sanitizeVarText(payload.varClientToken || '', 128);
+  const gameId = sanitizeVarText(payload.gameId || '', 64);
+  const puzzleNum = payload.puzzleNum || 0;
+  const puzzleId =
     payload.puzzleId !== undefined
       ? payload.puzzleId
       : payload.contentPuzzleId !== undefined
         ? payload.contentPuzzleId
         : puzzleNum;
-  var theme = sanitizeVarText(payload.theme || '', 200);
-  var guess = sanitizeVarText(payload.guess || '', 150);
-  var context = sanitizeVarText(payload.context || '', VAR_MAX_CONTEXT_LENGTH);
-  var url = sanitizeVarText(payload.url || '', 500);
-  var payloadPlayers = sanitizeVarStringArray_(payload.players, 10, 120);
-  var payloadRevealedCount =
+  const theme = sanitizeVarText(payload.theme || '', 200);
+  const guess = sanitizeVarText(payload.guess || '', 150);
+  const context = sanitizeVarText(payload.context || '', VAR_MAX_CONTEXT_LENGTH);
+  const url = sanitizeVarText(payload.url || '', 500);
+  const payloadPlayers = sanitizeVarStringArray_(payload.players, 10, 120);
+  const payloadRevealedCount =
     parseInt(
       payload.revealedCount !== undefined ? payload.revealedCount : payload.revealed_count,
       10
     ) || 0;
-  var payloadClubs = sanitizeVarStringArray_(payload.clubs, 10, 120);
-  var payloadDestinationClub = sanitizeVarText(
+  const payloadClubs = sanitizeVarStringArray_(payload.clubs, 10, 120);
+  const payloadDestinationClub = sanitizeVarText(
     payload.destination_club || payload.destinationClub || '',
     120
   );
-  var payloadTransferYear = sanitizeVarText(
+  const payloadTransferYear = sanitizeVarText(
     payload.transfer_year !== undefined && payload.transfer_year !== null
       ? String(payload.transfer_year)
       : payload.transferYear !== undefined && payload.transferYear !== null
@@ -2249,7 +2236,7 @@ function handleVarCheck(payload) {
         : '',
     32
   );
-  var structuredOpts = {
+  const structuredOpts = {
     players: payloadPlayers,
     revealedCount: payloadRevealedCount,
     clubs: payloadClubs,
@@ -2259,7 +2246,7 @@ function handleVarCheck(payload) {
 
   // Deduplicate repeated identical (gameId, puzzleId, guess, theme, context, structuredOpts) appeals from
   // CacheService before charging rate-limit budget or upstream Gemini API calls.
-  var rulingCacheKey = buildVarRulingCacheKey_(
+  const rulingCacheKey = buildVarRulingCacheKey_(
     gameId,
     puzzleId,
     guess,
@@ -2268,7 +2255,7 @@ function handleVarCheck(payload) {
     structuredOpts
   );
   if (rulingCacheKey) {
-    var cachedRuling = safeCacheGetJson_(rulingCacheKey);
+    const cachedRuling = safeCacheGetJson_(rulingCacheKey);
     if (
       cachedRuling &&
       typeof cachedRuling === 'object' &&
@@ -2297,9 +2284,9 @@ function handleVarCheck(payload) {
     }
   }
 
-  var rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken);
+  const rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId, varClientToken);
   if (!rateLimitResult.allowed) {
-    var rateLimitReason =
+    let rateLimitReason =
       'Too many VAR appeals in a short period. Please wait a minute and try again.';
     if (rateLimitResult.scope === 'daily') {
       rateLimitReason = 'Daily VAR review limit reached. Please try again tomorrow.';
@@ -2319,11 +2306,11 @@ function handleVarCheck(payload) {
     });
   }
 
-  var timestamp = new Date().toISOString();
-  var scriptProps = PropertiesService.getScriptProperties();
-  var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
+  const timestamp = new Date().toISOString();
+  const scriptProps = PropertiesService.getScriptProperties();
+  const geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
-  var varResult = {
+  const varResult = {
     accepted: false,
     reason: 'VAR check could not be completed.',
     stat: '',
@@ -2342,14 +2329,13 @@ function handleVarCheck(payload) {
     isError: false,
   };
 
-  var modelUsed = '';
-  var rawResponse = '';
-  var rawParsedReason = '';
-  var errorDetails = '';
-  var prompt = '';
-  var tierUsed = 0;
-  var llmStartMs = Date.now();
-  var llmElapsedMs;
+  let modelUsed = '';
+  let rawResponse = '';
+  let rawParsedReason = '';
+  let errorDetails = '';
+  let prompt = '';
+  let tierUsed = 0;
+  const llmStartMs = Date.now();
 
   if (!geminiApiKey) {
     varResult.reason =
@@ -2361,7 +2347,7 @@ function handleVarCheck(payload) {
       prompt = buildVarPrompt(gameId, theme, guess, context, structuredOpts);
 
       // Sequential search-grounded Gemini waterfall across distinct models (ungrounded models disallowed)
-      var waterfallSteps = [
+      const waterfallSteps = [
         { provider: 'gemini', model: 'gemini-4-hydrogen', useSearch: true },
         { provider: 'gemini', model: 'gemini-helium', useSearch: true },
         { provider: 'gemini', model: 'gemini-3.8-flash', useSearch: true },
@@ -2371,11 +2357,11 @@ function handleVarCheck(payload) {
         { provider: 'gemini', model: 'gemini-3-flash-preview', useSearch: true },
         { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
       ];
-      var extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
+      const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
-        var extraLower = extraFallbackModel.toLowerCase();
-        var isDuplicateFallback = false;
-        for (var wfIdx = 0; wfIdx < waterfallSteps.length; wfIdx++) {
+        const extraLower = extraFallbackModel.toLowerCase();
+        let isDuplicateFallback = false;
+        for (let wfIdx = 0; wfIdx < waterfallSteps.length; wfIdx++) {
           if (waterfallSteps[wfIdx].model.toLowerCase() === extraLower) {
             isDuplicateFallback = true;
             break;
@@ -2390,8 +2376,8 @@ function handleVarCheck(payload) {
         }
       }
 
-      var success = false;
-      var tierOutcome = runVarModelTierBatch_(waterfallSteps, prompt, geminiApiKey, llmStartMs);
+      let success = false;
+      const tierOutcome = runVarModelTierBatch_(waterfallSteps, prompt, geminiApiKey, llmStartMs);
       if (tierOutcome.rawResponse) {
         rawResponse = tierOutcome.rawResponse;
       }
@@ -2400,7 +2386,7 @@ function handleVarCheck(payload) {
       }
 
       if (tierOutcome.success && tierOutcome.parsed) {
-        var parsed = tierOutcome.parsed;
+        const parsed = tierOutcome.parsed;
         tierUsed = tierOutcome.attemptIndex || 1;
         modelUsed = tierOutcome.modelUsed;
         varResult.accepted = parsed.accepted === true;
@@ -2431,10 +2417,10 @@ function handleVarCheck(payload) {
           ) || 0;
         varResult.table_numbers = Array.isArray(parsed.table_numbers)
           ? parsed.table_numbers
-              .map(function (n) {
+              .map((n) => {
                 return parseInt(n, 10) || 0;
               })
-              .filter(function (n) {
+              .filter((n) => {
                 return n > 0;
               })
           : varResult.table_number
@@ -2457,18 +2443,18 @@ function handleVarCheck(payload) {
       } else if (varResult.accepted && !varResult.isError) {
         // Deterministic Programmatic Threshold & Anti-Hallucination Guards (Fail-Closed)
         if (gameId === 'top_transfers') {
-          var cutoffFee = parseCutoffFeeFromContext(context);
-          var actualFee = parseNumericFee(
+          const cutoffFee = parseCutoffFeeFromContext(context);
+          const actualFee = parseNumericFee(
             varResult.fee_amount,
             (varResult.stat || '') + ' ' + (varResult.reason || '')
           );
           if (actualFee > 0 && !varResult.fee_amount) {
             varResult.fee_amount = actualFee;
           }
-          var isNationalityMode = /nationality\s*mode|represented\s+.+?\s+internationally/i.test(
+          const isNationalityMode = /nationality\s*mode|represented\s+.+?\s+internationally/i.test(
             context || ''
           );
-          var isClubMode =
+          const isClubMode =
             !isNationalityMode &&
             /club\s*mode|incoming\s+transfers?\s+to|record\s+signings|buying\s+club|signed\s+by/i.test(
               context || ''
@@ -2482,8 +2468,8 @@ function handleVarCheck(payload) {
             varResult.reason = 'Unable to verify an official transfer fee for ' + guess + '.';
           } else if (actualFee < cutoffFee) {
             varResult.accepted = false;
-            var feeM = (actualFee / 1000000).toFixed(1);
-            var cutoffM = (cutoffFee / 1000000).toFixed(1);
+            const feeM = (actualFee / 1000000).toFixed(1);
+            const cutoffM = (cutoffFee / 1000000).toFixed(1);
             varResult.reason =
               'Transfer fee of €' +
               feeM +
@@ -2518,10 +2504,10 @@ function handleVarCheck(payload) {
             varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
           }
         } else if (gameId === 'top_scorers') {
-          var cutoffGoals = parseCutoffGoalsFromContext(context);
-          var actualGoals = parseInt(varResult.goals, 10) || 0;
+          const cutoffGoals = parseCutoffGoalsFromContext(context);
+          let actualGoals = parseInt(varResult.goals, 10) || 0;
           if (!actualGoals && (varResult.stat || varResult.reason)) {
-            var gMatch = ((varResult.stat || '') + ' ' + (varResult.reason || '')).match(
+            const gMatch = ((varResult.stat || '') + ' ' + (varResult.reason || '')).match(
               /(\d+)\s*goals?/i
             );
             if (gMatch) actualGoals = parseInt(gMatch[1], 10);
@@ -2529,7 +2515,7 @@ function handleVarCheck(payload) {
           if (actualGoals > 0 && !varResult.goals) {
             varResult.goals = actualGoals;
           }
-          var isUclSingleSeason =
+          const isUclSingleSeason =
             /champions\s*league|\bucl\b/i.test((theme || '') + ' ' + (context || '')) &&
             !/all[\s-]*time|career|history/i.test((theme || '') + ' ' + (context || ''));
 
@@ -2554,17 +2540,17 @@ function handleVarCheck(payload) {
               ' goals.';
           }
         } else if (gameId === 'anyone_but') {
-          var excludedName = String(theme || '')
+          let excludedName = String(theme || '')
             .replace(/^excluded(?:\s*player|\s*star)?\s*:\s*/i, '')
             .trim();
           if (!excludedName && context) {
-            var exMatch = context.match(/excluded\s*(?:star|player)\s*:\s*([^.|\n]+)/i);
+            const exMatch = context.match(/excluded\s*(?:star|player)\s*:\s*([^.|\n]+)/i);
             if (exMatch) excludedName = exMatch[1].trim();
           }
-          var validTables = parseTableNumbersList_(
+          const validTables = parseTableNumbersList_(
             varResult.table_numbers,
             varResult.table_number
-          ).filter(function (n) {
+          ).filter((n) => {
             return n >= 1 && n <= 3;
           });
           varResult.table_numbers = validTables;
@@ -2580,24 +2566,24 @@ function handleVarCheck(payload) {
               'VAR could not verify a valid qualifying table (1-3) for ' + guess + '.';
           }
         } else if (gameId === 'passport_fc') {
-          var requiredClub = String(theme || '')
+          let requiredClub = String(theme || '')
             .replace(/^anchor\s*club\s*:\s*/i, '')
             .trim();
-          var requiredNat = '';
+          let requiredNat = '';
           if (context) {
-            var stepNatMatch = context.match(/step\s*\d+\s*\(([^)]+)\)/i);
+            const stepNatMatch = context.match(/step\s*\d+\s*\(([^)]+)\)/i);
             if (stepNatMatch) {
               requiredNat = stepNatMatch[1].trim();
             } else {
-              var repMatch = context.match(/represented\s+(.+?)\s+and\s+([^.]+)/i);
+              const repMatch = context.match(/represented\s+(.+?)\s+and\s+([^.]+)/i);
               if (repMatch) {
                 if (!requiredClub) requiredClub = repMatch[1].trim();
                 requiredNat = repMatch[2].trim();
               }
             }
           }
-          var returnedClub = varResult.club || varResult.to_club || varResult.from_club || '';
-          var returnedNat = varResult.nationality || '';
+          const returnedClub = varResult.club || varResult.to_club || varResult.from_club || '';
+          const returnedNat = varResult.nationality || '';
           if (
             !requiredClub ||
             !requiredNat ||
@@ -2611,17 +2597,17 @@ function handleVarCheck(payload) {
               'VAR could not verify both the required club and nationality for ' + guess + '.';
           }
         } else if (gameId === 'player_chain') {
-          var requiredClubs =
+          const requiredClubs =
             payloadClubs.length > 0 ? payloadClubs : parsePlayerChainClubsFromContext_(context);
-          var chainEvidence = [
+          const chainEvidence = [
             varResult.club || '',
             varResult.from_club || '',
             varResult.to_club || '',
             varResult.stat || '',
             rawParsedReason || '',
           ].join(' ');
-          var allClubsMatched = requiredClubs.length > 0;
-          for (var ci = 0; ci < requiredClubs.length; ci++) {
+          let allClubsMatched = requiredClubs.length > 0;
+          for (let ci = 0; ci < requiredClubs.length; ci++) {
             if (!evidenceMentionsClub_(chainEvidence, requiredClubs[ci])) {
               allClubsMatched = false;
               break;
@@ -2633,26 +2619,26 @@ function handleVarCheck(payload) {
               'VAR could not verify all required club appearances for ' + guess + '.';
           }
         } else if (gameId === 'club_connect') {
-          var requiredPlayers =
+          const requiredPlayers =
             payloadPlayers.length > 0
               ? payloadPlayers
               : parseClubConnectPlayersFromContext_(context);
-          var clubVerifiedPlayers =
+          const clubVerifiedPlayers =
             tierOutcome && tierOutcome.parsed && Array.isArray(tierOutcome.parsed.verified_players)
               ? sanitizeVarStringArray_(tierOutcome.parsed.verified_players, 10, 120)
               : null;
-          var allFiveVerified =
+          let allFiveVerified =
             clubVerifiedPlayers !== null &&
             clubVerifiedPlayers.length >= 5 &&
             requiredPlayers.length >= 5;
           if (allFiveVerified) {
-            var normVerifiedSet = {};
-            for (var vi = 0; vi < clubVerifiedPlayers.length; vi++) {
-              var nv = normalizeVarText_(clubVerifiedPlayers[vi]);
+            const normVerifiedSet = {};
+            for (let vi = 0; vi < clubVerifiedPlayers.length; vi++) {
+              const nv = normalizeVarText_(clubVerifiedPlayers[vi]);
               if (nv) normVerifiedSet[nv] = true;
             }
-            for (var pi = 0; pi < requiredPlayers.length; pi++) {
-              var np = normalizeVarText_(requiredPlayers[pi]);
+            for (let pi = 0; pi < requiredPlayers.length; pi++) {
+              const np = normalizeVarText_(requiredPlayers[pi]);
               if (!np || !normVerifiedSet[np]) {
                 allFiveVerified = false;
                 break;
@@ -2671,11 +2657,11 @@ function handleVarCheck(payload) {
             varResult.reason = 'Not all 5 puzzle players could be verified for ' + guess + '.';
           }
         } else if (gameId === 'transfer_destination') {
-          var requiredDestClub =
+          const requiredDestClub =
             payloadDestinationClub || parseTransferDestinationClubFromContext_(context);
-          var fromMatchesGuess =
+          const fromMatchesGuess =
             Boolean(varResult.from_club) && clubMatchesTheme_(varResult.from_club, guess);
-          var toMatchesDest =
+          const toMatchesDest =
             Boolean(requiredDestClub) &&
             Boolean(varResult.to_club) &&
             clubMatchesTheme_(varResult.to_club, requiredDestClub);
@@ -2689,8 +2675,8 @@ function handleVarCheck(payload) {
               '.';
           }
         } else if (gameId === 'this_and_that') {
-          var stmtAEv = String(varResult.statement_a_evidence || '').trim();
-          var stmtBEv = String(varResult.statement_b_evidence || '').trim();
+          const stmtAEv = String(varResult.statement_a_evidence || '').trim();
+          const stmtBEv = String(varResult.statement_b_evidence || '').trim();
           if (
             !rawParsedReason ||
             rawParsedReason.length < 12 ||
@@ -2711,10 +2697,10 @@ function handleVarCheck(payload) {
         payloadRevealedCount > 0 &&
         payloadRevealedCount < payloadPlayers.length
       ) {
-        var normReason = normalizeVarText_(varResult.reason || '');
-        var paddedNormReason = ' ' + normReason + ' ';
-        var hiddenPlayers = payloadPlayers.slice(payloadRevealedCount);
-        var ignoredSpoilerParticles = {
+        const normReason = normalizeVarText_(varResult.reason || '');
+        const paddedNormReason = ' ' + normReason + ' ';
+        const hiddenPlayers = payloadPlayers.slice(payloadRevealedCount);
+        const ignoredSpoilerParticles = {
           de: true,
           da: true,
           di: true,
@@ -2741,19 +2727,19 @@ function handleVarCheck(payload) {
           santo: true,
           saint: true,
         };
-        var leakedHiddenPlayer = false;
-        for (var hi = 0; hi < hiddenPlayers.length; hi++) {
-          var normHidden = normalizeVarText_(hiddenPlayers[hi]);
+        let leakedHiddenPlayer = false;
+        for (let hi = 0; hi < hiddenPlayers.length; hi++) {
+          const normHidden = normalizeVarText_(hiddenPlayers[hi]);
           if (!normHidden) continue;
-          if (normReason.indexOf(normHidden) !== -1) {
+          if (normReason.includes(normHidden)) {
             leakedHiddenPlayer = true;
             break;
           }
-          var hiddenTokens = normHidden.split(' ');
-          for (var ti = 0; ti < hiddenTokens.length; ti++) {
-            var tok = hiddenTokens[ti];
+          const hiddenTokens = normHidden.split(' ');
+          for (let ti = 0; ti < hiddenTokens.length; ti++) {
+            const tok = hiddenTokens[ti];
             if (tok.length >= 4 && !ignoredSpoilerParticles[tok]) {
-              if (paddedNormReason.indexOf(' ' + tok + ' ') !== -1) {
+              if (paddedNormReason.includes(' ' + tok + ' ')) {
                 leakedHiddenPlayer = true;
                 break;
               }
@@ -2771,38 +2757,38 @@ function handleVarCheck(payload) {
       errorDetails = (errorDetails ? errorDetails + ' | ' : '') + apiErr.toString();
     }
   }
-  llmElapsedMs = Date.now() - llmStartMs;
+  const llmElapsedMs = Date.now() - llmStartMs;
 
   // Log to "VAR Reviews" tab in Google Sheet
-  var sheetsStartMs = Date.now();
+  const sheetsStartMs = Date.now();
   try {
-    var doc = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = doc.getSheetByName('VAR Reviews');
+    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = doc.getSheetByName('VAR Reviews');
     if (!sheet) {
       sheet = doc.insertSheet('VAR Reviews');
       safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
     }
 
-    var sensitiveSecrets = [geminiApiKey];
-    var safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
-    var safeRawResponse = truncateLogText_(
+    const sensitiveSecrets = [geminiApiKey];
+    const safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
+    const safeRawResponse = truncateLogText_(
       redactSensitiveText(rawResponse, sensitiveSecrets),
       VAR_LOG_MAX_RAW_RESPONSE_CHARS
     );
 
-    var safePayloadForLog = {};
-    for (var pk in payload) {
+    const safePayloadForLog = {};
+    for (const pk in payload) {
       if (Object.prototype.hasOwnProperty.call(payload, pk) && pk !== 'adminToken') {
         safePayloadForLog[pk] = payload[pk];
       }
     }
-    var safeRequestPayload = truncateLogText_(
+    const safeRequestPayload = truncateLogText_(
       JSON.stringify(safePayloadForLog),
       VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS
     );
 
-    var varHeaders = ensureVarReviewsHeaders(sheet);
-    var varRow = buildVarReviewsRow(varHeaders, {
+    const varHeaders = ensureVarReviewsHeaders(sheet);
+    const varRow = buildVarReviewsRow(varHeaders, {
       timestamp: timestamp,
       visitorId: visitorId,
       sessionId: sessionId,
@@ -2836,29 +2822,29 @@ function handleVarCheck(payload) {
     sheet.appendRow(sanitizeRow(varRow));
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
-    var resolvedOverridePuzzleId = sanitizeVarText(
+    const resolvedOverridePuzzleId = sanitizeVarText(
       normalizeOverridePuzzleId_(puzzleId, puzzleNum),
       120
     );
-    var resolvedStepNumber =
+    let resolvedStepNumber =
       parseInt(varResult.step_number || payload.step_number || payload.stepNumber || 0, 10) || 0;
     if (
       !resolvedStepNumber &&
       (gameId === 'passport_fc' || gameId === 'player_chain' || gameId === 'transfer_destination')
     ) {
-      var ctxStepMatch = String(context || '').match(/step\s*(\d+)/i);
+      const ctxStepMatch = String(context || '').match(/step\s*(\d+)/i);
       if (ctxStepMatch) {
         resolvedStepNumber = parseInt(ctxStepMatch[1], 10) || 0;
       }
     }
-    var resolvedTableNumbers = parseTableNumbersList_(
+    const resolvedTableNumbers = parseTableNumbersList_(
       varResult.table_numbers,
       varResult.table_number
     );
-    var resolvedTableNumber =
+    const resolvedTableNumber =
       parseInt(varResult.table_number, 10) ||
       (resolvedTableNumbers.length > 0 ? resolvedTableNumbers[0] : 0);
-    var rawPlayerId =
+    const rawPlayerId =
       varResult.player_id !== undefined &&
       varResult.player_id !== null &&
       String(varResult.player_id).trim() !== ''
@@ -2868,11 +2854,11 @@ function handleVarCheck(payload) {
           : payload.playerId !== undefined && payload.playerId !== null
             ? payload.playerId
             : '';
-    var resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
+    const resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
 
     if (varResult.accepted && !varResult.isError) {
-      var overrideLock = null;
-      var acquiredOverrideLock = false;
+      let overrideLock = null;
+      let acquiredOverrideLock = false;
       try {
         if (
           typeof LockService !== 'undefined' &&
@@ -2889,9 +2875,9 @@ function handleVarCheck(payload) {
         }
 
         if (acquiredOverrideLock) {
-          var overridesSheet = doc.getSheetByName('Puzzle Overrides');
-          var createdOverridesSheet = false;
-          var overrideHeaderMap;
+          let overridesSheet = doc.getSheetByName('Puzzle Overrides');
+          let createdOverridesSheet = false;
+          let overrideHeaderMap;
           if (!overridesSheet) {
             overridesSheet = doc.insertSheet('Puzzle Overrides');
             overridesSheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
@@ -2911,21 +2897,21 @@ function handleVarCheck(payload) {
             overrideHeaderMap = ensurePuzzleOverridesHeaderMap_(overridesSheet);
           }
 
-          var overrideScopeKey = buildOverrideScopeKey_(
+          const overrideScopeKey = buildOverrideScopeKey_(
             resolvedStepNumber,
             resolvedTableNumbers,
             resolvedTableNumber
           );
-          var dedupKey = buildOverrideDedupKey_(
+          const dedupKey = buildOverrideDedupKey_(
             gameId,
             resolvedOverridePuzzleId,
             guess,
             overrideScopeKey
           );
-          var overrideKeyIndex = createdOverridesSheet
+          let overrideKeyIndex = createdOverridesSheet
             ? {}
             : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
-          var alreadySaved = false;
+          let alreadySaved = false;
 
           if (
             overrideKeyIndex &&
@@ -2935,45 +2921,45 @@ function handleVarCheck(payload) {
             alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
           } else {
             overrideKeyIndex = {};
-            var existingRows = overridesSheet.getDataRange().getValues();
-            var existingHeaderMap = buildHeaderIndexMap_(
+            const existingRows = overridesSheet.getDataRange().getValues();
+            const existingHeaderMap = buildHeaderIndexMap_(
               existingRows.length > 0 ? existingRows[0] : []
             );
-            var gidCol =
+            const gidCol =
               existingHeaderMap['game id'] !== undefined ? existingHeaderMap['game id'] : 1;
-            var pnumCol =
+            const pnumCol =
               existingHeaderMap['puzzle number'] !== undefined
                 ? existingHeaderMap['puzzle number']
                 : 2;
-            var pidCol =
+            const pidCol =
               existingHeaderMap['puzzle id'] !== undefined ? existingHeaderMap['puzzle id'] : -1;
-            var nameCol =
+            const nameCol =
               existingHeaderMap['player name'] !== undefined ? existingHeaderMap['player name'] : 3;
-            var stepCol =
+            const stepCol =
               existingHeaderMap['step number'] !== undefined
                 ? existingHeaderMap['step number']
                 : -1;
-            var tblNumCol =
+            const tblNumCol =
               existingHeaderMap['table number'] !== undefined
                 ? existingHeaderMap['table number']
                 : -1;
-            var tblNumsCol =
+            const tblNumsCol =
               existingHeaderMap['table numbers'] !== undefined
                 ? existingHeaderMap['table numbers']
                 : -1;
 
-            for (var r = 1; r < existingRows.length; r++) {
-              var er = existingRows[r];
-              var existingPid = normalizeOverridePuzzleId_(
+            for (let r = 1; r < existingRows.length; r++) {
+              const er = existingRows[r];
+              const existingPid = normalizeOverridePuzzleId_(
                 pidCol >= 0 ? er[pidCol] : '',
                 er[pnumCol]
               );
-              var existingScope = buildOverrideScopeKey_(
+              const existingScope = buildOverrideScopeKey_(
                 stepCol >= 0 ? er[stepCol] : 0,
                 tblNumsCol >= 0 ? er[tblNumsCol] : '',
                 tblNumCol >= 0 ? er[tblNumCol] : 0
               );
-              var rowKey = buildOverrideDedupKey_(
+              const rowKey = buildOverrideDedupKey_(
                 er[gidCol],
                 existingPid,
                 er[nameCol],
@@ -2992,7 +2978,7 @@ function handleVarCheck(payload) {
           }
 
           if (!alreadySaved) {
-            var overrideRow = buildPuzzleOverrideRow_(overrideHeaderMap, {
+            const overrideRow = buildPuzzleOverrideRow_(overrideHeaderMap, {
               timestamp: timestamp,
               'game id': sanitizeVarText(gameId, 64),
               'puzzle number': puzzleNum,
@@ -3018,10 +3004,10 @@ function handleVarCheck(payload) {
             });
             overridesSheet.appendRow(sanitizeRow(overrideRow));
             if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
-              var newOverrideRow = overridesSheet.getLastRow();
-              var statusColNumber =
+              const newOverrideRow = overridesSheet.getLastRow();
+              const statusColNumber =
                 (overrideHeaderMap['status'] !== undefined ? overrideHeaderMap['status'] : 11) + 1;
-              var ovRule = SpreadsheetApp.newDataValidation()
+              const ovRule = SpreadsheetApp.newDataValidation()
                 .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
                 .setAllowInvalid(false)
                 .build();
@@ -3055,8 +3041,8 @@ function handleVarCheck(payload) {
     // Non-blocking if sheet logging fails
     console.error('Sheet logging error:', sheetErr);
   }
-  var sheetsElapsedMs = Date.now() - sheetsStartMs;
-  var totalElapsedMs = Date.now() - requestStartMs;
+  const sheetsElapsedMs = Date.now() - sheetsStartMs;
+  const totalElapsedMs = Date.now() - requestStartMs;
 
   if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
     Logger.log(
@@ -3074,7 +3060,7 @@ function handleVarCheck(payload) {
     );
   }
 
-  var responsePayload = {
+  const responsePayload = {
     status: 'success',
     accepted: varResult.accepted,
     reason: sanitizeVarText(varResult.reason, 400),
@@ -3109,9 +3095,9 @@ function isCompletePuzzleOverridesHeaderMap_(headerMap) {
   if (!headerMap || typeof headerMap !== 'object' || Array.isArray(headerMap)) {
     return false;
   }
-  for (var i = 0; i < PUZZLE_OVERRIDES_HEADERS.length; i++) {
-    var normKey = normalizeHeaderName_(PUZZLE_OVERRIDES_HEADERS[i]);
-    var colIdx = headerMap[normKey];
+  for (let i = 0; i < PUZZLE_OVERRIDES_HEADERS.length; i++) {
+    const normKey = normalizeHeaderName_(PUZZLE_OVERRIDES_HEADERS[i]);
+    const colIdx = headerMap[normKey];
     if (typeof colIdx !== 'number' || colIdx < 0 || Math.floor(colIdx) !== colIdx) {
       return false;
     }
@@ -3124,8 +3110,8 @@ function isCompletePuzzleOverridesHeaderMap_(headerMap) {
  * or extra columns never misalign fields.
  */
 function buildPuzzleOverrideRow_(headerMap, valuesByHeader) {
-  var maxIdx = PUZZLE_OVERRIDES_HEADERS.length - 1;
-  for (var hKey in headerMap) {
+  let maxIdx = PUZZLE_OVERRIDES_HEADERS.length - 1;
+  for (const hKey in headerMap) {
     if (
       Object.prototype.hasOwnProperty.call(headerMap, hKey) &&
       typeof headerMap[hKey] === 'number' &&
@@ -3134,15 +3120,15 @@ function buildPuzzleOverrideRow_(headerMap, valuesByHeader) {
       maxIdx = headerMap[hKey];
     }
   }
-  var row = [];
-  for (var i = 0; i <= maxIdx; i++) {
+  const row = [];
+  for (let i = 0; i <= maxIdx; i++) {
     row.push('');
   }
-  for (var fieldKey in valuesByHeader) {
+  for (const fieldKey in valuesByHeader) {
     if (!Object.prototype.hasOwnProperty.call(valuesByHeader, fieldKey)) continue;
-    var normKey = normalizeHeaderName_(fieldKey);
+    const normKey = normalizeHeaderName_(fieldKey);
     if (Object.prototype.hasOwnProperty.call(headerMap, normKey)) {
-      var colIdx = headerMap[normKey];
+      const colIdx = headerMap[normKey];
       if (typeof colIdx === 'number' && colIdx >= 0) {
         row[colIdx] = valuesByHeader[fieldKey];
       }
@@ -3156,12 +3142,12 @@ function buildPuzzleOverrideRow_(headerMap, valuesByHeader) {
  * normalized header index map in ScriptCache under v2.
  */
 function ensurePuzzleOverridesHeaderMap_(sheet) {
-  var cachedHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
+  const cachedHeaderMap = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
   if (isCompletePuzzleOverridesHeaderMap_(cachedHeaderMap)) {
     return cachedHeaderMap;
   }
 
-  var lastCol = sheet.getLastColumn();
+  const lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
     sheet.appendRow(PUZZLE_OVERRIDES_HEADERS);
     sheet
@@ -3169,7 +3155,7 @@ function ensurePuzzleOverridesHeaderMap_(sheet) {
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#39ff14');
-    var freshHeaderMap = buildHeaderIndexMap_(PUZZLE_OVERRIDES_HEADERS);
+    const freshHeaderMap = buildHeaderIndexMap_(PUZZLE_OVERRIDES_HEADERS);
     safeCachePutJson_(
       SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
       freshHeaderMap,
@@ -3178,13 +3164,13 @@ function ensurePuzzleOverridesHeaderMap_(sheet) {
     return freshHeaderMap;
   }
 
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var headerMap = buildHeaderIndexMap_(headers);
-  var nextCol = lastCol + 1;
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const headerMap = buildHeaderIndexMap_(headers);
+  let nextCol = lastCol + 1;
 
-  for (var i = 0; i < PUZZLE_OVERRIDES_HEADERS.length; i++) {
-    var requiredHeader = PUZZLE_OVERRIDES_HEADERS[i];
-    var normKey = normalizeHeaderName_(requiredHeader);
+  for (let i = 0; i < PUZZLE_OVERRIDES_HEADERS.length; i++) {
+    const requiredHeader = PUZZLE_OVERRIDES_HEADERS[i];
+    const normKey = normalizeHeaderName_(requiredHeader);
     if (!Object.prototype.hasOwnProperty.call(headerMap, normKey)) {
       styleHeaderRange_(sheet.getRange(1, nextCol).setValue(requiredHeader), '#39ff14');
       headerMap[normKey] = nextCol - 1;
@@ -3206,7 +3192,7 @@ function ensurePuzzleOverridesHeaderMap_(sheet) {
  * Returns the 0-based Status column index.
  */
 function ensurePuzzleOverridesHeaders(sheet) {
-  var headerMap = ensurePuzzleOverridesHeaderMap_(sheet);
+  const headerMap = ensurePuzzleOverridesHeaderMap_(sheet);
   return headerMap['status'] !== undefined ? headerMap['status'] : 11;
 }
 
@@ -3214,35 +3200,36 @@ function ensurePuzzleOverridesHeaders(sheet) {
  * Parses a single row from 'Puzzle Overrides' using a header index map.
  */
 function parseOverrideSheetRow_(row, headerMap, rowIndex) {
-  var getCell = function (headerName, fallbackIdx) {
-    var idx =
+  const getCell = (headerName, fallbackIdx) => {
+    const idx =
       headerMap && Object.prototype.hasOwnProperty.call(headerMap, headerName)
         ? headerMap[headerName]
         : fallbackIdx;
     return idx >= 0 && idx < row.length ? row[idx] : '';
   };
 
-  var rawGameId = getCell('game id', 1);
-  var rawPuzzleNum = getCell('puzzle number', 2);
-  var rawPuzzleId = getCell('puzzle id', -1);
-  var parsedPuzzleNum = parseInt(rawPuzzleNum, 10) || 0;
-  var resolvedPuzzleId = sanitizeVarText(
+  const rawGameId = getCell('game id', 1);
+  const rawPuzzleNum = getCell('puzzle number', 2);
+  const rawPuzzleId = getCell('puzzle id', -1);
+  const parsedPuzzleNum = parseInt(rawPuzzleNum, 10) || 0;
+  const resolvedPuzzleId = sanitizeVarText(
     normalizeOverridePuzzleId_(rawPuzzleId, rawPuzzleNum),
     120
   );
-  var rawTableNumber = getCell('table number', -1);
-  var rawTableNumbers = getCell('table numbers', -1);
-  var tableNumbers = parseTableNumbersList_(rawTableNumbers, rawTableNumber);
-  var tableNumber = parseInt(rawTableNumber, 10) || (tableNumbers.length > 0 ? tableNumbers[0] : 0);
-  var stepNumber = parseInt(getCell('step number', -1), 10) || 0;
-  var rawPlayerId = getCell('player id', -1);
-  var playerId =
+  const rawTableNumber = getCell('table number', -1);
+  const rawTableNumbers = getCell('table numbers', -1);
+  const tableNumbers = parseTableNumbersList_(rawTableNumbers, rawTableNumber);
+  const tableNumber =
+    parseInt(rawTableNumber, 10) || (tableNumbers.length > 0 ? tableNumbers[0] : 0);
+  const stepNumber = parseInt(getCell('step number', -1), 10) || 0;
+  const rawPlayerId = getCell('player id', -1);
+  const playerId =
     rawPlayerId !== undefined && rawPlayerId !== null && String(rawPlayerId).trim() !== ''
       ? sanitizeVarText(String(rawPlayerId), 64)
       : '';
-  var appliedDate = sanitizeVarText(String(getCell('applied date', -1) || ''), 64);
+  const appliedDate = sanitizeVarText(String(getCell('applied date', -1) || ''), 64);
 
-  var record = {
+  const record = {
     gameId: sanitizeVarText(rawGameId, 64),
     puzzleNum: parsedPuzzleNum,
     puzzleId: resolvedPuzzleId,
@@ -3273,8 +3260,8 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = doc.getSheetByName(config.sheetName);
+  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = doc.getSheetByName(config.sheetName);
   if (!sheet) {
     return jsonResponse_({
       status: 'error',
@@ -3282,10 +3269,10 @@ function markSheetRowApplied_(payload, config) {
     });
   }
 
-  var sheetMeta = config.resolveColumns(sheet);
+  const sheetMeta = config.resolveColumns(sheet);
 
-  var rowIndex = parseInt(payload.rowIndex, 10);
-  var lastRow = sheet.getLastRow();
+  const rowIndex = parseInt(payload.rowIndex, 10);
+  const lastRow = sheet.getLastRow();
   if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
     return jsonResponse_({
       status: 'error',
@@ -3293,8 +3280,8 @@ function markSheetRowApplied_(payload, config) {
     });
   }
 
-  var rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
-  var validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
+  const rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
+  const validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
   if (validationResult && validationResult.error) {
     return jsonResponse_({
       status: 'error',
@@ -3302,7 +3289,7 @@ function markSheetRowApplied_(payload, config) {
     });
   }
 
-  var appliedDate = payload.appliedDate || new Date().toISOString();
+  const appliedDate = payload.appliedDate || new Date().toISOString();
   sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
   config.invalidateCaches(validationResult);
 
@@ -3320,25 +3307,29 @@ function markSheetRowApplied_(payload, config) {
 function handleMarkOverrideApplied(payload) {
   return markSheetRowApplied_(payload, {
     sheetName: 'Puzzle Overrides',
-    resolveColumns: function (overridesSheet) {
+    resolveColumns(overridesSheet) {
       ensurePuzzleOverridesHeaders(overridesSheet);
-      var lastCol = overridesSheet.getLastColumn();
-      var headerRow = lastCol > 0 ? overridesSheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
-      var headerMap = buildHeaderIndexMap_(headerRow);
-      var appliedColIdx = headerMap['applied date'] !== undefined ? headerMap['applied date'] : 20;
+      const lastCol = overridesSheet.getLastColumn();
+      const headerRow = lastCol > 0 ? overridesSheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+      const headerMap = buildHeaderIndexMap_(headerRow);
+      const appliedColIdx =
+        headerMap['applied date'] !== undefined ? headerMap['applied date'] : 20;
       return {
         headerMap: headerMap,
         readColCount: lastCol,
         appliedColNumber: appliedColIdx + 1,
       };
     },
-    validateRow: function (rowValues, reqPayload, rowIndex, sheetMeta) {
-      var parsedRow = parseOverrideSheetRow_(rowValues, sheetMeta.headerMap, rowIndex);
+    validateRow(rowValues, reqPayload, rowIndex, sheetMeta) {
+      const parsedRow = parseOverrideSheetRow_(rowValues, sheetMeta.headerMap, rowIndex);
 
       if (reqPayload.gameId && parsedRow.gameId !== String(reqPayload.gameId).trim()) {
         return { error: 'Row gameId mismatch at row ' + rowIndex };
       }
-      var expectedPuzzleId = normalizeOverridePuzzleId_(reqPayload.puzzleId, reqPayload.puzzleNum);
+      const expectedPuzzleId = normalizeOverridePuzzleId_(
+        reqPayload.puzzleId,
+        reqPayload.puzzleNum
+      );
       if (expectedPuzzleId && parsedRow.puzzleId !== expectedPuzzleId) {
         return { error: 'Row puzzleId mismatch at row ' + rowIndex };
       }
@@ -3350,7 +3341,7 @@ function handleMarkOverrideApplied(payload) {
       }
       return { parsedRow: parsedRow };
     },
-    invalidateCaches: function (result) {
+    invalidateCaches(result) {
       invalidateApprovedOverridesCache_();
       invalidateOverridesCache_(result.parsedRow.gameId);
     },
@@ -3363,13 +3354,13 @@ function handleMarkOverrideApplied(payload) {
 function handleMarkReviewApplied(payload) {
   return markSheetRowApplied_(payload, {
     sheetName: 'Puzzle Review',
-    resolveColumns: function () {
+    resolveColumns() {
       return {
         readColCount: 10,
         appliedColNumber: 10,
       };
     },
-    validateRow: function (rowValues, reqPayload, rowIndex) {
+    validateRow(rowValues, reqPayload, rowIndex) {
       if (
         reqPayload.gameId &&
         String(rowValues[2] || '').trim() !== String(reqPayload.gameId).trim()
@@ -3384,7 +3375,7 @@ function handleMarkReviewApplied(payload) {
       }
       return null;
     },
-    invalidateCaches: function () {
+    invalidateCaches() {
       invalidateApprovedReviewsCache_();
     },
   });
@@ -3394,9 +3385,9 @@ function handleMarkReviewApplied(payload) {
  * Handles daily puzzle verification cron audit reports
  */
 function handlePuzzleAudit(payload) {
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var sheetName = 'Puzzle Audits';
-  var sheet = doc.getSheetByName(sheetName);
+  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetName = 'Puzzle Audits';
+  let sheet = doc.getSheetByName(sheetName);
 
   if (!sheet) {
     sheet = doc.insertSheet(sheetName);
@@ -3418,15 +3409,15 @@ function handlePuzzleAudit(payload) {
       .setFontColor('#00f0ff');
   }
 
-  var timestamp = new Date().toISOString();
-  var targetDate = payload.targetDate || '';
-  var puzzleNum = payload.puzzleNum || 0;
-  var status = payload.status || 'UNKNOWN';
-  var gamesAudited = payload.gamesAudited || '';
-  var issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
-  var fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
-  var execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
-  var summary =
+  const timestamp = new Date().toISOString();
+  const targetDate = payload.targetDate || '';
+  const puzzleNum = payload.puzzleNum || 0;
+  const status = payload.status || 'UNKNOWN';
+  const gamesAudited = payload.gamesAudited || '';
+  const issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
+  const fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
+  const execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
+  const summary =
     typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
 
   sheet.appendRow(
@@ -3444,11 +3435,11 @@ function handlePuzzleAudit(payload) {
   );
 
   // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
-  var flaggedReviews = payload.flaggedReviews || [];
+  const flaggedReviews = payload.flaggedReviews || [];
   if (flaggedReviews && flaggedReviews.length > 0) {
     try {
-      var reviewSheetName = 'Puzzle Review';
-      var reviewSheet = doc.getSheetByName(reviewSheetName);
+      const reviewSheetName = 'Puzzle Review';
+      let reviewSheet = doc.getSheetByName(reviewSheetName);
       if (!reviewSheet) {
         reviewSheet = doc.insertSheet(reviewSheetName);
         reviewSheet.appendRow([
@@ -3472,9 +3463,9 @@ function handlePuzzleAudit(payload) {
       }
 
       // Build all flagged rows in memory and write/style in a single batch
-      var rows = [];
-      for (var f = 0; f < flaggedReviews.length; f++) {
-        var item = flaggedReviews[f];
+      const rows = [];
+      for (let f = 0; f < flaggedReviews.length; f++) {
+        const item = flaggedReviews[f];
         rows.push(
           sanitizeRow([
             timestamp,
@@ -3491,11 +3482,11 @@ function handlePuzzleAudit(payload) {
         );
       }
 
-      var startRow = reviewSheet.getLastRow() + 1;
+      const startRow = reviewSheet.getLastRow() + 1;
       reviewSheet.getRange(startRow, 1, rows.length, 10).setValues(rows);
 
       // Build interactive dropdown in Column I: Pending, Approved, Rejected
-      var rule = SpreadsheetApp.newDataValidation()
+      const rule = SpreadsheetApp.newDataValidation()
         .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
         .setAllowInvalid(false)
         .build();
@@ -3520,7 +3511,7 @@ function handlePuzzleAudit(payload) {
  * Shared read-through cached fetcher for unapplied 'Approved' rows in a review/override sheet.
  */
 function getApprovedSheetRows_(config) {
-  var cachedApproved = safeCacheGetJson_(config.cacheKey);
+  const cachedApproved = safeCacheGetJson_(config.cacheKey);
   if (Array.isArray(cachedApproved)) {
     return jsonResponse_({
       status: 'success',
@@ -3528,17 +3519,17 @@ function getApprovedSheetRows_(config) {
     });
   }
 
-  var doc = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = doc.getSheetByName(config.sheetName);
-  var approved = [];
+  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = doc.getSheetByName(config.sheetName);
+  const approved = [];
 
   if (sheet) {
-    var data = sheet.getDataRange().getValues();
-    var sheetContext = config.prepareSheet ? config.prepareSheet(data) : null;
-    for (var i = 1; i < data.length; i++) {
-      var row = data[i];
-      var status = config.getStatus(row, sheetContext);
-      var appliedDate = config.getAppliedDate(row, sheetContext);
+    const data = sheet.getDataRange().getValues();
+    const sheetContext = config.prepareSheet ? config.prepareSheet(data) : null;
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const status = config.getStatus(row, sheetContext);
+      const appliedDate = config.getAppliedDate(row, sheetContext);
 
       // Return rows marked 'Approved' that have not yet been marked applied
       if (status === 'Approved' && !appliedDate) {
@@ -3563,13 +3554,13 @@ function handleGetApprovedReviews() {
   return getApprovedSheetRows_({
     cacheKey: APPROVED_REVIEWS_CACHE_KEY,
     sheetName: 'Puzzle Review',
-    getStatus: function (row) {
+    getStatus(row) {
       return (row[8] || '').toString().trim();
     },
-    getAppliedDate: function (row) {
+    getAppliedDate(row) {
       return row[9];
     },
-    mapRow: function (row, rowIndex) {
+    mapRow(row, rowIndex) {
       return {
         rowIndex: rowIndex, // 1-indexed for sheet
         targetDate: row[1],
@@ -3592,24 +3583,24 @@ function handleGetApprovedOverrides() {
   return getApprovedSheetRows_({
     cacheKey: APPROVED_OVERRIDES_CACHE_KEY,
     sheetName: 'Puzzle Overrides',
-    prepareSheet: function (data) {
-      var headerRow = data.length > 0 ? data[0] : [];
-      var headerMap = buildHeaderIndexMap_(headerRow);
+    prepareSheet(data) {
+      const headerRow = data.length > 0 ? data[0] : [];
+      const headerMap = buildHeaderIndexMap_(headerRow);
       return {
         headerMap: headerMap,
         statusColIdx: headerMap['status'] !== undefined ? headerMap['status'] : -1,
         appliedColIdx: headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1,
       };
     },
-    getStatus: function (row, ctx) {
+    getStatus(row, ctx) {
       return ctx.statusColIdx >= 0 ? (row[ctx.statusColIdx] || '').toString().trim() : '';
     },
-    getAppliedDate: function (row, ctx) {
+    getAppliedDate(row, ctx) {
       return ctx.appliedColIdx >= 0 && ctx.appliedColIdx < row.length
         ? (row[ctx.appliedColIdx] || '').toString().trim()
         : '';
     },
-    mapRow: function (row, rowIndex, ctx) {
+    mapRow(row, rowIndex, ctx) {
       return parseOverrideSheetRow_(row, ctx.headerMap, rowIndex);
     },
   });
@@ -3617,7 +3608,7 @@ function handleGetApprovedOverrides() {
 
 function doGet(e) {
   try {
-    var params = e ? e.parameter : {};
+    const params = e ? e.parameter : {};
 
     // ── 0. Proxy Giphy GIF Search (keeps GIPHY_API_KEY server-side) ──
     if (params && params.action === 'giphy_search') {
@@ -3626,14 +3617,14 @@ function doGet(e) {
 
     // ── 1. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
-      var targetGameId = String(params.gameId || '').trim();
-      var rawPuzzleFilter =
+      const targetGameId = String(params.gameId || '').trim();
+      const rawPuzzleFilter =
         params.puzzleId !== undefined && String(params.puzzleId).trim() !== ''
           ? params.puzzleId
           : params.puzzleNum !== undefined
             ? params.puzzleNum
             : '';
-      var targetPuzzleId = String(rawPuzzleFilter || '').trim();
+      const targetPuzzleId = String(rawPuzzleFilter || '').trim();
 
       // Reject empty puzzle filters so parseInt NaN wildcards can never leak cross-puzzle overrides
       if (!targetPuzzleId || targetPuzzleId === '0') {
@@ -3643,13 +3634,13 @@ function doGet(e) {
         });
       }
 
-      var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
+      const perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
 
-      var filterOverrides = function (list) {
-        var matched = [];
-        for (var j = 0; j < list.length; j++) {
-          var item = list[j];
-          var itemPuzzleId = normalizeOverridePuzzleId_(item.puzzleId, item.puzzleNum);
+      const filterOverrides = (list) => {
+        const matched = [];
+        for (let j = 0; j < list.length; j++) {
+          const item = list[j];
+          const itemPuzzleId = normalizeOverridePuzzleId_(item.puzzleId, item.puzzleNum);
           if ((!targetGameId || item.gameId === targetGameId) && itemPuzzleId === targetPuzzleId) {
             matched.push(item);
           }
@@ -3657,7 +3648,7 @@ function doGet(e) {
         return matched;
       };
 
-      var cachedAllOverrides = safeCacheGetJson_(OVERRIDES_CACHE_KEY_ALL);
+      const cachedAllOverrides = safeCacheGetJson_(OVERRIDES_CACHE_KEY_ALL);
       if (Array.isArray(cachedAllOverrides)) {
         return jsonResponse_({
           status: 'success',
@@ -3666,7 +3657,7 @@ function doGet(e) {
       }
 
       if (perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
-        var cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
+        const cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
         if (Array.isArray(cachedGameOverrides)) {
           return jsonResponse_({
             status: 'success',
@@ -3675,19 +3666,19 @@ function doGet(e) {
         }
       }
 
-      var doc = SpreadsheetApp.getActiveSpreadsheet();
-      var sheet = doc.getSheetByName('Puzzle Overrides');
-      var allApprovedOverrides = [];
+      const doc = SpreadsheetApp.getActiveSpreadsheet();
+      const sheet = doc.getSheetByName('Puzzle Overrides');
+      const allApprovedOverrides = [];
 
       if (sheet) {
-        var data = sheet.getDataRange().getValues();
-        var headerRow = data.length > 0 ? data[0] : [];
-        var headerMap = buildHeaderIndexMap_(headerRow);
-        var statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
+        const data = sheet.getDataRange().getValues();
+        const headerRow = data.length > 0 ? data[0] : [];
+        const headerMap = buildHeaderIndexMap_(headerRow);
+        const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
 
-        for (var i = 1; i < data.length; i++) {
-          var row = data[i];
-          var rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
+        for (let i = 1; i < data.length; i++) {
+          const row = data[i];
+          const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
           if (rowStatus !== 'Approved') {
             continue;
           }
@@ -3696,14 +3687,14 @@ function doGet(e) {
         }
       }
 
-      var cachedAll = safeCachePutJson_(
+      const cachedAll = safeCachePutJson_(
         OVERRIDES_CACHE_KEY_ALL,
         allApprovedOverrides,
         OVERRIDES_CACHE_TTL_SECONDS
       );
       if (!cachedAll && perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
-        var perGameList = [];
-        for (var k = 0; k < allApprovedOverrides.length; k++) {
+        const perGameList = [];
+        for (let k = 0; k < allApprovedOverrides.length; k++) {
           if (allApprovedOverrides[k].gameId === targetGameId) {
             perGameList.push(allApprovedOverrides[k]);
           }
@@ -3711,7 +3702,7 @@ function doGet(e) {
         safeCachePutJson_(perGameCacheKey, perGameList, OVERRIDES_CACHE_TTL_SECONDS);
       }
 
-      var overrides = filterOverrides(allApprovedOverrides);
+      const overrides = filterOverrides(allApprovedOverrides);
 
       return jsonResponse_({
         status: 'success',
@@ -3742,16 +3733,16 @@ function doGet(e) {
  * / CacheService is unavailable, times out, or throws.
  */
 function consumeGiphyFetchBudget_(cache) {
-  var PER_MINUTE_BUDGET = 30;
-  var DAILY_BUDGET = 1000;
-  var LOCK_TIMEOUT_MS = 3000;
-  var MINUTE_TTL_SECONDS = 120;
-  var DAILY_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+  const PER_MINUTE_BUDGET = 30;
+  const DAILY_BUDGET = 1000;
+  const LOCK_TIMEOUT_MS = 3000;
+  const MINUTE_TTL_SECONDS = 120;
+  const DAILY_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 
-  var lock = null;
-  var lockAcquired = false;
+  let lock = null;
+  let lockAcquired = false;
   try {
-    var activeCache = cache || CacheService.getScriptCache();
+    const activeCache = cache || CacheService.getScriptCache();
     if (!activeCache) {
       return false;
     }
@@ -3762,17 +3753,17 @@ function consumeGiphyFetchBudget_(cache) {
     }
     lockAcquired = true;
 
-    var now = new Date();
-    var minuteBucket = Math.floor(now.getTime() / 60000);
-    var utcDay = now.toISOString().slice(0, 10);
-    var minuteKey = 'giphy_budget_min_' + minuteBucket;
-    var dayKey = 'giphy_budget_day_' + utcDay;
+    const now = new Date();
+    const minuteBucket = Math.floor(now.getTime() / 60000);
+    const utcDay = now.toISOString().slice(0, 10);
+    const minuteKey = 'giphy_budget_min_' + minuteBucket;
+    const dayKey = 'giphy_budget_day_' + utcDay;
 
-    var rawMin = activeCache.get(minuteKey);
-    var rawDay = activeCache.get(dayKey);
-    var minCount =
+    const rawMin = activeCache.get(minuteKey);
+    const rawDay = activeCache.get(dayKey);
+    const minCount =
       rawMin !== null && rawMin !== undefined && rawMin !== '' ? parseInt(rawMin, 10) : 0;
-    var dayCount =
+    const dayCount =
       rawDay !== null && rawDay !== undefined && rawDay !== '' ? parseInt(rawDay, 10) : 0;
 
     if (isNaN(minCount) || minCount < 0 || isNaN(dayCount) || dayCount < 0) {
@@ -3807,17 +3798,17 @@ function consumeGiphyFetchBudget_(cache) {
  * and returns only a single selected GIF URL.
  */
 function handleGiphySearch(params) {
-  var MAX_QUERY_LENGTH = 80;
-  var CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
-  var EMPTY_CACHE_TTL_SECONDS = 600; // 10 minutes for empty results
+  const MAX_QUERY_LENGTH = 80;
+  const CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+  const EMPTY_CACHE_TTL_SECONDS = 600; // 10 minutes for empty results
 
   try {
-    var rawQuery = (params && (params.q !== undefined ? params.q : params.query)) || '';
-    var normalizedRaw = String(rawQuery);
+    const rawQuery = (params && (params.q !== undefined ? params.q : params.query)) || '';
+    let normalizedRaw = String(rawQuery);
     if (typeof normalizedRaw.normalize === 'function') {
       normalizedRaw = normalizedRaw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
-    var query = normalizedRaw
+    const query = normalizedRaw
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -3833,8 +3824,8 @@ function handleGiphySearch(params) {
       });
     }
 
-    var scriptProps = PropertiesService.getScriptProperties();
-    var giphyApiKey = (scriptProps.getProperty('GIPHY_API_KEY') || '').trim();
+    const scriptProps = PropertiesService.getScriptProperties();
+    const giphyApiKey = (scriptProps.getProperty('GIPHY_API_KEY') || '').trim();
     if (!giphyApiKey) {
       return jsonResponse_({
         status: 'error',
@@ -3843,15 +3834,15 @@ function handleGiphySearch(params) {
       });
     }
 
-    var cacheKey = 'giphy_v1_' + query;
-    var cache = null;
+    const cacheKey = 'giphy_v1_' + query;
+    let cache = null;
     try {
       cache = CacheService.getScriptCache();
-      var cachedRaw = cache ? cache.get(cacheKey) : null;
+      const cachedRaw = cache ? cache.get(cacheKey) : null;
       if (cachedRaw) {
-        var cachedUrls = JSON.parse(cachedRaw);
+        const cachedUrls = JSON.parse(cachedRaw);
         if (Array.isArray(cachedUrls)) {
-          var cachedSelected =
+          const cachedSelected =
             cachedUrls.length > 0
               ? cachedUrls[Math.floor(Math.random() * cachedUrls.length)]
               : null;
@@ -3873,14 +3864,14 @@ function handleGiphySearch(params) {
       });
     }
 
-    var giphyUrl =
+    const giphyUrl =
       'https://api.giphy.com/v1/gifs/search?api_key=' +
       encodeURIComponent(giphyApiKey) +
       '&q=' +
       encodeURIComponent(query) +
       '&limit=10&rating=g';
 
-    var res = UrlFetchApp.fetch(giphyUrl, {
+    const res = UrlFetchApp.fetch(giphyUrl, {
       method: 'get',
       muteHttpExceptions: true,
     });
@@ -3893,15 +3884,15 @@ function handleGiphySearch(params) {
       });
     }
 
-    var data = JSON.parse(res.getContentText() || '{}');
-    var items = data && Array.isArray(data.data) ? data.data : [];
-    var candidates = [];
-    var maxCandidates = Math.min(items.length, 5);
+    const data = JSON.parse(res.getContentText() || '{}');
+    const items = data && Array.isArray(data.data) ? data.data : [];
+    const candidates = [];
+    const maxCandidates = Math.min(items.length, 5);
 
-    for (var i = 0; i < maxCandidates; i++) {
-      var gifObj = items[i];
-      var images = gifObj && gifObj.images ? gifObj.images : null;
-      var candidateUrl = images
+    for (let i = 0; i < maxCandidates; i++) {
+      const gifObj = items[i];
+      const images = gifObj && gifObj.images ? gifObj.images : null;
+      const candidateUrl = images
         ? (images.downsized_medium && images.downsized_medium.url) ||
           (images.fixed_height && images.fixed_height.url) ||
           (images.original && images.original.url) ||
@@ -3924,7 +3915,7 @@ function handleGiphySearch(params) {
       }
     }
 
-    var selectedUrl =
+    const selectedUrl =
       candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : null;
 
     return jsonResponse_({
@@ -3947,16 +3938,16 @@ function handleGiphySearch(params) {
  */
 function repairFeedbackSheet() {
   try {
-    var doc = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = doc.getSheetByName('Feedback');
+    const doc = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = doc.getSheetByName('Feedback');
     if (!sheet) {
       return { status: 'error', message: "No 'Feedback' sheet found" };
     }
 
     // Ensure headers exist and have Visitor ID & Session ID
-    var headers = ensureFeedbackHeaders(sheet);
-    var numCols = headers.length;
-    var lastRow = sheet.getLastRow();
+    const headers = ensureFeedbackHeaders(sheet);
+    const numCols = headers.length;
+    const lastRow = sheet.getLastRow();
     if (lastRow <= 1) {
       return {
         status: 'success',
@@ -3966,54 +3957,50 @@ function repairFeedbackSheet() {
       };
     }
 
-    var colMap = {};
-    for (var i = 0; i < headers.length; i++) {
-      var hl = (headers[i] || '').toString().trim().toLowerCase();
-      if (hl.indexOf('time') !== -1 || hl.indexOf('date') !== -1) {
+    const colMap = {};
+    for (let i = 0; i < headers.length; i++) {
+      const hl = (headers[i] || '').toString().trim().toLowerCase();
+      if (hl.includes('time') || hl.includes('date')) {
         colMap['timestamp'] = i;
-      } else if (hl.indexOf('visitor') !== -1) {
+      } else if (hl.includes('visitor')) {
         colMap['visitorId'] = i;
-      } else if (hl.indexOf('session') !== -1) {
+      } else if (hl.includes('session')) {
         colMap['sessionId'] = i;
-      } else if (hl.indexOf('category') !== -1 || hl.indexOf('type') !== -1) {
+      } else if (hl.includes('category') || hl.includes('type')) {
         colMap['category'] = i;
-      } else if (
-        hl.indexOf('message') !== -1 ||
-        hl.indexOf('feedback') !== -1 ||
-        hl.indexOf('comment') !== -1
-      ) {
+      } else if (hl.includes('message') || hl.includes('feedback') || hl.includes('comment')) {
         colMap['message'] = i;
-      } else if (hl.indexOf('email') !== -1) {
+      } else if (hl.includes('email')) {
         colMap['email'] = i;
-      } else if (hl.indexOf('url') !== -1 || hl.indexOf('page') !== -1) {
+      } else if (hl.includes('url') || hl.includes('page')) {
         colMap['url'] = i;
       }
     }
 
-    var catIdx = colMap['category'] !== undefined ? colMap['category'] : 1;
-    var uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const catIdx = colMap['category'] !== undefined ? colMap['category'] : 1;
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     // Read all data rows
-    var dataRange = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
-    var rows = dataRange.getValues();
-    var repairedCount = 0;
+    const dataRange = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
+    const rows = dataRange.getValues();
+    let repairedCount = 0;
 
-    for (var r = 0; r < rows.length; r++) {
-      var row = rows[r];
-      var valInCat = (row[catIdx] || '').toString().trim();
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      const valInCat = (row[catIdx] || '').toString().trim();
 
       // Check if category column has a UUID (corrupted by shifted visitorId)
       if (uuidRegex.test(valInCat)) {
         // Row was previously inserted as: [timestamp, visitorId, sessionId, category, message, email, url]
-        var origTs = row[0];
-        var trueVisitorId = row[1] || '';
-        var trueSessionId = row[2] || '';
-        var trueCategory = row[3] || '';
-        var trueMessage = row[4] || '';
-        var trueEmail = row[5] || '';
-        var trueUrl = row[6] || '';
+        const origTs = row[0];
+        const trueVisitorId = row[1] || '';
+        const trueSessionId = row[2] || '';
+        const trueCategory = row[3] || '';
+        const trueMessage = row[4] || '';
+        const trueEmail = row[5] || '';
+        const trueUrl = row[6] || '';
 
-        var correctedRow = new Array(numCols).fill('');
+        const correctedRow = new Array(numCols).fill('');
         if (colMap['timestamp'] !== undefined) correctedRow[colMap['timestamp']] = origTs;
         if (colMap['visitorId'] !== undefined) correctedRow[colMap['visitorId']] = trueVisitorId;
         if (colMap['sessionId'] !== undefined) correctedRow[colMap['sessionId']] = trueSessionId;
@@ -4028,7 +4015,7 @@ function repairFeedbackSheet() {
       }
     }
 
-    var result = {
+    const result = {
       status: 'success',
       message: 'Feedback sheet processed successfully',
       repairedRows: repairedCount,
@@ -4048,7 +4035,7 @@ function repairFeedbackSheet() {
  */
 function parseVarJsonResponse(text) {
   if (!text || typeof text !== 'string') return null;
-  var clean = text.trim();
+  let clean = text.trim();
   // Strip markdown code fences if present: ```json ... ``` or ``` ... ```
   clean = clean
     .replace(/^```(?:json)?\s*/i, '')
@@ -4058,10 +4045,10 @@ function parseVarJsonResponse(text) {
     return JSON.parse(clean);
   } catch (e1) {
     // Extract outermost JSON object substring {...}
-    var firstOpen = clean.indexOf('{');
-    var lastClose = clean.lastIndexOf('}');
+    const firstOpen = clean.indexOf('{');
+    const lastClose = clean.lastIndexOf('}');
     if (firstOpen !== -1 && lastClose !== -1 && lastClose > firstOpen) {
-      var candidate = clean.substring(firstOpen, lastClose + 1);
+      const candidate = clean.substring(firstOpen, lastClose + 1);
       try {
         return JSON.parse(candidate);
       } catch (e2) {
@@ -4078,27 +4065,27 @@ function parseVarJsonResponse(text) {
 function parseNumericFee(feeVal, textFallback) {
   if (typeof feeVal === 'number' && feeVal > 0) return feeVal;
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
-    var str = feeVal.trim().toLowerCase();
-    var m = str.match(/€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+    const str = feeVal.trim().toLowerCase();
+    const m = str.match(/€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
     if (m) {
-      var v = parseFloat(m[1]);
-      var u = (m[2] || '').toLowerCase();
+      let v = parseFloat(m[1]);
+      const u = (m[2] || '').toLowerCase();
       if (u.startsWith('b')) v *= 1000000000;
       else if (u.startsWith('m')) v *= 1000000;
       else if (u.startsWith('k')) v *= 1000;
       else if (v < 1000) v *= 1000000;
       return v;
     }
-    var cleanNum = parseFloat(str.replace(/[^0-9.]/g, ''));
+    const cleanNum = parseFloat(str.replace(/[^0-9.]/g, ''));
     if (!isNaN(cleanNum) && cleanNum > 0) {
       return cleanNum < 1000 ? cleanNum * 1000000 : cleanNum;
     }
   }
   if (textFallback && typeof textFallback === 'string') {
-    var mText = textFallback.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+    const mText = textFallback.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
     if (mText) {
-      var vT = parseFloat(mText[1]);
-      var uT = (mText[2] || '').toLowerCase();
+      let vT = parseFloat(mText[1]);
+      const uT = (mText[2] || '').toLowerCase();
       if (uT.startsWith('b')) vT *= 1000000000;
       else if (uT.startsWith('m')) vT *= 1000000;
       else if (uT.startsWith('k')) vT *= 1000;
@@ -4114,12 +4101,12 @@ function parseNumericFee(feeVal, textFallback) {
  */
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  var m = contextStr.match(
+  const m = contextStr.match(
     /cutoff\s*(?:fee)?\s*(?:is|:)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i
   );
   if (m) {
-    var v = parseFloat(m[1]);
-    var u = (m[2] || '').toLowerCase();
+    let v = parseFloat(m[1]);
+    const u = (m[2] || '').toLowerCase();
     if (u.startsWith('b')) v *= 1000000000;
     else if (u.startsWith('m')) v *= 1000000;
     else if (u.startsWith('k')) v *= 1000;
@@ -4134,14 +4121,14 @@ function parseCutoffFeeFromContext(contextStr) {
  */
 function parseCutoffGoalsFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  var m = contextStr.match(/cutoff\s*(?:goals?)?\s*(?:is|:)?\s*(\d+)\s*goals?/i);
+  const m = contextStr.match(/cutoff\s*(?:goals?)?\s*(?:is|:)?\s*(\d+)\s*goals?/i);
   if (m) {
     return parseInt(m[1], 10);
   }
   return 0;
 }
 
-var VAR_NON_DECOMPOSING_LATIN_MAP_ = {
+const VAR_NON_DECOMPOSING_LATIN_MAP_ = {
   ø: 'o',
   Ø: 'o',
   ł: 'l',
@@ -4167,11 +4154,11 @@ var VAR_NON_DECOMPOSING_LATIN_MAP_ = {
  */
 function sanitizeVarStringArray_(arr, maxItems, maxItemLen) {
   if (!Array.isArray(arr)) return [];
-  var out = [];
-  var limit = maxItems || 10;
-  var itemLen = maxItemLen || 120;
-  for (var i = 0; i < arr.length && out.length < limit; i++) {
-    var cleaned = sanitizeVarText(
+  const out = [];
+  const limit = maxItems || 10;
+  const itemLen = maxItemLen || 120;
+  for (let i = 0; i < arr.length && out.length < limit; i++) {
+    const cleaned = sanitizeVarText(
       arr[i] !== undefined && arr[i] !== null ? String(arr[i]) : '',
       itemLen
     );
@@ -4189,11 +4176,11 @@ function sanitizeVarStringArray_(arr, maxItems, maxItemLen) {
  */
 function parsePlayerChainClubsFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  var clubsMatch = contextStr.match(/played\s+for\s+(.+?)\.?$/i);
+  const clubsMatch = contextStr.match(/played\s+for\s+(.+?)\.?$/i);
   if (!clubsMatch || !clubsMatch[1]) return [];
-  var rawList = clubsMatch[1].trim();
+  const rawList = clubsMatch[1].trim();
   if (!rawList) return [];
-  var protectedAmpersandClubs = [
+  const protectedAmpersandClubs = [
     {
       re: /Brighton\s*&\s*Hove\s+Albion/gi,
       token: '__AMP_BRIGHTON_HOVE_ALBION__',
@@ -4221,16 +4208,16 @@ function parsePlayerChainClubsFromContext_(contextStr) {
     },
     { re: /Bowers\s*&\s*Pitsea/gi, token: '__AMP_BOWERS_PITSEA__', value: 'Bowers & Pitsea' },
   ];
-  var masked = rawList;
-  for (var i = 0; i < protectedAmpersandClubs.length; i++) {
+  let masked = rawList;
+  for (let i = 0; i < protectedAmpersandClubs.length; i++) {
     masked = masked.replace(protectedAmpersandClubs[i].re, protectedAmpersandClubs[i].token);
   }
   return masked
     .split(/\s*(?:&|,|\band\b)\s*/i)
-    .map(function (part) {
-      var restored = part.trim().replace(/\.+$/, '').trim();
-      for (var j = 0; j < protectedAmpersandClubs.length; j++) {
-        if (restored.indexOf(protectedAmpersandClubs[j].token) !== -1) {
+    .map((part) => {
+      let restored = part.trim().replace(/\.+$/, '').trim();
+      for (let j = 0; j < protectedAmpersandClubs.length; j++) {
+        if (restored.includes(protectedAmpersandClubs[j].token)) {
           restored = restored
             .split(protectedAmpersandClubs[j].token)
             .join(protectedAmpersandClubs[j].value);
@@ -4238,7 +4225,7 @@ function parsePlayerChainClubsFromContext_(contextStr) {
       }
       return restored;
     })
-    .filter(function (c) {
+    .filter((c) => {
       return c.length > 0;
     });
 }
@@ -4249,14 +4236,14 @@ function parsePlayerChainClubsFromContext_(contextStr) {
  */
 function parseClubConnectPlayersFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  var m = contextStr.match(/hint\s+players\s*\([^)]*\)\s*:\s*([^.]+)\./i);
+  const m = contextStr.match(/hint\s+players\s*\([^)]*\)\s*:\s*([^.]+)\./i);
   if (!m || !m[1]) return [];
   return m[1]
     .split(',')
-    .map(function (p) {
+    .map((p) => {
       return sanitizeVarText(p, 120);
     })
-    .filter(function (p) {
+    .filter((p) => {
       return p.length > 0;
     });
 }
@@ -4267,7 +4254,7 @@ function parseClubConnectPlayersFromContext_(contextStr) {
  */
 function parseTransferDestinationClubFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return '';
-  var m =
+  const m =
     contextStr.match(/transferred\s+TO\s+([^.]+?)\./i) ||
     contextStr.match(/before\s+joining\s+([^.]+?)\.?$/i);
   return m && m[1] ? sanitizeVarText(m[1], 120) : '';
@@ -4278,7 +4265,7 @@ function parseTransferDestinationClubFromContext_(contextStr) {
  * diacritic-stripped, lowercase, alphanumeric, matching src/footy-ui/js/normalization.js).
  */
 function normalizeVarText_(str) {
-  var s = String(str || '').replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, function (ch) {
+  let s = String(str || '').replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => {
     return VAR_NON_DECOMPOSING_LATIN_MAP_[ch] || ch;
   });
   if (typeof s.normalize === 'function') {
@@ -4305,8 +4292,8 @@ function stripClubAffixes_(normStr) {
     .trim();
 }
 
-var VAR_CLUB_ALIASES_ = (function () {
-  var spec =
+const VAR_CLUB_ALIASES_ = (() => {
+  const spec =
     'manchester city|man city;manchester united|man utd|man united;tottenham hotspur|spurs|tottenham;' +
     'newcastle united|newcastle;west ham united|west ham;wolverhampton wanderers|wolves|wolverhampton;' +
     'leicester city|leicester;leeds united|leeds;brighton and hove albion|brighton|brighton hove albion;' +
@@ -4331,13 +4318,13 @@ var VAR_CLUB_ALIASES_ = (function () {
     'sporting cp|sporting|sporting lisbon;sl benfica|benfica;fc porto|porto;afc ajax|ajax;' +
     'psv eindhoven|psv;feyenoord rotterdam|feyenoord;red bull salzburg|salzburg|rb salzburg;' +
     'club brugge|brugge|bruges;lyngby|lyngby bk|lyngby boldklub;fc copenhagen|copenhagen';
-  var out = {};
-  var groups = spec.split(';');
-  for (var gi = 0; gi < groups.length; gi++) {
-    var parts = groups[gi].split('|');
-    var canon = parts[0];
+  const out = {};
+  const groups = spec.split(';');
+  for (let gi = 0; gi < groups.length; gi++) {
+    const parts = groups[gi].split('|');
+    const canon = parts[0];
     if (!canon) continue;
-    for (var pi = 0; pi < parts.length; pi++) {
+    for (let pi = 0; pi < parts.length; pi++) {
       if (parts[pi]) out[parts[pi]] = canon;
     }
   }
@@ -4351,13 +4338,13 @@ var VAR_CLUB_ALIASES_ = (function () {
  */
 function canonicalVarClub_(clubName) {
   if (!clubName) return '';
-  var raw = String(clubName).trim();
-  var norm = normalizeVarText_(raw);
+  const raw = String(clubName).trim();
+  const norm = normalizeVarText_(raw);
   if (!norm) return '';
   if (VAR_CLUB_ALIASES_[norm]) return VAR_CLUB_ALIASES_[norm];
   // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
   if (/-[A-Z]{2}$/.test(raw)) return norm;
-  var stripped = norm
+  const stripped = norm
     .replace(
       /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
       ''
@@ -4374,12 +4361,12 @@ function canonicalVarClub_(clubName) {
  * (without unconstrained substring fallback).
  */
 function clubMatchesTheme_(clubName, themeName) {
-  var normClub = normalizeVarText_(clubName);
-  var normTheme = normalizeVarText_(themeName);
+  const normClub = normalizeVarText_(clubName);
+  const normTheme = normalizeVarText_(themeName);
   if (!normClub || !normTheme) return false;
   if (normClub === normTheme) return true;
-  var canonClub = canonicalVarClub_(clubName);
-  var canonTheme = canonicalVarClub_(themeName);
+  const canonClub = canonicalVarClub_(clubName);
+  const canonTheme = canonicalVarClub_(themeName);
   if (canonClub && canonTheme && canonClub === canonTheme) return true;
   return false;
 }
@@ -4388,20 +4375,20 @@ function clubMatchesTheme_(clubName, themeName) {
  * Checks whether a free-text evidence string mentions a required club name.
  */
 function evidenceMentionsClub_(evidenceStr, requiredClub) {
-  var normEvidence = normalizeVarText_(evidenceStr);
-  var normClub = normalizeVarText_(requiredClub);
+  const normEvidence = normalizeVarText_(evidenceStr);
+  const normClub = normalizeVarText_(requiredClub);
   if (!normEvidence || !normClub) return false;
-  if (normEvidence.indexOf(normClub) !== -1) return true;
-  var coreClub = stripClubAffixes_(normClub);
-  if (coreClub && coreClub.length >= 3 && normEvidence.indexOf(coreClub) !== -1) {
+  if (normEvidence.includes(normClub)) return true;
+  const coreClub = stripClubAffixes_(normClub);
+  if (coreClub && coreClub.length >= 3 && normEvidence.includes(coreClub)) {
     return true;
   }
   // Support abbreviated dotted club prefixes such as "E. Frankfurt" -> "Eintracht Frankfurt",
   // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
   // "Vit. Guimarães" -> "Vitória Guimarães", "Indep. Santa Fe" -> "Independiente Santa Fe",
   // "Ph. Union Acad" -> "Philadelphia Union Academy".
-  var abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
-  if (abbrevMatch && abbrevMatch[1] && normEvidence.indexOf(abbrevMatch[1]) !== -1) {
+  const abbrevMatch = normClub.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
+  if (abbrevMatch && abbrevMatch[1] && normEvidence.includes(abbrevMatch[1])) {
     return true;
   }
   return false;
@@ -4411,11 +4398,11 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
  * Checks whether a returned nationality matches a required nationality (handling common demonyms).
  */
 function nationalityMatches_(returnedNat, requiredNat) {
-  var a = normalizeVarText_(returnedNat);
-  var b = normalizeVarText_(requiredNat);
+  const a = normalizeVarText_(returnedNat);
+  const b = normalizeVarText_(requiredNat);
   if (!a || !b) return false;
-  if (a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1) return true;
-  var groups = [
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const groups = [
     ['england', 'english'],
     ['spain', 'spanish'],
     ['france', 'french'],
@@ -4455,9 +4442,9 @@ function nationalityMatches_(returnedNat, requiredNat) {
     ['canada', 'canadian'],
     ['australia', 'australian'],
   ];
-  for (var i = 0; i < groups.length; i++) {
-    var g = groups[i];
-    if (g.indexOf(a) !== -1 && g.indexOf(b) !== -1) return true;
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    if (g.includes(a) && g.includes(b)) return true;
   }
   return false;
 }

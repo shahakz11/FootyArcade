@@ -301,7 +301,7 @@ function runTests() {
       'google-apps-script.js must not use parallel UrlFetchApp.fetchAll'
     );
     assert(
-      codeJs.includes('var VAR_DEADLINE_MS = 22000;'),
+      codeJs.includes('const VAR_DEADLINE_MS = 22000;'),
       'google-apps-script.js must define named VAR_DEADLINE_MS constant'
     );
     assert(

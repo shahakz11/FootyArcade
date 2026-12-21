@@ -138,7 +138,9 @@ function loadGasSandbox({ geminiKey = 'test-gemini-key', sheets = {}, urlFetchHa
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
+  vm.runInContext(gasCode + '\nthis.VAR_MAX_CONTEXT_LENGTH = VAR_MAX_CONTEXT_LENGTH;', sandbox, {
+    filename: 'google-apps-script.js',
+  });
   return { sandbox, sheets, urlFetchCalls };
 }
 
