@@ -1,0 +1,318 @@
+"""Shared Playwright E2E test harness for Playmaker / FootyArcade.
+
+Provides:
+- ``LocalStaticServer``: Threading static HTTP server bound to ``127.0.0.1:0``
+  and rooted at the repository directory (independent of ``os.getcwd()``), with
+  guaranteed ``shutdown()`` and ``server_close()`` cleanup.
+- External-origin request isolation via ``page.route`` that fulfills non-local
+  requests with empty 200/204 responses (or a 1x1 transparent GIF for images)
+  instead of calling ``route.abort()``, avoiding Chromium ``net::ERR_FAILED``
+  console noise.
+- ``PageErrorGuard``: Attaches ``pageerror``, ``console`` (``error`` level),
+  and local HTTP ``>= 400`` ``response`` listeners with ``assert_no_errors()``.
+- ``create_isolated_page`` and ``PlaywrightE2ETestCase``: Browser context/page
+  factories with ``service_workers="block"`` and guaranteed cleanup in
+  ``tearDown`` and ``tearDownClass``.
+"""
+
+from __future__ import annotations
+
+import functools
+import threading
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playwright
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+# Minimal valid 1x1 transparent GIF so blocked external <img> requests load
+# cleanly without triggering broken-image or net::ERR_FAILED console noise.
+_TRANSPARENT_GIF_1X1 = (
+    b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!"
+    b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
+    b"\x00\x02\x02D\x01\x00;"
+)
+
+
+class _QuietStaticHandler(SimpleHTTPRequestHandler):
+    """Static file handler that suppresses request logs and client-abort tracebacks."""
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        pass
+
+    def handle_one_request(self) -> None:
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+class LocalStaticServer:
+    """Ephemeral ``127.0.0.1`` static HTTP server rooted at the repository directory."""
+
+    def __init__(self, root_dir: Path | str = REPO_ROOT) -> None:
+        self.root_dir = Path(root_dir).resolve()
+        self._server: ThreadingHTTPServer | None = None
+        self._thread: threading.Thread | None = None
+        self.port: int = 0
+        self.base_url: str = ""
+
+    def start(self) -> LocalStaticServer:
+        if self._server is not None:
+            return self
+        handler = functools.partial(_QuietStaticHandler, directory=str(self.root_dir))
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.port = int(self._server.server_address[1])
+        self.base_url = f"http://127.0.0.1:{self.port}"
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+        return self
+
+    def close(self) -> None:
+        server = self._server
+        self._server = None
+        thread = self._thread
+        self._thread = None
+        if server is not None:
+            try:
+                server.shutdown()
+            finally:
+                server.server_close()
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=5)
+
+    def __enter__(self) -> LocalStaticServer:
+        return self.start()
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self.close()
+
+
+def is_local_url(url: str) -> bool:
+    """Return True if *url* is a local loopback HTTP(S) URL or non-network scheme."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return True
+    hostname = (parsed.hostname or "").lower()
+    return hostname in LOCAL_HOSTS
+
+
+def _is_local_http_url(url: str) -> bool:
+    """Return True strictly for ``http://`` or ``https://`` URLs targeting loopback."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    hostname = (parsed.hostname or "").lower()
+    return hostname in LOCAL_HOSTS
+
+
+class PageErrorGuard:
+    """Captures runtime JS errors, console errors, and local HTTP 4xx/5xx responses."""
+
+    def __init__(self, page: Page) -> None:
+        self.page = page
+        self.page_errors: list[str] = []
+        self.console_errors: list[str] = []
+        self.http_errors: list[str] = []
+        self.blocked_external_requests: list[str] = []
+
+        page.on("pageerror", self._on_pageerror)
+        page.on("console", self._on_console)
+        page.on("response", self._on_response)
+
+    def _on_pageerror(self, exc: Any) -> None:
+        self.page_errors.append(str(exc))
+
+    def _on_console(self, msg: Any) -> None:
+        if msg.type == "error":
+            self.console_errors.append(msg.text)
+
+    def _on_response(self, response: Any) -> None:
+        if response.status >= 400 and _is_local_http_url(response.url):
+            self.http_errors.append(f"HTTP {response.status} {response.url}")
+
+    def has_errors(self) -> bool:
+        return bool(self.page_errors or self.console_errors or self.http_errors)
+
+    def format_errors(self) -> str:
+        sections: list[str] = []
+        if self.page_errors:
+            sections.append(
+                "Uncaught page errors:\n" + "\n".join(f"  - {e}" for e in self.page_errors)
+            )
+        if self.console_errors:
+            sections.append(
+                "Console errors:\n" + "\n".join(f"  - {e}" for e in self.console_errors)
+            )
+        if self.http_errors:
+            sections.append(
+                "Local HTTP >=400 responses:\n" + "\n".join(f"  - {e}" for e in self.http_errors)
+            )
+        return "\n".join(sections)
+
+    def assert_no_errors(self, context: str = "") -> None:
+        if self.has_errors():
+            prefix = f"[{context}] " if context else ""
+            raise AssertionError(
+                f"{prefix}Browser runtime errors detected:\n{self.format_errors()}"
+            )
+
+
+def install_external_route_blocker(
+    page: Page,
+    blocked_requests: list[str] | None = None,
+) -> None:
+    """Intercept all non-local HTTP(S) requests and fulfill them cleanly offline.
+
+    Never calls ``route.abort()`` so Chromium does not emit ``net::ERR_FAILED``
+    console errors that would conflict with strict console error assertions.
+    """
+
+    def _handle_route(route: Route) -> None:
+        request = route.request
+        url = request.url
+        if is_local_url(url):
+            route.continue_()
+            return
+
+        if blocked_requests is not None:
+            blocked_requests.append(url)
+
+        resource_type = request.resource_type
+        if resource_type == "image":
+            route.fulfill(
+                status=200,
+                content_type="image/gif",
+                body=_TRANSPARENT_GIF_1X1,
+            )
+        elif resource_type == "stylesheet":
+            route.fulfill(
+                status=200,
+                content_type="text/css; charset=utf-8",
+                body="",
+            )
+        elif resource_type == "script":
+            route.fulfill(
+                status=200,
+                content_type="application/javascript; charset=utf-8",
+                body="",
+            )
+        else:
+            route.fulfill(status=204, body="")
+
+    page.route("**/*", _handle_route)
+
+
+def create_isolated_page(
+    browser: Browser,
+    *,
+    viewport: dict[str, int] | None = None,
+    **context_kwargs: Any,
+) -> tuple[BrowserContext, Page, PageErrorGuard]:
+    """Create a browser context with blocked service workers and a guarded page.
+
+    Returns ``(context, page, guard)``. Callers are responsible for closing
+    ``context`` in a ``finally`` block or ``tearDown``.
+    """
+    kwargs: dict[str, Any] = {"service_workers": "block"}
+    if viewport is not None:
+        kwargs["viewport"] = viewport
+    kwargs.update(context_kwargs)
+
+    context = browser.new_context(**kwargs)
+    try:
+        page = context.new_page()
+        guard = PageErrorGuard(page)
+        install_external_route_blocker(page, guard.blocked_external_requests)
+    except Exception:
+        context.close()
+        raise
+    return context, page, guard
+
+
+class PlaywrightE2ETestCase(unittest.TestCase):
+    """Base ``unittest.TestCase`` with shared local server, Chromium, and cleanup."""
+
+    server: LocalStaticServer
+    base_url: str
+    _playwright: Any
+    browser: Browser
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.server = LocalStaticServer(REPO_ROOT)
+        cls.server.start()
+        cls.base_url = cls.server.base_url
+        cls._playwright = None
+        cls.browser = None  # type: ignore[assignment]
+        try:
+            cls._playwright = sync_playwright().start()
+            cls.browser = cls._playwright.chromium.launch(headless=True)
+        except Exception:
+            cls._cleanup_class_resources()
+            raise
+
+    @classmethod
+    def _cleanup_class_resources(cls) -> None:
+        try:
+            if getattr(cls, "browser", None) is not None:
+                cls.browser.close()
+                cls.browser = None  # type: ignore[assignment]
+        finally:
+            try:
+                if getattr(cls, "_playwright", None) is not None:
+                    cls._playwright.stop()
+                    cls._playwright = None
+            finally:
+                if getattr(cls, "server", None) is not None:
+                    cls.server.close()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._cleanup_class_resources()
+
+    def setUp(self) -> None:
+        self._tracked_sessions: list[tuple[BrowserContext, PageErrorGuard]] = []
+
+    def tearDown(self) -> None:
+        errors: list[Exception] = []
+        while self._tracked_sessions:
+            context, _guard = self._tracked_sessions.pop()
+            try:
+                context.close()
+            except Exception as exc:  # pragma: no cover - defensive cleanup
+                errors.append(exc)
+        if errors:
+            raise errors[0]
+
+    def open_isolated_page(
+        self,
+        *,
+        viewport: dict[str, int] | None = None,
+        **context_kwargs: Any,
+    ) -> tuple[Page, PageErrorGuard]:
+        """Open a tracked isolated page that is guaranteed to close in ``tearDown``."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport=viewport,
+            **context_kwargs,
+        )
+        self._tracked_sessions.append((context, guard))
+        return page, guard
+
+    def url_for(self, rel_path: str) -> str:
+        return f"{self.base_url}/{rel_path.lstrip('/')}"
+
+    def assert_no_page_errors(self, guard: PageErrorGuard | None = None, context: str = "") -> None:
+        if guard is not None:
+            guard.assert_no_errors(context=context)
+            return
+        for idx, (_ctx, session_guard) in enumerate(self._tracked_sessions):
+            label = context or f"session #{idx + 1}"
+            session_guard.assert_no_errors(context=label)

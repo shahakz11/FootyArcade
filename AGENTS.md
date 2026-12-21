@@ -190,9 +190,9 @@ Notes:
 6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + Node.js 22 (`npm ci` for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`), zero-skip enforced:
    ```bash
    npm ci --no-audit --no-fund
-   python3 tests/test_played_with_e2e.py
-   python3 tests/test_teammates_e2e.py
    AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_played_with_e2e.py \
+     tests/test_teammates_e2e.py \
      tests/test_hint_focus_preservation.py \
      tests/test_contrast_accessibility.py \
      tests/test_text_spacing.py \
