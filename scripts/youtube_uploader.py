@@ -717,6 +717,9 @@ def main():
 
     if args.auth_only or args.channel:
         title, cid = get_channel_info()
+        if not title or not cid:
+            print("❌ Failed to verify YouTube channel credentials (no channel info returned).")
+            sys.exit(1)
         print(f"✅ Connected to YouTube Channel: {title} (ID: {cid})")
         return
 

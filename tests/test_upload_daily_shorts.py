@@ -517,5 +517,578 @@ class TestSpanishUploadPipeline(unittest.IsolatedAsyncioTestCase):
         mock_ig.assert_not_called()
 
 
+class TestFailClosedAuthChecks(unittest.IsolatedAsyncioTestCase):
+    """Verifies fail-closed credential checks for YouTube, Instagram, and TikTok."""
+
+    def test_youtube_uploader_channel_and_auth_only_exit_1_on_empty_channel_info(self):
+        from scripts import youtube_uploader
+
+        for flag in ("--channel", "--auth-only"):
+            with self.subTest(flag=flag):
+                with (
+                    patch("sys.argv", ["youtube_uploader.py", flag]),
+                    patch.object(youtube_uploader, "get_channel_info", return_value=(None, None)),
+                ):
+                    with self.assertRaises(SystemExit) as ctx:
+                        youtube_uploader.main()
+                    self.assertEqual(ctx.exception.code, 1)
+
+        # Valid channel info exits 0 (returns normally)
+        with (
+            patch("sys.argv", ["youtube_uploader.py", "--channel"]),
+            patch.object(youtube_uploader, "get_channel_info", return_value=("Playmaker", "UC123")),
+        ):
+            self.assertIsNone(youtube_uploader.main())
+
+    def test_has_pipeline_failures_includes_auth_error(self):
+        from scripts.upload_daily_shorts import FAILURE_STATUSES, has_pipeline_failures
+
+        self.assertIn("Auth Error", FAILURE_STATUSES)
+        for field in ("yt_status", "ig_status", "tt_status"):
+            self.assertTrue(has_pipeline_failures([{"game": "Test", field: "Auth Error"}]))
+
+    @patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None)
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    @patch(
+        "scripts.upload_daily_shorts.check_ig_connection",
+        side_effect=RuntimeError("Meta token expired"),
+    )
+    @patch(
+        "render_played_with_short.generate_social_copy",
+        return_value={
+            "youtube_title": "WHO AM I? #1 #Shorts",
+            "caption": "WHO AM I? #1 playmaker.best",
+            "hashtags": ["#football"],
+        },
+    )
+    @patch(
+        "render_played_with_short.load_played_with_puzzle",
+        return_value={"mystery_player": "Test Player", "game_day": 1},
+    )
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_instagram_preflight_failure_records_auth_error_and_exits_1(
+        self,
+        mock_render,
+        _mock_load,
+        _mock_copy,
+        _mock_ig_conn,
+        mock_ig_upload,
+        _mock_broll,
+    ):
+        from scripts.upload_daily_shorts import has_pipeline_failures
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_ig_auth_err.mp4")
+        mock_render.return_value = fake_video
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock")
+
+        try:
+            results = await process_all_games(
+                mode="played_with",
+                selected_game="played_with",
+                dry_run=False,
+                day=1,
+                no_youtube=True,
+                no_instagram=False,
+                no_tiktok=True,
+            )
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["ig_status"], "Auth Error")
+            self.assertIn("Meta token expired", results[0]["ig_url"])
+            self.assertTrue(has_pipeline_failures(results))
+            mock_ig_upload.assert_not_called()
+        finally:
+            if os.path.exists(fake_video):
+                os.remove(fake_video)
+
+    def test_main_exits_1_on_auth_error_result(self):
+        from unittest.mock import AsyncMock
+
+        from scripts.upload_daily_shorts import main as upload_main
+
+        auth_error_results = [
+            {
+                "game": "Played With",
+                "yt_status": "Skipped",
+                "yt_url": "—",
+                "ig_status": "Auth Error",
+                "ig_url": "Meta token expired",
+                "tt_status": "Skipped",
+                "tt_url": "—",
+            }
+        ]
+        with (
+            patch(
+                "sys.argv",
+                [
+                    "upload_daily_shorts.py",
+                    "--game",
+                    "played_with",
+                    "--no-youtube",
+                    "--no-tiktok",
+                ],
+            ),
+            patch(
+                "scripts.upload_daily_shorts.process_all_games",
+                new=AsyncMock(return_value=auth_error_results),
+            ),
+        ):
+            with self.assertRaises(SystemExit) as ctx:
+                upload_main()
+            self.assertEqual(ctx.exception.code, 1)
+
+    @patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None)
+    @patch("scripts.upload_daily_shorts.upload_tiktok_now")
+    @patch(
+        "scripts.upload_daily_shorts.check_tt_connection",
+        side_effect=RuntimeError("TikTok OAuth revoked"),
+    )
+    @patch(
+        "render_played_with_short.generate_social_copy",
+        return_value={
+            "youtube_title": "WHO AM I? #1 #Shorts",
+            "caption": "WHO AM I? #1 playmaker.best",
+            "hashtags": ["#football"],
+        },
+    )
+    @patch(
+        "render_played_with_short.load_played_with_puzzle",
+        return_value={"mystery_player": "Test Player", "game_day": 1},
+    )
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_tiktok_preflight_failure_records_auth_error_while_missing_config_skips(
+        self,
+        mock_render,
+        _mock_load,
+        _mock_copy,
+        _mock_tt_conn,
+        mock_tt_upload,
+        _mock_broll,
+    ):
+        from scripts.upload_daily_shorts import has_pipeline_failures
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tt_auth_err.mp4")
+        mock_render.return_value = fake_video
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock")
+
+        real_exists = os.path.exists
+        try:
+            # 1. Config present + preflight exception => Auth Error
+            with patch(
+                "os.path.exists",
+                side_effect=lambda p: (
+                    True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                ),
+            ):
+                results = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(results[0]["tt_status"], "Auth Error")
+            self.assertIn("TikTok OAuth revoked", results[0]["tt_url"])
+            self.assertEqual(results[0]["ig_status"], "Skipped")
+            self.assertTrue(has_pipeline_failures(results))
+            mock_tt_upload.assert_not_called()
+
+            # 2. Config intentionally absent + --no-instagram => Skipped and healthy (exit 0)
+            with patch(
+                "os.path.exists",
+                side_effect=lambda p: (
+                    False if str(p).endswith("tiktok_config.json") else real_exists(p)
+                ),
+            ):
+                results_missing = await process_all_games(
+                    mode="played_with",
+                    selected_game="played_with",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=False,
+                )
+            self.assertEqual(results_missing[0]["tt_status"], "Skipped")
+            self.assertEqual(results_missing[0]["ig_status"], "Skipped")
+            self.assertFalse(has_pipeline_failures(results_missing))
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
+
+class TestMatchdayHooksAllSixModes(unittest.IsolatedAsyncioTestCase):
+    """Verifies matchday hooks and hashtags across all 6 daily video modes when matched vs unmatched."""
+
+    MATCHDAY_CTX = {
+        "hook": "⚔️ EL CLASICO SPECIAL!",
+        "clash_name": "Real Madrid vs FC Barcelona",
+        "competition": "La Liga",
+        "home_club": "Real Madrid",
+        "away_club": "FC Barcelona",
+        "hashtags": ["#ElClasico", "#LaLiga", "#RealMadrid"],
+    }
+
+    async def _run_mode_and_capture(self, game_id, is_matched):
+        fake_video = os.path.join(BASE_DIR, "output_shorts", f"mock_matchday_{game_id}.mp4")
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video")
+
+        real_exists = os.path.exists
+        captured = {}
+
+        def fake_yt(**kwargs):
+            captured["yt"] = kwargs
+            return ("vid123", "https://youtube.com/shorts/vid123")
+
+        def fake_ig(video_path, caption, **kwargs):
+            captured["ig"] = caption
+            return ("ig123", "https://instagram.com/reel/ig123")
+
+        def fake_tt(**kwargs):
+            captured["tt"] = kwargs["caption"]
+            return ("tt123", {"status": "PUBLISH_COMPLETE"})
+
+        async def fake_tat_render(*args, **kwargs):
+            return fake_video
+
+        def fake_linemup_render(*args, **kwargs):
+            out = kwargs.get("output")
+            if out:
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                with open(out, "w") as f:
+                    f.write("mock")
+            return 0
+
+        from contextlib import ExitStack
+
+        try:
+            patches = [
+                patch.dict(os.environ, {"TESTING": "true"}),
+                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.prepare_youtube_video",
+                    side_effect=lambda p, **k: p,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker", "UC1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_ig_connection",
+                    return_value=("playmaker", "IG1"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.check_tt_connection",
+                    return_value={"username": "playmaker", "display_name": "Playmaker"},
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch("scripts.upload_daily_shorts.is_ig_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, "")),
+                patch("scripts.upload_daily_shorts.mark_ig_as_posted"),
+                patch("scripts.upload_daily_shorts.mark_tt_as_posted"),
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date",
+                    return_value=self.MATCHDAY_CTX,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_puzzle_context_matched", return_value=is_matched
+                ),
+                patch("scripts.upload_daily_shorts.upload_short", side_effect=fake_yt),
+                patch("scripts.upload_daily_shorts.upload_reel_now", side_effect=fake_ig),
+                patch("scripts.upload_daily_shorts.upload_tiktok_now", side_effect=fake_tt),
+                patch(
+                    "render_career_flight_short.load_destination_puzzle",
+                    return_value={
+                        "player_name": "Luka Modric",
+                        "legs": [],
+                        "target_date": "2026-10-25",
+                        "puzzle_id": 1,
+                    },
+                ),
+                patch(
+                    "render_career_flight_short.generate_career_flight_metadata",
+                    return_value={
+                        "youtube_title": "Luka Modric's Career Flight Map Across Europe! ✈️ #Shorts",
+                        "youtube_description": "Guess his clubs!\n\n#Shorts #football #laliga",
+                        "youtube_tags": ["Shorts", "LaLiga", "football"],
+                        "instagram_caption": "Rate his career!\n\n#reels #laliga #football",
+                    },
+                ),
+                patch(
+                    "render_career_flight_short.render_career_flight_video", return_value=fake_video
+                ),
+                patch(
+                    "render_played_with_short.load_played_with_puzzle",
+                    return_value={"mystery_player": "Jude Bellingham", "game_day": 1},
+                ),
+                patch(
+                    "render_played_with_short.generate_social_copy",
+                    return_value={
+                        "youtube_title": "WHO AM I? #1 — Guess from 5 Teammates! ⚽ #Shorts",
+                        "caption": "WHO AM I? #1\n\n#reels #laliga #football",
+                        "hashtags": ["#football", "#LaLiga"],
+                    },
+                ),
+                patch("render_played_with_short.render_played_with_video", return_value=fake_video),
+                patch("render_this_and_that_final_video.render_video", side_effect=fake_tat_render),
+                patch(
+                    "scripts.render_linemup_short.render_linemup_short",
+                    side_effect=fake_linemup_render,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.extract_ugc_data",
+                    return_value={
+                        "mode": game_id,
+                        "entity_1": "Real Madrid",
+                        "entity_2": "FC Barcelona",
+                        "is_country": game_id == "passport_fc",
+                        "seed_player": "Luis Figo",
+                        "pool_size": 10,
+                    },
+                ),
+                patch("scripts.upload_daily_shorts.render_ugc_video", return_value=fake_video),
+                patch(
+                    "scripts.upload_daily_shorts.generate_ugc_caption",
+                    return_value="Name ONE player!\n\n#reels #laliga #football",
+                ),
+                patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ),
+            ]
+            with ExitStack() as stack:
+                for p in patches:
+                    stack.enter_context(p)
+                results = await process_all_games(
+                    mode=game_id,
+                    selected_game=game_id,
+                    dry_run=False,
+                    day=1,
+                    no_youtube=False,
+                    no_instagram=False,
+                    no_tiktok=False,
+                )
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["yt_status"], "Live Now")
+            self.assertEqual(results[0]["ig_status"], "Live Now")
+            self.assertEqual(results[0]["tt_status"], "Live Now")
+            return captured
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
+    async def test_all_six_modes_apply_and_omit_matchday_hooks(self):
+        six_modes = (
+            "career_flight",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+            "player_chain",
+            "passport_fc",
+        )
+        for game_id in six_modes:
+            with self.subTest(game_id=game_id, matched=True):
+                cap = await self._run_mode_and_capture(game_id, is_matched=True)
+                yt_title = cap["yt"]["title"]
+                yt_desc = cap["yt"]["description"]
+                yt_tags = cap["yt"]["tags"]
+                ig_cap = cap["ig"]
+                tt_cap = cap["tt"]
+
+                self.assertTrue(yt_title.startswith("⚔️ EL CLASICO SPECIAL!"))
+                self.assertLessEqual(len(yt_title), 100)
+                self.assertTrue(yt_title.endswith("#Shorts"))
+                self.assertIn("Real Madrid vs FC Barcelona", yt_desc)
+                self.assertIn("#ElClasico", yt_desc)
+                self.assertEqual(len([t for t in yt_tags if t.lower() == "laliga"]), 1)
+                self.assertIn("ElClasico", yt_tags)
+
+                self.assertTrue(ig_cap.startswith("⚔️ EL CLASICO SPECIAL!\n"))
+                self.assertIn("#ElClasico", ig_cap)
+                self.assertEqual(ig_cap.lower().count("#laliga"), 1)
+
+                self.assertTrue(tt_cap.startswith("⚔️ EL CLASICO SPECIAL!\n"))
+                self.assertIn("#ElClasico", tt_cap)
+                self.assertEqual(tt_cap.lower().count("#laliga"), 1)
+
+            with self.subTest(game_id=game_id, matched=False):
+                cap = await self._run_mode_and_capture(game_id, is_matched=False)
+                self.assertNotIn("EL CLASICO SPECIAL", cap["yt"]["title"])
+                self.assertNotIn("#ElClasico", cap["yt"]["description"])
+                self.assertNotIn("ElClasico", cap["yt"]["tags"])
+                self.assertNotIn("EL CLASICO SPECIAL", cap["ig"])
+                self.assertNotIn("#ElClasico", cap["ig"])
+                self.assertNotIn("EL CLASICO SPECIAL", cap["tt"])
+                self.assertNotIn("#ElClasico", cap["tt"])
+
+
+class TestDateAndDayPropagation(unittest.IsolatedAsyncioTestCase):
+    """Verifies --date and --day overrides propagate to operational date and puzzle loaders."""
+
+    def test_select_games_for_mode_uses_date_override(self):
+        # Two consecutive dates must alternate between player_chain and passport_fc
+        g1 = select_games_for_mode(mode="daily", date_override="2026-10-10")[0]["id"]
+        g2 = select_games_for_mode(mode="daily", date_override="2026-10-11")[0]["id"]
+        self.assertNotEqual(g1, g2)
+        self.assertEqual({g1, g2}, {"player_chain", "passport_fc"})
+
+    def test_get_target_name_forwards_date_and_day_for_career_flight_and_ugc(self):
+        import datetime
+
+        with patch(
+            "render_career_flight_short.load_destination_puzzle",
+            return_value={"player_name": "Backfill Star"},
+        ) as mock_cf:
+            target = get_target_name_from_game("career_flight", day=7, date_str="2026-10-15")
+            self.assertEqual(target, "Backfill Star")
+            mock_cf.assert_called_once_with(
+                target_date=datetime.date(2026, 10, 15), puzzle_num_override=7
+            )
+
+        for gid in ("player_chain", "passport_fc"):
+            with patch(
+                "scripts.upload_daily_shorts.extract_ugc_data",
+                return_value={"entity_1": "Club A", "entity_2": "Club B"},
+            ) as mock_ugc:
+                target = get_target_name_from_game(gid, day=12)
+                self.assertEqual(target, "Club A & Club B")
+                mock_ugc.assert_called_once_with(gid, day=12)
+
+    async def test_process_all_games_propagates_date_and_day_for_career_flight(self):
+        import datetime
+
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_cf_date_day.mp4")
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock")
+
+        try:
+            with (
+                patch(
+                    "render_career_flight_short.load_destination_puzzle",
+                    return_value={
+                        "player_name": "Thierry Henry",
+                        "legs": [],
+                        "target_date": "2026-10-15",
+                        "puzzle_id": 42,
+                    },
+                ) as mock_load,
+                patch(
+                    "render_career_flight_short.generate_career_flight_metadata",
+                    return_value={
+                        "youtube_title": "Thierry Henry #Shorts",
+                        "youtube_description": "Desc",
+                        "youtube_tags": ["Shorts"],
+                        "instagram_caption": "Cap",
+                    },
+                ),
+                patch(
+                    "render_career_flight_short.render_career_flight_video",
+                    return_value=fake_video,
+                ) as mock_render,
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date",
+                    return_value=None,
+                ) as mock_ctx,
+            ):
+                results = await process_all_games(
+                    mode="career_flight",
+                    selected_game="career_flight",
+                    dry_run=True,
+                    day=42,
+                    date="2026-10-15",
+                    no_youtube=True,
+                    no_instagram=True,
+                    no_tiktok=True,
+                )
+            self.assertEqual(len(results), 1)
+            mock_ctx.assert_called_once_with("2026-10-15")
+            mock_load.assert_any_call(
+                target_date=datetime.date(2026, 10, 15), puzzle_num_override=42
+            )
+            render_kwargs = mock_render.call_args.kwargs
+            self.assertEqual(render_kwargs["target_date"], datetime.date(2026, 10, 15))
+            self.assertEqual(render_kwargs["puzzle_num"], 42)
+            self.assertIn("2026-10-15", render_kwargs["output_path"])
+        finally:
+            if os.path.exists(fake_video):
+                os.remove(fake_video)
+
+    async def test_process_all_games_propagates_day_for_player_chain_and_passport_fc(self):
+        for gid in ("player_chain", "passport_fc"):
+            fake_video = os.path.join(BASE_DIR, "output_shorts", f"mock_{gid}_day.mp4")
+            os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+            with open(fake_video, "w") as f:
+                f.write("mock")
+            try:
+                with (
+                    patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                    patch(
+                        "scripts.upload_daily_shorts.extract_ugc_data",
+                        return_value={
+                            "mode": gid,
+                            "entity_1": "Arsenal",
+                            "entity_2": "Chelsea",
+                            "is_country": gid == "passport_fc",
+                            "seed_player": "Ashley Cole",
+                            "pool_size": 12,
+                        },
+                    ) as mock_ugc,
+                    patch("scripts.upload_daily_shorts.render_ugc_video", return_value=fake_video),
+                    patch(
+                        "scripts.upload_daily_shorts.generate_ugc_caption",
+                        return_value="Caption",
+                    ),
+                ):
+                    await process_all_games(
+                        mode=gid,
+                        selected_game=gid,
+                        dry_run=True,
+                        day=19,
+                        no_youtube=True,
+                        no_instagram=True,
+                        no_tiktok=True,
+                    )
+                mock_ugc.assert_any_call(gid, day=19)
+            finally:
+                if os.path.exists(fake_video):
+                    os.remove(fake_video)
+
+    async def test_publish_daily_h2h_carousel_forwards_date(self):
+        from unittest.mock import AsyncMock
+
+        from scripts.upload_daily_shorts import publish_daily_h2h_carousel
+
+        with (
+            patch(
+                "scripts.generate_h2h_carousel.get_daily_h2h_matchup",
+                return_value=("Lionel Messi", "Cristiano Ronaldo"),
+            ) as mock_matchup,
+            patch(
+                "scripts.generate_h2h_carousel.render_carousel_slides_async",
+                new_callable=AsyncMock,
+                return_value=(["/tmp/s1.png"], "caption"),
+            ),
+        ):
+            res = await publish_daily_h2h_carousel(
+                dry_run=True, force=True, no_instagram=True, date="2026-10-20"
+            )
+        self.assertEqual(res["ig_status"], "Dry Run")
+        mock_matchup.assert_called_once_with(date_str="2026-10-20")
+
+
 if __name__ == "__main__":
     unittest.main()
