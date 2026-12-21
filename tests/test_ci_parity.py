@@ -24,6 +24,7 @@ CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
+PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -1260,6 +1261,9 @@ jobs:
         hygiene_start = lint_text.index("  repo-hygiene:")
         hygiene_block = lint_text[hygiene_start:]
         self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
+        self.assertIn("bash -n", hygiene_block)
+        self.assertIn("shellcheck", hygiene_block)
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
         self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
@@ -1284,8 +1288,59 @@ jobs:
             )
         self.assertNotIn("continue-on-error: true", hygiene_block)
 
+        prettier_ignore_lines = [
+            line.strip()
+            for line in PRETTIER_IGNORE_PATH.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertNotIn(
+            "*.css",
+            prettier_ignore_lines,
+            ".prettierignore must not globally ignore *.css",
+        )
+        self.assertIn(
+            "*.min.css",
+            prettier_ignore_lines,
+            ".prettierignore must ignore minified *.min.css assets",
+        )
+        self.assertIn(
+            "games/footy-ui.css",
+            prettier_ignore_lines,
+            ".prettierignore must ignore generated games/footy-ui.css",
+        )
+
         pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
         self.assertIn("actionlint", pre_commit_text)
+        self.assertIn(
+            r"games/footy-ui\.css$",
+            pre_commit_text,
+            ".pre-commit-config.yaml must exclude generated games/footy-ui.css",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: trailing-whitespace\n\s+files: .*css.*command",
+            "trailing-whitespace pre-commit hook must cover .css and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: end-of-file-fixer\n\s+files: .*css.*command",
+            "end-of-file-fixer pre-commit hook must cover .css and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: prettier[\s\S]*?types_or:\s*\[[^\]]*\bcss\b[^\]]*\]",
+            "prettier pre-commit hook must include css in types_or",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: shellcheck\n\s+files: \\.\(sh\|command\)\$",
+            "shellcheck pre-commit hook must target .sh and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"entry:\s*bash -n[\s\S]*?files:\s*\\.\(sh\|command\)\$",
+            "pre-commit config must include a bash -n hook targeting .sh and .command files",
+        )
         self.assertNotIn(
             "deploy|daily_shorts_reels|auto_reply_comments",
             pre_commit_text,

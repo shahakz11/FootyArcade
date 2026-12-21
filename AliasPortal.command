@@ -5,11 +5,14 @@
 # ==============================================================================
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$DIR"
+cd "$DIR" || exit 1
 
 # Source environment to ensure python3 is found
 export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-[ -f "$HOME/.zshrc" ] && source "$HOME/.zshrc" > /dev/null 2>&1
+if [ -f "$HOME/.zshrc" ]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.zshrc" > /dev/null 2>&1
+fi
 
 PORT=5050
 
@@ -28,8 +31,7 @@ echo "💡 Press Ctrl+C in this terminal window to stop the portal."
 echo "=========================================================="
 
 # Check Flask dependency
-python3 -c "import flask" 2>/dev/null
-if [ $? -ne 0 ]; then
+if ! python3 -c "import flask" 2>/dev/null; then
     echo "📦 Installing required dependency 'flask'..."
     pip3 install flask
 fi
