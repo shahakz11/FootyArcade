@@ -211,7 +211,7 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const setFeedbackStatus = (msg, isInfo) => {
+  const showFeedbackError = (msg, isInfo) => {
     if (errorMsgEl) errorMsgEl.textContent = msg;
     if (errorBox) {
       errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
@@ -290,7 +290,7 @@ export function initFeedbackSystem() {
       prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
         ? { triggerEl: prefillOrTrigger }
         : prefillOrTrigger || {};
-    setFeedbackStatus('', false);
+    showFeedbackError('', false);
     syncContextUI(prefill);
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
@@ -335,7 +335,7 @@ export function initFeedbackSystem() {
       guess = '',
     } = activeFeedbackContext;
 
-    setFeedbackStatus('', false);
+    showFeedbackError('', false);
     submitBtn.disabled = true;
     if (retryBtn) retryBtn.disabled = true;
     submitBtn.textContent = submittingLabel;
@@ -352,11 +352,11 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result?.skipped) {
-        setFeedbackStatus(getFeedbackPreviewNotice(isEs), true);
+        showFeedbackError(getFeedbackPreviewNotice(isEs), true);
         return;
       }
 
-      setFeedbackStatus('', false);
+      showFeedbackError('', false);
       toast(isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.', 'success');
       trackEvent('feedback_submit', { extraDetails: category });
       if (messageEl) messageEl.value = '';
@@ -364,7 +364,7 @@ export function initFeedbackSystem() {
       closeModal();
     } catch (err) {
       console.error('Feedback:', err);
-      setFeedbackStatus(
+      showFeedbackError(
         isEs
           ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
           : 'Could not send feedback. Your message was preserved — please try again.',

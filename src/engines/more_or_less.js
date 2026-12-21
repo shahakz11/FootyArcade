@@ -178,6 +178,7 @@ FootyUI.bootGamePermalink(
           if (typeof FootyUI.trackGiveUp === 'function') {
             FootyUI.trackGiveUp({
               step: currentRoundIdx + 1,
+              target: chain[currentRoundIdx + 1]?.name || '',
               lives: livesCtrl.get(),
               score: getScore(),
               maxScore: totalRounds,

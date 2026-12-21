@@ -1498,9 +1498,18 @@ class TestSpanishLocalization(unittest.TestCase):
                     f"{rel_path} og:locale:alternate mismatch",
                 )
             if require_twitter_img:
+                expected_img = (
+                    "https://playmaker.best/assets/social_share.png"
+                    if rel_path == "marketing.html"
+                    else (
+                        "https://playmaker.best/assets/og/default-es.png"
+                        if expected_locale == "es_ES"
+                        else "https://playmaker.best/assets/og/default-en.png"
+                    )
+                )
                 self.assertEqual(
                     meta.get("twitter:image"),
-                    "https://playmaker.best/assets/social_share.png",
+                    expected_img,
                     f"{rel_path} missing or invalid twitter:image",
                 )
             if expected_ld_lang is not None:
