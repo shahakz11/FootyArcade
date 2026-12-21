@@ -290,35 +290,63 @@ class TestCareerDbReconciliation(unittest.TestCase):
 
 
 class TestDailyCsvEntityAudit(unittest.TestCase):
-    def _audit_csv(self, filename, list_col, count_col=None):
+    def _audit_csv(self, filename, list_col, count_col=None, id_col=None):
         path = os.path.join(ROOT_DIR, filename)
         with open(path, "r", encoding="utf-8") as f:
             for row_idx, r in enumerate(csv.DictReader(f), start=2):
                 items = json.loads(r.get(list_col, "[]"))
+                ids = json.loads(r.get(id_col, "[]")) if id_col else None
+                if ids is not None:
+                    self.assertEqual(
+                        len(ids),
+                        len(items),
+                        f"{filename}:{row_idx} len({id_col})={len(ids)} != len({list_col})={len(items)}",
+                    )
                 seen = {}
-                for name in items:
+                seen_ids = set()
+                for idx, name in enumerate(items):
                     self.assertFalse(
                         INVISIBLE_CHARS_RE.search(name),
                         f"{filename}:{row_idx} contains invisible char in {name!r}",
                     )
                     key = normalize_player_name(name)
-                    self.assertNotIn(
-                        key,
-                        seen,
-                        f"{filename}:{row_idx} duplicate pair: {seen.get(key)!r} vs {name!r}",
-                    )
-                    seen[key] = name
+                    if ids is not None:
+                        pid = str(ids[idx])
+                        self.assertNotIn(
+                            pid,
+                            seen_ids,
+                            f"{filename}:{row_idx} duplicate entity ID: {pid!r} ({name!r})",
+                        )
+                        seen_ids.add(pid)
+                        if key in seen:
+                            self.assertEqual(
+                                seen[key],
+                                name,
+                                f"{filename}:{row_idx} Unicode spelling variant pair: {seen[key]!r} vs {name!r}",
+                            )
+                        else:
+                            seen[key] = name
+                    else:
+                        self.assertNotIn(
+                            key,
+                            seen,
+                            f"{filename}:{row_idx} duplicate pair: {seen.get(key)!r} vs {name!r}",
+                        )
+                        seen[key] = name
+                expected_count = len(seen_ids) if ids is not None else len(seen)
                 if count_col:
                     self.assertEqual(
                         int(r[count_col]),
-                        len(seen),
-                        f"{filename}:{row_idx} {count_col}={r[count_col]} != {len(seen)}",
+                        expected_count,
+                        f"{filename}:{row_idx} {count_col}={r[count_col]} != {expected_count}",
                     )
 
     def test_zero_duplicates_across_all_daily_csvs(self):
         self._audit_csv("daily_player_chain_games.csv", "valid_players")
         self._audit_csv("daily_anyone_but_games.csv", "answers", "answer_count")
-        self._audit_csv("daily_passport_fc_games.csv", "valid_players", "pool_size")
+        self._audit_csv(
+            "daily_passport_fc_games.csv", "valid_players", "pool_size", id_col="valid_player_ids"
+        )
         self._audit_csv("daily_this_and_that_games.csv", "answer_names", "total_answers")
 
     def test_passport_fc_day_121_galatasaray_turkey(self):
