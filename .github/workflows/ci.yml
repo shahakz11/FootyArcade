@@ -215,6 +215,7 @@ jobs:
             tests/test_extract_linem_up_video_payload.py \
             tests/test_h2h_carousel_pipeline.py \
             tests/test_instagram_deduplication.py \
+            tests/test_optimize_web_images.py \
             tests/test_played_with_e2e_pipeline.py \
             tests/test_played_with_short.py \
             tests/test_player_chain_phases.py \
