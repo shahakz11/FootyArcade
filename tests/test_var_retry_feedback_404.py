@@ -55,8 +55,7 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn("data.status !== 'success'", feedback_block)
         self.assertIn('id="fa-feedback-error"', feedback_block)
         self.assertIn('id="fa-feedback-retry"', feedback_block)
-        self.assertIn("const setFeedbackStatus =", feedback_block)
-        self.assertIn("setFeedbackStatus(", feedback_block)
+        self.assertIn("showFeedbackError(", feedback_block)
         # Ensure inputs are only cleared after submitFeedbackPayload succeeds
         submit_call_idx = feedback_block.index("await submitFeedbackPayload(")
         clear_msg_idx = feedback_block.index("if (messageEl) messageEl.value = ''")
