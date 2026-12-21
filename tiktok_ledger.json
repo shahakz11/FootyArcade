@@ -108,5 +108,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-21_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-21",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7721757952130009089",
+    "target_name": "Thiago Silva",
+    "posted_at": "2026-12-21T14:05:07.718653+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
