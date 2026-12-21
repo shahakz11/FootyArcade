@@ -1486,6 +1486,11 @@ jobs:
             pre_commit_text,
             ".pre-commit-config.yaml must exclude generated games/footy-ui.css",
         )
+        self.assertIn(
+            "games/chunks/",
+            pre_commit_text,
+            ".pre-commit-config.yaml must exclude generated games/chunks/ ESM chunks",
+        )
         self.assertRegex(
             pre_commit_text,
             r"- id: trailing-whitespace\n\s+files: .*css.*command",
