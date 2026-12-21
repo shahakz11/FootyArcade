@@ -293,23 +293,41 @@ FootyUI.bootGamePermalink(
             const playerName = ov.player_name;
             if (!playerName) return;
 
-            const tableIndices = getMatchingTableIndices(playerName, ov);
-            tableIndices.forEach((tIdx) => {
-              const targetTable = activeGameData.tables[tIdx];
-              if (!targetTable || !Array.isArray(targetTable.answers)) return;
-              const exists = targetTable.answers.some(
-                (a) =>
-                  normalizePlayerName(a).toLowerCase() ===
-                  normalizePlayerName(playerName).toLowerCase()
-              );
+            const pid = FootyUI.resolveOverridePlayerId
+              ? FootyUI.resolveOverridePlayerId(ov, allPlayersList)
+              : normalizePlayerId(ov.player_id);
+            const normPid = normalizePlayerId(pid);
+
+            getMatchingTableIndices(playerName, ov).forEach((tIdx) => {
+              const tbl = activeGameData.tables[tIdx];
+              if (!tbl || !Array.isArray(tbl.answers)) return;
+              let ids = Array.isArray(tbl.answer_player_ids) ? tbl.answer_player_ids : null;
+              const exists =
+                (normPid && ids && ids.some((a) => normalizePlayerId(a) === normPid)) ||
+                tbl.answers.some(
+                  (a, i) =>
+                    normalizePlayerName(a).toLowerCase() ===
+                      normalizePlayerName(playerName).toLowerCase() &&
+                    (!normPid ||
+                      !ids ||
+                      !normalizePlayerId(ids[i]) ||
+                      normalizePlayerId(ids[i]) === normPid)
+                );
               if (!exists) {
-                targetTable.answers.push(playerName);
-                targetTable.answer_count = targetTable.answers.length;
+                if (!ids && normPid) ids = tbl.answer_player_ids = tbl.answers.map(() => null);
+                if (ids) while (ids.length < tbl.answers.length) ids.push(null);
+                tbl.answers.push(playerName);
+                if (ids) ids.push(normPid ? pid : null);
+                tbl.answer_count = tbl.answers.length;
                 changed = true;
               }
             });
 
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Nationality: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              normPid ? { Nationality: '', player_id: pid } : { Nationality: '' }
+            );
           });
 
           if (changed) {

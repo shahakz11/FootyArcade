@@ -467,34 +467,46 @@ FootyUI.bootGamePermalink(
             const playerName = ov.player_name;
             if (!playerName) return;
             const nVal = norm(playerName);
-            const ovPid = normalizePid(ov.player_id);
-            const alreadyPresent = (ovPid !== null && ovPid in validIdMap) || nVal in validNormMap;
-            if (!alreadyPresent) {
+            const pid = FootyUI.resolveOverridePlayerId
+              ? FootyUI.resolveOverridePlayerId(ov, allPlayersList)
+              : normalizePid(ov.player_id);
+            const normPid = normalizePid(pid);
+            const existing = validNormMap[nVal];
+            const exists =
+              (normPid !== null && normPid in validIdMap) ||
+              (existing &&
+                (normPid === null ||
+                  normalizePid(existing.player_id) === null ||
+                  normalizePid(existing.player_id) === normPid));
+            if (!exists) {
               const targetIndex = validAnswerNames.length;
-              const rawPid = ovPid !== null ? ov.player_id : null;
+              const storedPid = normPid !== null ? pid : null;
               validAnswerNames.push(playerName);
-              validPlayerIds.push(rawPid);
-              validNormMap[nVal] = { name: playerName, index: targetIndex, player_id: rawPid };
-              if (ovPid !== null) {
-                validIdMap[ovPid] = { name: playerName, index: targetIndex, player_id: rawPid };
-              }
+              validPlayerIds.push(storedPid);
+              const entry = { name: playerName, index: targetIndex, player_id: storedPid };
+              if (!existing) validNormMap[nVal] = entry;
+              if (normPid !== null) validIdMap[normPid] = entry;
               totalAnswers = validAnswerNames.length;
               const totalEl = document.getElementById('total-count');
               if (totalEl) totalEl.textContent = totalAnswers;
               if (grid) grid.appendChild(createAnswerCard(targetIndex));
-            } else if (ovPid !== null && !(ovPid in validIdMap) && nVal in validNormMap) {
-              const existingIdx = validNormMap[nVal].index;
+            } else if (normPid !== null && !(normPid in validIdMap) && existing) {
+              const existingIdx = existing.index;
               if (normalizePid(validPlayerIds[existingIdx]) === null) {
-                validPlayerIds[existingIdx] = ov.player_id;
-                validNormMap[nVal].player_id = ov.player_id;
-                validIdMap[ovPid] = {
+                validPlayerIds[existingIdx] = pid;
+                existing.player_id = pid;
+                validIdMap[normPid] = {
                   name: validAnswerNames[existingIdx],
                   index: existingIdx,
-                  player_id: ov.player_id,
+                  player_id: pid,
                 };
               }
             }
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Nationality: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              normPid !== null ? { Nationality: '', player_id: pid } : { Nationality: '' }
+            );
           });
         });
       }
