@@ -59,7 +59,7 @@ To verify Apps Script sync, change detection, and CI workflow parity locally:
 
 ```bash
 npm run predeploy:gas
-python3 -m unittest tests/test_deploy_gas.py tests/test_ci_parity.py
+python3 scripts/run_unittest.py --fail-on-skip tests/test_deploy_gas.py tests/test_deploy_gas_outreach.py tests/test_ci_parity.py
 ```
 
 To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
@@ -135,7 +135,7 @@ To also validate Google Apps Script sync and clasp configuration (run in the `de
 
 ```bash
 npm run predeploy:gas
-python3 -m unittest tests/test_deploy_gas.py
+python3 scripts/run_unittest.py --fail-on-skip tests/test_deploy_gas.py tests/test_deploy_gas_outreach.py
 ```
 
 Or run individual deploy-gate CI stages via `scripts/verify_ci.py`:
@@ -146,7 +146,7 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
-The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core stdlib Python deployment guardrails via `scripts/run_unittest.py --fail-on-skip` (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `tests.test_content_hubs_and_guides.TestContentHubsAndGuides`, `tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and all stdlib Python deployment guardrails via `scripts/run_unittest.py --fail-on-skip` (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `tests.test_content_hubs_and_guides.TestContentHubsAndGuides`, `tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, `test_league_mode_packs.py`, plus `test_deploy_gas.py` and `test_deploy_gas_outreach.py` in `detect_changes`).
 
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
@@ -169,18 +169,18 @@ Notes:
    ```
    Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`, zero-skip enforced:
    ```bash
    cd video_engine && npm ci --no-audit --no-fund && npm run build
-   cd .. && python3 -m unittest tests/test_remotion_composition.py
+   cd .. && python3 scripts/run_unittest.py --fail-on-skip tests/test_remotion_composition.py
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
 
 4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only, zero-skip enforced:
    Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-tests` and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`:
-   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite):
+5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`, zero-skip enforced:
+   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite) via `python3 scripts/run_unittest.py --fail-on-skip`:
    ```bash
    python3 scripts/run_unittest.py --fail-on-skip tests.test_seo_robots_sitemap.TestSocialSharePngHelper
    ```
@@ -202,7 +202,7 @@ Notes:
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity
-- `python-stdlib-tests`, `playwright-e2e-tests`, and `compile_and_stage` execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips.
+- All CI, deploy, and scheduled workflow Python `unittest` entrypoints (`python-stdlib-tests`, `python-pipeline-tests`, `video-engine-build`, `playwright-e2e-tests`, `compile_and_stage`, `verify_puzzle_integrity`, `detect_changes`, and `sync-fixtures-and-ledger`) execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips. `tests/test_ci_parity.py` scans every `.github/workflows/*.yml` file and every `scripts/verify_ci.py` stage to ban raw `-m unittest` invocations and enforce `--fail-on-skip`.
 - Running `npm test` (`python3 -m unittest discover tests`) locally without `FAIL_ON_SKIP=1` preserves existing `skipTest` / `skipUnless` fallbacks in minimal environments without Playwright, Pillow, or `axe-core`.
 - `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-tests` and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
 

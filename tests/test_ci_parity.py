@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
-from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
+from scripts.verify_ci import REPO_ROOT, STAGES, Check, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
@@ -81,6 +81,87 @@ _PY_TEST_FILE_RE = re.compile(r"\b(tests/test_[a-zA-Z0-9_]+\.py)\b")
 _PY_DOTTED_TEST_RE = re.compile(
     r"\btests\.(test_[a-zA-Z0-9_]+)(?:\.([A-Za-z0-9_]+))?(?:\.[A-Za-z0-9_]+)?\b"
 )
+_RAW_UNITTEST_RE = re.compile(r"(?<!\S)-m\s+unittest\b")
+
+
+def _join_shell_continuations(text: str) -> list[tuple[int, str]]:
+    """Return (start_line_no, logical_line) pairs with trailing backslash continuations joined."""
+    logical_lines: list[tuple[int, str]] = []
+    buffer: list[str] = []
+    start_line = 1
+
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not buffer:
+            if not stripped or stripped.startswith("#"):
+                continue
+            start_line = line_no
+        if raw_line.rstrip().endswith("\\"):
+            buffer.append(raw_line.rstrip()[:-1])
+        else:
+            buffer.append(raw_line)
+            logical_lines.append((start_line, " ".join(part.strip() for part in buffer)))
+            buffer = []
+
+    if buffer:
+        logical_lines.append((start_line, " ".join(part.strip() for part in buffer)))
+
+    return logical_lines
+
+
+def _find_zero_skip_enforcement_violations(
+    workflow_texts: dict[str, str],
+    stages: dict[str, tuple[Check, ...]],
+) -> list[str]:
+    """Scan all workflow files and verify_ci.py STAGES for raw -m unittest or missing --fail-on-skip."""
+    violations: list[str] = []
+
+    for workflow_name, workflow_text in sorted(workflow_texts.items()):
+        for line_no, logical_line in _join_shell_continuations(workflow_text):
+            if _RAW_UNITTEST_RE.search(logical_line):
+                violations.append(
+                    f"{workflow_name}:{line_no} invokes raw '-m unittest'; "
+                    "use 'python3 scripts/run_unittest.py --fail-on-skip' instead"
+                )
+            if "scripts/run_unittest.py" in logical_line and "--fail-on-skip" not in logical_line:
+                violations.append(
+                    f"{workflow_name}:{line_no} invokes scripts/run_unittest.py without --fail-on-skip"
+                )
+
+        job_blocks = _parse_workflow_job_blocks(workflow_text)
+        for job_id, block in job_blocks.items():
+            if _extract_python_test_targets(block) and (
+                "scripts/run_unittest.py --fail-on-skip" not in block
+            ):
+                violations.append(
+                    f"{workflow_name} job {job_id!r} references Python test targets "
+                    "without enforcing 'scripts/run_unittest.py --fail-on-skip'"
+                )
+
+    for stage_name, checks in stages.items():
+        for check in checks:
+            if check.runtime != "python":
+                continue
+            args = check.args
+            has_raw_unittest = any(
+                a == "-m" and b == "unittest" for a, b in zip(args, args[1:])
+            ) or any(_RAW_UNITTEST_RE.search(arg) for arg in args)
+            if has_raw_unittest:
+                violations.append(
+                    f"scripts/verify_ci.py stage {stage_name!r} check {check.name!r} "
+                    "invokes raw '-m unittest'; use ('scripts/run_unittest.py', '--fail-on-skip', ...)"
+                )
+            has_test_targets = bool(_extract_python_test_targets(" ".join(args)))
+            uses_runner = bool(args) and args[0] == "scripts/run_unittest.py"
+            if (has_test_targets or uses_runner) and (
+                not uses_runner or "--fail-on-skip" not in args
+            ):
+                violations.append(
+                    f"scripts/verify_ci.py stage {stage_name!r} check {check.name!r} "
+                    "must invoke 'scripts/run_unittest.py' with '--fail-on-skip'"
+                )
+
+    return violations
 
 
 def _parse_workflow_job_blocks(workflow_text: str) -> dict[str, str]:
@@ -1036,17 +1117,64 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("test_content_hubs_and_guides.py", joined)
 
     def test_zero_skip_enforcement_and_pinned_axe_core(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
+        workflow_texts = {
+            f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflow_files
+        }
+
+        violations = _find_zero_skip_enforcement_violations(workflow_texts, STAGES)
+        self.assertEqual(
+            violations,
+            [],
+            "Zero-skip enforcement violations detected:\n" + "\n".join(violations),
+        )
+
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        for job_id in (
+            "python-stdlib-tests",
+            "python-pipeline-tests",
+            "video-engine-build",
+            "playwright-e2e-tests",
+        ):
+            self.assertIn(
+                "scripts/run_unittest.py --fail-on-skip",
+                ci_blocks[job_id],
+                f"{job_id} must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            )
+            self.assertNotRegex(
+                ci_blocks[job_id],
+                _RAW_UNITTEST_RE,
+                f"{job_id} must not invoke raw '-m unittest'",
+            )
+
+        deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
         self.assertIn(
             "scripts/run_unittest.py --fail-on-skip",
-            ci_blocks["python-stdlib-tests"],
-            "python-stdlib-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            deploy_blocks["detect_changes"],
+            "detect_changes must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
         )
+        self.assertNotRegex(
+            deploy_blocks["detect_changes"],
+            _RAW_UNITTEST_RE,
+            "detect_changes must not invoke raw '-m unittest'",
+        )
+
+        weekly_workflow_path = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
+        weekly_blocks = _parse_workflow_job_blocks(weekly_workflow_path.read_text(encoding="utf-8"))
         self.assertIn(
             "scripts/run_unittest.py --fail-on-skip",
-            ci_blocks["playwright-e2e-tests"],
-            "playwright-e2e-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            weekly_blocks["sync-fixtures-and-ledger"],
+            "sync-fixtures-and-ledger must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
         )
+        self.assertNotRegex(
+            weekly_blocks["sync-fixtures-and-ledger"],
+            _RAW_UNITTEST_RE,
+            "sync-fixtures-and-ledger must not invoke raw '-m unittest'",
+        )
+
         self.assertIn(
             "npm ci",
             ci_blocks["playwright-e2e-tests"],
@@ -1058,16 +1186,57 @@ class TestCiParity(unittest.TestCase):
             "playwright-e2e-tests must expose AXE_CORE_PATH for axe-core contrast tests",
         )
 
-        # compile_and_stage must invoke scripts/run_unittest.py --fail-on-skip for all unittest checks
-        unittest_checks = [
-            check
-            for check in STAGES["compile_and_stage"]
-            if check.runtime == "python" and any("tests" in arg for arg in check.args)
-        ]
-        self.assertGreater(len(unittest_checks), 0)
-        for check in unittest_checks:
-            self.assertEqual(check.args[0], "scripts/run_unittest.py")
-            self.assertIn("--fail-on-skip", check.args)
+        # All stages in scripts/verify_ci.py that run unittest targets must enforce --fail-on-skip
+        for stage_name in ("compile_and_stage", "verify_puzzle_integrity"):
+            unittest_checks = [
+                check
+                for check in STAGES[stage_name]
+                if check.runtime == "python" and _extract_python_test_targets(" ".join(check.args))
+            ]
+            self.assertGreater(
+                len(unittest_checks),
+                0,
+                f"Expected unittest checks in STAGES[{stage_name!r}]",
+            )
+            for check in unittest_checks:
+                self.assertEqual(check.args[0], "scripts/run_unittest.py")
+                self.assertIn("--fail-on-skip", check.args)
+
+        # Synthetic regression checks: verify raw -m unittest and missing --fail-on-skip are rejected
+        synthetic_workflow = (
+            "jobs:\n"
+            "  raw-unittest-job:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - run: python3 -m unittest tests/test_ci_parity.py\n"
+            "  missing-flag-job:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - run: python3 scripts/run_unittest.py tests/test_ci_parity.py\n"
+        )
+        synthetic_stages: dict[str, tuple[Check, ...]] = {
+            "synthetic_stage": (
+                Check(
+                    name="Raw unittest check",
+                    runtime="python",
+                    args=("-m", "unittest", "tests/test_ci_parity.py"),
+                ),
+                Check(
+                    name="Missing fail-on-skip check",
+                    runtime="python",
+                    args=("scripts/run_unittest.py", "tests/test_ci_parity.py"),
+                ),
+            )
+        }
+        synthetic_violations = _find_zero_skip_enforcement_violations(
+            {".github/workflows/synthetic.yml": synthetic_workflow},
+            synthetic_stages,
+        )
+        joined_synthetic = "\n".join(synthetic_violations)
+        self.assertIn("raw '-m unittest'", joined_synthetic)
+        self.assertIn("without --fail-on-skip", joined_synthetic)
+        self.assertIn("synthetic_stage", joined_synthetic)
+        self.assertIn("Missing fail-on-skip check", joined_synthetic)
 
         # package.json must pin axe-core to an exact version (no ^ or ~)
         pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
