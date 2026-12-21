@@ -4237,9 +4237,6 @@ footer {
   color: var(--fa-whatsapp-text, #000) !important;
   box-shadow: 0 4px 14px rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.2) !important;
 }
-.fa-modal-share-actions .material-symbols-outlined {
-  font-size: 16px !important;
-}
 .fa-modal-close-row {
   width: 100%;
   margin-top: 0.5rem;
@@ -5061,9 +5058,6 @@ footer {
   background: var(--fa-surface-subtle-hover-bg);
   color: var(--fa-text-strong);
 }
-.fa-challenge-dismiss-btn .material-symbols-outlined {
-  font-size: 16px;
-}
 #fa-modal-h2h {
   width: 100%;
   margin: 0.5rem 0;
@@ -5198,9 +5192,6 @@ footer {
 }
 #fa-challenge-back-btn:active {
   transform: scale(0.98);
-}
-#fa-challenge-back-btn .material-symbols-outlined {
-  font-size: 16px;
 }
 .fa-challenge-name-wrap {
   width: 100%;
