@@ -340,7 +340,7 @@ FootyUI.bootGamePermalink(
           : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, to_club, and nationality.`;
       },
 
-      parseVarApproval(playerName, res, activeGameData) {
+      parseVarApproval(playerName, res, activeGameData, allPlayersPool, matchedPlayer) {
         if (!res || typeof res !== 'object') return null;
 
         // 1. Determine numeric fee
@@ -485,9 +485,30 @@ FootyUI.bootGamePermalink(
           }
         }
 
+        const poolList = Array.isArray(allPlayersPool) ? allPlayersPool : [];
+        const poolPlayer =
+          poolList.find(
+            (p) => p && FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
+          ) ||
+          (typeof FootyUI !== 'undefined' &&
+          FootyUI.FootyCatalog &&
+          typeof FootyUI.FootyCatalog.findCached === 'function'
+            ? FootyUI.FootyCatalog.findCached('players', playerName)
+            : null);
+        const resolvedPlayerId =
+          matchedPlayer &&
+          typeof matchedPlayer === 'object' &&
+          matchedPlayer.player_id != null &&
+          String(matchedPlayer.player_id).trim() !== ''
+            ? matchedPlayer.player_id
+            : res.player_id != null && String(res.player_id).trim() !== ''
+              ? res.player_id
+              : (poolPlayer?.player_id ?? null);
+
         return {
           sortValue: feeNum,
           record: {
+            player_id: resolvedPlayerId,
             player_name: playerName,
             from_club_name: fromClub,
             to_club_name: toClub,
@@ -499,16 +520,31 @@ FootyUI.bootGamePermalink(
         };
       },
 
-      parseCloudOverride(ov, activeGameData) {
+      parseCloudOverride(ov, activeGameData, allPlayersPool) {
         const playerName = ov.player_name;
         const feeNum = parseFloat(ov.fee_amount || 0);
         const yearStr = ov.year || '2010';
         const fromClub = ov.from_club || '—';
         const toClub = activeGameData.mode === 'club' ? activeGameData.name : ov.to_club || '—';
+        const poolList = Array.isArray(allPlayersPool) ? allPlayersPool : [];
+        const poolPlayer =
+          poolList.find(
+            (p) => p && FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
+          ) ||
+          (typeof FootyUI !== 'undefined' &&
+          FootyUI.FootyCatalog &&
+          typeof FootyUI.FootyCatalog.findCached === 'function'
+            ? FootyUI.FootyCatalog.findCached('players', playerName)
+            : null);
+        const resolvedPlayerId =
+          ov.player_id != null && String(ov.player_id).trim() !== ''
+            ? ov.player_id
+            : (poolPlayer?.player_id ?? null);
 
         return {
           sortValue: feeNum,
           record: {
+            player_id: resolvedPlayerId,
             player_name: playerName,
             from_club_name: fromClub,
             to_club_name: toClub,
@@ -517,7 +553,13 @@ FootyUI.bootGamePermalink(
             is_var: true,
             var_reason: ov.reason,
           },
-          poolEntry: { Name: playerName, Nationality: '', Position: 'Player', Age: 0 },
+          poolEntry: {
+            ...(resolvedPlayerId != null ? { player_id: resolvedPlayerId } : {}),
+            Name: playerName,
+            Nationality: '',
+            Position: 'Player',
+            Age: 0,
+          },
         };
       },
 
