@@ -105,6 +105,12 @@ def _import_with_optional_stubs(module_name, stub_names):
                     elif prefix == "audio_sfx":
                         mod.build_audio_track = None
                         mod.mux_audio_to_video = None
+                    elif prefix == "narration_tts":
+                        mod.DEFAULT_MIN_CUE_GAP_SEC = 0.15
+                        mod.generate_narration_audio_track_from_cues = None
+                        mod.get_game_voice_script = None
+                        mod.pre_synthesize_voice_script = None
+                        mod.schedule_cue_placements = None
                     stubs[prefix] = mod
     # Wire parent attributes
     for prefix, mod in stubs.items():
@@ -537,7 +543,15 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
     def test_render_this_and_that_final_video_parity(self):
         mod = _import_with_optional_stubs(
             "render_this_and_that_final_video",
-            ["pandas", "playwright", "playwright.async_api", "audio_sfx"],
+            [
+                "pandas",
+                "PIL",
+                "PIL.Image",
+                "playwright",
+                "playwright.async_api",
+                "audio_sfx",
+                "narration_tts",
+            ],
         )
         for club in [
             "Atlético Madrid",

@@ -782,6 +782,82 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 "Live More or Less #1 must be suppressed from d1 recap when present in live_puzzles",
             )
 
+    def test_dated_archive_pages_pin_date_modified_across_simulated_dates(self):
+        """Verify historical dated archive pages pin CollectionPage.dateModified to d_str across consecutive daily builds."""
+        today_date = self._hub_base_date()
+        expected_dates = [
+            (today_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)
+        ]
+        for d_str in expected_dates:
+            for rel_path in (f"answers/{d_str}/index.html", f"es/respuestas/{d_str}/index.html"):
+                html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                graph = _extract_json_ld_graph(html)
+                col_nodes = [n for n in graph if n.get("@type") == "CollectionPage"]
+                self.assertEqual(len(col_nodes), 1, f"{rel_path} missing CollectionPage")
+                self.assertEqual(
+                    col_nodes[0].get("dateModified"),
+                    d_str,
+                    f"{rel_path} dateModified must pin to archive date {d_str}",
+                )
+
+        # Render the same historical day under two different simulated today_str values
+        from scripts import build_content_hubs
+
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
+        answers_data_day1 = build_trivia_and_answers.build_yesterday_answers_data(
+            self.live_games, pfn, today_date, root_dir=str(REPO_ROOT)
+        )
+        answers_data_day1["games"] = self.games
+        target_day = answers_data_day1["recap_days"][0]
+        target_date_str = target_day["date_str"]
+        answers_data_day2 = dict(answers_data_day1)
+        answers_data_day2["today_str"] = (today_date + timedelta(days=1)).isoformat()
+
+        for lang in ("en", "es"):
+            html_1 = build_trivia_and_answers.render_dated_answers_archive_page(
+                build_content_hubs, answers_data_day1, target_day, lang=lang
+            )
+            html_2 = build_trivia_and_answers.render_dated_answers_archive_page(
+                build_content_hubs, answers_data_day2, target_day, lang=lang
+            )
+            dm_1 = next(
+                n["dateModified"]
+                for n in _extract_json_ld_graph(html_1)
+                if n.get("@type") == "CollectionPage"
+            )
+            dm_2 = next(
+                n["dateModified"]
+                for n in _extract_json_ld_graph(html_2)
+                if n.get("@type") == "CollectionPage"
+            )
+            self.assertEqual(dm_1, target_date_str)
+            self.assertEqual(dm_2, target_date_str)
+
+    def test_trivia_and_answers_hubs_emit_localized_dataset_jsonld(self):
+        """Verify trivia and answers EN/ES hubs emit valid schema.org/Dataset JSON-LD linked to #organization."""
+        targets = (
+            ("trivia/index.html", "en", "June 2026", "September 2025"),
+            ("es/trivia/index.html", "es", "junio de 2026", "septiembre de 2025"),
+            ("answers/index.html", "en", "June 2026", "September 2025"),
+            ("es/respuestas/index.html", "es", "junio de 2026", "septiembre de 2025"),
+        )
+        for rel_path, expected_lang, expected_cutoff, expected_mol in targets:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            graph = _extract_json_ld_graph(html)
+            ds_nodes = [n for n in graph if n.get("@type") == "Dataset"]
+            self.assertEqual(len(ds_nodes), 1, f"{rel_path} must emit exactly 1 Dataset node")
+            ds = ds_nodes[0]
+            self.assertEqual(ds.get("inLanguage"), expected_lang)
+            self.assertEqual(ds.get("creator"), {"@id": f"{SITE_ORIGIN}/#organization"})
+            self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_ORIGIN}/#organization"})
+            self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
+            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
+            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
+            self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

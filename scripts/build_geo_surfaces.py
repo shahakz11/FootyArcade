@@ -18,12 +18,14 @@ import json
 import os
 import re
 import sys
+from datetime import UTC, datetime, timedelta
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from scripts.jsonld_graph import (
+    CURATED_LEAGUE_MODE_ROUTES,
     DATE_PUBLISHED,
     LOGO_URL,
     ORG_ID,
@@ -32,6 +34,7 @@ from scripts.jsonld_graph import (
     WEBSITE_ID,
     _load_default_games,
     build_breadcrumb_node,
+    build_dataset_node,
     build_org_description,
     build_organization_node,
     build_website_node,
@@ -292,7 +295,60 @@ def _replace_between_markers(content, start_marker, end_marker, replacement):
     return updated, True
 
 
-def render_llms_txt(games):
+def _resolve_dated_archive_dates(root_dir=None, build_date=None):
+    """Returns the 7 rolling YYYY-MM-DD dated answer archive dates (newest first)."""
+    if build_date is not None:
+        base_str = resolve_date_modified(build_date)
+        try:
+            base_dt = datetime.strptime(base_str, "%Y-%m-%d").date()
+        except ValueError:
+            base_dt = datetime.now(UTC).date()
+        return [(base_dt - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+
+    base_dir = root_dir or _ROOT_DIR
+    answers_dir = os.path.join(base_dir, "answers")
+    es_answers_dir = os.path.join(base_dir, "es", "respuestas")
+    if os.path.isdir(answers_dir):
+        disk_dates = sorted(
+            (
+                entry
+                for entry in os.listdir(answers_dir)
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry)
+                and os.path.isfile(os.path.join(answers_dir, entry, "index.html"))
+                and os.path.isfile(os.path.join(es_answers_dir, entry, "index.html"))
+            ),
+            reverse=True,
+        )
+        if disk_dates:
+            return disk_dates[:7]
+
+    today = datetime.now(UTC).date()
+    return [(today - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+
+
+def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
+    """Dynamically computes (total_urls, core_urls, dated_archive_urls) for sitemap.xml."""
+    live_games = get_live_games(games)
+    dated_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
+    home_urls = 2
+    live_game_urls = len(live_games) * 2
+    trust_legal_urls = len(TRUST_FOOTER_PAGES)
+    league_hub_urls = len(LLMS_FULL_LEAGUE_HUBS) * 2
+    league_mode_urls = len(CURATED_LEAGUE_MODE_ROUTES) * 2
+    guide_trivia_answers_urls = len(LLMS_FULL_GUIDES) * 2
+    core_urls = (
+        home_urls
+        + live_game_urls
+        + trust_legal_urls
+        + league_hub_urls
+        + league_mode_urls
+        + guide_trivia_answers_urls
+    )
+    dated_archive_urls = len(dated_dates) * 2
+    return core_urls + dated_archive_urls, core_urls, dated_archive_urls
+
+
+def render_llms_txt(games, root_dir=None, build_date=None):
     live_games = get_live_games(games)
     cadence = get_daily_cadence_time()
     freshness_en = get_dataset_cutoff(lang="en")
@@ -301,6 +357,18 @@ def render_llms_txt(games):
     mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
     review_en = get_editorial_review_date(lang="en")
     review_es = get_editorial_review_date(lang="es")
+    dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
+
+    curated_league_mode_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
+        for path in (en_path, es_path)
+    )
+    dated_archive_urls = " | ".join(
+        f"{SITE_URL}{path}"
+        for d_str in dated_archive_dates
+        for path in (f"/answers/{d_str}/", f"/es/respuestas/{d_str}/")
+    )
 
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
@@ -320,6 +388,8 @@ def render_llms_txt(games):
         f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
         f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
         f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
+        f"- **Privacy Policy (EN / ES):** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
+        f"- **Terms & Conditions (EN / ES):** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
         f"- **Leagues & Competitions Index (EN / ES):** {SITE_URL}/leagues/ | {SITE_URL}/es/ligas/",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
         f"- **La Liga / LaLiga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
@@ -345,9 +415,10 @@ def render_llms_txt(games):
         f"- **Passport FC / Pasaporte FC Strategy Guide (EN / ES):** {SITE_URL}/guides/passport-fc-strategy/ | {SITE_URL}/es/guias/estrategia-pasaporte-fc/",
         f"- **Anyone But / Cualquiera Menos Strategy Guide (EN / ES):** {SITE_URL}/guides/anyone-but-strategy/ | {SITE_URL}/es/guias/estrategia-cualquiera-menos/",
         f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
-        f"- **Curated Playable League x Mode Pages (12 EN / 12 ES):** {SITE_URL}/leagues/premier-league/club-connect/ | {SITE_URL}/leagues/premier-league/top-transfers/ | {SITE_URL}/leagues/premier-league/top-scorers/ | {SITE_URL}/leagues/premier-league/linem-up/ | {SITE_URL}/leagues/la-liga/club-connect/ | {SITE_URL}/leagues/la-liga/top-transfers/ | {SITE_URL}/leagues/la-liga/top-scorers/ | {SITE_URL}/leagues/la-liga/linem-up/ | {SITE_URL}/leagues/champions-league/club-connect/ | {SITE_URL}/leagues/champions-league/top-transfers/ | {SITE_URL}/leagues/champions-league/top-scorers/ | {SITE_URL}/leagues/champions-league/linem-up/",
+        f"- **Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} EN / {len(CURATED_LEAGUE_MODE_ROUTES)} ES):** {curated_league_mode_urls}",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
+        f"- **Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} EN / {len(dated_archive_dates)} ES):** {dated_archive_urls}",
         f"- **Full Machine-Readable Digest (llms-full.txt):** {SITE_URL}/llms-full.txt",
         "",
         "## Daily Game Modes (English)",
@@ -420,9 +491,9 @@ def render_llms_txt(games):
     return "\n".join(lines)
 
 
-def write_llms_txt(games, root_dir):
+def write_llms_txt(games, root_dir, build_date=None):
     out_path = os.path.join(root_dir, "llms.txt")
-    content = render_llms_txt(games)
+    content = render_llms_txt(games, root_dir=root_dir, build_date=build_date)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(content)
     return out_path
@@ -842,7 +913,7 @@ LLMS_FULL_GUIDES = [
 ]
 
 
-def render_llms_full_txt(games):
+def render_llms_full_txt(games, root_dir=None, build_date=None):
     """Deterministically renders the comprehensive /llms-full.txt digest from games.json and generated hub/guide metadata."""
     live_games = get_live_games(games)
     cadence = get_daily_cadence_time()
@@ -853,20 +924,14 @@ def render_llms_full_txt(games):
     review_en = get_editorial_review_date(lang="en")
     review_es = get_editorial_review_date(lang="es")
     mode_count = len(live_games)
+    total_urls, core_urls, dated_archive_urls = compute_canonical_sitemap_counts(
+        games, root_dir=root_dir, build_date=build_date
+    )
+    dated_archive_dates = _resolve_dated_archive_dates(root_dir=root_dir, build_date=build_date)
 
     var_modes_en, fixed_modes_en = get_var_mode_lists(live_games, lang="en")
     var_modes_en_str = format_localized_list(var_modes_en, lang="en")
     fixed_modes_en_str = format_localized_list(fixed_modes_en, lang="en")
-    rolling_archive_urls = 14
-    core_sitemap_urls = (
-        2  # EN + ES homepages
-        + (mode_count * 2)  # EN + ES game pages
-        + (len(LLMS_FULL_LEAGUE_HUBS) * 2)  # EN + ES league hubs
-        + (len(LLMS_FULL_GUIDES) * 2)  # EN + ES guides, trivia, answers
-        + (12 * 2)  # EN + ES curated League x Mode pages
-        + (5 * 2)  # EN + ES trust & legal pages
-    )
-    total_sitemap_urls = core_sitemap_urls + rolling_archive_urls
     lines = [
         "# Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)",
         (
@@ -881,7 +946,7 @@ def render_llms_full_txt(games):
         f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
-        f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_sitemap_urls} canonical EN/ES URLs: {core_sitemap_urls} core pages + {rolling_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
         (
@@ -922,20 +987,19 @@ def render_llms_full_txt(games):
     lines.extend(
         [
             "",
-            "## Curated Playable League x Mode Pages (12 Bilingual Pairs)",
+            f"## Curated Playable League x Mode Pages ({len(CURATED_LEAGUE_MODE_ROUTES)} Bilingual Pairs)",
             "",
-            f"- **Premier League Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/premier-league/club-connect/ | {SITE_URL}/es/ligas/premier-league/conexion-de-clubes/",
-            f"- **Premier League Top Transfers / Top Fichajes:** {SITE_URL}/leagues/premier-league/top-transfers/ | {SITE_URL}/es/ligas/premier-league/top-fichajes/",
-            f"- **Premier League Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/premier-league/top-scorers/ | {SITE_URL}/es/ligas/premier-league/maximos-goleadores/",
-            f"- **Premier League Lin'em Up / Once Inicial:** {SITE_URL}/leagues/premier-league/linem-up/ | {SITE_URL}/es/ligas/premier-league/once-inicial/",
-            f"- **La Liga Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/la-liga/club-connect/ | {SITE_URL}/es/ligas/la-liga/conexion-de-clubes/",
-            f"- **La Liga Top Transfers / Top Fichajes:** {SITE_URL}/leagues/la-liga/top-transfers/ | {SITE_URL}/es/ligas/la-liga/top-fichajes/",
-            f"- **La Liga Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/la-liga/top-scorers/ | {SITE_URL}/es/ligas/la-liga/maximos-goleadores/",
-            f"- **La Liga Lin'em Up / Once Inicial:** {SITE_URL}/leagues/la-liga/linem-up/ | {SITE_URL}/es/ligas/la-liga/once-inicial/",
-            f"- **Champions League Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/champions-league/club-connect/ | {SITE_URL}/es/ligas/champions-league/conexion-de-clubes/",
-            f"- **Champions League Top Transfers / Top Fichajes:** {SITE_URL}/leagues/champions-league/top-transfers/ | {SITE_URL}/es/ligas/champions-league/top-fichajes/",
-            f"- **Champions League Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/champions-league/top-scorers/ | {SITE_URL}/es/ligas/champions-league/maximos-goleadores/",
-            f"- **Champions League Lin'em Up / Once Inicial:** {SITE_URL}/leagues/champions-league/linem-up/ | {SITE_URL}/es/ligas/champions-league/once-inicial/",
+            *[
+                f"- **{label}:** {SITE_URL}{en_path} | {SITE_URL}{es_path}"
+                for label, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
+            ],
+            "",
+            f"## Rolling 7-Day Dated Answer Archives ({len(dated_archive_dates)} Bilingual Pairs)",
+            "",
+            *[
+                f"- **{d_str} UTC:** {SITE_URL}/answers/{d_str}/ | {SITE_URL}/es/respuestas/{d_str}/"
+                for d_str in dated_archive_dates
+            ],
         ]
     )
 
@@ -1021,9 +1085,9 @@ def render_llms_full_txt(games):
     return "\n".join(lines)
 
 
-def write_llms_full_txt(games, root_dir):
+def write_llms_full_txt(games, root_dir, build_date=None):
     out_path = os.path.join(root_dir, "llms-full.txt")
-    content = render_llms_full_txt(games)
+    content = render_llms_full_txt(games, root_dir=root_dir, build_date=build_date)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(content)
     return out_path
@@ -1743,6 +1807,7 @@ def render_homepage_faqs(games, lang="en", indent="        "):
 
 FOOTER_HUB_LINKS = {
     "en": [
+        ("/leagues/", "All Leagues"),
         ("/leagues/premier-league/", "Premier League Trivia"),
         ("/leagues/la-liga/", "La Liga Trivia"),
         ("/leagues/champions-league/", "Champions League Trivia"),
@@ -1760,9 +1825,14 @@ FOOTER_HUB_LINKS = {
         ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
         ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
         ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+        ("/guides/club-connect-strategy/", "Club Connect Strategy"),
+        ("/guides/player-chain-strategy/", "Player Chain Strategy"),
+        ("/guides/teammates-strategy/", "Teammates Strategy"),
+        ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
         ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
     ],
     "es": [
+        ("/es/ligas/", "Todas las Ligas"),
         ("/es/ligas/premier-league/", "Premier League"),
         ("/es/ligas/la-liga/", "LaLiga / La Liga"),
         ("/es/ligas/champions-league/", "Champions League"),
@@ -1780,6 +1850,10 @@ FOOTER_HUB_LINKS = {
         ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
         ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
         ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+        ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
+        ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
+        ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
+        ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
         ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
     ],
 }
@@ -1803,6 +1877,79 @@ MODE_STRATEGY_GUIDES = {
     "top_transfers": {
         "en": ("/guides/top-transfers-strategy/", "Top Transfers Strategy Guide"),
         "es": ("/es/guias/estrategia-top-fichajes/", "Guía de Estrategia Top Fichajes"),
+    },
+    "club_connect": {
+        "en": ("/guides/club-connect-strategy/", "Club Connect Strategy Guide"),
+        "es": ("/es/guias/estrategia-conexion-de-clubes/", "Guía de Estrategia Conexión de Clubes"),
+    },
+    "player_chain": {
+        "en": ("/guides/player-chain-strategy/", "Player Chain Strategy Guide"),
+        "es": (
+            "/es/guias/estrategia-cadena-de-jugadores/",
+            "Guía de Estrategia Cadena de Jugadores",
+        ),
+    },
+    "teammates": {
+        "en": ("/guides/teammates-strategy/", "Teammates Strategy Guide"),
+        "es": ("/es/guias/estrategia-companeros/", "Guía de Estrategia Compañeros"),
+    },
+    "top_scorers": {
+        "en": ("/guides/top-scorers-strategy/", "Top Scorers Strategy Guide"),
+        "es": (
+            "/es/guias/estrategia-maximos-goleadores/",
+            "Guía de Estrategia Máximos Goleadores",
+        ),
+    },
+}
+
+PROMOTED_MODE_LEAGUE_LINKS = {
+    "club_connect": {
+        "en": [
+            ("/leagues/premier-league/club-connect/", "Premier League"),
+            ("/leagues/la-liga/club-connect/", "La Liga"),
+            ("/leagues/champions-league/club-connect/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/conexion-de-clubes/", "Premier League"),
+            ("/es/ligas/la-liga/conexion-de-clubes/", "La Liga"),
+            ("/es/ligas/champions-league/conexion-de-clubes/", "Champions League"),
+        ],
+    },
+    "top_transfers": {
+        "en": [
+            ("/leagues/premier-league/top-transfers/", "Premier League"),
+            ("/leagues/la-liga/top-transfers/", "La Liga"),
+            ("/leagues/champions-league/top-transfers/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/top-fichajes/", "Premier League"),
+            ("/es/ligas/la-liga/top-fichajes/", "La Liga"),
+            ("/es/ligas/champions-league/top-fichajes/", "Champions League"),
+        ],
+    },
+    "top_scorers": {
+        "en": [
+            ("/leagues/premier-league/top-scorers/", "Premier League"),
+            ("/leagues/la-liga/top-scorers/", "La Liga"),
+            ("/leagues/champions-league/top-scorers/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/maximos-goleadores/", "Premier League"),
+            ("/es/ligas/la-liga/maximos-goleadores/", "La Liga"),
+            ("/es/ligas/champions-league/maximos-goleadores/", "Champions League"),
+        ],
+    },
+    "linem_up": {
+        "en": [
+            ("/leagues/premier-league/linem-up/", "Premier League"),
+            ("/leagues/la-liga/linem-up/", "La Liga"),
+            ("/leagues/champions-league/linem-up/", "Champions League"),
+        ],
+        "es": [
+            ("/es/ligas/premier-league/once-inicial/", "Premier League"),
+            ("/es/ligas/la-liga/once-inicial/", "La Liga"),
+            ("/es/ligas/champions-league/once-inicial/", "Champions League"),
+        ],
     },
 }
 
@@ -1982,6 +2129,31 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     guide_back_lines.append('        <span aria-hidden="true"> · </span>')
     guide_back_lines.append(f'        <a href="{alt_href}">{_escape_text(alt_label)}</a>')
 
+    league_strip_lines = []
+    league_links = PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
+    if league_links:
+        strip_label = "Jugar por Liga:" if is_es else "Play by League:"
+        all_leagues_href, all_leagues_label = (
+            ("/es/ligas/", "Todas las Ligas") if is_es else ("/leagues/", "All Leagues")
+        )
+        league_strip_lines.append(
+            '    <div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-2">'
+        )
+        league_strip_lines.append(
+            f'        <span class="uppercase tracking-wider font-bold text-on-background">{_escape_text(strip_label)}</span>'
+        )
+        for idx, (l_href, l_label) in enumerate(league_links):
+            if idx > 0:
+                league_strip_lines.append('        <span aria-hidden="true">·</span>')
+            league_strip_lines.append(
+                f'        <a href="{l_href}" class="text-accent hover:underline font-semibold">{_escape_text(l_label)}</a>'
+            )
+        league_strip_lines.append('        <span aria-hidden="true">·</span>')
+        league_strip_lines.append(
+            f'        <a href="{all_leagues_href}" class="hover:text-accent hover:underline transition-colors">{_escape_text(all_leagues_label)}</a>'
+        )
+        league_strip_lines.append("    </div>")
+
     raw = "\n".join(
         [
             '<section class="fa-suggestions-wrapper">',
@@ -1992,6 +2164,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             '    <div class="fa-suggestions-grid">',
             *card_lines,
             "    </div>",
+            *league_strip_lines,
             '    <div class="fa-suggestions-back">',
             *guide_back_lines,
             "    </div>",
@@ -2075,10 +2248,17 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
     return updated
 
 
-def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=None):
-    """Updates Organization.description, canonical #website node, and page dates inside JSON-LD script blocks."""
+def _sync_org_description_in_jsonld(
+    content, games, lang="en", date_modified=None, include_dataset=False
+):
+    """Updates Organization.description, canonical #website node, optional Dataset node, and page dates inside JSON-LD script blocks."""
     target_desc = build_org_description(games, lang=lang)
     website_node = build_website_node(lang=lang)
+    dataset_node = (
+        build_dataset_node(lang=lang, date_modified=date_modified or DATE_PUBLISHED)
+        if include_dataset
+        else None
+    )
     page_types = {"AboutPage", "ContactPage", "WebPage"}
 
     def _replace_ld(match):
@@ -2093,7 +2273,9 @@ def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=Non
         nodes = data["@graph"] if has_graph else ([data] if isinstance(data, dict) else [])
 
         has_top_website = False
+        has_dataset = False
         org_idx = -1
+        website_idx = -1
         for idx, node in enumerate(nodes):
             if not isinstance(node, dict):
                 continue
@@ -2105,8 +2287,14 @@ def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=Non
                     changed = True
             elif ntype == "WebSite":
                 has_top_website = True
+                website_idx = idx
                 if node != website_node:
                     nodes[idx] = website_node
+                    changed = True
+            elif ntype == "Dataset" and dataset_node is not None:
+                has_dataset = True
+                if node != dataset_node:
+                    nodes[idx] = dataset_node
                     changed = True
             elif ntype in page_types:
                 if date_modified:
@@ -2123,6 +2311,14 @@ def _sync_org_description_in_jsonld(content, games, lang="en", date_modified=Non
         if has_graph and not has_top_website:
             insert_at = org_idx + 1 if org_idx >= 0 else 0
             nodes.insert(insert_at, website_node)
+            website_idx = insert_at
+            changed = True
+
+        if has_graph and dataset_node is not None and not has_dataset:
+            insert_at = (
+                (website_idx + 1) if website_idx >= 0 else (org_idx + 1 if org_idx >= 0 else 0)
+            )
+            nodes.insert(insert_at, dataset_node)
             changed = True
 
         if not changed:
@@ -2170,9 +2366,12 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
             f"Missing GEO markers <!-- GEO:LEGAL_FOOTER_LINKS_START -->..<!-- GEO:LEGAL_FOOTER_LINKS_END --> in {file_path}"
         )
 
-    # First sync Organization/WebSite nodes without changing dateModified, then compute
+    # First sync Organization/WebSite/Dataset nodes without changing dateModified, then compute
     # the normalized content hash (which strips dateModified) to resolve stable lastmod.
-    content = _sync_org_description_in_jsonld(content, games, lang=lang, date_modified=None)
+    is_about_page = os.path.basename(file_path) == "about.html"
+    content = _sync_org_description_in_jsonld(
+        content, games, lang=lang, date_modified=None, include_dataset=is_about_page
+    )
     resolved_lastmod = resolve_manifest_lastmod(
         rel_path,
         html_content=content,
@@ -2180,7 +2379,11 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
         root_dir=base_dir,
     )
     content = _sync_org_description_in_jsonld(
-        content, games, lang=lang, date_modified=resolved_lastmod
+        content,
+        games,
+        lang=lang,
+        date_modified=resolved_lastmod,
+        include_dataset=is_about_page,
     )
 
     with open(file_path, "w", encoding="utf-8") as f:
@@ -2233,8 +2436,8 @@ def sync_game_template(
 
 def generate_all_geo_surfaces(games, root_dir, build_date=None):
     """Regenerates llms.txt, llms-full.txt, index.html, es/index.html, templates/*_template.html GEO blocks, and all 10 EN/ES trust page footers deterministically from games.json."""
-    llms_path = write_llms_txt(games, root_dir)
-    llms_full_path = write_llms_full_txt(games, root_dir)
+    llms_path = write_llms_txt(games, root_dir, build_date=build_date)
+    llms_full_path = write_llms_full_txt(games, root_dir, build_date=build_date)
     en_home = sync_homepage(
         games, os.path.join(root_dir, "index.html"), lang="en", build_date=build_date
     )

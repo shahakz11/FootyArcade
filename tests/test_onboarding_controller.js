@@ -796,4 +796,101 @@ function createDomHarness({
   );
 }
 
+// ── Test 11: Teammates uses timelapse icon, deduplicates 10 ROUNDS / 10 RONDAS, and omits 0 LIVES badge ──
+{
+  // 11a. English Teammates modal
+  const hEn = createDomHarness({ pathname: '/games/teammates.html', lang: 'en' });
+  assert(!hEn.htpModal.classList.contains('hidden'), 'Teammates EN must auto-open on first visit');
+  const bodyEn = hEn.htpCard.querySelector('[data-htp-body="true"]');
+  assert(bodyEn, 'Teammates EN hydrated body must exist');
+  assert(
+    bodyEn.innerHTML.includes('>timelapse</span>'),
+    'Teammates EN must render timelapse icon instead of favorite'
+  );
+  assert(
+    !bodyEn.innerHTML.includes('>favorite</span>'),
+    'Teammates EN must NOT render favorite heart icon'
+  );
+  const enRoundsMatches = bodyEn.innerHTML.match(/10 rounds/gi) || [];
+  assert.strictEqual(
+    enRoundsMatches.length,
+    1,
+    `Teammates EN must render "10 ROUNDS" exactly once, found ${enRoundsMatches.length}`
+  );
+  assert(
+    bodyEn.innerHTML.includes('EASIEST → HARDEST'),
+    'Teammates EN example header must show EASIEST → HARDEST'
+  );
+  assert(
+    bodyEn.innerHTML.includes('Unlimited guesses or skip.'),
+    'Teammates EN rule 3 must describe unlimited guesses or skip'
+  );
+
+  // 11b. Spanish Teammates modal
+  const hEs = createDomHarness({ pathname: '/es/games/teammates.html', lang: 'es' });
+  assert(!hEs.htpModal.classList.contains('hidden'), 'Teammates ES must auto-open on first visit');
+  const bodyEs = hEs.htpCard.querySelector('[data-htp-body="true"]');
+  assert(bodyEs, 'Teammates ES hydrated body must exist');
+  assert(
+    bodyEs.innerHTML.includes('>timelapse</span>'),
+    'Teammates ES must render timelapse icon instead of favorite'
+  );
+  assert(
+    !bodyEs.innerHTML.includes('>favorite</span>'),
+    'Teammates ES must NOT render favorite heart icon'
+  );
+  const esRondasMatches = bodyEs.innerHTML.match(/10 rondas/gi) || [];
+  assert.strictEqual(
+    esRondasMatches.length,
+    1,
+    `Teammates ES must render "10 RONDAS" exactly once, found ${esRondasMatches.length}`
+  );
+  assert(
+    bodyEs.innerHTML.includes('MÁS FÁCIL → MÁS DIFÍCIL'),
+    'Teammates ES example header must show MÁS FÁCIL → MÁS DIFÍCIL'
+  );
+  assert(
+    bodyEs.innerHTML.includes('Intentos ilimitados o salta.'),
+    'Teammates ES rule 3 must describe unlimited guesses or skip'
+  );
+
+  // 11c. Lives-based mode reusing r10 (more_or_less) keeps favorite heart icon and 5 LIVES badge
+  const hMol = createDomHarness({ pathname: '/games/more_or_less.html', lang: 'en' });
+  const bodyMol = hMol.htpCard.querySelector('[data-htp-body="true"]');
+  assert(bodyMol.innerHTML.includes('>favorite</span>'), 'more_or_less must keep favorite icon');
+  assert(bodyMol.innerHTML.includes('5 LIVES'), 'more_or_less must keep 5 LIVES badge');
+  assert(
+    bodyMol.innerHTML.includes('10 ROUNDS'),
+    'more_or_less must keep 10 ROUNDS example header'
+  );
+
+  // 11d. Mode with initialLives === 0 and no livesLabel omits lives badge pill (never renders 0 LIVES / 0 VIDAS)
+  const hZero = createDomHarness({ pathname: '/games/teammates.html', lang: 'en' });
+  hZero.FootyUI.ONBOARDING_REGISTRY.zero_lives_no_label = {
+    initialLives: 0,
+    hasVar: false,
+    example: { kind: 'chain', h: 'DEMO', n: [['#1', 'h']], ar: '→' },
+    rules: { en: ['Rule 1.', 'Rule 2.', 'Rule 3.'], es: ['Regla 1.', 'Regla 2.', 'Regla 3.'] },
+  };
+  hZero.win.GAME_ID = 'zero_lives_no_label';
+  delete hZero.htpModal.dataset.htp;
+  hZero.FootyUI.initHowToPlay();
+  const bodyZero = hZero.htpCard.querySelector('[data-htp-body="true"]');
+  assert(!bodyZero.innerHTML.includes('0 LIVES'), 'Must never render 0 LIVES badge');
+  assert(!bodyZero.innerHTML.includes('0 VIDAS'), 'Must never render 0 VIDAS badge');
+  assert(!bodyZero.innerHTML.includes('>favorite</span>'), 'Must not render favorite icon');
+  assert(
+    !bodyZero.innerHTML.includes('>timelapse</span>'),
+    'Must not render timelapse icon without livesLabel'
+  );
+  assert(
+    !bodyZero.innerHTML.includes('class="htp-k"'),
+    'Must omit lives badge pill when initialLives is 0 and livesLabel is absent'
+  );
+
+  console.log(
+    '✓ Test 11 passed: Teammates uses timelapse icon, deduplicates rounds copy (EN/ES), preserves lives modes, and omits 0 LIVES badge'
+  );
+}
+
 console.log('\n🎉 ALL ONBOARDING CONTROLLER TESTS PASSED!');

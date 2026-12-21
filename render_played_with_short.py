@@ -42,14 +42,20 @@ from scripts.brand_tokens import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
+    DEFAULT_CAPTION_SAFE_X,
+    DEFAULT_CAPTION_SAFE_Y,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
+    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
+    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
+    mix_narration_over_bed,
     open_rawvideo_ffmpeg_pipe,
+    prepare_narrated_audio_and_captions,
 )
 
 WIDTH = 1080
@@ -574,7 +580,7 @@ def _build_played_with_ui_overlay(
     )
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (content_cx, SAFE_BOTTOM - 175),
+        (content_cx, SAFE_BOTTOM - 220),
         cta1_text,
         font=font_cta1,
         fill_color=TEXT_CRISP_RGB,
@@ -584,7 +590,7 @@ def _build_played_with_ui_overlay(
     )
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (content_cx, SAFE_BOTTOM - 100),
+        (content_cx, SAFE_BOTTOM - 165),
         cta2_text,
         font=font_cta2,
         fill_color=PITCH_NEON_RGB,
@@ -604,6 +610,8 @@ def render_played_with_frame(
     font_size: int | None = None,
     lang: str = "en",
     state_cache: dict[Any, Image.Image] | None = None,
+    caption_text: str | None = None,
+    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Played With Short:
@@ -683,7 +691,59 @@ def render_played_with_frame(
             lang=norm_lang,
         )
 
-    return Image.alpha_composite(base, ui_overlay)
+    composited = Image.alpha_composite(base, ui_overlay)
+    if caption_text:
+        composited = draw_caption_overlay(
+            composited,
+            caption_text,
+            cache=caption_cache,
+            safe_x=DEFAULT_CAPTION_SAFE_X,
+            safe_y=DEFAULT_CAPTION_SAFE_Y,
+            font_size=34,
+            min_font_size=22,
+            max_lines=2,
+            padding_x=24,
+            padding_y=10,
+            line_spacing=6,
+        )
+    return composited
+
+
+def build_played_with_narration_cues(
+    puzzle_data: dict,
+    duration: float = DURATION_SEC,
+    lang: str = "en",
+) -> list[tuple[str, float]]:
+    """Builds concise bilingual narration cues synced to the Played With clue ladder and CTA."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    steps = puzzle_data.get("steps", [])
+    if not steps:
+        return []
+    teammate_names = [s.get("teammate_name", "") for s in steps[:5] if s.get("teammate_name")]
+    if not teammate_names:
+        return []
+
+    cta_ts = max(4.2, float(duration) * 0.72)
+    if norm_lang == "es":
+        if len(teammate_names) >= 2:
+            joined = ", ".join(teammate_names[:-1]) + f" y {teammate_names[-1]}"
+        else:
+            joined = ", ".join(teammate_names)
+        return [
+            ("¿Quién soy?", 0.15),
+            (f"Jugué con {joined}.", 1.2),
+            ("¡Deja tu respuesta en comentarios!", cta_ts),
+        ]
+
+    if len(teammate_names) >= 2:
+        joined = ", ".join(teammate_names[:-1]) + f" and {teammate_names[-1]}"
+    else:
+        joined = ", ".join(teammate_names)
+    return [
+        ("Who am I?", 0.15),
+        (f"I played with {joined}.", 1.2),
+        ("Drop your guess in the comments!", cta_ts),
+    ]
 
 
 def synthesize_played_with_narration(
@@ -744,34 +804,16 @@ def _mix_narration_and_music(
     narration_wav: str, music_path: str | None, mixed_wav_path: str, duration: float
 ) -> str:
     """Mixes narration WAV over ducked background music (or returns narration WAV directly)."""
-    if not music_path or not os.path.exists(music_path):
-        return narration_wav
-    try:
-        cmd = [
-            FFMPEG_EXE,
-            "-y",
-            "-i",
-            narration_wav,
-            "-stream_loop",
-            "-1",
-            "-i",
-            music_path,
-            "-filter_complex",
-            f"[0:a]volume=1.0[v];[1:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:dropout_transition=2,atrim=0:{duration:.2f}[a]",
-            "-map",
-            "[a]",
-            "-ar",
-            "44100",
-            "-ac",
-            "2",
-            mixed_wav_path,
-        ]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if os.path.exists(mixed_wav_path) and os.path.getsize(mixed_wav_path) > 0:
-            return mixed_wav_path
-    except Exception as e:
-        print(f"⚠️ Could not mix narration with music ({e}), using narration WAV directly.")
-    return narration_wav
+    return mix_narration_over_bed(
+        narration_wav,
+        music_path,
+        mixed_wav_path,
+        duration,
+        bed_volume=0.22,
+        voice_volume=1.0,
+        loop_bed=True,
+        ffmpeg_exe=FFMPEG_EXE,
+    )
 
 
 def render_played_with_video(
@@ -816,29 +858,9 @@ def render_played_with_video(
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    resolved_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
-    loop_audio = True
-    mixed_audio_tmp = None
-
-    if norm_lang == "es":
-        narration_wav = os.path.splitext(output_path)[0] + "_narration_es.wav"
-        generated_wav = synthesize_played_with_narration(puzzle_data, narration_wav, lang="es")
-        if generated_wav:
-            mixed_audio_tmp = os.path.splitext(output_path)[0] + "_mixed_es.wav"
-            resolved_audio = _mix_narration_and_music(
-                generated_wav, resolved_audio, mixed_audio_tmp, duration
-            )
-            loop_audio = False
-
-    cmd = build_rawvideo_pipe_cmd(
-        output_path,
-        width=WIDTH,
-        height=HEIGHT,
-        fps=fps,
-        audio_input=resolved_audio,
-        loop_audio=loop_audio,
-        faststart=True,
-        ffmpeg_exe=FFMPEG_EXE,
+    bed_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
+    narration_cues = build_played_with_narration_cues(
+        puzzle_data, duration=duration, lang=norm_lang
     )
 
     adaptive_size = calculate_adaptive_font_size(
@@ -849,47 +871,58 @@ def render_played_with_video(
     )
 
     state_cache: dict[Any, Image.Image] = {}
+    caption_cache: dict[Any, Image.Image] = {}
     try:
-        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-            for f_idx in range(total_frames):
-                ret, frame = cap.read()
-                if not ret:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        with prepare_narrated_audio_and_captions(
+            narration_cues,
+            duration,
+            bed_audio_path=bed_audio,
+            lang=norm_lang,
+            rate="+18%",
+            bed_volume=0.22,
+            loop_bed=True,
+            ffmpeg_exe=FFMPEG_EXE,
+        ) as (resolved_audio, caption_schedule):
+            loop_audio = bool(resolved_audio and resolved_audio == bed_audio)
+            cmd = build_rawvideo_pipe_cmd(
+                output_path,
+                width=WIDTH,
+                height=HEIGHT,
+                fps=fps,
+                audio_input=resolved_audio,
+                loop_audio=loop_audio,
+                faststart=True,
+                ffmpeg_exe=FFMPEG_EXE,
+            )
+            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+                for f_idx in range(total_frames):
                     ret, frame = cap.read()
-                if not ret:
-                    raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
+                    if not ret:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        ret, frame = cap.read()
+                    if not ret:
+                        raise OSError(f"Failed to read frame {f_idx} from {bg_clip}")
 
-                pil_frame = render_played_with_frame(
-                    frame,
-                    puzzle_data,
-                    frame_idx=f_idx,
-                    total_frames=total_frames,
-                    font_size=adaptive_size,
-                    lang=norm_lang,
-                    state_cache=state_cache,
-                )
+                    active_caption = get_active_caption_text(caption_schedule, f_idx / float(fps))
+                    pil_frame = render_played_with_frame(
+                        frame,
+                        puzzle_data,
+                        frame_idx=f_idx,
+                        total_frames=total_frames,
+                        font_size=adaptive_size,
+                        lang=norm_lang,
+                        state_cache=state_cache,
+                        caption_text=active_caption,
+                        caption_cache=caption_cache,
+                    )
 
-                pipe_stdin.write(pil_frame.convert("RGB").tobytes())
+                    pipe_stdin.write(pil_frame.convert("RGB").tobytes())
 
-                if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
-                    pct = ((f_idx + 1) / float(total_frames)) * 100.0
-                    print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
+                    if (f_idx + 1) % 45 == 0 or f_idx == total_frames - 1:
+                        pct = ((f_idx + 1) / float(total_frames)) * 100.0
+                        print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
     finally:
         cap.release()
-        if (
-            mixed_audio_tmp
-            and os.path.exists(mixed_audio_tmp)
-            and mixed_audio_tmp != resolved_audio
-        ):
-            try:
-                os.remove(mixed_audio_tmp)
-            except OSError:
-                pass
-        elif mixed_audio_tmp and os.path.exists(mixed_audio_tmp):
-            try:
-                os.remove(mixed_audio_tmp)
-            except OSError:
-                pass
 
     print(
         f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"

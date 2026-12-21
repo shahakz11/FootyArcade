@@ -29,6 +29,7 @@ from scripts.jsonld_graph import (
     ORG_ID,
     WEBSITE_ID,
     build_breadcrumb_node,
+    build_dataset_node,
     build_organization_node,
     build_website_node,
 )
@@ -1612,6 +1613,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         "@graph": [
             build_organization_node(games=live_games, lang=lang),
             build_website_node(lang=lang),
+            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
             {
                 "@type": "CollectionPage",
                 "@id": canonical_url,
@@ -2011,6 +2013,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         "@graph": [
             build_organization_node(lang=lang),
             build_website_node(lang=lang),
+            build_dataset_node(lang=lang, date_modified=today_str),
             {
                 "@type": "CollectionPage",
                 "@id": canonical_url,
@@ -2165,13 +2168,22 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         compact_jsonld=True,
         extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+    head_html = re.sub(r"\n[ \t]+", "\n", head_html)
+    header_html = re.sub(
+        r">\n+<",
+        "><",
+        re.sub(r"\n[ \t]+", "\n", hubs_mod.render_header(lang, asset_prefix, en_path, es_path)),
+    )
+    footer_html = re.sub(
+        r">\n+<",
+        "><",
+        re.sub(r"\n[ \t]+", "\n", hubs_mod.render_footer(lang, asset_prefix)),
+    )
 
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
-{header_html}
-<main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
+    main_html = re.sub(
+        r">\n+<",
+        "><",
+        f"""<main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
 <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
 <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
 <span aria-hidden="true">/</span>
@@ -2207,7 +2219,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-{chr(10).join(cards_html)}
+{"".join(cards_html)}
 </div>
 </section>
 <section id="seven-day-solutions" class="space-y-4">
@@ -2216,7 +2228,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Página dedicada por fecha UTC · Con tableros jugables" if is_es else "Dedicated UTC archive pages · With playable boards"}</span>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-{chr(10).join(recap_links_html)}
+{"".join(recap_links_html)}
 </div>
 </section>
 <section id="today-answers-policy" class="glass-card rounded-2xl p-6 border border-[#10b981]/30 space-y-3">
@@ -2226,7 +2238,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 <a href="{guides_href}" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase">{esc(guides_cta_lbl)}</a>
 <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase">{esc(yest_toggles_lbl)}</a>
 </div>
-</section>
+</section>""",
+    )
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+{header_html}
+{main_html}
 <section id="faq" class="space-y-4">
 <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
 <div class="space-y-3">
@@ -2310,7 +2328,7 @@ def render_dated_answers_archive_page(
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": d_str,
-                "dateModified": today_str,
+                "dateModified": d_str,
                 "isPartOf": {"@id": WEBSITE_ID},
                 "publisher": {"@id": ORG_ID},
                 "mainEntity": {"@id": itemlist_id},

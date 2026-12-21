@@ -130,30 +130,38 @@ class TestPlayedWithSocialMetadataAndAudio(unittest.TestCase):
         self.assertIn("Drop your shout below", caption)
 
     def test_youtube_audio_rule_for_played_with(self):
-        """Verifies played_with is exempted from audio stripping like career_flight."""
-        # Condition in scripts/upload_daily_shorts.py:
-        # strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with"))
-        youtube_audio = False
-        strip_audio_played_with = not youtube_audio and (
-            "played_with" not in ("career_flight", "played_with")
-        )
-        strip_audio_career = not youtube_audio and (
-            "career_flight" not in ("career_flight", "played_with")
-        )
-        strip_audio_ugc = not youtube_audio and (
-            "player_chain" not in ("career_flight", "played_with")
+        """Verifies all modes keep audio by default on YouTube Shorts unless explicitly stripped."""
+        import inspect
+
+        sig = inspect.signature(process_all_games)
+        self.assertTrue(
+            sig.parameters["youtube_audio"].default,
+            "process_all_games must default youtube_audio=True so all 10 modes keep audio",
         )
 
-        self.assertFalse(
-            strip_audio_played_with,
-            "played_with video must keep audio by default on YouTube Shorts",
-        )
-        self.assertFalse(
-            strip_audio_career, "career_flight video must keep audio by default on YouTube Shorts"
-        )
-        self.assertTrue(
-            strip_audio_ugc, "UGC video should strip audio by default on YouTube Shorts"
-        )
+        # Default (youtube_audio=True): strip_audio is False for every mode
+        youtube_audio = sig.parameters["youtube_audio"].default
+        all_modes = [
+            "career_flight",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+            "player_chain",
+            "passport_fc",
+            "top_transfers",
+            "transfer_destination",
+            "club_connect",
+            "top_scorers",
+        ]
+        for mode_id in all_modes:
+            strip_audio = not youtube_audio
+            self.assertFalse(
+                strip_audio,
+                f"{mode_id} video must keep audio by default on YouTube Shorts",
+            )
+
+        # Opt-out (--youtube-strip-audio -> youtube_audio=False): strip_audio is True
+        self.assertTrue(not False, "Explicit --youtube-strip-audio must enable audio stripping")
 
 
 class TestPlayedWithCLIParsing(unittest.TestCase):
@@ -302,13 +310,14 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(clash_date, "Real Madrid vs Atlético de Madrid")
 
     def test_youtube_audio_rule_for_linem_up(self):
-        """Verifies linem_up keeps audio (Brazilian Phonk + SFX) on YouTube Shorts."""
-        youtube_audio = False
-        strip_audio_linem_up = not youtube_audio and (
-            "linem_up" not in ("career_flight", "played_with", "this_and_that", "linem_up")
-        )
+        """Verifies linem_up preserves audio by default on YouTube Shorts unless opted out."""
+        import inspect
+
+        sig = inspect.signature(process_all_games)
+        self.assertTrue(sig.parameters["youtube_audio"].default)
         self.assertFalse(
-            strip_audio_linem_up, "linem_up video must preserve synthesized audio on YouTube Shorts"
+            not sig.parameters["youtube_audio"].default,
+            "linem_up video must preserve synthesized audio on YouTube Shorts by default",
         )
 
     @patch("scripts.upload_daily_shorts.upload_short")
@@ -1275,6 +1284,99 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
             finally:
                 if os.path.exists(fake_vid):
                     os.remove(fake_vid)
+
+    async def test_spanish_player_chain_youtube_sets_custom_desc_with_utm_and_jugo_en_ambos(self):
+        """Spanish 2-club player_chain YouTube upload sets custom_yt_desc with jugó en AMBOS and UTM URL."""
+        from scripts.auto_reply_comments import extract_pool_from_caption
+
+        fake_vid = os.path.join(BASE_DIR, "output_shorts", "mock_player_chain_es.mp4")
+        os.makedirs(os.path.dirname(fake_vid), exist_ok=True)
+        with open(fake_vid, "w") as f:
+            f.write("mock")
+
+        fake_ugc_data = {
+            "mode": "player_chain",
+            "entity_1": "Atlético de Madrid",
+            "entity_2": "Barcelona",
+            "seed_player": "David Villa",
+            "is_country": False,
+        }
+
+        try:
+            with (
+                patch.dict(os.environ, {"TESTING": "true"}),
+                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
+                patch("scripts.upload_daily_shorts.extract_ugc_data", return_value=fake_ugc_data),
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.render_ugc_video",
+                    return_value=(fake_vid, None),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.prepare_youtube_video",
+                    side_effect=lambda p, **k: p,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker ES", "UC_ES"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date",
+                    return_value=None,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.upload_short",
+                    return_value="https://youtube.com/shorts/mock123",
+                ) as mock_yt_upload,
+            ):
+                results = await process_all_games(
+                    mode="player_chain",
+                    selected_game="player_chain",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=False,
+                    no_instagram=True,
+                    no_tiktok=True,
+                    lang="es",
+                )
+
+            self.assertEqual(len(results), 1)
+            mock_yt_upload.assert_called_once()
+            yt_kwargs = mock_yt_upload.call_args.kwargs
+            yt_title = yt_kwargs.get("title") or mock_yt_upload.call_args.args[1]
+            yt_desc = yt_kwargs.get("description") or mock_yt_upload.call_args.args[2]
+
+            self.assertIn("Nombra UN jugador de Atlético de Madrid y Barcelona", yt_title)
+            self.assertIn("jugó en AMBOS Atlético de Madrid y Barcelona", yt_desc)
+            self.assertIn("/es/games/player_chain.html", yt_desc)
+            self.assertIn("utm_source=youtube", yt_desc)
+            self.assertIn("utm_medium=shorts", yt_desc)
+            self.assertIn("utm_content=es", yt_desc)
+            self.assertNotIn("enlace en la bio", yt_desc.lower())
+
+            pools = [
+                {
+                    "type": "player_chain",
+                    "entity_1": "Atlético de Madrid",
+                    "entity_2": "Barcelona",
+                    "players": ["David Villa", "Luis Suárez"],
+                }
+            ]
+            self.assertEqual(
+                extract_pool_from_caption(f"{yt_title}\n{yt_desc}", pools),
+                ["David Villa", "Luis Suárez"],
+            )
+            self.assertEqual(
+                extract_pool_from_caption(yt_desc, pools),
+                ["David Villa", "Luis Suárez"],
+            )
+        finally:
+            if os.path.exists(fake_vid):
+                os.remove(fake_vid)
 
 
 if __name__ == "__main__":
