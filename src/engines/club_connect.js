@@ -68,12 +68,26 @@ FootyUI.bootGamePermalink(
 
     // ── FootyUI components ────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
+
+    function isActiveLeagueMode() {
+      const pathname =
+        typeof window !== 'undefined' && window.location && window.location.pathname
+          ? window.location.pathname
+          : '';
+      if (/_(?:p|d)\d+\.html$/i.test(pathname)) return false;
+      const active =
+        typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
+          ? window.FootyLeagueMode.active
+          : null;
+      return Boolean(active && active.slug && (!active.gameId || active.gameId === GAME_ID));
+    }
+
     const varLifecycle =
       typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
         ? FootyUI.createVarLifecycleController({
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
-            onEndGame: () => endGame(false),
+            onEndGame: () => endGame(false, 'out_of_lives'),
           })
         : null;
 
@@ -125,12 +139,24 @@ FootyUI.bootGamePermalink(
       },
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks }) => {
         gameOver = true;
+        const restoredLives =
+          typeof result.lives === 'number' && Number.isFinite(result.lives)
+            ? result.lives
+            : result.won
+              ? INITIAL_LIVES
+              : 0;
+        if (livesCtrl) {
+          livesCtrl.set(restoredLives, { silent: true });
+        }
+        const restoredReason = !result.won
+          ? result.outcomeReason || (restoredLives > 0 ? 'give_up' : 'out_of_lives')
+          : null;
         for (let i = 0; i < totalPlayers; i++) revealCard(i);
         markAnswerCards(result.won ? 'won' : 'lost');
 
         document.getElementById('fa-guess-panel').style.display = 'none';
 
-        showResultModal(result.won, result.score, stats, bitLinks, isRestore);
+        showResultModal(result.won, result.score, stats, bitLinks, isRestore, restoredReason);
         if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
       },
     });
@@ -146,7 +172,7 @@ FootyUI.bootGamePermalink(
           isGameOver: () => gameOver,
           onDead: () => {
             if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
-              endGame(false);
+              endGame(false, 'out_of_lives');
             }
           },
         },
@@ -233,7 +259,7 @@ FootyUI.bootGamePermalink(
             lives: livesCtrl.get(),
             target: activeGameData.club,
           });
-          endGame(false);
+          endGame(false, 'give_up');
         },
       });
     });
@@ -514,7 +540,7 @@ FootyUI.bootGamePermalink(
           varLifecycle.handleLifeLoss({
             livesCtrl,
             guessName: guessedName,
-            onEndGame: () => endGame(false),
+            onEndGame: () => endGame(false, 'out_of_lives'),
             delayMs: 5800,
           });
         } else {
@@ -584,7 +610,7 @@ FootyUI.bootGamePermalink(
     }
 
     // ─────────────────────────────────────────────────────────
-    function endGame(won) {
+    function endGame(won, reason = null) {
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
 
@@ -597,19 +623,32 @@ FootyUI.bootGamePermalink(
       // Score = number of cards needed (1 = perfect, 5 = barely got it / gave up)
       // For losses score = totalPlayers (all revealed, still wrong)
       const score = won ? revealedCount : totalPlayers;
+      const livesLeft = livesCtrl ? livesCtrl.get() : 0;
+      const resolvedReason = !won ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
 
-      const stats = storage.recordResult(puzzleNum, won, score, totalPlayers, isBackInTime);
+      const stats = storage.recordResult(
+        puzzleNum,
+        won,
+        score,
+        totalPlayers,
+        isBackInTime,
+        won ? 'win' : 'loss',
+        {
+          lives: livesLeft,
+          ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
+        }
+      );
       const bitLinks = isBackInTime
         ? []
         : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
       setTimeout(() => {
-        showResultModal(won, score, stats, bitLinks);
+        showResultModal(won, score, stats, bitLinks, false, resolvedReason);
         if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
       }, 750);
     }
 
-    function showResultModal(won, score, stats, bitLinks, isRestore = false) {
+    function showResultModal(won, score, stats, bitLinks, isRestore = false, outcomeReason = null) {
       // Populate the answer block (mystery club name)
       const answerBlock = document.getElementById('modal-answer-block');
       if (answerBlock) answerBlock.classList.remove('hidden');
@@ -662,20 +701,28 @@ FootyUI.bootGamePermalink(
           modalMessage = FootyI18n.t('cc_win_reveals_msg', { club: activeGameData.club, score });
         }
       } else {
-        modalMessage = FootyI18n.t('cc_loss_msg', { club: activeGameData.club });
+        modalMessage = FootyI18n.t(isActiveLeagueMode() ? 'cc_loss_msg_league' : 'cc_loss_msg', {
+          club: activeGameData.club,
+        });
       }
+
+      const livesLeft = livesCtrl ? livesCtrl.get() : 0;
+      const resolvedOutcomeReason = !won
+        ? outcomeReason || (livesLeft > 0 ? 'give_up' : 'out_of_lives')
+        : null;
 
       modal.show({
         isRestore,
         gameId: GAME_ID,
         won,
+        ...(resolvedOutcomeReason ? { outcomeReason: resolvedOutcomeReason } : {}),
         title: won
           ? FootyI18n.t('cc_connected_title', 'CONNECTED!')
           : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
         message: modalMessage,
         score,
         maxScore: totalPlayers,
-        lives: livesCtrl.get(),
+        lives: livesLeft,
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
         targetName: activeGameData.club,

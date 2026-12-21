@@ -507,24 +507,6 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
                 f"passport_fc mismatch on {sample!r}",
             )
 
-    def test_build_played_with_datasets_parity(self):
-        mod = _import_with_optional_stubs("build_played_with_datasets", ["pandas", "kagglehub"])
-
-        def legacy_normalize_string(s):
-            if not s:
-                return ""
-            nfkd = unicodedata.normalize("NFKD", s)
-            return "".join(c for c in nfkd if not unicodedata.combining(c)).strip()
-
-        for sample in PARITY_CORPUS:
-            if sample is not None and not isinstance(sample, str):
-                continue
-            self.assertEqual(
-                mod.normalize_string(sample),
-                legacy_normalize_string(sample),
-                f"played_with mismatch on {sample!r}",
-            )
-
     def test_build_this_and_that_datasets_parity(self):
         mod = importlib.import_module("build_this_and_that_datasets")
         for sample in PARITY_CORPUS:

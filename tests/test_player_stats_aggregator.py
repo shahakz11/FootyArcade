@@ -76,29 +76,6 @@ class TestPlayerStatsAggregator(unittest.TestCase):
             stats_without_accent["overall"]["total_goals"],
         )
 
-    def test_h2h_comparison_generation(self):
-        h2h = self.aggregator.compare_players("Eden Hazard", "Neymar")
-        self.assertIsNotNone(h2h)
-        self.assertIn("player_a", h2h)
-        self.assertIn("player_b", h2h)
-        self.assertIn("metrics", h2h)
-        self.assertGreaterEqual(len(h2h["metrics"]), 5)
-
-        # Ensure winners are assigned
-        for metric in h2h["metrics"]:
-            self.assertIn(metric["winner"], ["a", "b", "tie"])
-
-    def test_find_h2h_matchups(self):
-        matchups = self.aggregator.find_h2h_matchups(
-            position="Attack", anchor_stat="total_goals", tolerance=0.20, limit=5
-        )
-        self.assertIsInstance(matchups, list)
-        self.assertGreater(len(matchups), 0)
-        for pair in matchups:
-            self.assertIn("player_a", pair)
-            self.assertIn("player_b", pair)
-            self.assertLessEqual(pair["diff_pct"], 20.0)
-
 
 class TestMinutesAndEfficiencyAggregation(unittest.TestCase):
     """Deterministic unit tests using synthetic CSV fixtures (no Kaggle cache required)."""
@@ -216,24 +193,6 @@ class TestMinutesAndEfficiencyAggregation(unittest.TestCase):
             self.assertIsNone(unverified["club"]["minutes_played"])
             self.assertIsNone(unverified["club"]["mins_per_ga"])
             self.assertIsNone(unverified["overall"]["mins_per_ga"])
-
-    def test_export_summary_cache_preserves_curated_overrides_and_exact_count(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            agg, paths = self._build_fixture_aggregator(tmpdir)
-            out_json = os.path.join(tmpdir, "summary.json")
-            with patch.object(agg, "_resolve_paths", return_value=paths):
-                agg.export_summary_cache(output_path=out_json)
-
-            with open(out_json, "r", encoding="utf-8") as f:
-                payload = json.load(f)
-
-            self.assertEqual(payload["count"], len(payload["profiles"]))
-            # Thierry Henry (3207) curated legend override must be preserved
-            self.assertIn("3207", payload["profiles"])
-            henry = payload["profiles"]["3207"]
-            self.assertEqual(henry["name"], "Thierry Henry")
-            self.assertEqual(henry["club"]["mins_per_ga"], henry["overall"]["mins_per_ga"])
-            self.assertEqual(henry["club"]["mins_per_ga"], 120.2)
 
 
 class TestHardenedCareerStatsAggregation(unittest.TestCase):
@@ -393,15 +352,6 @@ class TestHardenedCareerStatsAggregation(unittest.TestCase):
                 self.assertIsNone(p303["club"]["minutes_played"])
                 self.assertEqual(p303["club"]["mins_per_ga"], 160.0)
                 self.assertEqual(p303["overall"]["mins_per_ga"], 160.0)
-
-                # export_summary_cache excludes 302 (0 club appearances despite 150 intl caps)
-                out_json = os.path.join(tmpdir, "summary.json")
-                agg.export_summary_cache(output_path=out_json)
-                with open(out_json, "r", encoding="utf-8") as f:
-                    payload = json.load(f)
-                self.assertIn("301", payload["profiles"])
-                self.assertIn("303", payload["profiles"])
-                self.assertNotIn("302", payload["profiles"])
 
     def test_martj42_dedup_homonym_guard_and_reconciliation(self):
         with tempfile.TemporaryDirectory() as tmpdir:

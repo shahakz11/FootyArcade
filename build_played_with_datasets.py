@@ -28,7 +28,7 @@ try:
 except ImportError:
     pd = None
 
-from scripts.alias_utils import get_canonical_player_resolver, normalize_text
+from scripts.alias_utils import get_canonical_player_resolver
 from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
 
@@ -99,19 +99,6 @@ def clean_club_name(raw_name: str) -> str:
     if cleaned in ALIASES:
         return ALIASES[cleaned]
     return cleaned if len(cleaned) >= 3 else name
-
-
-def normalize_string(s: str) -> str:
-    return normalize_text(
-        s,
-        strip_invisible=False,
-        latin_map=None,
-        unicode_form="NFKD",
-        ascii_only=False,
-        lowercase=False,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
-    )
 
 
 def resolve_dataset_path(dataset_path: str | None = None) -> str:
