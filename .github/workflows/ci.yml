@@ -86,7 +86,8 @@ jobs:
             tests/test_tiktok_uploader.py \
             tests/test_trivia_and_answer_hubs.py \
             tests/test_unicode_normalization_and_reconciliation.py \
-            tests/test_var_retry_feedback_404.py
+            tests/test_var_retry_feedback_404.py \
+            tests/test_verify_outreach_leads.py
 
   js-tests:
     name: JavaScript Tests

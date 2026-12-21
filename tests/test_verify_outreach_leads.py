@@ -1,0 +1,237 @@
+import io
+import json
+import pathlib
+import subprocess
+import sys
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from unittest import mock
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import verify_outreach_leads as verifier  # noqa: E402
+
+
+class FakeResponse:
+    def __init__(self, payload: bytes | str, status: int = 200, url: str = "https://example.com"):
+        self._raw = payload.encode("utf-8") if isinstance(payload, str) else payload
+        self.status = status
+        self._url = url
+
+    def read(self, _amt: int = -1) -> bytes:
+        return self._raw
+
+    def getcode(self) -> int:
+        return self.status
+
+    def geturl(self) -> str:
+        return self._url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+def _make_valid_row(
+    company: str = "Goal Hub",
+    email: str = "partners@goalhub.example",
+    fallback_url: str = "https://goalhub.example/contact",
+    is_spanish: bool = False,
+) -> dict[str, str]:
+    slug = verifier.normalize_prospect_slug(company)
+    if is_spanish:
+        url = f"https://playmaker.best/es/?utm_source={slug}&utm_medium=outreach_email&utm_campaign=partner_outreach_es"
+        body = f"Hola equipo,\n\nPrueba Playmaker en {url}\n\n{verifier.OUTREACH_OPTOUT_ES}"
+    else:
+        url = f"https://playmaker.best/?utm_source={slug}&utm_medium=outreach_email&utm_campaign=partner_outreach_en"
+        body = f"Hi team,\n\nTry Playmaker at {url}\n\n{verifier.OUTREACH_OPTOUT_EN}"
+    return {
+        "Status": "READY",
+        "Target Company": company,
+        "Category": "Football Media",
+        "Recipient Email": email,
+        "Fallback Channel": "Web Contact",
+        "Fallback URL / Handle": fallback_url,
+        "Subject": f"Daily Football Trivia for {company}",
+        "Email Body": body,
+    }
+
+
+class TestVerifyOutreachLeadsOffline(unittest.TestCase):
+    def test_committed_csv_files_pass_offline_verification(self):
+        report = verifier.verify_files(live=False)
+        self.assertTrue(report.ok, f"Committed CSVs failed offline checks: {report.errors}")
+        self.assertGreaterEqual(report.en_count, 50)
+        self.assertGreaterEqual(report.es_count, 50)
+        self.assertFalse(report.live_checked)
+
+    def test_rejects_below_minimum_lead_counts(self):
+        en = [_make_valid_row("Alpha FC", "team@alphafc.example")]
+        es = [_make_valid_row("Beta FC", "equipo@betafc.example", is_spanish=True)]
+        report = verifier.validate_offline_rows(en, es, min_en=50, min_es=50)
+        self.assertFalse(report.ok)
+        self.assertTrue(any("expected at least 50 leads" in e for e in report.errors))
+
+    def test_rejects_blocked_prefixes_parked_domains_and_missing_fallback_url(self):
+        en = [
+            _make_valid_row("Support Co", "support@supportco.example"),
+            _make_valid_row("API Co", "api@apico.example"),
+            _make_valid_row("NoReply Co", "noreply@noreplyco.example"),
+            _make_valid_row(
+                "No HTTP Co", "hello@nohttp.example", fallback_url="sales@nohttp.example"
+            ),
+        ]
+        es = [
+            _make_valid_row("Parked ES", "contacto@mundomaldini.com", is_spanish=True),
+            _make_valid_row("Wrong Person ES", "contacto@rubenmartin.es", is_spanish=True),
+            _make_valid_row("Soporte ES", "soporte@soporteco.example", is_spanish=True),
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("blocked primary inbox prefix 'support@'", joined)
+        self.assertIn("blocked primary inbox prefix 'api@'", joined)
+        self.assertIn("blocked primary inbox prefix 'noreply@'", joined)
+        self.assertIn("blocked primary inbox prefix 'soporte@'", joined)
+        self.assertIn("known parked or mismatched domain 'mundomaldini.com'", joined)
+        self.assertIn("known parked or mismatched domain 'rubenmartin.es'", joined)
+        self.assertIn("at least one http:// or https:// URL", joined)
+
+    def test_rejects_duplicate_emails_and_companies_across_files(self):
+        en = [_make_valid_row("Shared Brand", "hello@shared.example")]
+        es = [_make_valid_row("Shared Brand", "HELLO@SHARED.EXAMPLE", is_spanish=True)]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("duplicate Target Company", joined)
+        self.assertIn("duplicate Recipient Email", joined)
+
+    def test_rejects_invalid_email_syntax_non_ready_status_and_missing_optout(self):
+        bad = _make_valid_row("Broken Lead", "not-an-email")
+        bad["Status"] = "DRAFT"
+        bad["Email Body"] = (
+            "Check https://playmaker.best/?utm_source=broken_lead&utm_medium=outreach_email&utm_campaign=partner_outreach_en"
+        )
+        es = [_make_valid_row("Valid ES", "hola@valides.example", is_spanish=True)]
+        report = verifier.validate_offline_rows([bad], es, min_en=1, min_es=1)
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("Status must be READY", joined)
+        self.assertIn("invalid Recipient Email syntax", joined)
+        self.assertIn("localized opt-out footer", joined)
+
+    def test_cli_offline_json_output_exits_zero(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = verifier.main(["--json"])
+        self.assertEqual(code, 0)
+        data = json.loads(buf.getvalue())
+        self.assertTrue(data["ok"])
+        self.assertGreaterEqual(data["en_count"], 50)
+        self.assertGreaterEqual(data["es_count"], 50)
+        self.assertFalse(data["live_checked"])
+
+
+class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
+    def test_doh_mx_handles_ok_nxdomain_null_mx_and_dig_fallback(self):
+        with mock.patch(
+            "urllib.request.urlopen",
+            return_value=FakeResponse(
+                json.dumps(
+                    {"Status": 0, "Answer": [{"type": 15, "data": "10 aspmx.l.google.com."}]}
+                )
+            ),
+        ):
+            status, exch = verifier.resolve_mx_records("fotmob.com")
+            self.assertEqual(status, "ok")
+            self.assertEqual(exch, ["aspmx.l.google.com"])
+
+        with mock.patch(
+            "urllib.request.urlopen",
+            return_value=FakeResponse(json.dumps({"Status": 3})),
+        ):
+            status, exch = verifier.resolve_mx_records("nonexistent.invalid")
+            self.assertEqual(status, "nxdomain")
+            self.assertEqual(exch, [])
+
+        with mock.patch(
+            "urllib.request.urlopen",
+            return_value=FakeResponse(
+                json.dumps({"Status": 0, "Answer": [{"type": 15, "data": "0 ."}]})
+            ),
+        ):
+            status, exch = verifier.resolve_mx_records("nullmx.example")
+            self.assertEqual(status, "null_mx")
+            self.assertEqual(exch, [])
+
+        dig_ok = subprocess.CompletedProcess(
+            args=["dig", "+short", "MX", "fallback.example"],
+            returncode=0,
+            stdout="10 mail.fallback.example.\n",
+            stderr="",
+        )
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")),
+            mock.patch("subprocess.run", return_value=dig_ok),
+        ):
+            status, exch = verifier.resolve_mx_records("fallback.example")
+            self.assertEqual(status, "ok")
+            self.assertEqual(exch, ["mail.fallback.example"])
+
+    def test_live_checks_flag_suspect_mx_parked_html_contact_redirect_and_404(self):
+        en = [
+            _make_valid_row(
+                "Redirect Co",
+                "hello@forwarding.example",
+                fallback_url="https://redirectco.example/contact",
+            ),
+            _make_valid_row(
+                "Broken Fallback Co",
+                "hello@parkedsite.example",
+                fallback_url="https://brokenfallback.example/page",
+            ),
+        ]
+        es = [_make_valid_row("Dead MX ES", "hola@deadmx.example", is_spanish=True)]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_resolve_mx(domain: str, timeout: int = 8):
+            if domain == "forwarding.example":
+                return "ok", ["eforward1.registrar-servers.com"]
+            if domain == "parkedsite.example":
+                return "ok", ["mx.parkedsite.example"]
+            return "nxdomain", []
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://parkedsite.example":
+                return 200, url, '<link href="parking2.css">This domain is parked', None
+            if url == "https://redirectco.example/contact":
+                return 200, "https://redirectco.example/", "<html>Home</html>", None
+            if url == "https://brokenfallback.example/page":
+                return 404, url, "", "HTTP 404"
+            if url.startswith("https://playmaker.best/es/"):
+                return 500, url, "", "HTTP 500"
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("Suspect registrar/parking/forwarding MX", joined)
+        self.assertIn("Parked page signature 'parking2.css'", joined)
+        self.assertIn("MX NXDOMAIN for deadmx.example", joined)
+        self.assertIn("redirects to bare homepage", joined)
+        self.assertIn("Fallback URL returned HTTP 404", joined)
+        self.assertIn("playmaker.best URL did not return HTTP 200", joined)
+
+
+if __name__ == "__main__":
+    unittest.main()
