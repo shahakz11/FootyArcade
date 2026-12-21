@@ -681,6 +681,101 @@ function runTests() {
     );
   }
 
+  // 7. Verified prospect ingestion generates UTM-compliant EN and ES pitches with localized opt-out footers
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [headers]);
+    const esSheet = createMockSheet('Outreach - Spanish', [headers]);
+    const {
+      sandbox: ingestSandbox,
+      exports: ingestGas,
+      appendedRows,
+    } = loadGasOutreach({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+    });
+
+    const ingestResult = ingestSandbox.ingestVerifiedProspects([
+      {
+        domain: 'premierquiz.co.uk',
+        company: 'Premier Quiz',
+        email: 'editorial@premierquiz.co.uk',
+        mxVerified: true,
+        relevanceScore: 5,
+        isSpanish: false,
+        contactForm: 'https://premierquiz.co.uk/contact',
+        source: 'curated_directory',
+      },
+      {
+        domain: 'futbolpodcast.es',
+        company: 'Fútbol Podcast',
+        email: 'redaccion@futbolpodcast.es',
+        mxVerified: true,
+        relevanceScore: 6,
+        isSpanish: true,
+        contactForm: 'https://futbolpodcast.es/contacto',
+        source: 'itunes_podcasts',
+      },
+    ]);
+
+    assert.strictEqual(ingestResult.insertedReady, 2);
+    assert.strictEqual(appendedRows.length, 2);
+
+    const enRow = appendedRows[0].row;
+    validateTemplateCompliance({
+      body: enRow[7],
+      expectedSlug: ingestSandbox.normalizeProspectSlug('Premier Quiz', 'premierquiz.co.uk'),
+      isSpanish: false,
+      optOutFooter: ingestGas.OUTREACH_OPTOUT_EN,
+      label: 'Ingested EN prospect (Premier Quiz)',
+    });
+
+    const esRow = appendedRows[1].row;
+    validateTemplateCompliance({
+      body: esRow[7],
+      expectedSlug: ingestSandbox.normalizeProspectSlug('Fútbol Podcast', 'futbolpodcast.es'),
+      isSpanish: true,
+      optOutFooter: ingestGas.OUTREACH_OPTOUT_ES,
+      label: 'Ingested ES prospect (Fútbol Podcast)',
+    });
+
+    validateOfflineContactHygiene(
+      [
+        {
+          Status: enRow[0],
+          'Target Company': enRow[1],
+          'Recipient Email': enRow[3],
+          'Fallback URL / Handle': enRow[5],
+        },
+        {
+          Status: esRow[0],
+          'Target Company': esRow[1],
+          'Recipient Email': esRow[3],
+          'Fallback URL / Handle': esRow[5],
+        },
+      ],
+      ingestSandbox.normalizeProspectSlug,
+      'IngestedProspects'
+    );
+
+    console.log(
+      '  ✓ ingestVerifiedProspects emits UTM-compliant bilingual pitches with opt-out footers and contact hygiene'
+    );
+  }
+
   console.log('\n✅ All outreach template, UTM, opt-out, and CSV/GAS sync tests passed!');
 }
 

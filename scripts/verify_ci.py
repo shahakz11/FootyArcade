@@ -202,8 +202,8 @@ STAGES: dict[str, tuple[Check, ...]] = {
             name="Verify puzzle verifier, This & That integrity, and League Mode packs",
             runtime="python",
             args=(
-                "-m",
-                "unittest",
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
                 "tests/test_puzzle_verifier.py",
                 "tests/test_this_and_that_integrity.py",
                 "tests/test_league_mode_packs.py",

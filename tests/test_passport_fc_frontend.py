@@ -208,7 +208,8 @@ const path = require('path');
 const vm = require('vm');
 
 const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
-const footyI18nMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.min.js'), 'utf8');
+const footyI18nEnMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.en.min.js'), 'utf8');
+const footyI18nEsMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.es.min.js'), 'utf8');
 const templateHtml = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'passport_fc.js'), 'utf8');
 
 // Extract showPassportModal function from the engine so we test the real implementation
@@ -299,7 +300,7 @@ function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, wit
     vm.createContext(sandbox);
 
     if (withI18n) {
-        vm.runInContext(footyI18nMinCode, sandbox);
+        vm.runInContext(lang === 'es' ? footyI18nEsMinCode : footyI18nEnMinCode, sandbox);
     }
     vm.runInContext(footyUiCode, sandbox);
 

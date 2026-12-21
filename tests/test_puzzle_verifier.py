@@ -60,15 +60,21 @@ ALL_TEN_MODES = [
 class TestPuzzleVerifier(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls._cached_master_entities = load_master_entities()
+        real_load = load_master_entities
 
-        def _cloned_master_entities():
-            all_clubs, all_players, club_set, player_set = cls._cached_master_entities
-            return list(all_clubs), list(all_players), set(club_set), set(player_set)
+        def _cached_or_root_master_entities():
+            if os.path.exists("all_clubs.json") or os.path.exists("all_players.json"):
+                return real_load()
+            orig_cwd = os.getcwd()
+            os.chdir(PROJECT_ROOT)
+            try:
+                return real_load()
+            finally:
+                os.chdir(orig_cwd)
 
         patcher = patch(
             "scripts.verify_daily_puzzles.load_master_entities",
-            side_effect=_cloned_master_entities,
+            side_effect=_cached_or_root_master_entities,
         )
         patcher.start()
         cls.addClassCleanup(patcher.stop)
@@ -4306,6 +4312,218 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             )
         ]
         self.assertEqual(id_errors, [], f"Expected zero ID mismatch ERRORs, got: {id_errors}")
+
+    def test_verifier_shared_cache_reuses_indexes_resolver_and_shard_ids(self):
+        """A second read-only PuzzleVerifier reuses cached club/player indexes, resolver, and shard IDs."""
+        from scripts import verify_daily_puzzles as vdp
+
+        # Warm the shared caches with a first instance
+        v1 = PuzzleVerifier(fix_mode=False, dry_run=True)
+        r1 = v1._get_player_resolver()
+        s1 = v1._get_shard_player_ids()
+
+        with (
+            patch(
+                "scripts.verify_daily_puzzles._build_primary_club_catalog_index",
+                wraps=vdp._build_primary_club_catalog_index,
+            ) as mock_club_idx,
+            patch(
+                "scripts.player_catalog_cache.json.load",
+                wraps=json.load,
+            ) as mock_json_load,
+        ):
+            v2 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            r2 = v2._get_player_resolver()
+            s2 = v2._get_shard_player_ids()
+
+        self.assertEqual(mock_club_idx.call_count, 0)
+        self.assertEqual(mock_json_load.call_count, 0)
+        self.assertIs(v1.primary_clubs_by_name, v2.primary_clubs_by_name)
+        self.assertIs(v1.primary_clubs_by_canon, v2.primary_clubs_by_canon)
+        self.assertIs(v1.club_primary_names, v2.club_primary_names)
+        self.assertIs(v1._selectable_club_norms, v2._selectable_club_norms)
+        self.assertIs(v1._selectable_club_canons, v2._selectable_club_canons)
+        self.assertIs(v1.player_ids_in_all, v2.player_ids_in_all)
+        self.assertIs(v1._player_ids, v2._player_ids)
+        self.assertIs(v1.players_by_id, v2.players_by_id)
+        self.assertIs(v1.nationality_set, v2.nationality_set)
+        self.assertIs(v1._player_nationalities_by_norm, v2._player_nationalities_by_norm)
+        self.assertIs(v1.player_exact_names, v2.player_exact_names)
+        self.assertIs(v1.player_exact_nationalities, v2.player_exact_nationalities)
+        self.assertIs(r1, r2)
+        self.assertIs(s1, s2)
+
+    def test_verifier_shared_cache_invalidates_on_disk_changes_and_clear(self):
+        """Modifying temporary catalog/shard files or clearing the cache invalidates cached verifier views."""
+        from scripts import player_catalog_cache
+        from scripts import verify_daily_puzzles as vdp
+
+        tmpdir = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        self.addCleanup(lambda: os.chdir(orig_cwd))
+
+        clubs_path = os.path.join(tmpdir, "all_clubs.json")
+        players_path = os.path.join(tmpdir, "all_players.json")
+        shard_dir = os.path.join(tmpdir, "games", "catalog", "players")
+        os.makedirs(shard_dir, exist_ok=True)
+        shard_path = os.path.join(shard_dir, "a.json")
+
+        initial_clubs = [{"name": "Alpha FC", "club_id": 1001, "aliases": []}]
+        initial_players = [
+            {
+                "Name": "Alpha Striker",
+                "player_id": 5001,
+                "Nationality": "Spain",
+                "Position": "Attack",
+                "MarketValue": 10000000,
+                "Aliases": [],
+            }
+        ]
+        initial_shard = [["Alpha Striker", "Spain", "Attack", 10000000, 5001]]
+
+        with open(clubs_path, "w", encoding="utf-8") as f:
+            json.dump(initial_clubs, f)
+        with open(players_path, "w", encoding="utf-8") as f:
+            json.dump(initial_players, f)
+        with open(shard_path, "w", encoding="utf-8") as f:
+            json.dump(initial_shard, f)
+
+        with patch.object(vdp, "PROJECT_ROOT", tmpdir):
+            v1 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            self.assertIn("Alpha FC", v1.club_primary_names)
+            self.assertNotIn("Beta United", v1.club_primary_names)
+            self.assertIn("5001", v1.player_ids_in_all)
+            self.assertEqual(v1._get_player_resolver().canonical_name_for_id(5001), "Alpha Striker")
+            self.assertEqual(v1._get_shard_player_ids(), frozenset({"5001"}))
+
+            # Update disk files and bump mtime_ns to ensure distinct stat keys
+            updated_clubs = initial_clubs + [
+                {"name": "Beta United", "club_id": 1002, "aliases": []}
+            ]
+            updated_players = initial_players + [
+                {
+                    "Name": "Beta Midfielder",
+                    "player_id": 5002,
+                    "Nationality": "France",
+                    "Position": "Midfield",
+                    "MarketValue": 20000000,
+                    "Aliases": [],
+                }
+            ]
+            updated_shard = initial_shard + [
+                ["Beta Midfielder", "France", "Midfield", 20000000, 5002]
+            ]
+
+            for path, payload in (
+                (clubs_path, updated_clubs),
+                (players_path, updated_players),
+                (shard_path, updated_shard),
+            ):
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+                st = os.stat(path)
+                os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+            v2 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            self.assertIn("Beta United", v2.club_primary_names)
+            self.assertIn("5002", v2.player_ids_in_all)
+            self.assertEqual(
+                v2._get_player_resolver().canonical_name_for_id(5002), "Beta Midfielder"
+            )
+            self.assertEqual(v2._get_shard_player_ids(), frozenset({"5001", "5002"}))
+
+            # Clearing the shared cache empties all new caches and forces clean rebuild
+            player_catalog_cache.clear_player_catalog_cache()
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 0)
+
+            v3 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            self.assertIsNot(v2.players_by_id, v3.players_by_id)
+            self.assertIn("5002", v3.player_ids_in_all)
+            self.assertEqual(v3._get_shard_player_ids(), frozenset({"5001", "5002"}))
+
+    def test_verifier_shared_cache_isolation_for_patches_mutations_and_fix_mode(self):
+        """Patched entities, post-init mutations, and fix_mode writes never leak into shared caches."""
+        from scripts import verify_daily_puzzles as vdp
+
+        # 1. Baseline read-only verifier from canonical repo catalog
+        v_base = PuzzleVerifier(fix_mode=False, dry_run=True)
+        base_club_count = len(v_base.all_clubs)
+        base_player_count = len(v_base.all_players)
+        base_resolver = v_base._get_player_resolver()
+
+        # 2. Patched load_master_entities with synthetic records must bypass shared cache
+        synth_clubs = [{"name": "Synthetic FC", "club_id": 777001, "aliases": []}]
+        synth_players = [
+            {
+                "Name": "Synthetic Star",
+                "player_id": 888001,
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 1000000,
+                "Aliases": [],
+            }
+        ]
+        with patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            return_value=(synth_clubs, synth_players, {"synthetic fc"}, {"synthetic star"}),
+        ):
+            v_synth = PuzzleVerifier(fix_mode=False, dry_run=True)
+            self.assertEqual(v_synth.club_primary_names, frozenset({"Synthetic FC"}))
+            self.assertEqual(v_synth.player_ids_in_all, frozenset({"888001"}))
+            synth_resolver = v_synth._get_player_resolver()
+            self.assertIsNot(synth_resolver, base_resolver)
+            self.assertEqual(synth_resolver.canonical_name_for_id(888001), "Synthetic Star")
+
+        # 3. Mutating v.all_players after __init__ must bypass shared resolver cache
+        v_mut = PuzzleVerifier(fix_mode=True, dry_run=False)
+        v_mut.all_players.append(
+            {
+                "Name": "Appended Test Player",
+                "player_id": 999888777,
+                "Nationality": "Italy",
+                "Position": "Defender",
+                "MarketValue": 500000,
+                "Aliases": [],
+            }
+        )
+        mut_resolver = v_mut._get_player_resolver()
+        self.assertIsNot(mut_resolver, base_resolver)
+        self.assertEqual(mut_resolver.canonical_name_for_id(999888777), "Appended Test Player")
+
+        # 4. ensure_club_exists in fix_mode=True, dry_run=False must not leak to subsequent verifiers
+        v_mut.ensure_club_exists("Isolated Fix Mode Club FC", "top_transfers", 1)
+        self.assertIn("Isolated Fix Mode Club FC", v_mut.all_clubs)
+        self.assertTrue(v_mut.is_selectable_club_match("Isolated Fix Mode Club FC"))
+
+        v_after = PuzzleVerifier(fix_mode=False, dry_run=True)
+        self.assertEqual(len(v_after.all_clubs), base_club_count)
+        self.assertEqual(len(v_after.all_players), base_player_count)
+        self.assertNotIn("Isolated Fix Mode Club FC", v_after.all_clubs)
+        self.assertFalse(v_after.is_selectable_club_match("Isolated Fix Mode Club FC"))
+        self.assertIs(v_after._get_player_resolver(), base_resolver)
+        self.assertIsNone(v_after._get_player_resolver().canonical_name_for_id(999888777))
+
+        # 5. save_fixes() in an isolated temp dir evicts stale cache so next verifier sees saved club
+        tmpdir = tempfile.mkdtemp()
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        self.addCleanup(lambda: os.chdir(orig_cwd))
+        with open(os.path.join(tmpdir, "all_clubs.json"), "w", encoding="utf-8") as f:
+            json.dump([{"name": "Initial Temp FC", "club_id": 1, "aliases": []}], f)
+        with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+            json.dump([], f)
+
+        with patch.object(vdp, "PROJECT_ROOT", tmpdir):
+            v_tmp_fix = PuzzleVerifier(fix_mode=True, dry_run=False)
+            v_tmp_fix.ensure_club_exists("Saved Temp FC", "top_transfers", 1)
+            self.assertEqual(v_tmp_fix.save_fixes(), 1)
+            v_tmp_next = PuzzleVerifier(fix_mode=False, dry_run=True)
+            self.assertIn("Saved Temp FC", v_tmp_next.all_clubs)
+            self.assertTrue(v_tmp_next.is_selectable_club_match("Saved Temp FC"))
 
 
 if __name__ == "__main__":

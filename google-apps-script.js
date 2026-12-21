@@ -37,7 +37,7 @@ var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 var APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v7_events';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v8_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
@@ -653,6 +653,27 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'value') {
       return payload.value !== undefined && payload.value !== null ? payload.value : '';
     }
+    if (h === 'rarity score' || h === 'rarity_score') {
+      return payload.rarity_score !== undefined && payload.rarity_score !== null
+        ? payload.rarity_score
+        : payload.rarityScore !== undefined && payload.rarityScore !== null
+          ? payload.rarityScore
+          : '';
+    }
+    if (h === 'rarity tier' || h === 'rarity_tier') {
+      return payload.rarity_tier !== undefined && payload.rarity_tier !== null
+        ? payload.rarity_tier
+        : payload.rarityTier !== undefined && payload.rarityTier !== null
+          ? payload.rarityTier
+          : '';
+    }
+    if (h === 'rarest pick' || h === 'rarest_pick') {
+      return payload.rarest_pick !== undefined && payload.rarest_pick !== null
+        ? payload.rarest_pick
+        : payload.rarestPick !== undefined && payload.rarestPick !== null
+          ? payload.rarestPick
+          : '';
+    }
     if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
     if (h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -845,6 +866,9 @@ function ensureEventsHeaders(sheet) {
       'Value',
       'UTM Content',
       'UTM Term',
+      'Rarity Score',
+      'Rarity Tier',
+      'Rarest Pick',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -897,6 +921,9 @@ function ensureEventsHeaders(sheet) {
       { name: 'Value', exact: ['value'] },
       { name: 'UTM Content', exact: ['utm_content', 'content'], includes: ['utm content'] },
       { name: 'UTM Term', exact: ['utm_term', 'term'], includes: ['utm term'] },
+      { name: 'Rarity Score', exact: ['rarity score', 'rarity_score'] },
+      { name: 'Rarity Tier', exact: ['rarity tier', 'rarity_tier'] },
+      { name: 'Rarest Pick', exact: ['rarest pick', 'rarest_pick'] },
     ],
   });
 }
