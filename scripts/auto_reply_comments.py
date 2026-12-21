@@ -720,8 +720,8 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     )
     if not m_clubs:
         m_clubs = re.search(
-            r"(?:jugo en ambos|jugo para ambos|jugo en|jugo para|para) (.+?) (?:y|e|&|\+) (.+?)(?: que| \n|\.|\(|$)",
-            norm_text,
+            r"(?:jug[oó] en ambos|jug[oó] para ambos|jug[oó] en|jug[oó] para|jugador de|para) (.+?) (?:y|e|&|\+) (.+?)(?: que|\r?\n|\.|\(|$)",
+            caption_or_title,
             re.IGNORECASE,
         )
     if m_clubs:

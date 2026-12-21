@@ -1276,6 +1276,99 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
                 if os.path.exists(fake_vid):
                     os.remove(fake_vid)
 
+    async def test_spanish_player_chain_youtube_sets_custom_desc_with_utm_and_jugo_en_ambos(self):
+        """Spanish 2-club player_chain YouTube upload sets custom_yt_desc with jugó en AMBOS and UTM URL."""
+        from scripts.auto_reply_comments import extract_pool_from_caption
+
+        fake_vid = os.path.join(BASE_DIR, "output_shorts", "mock_player_chain_es.mp4")
+        os.makedirs(os.path.dirname(fake_vid), exist_ok=True)
+        with open(fake_vid, "w") as f:
+            f.write("mock")
+
+        fake_ugc_data = {
+            "mode": "player_chain",
+            "entity_1": "Atlético de Madrid",
+            "entity_2": "Barcelona",
+            "seed_player": "David Villa",
+            "is_country": False,
+        }
+
+        try:
+            with (
+                patch.dict(os.environ, {"TESTING": "true"}),
+                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
+                patch("scripts.upload_daily_shorts.extract_ugc_data", return_value=fake_ugc_data),
+                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
+                patch(
+                    "scripts.upload_daily_shorts.render_ugc_video",
+                    return_value=(fake_vid, None),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.prepare_youtube_video",
+                    side_effect=lambda p, **k: p,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.get_channel_info",
+                    return_value=("Playmaker ES", "UC_ES"),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
+                    return_value=(False, ""),
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.load_matchday_context_for_date",
+                    return_value=None,
+                ),
+                patch(
+                    "scripts.upload_daily_shorts.upload_short",
+                    return_value="https://youtube.com/shorts/mock123",
+                ) as mock_yt_upload,
+            ):
+                results = await process_all_games(
+                    mode="player_chain",
+                    selected_game="player_chain",
+                    dry_run=False,
+                    day=1,
+                    no_youtube=False,
+                    no_instagram=True,
+                    no_tiktok=True,
+                    lang="es",
+                )
+
+            self.assertEqual(len(results), 1)
+            mock_yt_upload.assert_called_once()
+            yt_kwargs = mock_yt_upload.call_args.kwargs
+            yt_title = yt_kwargs.get("title") or mock_yt_upload.call_args.args[1]
+            yt_desc = yt_kwargs.get("description") or mock_yt_upload.call_args.args[2]
+
+            self.assertIn("Nombra UN jugador de Atlético de Madrid y Barcelona", yt_title)
+            self.assertIn("jugó en AMBOS Atlético de Madrid y Barcelona", yt_desc)
+            self.assertIn("/es/games/player_chain.html", yt_desc)
+            self.assertIn("utm_source=youtube", yt_desc)
+            self.assertIn("utm_medium=shorts", yt_desc)
+            self.assertIn("utm_content=es", yt_desc)
+            self.assertNotIn("enlace en la bio", yt_desc.lower())
+
+            pools = [
+                {
+                    "type": "player_chain",
+                    "entity_1": "Atlético de Madrid",
+                    "entity_2": "Barcelona",
+                    "players": ["David Villa", "Luis Suárez"],
+                }
+            ]
+            self.assertEqual(
+                extract_pool_from_caption(f"{yt_title}\n{yt_desc}", pools),
+                ["David Villa", "Luis Suárez"],
+            )
+            self.assertEqual(
+                extract_pool_from_caption(yt_desc, pools),
+                ["David Villa", "Luis Suárez"],
+            )
+        finally:
+            if os.path.exists(fake_vid):
+                os.remove(fake_vid)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1201,6 +1201,22 @@ async def process_all_games(
                             custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_2']} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
                         else:
                             custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_1']} y {ugc_data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
+                            yt_player_chain_url = build_utm_url(
+                                source="youtube",
+                                medium="shorts",
+                                campaign=f"{game_id}_daily",
+                                game_id=game_id,
+                                lang=norm_lang,
+                                content=utm_content,
+                            )
+                            custom_yt_desc = (
+                                f"Nombra UN jugador que jugó en AMBOS {ugc_data['entity_1']} y {ugc_data['entity_2']} "
+                                f"que NADIE MÁS dirá en los comentarios.\n\n"
+                                f"Deja el tuyo abajo 👇⚽️\n\n"
+                                f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
+                                f"👉 {yt_player_chain_url}\n\n"
+                                f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+                            )
                     else:
                         if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
                             custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"

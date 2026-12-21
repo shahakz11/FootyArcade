@@ -1141,6 +1141,219 @@ class TestBilingualSpanishAutoReply(unittest.TestCase):
         self.assertIn("playmaker.best/es/", ig_es)
         self.assertIn("enlace en la bio", ig_es.lower())
 
+    def test_extract_pool_matrix_all_6_modes_2_platforms_2_languages(self):
+        """
+        Regression matrix covering extract_pool_from_caption across all 24 combinations:
+        6 auto-reply modes x 2 platforms (youtube, instagram) x 2 languages (en, es).
+        """
+        matrix_pools = [
+            {
+                "type": "this_and_that",
+                "game_day": 14,
+                "statement_a": "Won the Champions League",
+                "statement_b": "Played for Real Madrid",
+                "players": ["Toni Kroos", "Luka Modrić"],
+            },
+            {
+                "type": "linem_up",
+                "game_day": 7,
+                "clash_name": "Barcelona vs Bayern Munich",
+                "players": ["Marc-André ter Stegen", "Thomas Müller"],
+            },
+            {
+                "type": "career_flight",
+                "game_day": 9,
+                "player_name": "Álvaro Morata",
+                "players": ["Real Madrid", "Juventus", "Chelsea", "Atlético de Madrid"],
+            },
+            {
+                "type": "played_with",
+                "game_day": 22,
+                "mystery_player": "Antoine Griezmann",
+                "players": ["Antoine Griezmann"],
+                "teammates": ["Koke", "Jan Oblak", "Diego Godín"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Chelsea",
+                "entity_2": "Spain",
+                "players": ["César Azpilicueta", "Cesc Fàbregas"],
+            },
+            {
+                "type": "player_chain",
+                "entity_1": "Atlético de Madrid",
+                "entity_2": "Barcelona",
+                "players": ["David Villa", "Luis Suárez", "Antoine Griezmann"],
+            },
+        ]
+
+        expected_by_mode = {p["type"]: p["players"] for p in matrix_pools}
+
+        captions_matrix = {
+            ("this_and_that", "youtube", "en"): (
+                "Name ONE player for Won the Champions League & Played for Real Madrid ⚽️ #Shorts\n"
+                "⚡ THIS & THAT #14: Won the Champions League & Played for Real Madrid\n\n"
+                "Can you name the players who match BOTH? Drop your names in the comments 👇"
+            ),
+            ("this_and_that", "youtube", "es"): (
+                "Nombra UN jugador de Won the Champions League y Played for Real Madrid ⚽️ #Shorts\n"
+                "⚡ ESTO Y AQUELLO #14: Won the Champions League y Played for Real Madrid\n\n"
+                "¿Puedes nombrar jugadores que cumplan AMBOS? ¡Déjalos en los comentarios 👇"
+            ),
+            ("this_and_that", "instagram", "en"): (
+                "⚡ THIS & THAT #14: Won the Champions League & Played for Real Madrid\n\n"
+                "Can you name the players who match BOTH?"
+            ),
+            ("this_and_that", "instagram", "es"): (
+                "⚡ ESTO Y AQUELLO #14: Won the Champions League y Played for Real Madrid\n\n"
+                "¿Puedes nombrar jugadores que cumplan AMBOS?"
+            ),
+            ("linem_up", "youtube", "en"): (
+                "Barcelona vs Bayern Munich: Who was BETTER in their prime? ⚔️ #Shorts\n"
+                "⚔️ LINE'M UP #7: Barcelona vs Bayern Munich (2014-15 Semi-Final)!"
+            ),
+            ("linem_up", "youtube", "es"): (
+                "Barcelona vs Bayern Munich: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts\n"
+                "⚔️ LINE'M UP #7: Barcelona vs Bayern Munich (2014-15 Semi-Final)"
+            ),
+            ("linem_up", "instagram", "en"): (
+                "⚔️ LINE'M UP #7: Barcelona vs Bayern Munich (2014-15 Semi-Final)!\n\n"
+                "8 Starter Head-to-Head Battles in their absolute prime!"
+            ),
+            ("linem_up", "instagram", "es"): (
+                "⚔️ LINE'M UP #7: Barcelona vs Bayern Munich (2014-15 Semi-Final)\n\n"
+                "¡8 duelos de titulares en su mejor momento!"
+            ),
+            ("career_flight", "youtube", "en"): (
+                "Álvaro Morata's Career Flight Map! ✈️🌍 Where Did He Play? #Shorts\n"
+                "✈️🌍 ÁLVARO MORATA'S COMPLETE CAREER FLIGHT MAP!"
+            ),
+            ("career_flight", "youtube", "es"): (
+                "¡Mapa de vuelos de Álvaro Morata! ✈️🌍 ¿Dónde jugó? #Shorts\n"
+                "✈️🚗 ¡TODA LA TRAYECTORIA DE ÁLVARO MORATA!"
+            ),
+            ("career_flight", "instagram", "en"): (
+                "✈️🌍 ÁLVARO MORATA'S COMPLETE CAREER FLIGHT MAP!\n8,400 km flown across Europe"
+            ),
+            ("career_flight", "instagram", "es"): (
+                "✈️🌍 ¡MAPA DE VUELOS DE ÁLVARO MORATA!\n8,400 km volados por Europa"
+            ),
+            ("played_with", "youtube", "en"): (
+                "WHO AM I? #22 | Guess the Mystery Footballer ⚽️ #Shorts\n"
+                "Played With #22: I played with Koke, Jan Oblak, and Diego Godín!"
+            ),
+            ("played_with", "youtube", "es"): (
+                "¿QUIÉN SOY? #22 | Adivina el Futbolista ⚽️ #Shorts\n"
+                "Jugó Con #22: Jugué con Koke, Jan Oblak y Diego Godín."
+            ),
+            ("played_with", "instagram", "en"): (
+                "WHO AM I? #22 🤔\n• I played with Koke\n• I played with Jan Oblak"
+            ),
+            ("played_with", "instagram", "es"): (
+                "¿QUIÉN SOY? #22 🤔\n• Jugué con Koke\n• Jugué con Jan Oblak"
+            ),
+            ("passport_fc", "youtube", "en"): (
+                "Name ONE Spain player for Chelsea (No one else will say) ⚽️ #Shorts\n"
+                "Name ONE Spain player for Chelsea (No one else will say) ⚽️ #Shorts"
+            ),
+            ("passport_fc", "youtube", "es"): (
+                "Nombra UN jugador de Spain en Chelsea (Nadie más lo dirá) ⚽️ #Shorts\n"
+                "Nombra UN jugador de Spain en Chelsea (Nadie más lo dirá) ⚽️ #Shorts"
+            ),
+            ("passport_fc", "instagram", "en"): (
+                "Name ONE Spain player to play for Chelsea that NO ONE ELSE in the comments will say."
+            ),
+            ("passport_fc", "instagram", "es"): (
+                "Nombra UN jugador de Spain que jugó en Chelsea que NADIE MÁS dirá en los comentarios."
+            ),
+            ("player_chain", "youtube", "en"): (
+                "Name ONE player for Atlético de Madrid & Barcelona (No one else will say) ⚽️ #Shorts\n"
+                "Name ONE player for Atlético de Madrid & Barcelona (No one else will say) ⚽️ #Shorts"
+            ),
+            ("player_chain", "youtube", "es"): (
+                "Nombra UN jugador de Atlético de Madrid y Barcelona (Nadie más lo dirá) ⚽️ #Shorts\n"
+                "Nombra UN jugador que jugó en AMBOS Atlético de Madrid y Barcelona "
+                "que NADIE MÁS dirá en los comentarios.\n\n"
+                "👉 https://playmaker.best/es/games/player_chain.html?utm_source=youtube&utm_medium=shorts&utm_campaign=player_chain_daily&utm_content=es"
+            ),
+            ("player_chain", "instagram", "en"): (
+                "Name ONE player who played for BOTH Atlético de Madrid and Barcelona "
+                "that NO ONE ELSE in the comments will say."
+            ),
+            ("player_chain", "instagram", "es"): (
+                "Nombra UN jugador que jugó en AMBOS Atlético de Madrid y Barcelona "
+                "que NADIE MÁS dirá en los comentarios."
+            ),
+        }
+
+        self.assertEqual(len(captions_matrix), 24)
+        for (mode, platform, lang), caption in captions_matrix.items():
+            with self.subTest(mode=mode, platform=platform, lang=lang):
+                extracted = extract_pool_from_caption(caption, matrix_pools)
+                self.assertEqual(
+                    extracted,
+                    expected_by_mode[mode],
+                    f"Failed for ({mode}, {platform}, {lang})",
+                )
+
+    def test_spanish_player_chain_published_fallback_and_internal_de_edge_cases(self):
+        """
+        Verifies already-published Spanish player_chain YouTube titles with fallback descriptions,
+        clubs containing internal 'de' tokens in either position, standalone 'jugó en AMBOS'
+        descriptions, and rejection of unrelated Spanish phrases containing bare 'de'.
+        """
+        pools = [
+            {
+                "type": "player_chain",
+                "entity_1": "Atlético de Madrid",
+                "entity_2": "Real Madrid",
+                "players": ["Thibaut Courtois", "Álvaro Morata", "Marcos Llorente"],
+            },
+            {
+                "type": "player_chain",
+                "entity_1": "Barcelona",
+                "entity_2": "Atlético de Madrid",
+                "players": ["David Villa", "Luis Suárez"],
+            },
+        ]
+
+        # Already-published YouTube Short: title + fallback description (no 'jugó en AMBOS')
+        published_yt_es = (
+            "Nombra UN jugador de Atlético de Madrid y Real Madrid (Nadie más lo dirá) ⚽️ #Shorts\n"
+            "Nombra UN jugador de Atlético de Madrid y Real Madrid (Nadie más lo dirá) ⚽️ #Shorts\n\n"
+            "🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
+            "👉 https://playmaker.best/es/games/player_chain.html?utm_source=youtube&utm_medium=shorts&utm_campaign=player_chain_daily&utm_content=es\n\n"
+            "#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+        )
+        self.assertEqual(
+            extract_pool_from_caption(published_yt_es, pools),
+            ["Thibaut Courtois", "Álvaro Morata", "Marcos Llorente"],
+        )
+
+        # Club with internal 'de' in entity_2 position, title only
+        title_entity2_de = (
+            "Nombra UN jugador de Barcelona y Atlético de Madrid (Nadie más lo dirá) ⚽️ #Shorts"
+        )
+        self.assertEqual(
+            extract_pool_from_caption(title_entity2_de, pools),
+            ["David Villa", "Luis Suárez"],
+        )
+
+        # Standalone defense-in-depth Spanish YouTube description ('jugó en AMBOS')
+        desc_only_es = (
+            "Nombra UN jugador que jugó en AMBOS Atlético de Madrid y Real Madrid "
+            "que NADIE MÁS dirá en los comentarios.\r\n\r\n"
+            "Deja el tuyo abajo 👇⚽️"
+        )
+        self.assertEqual(
+            extract_pool_from_caption(desc_only_es, pools),
+            ["Thibaut Courtois", "Álvaro Morata", "Marcos Llorente"],
+        )
+
+        # Unrelated Spanish phrase with bare 'de' must not falsely trigger Pattern 3
+        unrelated_de = "Lo mejor de Atlético de Madrid y Real Madrid en la historia #Shorts"
+        self.assertIsNone(extract_pool_from_caption(unrelated_de, pools))
+
 
 class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
     """Tests for all 5 daily video mode pool loaders, Passport FC exact nationality
