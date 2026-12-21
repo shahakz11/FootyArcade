@@ -255,6 +255,32 @@ def deploy_via_cronjob_api(api_key, github_token):
 
     # 1. Fetch existing jobs to avoid duplicates and delete obsolete ones
     existing_jobs = {}
+    existing_job_keys = {}
+
+    def _extract_job_key(url_str, body_val, title_str):
+        workflow_name = ""
+        if url_str and "/workflows/" in url_str:
+            workflow_name = url_str.split("/workflows/", 1)[1].split("/", 1)[0].strip()
+        mode_name = ""
+        lang_name = "es" if "[ES]" in (title_str or "") else "en"
+        parsed_body = None
+        if isinstance(body_val, dict):
+            parsed_body = body_val
+        elif isinstance(body_val, str) and body_val.strip():
+            try:
+                parsed_body = json.loads(body_val)
+            except Exception:
+                parsed_body = None
+        if isinstance(parsed_body, dict):
+            inputs = parsed_body.get("inputs") or {}
+            if isinstance(inputs, dict):
+                mode_name = str(inputs.get("mode") or "").strip().lower()
+                if inputs.get("lang"):
+                    lang_name = str(inputs.get("lang")).strip().lower()
+        if workflow_name:
+            return (workflow_name, mode_name, lang_name)
+        return None
+
     try:
         req = urllib.request.Request(
             "https://api.cron-job.org/jobs",
@@ -266,6 +292,10 @@ def deploy_via_cronjob_api(api_key, github_token):
                 title = j.get("title", "")
                 jid = j.get("jobId")
                 existing_jobs[title] = jid
+                ext_body = (j.get("extendedData") or {}).get("body")
+                jkey = _extract_job_key(j.get("url", ""), ext_body, title)
+                if jkey is not None:
+                    existing_job_keys[jkey] = jid
                 # Check for obsolete H2H carousel jobs or outdated Lin'em Up jobs
                 if (
                     "H2H" in title
@@ -286,6 +316,8 @@ def deploy_via_cronjob_api(api_key, github_token):
                         print(f"     ✅ Deleted '{title}'.")
                         if title in existing_jobs:
                             del existing_jobs[title]
+                        if jkey is not None and existing_job_keys.get(jkey) == jid:
+                            del existing_job_keys[jkey]
                     except Exception as e:
                         print(f"     ⚠️ Could not delete: {e}")
                     time.sleep(2.0)
@@ -295,23 +327,27 @@ def deploy_via_cronjob_api(api_key, github_token):
     # 2. Create missing jobs with rate-limit protection
     for spec in JOB_SPECS:
         title = spec["title"]
+        spec_dispatch_url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{spec['workflow']}/dispatches"
+        spec_key = _extract_job_key(spec_dispatch_url, spec.get("body"), title)
 
-        # Check if already exists (matching start of title and language tag [ES])
-        already_id = None
-        for etitle, ejid in existing_jobs.items():
-            if ("[ES]" in title) != ("[ES]" in etitle):
-                continue
-            if (
-                ("Career Flight" in title and "Career Flight" in etitle)
-                or ("Evening" in title and "Evening" in etitle)
-                or ("Firebase" in title and "Firebase" in etitle)
-                or ("Auto-Reply" in title and "Auto-Reply" in etitle)
-                or ("Played With" in title and "Played With" in etitle)
-                or ("This & That" in title and "This & That" in etitle)
-                or ("Lin'em Up" in title and "Lin'em Up" in etitle)
-            ):
-                already_id = ejid
-                break
+        # Check if already exists by (workflow, mode, lang) first, then by title keywords + [ES]
+        already_id = existing_job_keys.get(spec_key) if spec_key is not None else None
+        if not already_id:
+            for etitle, ejid in existing_jobs.items():
+                if ("[ES]" in title) != ("[ES]" in etitle):
+                    continue
+                if (
+                    ("Career Flight" in title and "Career Flight" in etitle)
+                    or ("Evening" in title and "Evening" in etitle)
+                    or ("UGC" in title and "UGC" in etitle)
+                    or ("Firebase" in title and "Firebase" in etitle)
+                    or ("Auto-Reply" in title and "Auto-Reply" in etitle)
+                    or ("Played With" in title and "Played With" in etitle)
+                    or ("This & That" in title and "This & That" in etitle)
+                    or ("Lin'em Up" in title and "Lin'em Up" in etitle)
+                ):
+                    already_id = ejid
+                    break
 
         if already_id:
             print(f"  ℹ️ '{title}' already exists (Job ID: {already_id}). Skipping creation.")

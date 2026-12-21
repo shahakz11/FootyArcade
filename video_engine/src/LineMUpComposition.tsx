@@ -15,6 +15,7 @@ import {
   getRoundIndex,
   getRoundLabel,
   getRoundTimings,
+  normalizeLang,
 } from './types';
 import { BackgroundLayer } from './components/BackgroundLayer';
 import { AvatarLayer } from './components/AvatarLayer';
@@ -28,6 +29,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const { fps, durationInFrames } = useVideoConfig();
   const currentTimeSec = frame / fps;
 
+  const lang = normalizeLang(props.lang);
+  const isEs = lang === 'es';
   const homeClub = getHomeClub(props);
   const awayClub = getAwayClub(props);
   const outroCta = getOutroCta(props);
@@ -82,10 +85,12 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const isDecided = Boolean(currentRound) && currentTimeSec >= roundTimings.decisionSec;
 
   const winningSide = currentRound ? getDecisionSide(currentRound.decision) : 'left';
-  const statMargin = currentRound ? getDecisionMargin(currentRound.decision) : '';
+  const statMargin = currentRound ? getDecisionMargin(currentRound.decision, lang) : '';
   const criterion = currentRound
-    ? getDecisionCriterion(currentRound.decision)
-    : 'Career Peak Value';
+    ? getDecisionCriterion(currentRound.decision, lang)
+    : isEs
+      ? 'Valor Máximo de Carrera'
+      : 'Career Peak Value';
 
   const playerLeft = currentRound ? getPlayerLeft(currentRound) : {};
   const playerRight = currentRound ? getPlayerRight(currentRound) : {};
@@ -170,7 +175,9 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 20,
               }}
             >
-              {`${rounds.length}-ROUND HISTORIC CLASH`}
+              {isEs
+                ? `DUELO HISTÓRICO DE ${rounds.length} RONDAS`
+                : `${rounds.length}-ROUND HISTORIC CLASH`}
             </div>
 
             <div
@@ -186,7 +193,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 16,
               }}
             >
-              WHO HAD THE HIGHER CAREER PEAK?
+              {isEs ? '¿QUIÉN TUVO EL MEJOR PRIME?' : 'WHO HAD THE HIGHER CAREER PEAK?'}
             </div>
 
             <div
@@ -203,7 +210,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 border: '1px solid rgba(229, 226, 225, 0.20)',
               }}
             >
-              IF YOU DISAGREE DROP A COMMENT 👇
+              {isEs ? 'SI NO ESTÁS DE ACUERDO, COMENTA 👇' : 'IF YOU DISAGREE DROP A COMMENT 👇'}
             </div>
           </div>
         )}
@@ -231,6 +238,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               criterion={criterion}
               localFrame={roundLocalFrame}
               decisionOffsetFrames={decisionOffsetFrames}
+              lang={lang}
             />
 
             {/* VS Badge in Center */}
@@ -270,6 +278,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               criterion={criterion}
               localFrame={roundLocalFrame}
               decisionOffsetFrames={decisionOffsetFrames}
+              lang={lang}
             />
           </div>
         )}
@@ -368,7 +377,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 maxWidth: '100%',
               }}
             >
-              <span>{formatOutroCtaLabel(outroCta.url)}</span>
+              <span>{formatOutroCtaLabel(outroCta.url, lang)}</span>
               <span>→</span>
             </div>
           </div>
@@ -384,7 +393,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         currentRoundIndex={currentRoundIndex}
         totalRounds={rounds.length || 8}
         currentRoundLabel={
-          !isIntro && !isOutro && currentRound ? getRoundLabel(currentRound) : undefined
+          !isIntro && !isOutro && currentRound ? getRoundLabel(currentRound, lang) : undefined
         }
       />
 

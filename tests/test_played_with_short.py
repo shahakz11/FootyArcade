@@ -544,7 +544,7 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         self.assertEqual(narration_tts.format_fee_spoken(0, lang="es"), "gratis")
         cleaned = narration_tts._clean_text_for_speech("Reto #1 de FC Barcelona", lang="es")
         self.assertIn("número 1", cleaned)
-        self.assertIn("F C", cleaned)
+        self.assertIn("efe ce", cleaned)
         script = narration_tts.get_game_voice_script("top_transfers", "Real Madrid", lang="es")
         self.assertGreaterEqual(len(script), 3)
         joined = " ".join(str(v) for v in script.values())

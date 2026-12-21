@@ -104,16 +104,22 @@ def verify_payload_schema(payload: dict[str, Any]) -> None:
             raise ValueError(f"Round {i} missing required card or decision structure")
 
 
+def _normalize_lang(lang: str | None = "en") -> str:
+    return "es" if str(lang or "").strip().lower() == "es" else "en"
+
+
 def get_or_extract_payload(
     day: int = 1,
     props_file: str | Path | None = None,
     overwrite: bool = False,
     workspace_root: Path = WORKSPACE_ROOT,
+    lang: str = "en",
 ) -> tuple[dict[str, Any], Path]:
     """
     Retrieves an existing payload or extracts it via extract_linem_up_video_payload.
     Returns (payload_dict, absolute_payload_path).
     """
+    norm_lang = _normalize_lang(lang)
     if props_file:
         path = Path(props_file)
         if not path.is_absolute():
@@ -131,14 +137,18 @@ def get_or_extract_payload(
         return payload, path
 
     payload_dir = workspace_root / "data" / "video_payloads"
-    payload_path = (payload_dir / f"linemup_day_{day}.json").resolve()
+    payload_filename = (
+        f"linemup_day_{day}_es.json" if norm_lang == "es" else f"linemup_day_{day}.json"
+    )
+    payload_path = (payload_dir / payload_filename).resolve()
 
     if payload_path.exists() and not overwrite:
         try:
             with open(payload_path, "r", encoding="utf-8") as f:
                 payload = json.load(f)
             verify_payload_schema(payload)
-            return payload, payload_path
+            if norm_lang == "en" or payload.get("lang") == norm_lang:
+                return payload, payload_path
         except Exception:
             # Outdated or malformed payload, re-extract below
             pass
@@ -148,7 +158,9 @@ def get_or_extract_payload(
     try:
         from scripts.extract_linem_up_video_payload import extract_lineup_video_payload
 
-        payload = extract_lineup_video_payload(game_day=day, out_path=str(payload_path))
+        payload = extract_lineup_video_payload(
+            game_day=day, out_path=str(payload_path), lang=norm_lang
+        )
     except Exception:
         # Fallback to executing extractor as a script
         extractor_script = workspace_root / "scripts" / "extract_linem_up_video_payload.py"
@@ -157,6 +169,7 @@ def get_or_extract_payload(
             str(extractor_script),
             f"--day={day}",
             f"--out={payload_path}",
+            f"--lang={norm_lang}",
         ]
         res = subprocess.run(
             cmd,
@@ -341,11 +354,13 @@ def render_linemup_short(
     render_runner: Any | None = None,
     gl: str | None = None,
     concurrency: int | None = None,
+    lang: str = "en",
 ) -> int:
     """
     Main orchestration entrypoint for rendering a Line'm Up vertical short.
     Returns 0 on success, non-zero exit code on failure.
     """
+    norm_lang = _normalize_lang(lang)
     if frames:
         if extra_args is None:
             extra_args = []
@@ -368,6 +383,7 @@ def render_linemup_short(
             props_file=props_file,
             overwrite=overwrite,
             workspace_root=workspace_root,
+            lang=norm_lang,
         )
     except Exception as e:
         sys.stderr.write(f"Error resolving video payload: {e}\n")
@@ -395,7 +411,10 @@ def render_linemup_short(
         else:
             out_path = out_path.resolve()
     else:
-        out_path = (workspace_root / "output_shorts" / f"linemup_day_{resolved_day}.mp4").resolve()
+        lang_suffix = "_es" if norm_lang == "es" else ""
+        out_path = (
+            workspace_root / "output_shorts" / f"linemup_day_{resolved_day}{lang_suffix}.mp4"
+        ).resolve()
 
     # 5. Handle Dry-Run Mode
     if dry_run:
@@ -585,6 +604,14 @@ def create_argument_parser() -> argparse.ArgumentParser:
         dest="timeout",
         help="Timeout in seconds for Remotion render process",
     )
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        dest="lang",
+        help="Content language for Remotion props and overlays (en or es)",
+    )
     return parser
 
 
@@ -604,6 +631,7 @@ def main() -> None:
         frames=args.frames,
         gl=args.gl,
         concurrency=args.concurrency,
+        lang=args.lang,
     )
     sys.exit(exit_code)
 

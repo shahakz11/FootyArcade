@@ -353,10 +353,30 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertIn("playmaker.best", cleaned)
 
         raw_es = "Juega hoy en playmaker.best/es/ (enlace en la bio) #reels #futbol #enlaceenlabio"
-        cleaned_es = clean_tiktok_caption(raw_es)
+        cleaned_es = clean_tiktok_caption(raw_es, lang="es")
         self.assertNotIn("enlace en la bio", cleaned_es.lower())
         self.assertNotIn("#enlaceenlabio", cleaned_es.lower())
         self.assertIn("playmaker.best/es/", cleaned_es)
+        self.assertIn("#fyp", cleaned_es.lower())
+        self.assertIn("#futboltiktok", cleaned_es.lower())
+        self.assertIn("#parati", cleaned_es.lower())
+        self.assertNotIn("#footballtiktok", cleaned_es.lower())
+        self.assertNotIn("#foryou", cleaned_es.lower())
+
+        # Default English behavior remains unchanged
+        self.assertIn("#footballtiktok", cleaned.lower())
+        self.assertIn("#foryou", cleaned.lower())
+        self.assertNotIn("#futboltiktok", cleaned.lower())
+        self.assertNotIn("#parati", cleaned.lower())
+
+        built_es = build_tiktok_caption(
+            game_id="top_transfers", target_name="Real Madrid", lang="es"
+        )
+        self.assertIn("#fyp", built_es.lower())
+        self.assertIn("#futboltiktok", built_es.lower())
+        self.assertIn("#parati", built_es.lower())
+        self.assertNotIn("#footballtiktok", built_es.lower())
+        self.assertNotIn("#foryou", built_es.lower())
 
     @patch("scripts.tiktok_uploader._save_ledger")
     @patch("scripts.tiktok_uploader._load_ledger")

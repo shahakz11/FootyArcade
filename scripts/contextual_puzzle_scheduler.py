@@ -1125,7 +1125,7 @@ def build_schedule_ledger(
             else:
                 featured = chosen_club_actual or chosen_club
             last_featured_derby[derby_key] = canonicalize_club_name(featured)
-            day_entry["matchday_context"] = {
+            ctx_entry = {
                 "clash_name": clash_name,
                 "competition": comp,
                 "home_club": home,
@@ -1136,6 +1136,9 @@ def build_schedule_ledger(
                     "hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"]
                 ),
             }
+            if fixture.get("hook_es"):
+                ctx_entry["hook_es"] = fixture["hook_es"]
+            day_entry["matchday_context"] = ctx_entry
 
         # Ordered club targets for secondary matchday-aligned modes
         matchday_canon_clubs = []

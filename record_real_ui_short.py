@@ -137,8 +137,12 @@ def compute_hold_frames_for_cue(
 
 
 async def record_short_video(
-    game_id="top_transfers", day_offset=0, fast_mode=False, port=8080, force=False
+    game_id="top_transfers", day_offset=0, fast_mode=False, port=8080, force=False, lang="en"
 ):
+    norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+    is_es = norm_lang == "es"
+    lang_suffix = "_es" if is_es else ""
+
     lock_fd = acquire_recording_lock()
     try:
         if game_id == "this_and_that":
@@ -155,14 +159,12 @@ async def record_short_video(
                 else df.iloc[0]
             )
             target_name = f"{row['statement_a']} & {row['statement_b']}"
-            out_file = (
-                f"output_shorts/this_and_that_day_{game_day}_{today.strftime('%Y-%m-%d')}.mp4"
-            )
+            out_file = f"output_shorts/this_and_that_day_{game_day}_{today.strftime('%Y-%m-%d')}{lang_suffix}.mp4"
             os.makedirs("output_shorts", exist_ok=True)
             print(
-                f"🚀 Using 3D Animated Arena Renderer for 'this_and_that' (Day {game_day}: {target_name})..."
+                f"🚀 Using 3D Animated Arena Renderer for 'this_and_that' (Day {game_day}, lang={norm_lang}: {target_name})..."
             )
-            final_mp4 = await render_video(game_day=game_day, output_mp4=out_file)
+            final_mp4 = await render_video(game_day=game_day, output_mp4=out_file, lang=norm_lang)
             return final_mp4, target_name
 
         if game_id in ["top_transfers", "transfer_destination"]:
@@ -170,16 +172,22 @@ async def record_short_video(
 
             payload = load_game_payload(game_id)
             target_name = payload["target_name"]
-            print(f"🚀 Using Next-Gen Arcade Video Renderer for '{game_id}' ({target_name})...")
-            final_mp4 = await render_arcade_video(game_id=game_id, force=force)
+            print(
+                f"🚀 Using Next-Gen Arcade Video Renderer for '{game_id}' ({target_name}, lang={norm_lang})..."
+            )
+            final_mp4 = await render_arcade_video(game_id=game_id, force=force, lang=norm_lang)
             return final_mp4, target_name
 
-        url = f"http://127.0.0.1:{port}/games/{game_id}.html"
+        url = (
+            f"http://127.0.0.1:{port}/es/games/{game_id}.html"
+            if is_es
+            else f"http://127.0.0.1:{port}/games/{game_id}.html"
+        )
         WIDTH, HEIGHT = 1080, 1920
         FPS = 30
 
         print(
-            f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset})..."
+            f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset}, Lang: {norm_lang})..."
         )
 
         async with async_playwright() as p:
@@ -320,23 +328,43 @@ async def record_short_video(
             """
             )
 
-            if game_id in ["top_transfers", "top_scorers"]:
-                cta_title = "CAN YOU GUESS #1 AND #3? 🤔"
-            elif game_id in ["transfer_destination", "club_connect"]:
-                cta_title = "CAN YOU GUESS THE MYSTERY CLUBS? 🤔"
-            elif game_id == "player_chain":
-                cta_title = "CAN YOU CRACK THE CAREER CHAIN? ⛓️"
-            elif game_id == "passport_fc":
-                cta_title = "CAN YOU COMPLETE THE PASSPORT? ✈️"
+            if is_es:
+                if game_id in ["top_transfers", "top_scorers"]:
+                    cta_title = "¿PUEDES ADIVINAR EL #1 Y EL #3? 🤔"
+                elif game_id in ["transfer_destination", "club_connect"]:
+                    cta_title = "¿PUEDES ADIVINAR LOS CLUBES MISTERIOSOS? 🤔"
+                elif game_id == "player_chain":
+                    cta_title = "¿PUEDES RESOLVER LA CADENA? ⛓️"
+                elif game_id == "passport_fc":
+                    cta_title = "¿PUEDES COMPLETAR EL PASAPORTE? ✈️"
+                else:
+                    cta_title = "¿PUEDES RESOLVER EL RETO MISTERIOSO? 🤔"
+                cta_subtitle = "¡Comenta abajo o juega en playmaker.best/es!"
+                timer_label_default = "ADIVINA EN"
+                modal_title_default = "¡CORRECTO!"
+                modal_sub_default = "¡GRAN ACIERTO!"
             else:
-                cta_title = "CAN YOU SOLVE THE MYSTERY PUZZLE? 🤔"
+                if game_id in ["top_transfers", "top_scorers"]:
+                    cta_title = "CAN YOU GUESS #1 AND #3? 🤔"
+                elif game_id in ["transfer_destination", "club_connect"]:
+                    cta_title = "CAN YOU GUESS THE MYSTERY CLUBS? 🤔"
+                elif game_id == "player_chain":
+                    cta_title = "CAN YOU CRACK THE CAREER CHAIN? ⛓️"
+                elif game_id == "passport_fc":
+                    cta_title = "CAN YOU COMPLETE THE PASSPORT? ✈️"
+                else:
+                    cta_title = "CAN YOU SOLVE THE MYSTERY PUZZLE? 🤔"
+                cta_subtitle = "Comment below or play live at playmaker.best!"
+                timer_label_default = "GUESS IN"
+                modal_title_default = "CORRECT!"
+                modal_sub_default = "GREAT GUESS!"
 
             await page.evaluate(f"""
                 const cta = document.createElement("div");
                 cta.id = "short-cta-banner";
                 cta.innerHTML = `
                     <div style="font-family:'Anton', sans-serif; font-size:20px; color:{TEXT_CRISP}; font-style:italic; text-transform:uppercase;">{cta_title}</div>
-                    <div style="font-family:'Space Grotesk', sans-serif; font-size:13px; color:{PITCH_NEON}; font-weight:bold; margin-top:3px;">Comment below or play live at playmaker.best!</div>
+                    <div style="font-family:'Space Grotesk', sans-serif; font-size:13px; color:{PITCH_NEON}; font-weight:bold; margin-top:3px;">{cta_subtitle}</div>
                 `;
                 document.body.appendChild(cta);
 
@@ -345,7 +373,7 @@ async def record_short_video(
                 timerWidget.innerHTML = `
                     <div id="timer-badge-icon">⏱️</div>
                     <div id="timer-text-container">
-                        <span id="timer-label">GUESS IN</span>
+                        <span id="timer-label">{timer_label_default}</span>
                         <span id="timer-value">3s</span>
                     </div>
                 `;
@@ -355,8 +383,8 @@ async def record_short_video(
                 feedbackModal.id = "middle-feedback-modal";
                 feedbackModal.innerHTML = `
                     <div id="modal-icon" style="font-size: 54px; line-height: 1;">✔</div>
-                    <div id="modal-title" style="font-family: 'Anton', sans-serif; font-size: 38px; color: {TEXT_CRISP}; letter-spacing: 1.5px; text-transform: uppercase;">CORRECT!</div>
-                    <div id="modal-sub" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: {PITCH_NEON}; font-weight: bold;">GREAT GUESS!</div>
+                    <div id="modal-title" style="font-family: 'Anton', sans-serif; font-size: 38px; color: {TEXT_CRISP}; letter-spacing: 1.5px; text-transform: uppercase;">{modal_title_default}</div>
+                    <div id="modal-sub" style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; color: {PITCH_NEON}; font-weight: bold;">{modal_sub_default}</div>
                 `;
                 document.body.appendChild(feedbackModal);
             """)
@@ -447,10 +475,13 @@ async def record_short_video(
                 """)
 
             async def show_middle_feedback(is_correct=True, message=""):
-                title_text = "CORRECT!" if is_correct else "WRONG!"
-                sub_text = (
-                    message if message else ("GREAT GUESS!" if is_correct else "NOT ON THE LIST!")
-                )
+                if is_es:
+                    title_text = "¡CORRECTO!" if is_correct else "¡INCORRECTO!"
+                    default_sub = "¡GRAN ACIERTO!" if is_correct else "¡NO ESTÁ EN LA LISTA!"
+                else:
+                    title_text = "CORRECT!" if is_correct else "WRONG!"
+                    default_sub = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
+                sub_text = message if message else default_sub
                 color = PITCH_NEON if is_correct else "#ef4444"
                 border_color = PITCH_NEON if is_correct else "#ef4444"
                 icon_symbol = "✔" if is_correct else "✖"
@@ -490,7 +521,11 @@ async def record_short_video(
                     color = colors.get(sec, PITCH_NEON)
                     border = borders.get(sec, PITCH_NEON)
                     await set_timer_state(
-                        "GUESS IN", f"{sec}s", color=color, border_color=border, icon="⏱️"
+                        "ADIVINA EN" if is_es else "GUESS IN",
+                        f"{sec}s",
+                        color=color,
+                        border_color=border,
+                        icon="⏱️",
                     )
 
                     current_t = frame_count / FPS
@@ -498,7 +533,11 @@ async def record_short_video(
                     await capture_hold(20)  # 0.67s hold per tick @ 30 FPS (2.0s total)
 
                 await set_timer_state(
-                    "TIME'S UP!", "GO!", color="#ef4444", border_color="#ef4444", icon="🚨"
+                    "¡TIEMPO!" if is_es else "TIME'S UP!",
+                    "¡YA!" if is_es else "GO!",
+                    color="#ef4444",
+                    border_color="#ef4444",
+                    icon="🚨",
                 )
                 current_t = frame_count / FPS
                 audio_events.append(("tick_go", current_t))
@@ -528,7 +567,7 @@ async def record_short_video(
 
             repo_dir = os.path.dirname(os.path.abspath(__file__))
             output_mp4 = os.path.join(
-                repo_dir, f"output_{game_id}_{target_clean}_{target_date}.mp4"
+                repo_dir, f"output_{game_id}_{target_clean}_{target_date}{lang_suffix}.mp4"
             )
 
             print(f"🎯 Target Theme: {target_name} ({target_date})")
@@ -595,7 +634,9 @@ async def record_short_video(
                     print(f"⚠️ Error extracting passport extra_data: {e}")
 
             # Pre-synthesize only the voice clips triggered by the UI recorder (skipping unused cues like outro)
-            full_voice_script = get_game_voice_script(game_id, target_name, extra_data=extra_data)
+            full_voice_script = get_game_voice_script(
+                game_id, target_name, extra_data=extra_data, lang=norm_lang
+            )
             voice_script = filter_voice_script_for_ui_recorder(game_id, full_voice_script)
             cue_placements = []
 
@@ -609,7 +650,9 @@ async def record_short_video(
                 voice_wav_path = os.path.join(render_temp_dir, "voice.wav")
 
                 print("🎙️ Pre-synthesizing dynamic commentary cues...")
-                synthesized_cues = await pre_synthesize_voice_script(voice_script, voice_temp_dir)
+                synthesized_cues = await pre_synthesize_voice_script(
+                    voice_script, voice_temp_dir, lang=norm_lang
+                )
                 for k, info in synthesized_cues.items():
                     print(f'   [{k}]: "{info["text"]}" ({info["duration"]:.2f}s)')
                     txt = info.get("text", "")
@@ -722,7 +765,10 @@ async def record_short_video(
                     )
 
                     # Display prominent centered modal feedback overlay (dynamically padded for reveal cue)
-                    sub_title = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
+                    if is_es:
+                        sub_title = "¡GRAN ACIERTO!" if is_correct else "¡NO ESTÁ EN LA LISTA!"
+                    else:
+                        sub_title = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
                     await show_middle_feedback(is_correct=is_correct, message=sub_title)
                     await capture_hold(compute_hold_frames_for_cue(22, reveal_dur, fps=FPS))
                     await hide_middle_feedback()
@@ -1047,6 +1093,12 @@ if __name__ == "__main__":
         choices=["public", "private", "unlisted"],
         help="YouTube Shorts privacy status",
     )
+    parser.add_argument(
+        "--lang",
+        default="en",
+        choices=["en", "es"],
+        help="Target language for video rendering and narration (default: en)",
+    )
     args = parser.parse_args()
 
     server_proc = ensure_server_running(args.port)
@@ -1058,6 +1110,7 @@ if __name__ == "__main__":
                 fast_mode=args.fast,
                 port=args.port,
                 force=args.force,
+                lang=args.lang,
             )
         )
     finally:

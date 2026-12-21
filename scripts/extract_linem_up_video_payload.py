@@ -890,11 +890,13 @@ class LineUpVideoExtractor:
             "statMargin": margin_str,
         }
 
-    def extract_payload(self, game_day: int = 1) -> dict[str, Any]:
+    def extract_payload(self, game_day: int = 1, lang: str = "en") -> dict[str, Any]:
         """
         Compiles the full LineUpVideoPayload for the requested game day.
-        Contains exactly 11 rounds, rich player stats, club crests, and outro CTA.
+        Contains rounds, rich player stats, club crests, and outro CTA.
         """
+        norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
+        is_es = norm_lang == "es"
         game = self.get_game_by_day(game_day)
 
         home_club_name = game.get("home_club_name", "Home FC")
@@ -1009,17 +1011,30 @@ class LineUpVideoExtractor:
         }
 
         # Outro CTA
-        outro_cta_obj = {
-            "start_sec": outro_start,
-            "startSec": outro_start,
-            "duration_sec": outro_duration,
-            "durationSec": outro_duration,
-            "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
-            "subheadline": "Play Today's Historic Clash on Playmaker",
-            "url": "https://playmaker.best/games/linem_up.html",
-            "badge_label": "PLAYMAKER",
-            "badgeLabel": "PLAYMAKER",
-        }
+        if is_es:
+            outro_cta_obj = {
+                "start_sec": outro_start,
+                "startSec": outro_start,
+                "duration_sec": outro_duration,
+                "durationSec": outro_duration,
+                "headline": "¿ADIVINAS LOS 6 TITULARES OCULTOS?",
+                "subheadline": "Juega el duelo histórico de hoy en Playmaker",
+                "url": "https://playmaker.best/es/games/linem_up.html",
+                "badge_label": "PLAYMAKER",
+                "badgeLabel": "PLAYMAKER",
+            }
+        else:
+            outro_cta_obj = {
+                "start_sec": outro_start,
+                "startSec": outro_start,
+                "duration_sec": outro_duration,
+                "durationSec": outro_duration,
+                "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
+                "subheadline": "Play Today's Historic Clash on Playmaker",
+                "url": "https://playmaker.best/games/linem_up.html",
+                "badge_label": "PLAYMAKER",
+                "badgeLabel": "PLAYMAKER",
+            }
 
         video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"
         title = game.get("clash_name", f"{home_club_name} vs {away_club_name}")
@@ -1030,6 +1045,7 @@ class LineUpVideoExtractor:
             "video_id": video_id,
             "game_day": game_day,
             "game_id": game.get("game_id"),
+            "lang": norm_lang,
             "title": title,
             "subtitle": subtitle,
             "competition": game.get("competition", ""),
@@ -1058,15 +1074,24 @@ class LineUpVideoExtractor:
 
 
 def extract_lineup_video_payload(
-    game_day: int = 1, out_path: str | None = None, print_stdout: bool = False
+    game_day: int = 1,
+    out_path: str | None = None,
+    print_stdout: bool = False,
+    lang: str = "en",
 ) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
+    norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     extractor = LineUpVideoExtractor()
-    payload = extractor.extract_payload(game_day=game_day)
+    payload = extractor.extract_payload(game_day=game_day, lang=norm_lang)
 
     # Determine output path
     if out_path is None:
-        target_path = os.path.join(PAYLOADS_DIR, f"linemup_day_{game_day}.json")
+        filename = (
+            f"linemup_day_{game_day}_es.json"
+            if norm_lang == "es"
+            else f"linemup_day_{game_day}.json"
+        )
+        target_path = os.path.join(PAYLOADS_DIR, filename)
     else:
         target_path = out_path
 
@@ -1097,14 +1122,26 @@ def main():
         action="store_true",
         help="Print compiled JSON payload to stdout",
     )
+    parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Content language for payload copy (en or es)",
+    )
 
     args = parser.parse_args()
 
     try:
         payload = extract_lineup_video_payload(
-            game_day=args.day, out_path=args.out, print_stdout=args.print_stdout
+            game_day=args.day, out_path=args.out, print_stdout=args.print_stdout, lang=args.lang
         )
-        dest = args.out or os.path.join(PAYLOADS_DIR, f"linemup_day_{args.day}.json")
+        default_name = (
+            f"linemup_day_{args.day}_es.json"
+            if args.lang == "es"
+            else f"linemup_day_{args.day}.json"
+        )
+        dest = args.out or os.path.join(PAYLOADS_DIR, default_name)
         if not args.print_stdout:
             print(f"✓ Successfully extracted Day {args.day} ({payload['title']}) to {dest}")
             print(f"  Rounds: {len(payload['rounds'])} | Duration: {payload['duration_sec']}s")

@@ -104,6 +104,7 @@ export type LineUpVideoPayload = {
   gameDay?: number;
   game_id?: number;
   gameId?: number;
+  lang?: 'en' | 'es' | string;
   title: string;
   subtitle?: string;
   competition?: string;
@@ -143,39 +144,99 @@ export function getAwayClub(payload: LineUpVideoPayload): Club {
   return payload.awayClub || payload.away_club || { name: 'Away Club' };
 }
 
-export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
-  return (
-    payload.outroCta ||
-    payload.outro_cta || {
-      headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
-      subheadline: "Play Today's Historic Clash on Playmaker",
-      url: 'https://playmaker.best/games/linem_up.html',
-      badgeLabel: 'PLAYMAKER',
-    }
-  );
+export function normalizeLang(lang?: string): 'en' | 'es' {
+  return String(lang || '')
+    .trim()
+    .toLowerCase() === 'es'
+    ? 'es'
+    : 'en';
 }
 
-export function formatOutroCtaLabel(url?: string): string {
+export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
+  const isEs = normalizeLang(payload.lang) === 'es';
+  const raw = payload.outroCta || payload.outro_cta;
+  if (!raw) {
+    return isEs
+      ? {
+          headline: '¿ADIVINAS LOS 6 TITULARES OCULTOS?',
+          subheadline: 'Juega el duelo histórico de hoy en Playmaker',
+          url: 'https://playmaker.best/es/games/linem_up.html',
+          badgeLabel: 'PLAYMAKER',
+        }
+      : {
+          headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
+          subheadline: "Play Today's Historic Clash on Playmaker",
+          url: 'https://playmaker.best/games/linem_up.html',
+          badgeLabel: 'PLAYMAKER',
+        };
+  }
+  if (!isEs) {
+    return raw;
+  }
+  return {
+    ...raw,
+    headline:
+      raw.headline === 'CAN YOU GUESS ALL 6 MISSING STARTERS?'
+        ? '¿ADIVINAS LOS 6 TITULARES OCULTOS?'
+        : raw.headline,
+    subheadline:
+      raw.subheadline === "Play Today's Historic Clash on Playmaker"
+        ? 'Juega el duelo histórico de hoy en Playmaker'
+        : raw.subheadline,
+    url:
+      raw.url === 'https://playmaker.best/games/linem_up.html'
+        ? 'https://playmaker.best/es/games/linem_up.html'
+        : raw.url,
+  };
+}
+
+export function formatOutroCtaLabel(url?: string, lang?: string): string {
+  const isEs = normalizeLang(lang) === 'es';
+  const prefix = isEs ? 'JUEGA EN' : 'PLAY ON';
+  const defaultDomain = isEs ? 'PLAYMAKER.BEST/ES' : 'PLAYMAKER.BEST';
   const raw = (url || '').trim();
   if (!raw) {
-    return 'PLAY ON PLAYMAKER.BEST';
+    return `${prefix} ${defaultDomain}`;
   }
   const display = raw
     .replace(/^https?:\/\//i, '')
     .split(/[?#]/)[0]
     .replace(/\/+$/, '');
   if (!display) {
-    return 'PLAY ON PLAYMAKER.BEST';
+    return `${prefix} ${defaultDomain}`;
   }
-  return `PLAY ON ${display.toUpperCase()}`;
+  return `${prefix} ${display.toUpperCase()}`;
 }
 
 export function getRoundIndex(r: Round): number {
   return r.roundIndex ?? r.round_index ?? 1;
 }
 
-export function getRoundLabel(r: Round): string {
-  return r.roundLabel || r.round_label || '1-ON-1 BATTLE';
+const ROUND_LABEL_ES_MAP: Record<string, string> = {
+  'GOALKEEPER BATTLE': 'DUELO DE PORTEROS',
+  'FULL-BACK SHOWDOWN': 'DUELO DE LATERALES',
+  'CENTRE-BACK TITAN CLASH': 'CHOQUE DE CENTRALES',
+  'DEFENSIVE WALL BATTLE': 'DUELO DEFENSIVO',
+  'MIDFIELD ENGINE BATTLE': 'DUELO EN EL MEDIOCAMPO',
+  'PLAYMAKER DUEL': 'DUELO DE ENGANCHES',
+  'MIDFIELD MAESTRO DUEL': 'DUELO DE MEDIOCAMPISTAS',
+  'WING WIZARD SHOWDOWN': 'DUELO DE EXTREMOS',
+  'STRIKE FORCE CLASH': 'CHOQUE DE DELANTEROS',
+  'CLASH OF TITANS': 'CHOQUE DE TITANES',
+  'FLANK BATTLE': 'DUELO POR LA BANDA',
+  'TACTICAL SHOWDOWN': 'DUELO TÁCTICO',
+  '1-ON-1 BATTLE': 'DUELO 1 CONTRA 1',
+};
+
+export function getRoundLabel(r: Round, lang?: string): string {
+  const raw = r.roundLabel || r.round_label || '1-ON-1 BATTLE';
+  if (normalizeLang(lang) !== 'es') {
+    return raw;
+  }
+  const suffixMatch = raw.match(/(\s*•\s*HIDDEN PUZZLE STARTER)$/i);
+  const base = suffixMatch ? raw.slice(0, suffixMatch.index).trim() : raw.trim();
+  const translatedBase = ROUND_LABEL_ES_MAP[base.toUpperCase()] || base;
+  return suffixMatch ? `${translatedBase} • TITULAR OCULTO` : translatedBase;
 }
 
 export function getPositionZone(r: Round): string {
@@ -223,12 +284,31 @@ export function getDecisionSide(d: Decision): DecisionSide {
   return d.selectedSide || d.selected_side || 'left';
 }
 
-export function getDecisionMargin(d: Decision): string {
-  return d.statMargin || d.stat_margin || '';
+export function getDecisionMargin(d: Decision, lang?: string): string {
+  const raw = d.statMargin || d.stat_margin || '';
+  if (normalizeLang(lang) !== 'es' || !raw) {
+    return raw;
+  }
+  return raw
+    .replace(/\bpeak value\b/gi, 'valor máximo')
+    .replace(/\bcareer G\+A\b/gi, 'G+A en carrera')
+    .replace(/\bcareer apps\b/gi, 'partidos')
+    .replace(/^Equal career stats$/i, 'Estadísticas empatadas');
 }
 
-export function getDecisionCriterion(d: Decision): string {
-  return d.criterion || 'Career Peak Value';
+export function getDecisionCriterion(d: Decision, lang?: string): string {
+  const raw = d.criterion || 'Career Peak Value';
+  if (normalizeLang(lang) !== 'es') {
+    return raw;
+  }
+  const map: Record<string, string> = {
+    'Career Peak Market Value': 'Valor Máximo de Mercado',
+    'Career Peak Value': 'Valor Máximo de Carrera',
+    'Career Goals + Assists': 'Goles + Asistencias',
+    'Career Appearances': 'Partidos Jugados',
+    'Home Ground Advantage': 'Ventaja de Local',
+  };
+  return map[raw] || raw;
 }
 
 export function getAvatarClip(r: Round): string {
