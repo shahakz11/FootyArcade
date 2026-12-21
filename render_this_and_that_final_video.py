@@ -290,23 +290,23 @@ async def render_video(game_day=2, output_mp4=None):
             }
         )
 
-    temp_dir = tempfile.mkdtemp(prefix="this_and_that_render_")
-    frames_dir = os.path.join(temp_dir, "frames")
-    os.makedirs(frames_dir, exist_ok=True)
-    raw_video = os.path.join(temp_dir, "raw.mp4")
-    raw_audio = os.path.join(temp_dir, "audio.wav")
+    with tempfile.TemporaryDirectory(prefix="this_and_that_render_") as temp_dir:
+        frames_dir = os.path.join(temp_dir, "frames")
+        os.makedirs(frames_dir, exist_ok=True)
+        raw_video = os.path.join(temp_dir, "raw.mp4")
+        raw_audio = os.path.join(temp_dir, "audio.wav")
 
-    with open(os.path.join(BASE_DIR, "tight_header_stadium.html")) as f:
-        html = f.read()
+        with open(os.path.join(BASE_DIR, "tight_header_stadium.html")) as f:
+            html = f.read()
 
-    html = html.replace("{card_icon_a}", card_icon_a)
-    html = html.replace("{card_icon_b}", card_icon_b)
-    html = html.replace("{crit_sub_a}", crit_a["sub"])
-    html = html.replace("{crit_sub_b}", crit_b["sub"])
-    html = html.replace("{crit_main_a}", crit_a["main"])
-    html = html.replace("{crit_main_b}", crit_b["main"])
+        html = html.replace("{card_icon_a}", card_icon_a)
+        html = html.replace("{card_icon_b}", card_icon_b)
+        html = html.replace("{crit_sub_a}", crit_a["sub"])
+        html = html.replace("{crit_sub_b}", crit_b["sub"])
+        html = html.replace("{crit_main_a}", crit_a["main"])
+        html = html.replace("{crit_main_b}", crit_b["main"])
 
-    script = f"""
+        script = f"""
     <script>
       const playersData = {json.dumps(prepared_players)};
       const silB64 = "{sil_b64}";
@@ -363,74 +363,73 @@ async def render_video(game_day=2, output_mp4=None):
       }};
     </script>
     """
-    html = html.replace("</body>", script + "</body>")
+        html = html.replace("</body>", script + "</body>")
 
-    temp_html = os.path.join(temp_dir, "index.html")
-    with open(temp_html, "w") as f:
-        f.write(html)
+        temp_html = os.path.join(temp_dir, "index.html")
+        with open(temp_html, "w") as f:
+            f.write(html)
 
-    print("🚀 Recording frames via Playwright headless browser...")
-    async with async_playwright() as p:
-        browser = await p.chromium.launch()
-        page = await browser.new_page(viewport={"width": WIDTH, "height": HEIGHT})
-        await page.goto("file://" + temp_html, wait_until="networkidle")
-        await page.wait_for_timeout(300)
+        print("🚀 Recording frames via Playwright headless browser...")
+        async with async_playwright() as p:
+            browser = await p.chromium.launch()
+            page = await browser.new_page(viewport={"width": WIDTH, "height": HEIGHT})
+            await page.goto("file://" + temp_html, wait_until="networkidle")
+            await page.wait_for_timeout(300)
 
-        prev_state = None
-        last_captured_path = None
-        screenshots_taken = 0
-        for f_idx in range(TOTAL_FRAMES):
-            frame_path = os.path.join(frames_dir, f"frame_{f_idx:04d}.jpg")
-            state = compute_frame_visual_state(f_idx, prepared_players, fps=FPS)
-            if state != prev_state or last_captured_path is None:
-                await page.evaluate(f"window.setFrameState({f_idx})")
-                await page.screenshot(path=frame_path, type="jpeg", quality=90)
-                prev_state = state
-                last_captured_path = frame_path
-                screenshots_taken += 1
-            else:
-                try:
-                    os.link(last_captured_path, frame_path)
-                except OSError:
-                    shutil.copy2(last_captured_path, frame_path)
-            if f_idx % 60 == 0:
-                print(
-                    f"   Frame progress: {f_idx}/{TOTAL_FRAMES} ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
-                )
+            prev_state = None
+            last_captured_path = None
+            screenshots_taken = 0
+            for f_idx in range(TOTAL_FRAMES):
+                frame_path = os.path.join(frames_dir, f"frame_{f_idx:04d}.jpg")
+                state = compute_frame_visual_state(f_idx, prepared_players, fps=FPS)
+                if state != prev_state or last_captured_path is None:
+                    await page.evaluate(f"window.setFrameState({f_idx})")
+                    await page.screenshot(path=frame_path, type="jpeg", quality=90)
+                    prev_state = state
+                    last_captured_path = frame_path
+                    screenshots_taken += 1
+                else:
+                    try:
+                        os.link(last_captured_path, frame_path)
+                    except OSError:
+                        shutil.copy2(last_captured_path, frame_path)
+                if f_idx % 60 == 0:
+                    print(
+                        f"   Frame progress: {f_idx}/{TOTAL_FRAMES} ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
+                    )
 
-        await browser.close()
+            await browser.close()
 
-    print(
-        f"✅ Captured {screenshots_taken} unique visual states for {TOTAL_FRAMES} frames. Encoding video via ffmpeg..."
-    )
-    ffmpeg_cmd = [
-        FFMPEG_EXE,
-        "-y",
-        "-framerate",
-        str(FPS),
-        "-i",
-        os.path.join(frames_dir, "frame_%04d.jpg"),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-preset",
-        "fast",
-        raw_video,
-    ]
-    subprocess.run(ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(
+            f"✅ Captured {screenshots_taken} unique visual states for {TOTAL_FRAMES} frames. Encoding video via ffmpeg..."
+        )
+        ffmpeg_cmd = [
+            FFMPEG_EXE,
+            "-y",
+            "-framerate",
+            str(FPS),
+            "-i",
+            os.path.join(frames_dir, "frame_%04d.jpg"),
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "fast",
+            raw_video,
+        ]
+        subprocess.run(ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # Audio design
-    sound_events = list(DEFAULT_SOUND_EVENTS)
-    print("🔊 Synthesizing audio track...")
-    build_audio_track(sound_events, DURATION_SEC, raw_audio)
+        # Audio design
+        sound_events = list(DEFAULT_SOUND_EVENTS)
+        print("🔊 Synthesizing audio track...")
+        build_audio_track(sound_events, DURATION_SEC, raw_audio)
 
-    final_out = output_mp4 or f"output_this_and_that_day_{game_day}.mp4"
-    print(f"🎬 Muxing audio into {final_out}...")
-    mux_audio_to_video(raw_video, raw_audio, final_out)
-    print(f"🎉 Complete! Final video rendered at: {final_out}")
+        final_out = output_mp4 or f"output_this_and_that_day_{game_day}.mp4"
+        print(f"🎬 Muxing audio into {final_out}...")
+        mux_audio_to_video(raw_video, raw_audio, final_out)
+        print(f"🎉 Complete! Final video rendered at: {final_out}")
 
-    shutil.rmtree(temp_dir, ignore_errors=True)
     return final_out
 
 

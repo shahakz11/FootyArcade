@@ -481,54 +481,54 @@ def _apply_circular_mask(
     return out
 
 
-def render_teammates_frame(
-    bg_image: Any,
-    puzzle_data: dict[str, Any],
-    portrait_img: Image.Image,
-    round_num: int = 5,
-    frame_idx: int = 0,
-    total_frames: int = 315,
-    caption_text: str | None = None,
-    caption_cache: dict[Any, Image.Image] | None = None,
-) -> Image.Image:
-    """
-    Renders a single 1080x1920 frame for the Teammates Short:
-    - Phase 1 (0.00 - 0.20): Hook ("GUESS THE TEAMMATE" + Main Player)
-    - Phase 2 (0.20 - 0.45): Teammate Photo + Shared Club(s) + Difficulty Tier
-    - Phase 3 (0.45 - 0.72): 3-2-1 Countdown Timer
-    - Phase 4 (0.72 - 1.00): Reveal (Teammate Name + Peak Market Value) + CTA
-    """
-    if bg_image is None:
-        base = create_fallback_background(WIDTH, HEIGHT)
-    elif isinstance(bg_image, np.ndarray):
-        if bg_image.shape[:2] != (HEIGHT, WIDTH):
-            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
-        base = Image.fromarray(cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)).convert("RGBA")
-    elif isinstance(bg_image, Image.Image):
-        base = bg_image.convert("RGBA")
-        if base.size != (WIDTH, HEIGHT):
-            base = center_crop_and_fill_pil(base, WIDTH, HEIGHT)
+_DIM_OVERLAY: Image.Image | None = None
+
+
+def _get_dim_overlay() -> Image.Image:
+    global _DIM_OVERLAY
+    if _DIM_OVERLAY is None:
+        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), (8, 12, 22, 145))
+    return _DIM_OVERLAY
+
+
+def _get_cached_circular_portrait(
+    portrait_img: Image.Image | None,
+    border_col: tuple[int, int, int],
+    render_cache: dict[str, Any] | None = None,
+) -> Image.Image | None:
+    if portrait_img is None:
+        return None
+    cache_key = f"circ_portrait_{id(portrait_img)}_{border_col}"
+    if render_cache is not None and cache_key in render_cache:
+        return render_cache[cache_key]
+    resized_key = f"resized_portrait_{id(portrait_img)}"
+    if render_cache is not None and resized_key in render_cache:
+        resized = render_cache[resized_key]
     else:
-        base = create_fallback_background(WIDTH, HEIGHT)
+        resized = portrait_img.resize((420, 420), Image.Resampling.LANCZOS)
+        if render_cache is not None:
+            render_cache[resized_key] = resized
+    circ_portrait = _apply_circular_mask(resized, border_col, border_width=10)
+    if render_cache is not None:
+        render_cache[cache_key] = circ_portrait
+    return circ_portrait
 
-    # Dim background for crisp UI contrast
-    dim_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (8, 12, 22, 145))
-    base = Image.alpha_composite(base, dim_overlay)
 
-    progress = frame_idx / max(1, total_frames - 1)
-    main_player = puzzle_data.get("main_player", {})
-    main_name = main_player.get("name", "Mystery Star")
-    teammates = puzzle_data.get("teammates", [])
-    idx = max(0, min(len(teammates) - 1, round_num - 1))
-    tm = teammates[idx] if teammates else {}
-
-    tm_name = tm.get("name", "Unknown Player")
-    shared_clubs = tm.get("shared_clubs", [])
-    clubs_text = ", ".join(shared_clubs[:3]) if shared_clubs else "Same Club"
-    if len(shared_clubs) > 3:
-        clubs_text += f" +{len(shared_clubs) - 3}"
-    peak_val_str = format_market_value(tm.get("peak_value_eur", 0))
-    tier_label, tier_color = get_difficulty_tier(round_num)
+def _build_teammates_static_overlay(
+    phase: str,
+    main_name: str,
+    round_num: int,
+    tier_label: str,
+    tier_color: tuple[int, int, int],
+    clubs_text: str,
+    tm_name: str,
+    peak_val_str: str,
+    circ_portrait: Image.Image | None,
+) -> Image.Image:
+    """Builds the static RGBA UI overlay (cards, portrait, typography) for a given phase."""
+    show_clue = phase != "intro"
+    show_countdown = phase == "countdown"
+    show_reveal = phase == "reveal"
 
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
@@ -551,11 +551,6 @@ def render_teammates_frame(
         width=3,
     )
 
-    # Show Teammate Portrait + Hint Card from progress >= 0.15
-    show_clue = progress >= 0.15
-    show_countdown = 0.45 <= progress < 0.72
-    show_reveal = progress >= 0.72
-
     if show_clue:
         # Shared Clubs Hint Pill
         draw_ol.rounded_rectangle(
@@ -567,7 +562,7 @@ def render_teammates_frame(
         )
 
     if show_countdown:
-        # Countdown Banner + Progress Bar
+        # Static Countdown Banner + Progress Bar Background Track
         draw_ol.rounded_rectangle(
             (140, 1200, WIDTH - 140, 1430),
             radius=28,
@@ -575,13 +570,7 @@ def render_teammates_frame(
             outline=(255, 179, 0, 240),
             width=4,
         )
-        cd_frac = (progress - 0.45) / 0.27
-        bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
         draw_ol.rounded_rectangle((180, 1380, WIDTH - 180, 1402), radius=11, fill=(50, 55, 75, 200))
-        if bar_w > 12:
-            draw_ol.rounded_rectangle(
-                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
-            )
 
     if show_reveal:
         # Reveal Card (Teammate Name + Peak Value)
@@ -602,19 +591,13 @@ def render_teammates_frame(
         width=3,
     )
 
-    base = Image.alpha_composite(base, overlay)
-
     # Composite circular portrait in center (Y=470..930)
-    if show_clue and portrait_img is not None:
-        border_col = (0, 230, 118) if show_reveal else tier_color
-        circ_portrait = _apply_circular_mask(
-            portrait_img.resize((420, 420), Image.Resampling.LANCZOS), border_col, border_width=10
-        )
+    if show_clue and circ_portrait is not None:
         px = (WIDTH - circ_portrait.width) // 2
         py = 475
-        base.alpha_composite(circ_portrait, (px, py))
+        overlay.alpha_composite(circ_portrait, (px, py))
 
-    draw = ImageDraw.Draw(base)
+    draw = ImageDraw.Draw(overlay)
 
     # Header Texts
     draw_text_with_outline_and_shadow(
@@ -678,8 +661,6 @@ def render_teammates_frame(
         )
 
     if show_countdown:
-        cd_frac = (progress - 0.45) / 0.27
-        cd_num = 3 - min(2, int(cd_frac * 3))
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 1255),
@@ -687,14 +668,6 @@ def render_teammates_frame(
             font=get_font(34, bold=True),
             fill_color=(255, 213, 79),
             stroke_width=4,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1325),
-            str(cd_num),
-            font=get_font(84, bold=True),
-            fill_color=(255, 255, 255),
-            stroke_width=6,
         )
 
     if show_reveal:
@@ -733,6 +706,135 @@ def render_teammates_frame(
         fill_color=(57, 255, 20),
         stroke_width=4,
     )
+
+    return overlay
+
+
+def render_teammates_frame(
+    bg_image: Any,
+    puzzle_data: dict[str, Any],
+    portrait_img: Image.Image,
+    round_num: int = 5,
+    frame_idx: int = 0,
+    total_frames: int = 315,
+    render_cache: dict[str, Any] | None = None,
+    caption_text: str | None = None,
+    caption_cache: dict[Any, Image.Image] | None = None,
+) -> Image.Image:
+    """
+    Renders a single 1080x1920 frame for the Teammates Short:
+    - Phase 1 (0.00 - 0.20): Hook ("GUESS THE TEAMMATE" + Main Player)
+    - Phase 2 (0.20 - 0.45): Teammate Photo + Shared Club(s) + Difficulty Tier
+    - Phase 3 (0.45 - 0.72): 3-2-1 Countdown Timer
+    - Phase 4 (0.72 - 1.00): Reveal (Teammate Name + Peak Market Value) + CTA
+    """
+    dim_overlay = _get_dim_overlay()
+    if bg_image is None:
+        if render_cache is not None and "dimmed_fallback_bg" in render_cache:
+            base = render_cache["dimmed_fallback_bg"]
+        else:
+            base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
+            if render_cache is not None:
+                render_cache["dimmed_fallback_bg"] = base
+    elif isinstance(bg_image, np.ndarray):
+        if bg_image.shape[:2] != (HEIGHT, WIDTH):
+            bg_image = center_crop_and_fill(bg_image, WIDTH, HEIGHT)
+        base = Image.alpha_composite(
+            Image.fromarray(cv2.cvtColor(bg_image, cv2.COLOR_BGR2RGB)).convert("RGBA"),
+            dim_overlay,
+        )
+    elif isinstance(bg_image, Image.Image):
+        if (
+            render_cache is not None
+            and "fallback_bg_id" in render_cache
+            and id(bg_image) == render_cache["fallback_bg_id"]
+            and "dimmed_fallback_bg" in render_cache
+        ):
+            base = render_cache["dimmed_fallback_bg"]
+        else:
+            base_raw = bg_image.convert("RGBA")
+            if base_raw.size != (WIDTH, HEIGHT):
+                base_raw = center_crop_and_fill_pil(base_raw, WIDTH, HEIGHT)
+            base = Image.alpha_composite(base_raw, dim_overlay)
+            if (
+                render_cache is not None
+                and "fallback_bg_id" in render_cache
+                and id(bg_image) == render_cache["fallback_bg_id"]
+            ):
+                render_cache["dimmed_fallback_bg"] = base
+    else:
+        base = Image.alpha_composite(create_fallback_background(WIDTH, HEIGHT), dim_overlay)
+
+    progress = frame_idx / max(1, total_frames - 1)
+    main_player = puzzle_data.get("main_player", {})
+    main_name = main_player.get("name", "Mystery Star")
+    teammates = puzzle_data.get("teammates", [])
+    idx = max(0, min(len(teammates) - 1, round_num - 1))
+    tm = teammates[idx] if teammates else {}
+
+    tm_name = tm.get("name", "Unknown Player")
+    shared_clubs = tm.get("shared_clubs", [])
+    clubs_text = ", ".join(shared_clubs[:3]) if shared_clubs else "Same Club"
+    if len(shared_clubs) > 3:
+        clubs_text += f" +{len(shared_clubs) - 3}"
+    peak_val_str = format_market_value(tm.get("peak_value_eur", 0))
+    tier_label, tier_color = get_difficulty_tier(round_num)
+
+    # Determine discrete visual phase
+    show_clue = progress >= 0.15
+    show_countdown = 0.45 <= progress < 0.72
+    show_reveal = progress >= 0.72
+    if not show_clue:
+        phase = "intro"
+    elif show_reveal:
+        phase = "reveal"
+    elif show_countdown:
+        phase = "countdown"
+    else:
+        phase = "clue"
+
+    overlay_key = f"phase_overlay_{phase}"
+    static_overlay = render_cache.get(overlay_key) if render_cache is not None else None
+    if static_overlay is None:
+        circ_portrait = None
+        if show_clue and portrait_img is not None:
+            border_col = (0, 230, 118) if show_reveal else tier_color
+            circ_portrait = _get_cached_circular_portrait(
+                portrait_img, border_col, render_cache=render_cache
+            )
+        static_overlay = _build_teammates_static_overlay(
+            phase=phase,
+            main_name=main_name,
+            round_num=round_num,
+            tier_label=tier_label,
+            tier_color=tier_color,
+            clubs_text=clubs_text,
+            tm_name=tm_name,
+            peak_val_str=peak_val_str,
+            circ_portrait=circ_portrait,
+        )
+        if render_cache is not None:
+            render_cache[overlay_key] = static_overlay
+
+    base = Image.alpha_composite(base, static_overlay)
+
+    if show_countdown:
+        draw = ImageDraw.Draw(base)
+        cd_frac = (progress - 0.45) / 0.27
+        bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
+        if bar_w > 12:
+            draw.rounded_rectangle(
+                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
+            )
+        cd_num = 3 - min(2, int(cd_frac * 3))
+        draw_text_with_outline_and_shadow(
+            draw,
+            (WIDTH // 2, 1325),
+            str(cd_num),
+            font=get_font(84, bold=True),
+            fill_color=(255, 255, 255),
+            stroke_width=6,
+        )
 
     if caption_text:
         base = draw_caption_overlay(
@@ -886,6 +988,7 @@ def render_teammates_video(
             ffmpeg_exe=FFMPEG_EXE,
         )
         fallback_bg = create_fallback_background(WIDTH, HEIGHT)
+        render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
         caption_cache: dict[Any, Image.Image] = {}
         try:
             with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
@@ -907,6 +1010,7 @@ def render_teammates_video(
                         round_num=round_num,
                         frame_idx=f_idx,
                         total_frames=total_frames,
+                        render_cache=render_cache,
                         caption_text=active_caption,
                         caption_cache=caption_cache,
                     )

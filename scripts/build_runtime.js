@@ -418,17 +418,39 @@ async function buildFootyShellJs() {
     parser: 'babel',
   });
 
+  const bilingualKeys = getBilingualI18nKeys();
   const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'shell.js')],
     bundle: true,
     format: 'iife',
     target: 'es2022',
     minify: true,
+    charset: 'utf8',
     legalComments: 'none',
+    plugins: [
+      {
+        name: 'compact-shell-runtime-tables',
+        setup(build) {
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
+          build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
+            contents: compactRedundantI18nFallbacks(
+              fs.readFileSync(args.path, 'utf8'),
+              bilingualKeys
+            ),
+            loader: 'js',
+          }));
+        },
+      },
+    ],
     write: false,
     outfile: minOutfile,
   });
-  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+  const minContent = compactMinJsInlineStyles(
+    compactHtmlTemplateWhitespace(minResult.outputFiles[0].text)
+  );
 
   return [
     { relOut: 'games/footy-shell.js', absOut: devOutfile, content: devContent },
