@@ -267,16 +267,17 @@ console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
   );
 }
 
-// Test 3: Direct FootyUI.trackEvent('page_view') still sends to webhook only, not gtag
+// Test 3: Direct FootyUI.trackEvent('page_view') still sends to webhook only, not gtag (and deduplicates repeat calls)
 {
   const { FootyUI, gtagCalls, fetchCalls } = createRuntimeEnv({
     url: 'https://playmaker.best/games/top_scorers.html',
     consent: 'granted',
-    readyState: 'complete',
+    readyState: 'loading',
   });
   gtagCalls.length = 0;
   fetchCalls.length = 0;
 
+  FootyUI.trackEvent('page_view');
   FootyUI.trackEvent('page_view');
 
   const manualPageViewCalls = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
@@ -292,9 +293,11 @@ console.log('=== Running GA4 page_view Deduplication Runtime Tests ===\n');
   assert.strictEqual(
     webhookPageViews.length,
     1,
-    'Direct trackEvent("page_view") must POST to webhook'
+    'Direct trackEvent("page_view") must POST to webhook once and deduplicate repeats'
   );
-  console.log('✓ Test 3 Passed: Direct trackEvent("page_view") skips gtag and posts to webhook');
+  console.log(
+    '✓ Test 3 Passed: Direct trackEvent("page_view") skips gtag and posts once to webhook'
+  );
 }
 
 // Test 4: Core gameplay & funnel events continue bridging to both GA4 and webhook
