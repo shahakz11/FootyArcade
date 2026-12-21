@@ -2251,19 +2251,19 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     if is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
         legal = (
-            '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
+            '<a href="/es/about.html">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>'
+            '<a href="/es/report-bug.html">Reportar Error</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a>'
+            '<a href="/es/contact.html">Contacto</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<a href="/es/privacy.html">Política de Privacidad</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
+            '<a href="/es/terms.html">Términos y Condiciones</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a>'
+            '<a href="/es/">Arcade Diario</a>'
         )
         hub_links = [
             ("/es/ligas/", "Todas las Ligas"),
@@ -2296,19 +2296,19 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
-            '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<a href="/about.html">About</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>'
+            '<a href="/report-bug.html">Report Bug</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>'
+            '<a href="/contact.html">Contact</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
+            '<a href="/privacy.html">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>'
+            '<a href="/terms.html">Terms &amp; Conditions</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Cookie Preferences</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a>'
+            '<a href="/">Daily Arcade</a>'
         )
         hub_links = [
             ("/leagues/", "All Leagues"),
@@ -2340,12 +2340,10 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in hub_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in hub_links
     )
     guide_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in guide_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in guide_links
     )
 
     extra_script_tags = ""
