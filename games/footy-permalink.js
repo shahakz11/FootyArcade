@@ -6,6 +6,122 @@
 (function () {
   'use strict';
 
+  const DOMESTIC_LEAGUE_MODES =
+    'top_scorers,top_transfers,linem_up,transfer_destination,teammates,more_or_less,passport_fc,this_and_that,club_connect,player_chain,played_with,anyone_but'.split(
+      ','
+    );
+  const DOMESTIC_LEAGUES =
+    'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1'.split(',');
+  const WORLD_CUP_EXCLUDED = 'top_scorers,linem_up,club_connect'.split(',');
+
+  let leagueScriptPromise = null;
+  let leagueLoadFailed = false;
+  let cachedLeagueScriptUrl = '';
+  const getLoc = () => (typeof window !== 'undefined' ? window.location : null);
+
+  function hasPendingLeagueParam(search, pathname, gameId) {
+    const loc = getLoc();
+    const path = typeof pathname === 'string' ? pathname : loc?.pathname || '';
+    if (/_(?:p|d)\d+\.html$/i.test(path)) return false;
+
+    const currentSearch = loc?.search || '';
+    const rawSearch = typeof search === 'string' ? search : currentSearch;
+    if (
+      !rawSearch ||
+      !rawSearch.includes('league=') ||
+      (leagueLoadFailed && rawSearch === currentSearch)
+    ) {
+      return false;
+    }
+
+    let slug;
+    try {
+      slug = (new URLSearchParams(rawSearch).get('league') || '').trim().toLowerCase();
+    } catch (_) {
+      return false;
+    }
+    const isWc = slug === 'world-cup';
+    if (!isWc && !DOMESTIC_LEAGUES.includes(slug)) return false;
+
+    const m = path.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html$/i);
+    const gid = gameId || (m ? m[1] : '');
+    return !(
+      gid &&
+      (!DOMESTIC_LEAGUE_MODES.includes(gid) || (isWc && WORLD_CUP_EXCLUDED.includes(gid)))
+    );
+  }
+
+  function resolveLeagueModeScriptUrl() {
+    if (cachedLeagueScriptUrl) return cachedLeagueScriptUrl;
+    let src = '';
+    if (typeof document !== 'undefined') {
+      src =
+        document.currentScript?.getAttribute?.('src') ||
+        document.querySelector?.('script[src*="footy-permalink"]')?.getAttribute?.('src') ||
+        '';
+      if (!src && document.scripts) {
+        for (const s of document.scripts) {
+          const c = s?.getAttribute?.('src') || s?.src || '';
+          if (c.includes('footy-permalink')) {
+            src = c;
+            break;
+          }
+        }
+      }
+    }
+    const path = getLoc()?.pathname || '';
+    cachedLeagueScriptUrl = src
+      ? src.replace(/footy-permalink(?:\.min)?\.js/, 'footy-league-mode.min.js')
+      : `${path.includes('/es/games/') ? '../../games/' : '../games/'}footy-league-mode.min.js`;
+    return cachedLeagueScriptUrl;
+  }
+
+  function stripLeagueParamsFromUrl() {
+    const loc = getLoc();
+    if (!loc?.search) return;
+    try {
+      const params = new URLSearchParams(loc.search);
+      let changed = false;
+      for (const k of 'league,p,idx,match,replay'.split(',')) {
+        if (params.has(k)) {
+          params.delete(k);
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      const qs = params.toString();
+      window.history?.replaceState?.(
+        window.history.state || null,
+        '',
+        `${loc.pathname || ''}${qs ? `?${qs}` : ''}${loc.hash || ''}`
+      );
+    } catch (_) {}
+  }
+
+  function loadLeagueModeScript() {
+    if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+      return Promise.resolve(window.FootyLeagueMode);
+    }
+    if (leagueScriptPromise) return leagueScriptPromise;
+    const target =
+      typeof document !== 'undefined' &&
+      typeof document.createElement === 'function' &&
+      (document.head || document.body || document.documentElement);
+    if (!target?.appendChild) return Promise.reject();
+    const url = resolveLeagueModeScriptUrl();
+    leagueScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = () =>
+        typeof window !== 'undefined' && window.FootyLeagueMode
+          ? resolve(window.FootyLeagueMode)
+          : reject();
+      script.onerror = reject;
+      target.appendChild(script);
+    });
+    return leagueScriptPromise;
+  }
+
   function parsePermalinkRoute(pathname) {
     const path =
       typeof pathname === 'string'
@@ -206,7 +322,7 @@
     return url;
   }
 
-  function bootGamePermalink(opts, startFn) {
+  function bootGamePermalinkCore(opts, startFn) {
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
     const embeddedPuzzleNum =
@@ -318,6 +434,43 @@
       .catch(() => fail('unavailable'));
   }
 
+  function fallbackDailyAfterLeagueLoadError(opts, startFn) {
+    leagueLoadFailed = true;
+    leagueScriptPromise = null;
+    stripLeagueParamsFromUrl();
+    const res = bootGamePermalinkCore(opts, startFn);
+    const ui = typeof window !== 'undefined' ? window.FootyUI : null;
+    ui?.trackEvent?.('page_view', { league_id: '' });
+    ui?.initChallenge?.();
+    ui?.initHowToPlay?.();
+    ui?.initGameSuggestions?.();
+    return res;
+  }
+
+  function bootGamePermalink(opts, startFn) {
+    const gameId = opts?.gameId || '';
+    if (
+      typeof window !== 'undefined' &&
+      !window.FootyLeagueMode &&
+      hasPendingLeagueParam(opts?.search, opts?.pathname, gameId)
+    ) {
+      return loadLeagueModeScript()
+        .then(() => {
+          const wrapped = window.FootyUI?.bootGamePermalink;
+          if (
+            window.FootyLeagueMode &&
+            typeof wrapped === 'function' &&
+            wrapped !== bootGamePermalink
+          ) {
+            return wrapped(opts, startFn);
+          }
+          return fallbackDailyAfterLeagueLoadError(opts, startFn);
+        })
+        .catch(() => fallbackDailyAfterLeagueLoadError(opts, startFn));
+    }
+    return bootGamePermalinkCore(opts, startFn);
+  }
+
   function _setNavButtonState(btn, href) {
     if (!btn) return;
     const isBtn = typeof btn.tagName === 'string' && btn.tagName.toUpperCase() === 'BUTTON';
@@ -427,5 +580,9 @@
     window.FootyUI.resolvePuzzleJsonUrl = resolvePuzzleJsonUrl;
     window.FootyUI.renderPermalinkRecovery = renderPermalinkRecovery;
     window.FootyUI.bootGamePermalink = bootGamePermalink;
+    window.FootyUI.hasPendingLeagueParam = hasPendingLeagueParam;
+    if (!window.FootyLeagueMode && hasPendingLeagueParam()) {
+      loadLeagueModeScript().catch(() => {});
+    }
   }
 })();

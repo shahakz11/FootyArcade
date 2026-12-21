@@ -502,9 +502,39 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"Canonical URL changed in {rel_path}",
                 )
                 self.assertIn(
+                    "footy-permalink.min.js",
+                    html,
+                    f"{rel_path} missing footy-permalink.min.js script",
+                )
+                self.assertNotIn(
                     "footy-league-mode.min.js",
                     html,
-                    f"{rel_path} missing footy-league-mode.min.js script",
+                    f"{rel_path} must lazy-load footy-league-mode.min.js instead of a static script tag",
+                )
+
+        # All 12 game templates and all EN/ES daily & archive game HTML pages must omit static footy-league-mode.min.js
+        for tmpl_path in sorted((REPO_ROOT / "templates").glob("*_template.html")):
+            self.assertNotIn(
+                "footy-league-mode.min.js",
+                tmpl_path.read_text(encoding="utf-8"),
+                f"{tmpl_path.relative_to(REPO_ROOT)} must not statically include footy-league-mode.min.js",
+            )
+        for game_html_dir in (REPO_ROOT / "games", REPO_ROOT / "es" / "games"):
+            for page_path in sorted(game_html_dir.glob("*.html")):
+                self.assertNotIn(
+                    "footy-league-mode.min.js",
+                    page_path.read_text(encoding="utf-8"),
+                    f"{page_path.relative_to(REPO_ROOT)} must not statically include footy-league-mode.min.js",
+                )
+
+        # All 14 league hub pages must retain the static footy-league-mode.min.js script tag
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            for rel_dir in (cfg["en_path"].lstrip("/"), cfg["es_path"].lstrip("/")):
+                hub_path = REPO_ROOT / rel_dir / "index.html"
+                self.assertIn(
+                    "footy-league-mode.min.js",
+                    hub_path.read_text(encoding="utf-8"),
+                    f"{hub_path.relative_to(REPO_ROOT)} must retain static footy-league-mode.min.js",
                 )
 
         # Verify games/footy-league-mode.js mode lists match built league packs
@@ -732,6 +762,71 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertTrue(all(n in qualifier_set for n in mol_nats))
         self.assertTrue(any(n in champ_set for n in mol_nats))
         self.assertTrue(any(n not in champ_set for n in mol_nats))
+
+    def test_build_all_league_pack_files_hoists_catalog_index_lookups(self):
+        from unittest import mock
+
+        import fetch_daily
+
+        with (
+            mock.patch.object(
+                fetch_daily,
+                "_get_player_catalog_index",
+                wraps=fetch_daily._get_player_catalog_index,
+            ) as mock_player_idx,
+            mock.patch.object(
+                fetch_daily,
+                "_get_club_catalog_index",
+                wraps=fetch_daily._get_club_catalog_index,
+            ) as mock_club_idx,
+        ):
+            files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
+
+        self.assertGreater(len(files), 0)
+        self.assertLessEqual(
+            mock_player_idx.call_count,
+            1,
+            f"Expected O(1) _get_player_catalog_index calls during build, got {mock_player_idx.call_count}",
+        )
+        self.assertLessEqual(
+            mock_club_idx.call_count,
+            1,
+            f"Expected O(1) _get_club_catalog_index calls during build, got {mock_club_idx.call_count}",
+        )
+
+    def test_resolve_catalog_helpers_accept_preloaded_indexes(self):
+        from unittest import mock
+
+        import fetch_daily
+
+        player_index = fetch_daily._get_player_catalog_index()
+        club_index = fetch_daily._get_club_catalog_index()
+
+        expected_pids = fetch_daily._resolve_catalog_player_ids("Lionel Messi", "Argentina")
+        expected_club = fetch_daily._resolve_catalog_club("Arsenal")
+
+        with (
+            mock.patch.object(
+                fetch_daily,
+                "_get_player_catalog_index",
+                side_effect=AssertionError("Should not reload player index when preloaded"),
+            ),
+            mock.patch.object(
+                fetch_daily,
+                "_get_club_catalog_index",
+                side_effect=AssertionError("Should not reload club index when preloaded"),
+            ),
+        ):
+            self.assertEqual(
+                fetch_daily._resolve_catalog_player_ids(
+                    "Lionel Messi", "Argentina", player_index=player_index
+                ),
+                expected_pids,
+            )
+            self.assertEqual(
+                fetch_daily._resolve_catalog_club("Arsenal", club_index=club_index),
+                expected_club,
+            )
 
 
 if __name__ == "__main__":

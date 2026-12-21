@@ -220,7 +220,14 @@ function loadGasSandbox({
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(gasCode, sandbox, { filename: sourceFile });
+  vm.runInContext(
+    gasCode +
+      '\nthis.VAR_RATE_LIMIT_WINDOW_SEC = VAR_RATE_LIMIT_WINDOW_SEC;' +
+      '\nthis.VAR_ANON_POOL_MAX_PER_WINDOW = VAR_ANON_POOL_MAX_PER_WINDOW;' +
+      '\nthis.VAR_GLOBAL_MAX_PER_DAY = VAR_GLOBAL_MAX_PER_DAY;',
+    sandbox,
+    { filename: sourceFile }
+  );
   return {
     sandbox,
     sheets,

@@ -13,7 +13,9 @@ Unit tests verifying the four canonical builder & Tier 1 verifier invariants:
      or answer_details; PuzzleVerifier.audit_this_and_that fails deterministically on injected non-canonical labels.
 """
 
+import builtins
 import csv
+import importlib
 import json
 import os
 import sys
@@ -33,6 +35,7 @@ import build_this_and_that_datasets as btat
 import build_transfer_datasets as btr
 from scripts.alias_utils import normalize_search_text
 from scripts.nationality_utils import get_canonical_nationalities, normalize_nationality
+from scripts import player_scores_utils as psu
 from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
 
 
@@ -529,6 +532,99 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             ),
             "Austria",
         )
+
+    def test_player_scores_utils_imports_with_stdlib_only(self):
+        real_import = builtins.__import__
+
+        def _guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+            root = name.split(".", 1)[0]
+            if root in {"pandas", "kagglehub"}:
+                raise ImportError(f"blocked optional dependency: {name}")
+            return real_import(name, globals, locals, fromlist, level)
+
+        saved = sys.modules.pop("scripts.player_scores_utils", None)
+        try:
+            with patch("builtins.__import__", side_effect=_guarded_import):
+                reloaded = importlib.import_module("scripts.player_scores_utils")
+            self.assertEqual(reloaded.PINNED_PLAYER_SCORES_VERSION, "679")
+            self.assertEqual(len(reloaded.CLUB_ALIASES), 38)
+            self.assertTrue(callable(reloaded.clean_club_name))
+            self.assertTrue(callable(reloaded.resolve_player_scores_dataset_path))
+            self.assertTrue(callable(reloaded.load_all_players_nationality_maps))
+        finally:
+            if saved is not None:
+                sys.modules["scripts.player_scores_utils"] = saved
+
+    def test_player_scores_utils_shared_bindings_and_club_cleaning(self):
+        for mod in (bpw, btd):
+            self.assertEqual(mod.PINNED_PLAYER_SCORES_VERSION, psu.PINNED_PLAYER_SCORES_VERSION)
+            self.assertIs(mod.resolve_dataset_path, psu.resolve_player_scores_dataset_path)
+            self.assertIs(mod.clean_club_name, psu.clean_club_name)
+            self.assertIs(mod.PREFIX_PATTERN, psu.CLUB_PREFIX_PATTERN)
+            self.assertIs(mod.SUFFIX_PATTERN, psu.CLUB_SUFFIX_PATTERN)
+            self.assertIs(mod.ALIASES, psu.CLUB_ALIASES)
+
+        self.assertIs(
+            bpw._load_all_players_nationality_maps,
+            psu.load_all_players_nationality_maps,
+        )
+        self.assertIs(bpc.PREFIX_PATTERN, psu.CLUB_PREFIX_PATTERN)
+        self.assertIs(bpc.SUFFIX_PATTERN, psu.CLUB_SUFFIX_PATTERN)
+        self.assertIsNot(bpc.ALIASES, psu.CLUB_ALIASES)
+        self.assertIsNot(bpc.clean_club_name, psu.clean_club_name)
+        self.assertGreater(len(bpc.ALIASES), len(psu.CLUB_ALIASES))
+
+        self.assertEqual(psu.clean_club_name("FC Bayern München"), "Bayern Munich")
+        self.assertEqual(psu.clean_club_name("FC Internazionale Milano"), "Inter Milan")
+        self.assertEqual(psu.clean_club_name("FC Porto"), "Porto")
+        self.assertEqual(psu.clean_club_name("Valencia CF"), "Valencia")
+        self.assertEqual(psu.clean_club_name("FC AB"), "FC AB")
+        self.assertEqual(psu.clean_club_name(""), "")
+        self.assertEqual(psu.clean_club_name(None), "")
+
+    def test_load_all_players_nationality_maps_guards_non_dicts_and_strips_player_id(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sample_path = os.path.join(tmpdir, "all_players.json")
+            rows = [
+                None,
+                "not-a-dict",
+                12345,
+                ["nested", "list"],
+                {"player_id": " 28021 ", "Name": " Samir Handanovic ", "Nationality": " Slovenia "},
+                {"player_id": "\t134936\n", "Name": "Jesé", "Nationality": "Spain"},
+                {"player_id": 99999, "Name": "Jesé", "Nationality": "Brazil"},
+                {"player_id": "   ", "Name": "Blank ID Player", "Nationality": "France"},
+                {"player_id": 55555, "Name": "No Nat Player", "Nationality": "   "},
+            ]
+            with open(sample_path, "w", encoding="utf-8") as f:
+                json.dump(rows, f)
+
+            nat_by_id, nat_by_name = psu.load_all_players_nationality_maps(sample_path)
+            self.assertEqual(nat_by_id, {"28021": "Slovenia", "134936": "Spain", "99999": "Brazil"})
+            self.assertNotIn("", nat_by_id)
+            self.assertEqual(
+                nat_by_name,
+                {
+                    "Samir Handanovic": "Slovenia",
+                    "Jesé": "Spain",
+                    "Blank ID Player": "France",
+                },
+            )
+
+            # Missing and malformed files degrade cleanly
+            self.assertEqual(
+                psu.load_all_players_nationality_maps(os.path.join(tmpdir, "missing.json")),
+                ({}, {}),
+            )
+            bad_json_path = os.path.join(tmpdir, "corrupt.json")
+            with open(bad_json_path, "w", encoding="utf-8") as f:
+                f.write("{invalid json")
+            self.assertEqual(psu.load_all_players_nationality_maps(bad_json_path), ({}, {}))
+
+        # Default path resolves repository-root all_players.json
+        default_by_id, default_by_name = psu.load_all_players_nationality_maps()
+        self.assertEqual(default_by_id.get("28021"), "Slovenia")
+        self.assertEqual(default_by_name.get("Samir Handanovic"), "Slovenia")
 
     def test_verifier_played_with_fails_on_blank_nationality(self):
         verifier = self._new_verifier()

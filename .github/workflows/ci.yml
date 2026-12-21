@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -71,6 +73,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
+            tests/test_pwa_manifest_and_metadata.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
@@ -97,6 +100,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -113,6 +118,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -138,6 +145,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -182,6 +191,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Ensure FFmpeg is installed
         run: |
@@ -245,6 +256,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -298,6 +311,7 @@ jobs:
           AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_challenge_links_e2e.py \
             tests/test_played_with_e2e.py \
             tests/test_teammates_e2e.py \
             tests/test_permalinks_e2e.py \
@@ -310,4 +324,5 @@ jobs:
             tests/test_league_mode_e2e.py \
             tests/test_offline_recovery_e2e.py \
             tests/test_lobby_and_i18n_e2e.py \
+            tests/test_pwa_offline_and_installability_e2e.py \
             tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll

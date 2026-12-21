@@ -3047,9 +3047,9 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <a href="{leagues_anchor}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">{esc(league_name)}</span>
             </nav>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">
@@ -5943,7 +5943,7 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         <section class="text-center max-w-3xl mx-auto space-y-4">
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
+                <span aria-hidden="true" class="text-on-surface-variant">/</span>
                 <span class="text-accent font-semibold">{esc(crumb_label)}</span>
             </nav>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
