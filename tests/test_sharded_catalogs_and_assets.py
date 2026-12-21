@@ -181,7 +181,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -208,11 +208,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             matches = asset_re.findall(html)
             found_assets = {m[0] for m in matches}
+            is_es_page = rel.replace(os.sep, "/").startswith("es/")
             expected_assets = {
                 "tailwind.min.css",
                 "footy-ui.min.css",
                 "footy-shell.min.js" if path in homepages else "footy-ui.min.js",
-                "footy-i18n.min.js",
+                "footy-i18n.es.min.js" if is_es_page else "footy-i18n.en.min.js",
             }
             if path in homepages:
                 expected_assets.add("footy-lobby.min.js")
@@ -261,7 +262,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"./games/tailwind.min.css?v={expected_v}",
             f"./games/footy-ui.min.css?v={expected_v}",
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
-            f"./games/footy-i18n.min.js?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
             f"./games/footy-lobby.min.js?v={expected_v}",
@@ -269,12 +269,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertEqual(
             precache_entries,
             expected_precache_entries,
-            "sw.js PRECACHE_ASSETS must contain only the 13 core shell, icon font, and offline fallback entries",
+            "sw.js PRECACHE_ASSETS must contain only the 12 core shell, icon font, and offline fallback entries",
         )
         for removed_entry in (
             "./",
             "./es/",
             "./assets/favicon.png",
+            f"./games/footy-i18n.min.js?v={expected_v}",
+            f"./games/footy-i18n.en.min.js?v={expected_v}",
+            f"./games/footy-i18n.es.min.js?v={expected_v}",
             f"./games/footy-permalink.min.js?v={expected_v}",
             f"./games/footy-league-mode.min.js?v={expected_v}",
             f"./games/footy-engine-kit.min.js?v={expected_v}",
@@ -464,53 +467,74 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_minified_runtime_bundles_parity_and_budgets(self):
         """Verify all 4 minified shared runtime bundles exist, meet size budgets, export globals, resolve /catalog, and replace unminified tags across deployed pages."""
         expected_v = fetch_daily.ASSET_VERSION
-        pairs = [
-            ("footy-ui.js", "footy-ui.min.js"),
-            ("footy-i18n.js", "footy-i18n.min.js"),
-            ("footy-lobby.js", "footy-lobby.min.js"),
-            ("footy-ui.css", "footy-ui.min.css"),
-        ]
-        total_src_raw = 0
-        total_src_gz = 0
-        total_min_raw = 0
-        total_min_gz = 0
+        self.assertFalse(
+            os.path.exists(os.path.join(ROOT_DIR, "games", "footy-i18n.min.js")),
+            "Legacy bilingual games/footy-i18n.min.js must not be shipped",
+        )
+        for locale_i18n in ("footy-i18n.en.min.js", "footy-i18n.es.min.js"):
+            pairs = [
+                ("footy-ui.js", "footy-ui.min.js"),
+                ("footy-i18n.js", locale_i18n),
+                ("footy-lobby.js", "footy-lobby.min.js"),
+                ("footy-ui.css", "footy-ui.min.css"),
+            ]
+            total_src_raw = 0
+            total_src_gz = 0
+            total_min_raw = 0
+            total_min_gz = 0
 
-        for src_name, min_name in pairs:
-            src_path = os.path.join(ROOT_DIR, "games", src_name)
-            min_path = os.path.join(ROOT_DIR, "games", min_name)
-            self.assertTrue(os.path.isfile(src_path), f"Missing readable source games/{src_name}")
-            self.assertTrue(os.path.isfile(min_path), f"Missing minified bundle games/{min_name}")
+            for src_name, min_name in pairs:
+                src_path = os.path.join(ROOT_DIR, "games", src_name)
+                min_path = os.path.join(ROOT_DIR, "games", min_name)
+                self.assertTrue(
+                    os.path.isfile(src_path), f"Missing readable source games/{src_name}"
+                )
+                self.assertTrue(
+                    os.path.isfile(min_path), f"Missing minified bundle games/{min_name}"
+                )
 
-            with open(src_path, "rb") as f:
-                src_bytes = f.read()
-            with open(min_path, "rb") as f:
-                min_bytes = f.read()
+                with open(src_path, "rb") as f:
+                    src_bytes = f.read()
+                with open(min_path, "rb") as f:
+                    min_bytes = f.read()
 
-            self.assertGreater(len(min_bytes), 0, f"games/{min_name} must not be empty")
+                self.assertGreater(len(min_bytes), 0, f"games/{min_name} must not be empty")
+                self.assertLess(
+                    len(min_bytes),
+                    len(src_bytes),
+                    f"games/{min_name} must be smaller than games/{src_name}",
+                )
+
+                total_src_raw += len(src_bytes)
+                total_src_gz += len(gzip.compress(src_bytes, compresslevel=6))
+                total_min_raw += len(min_bytes)
+                total_min_gz += len(gzip.compress(min_bytes, compresslevel=6))
+
+            # Size budget and savings assertions (combined across all 4 bundles per locale)
+            raw_kb = total_min_raw / 1024.0
+            gz_kb = total_min_gz / 1024.0
+            raw_reduction = 1.0 - (total_min_raw / total_src_raw)
+            gz_reduction = 1.0 - (total_min_gz / total_src_gz)
             self.assertLess(
-                len(min_bytes),
-                len(src_bytes),
-                f"games/{min_name} must be smaller than games/{src_name}",
+                raw_kb,
+                350.0,
+                f"Combined minified raw size ({locale_i18n}) too large: {raw_kb:.2f} KB",
             )
-
-            total_src_raw += len(src_bytes)
-            total_src_gz += len(gzip.compress(src_bytes, compresslevel=6))
-            total_min_raw += len(min_bytes)
-            total_min_gz += len(gzip.compress(min_bytes, compresslevel=6))
-
-        # Size budget and savings assertions (combined across all 4 bundles)
-        raw_kb = total_min_raw / 1024.0
-        gz_kb = total_min_gz / 1024.0
-        raw_reduction = 1.0 - (total_min_raw / total_src_raw)
-        gz_reduction = 1.0 - (total_min_gz / total_src_gz)
-        self.assertLess(raw_kb, 350.0, f"Combined minified raw size too large: {raw_kb:.2f} KB")
-        self.assertLess(gz_kb, 112.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
-        self.assertGreater(
-            raw_reduction, 0.40, f"Expected >40% raw reduction, got {raw_reduction * 100:.1f}%"
-        )
-        self.assertGreater(
-            gz_reduction, 0.25, f"Expected >25% gz6 reduction, got {gz_reduction * 100:.1f}%"
-        )
+            self.assertLess(
+                gz_kb,
+                112.0,
+                f"Combined minified gz6 size ({locale_i18n}) too large: {gz_kb:.2f} KB",
+            )
+            self.assertGreater(
+                raw_reduction,
+                0.40,
+                f"Expected >40% raw reduction ({locale_i18n}), got {raw_reduction * 100:.1f}%",
+            )
+            self.assertGreater(
+                gz_reduction,
+                0.25,
+                f"Expected >25% gz6 reduction ({locale_i18n}), got {gz_reduction * 100:.1f}%",
+            )
 
         # Separate size budget check for footy-top10-engine.min.js (kept outside the 4-bundle core budget)
         top10_src_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
@@ -621,16 +645,17 @@ function makeSandbox(scriptSrc) {{
   return {{ sandbox, fetchedUrls }};
 }}
 
-const i18nCode = fs.readFileSync('games/footy-i18n.min.js', 'utf8');
+const i18nEnCode = fs.readFileSync('games/footy-i18n.en.min.js', 'utf8');
+const i18nEsCode = fs.readFileSync('games/footy-i18n.es.min.js', 'utf8');
 const shellCode = fs.readFileSync('games/footy-shell.min.js', 'utf8');
 const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
 const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
 const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
 const uiMinHref = pathToFileURL(path.resolve('games/footy-ui.min.js')).href;
 
-async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
+async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBundle = i18nEnCode) {{
   const {{ sandbox, fetchedUrls }} = makeSandbox(scriptSrc);
-  vm.runInContext(i18nCode, sandbox);
+  vm.runInContext(i18nBundle, sandbox);
   const g = globalThis;
   g.window = g;
   g.self = g;
@@ -659,7 +684,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
 }}
 
 (async () => {{
-  const {{ windowObj: w1, fetchedUrls: urls1 }} = await loadFootyUiEsm('../games/footy-ui.min.js?v={expected_v}', 'en', true);
+  const {{ windowObj: w1, fetchedUrls: urls1 }} = await loadFootyUiEsm('../games/footy-ui.min.js?v={expected_v}', 'en', true, i18nEnCode);
 
   assert.strictEqual(typeof w1.FootyI18n, 'object', 'window.FootyI18n missing');
   assert.strictEqual(typeof w1.FootyUI, 'object', 'window.FootyUI missing');
@@ -675,11 +700,11 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
   await w1.FootyUI.FootyCatalog.loadShard('players', 'me');
   assert.strictEqual(urls1[0], '../games/catalog/players/me.json?v={expected_v}', 'Unexpected EN shard URL: ' + urls1[0]);
 
-  const {{ windowObj: w2, fetchedUrls: urls2 }} = await loadFootyUiEsm('../../games/footy-ui.min.js?v={expected_v}', 'es');
+  const {{ windowObj: w2, fetchedUrls: urls2 }} = await loadFootyUiEsm('../../games/footy-ui.min.js?v={expected_v}', 'es', false, i18nEsCode);
   await w2.FootyUI.FootyCatalog.loadShard('clubs', 'ba');
   assert.strictEqual(urls2[0], '../../games/catalog/clubs/ba.json?v={expected_v}', 'Unexpected ES shard URL: ' + urls2[0]);
 
-  const {{ windowObj: w3, fetchedUrls: urls3 }} = await loadFootyUiEsm('/games/footy-ui.min.js?v={expected_v}', 'root');
+  const {{ windowObj: w3, fetchedUrls: urls3 }} = await loadFootyUiEsm('/games/footy-ui.min.js?v={expected_v}', 'root', false, i18nEnCode);
   await w3.FootyUI.FootyCatalog.loadShard('players', 'pe');
   assert.strictEqual(urls3[0], '/games/catalog/players/pe.json?v={expected_v}', 'Unexpected root shard URL: ' + urls3[0]);
 
@@ -695,7 +720,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
   const {{ sandbox: sbShell }} = makeSandbox('games/footy-shell.min.js?v={expected_v}');
   sbShell.location.pathname = '/';
   sbShell.location.href = 'https://playmaker.best/';
-  vm.runInContext(i18nCode, sbShell);
+  vm.runInContext(i18nEnCode, sbShell);
   vm.runInContext(shellCode, sbShell);
   vm.runInContext(lobbyCode, sbShell);
   assert.strictEqual(typeof sbShell.window.FootyUI, 'object', 'Shell window.FootyUI missing');
@@ -759,7 +784,7 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
             r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.css|footy-ui\.js|footy-shell\.js|footy-i18n\.js|footy-lobby\.js|footy-top10-engine\.js|footy-engine-kit\.js)(?:\?[^"\']*)?["\']'
         )
         min_tag_re = re.compile(
-            r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.min\.css|footy-ui\.min\.js|footy-shell\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(?:\?[^"\']*)?["\']'
+            r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.min\.css|footy-ui\.min\.js|footy-shell\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js)(?:\?[^"\']*)?["\']'
         )
         non_game_pages = (
             [
@@ -802,8 +827,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false) {{
         )
         self.assertEqual(
             len(non_game_pages),
-            59,
-            f"Expected 59 non-game HTML pages, found {len(non_game_pages)}",
+            73,
+            f"Expected 73 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1071,7 +1096,7 @@ async function checkBundle(bundlePath, isEsm) {{
         )
 
     def test_footy_shell_bundle_budget_and_non_game_pages(self):
-        """Verify games/footy-shell.min.js size budgets, Node vm parity with lobby/feedback, and adoption across all 51 non-game pages."""
+        """Verify games/footy-shell.min.js size budgets, Node vm parity with lobby/feedback, and adoption across all 65 non-game pages."""
         expected_v = fetch_daily.ASSET_VERSION
         shell_src_path = os.path.join(ROOT_DIR, "games", "footy-shell.js")
         shell_min_path = os.path.join(ROOT_DIR, "games", "footy-shell.min.js")
@@ -1195,7 +1220,7 @@ sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
 (async () => {{
-  vm.runInContext(fs.readFileSync('games/footy-i18n.min.js', 'utf8'), sandbox);
+  vm.runInContext(fs.readFileSync('games/footy-i18n.en.min.js', 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync('games/footy-shell.min.js', 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync('games/footy-lobby.min.js', 'utf8'), sandbox);
 
@@ -1296,8 +1321,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            59,
-            f"Expected 59 non-game HTML pages, found {len(non_game_pages)}",
+            73,
+            f"Expected 73 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1313,6 +1338,35 @@ vm.createContext(sandbox);
                 html,
                 f"Non-game page {rel} must not load monolithic games/footy-ui.min.js",
             )
+            rel_posix = rel.replace(os.sep, "/")
+            if rel_posix == "404.html":
+                self.assertIn(f"/games/footy-i18n.en.min.js?v={expected_v}", html)
+                self.assertIn(f"/games/footy-i18n.es.min.js?v={expected_v}", html)
+                self.assertNotIn("footy-i18n.min.js", html)
+            elif rel_posix.startswith("es/"):
+                self.assertIn(
+                    f"games/footy-i18n.es.min.js?v={expected_v}",
+                    html,
+                    f"Spanish page {rel_posix} must load games/footy-i18n.es.min.js?v={expected_v}",
+                )
+                self.assertNotIn(
+                    "footy-i18n.en.min.js",
+                    html,
+                    f"Spanish page {rel_posix} must not load English i18n bundle",
+                )
+                self.assertNotIn("footy-i18n.min.js", html)
+            else:
+                self.assertIn(
+                    f"games/footy-i18n.en.min.js?v={expected_v}",
+                    html,
+                    f"English page {rel_posix} must load games/footy-i18n.en.min.js?v={expected_v}",
+                )
+                self.assertNotIn(
+                    "footy-i18n.es.min.js",
+                    html,
+                    f"English page {rel_posix} must not load Spanish i18n bundle",
+                )
+                self.assertNotIn("footy-i18n.min.js", html)
 
     def test_footy_ui_esm_code_splitting_and_script_order(self):
         """Verify ESM code-split entry reduction, modal chunk isolation, and module/defer script order across all game pages."""

@@ -208,7 +208,8 @@ const path = require('path');
 const vm = require('vm');
 
 const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
-const footyI18nMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.min.js'), 'utf8');
+const footyI18nEnMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.en.min.js'), 'utf8');
+const footyI18nEsMinCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.es.min.js'), 'utf8');
 const templateHtml = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'passport_fc.js'), 'utf8');
 
 // Extract showPassportModal function from the engine so we test the real implementation
@@ -250,7 +251,7 @@ function makeEl(id, initialClasses = []) {
     return el;
 }
 
-function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, withI18n = true }) {
+function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, withI18n = true, lives = 3 }) {
     const bitWrapper = makeEl('bit-wrapper', ['hidden']);
     const bitContainer = makeEl('back-in-time-container');
     bitWrapper.appendChild(bitContainer);
@@ -299,7 +300,7 @@ function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, wit
     vm.createContext(sandbox);
 
     if (withI18n) {
-        vm.runInContext(footyI18nMinCode, sandbox);
+        vm.runInContext(lang === 'es' ? footyI18nEsMinCode : footyI18nEnMinCode, sandbox);
     }
     vm.runInContext(footyUiCode, sandbox);
 
@@ -311,7 +312,7 @@ function runScenario({ pathname, lang, isBackInTime, puzzleNum, stepRecords, wit
     sandbox.stepRecords = stepRecords;
     sandbox.activeGameData = { club: 'Leipzig', total_steps: 4, steps: [] };
     sandbox.storage = { getStats: () => ({ streak: 3, bestStreak: 5 }), getPlayed: () => ({}) };
-    sandbox.livesCtrl = { get: () => 3 };
+    sandbox.livesCtrl = { get: () => lives };
     sandbox.generateEmojiGrid = () => '🟩';
     sandbox.modal = new sandbox.FootyUI.FootyModal({
         modalId: 'result-modal',
@@ -382,10 +383,22 @@ const esLoss = runScenario({
     lang: 'es',
     isBackInTime: false,
     puzzleNum: 95,
+    lives: 0,
     stepRecords: [{ won: true }, { won: false }, { won: false }, { won: false }]
 });
 if (esLoss.title !== '¡SIN VIDAS!') throw new Error(`Unexpected ES loss title: ${esLoss.title}`);
 if (esLoss.message !== '¡Lástima! Completaste 1 de 4 pasos para Leipzig.') throw new Error(`Unexpected ES loss msg: ${esLoss.message}`);
+
+const esSurrender = runScenario({
+    pathname: '/es/games/passport_fc.html',
+    lang: 'es',
+    isBackInTime: false,
+    puzzleNum: 95,
+    lives: 3,
+    stepRecords: [{ won: true }, { won: false }, { won: false }, { won: false }]
+});
+if (esSurrender.title !== 'TE RENDISTE') throw new Error(`Unexpected ES surrender title: ${esSurrender.title}`);
+if (esSurrender.message !== 'Terminaste la escalera antes de tiempo con 1 de 4 pasos para Leipzig.') throw new Error(`Unexpected ES surrender msg: ${esSurrender.message}`);
 
 // 3. Archive page (isBackInTime = true) keeps #bit-wrapper hidden
 const archivePage = runScenario({
@@ -446,7 +459,7 @@ console.log('PASS');
         )
 
         required_snippets = [
-            "if (!gameOver) endGame(false);",
+            "if (!gameOver) endGame(false, 'out_of_lives');",
             "lives: livesCtrl ? livesCtrl.get() : 0",
             "livesCtrl.set(restoredLives, { silent: true });",
             "showPassportModal(true);",
@@ -485,7 +498,7 @@ function extractFn(name, signature) {
 }
 
 const showPassportModalSrc = extractFn('showPassportModal', 'function showPassportModal(isRestore = false) {');
-const endGameSrc = extractFn('endGame', 'function endGame(won) {');
+const endGameSrc = extractFn('endGame', 'function endGame(won, reason = null) {');
 const checkAlreadyPlayedSrc = extractFn('checkAlreadyPlayed', 'function checkAlreadyPlayed() {');
 
 function makeClassList(initial = []) {

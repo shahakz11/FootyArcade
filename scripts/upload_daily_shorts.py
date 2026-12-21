@@ -12,9 +12,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
 try:
-    from scripts.social_uploader_utils import PLAYMAKER_TZ
+    from scripts.social_uploader_utils import PLAYMAKER_TZ, apply_matchday_metadata
 except ImportError:
-    from social_uploader_utils import PLAYMAKER_TZ
+    from social_uploader_utils import PLAYMAKER_TZ, apply_matchday_metadata
 
 
 def get_operational_date(date_override=None):
@@ -109,7 +109,9 @@ DEFAULT_PEAK_SLOTS = [
 ]  # 07:00 UTC (10:00 AM local Career Flight), 10:30 UTC (Carousel), 17:00 UTC (Video Short)
 
 
-def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_hour=None):
+def select_games_for_mode(
+    mode="auto", selected_game="", all_games=False, curr_hour=None, date_override=None
+):
     """
     Selects which game(s) to process:
     - If all_games is True: returns ALL_AVAILABLE_GAMES (all 7)
@@ -158,7 +160,7 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
     elif mode_lower == "all":
         return ALL_AVAILABLE_GAMES
 
-    day_idx = get_operational_date().toordinal() % len(DAILY_GAMES)
+    day_idx = get_operational_date(date_override).toordinal() % len(DAILY_GAMES)
     daily_short = [DAILY_GAMES[day_idx]]
 
     if mode_lower in ("short", "video", "daily"):
@@ -178,11 +180,11 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
     return daily_short  # 17:00 PM UTC Video Short window
 
 
-FAILURE_STATUSES = frozenset({"Render Failed", "Upload Error", "Queue Error"})
+FAILURE_STATUSES = frozenset({"Render Failed", "Upload Error", "Queue Error", "Auth Error"})
 
 
 def has_pipeline_failures(results):
-    """Returns True if any processed result recorded a render, upload, or queue failure."""
+    """Returns True if any processed result recorded a render, upload, queue, or auth failure."""
     if not results:
         return False
     for item in results:
@@ -192,6 +194,31 @@ def has_pipeline_failures(results):
             if item.get(key) in FAILURE_STATUSES:
                 return True
     return False
+
+
+def decorate_matchday_metadata(
+    game_id,
+    target_name="",
+    matchday_context=None,
+    yt_title=None,
+    yt_desc=None,
+    yt_tags=None,
+    ig_caption=None,
+    tt_caption=None,
+    lang="en",
+):
+    """Applies matchday hooks, descriptions, and deduplicated tags when context matches."""
+    matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
+    return apply_matchday_metadata(
+        yt_title=yt_title,
+        yt_desc=yt_desc,
+        yt_tags=yt_tags,
+        ig_caption=ig_caption,
+        tt_caption=tt_caption,
+        matchday_context=matchday_context,
+        is_matched=matched,
+        lang=lang,
+    )
 
 
 def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediate_first=True):
@@ -265,7 +292,8 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         try:
             from render_career_flight_short import load_destination_puzzle
 
-            p_data = load_destination_puzzle()
+            target_dt = get_operational_date(date_str) if date_str else None
+            p_data = load_destination_puzzle(target_date=target_dt, puzzle_num_override=day)
             return p_data.get("player_name", "")
         except Exception:
             return ""
@@ -320,7 +348,11 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
 
     if game_id in ("player_chain", "passport_fc"):
         try:
-            ugc = extract_ugc_data(game_id, day=None)
+            target_dt = get_operational_date(date_str) if date_str else None
+            if target_dt is not None:
+                ugc = extract_ugc_data(game_id, day=day, target_date=target_dt)
+            else:
+                ugc = extract_ugc_data(game_id, day=day)
             return f"{ugc['entity_1']} & {ugc['entity_2']}"
         except Exception:
             pass
@@ -379,7 +411,7 @@ def prepare_youtube_video(video_path, strip_audio=True):
     return video_path
 
 
-async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=False):
+async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=False, date=None):
     """
     Generates today's H2H Carousel matchup and publishes it to Instagram.
     Includes full deduplication checks and CDN upload.
@@ -387,8 +419,8 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
     from scripts.generate_h2h_carousel import get_daily_h2h_matchup, render_carousel_slides_async
     from scripts.instagram_uploader import is_already_posted, mark_as_posted, upload_carousel_now
 
-    today_str = get_operational_date().strftime("%Y-%m-%d")
-    p_a, p_b = get_daily_h2h_matchup()
+    today_str = get_operational_date(date).strftime("%Y-%m-%d")
+    p_a, p_b = get_daily_h2h_matchup(date_str=today_str)
     target_pair = f"{p_a} & {p_b}"
 
     print("\n" + "=" * 68)
@@ -458,10 +490,12 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
         }
 
 
-def publish_daily_h2h_carousel_sync(dry_run=False, force=False, no_instagram=False):
+def publish_daily_h2h_carousel_sync(dry_run=False, force=False, no_instagram=False, date=None):
     """Synchronous entrypoint for publish_daily_h2h_carousel."""
     return asyncio.run(
-        publish_daily_h2h_carousel(dry_run=dry_run, force=force, no_instagram=no_instagram)
+        publish_daily_h2h_carousel(
+            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date
+        )
     )
 
 
@@ -497,7 +531,9 @@ async def process_all_games(
     )
     print("=" * 68)
 
-    today_str = get_operational_date().strftime("%Y-%m-%d")
+    op_date = get_operational_date(date)
+    today_str = op_date.strftime("%Y-%m-%d")
+    target_date_override = op_date if date else None
     now_utc = datetime.datetime.now(datetime.UTC)
     curr_hour = now_utc.hour
     mode_lower = (mode or "auto").lower()
@@ -533,7 +569,7 @@ async def process_all_games(
 
     if is_carousel_slot or is_all:
         carousel_res = await publish_daily_h2h_carousel(
-            dry_run=dry_run, force=force, no_instagram=no_instagram
+            dry_run=dry_run, force=force, no_instagram=no_instagram, date=date
         )
         results.append(carousel_res)
         if not is_all and not is_short_slot:
@@ -561,15 +597,22 @@ async def process_all_games(
 
     # 3. Verify Instagram identity
     ig_username, ig_id = None, None
+    ig_auth_error = None
     if not no_instagram:
         try:
             ig_username, ig_id = check_ig_connection(silent=True)
-            print(f"📸 Instagram Account: \033[1;32m@{ig_username}\033[0m (ID: {ig_id})")
+            if ig_id:
+                print(f"📸 Instagram Account: \033[1;32m@{ig_username}\033[0m (ID: {ig_id})")
+            else:
+                ig_auth_error = "Instagram preflight returned no account ID"
+                print(f"⚠️ Instagram auth warning: {ig_auth_error}")
         except Exception as e:
+            ig_auth_error = str(e)
             print(f"⚠️ Instagram warning: {e}")
 
     # 4. Verify TikTok identity
     tt_username = None
+    tt_auth_error = None
     if not no_tiktok and check_tt_connection:
         tt_config_path = os.path.join(BASE_DIR, "private", "tiktok_config.json")
         if not os.path.exists(tt_config_path):
@@ -580,13 +623,17 @@ async def process_all_games(
         else:
             try:
                 tt_info = check_tt_connection(silent=True)
-                tt_username = tt_info.get("username", "unknown")
-                print(
-                    f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})"
-                )
+                if not tt_info or not isinstance(tt_info, dict):
+                    tt_auth_error = "TikTok preflight returned empty account info"
+                    print(f"⚠️ TikTok auth warning: {tt_auth_error}")
+                else:
+                    tt_username = tt_info.get("username", "unknown")
+                    print(
+                        f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})"
+                    )
             except Exception as e:
+                tt_auth_error = str(e)
                 print(f"⚠️ TikTok warning: {e}")
-                no_tiktok = True
     elif not check_tt_connection:
         no_tiktok = True
 
@@ -614,7 +661,9 @@ async def process_all_games(
         except Exception as e:
             print(f"⚠️ fetch_daily notice: {e}")
 
-    games_to_run = select_games_for_mode(mode=mode, selected_game=selected_game, all_games=is_all)
+    games_to_run = select_games_for_mode(
+        mode=mode, selected_game=selected_game, all_games=is_all, date_override=date
+    )
 
     requires_server = any(
         g["id"] not in ("career_flight", "played_with", "player_chain", "passport_fc")
@@ -694,7 +743,7 @@ async def process_all_games(
                         print(f"   ⚠️ Instagram deduplication check error: {e}")
 
                 # 3. TikTok check
-                if not no_tiktok and is_tt_already_posted:
+                if not no_tiktok and not tt_auth_error and is_tt_already_posted:
                     try:
                         tt_already_done, tt_existing_url = is_tt_already_posted(
                             game_id=game_id,
@@ -709,10 +758,10 @@ async def process_all_games(
                     except Exception as e:
                         print(f"   ⚠️ TikTok deduplication check error: {e}")
 
-                # If all requested platforms are already uploaded, skip rendering!
+                # If all requested platforms are already uploaded (or blocked by preflight auth errors), skip rendering!
                 yt_satisfied = no_youtube or yt_already_done
-                ig_satisfied = no_instagram or ig_already_done
-                tt_satisfied = no_tiktok or tt_already_done
+                ig_satisfied = no_instagram or ig_already_done or bool(ig_auth_error)
+                tt_satisfied = no_tiktok or tt_already_done or bool(tt_auth_error)
 
                 if yt_satisfied and ig_satisfied and tt_satisfied:
                     print(
@@ -726,10 +775,26 @@ async def process_all_games(
                             "game": game_name,
                             "yt_status": "Already Uploaded" if yt_already_done else "Skipped",
                             "yt_url": yt_existing_url if yt_already_done else "—",
-                            "ig_status": "Already Uploaded" if ig_already_done else "Skipped",
-                            "ig_url": ig_existing_url if ig_already_done else "—",
-                            "tt_status": "Already Uploaded" if tt_already_done else "Skipped",
-                            "tt_url": tt_existing_url if tt_already_done else "—",
+                            "ig_status": (
+                                "Already Uploaded"
+                                if ig_already_done
+                                else ("Auth Error" if ig_auth_error else "Skipped")
+                            ),
+                            "ig_url": (
+                                ig_existing_url
+                                if ig_already_done
+                                else (ig_auth_error if ig_auth_error else "—")
+                            ),
+                            "tt_status": (
+                                "Already Uploaded"
+                                if tt_already_done
+                                else ("Auth Error" if tt_auth_error else "Skipped")
+                            ),
+                            "tt_url": (
+                                tt_existing_url
+                                if tt_already_done
+                                else (tt_auth_error if tt_auth_error else "—")
+                            ),
                         }
                     )
                     continue
@@ -749,7 +814,9 @@ async def process_all_games(
                         generate_career_flight_metadata,
                     )
 
-                    puzzle_data = load_destination_puzzle()
+                    puzzle_data = load_destination_puzzle(
+                        target_date=target_date_override, puzzle_num_override=day
+                    )
                     target_name = puzzle_data["player_name"]
                     meta = generate_career_flight_metadata(puzzle_data, lang=norm_lang)
                     custom_yt_title = meta["youtube_title"]
@@ -766,7 +833,11 @@ async def process_all_games(
                         f"career_flight_{clean_name}_{today_str}{lang_suffix}.mp4",
                     )
                     video_path = render_career_flight_video(
-                        output_path=video_out, force=force, lang=norm_lang
+                        target_date=target_date_override,
+                        puzzle_num=day,
+                        output_path=video_out,
+                        force=force,
+                        lang=norm_lang,
                     )
 
                 elif game_id == "played_with":
@@ -1091,7 +1162,12 @@ async def process_all_games(
                             video_path = None
 
                 elif game_id in ("player_chain", "passport_fc"):
-                    ugc_data = extract_ugc_data(game_id, day=None)
+                    if target_date_override is not None:
+                        ugc_data = extract_ugc_data(
+                            game_id, day=day, target_date=target_date_override
+                        )
+                    else:
+                        ugc_data = extract_ugc_data(game_id, day=day)
                     target_name = f"{ugc_data['entity_1']} & {ugc_data['entity_2']}"
 
                     broll_clip = select_broll_clip(
@@ -1248,9 +1324,25 @@ async def process_all_games(
                             ]
                         )
                     )
+                    decorated_yt = decorate_matchday_metadata(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        yt_title=title,
+                        yt_desc=desc,
+                        yt_tags=tags,
+                        lang=norm_lang,
+                    )
+                    title = decorated_yt["yt_title"]
+                    desc = decorated_yt["yt_desc"]
+                    tags = decorated_yt["yt_tags"]
                 else:
                     title, desc, tags = build_default_metadata(
-                        game_id=game_id, target_name=target_name, lang=norm_lang
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        date_str=today_str,
+                        lang=norm_lang,
                     )
 
                 try:
@@ -1284,14 +1376,26 @@ async def process_all_games(
             if ig_already_done:
                 ig_status = "Already Uploaded"
                 ig_url = ig_existing_url
+            elif not no_instagram and ig_auth_error:
+                ig_status = "Auth Error"
+                ig_url = ig_auth_error
             elif not no_instagram and ig_id:
-                ig_caption = (
-                    custom_ig_caption
-                    if custom_ig_caption
-                    else build_instagram_caption(
-                        game_id=game_id, target_name=target_name, lang=norm_lang
+                if custom_ig_caption:
+                    ig_caption = decorate_matchday_metadata(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        ig_caption=custom_ig_caption,
+                        lang=norm_lang,
+                    )["ig_caption"]
+                else:
+                    ig_caption = build_instagram_caption(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        date_str=today_str,
+                        lang=norm_lang,
                     )
-                )
 
                 if publish_at is None or instant_reels:
                     # Upload immediately
@@ -1339,9 +1443,18 @@ async def process_all_games(
             if tt_already_done:
                 tt_status = "Already Uploaded"
                 tt_url = tt_existing_url
+            elif not no_tiktok and tt_auth_error:
+                tt_status = "Auth Error"
+                tt_url = tt_auth_error
             elif not no_tiktok and upload_tiktok_now:
                 if custom_ig_caption and clean_tiktok_caption:
-                    tt_caption = clean_tiktok_caption(custom_ig_caption)
+                    tt_caption = decorate_matchday_metadata(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        tt_caption=clean_tiktok_caption(custom_ig_caption),
+                        lang=norm_lang,
+                    )["tt_caption"]
                 elif build_tiktok_caption:
                     tt_caption = build_tiktok_caption(
                         game_id=game_id,
@@ -1363,6 +1476,13 @@ async def process_all_games(
                         tt_caption = f"Juega hoy {game_name} en {fallback_tt_url} ⚽ #fyp #futbol #triviafutbol"
                     else:
                         tt_caption = f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
+                    tt_caption = decorate_matchday_metadata(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        tt_caption=tt_caption,
+                        lang=norm_lang,
+                    )["tt_caption"]
                 try:
                     print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
                     publish_id, tt_res = upload_tiktok_now(

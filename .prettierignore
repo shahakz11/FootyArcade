@@ -12,6 +12,7 @@ gas/Code.js
 *.min.js
 *.min.css
 games/chunks/
+games/footy-ui.css
 games/catalog/
 games/league-packs/
 assets/
@@ -38,9 +39,8 @@ gas/appsscript.json
 gas/.clasp.json
 gas_outreach/appsscript.json
 
-# Non-JS site templates, HTML, CSS, Markdown, YAML, and notebooks
+# Non-JS site templates, HTML, Markdown, YAML, and notebooks
 *.html
-*.css
 *.md
 *.yml
 *.yaml

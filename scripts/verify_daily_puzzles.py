@@ -80,8 +80,16 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
+from types import MappingProxyType
+
 from scripts.player_catalog_cache import (
+    build_verifier_player_indexes,
+    evict_json_cache_path,
     load_cached_derived_stat_view,
+    load_cached_player_resolver,
+    load_cached_shard_player_ids,
+    load_cached_verifier_club_indexes,
+    load_cached_verifier_player_indexes,
     load_career_db_cached,
     load_json_cached,
     load_raw_all_players,
@@ -161,68 +169,6 @@ def footy_canonical_club(s):
     if stripped in CLUB_CANONICAL_ALIASES:
         return CLUB_CANONICAL_ALIASES[stripped]
     return stripped or norm
-
-
-def _extract_club_id(obj):
-    if not isinstance(obj, dict):
-        return None
-    raw = obj.get("club_id") if "club_id" in obj else obj.get("id")
-    if raw is None or raw == "":
-        return None
-    return str(raw)
-
-
-def footy_is_club_match(guess, target):
-    """Mirrors FootyUI.isClubMatch in games/footy-ui.js:L293-L333."""
-    if not guess or not target:
-        return False
-
-    id_g = _extract_club_id(guess)
-    id_t = _extract_club_id(target)
-    if id_g is not None and id_t is not None:
-        if id_g == id_t:
-            return True
-        if id_g.isdigit() and id_t.isdigit():
-            return False
-
-    str_g = (
-        (guess.get("name") or guess.get("Name") or "") if isinstance(guess, dict) else str(guess)
-    )
-    str_t = (
-        (target.get("name") or target.get("Name") or "")
-        if isinstance(target, dict)
-        else str(target)
-    )
-    if not str_g or not str_t:
-        return False
-
-    norm_g = footy_normalize_club_str(str_g)
-    norm_t = footy_normalize_club_str(str_t)
-    if norm_g and norm_t and norm_g == norm_t:
-        return True
-
-    canon_g = footy_canonical_club(norm_g)
-    canon_t = footy_canonical_club(norm_t)
-    if canon_g and canon_t and canon_g == canon_t:
-        return True
-
-    aliases_g = (
-        (guess.get("aliases") or guess.get("Aliases") or []) if isinstance(guess, dict) else []
-    )
-    aliases_t = (
-        (target.get("aliases") or target.get("Aliases") or []) if isinstance(target, dict) else []
-    )
-    if isinstance(aliases_g, list):
-        for alias in aliases_g:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_t or footy_canonical_club(norm_a) == canon_t):
-                return True
-    if isinstance(aliases_t, list):
-        for alias in aliases_t:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_g or footy_canonical_club(norm_a) == canon_g):
-                return True
-    return False
 
 
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
@@ -347,6 +293,57 @@ def _build_primary_club_catalog_index(all_clubs):
             if ckey and ckey not in primary_by_canon:
                 primary_by_canon[ckey] = entry
     return primary_by_name, primary_by_canon
+
+
+def _matches_cached_sequence(candidate, cached):
+    """Returns True only when `candidate` matches the exact in-memory items of `cached`."""
+    if candidate is cached:
+        return True
+    if not isinstance(candidate, (list, tuple)) or not isinstance(cached, (list, tuple)):
+        return False
+    if len(candidate) != len(cached):
+        return False
+    return all(a is b for a, b in zip(candidate, cached))
+
+
+def _build_verifier_club_index_bundle(all_clubs):
+    """Builds a read-only club lookup bundle for PuzzleVerifier."""
+    primary_by_name, primary_by_canon = _build_primary_club_catalog_index(all_clubs)
+    club_primary_names = set()
+    selectable_club_norms = set()
+    selectable_club_canons = set()
+    for c in all_clubs:
+        if isinstance(c, dict):
+            cname = c.get("name", "")
+            stripped = (cname or "").strip()
+            if stripped:
+                club_primary_names.add(stripped)
+        elif isinstance(c, str):
+            cname = c
+        else:
+            cname = ""
+        if not cname:
+            continue
+        norm = footy_normalize_club_str(cname)
+        if norm:
+            selectable_club_norms.add(norm)
+            canon = footy_canonical_club(norm)
+            if canon:
+                selectable_club_canons.add(canon)
+
+    return MappingProxyType(
+        {
+            "primary_clubs_by_name": MappingProxyType(primary_by_name),
+            "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+            "club_primary_names": frozenset(club_primary_names),
+            "_selectable_club_norms": frozenset(selectable_club_norms),
+            "_selectable_club_canons": frozenset(selectable_club_canons),
+        }
+    )
+
+
+def _build_verifier_club_index_bundle_from_path(clubs_path):
+    return _build_verifier_club_index_bundle(load_json_cached(clubs_path))
 
 
 def _python_is_club_match(guess_obj, target_obj):
@@ -1187,69 +1184,63 @@ class PuzzleVerifier:
         self.strict_league_data = strict_league_data
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
         self._shard_player_ids = None
-        self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(
-            self.all_clubs
+
+        clubs_path = os.path.abspath("all_clubs.json") if os.path.exists("all_clubs.json") else None
+        if clubs_path is not None and _matches_cached_sequence(
+            self.all_clubs, load_json_cached(clubs_path)
+        ):
+            club_indexes = load_cached_verifier_club_indexes(
+                clubs_path, builder=_build_verifier_club_index_bundle_from_path
+            )
+        else:
+            club_indexes = _build_verifier_club_index_bundle(self.all_clubs)
+
+        players_path = (
+            os.path.abspath("all_players.json") if os.path.exists("all_players.json") else None
         )
-        self.player_ids_in_all = set()
-        self._player_ids = set()
-        self.players_by_id = {}
-        self.nationality_set = set()
-        self._player_nationalities_by_norm = {}
-        self.player_exact_names = set()
-        self.player_exact_nationalities = {}
-        nat_norm_cache = {}
-        for p in self.all_players:
-            if not isinstance(p, dict):
-                continue
-            raw_pid = p.get("player_id")
-            if raw_pid is not None:
-                pid_str = str(raw_pid)
-                self.player_ids_in_all.add(pid_str)
-                pid_stripped = pid_str.strip()
-                if pid_stripped:
-                    self._player_ids.add(pid_stripped)
-                    self.players_by_id[pid_stripped] = p
-            raw_name = p.get("Name") or ""
-            pname = raw_name.strip()
-            if pname:
-                self.player_exact_names.add(pname)
-            raw_nat = p.get("Nationality")
-            if raw_nat:
-                norm_nat = nat_norm_cache.get(raw_nat)
-                if norm_nat is None:
-                    norm_nat = normalize_str(raw_nat)
-                    nat_norm_cache[raw_nat] = norm_nat
-                self.nationality_set.add(norm_nat)
-            p_nat = (raw_nat or "").strip()
-            if p_nat:
-                canon_nat = normalize_nationality(p_nat)
-                p_name_norm = normalize_str(raw_name)
-                if p_name_norm:
-                    self._player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
-                for alias in p.get("Aliases") or p.get("aliases") or []:
-                    alias_norm = normalize_str(alias)
-                    if alias_norm:
-                        self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(
-                            canon_nat
-                        )
-                if pname and canon_nat:
-                    self.player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
+        if players_path is not None and _matches_cached_sequence(
+            self.all_players, load_raw_all_players(players_path)
+        ):
+            player_indexes = load_cached_verifier_player_indexes(players_path)
+            self._cached_players_path = players_path
+        else:
+            player_indexes = build_verifier_player_indexes(self.all_players)
+            self._cached_players_path = None
+
+        self.primary_clubs_by_name = club_indexes["primary_clubs_by_name"]
+        self.primary_clubs_by_canon = club_indexes["primary_clubs_by_canon"]
+        self.club_primary_names = club_indexes["club_primary_names"]
+
+        self.player_ids_in_all = player_indexes["player_ids_in_all"]
+        self._player_ids = player_indexes["_player_ids"]
+        self.players_by_id = player_indexes["players_by_id"]
+        self.nationality_set = player_indexes["nationality_set"]
+        self._player_nationalities_by_norm = player_indexes["_player_nationalities_by_norm"]
+        self.player_exact_names = player_indexes["player_exact_names"]
+        self.player_exact_nationalities = player_indexes["player_exact_nationalities"]
+
         self._played_with_pair_clubs = None
         self._played_with_pair_counts = None
         self.canonical_nationalities = get_canonical_nationalities()
-        self.club_primary_names = {
-            (c.get("name") or "").strip()
-            for c in self.all_clubs
-            if isinstance(c, dict) and (c.get("name") or "").strip()
-        }
         self.issues = []
         self.fixes = []
         self.ai_checks = []
         self.skipped_league_checks = []
         self._tat_engine = None
-        self._selectable_club_norms = set()
-        self._selectable_club_canons = set()
-        self._rebuild_selectable_club_index()
+        self._player_resolver_cache = None
+        self._player_resolver_list_ref = None
+        self._player_resolver_len = None
+
+        if self.fix_mode and not self.dry_run:
+            self.all_clubs = list(self.all_clubs)
+            self.all_players = list(self.all_players)
+            self.club_set = set(self.club_set)
+            self.player_set = set(self.player_set)
+            self._selectable_club_norms = set(club_indexes["_selectable_club_norms"])
+            self._selectable_club_canons = set(club_indexes["_selectable_club_canons"])
+        else:
+            self._selectable_club_norms = club_indexes["_selectable_club_norms"]
+            self._selectable_club_canons = club_indexes["_selectable_club_canons"]
 
     def _rebuild_selectable_club_index(self):
         """Precompute normalized and FootyUI.canonicalClub keys for selectable club names in all_clubs.json."""
@@ -1410,41 +1401,8 @@ class PuzzleVerifier:
         """Lazily load all unpacked player_ids from exported games/catalog/players/*.json shards."""
         if self._shard_player_ids is not None:
             return self._shard_player_ids
-        from scripts.alias_utils import make_custom_player_id
-
         shard_dir = os.path.join(PROJECT_ROOT, "games", "catalog", "players")
-        ids = set()
-        if os.path.isdir(shard_dir):
-            for fname in os.listdir(shard_dir):
-                if not fname.endswith(".json") or fname.startswith("_"):
-                    continue
-                fpath = os.path.join(shard_dir, fname)
-                try:
-                    with open(fpath, "r", encoding="utf-8") as f:
-                        rows = json.load(f)
-                except Exception:
-                    continue
-                if not isinstance(rows, list):
-                    continue
-                for row in rows:
-                    if not isinstance(row, list) or len(row) < 4:
-                        continue
-                    has_explicit = (
-                        len(row) > 4
-                        and not isinstance(row[4], list)
-                        and row[4] is not None
-                        and row[4] != ""
-                    )
-                    if has_explicit:
-                        pid = (
-                            make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
-                            if row[4] == "p"
-                            else row[4]
-                        )
-                    else:
-                        pid = make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
-                    ids.add(str(pid))
-        self._shard_player_ids = ids
+        self._shard_player_ids = load_cached_shard_player_ids(shard_dir)
         return self._shard_player_ids
 
     def _get_legend_crosswalk(self):
@@ -3197,7 +3155,40 @@ class PuzzleVerifier:
             {"type": "player_chain", "target": target, "steps": step_combos},
         )
 
+    def _get_passport_fc_career_index(self):
+        """Lazily load offline career club index and homonym lookup for Passport FC auditing."""
+        if hasattr(self, "_passport_fc_career_index_cache"):
+            return self._passport_fc_career_index_cache
+        from build_passport_fc_datasets import load_offline_career_club_index
+        from scripts.alias_utils import normalize_entity_id, normalize_search_text
+
+        entity_to_clubs, club_alias_norm = load_offline_career_club_index(PROJECT_ROOT)
+        homonyms_by_norm_nat = {}
+        pid_to_nat = {}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            pid = normalize_entity_id(p.get("player_id"))
+            name = (p.get("Name") or "").strip()
+            nat = normalize_nationality(p.get("Nationality", ""))
+            if pid is None or not name or not nat:
+                continue
+            pid_key = str(pid)
+            pid_to_nat[pid_key] = nat
+            nk = (normalize_search_text(name), nat)
+            homonyms_by_norm_nat.setdefault(nk, set()).add(pid_key)
+        self._passport_fc_career_index_cache = (
+            entity_to_clubs,
+            club_alias_norm,
+            homonyms_by_norm_nat,
+            pid_to_nat,
+        )
+        return self._passport_fc_career_index_cache
+
     def audit_passport_fc(self, puzzle_num):
+        from build_passport_fc_datasets import normalize_passport_club_key
+        from scripts.alias_utils import normalize_entity_id, normalize_search_text
+
         game_data, _ = load_passport_fc(puzzle_num)
         if not game_data:
             self.log_issue("passport_fc", puzzle_num, "ERROR", "Failed to load puzzle data")
@@ -3214,6 +3205,14 @@ class PuzzleVerifier:
         if not steps:
             self.log_issue("passport_fc", puzzle_num, "ERROR", "Passport FC has 0 steps")
 
+        (
+            entity_to_clubs,
+            club_alias_norm,
+            homonyms_by_norm_nat,
+            pid_to_nat,
+        ) = self._get_passport_fc_career_index()
+        club_key = normalize_passport_club_key(club, club_alias_norm) if club else ""
+
         summary_lines = []
         step_combos = []
         for st in steps:
@@ -3221,6 +3220,7 @@ class PuzzleVerifier:
             nat = (st.get("nationality") or "").strip()
             norm_nat = normalize_nationality(nat) if nat else ""
             valid = st.get("valid_players", [])
+            valid_ids = st.get("valid_player_ids")
 
             if nat and nat not in self.canonical_nationalities:
                 self.log_issue(
@@ -3235,6 +3235,72 @@ class PuzzleVerifier:
                     "passport_fc", puzzle_num, "ERROR", f"Step {s_num} ({nat}) has 0 valid players"
                 )
             else:
+                if not isinstance(valid_ids, list) or len(valid_ids) == 0:
+                    self.log_issue(
+                        "passport_fc",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} ({nat}) has missing or empty valid_player_ids",
+                    )
+                elif len(valid_ids) != len(valid):
+                    self.log_issue(
+                        "passport_fc",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} ({nat}) valid_player_ids count ({len(valid_ids)}) "
+                        f"does not match valid_players count ({len(valid)})",
+                    )
+                else:
+                    seen_step_pids = set()
+                    for vp, vpid in zip(valid, valid_ids):
+                        self.verify_player_id_in_catalog(vpid, vp, "passport_fc", puzzle_num)
+                        norm_vpid = normalize_entity_id(vpid)
+                        if norm_vpid is None:
+                            continue
+                        pid_key = str(norm_vpid)
+                        if pid_key in seen_step_pids:
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({nat}): duplicate player_id '{pid_key}' for '{vp}'",
+                                "player",
+                                vp,
+                            )
+                        seen_step_pids.add(pid_key)
+
+                        actual_pid_nat = pid_to_nat.get(pid_key)
+                        if norm_nat and actual_pid_nat and actual_pid_nat != norm_nat:
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({nat}): player '{vp}' (player_id={pid_key}) "
+                                f"nationality mismatch vs all_players.json (expected '{norm_nat}', found '{actual_pid_nat}')",
+                                "player",
+                                vp,
+                            )
+
+                        # Club-membership guard: any homonym name (2+ same-nationality IDs in catalog)
+                        # MUST be club-verified for this step's club.
+                        homonym_ids = homonyms_by_norm_nat.get(
+                            (normalize_search_text(vp), norm_nat), set()
+                        )
+                        if (
+                            club_key
+                            and len(homonym_ids) > 1
+                            and club_key not in entity_to_clubs.get(pid_key, set())
+                        ):
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({club} / {nat}): homonym player '{vp}' "
+                                f"(player_id={pid_key}) is not club-verified for '{club}'",
+                                "player",
+                                vp,
+                            )
+
                 for vp in valid:
                     self.ensure_player_exists(vp, "passport_fc", puzzle_num, nationality=nat)
                     if vp not in self.player_exact_nationalities:
@@ -3268,13 +3334,35 @@ class PuzzleVerifier:
         return question, summary_str, {"type": "passport_fc", "club": club, "steps": step_combos}
 
     def _get_player_resolver(self):
-        if not hasattr(self, "_player_resolver_cache") or self._player_resolver_cache is None:
+        current_len = len(self.all_players) if isinstance(self.all_players, (list, tuple)) else None
+        if (
+            getattr(self, "_player_resolver_cache", None) is not None
+            and self.all_players is getattr(self, "_player_resolver_list_ref", None)
+            and current_len == getattr(self, "_player_resolver_len", None)
+        ):
+            return self._player_resolver_cache
+
+        cached_path = getattr(self, "_cached_players_path", None)
+        if cached_path and os.path.exists(cached_path):
+            candidate_path = cached_path
+        elif os.path.exists("all_players.json"):
+            candidate_path = os.path.abspath("all_players.json")
+        else:
+            candidate_path = None
+
+        if candidate_path is not None and _matches_cached_sequence(
+            self.all_players, load_raw_all_players(candidate_path)
+        ):
+            resolver = load_cached_player_resolver(path=candidate_path, root_dir=PROJECT_ROOT)
+        else:
             from scripts.alias_utils import CanonicalPlayerResolver
 
-            self._player_resolver_cache = CanonicalPlayerResolver(
-                all_players=self.all_players, root_dir=PROJECT_ROOT
-            )
-        return self._player_resolver_cache
+            resolver = CanonicalPlayerResolver(all_players=self.all_players, root_dir=PROJECT_ROOT)
+
+        self._player_resolver_cache = resolver
+        self._player_resolver_list_ref = self.all_players
+        self._player_resolver_len = current_len
+        return resolver
 
     def audit_anyone_but(self, puzzle_num):
         game_data, _ = load_anyone_but(puzzle_num)
@@ -5130,6 +5218,7 @@ class PuzzleVerifier:
         if any(f["action"] == "add_club" for f in self.fixes):
             with open("all_clubs.json", "w", encoding="utf-8") as f:
                 json.dump(self.all_clubs, f, indent=2, ensure_ascii=False)
+            evict_json_cache_path("all_clubs.json")
             print(
                 f"  [Auto-Sync] Updated all_clubs.json (+{sum(1 for f in self.fixes if f['action'] == 'add_club')} clubs)"
             )
@@ -5137,6 +5226,7 @@ class PuzzleVerifier:
         if any(f["action"] == "add_player" for f in self.fixes):
             with open("all_players.json", "w", encoding="utf-8") as f:
                 json.dump(self.all_players, f, indent=2, ensure_ascii=False)
+            evict_json_cache_path("all_players.json")
             print("  [Auto-Sync] Updated all_players.json with verified players")
 
         return applied_count
@@ -5979,13 +6069,16 @@ def _resolve_catalog_player_id(player_name):
 def _resolve_override_player_id(item, player_name):
     """Returns canonical player_id from an override item or falls back to catalog lookup."""
     raw_pid = item.get("player_id")
-    if raw_pid is not None and str(raw_pid).strip() != "":
+    if raw_pid is not None:
         raw_str = str(raw_pid).strip()
-        return int(raw_str) if raw_str.isdigit() else raw_str
+        if raw_str and raw_str != "0":
+            return int(raw_str) if raw_str.isdigit() else raw_str
     return _resolve_catalog_player_id(player_name)
 
 
-def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None):
+def _sync_pool_player_ids(
+    row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None, explicit_ids=None
+):
     """Keeps a CSV pool ID column (e.g. valid_player_ids) 1:1 aligned with updated names."""
     if not id_col or id_col not in fieldnames:
         return
@@ -6009,6 +6102,8 @@ def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, extra_n
     for name in new_names:
         norm_name = normalize_str(str(name))
         pid = name_to_id.get(norm_name)
+        if pid is None and explicit_ids:
+            pid = explicit_ids.get(norm_name)
         if pid is None:
             pid = _resolve_catalog_player_id(name)
         synced_ids.append(pid)
@@ -6440,6 +6535,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     norm_target = normalize_str(player_name)
+    raw_item_pid = str(item.get("player_id") or "").strip()
+    if raw_item_pid == "0":
+        raw_item_pid = ""
+    explicit_pool_ids = None
+    if raw_item_pid:
+        parsed_pid = int(raw_item_pid) if re.fullmatch(r"\d+", raw_item_pid) else raw_item_pid
+        explicit_pool_ids = {norm_target: parsed_pid}
 
     if gid == "top_transfers":
         try:
@@ -6584,7 +6686,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
             if gid == "player_chain":
-                _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
+                _sync_pool_player_ids(
+                    r,
+                    fieldnames,
+                    "valid_player_ids",
+                    existing_list,
+                    new_list,
+                    explicit_ids=explicit_pool_ids,
+                )
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
 
@@ -6609,6 +6718,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 existing_list,
                 new_list,
                 extra_name_to_id=extra_id_map,
+                explicit_ids=explicit_pool_ids,
             )
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
@@ -6673,6 +6783,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
+            _sync_pool_player_ids(
+                r,
+                fieldnames,
+                "answer_player_ids",
+                existing_list,
+                new_list,
+                explicit_ids=explicit_pool_ids,
+            )
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
 

@@ -63,6 +63,17 @@ const emptyAttr = () => ({
   utmTerm: '',
 });
 
+export function readRawChallengeParam(
+  loc = typeof window !== 'undefined' ? window.location : null
+) {
+  try {
+    const getC = (s) => new URLSearchParams(s || '').get('c');
+    return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * Captures and returns non-identifying landing campaign attribution
  * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
@@ -91,16 +102,10 @@ export function getAttributionContext() {
 
     const prevStoredSource = readAttributionStorage('fa_url_source');
     const refSource = resolveReferrerSource();
-    const hashC =
-      !explicitUrlSource && !prevStoredSource && !refSource
-        ? new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c')
-        : '';
+    const rawC =
+      !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
     const hasChallengeFallback = Boolean(
-      typeof hashC === 'string' &&
-      hashC.length > 0 &&
-      hashC.length <= 200 &&
-      hashC.length % 4 !== 1 &&
-      /^[A-Za-z0-9_-]+$/.test(hashC)
+      typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
     );
     const urlSource =
       explicitUrlSource ||
@@ -313,7 +318,7 @@ const GAME_START_TRIGGER_EVENTS = new Set([
   'game_end',
 ]);
 const NAVIGATION_EVENTS = new Set(
-  'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+  'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
     ','
   )
 );
@@ -506,7 +511,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -894,9 +899,9 @@ function findClosestControl(target, selector) {
 
 const SOCIAL_HOST_RE =
   /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
-const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html(?:[?#].*)?$/i;
-const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
-const CONTENT_CTA_ROUTES = new Set(['guides', 'trivia', 'marketing']);
+const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
+const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
+const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
 
 function resolveSocialPlatform(href) {
   if (!/^https?:\/\//i.test(href)) return '';
@@ -941,28 +946,30 @@ export function initDelegatedAnalyticsTracking() {
 
         if (gId === 'answers') {
           const m = href.match(ARCHIVE_HREF_RE);
-          if (!m) return;
-          const n = parseInt(m[3], 10);
-          return trackEvent('archive_replay_click', {
-            game_id: m[1],
-            extraDetails: 'surface: answers_hub',
-            ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
-          });
+          if (m) {
+            const n = parseInt(m[3], 10);
+            return trackEvent('archive_replay_click', {
+              game_id: m[1],
+              extraDetails: 'surface: answers_hub',
+              ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+            });
+          }
         }
 
         if (gId === 'leagues') {
           const m = href.match(
             /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
           );
-          if (!m) return;
-          const lg = normalizeLeagueId(m[2]) || meta.league_id;
-          return trackEvent('league_hub_game_click', {
-            from_game: 'leagues',
-            to_game: m[1],
-            league_id: lg,
-            useBeacon: true,
-            extraDetails: `surface: league_hub | league: ${lg}`,
-          });
+          if (m) {
+            const lg = normalizeLeagueId(m[2]) || meta.league_id;
+            return trackEvent('league_hub_game_click', {
+              from_game: 'leagues',
+              to_game: m[1],
+              league_id: lg,
+              useBeacon: true,
+              extraDetails: `surface: league_hub | league: ${lg}`,
+            });
+          }
         }
 
         if (

@@ -773,13 +773,25 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     }),
   };
 
-  // Completing a League Mode puzzle must NOT leak into FootyDailyProgress (dailyOnly: true)
+  // Completing a League Mode puzzle must NOT leak into Daily Mode (hub / dailyOnly),
+  // while active League Mode game-context snapshot reads league-scoped progress.
   new FootyUI.FootyStorage('top_scorers').recordResult(1, true, 10, 10, false, 'win');
-  const dailySnap = FootyUI.FootyDailyProgress.getSnapshot({ lang: 'en', context: 'game' });
   assert.strictEqual(
-    dailySnap.completed,
+    new FootyUI.FootyStorage('top_scorers', { dailyOnly: true }).getTodayStatus().status,
+    'unplayed',
+    'League Mode completion must not leak into dailyOnly storage'
+  );
+  const hubDailySnap = FootyUI.FootyDailyProgress.getSnapshot({ lang: 'en', context: 'hub' });
+  assert.strictEqual(
+    hubDailySnap.completed,
     0,
-    'League Mode completion must not leak into Daily Mode progress snapshot'
+    'League Mode completion must not leak into Daily Mode hub progress snapshot'
+  );
+  const leagueGameSnap = FootyUI.FootyDailyProgress.getSnapshot({ lang: 'en', context: 'game' });
+  assert.strictEqual(
+    leagueGameSnap.completed,
+    1,
+    'Active League Mode game-context snapshot must reflect league-scoped completion'
   );
 
   const modal = new FootyUI.FootyModal('result-modal', {});

@@ -239,6 +239,7 @@ FootyUI.bootGamePermalink(
     let guessedPlayers = []; // player names already used
     let stepRecords = []; // { step: 0, won: bool, guessed: name, skipped: bool }
     let gameOver = false;
+    let currentOutcomeReason = null;
     let revealedHints = new Set(); // tracks step indexes where hint was revealed
 
     // FootyUI Controller Instances
@@ -248,7 +249,7 @@ FootyUI.bootGamePermalink(
         ? FootyUI.createVarLifecycleController({
             isGameOver: () => gameOver,
             getLivesCtrl: () => livesCtrl,
-            onEndGame: () => endGame(false),
+            onEndGame: () => endGame(false, 'out_of_lives'),
           })
         : null;
 
@@ -263,7 +264,7 @@ FootyUI.bootGamePermalink(
           isGameOver: () => gameOver,
           onDead: () => {
             if (varLifecycle && varLifecycle.isAutoDeadSuppressed()) return;
-            if (!gameOver) endGame(false);
+            if (!gameOver) endGame(false, 'out_of_lives');
           },
         },
         modal: {
@@ -330,13 +331,43 @@ FootyUI.bootGamePermalink(
             // Skip unscoped overrides instead of injecting into all steps
             if (matchedSteps.length === 0) return;
 
+            let poolPid = null;
             matchedSteps.forEach((step) => {
               if (!Array.isArray(step.valid_players)) return;
-              const exists = step.valid_players.some((p) => FootyUI.isPlayerMatch(p, playerName));
-              if (!exists) step.valid_players.push(playerName);
+              const pid = FootyUI.resolveOverridePlayerId
+                ? FootyUI.resolveOverridePlayerId(ov, allPlayersList, {
+                    nationality: step.nationality || ov.nationality,
+                  })
+                : ov.player_id || null;
+              const normPid =
+                pid != null && String(pid).trim() && String(pid).trim() !== '0'
+                  ? String(pid).trim()
+                  : null;
+              if (normPid && poolPid === null) poolPid = pid;
+              const ids = Array.isArray(step.valid_player_ids) ? step.valid_player_ids : null;
+              const exists =
+                (normPid && ids && ids.some((v) => v != null && String(v).trim() === normPid)) ||
+                step.valid_players.some(
+                  (p, i) =>
+                    FootyUI.isPlayerMatch(p, playerName) &&
+                    (!normPid ||
+                      !ids ||
+                      ids[i] == null ||
+                      String(ids[i]).trim() === '' ||
+                      String(ids[i]).trim() === normPid)
+                );
+              if (!exists) {
+                if (ids) while (ids.length < step.valid_players.length) ids.push(null);
+                step.valid_players.push(playerName);
+                if (ids) ids.push(normPid ? pid : null);
+              }
             });
 
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Position: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              poolPid != null ? { Position: '', player_id: poolPid } : { Position: '' }
+            );
           });
         });
       }
@@ -371,7 +402,7 @@ FootyUI.bootGamePermalink(
             lives: livesCtrl.get(),
             target: activeGameData.club,
           });
-          endGame(false);
+          endGame(false, 'give_up');
         },
       });
 
@@ -842,7 +873,7 @@ FootyUI.bootGamePermalink(
           varLifecycle.handleLifeLoss({
             livesCtrl,
             guessName: playerName,
-            onEndGame: () => endGame(false),
+            onEndGame: () => endGame(false, 'out_of_lives'),
             delayMs: 5800,
           });
         } else {
@@ -1101,6 +1132,13 @@ FootyUI.bootGamePermalink(
         : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
       const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
       const club = activeGameData.club;
+      const livesLeft = livesCtrl ? livesCtrl.get() : 0;
+      const storedReason =
+        typeof currentOutcomeReason !== 'undefined' ? currentOutcomeReason : null;
+      const resolvedOutcomeReason =
+        outcome === 'loss' ? storedReason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
+      const isSurrender =
+        outcome === 'loss' && (resolvedOutcomeReason === 'give_up' || livesLeft > 0);
 
       const title = isFullWin
         ? hasI18n
@@ -1110,9 +1148,13 @@ FootyUI.bootGamePermalink(
           ? hasI18n
             ? FootyI18n.t('passport_modal_partial_title')
             : 'LADDER SURVIVED!'
-          : hasI18n
-            ? FootyI18n.t('passport_modal_loss_title')
-            : 'OUT OF LIVES!';
+          : isSurrender
+            ? hasI18n
+              ? FootyI18n.t('passport_modal_surrender_title')
+              : 'GAVE UP'
+            : hasI18n
+              ? FootyI18n.t('passport_modal_loss_title')
+              : 'OUT OF LIVES!';
 
       const message = isFullWin
         ? hasI18n
@@ -1122,9 +1164,13 @@ FootyUI.bootGamePermalink(
           ? hasI18n
             ? FootyI18n.t('passport_modal_partial_msg', { score, total, club })
             : `Ladder survived! You completed ${score} of ${total} passport steps for ${club}.`
-          : hasI18n
-            ? FootyI18n.t('passport_modal_loss_msg', { score, total, club })
-            : `Tough break! You completed ${score} of ${total} steps for ${club}.`;
+          : isSurrender
+            ? hasI18n
+              ? FootyI18n.t('passport_modal_surrender_msg', { score, total, club })
+              : `You ended the ladder early with ${score} of ${total} steps for ${club}.`
+            : hasI18n
+              ? FootyI18n.t('passport_modal_loss_msg', { score, total, club })
+              : `Tough break! You completed ${score} of ${total} steps for ${club}.`;
 
       const hasEngineKit =
         typeof FootyEngineKit !== 'undefined' &&
@@ -1153,6 +1199,7 @@ FootyUI.bootGamePermalink(
         isRestore: isRestore,
         won: isFullWin,
         outcome,
+        ...(resolvedOutcomeReason ? { outcomeReason: resolvedOutcomeReason } : {}),
         isPartial,
         score: score,
         maxScore: total,
@@ -1170,7 +1217,7 @@ FootyUI.bootGamePermalink(
       });
     }
 
-    function endGame(won) {
+    function endGame(won, reason = null) {
       if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       document.getElementById('fa-guess-panel').classList.add('hidden');
@@ -1182,10 +1229,15 @@ FootyUI.bootGamePermalink(
       const isFullWin = won && score === total;
       const isPartial = !isFullWin && score >= total / 2;
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
+      const livesLeft = livesCtrl ? livesCtrl.get() : 0;
+      const resolvedReason =
+        outcome === 'loss' ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
+      currentOutcomeReason = resolvedReason;
 
       // Save to FootyStorage and step history
       storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome, {
-        lives: livesCtrl ? livesCtrl.get() : 0,
+        lives: livesLeft,
+        ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
       });
       try {
         const leagueScope =
@@ -1354,6 +1406,9 @@ FootyUI.bootGamePermalink(
           if (livesCtrl) {
             livesCtrl.set(restoredLives, { silent: true });
           }
+          currentOutcomeReason = isLegacyLoss
+            ? result.outcomeReason || (restoredLives > 0 ? 'give_up' : 'out_of_lives')
+            : null;
 
           if (Array.isArray(completedSnapshot)) {
             stepRecords = completedSnapshot;

@@ -24,10 +24,14 @@ sys.path.insert(0, BASE_DIR)
 from scripts import instagram_uploader, social_uploader_utils, tiktok_uploader
 from scripts.social_uploader_utils import (
     PLAYMAKER_TZ,
+    append_unique_hashtags,
+    apply_matchday_metadata,
+    fit_youtube_title,
     load_json_config,
     load_json_file,
     load_matchday_context_for_date,
     log_uploader_message,
+    merge_unique_tags,
     save_json_file,
     to_playmaker_date_str,
 )
@@ -241,6 +245,89 @@ class TestSocialUploaderUtils(unittest.TestCase):
                 with redirect_stdout(io.StringIO()):
                     tiktok_uploader.log_message("TT test line")
                 self.assertTrue(os.path.isfile(tt_log))
+
+
+class TestMatchdayMetadataDecoration(unittest.TestCase):
+    def test_fit_youtube_title_preserves_shorts_suffix_under_100_chars(self):
+        short_title = "Short Title #Shorts"
+        self.assertEqual(fit_youtube_title(short_title), short_title)
+
+        without_shorts = "Guess the mystery player"
+        self.assertEqual(fit_youtube_title(without_shorts), "Guess the mystery player #Shorts")
+
+        long_title = (
+            "⚔️ EL CLASICO SPECIAL! Name ONE player for Real Madrid & FC Barcelona "
+            "(No one else will say this legendary name) ⚽️ #Shorts"
+        )
+        fitted = fit_youtube_title(long_title, max_len=100)
+        self.assertLessEqual(len(fitted), 100)
+        self.assertTrue(fitted.endswith("#Shorts"))
+        self.assertTrue(fitted.startswith("⚔️ EL CLASICO SPECIAL!"))
+
+    def test_merge_unique_tags_deduplicates_case_insensitively(self):
+        merged = merge_unique_tags(
+            ["#ElClasico", "Real Madrid", "#LaLiga"],
+            ["Shorts", "elclasico", "real madrid", "football"],
+        )
+        self.assertEqual(merged, ["ElClasico", "Real Madrid", "LaLiga", "Shorts", "football"])
+
+    def test_append_unique_hashtags_deduplicates_case_insensitively(self):
+        base = "Play now!\n\n#football #laliga #playmaker"
+        decorated = append_unique_hashtags(base, ["#ElClasico", "#LaLiga", "#RealMadrid"])
+        self.assertIn("#ElClasico", decorated)
+        self.assertIn("#RealMadrid", decorated)
+        self.assertEqual(decorated.lower().count("#laliga"), 1)
+
+    def test_apply_matchday_metadata_matched_vs_unmatched(self):
+        ctx = {
+            "hook": "⚔️ EL CLASICO SPECIAL!",
+            "clash_name": "Real Madrid vs FC Barcelona",
+            "competition": "La Liga",
+            "home_club": "Real Madrid",
+            "away_club": "FC Barcelona",
+            "hashtags": ["#ElClasico", "#LaLiga", "#RealMadrid"],
+        }
+        base_kwargs = {
+            "yt_title": (
+                "Name ONE player for Real Madrid & FC Barcelona "
+                "(No one else will say this iconic transfer) ⚽️ #Shorts"
+            ),
+            "yt_desc": "Play today!\n\n#Shorts #football #laliga",
+            "yt_tags": ["Shorts", "LaLiga", "football"],
+            "ig_caption": "Drop your guess!\n\n#reels #laliga #football",
+            "tt_caption": "Drop your guess!\n\n#fyp #laliga #football",
+            "matchday_context": ctx,
+        }
+
+        unmatched = apply_matchday_metadata(**base_kwargs, is_matched=False)
+        self.assertEqual(unmatched["yt_title"], base_kwargs["yt_title"])
+        self.assertEqual(unmatched["yt_desc"], base_kwargs["yt_desc"])
+        self.assertEqual(unmatched["yt_tags"], base_kwargs["yt_tags"])
+        self.assertEqual(unmatched["ig_caption"], base_kwargs["ig_caption"])
+        self.assertEqual(unmatched["tt_caption"], base_kwargs["tt_caption"])
+
+        matched = apply_matchday_metadata(**base_kwargs, is_matched=True, lang="en")
+        self.assertTrue(matched["yt_title"].startswith("⚔️ EL CLASICO SPECIAL!"))
+        self.assertLessEqual(len(matched["yt_title"]), 100)
+        self.assertTrue(matched["yt_title"].endswith("#Shorts"))
+        self.assertIn(
+            "Today's Matchday Special: Real Madrid vs FC Barcelona (La Liga)", matched["yt_desc"]
+        )
+        self.assertIn("#ElClasico", matched["yt_desc"])
+        self.assertEqual(matched["yt_desc"].lower().count("#laliga"), 1)
+        self.assertEqual(len([t for t in matched["yt_tags"] if t.lower() == "laliga"]), 1)
+        self.assertIn("Real Madrid", matched["yt_tags"])
+        self.assertTrue(matched["ig_caption"].startswith("⚔️ EL CLASICO SPECIAL!\n"))
+        self.assertIn("#ElClasico", matched["ig_caption"])
+        self.assertEqual(matched["ig_caption"].lower().count("#laliga"), 1)
+        self.assertTrue(matched["tt_caption"].startswith("⚔️ EL CLASICO SPECIAL!\n"))
+        self.assertIn("#ElClasico", matched["tt_caption"])
+        self.assertEqual(matched["tt_caption"].lower().count("#laliga"), 1)
+
+        matched_es = apply_matchday_metadata(**base_kwargs, is_matched=True, lang="es")
+        self.assertIn(
+            "Especial de Jornada: Real Madrid vs FC Barcelona (La Liga)", matched_es["yt_desc"]
+        )
 
 
 if __name__ == "__main__":

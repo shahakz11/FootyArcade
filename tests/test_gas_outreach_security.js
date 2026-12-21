@@ -258,6 +258,8 @@ function loadOutreachSandbox({
           throw new Error('You do not have permission to call ScriptApp.newTrigger');
         }
         let configuredDelayMs = null;
+        let configuredDays = null;
+        let configuredHour = null;
         const builder = {
           timeBased() {
             return builder;
@@ -266,11 +268,21 @@ function loadOutreachSandbox({
             configuredDelayMs = ms;
             return builder;
           },
+          everyDays(days) {
+            configuredDays = days;
+            return builder;
+          },
+          atHour(hour) {
+            configuredHour = hour;
+            return builder;
+          },
           create() {
             const triggerObj = {
               id: 'trg-' + triggerIdCounter++,
               handler: handlerName,
               delayMs: configuredDelayMs,
+              everyDays: configuredDays,
+              atHour: configuredHour,
               getHandlerFunction() {
                 return this.handler;
               },
@@ -280,6 +292,8 @@ function loadOutreachSandbox({
               id: triggerObj.id,
               handler: handlerName,
               delayMs: configuredDelayMs,
+              everyDays: configuredDays,
+              atHour: configuredHour,
             });
             return triggerObj;
           },
@@ -2523,6 +2537,415 @@ function runTests() {
     }
     console.log(
       '  ✓ ScriptApp auto-resume triggers deduplicate cleanly on time_limit/batch_cap and complete via resumeBatchSendOutreach()'
+    );
+  }
+
+  // 26. ingest_verified_prospects & list_existing_domains: auth, cross-tab dedup, suppression, blocked prefixes, READY vs PENDING_REVIEW vs NEEDS_FALLBACK
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [
+      headers,
+      [
+        'SENT',
+        'Existing EN',
+        'Sports Media / Web',
+        'hello@existing-en.com',
+        'Web Form',
+        'https://existing-en.com',
+        'S',
+        'B',
+        '',
+        '',
+      ],
+      [
+        'UNSUBSCRIBED',
+        'Opted Out Org',
+        'Sports Media / Web',
+        'optout@suppressed.org',
+        'Web Form',
+        'https://suppressed.org',
+        'S',
+        'B',
+        '',
+        '',
+      ],
+    ]);
+    const esSheet = createMockSheet('Outreach - Spanish', [
+      headers,
+      [
+        'READY',
+        'Existente ES',
+        'Medio Deportivo / Web',
+        'hola@existente-es.es',
+        'Web Form',
+        'https://existente-es.es',
+        'S',
+        'B',
+        '',
+        '',
+      ],
+    ]);
+
+    const { sandbox, appendedRows } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': esSheet,
+      },
+    });
+
+    // 26a: Unauthenticated ingest_verified_prospects fails closed
+    const unauthRes = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'ingest_verified_prospects',
+              token: 'wrong-token',
+              prospects: [{ domain: 'fresh.com', email: 'partners@fresh.com', mxVerified: true }],
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(unauthRes.status, 'unauthorized');
+    assert.strictEqual(appendedRows.length, 0);
+
+    // 26b: list_existing_domains returns domains and emails across both tabs
+    const listRes = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'list_existing_domains',
+              token: VALID_TOKEN,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(listRes.status, 'ok');
+    assert.ok(listRes.domains.includes('existing-en.com'));
+    assert.ok(listRes.domains.includes('existente-es.es'));
+    assert.ok(listRes.emails.includes('optout@suppressed.org'));
+
+    // 26c: Authenticated batch ingestion routes READY, PENDING_REVIEW, NEEDS_FALLBACK, and blocks dedup/suppressed/parked/invalid
+    const ingestRes = JSON.parse(
+      sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'ingest_verified_prospects',
+              token: VALID_TOKEN,
+              prospects: [
+                {
+                  domain: 'readyfooty.com',
+                  company: 'Ready Footy',
+                  email: 'partners@readyfooty.com',
+                  mxVerified: true,
+                  relevanceScore: 5,
+                  isSpanish: false,
+                  source: 'itunes_podcasts',
+                },
+                {
+                  domain: 'lowscore.es',
+                  company: 'Low Score',
+                  email: 'hola@lowscore.es',
+                  mxVerified: true,
+                  relevanceScore: 1,
+                  isSpanish: true,
+                  source: 'wikidata_sparql',
+                },
+                {
+                  domain: 'unverifiedmx.com',
+                  company: 'Unverified MX',
+                  email: 'info@unverifiedmx.com',
+                  mxVerified: false,
+                  relevanceScore: 4,
+                  isSpanish: false,
+                },
+                {
+                  domain: 'blockedprefix.com',
+                  company: '=SUM(1,2)',
+                  email: 'support@blockedprefix.com',
+                  mxVerified: true,
+                  relevanceScore: 6,
+                  isSpanish: false,
+                },
+                {
+                  domain: 'existing-en.com',
+                  company: 'Dup Cross Tab',
+                  email: 'new@existing-en.com',
+                  mxVerified: true,
+                  relevanceScore: 5,
+                  isSpanish: true,
+                },
+                {
+                  domain: 'fresh-domain-suppressed-email.com',
+                  company: 'Suppressed Email',
+                  email: 'optout@suppressed.org',
+                  mxVerified: true,
+                  relevanceScore: 5,
+                  isSpanish: false,
+                },
+                {
+                  domain: 'mundomaldini.com',
+                  company: 'Parked Domain',
+                  email: 'contacto@mundomaldini.com',
+                  mxVerified: true,
+                  relevanceScore: 5,
+                  isSpanish: true,
+                },
+                {
+                  domain: '127.0.0.1',
+                  company: 'SSRF Host',
+                  email: 'a@b.com',
+                  mxVerified: true,
+                  relevanceScore: 5,
+                  isSpanish: false,
+                },
+              ],
+            }),
+          },
+        })
+        .getContent()
+    );
+
+    assert.strictEqual(ingestRes.status, 'ok');
+    assert.strictEqual(ingestRes.result.insertedReady, 1);
+    assert.strictEqual(ingestRes.result.insertedPendingReview, 2);
+    assert.strictEqual(ingestRes.result.insertedNeedsFallback, 1);
+    assert.strictEqual(ingestRes.result.skippedDuplicate, 1);
+    assert.strictEqual(ingestRes.result.skippedSuppressed, 1);
+    assert.strictEqual(ingestRes.result.rejectedInvalid, 2);
+
+    const readyRow = appendedRows.find((r) => r.row[3] === 'partners@readyfooty.com');
+    assert.ok(readyRow);
+    assert.strictEqual(readyRow.sheet, 'Outreach - English');
+    assert.strictEqual(readyRow.row[0], 'READY');
+
+    const lowScoreRow = appendedRows.find((r) => r.row[3] === 'hola@lowscore.es');
+    assert.ok(lowScoreRow);
+    assert.strictEqual(lowScoreRow.sheet, 'Outreach - Spanish');
+    assert.strictEqual(lowScoreRow.row[0], 'PENDING_REVIEW');
+
+    const unverifiedRow = appendedRows.find((r) => r.row[3] === 'info@unverifiedmx.com');
+    assert.ok(unverifiedRow);
+    assert.strictEqual(unverifiedRow.row[0], 'PENDING_REVIEW');
+
+    const blockedRow = appendedRows.find((r) => r.row[5].includes('blockedprefix.com'));
+    assert.ok(blockedRow);
+    assert.strictEqual(blockedRow.row[0], 'NEEDS_FALLBACK');
+    assert.strictEqual(
+      blockedRow.row[3],
+      '',
+      'Blocked support@ prefix must not be saved as primary email'
+    );
+    assert.strictEqual(blockedRow.row[1], "'=SUM(1,2)", 'Formula company name must be sanitized');
+
+    console.log(
+      '  ✓ ingest_verified_prospects and list_existing_domains enforce auth, cross-tab dedup, suppression, hygiene, and READY/PENDING_REVIEW/NEEDS_FALLBACK routing'
+    );
+  }
+
+  // 27. runDailyOutreachPipeline(): monitor-first ordering, kill-switch, bounce circuit breaker, bilingual rotation, quota reserve, trigger installer
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    // 27a: Kill-switch defaults to false -> runs replies & bounces monitor, sends 0 emails
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'EN1', 'Media', 'en1@test.example', '', '', 'S1', 'B1', '', ''],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        headers,
+        ['READY', 'ES1', 'Media', 'es1@test.example', '', '', 'S1', 'B1', '', ''],
+      ]);
+      const { sandbox, sentEmails, gmailQueries } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        remainingQuota: 100,
+      });
+
+      const res = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(res.autoSendEnabled, false);
+      assert.strictEqual(res.stoppedReason, 'auto_send_disabled');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.ok(
+        gmailQueries.length >= 2,
+        'Monitor must still scan Gmail for replies/opt-outs and bounces when auto-send is disabled'
+      );
+    }
+
+    // 27b: Bounce-rate circuit breaker pauses auto-send when hard bounce rate >= threshold
+    {
+      const enRows = [headers];
+      for (let i = 1; i <= 8; i++) {
+        enRows.push(['SENT', `S${i}`, 'Media', `s${i}@sent.example`, '', '', 'S', 'B', '', '']);
+      }
+      enRows.push(['BOUNCED', 'B1', 'Media', 'b1@bad.example', '', '', 'S', 'B', '', '']);
+      enRows.push(['BOUNCED', 'B2', 'Media', 'b2@bad.example', '', '', 'S', 'B', '', '']);
+      enRows.push(['READY', 'Next', 'Media', 'next@ok.example', '', '', 'S', 'B', '', '']);
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_BOUNCE_RATE_MAX_PCT: '10',
+          OUTREACH_BOUNCE_MIN_SAMPLE: '10',
+        },
+        sheets: { 'Outreach - English': enSheet },
+        remainingQuota: 100,
+      });
+
+      const res = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(res.stoppedReason, 'bounce_circuit_breaker');
+      assert.strictEqual(res.circuitBreaker.tripped, true);
+      assert.strictEqual(res.circuitBreaker.bounceRatePct, 20);
+      assert.strictEqual(sentEmails.length, 0);
+    }
+
+    // 27c: Bilingual rotation with daily cap & per-tab share + monitor runs BEFORE send
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'EN1', 'Media', 'en1@ok.example', '', '', 'Sub EN1', 'Body EN1', '', ''],
+        ['READY', 'EN2', 'Media', 'en2@ok.example', '', '', 'Sub EN2', 'Body EN2', '', ''],
+        ['READY', 'EN3', 'Media', 'en3@ok.example', '', '', 'Sub EN3', 'Body EN3', '', ''],
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        headers,
+        ['READY', 'ES1', 'Media', 'es1@ok.example', '', '', 'Sub ES1', 'Body ES1', '', ''],
+        ['READY', 'ES2', 'Media', 'es2@ok.example', '', '', 'Sub ES2', 'Body ES2', '', ''],
+        ['READY', 'ES3', 'Media', 'es3@ok.example', '', '', 'Sub ES3', 'Body ES3', '', ''],
+      ]);
+
+      const callOrder = [];
+      const { sandbox, sentEmails, flushEvents, sleepCalls, lockEvents } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_DAILY_SEND_CAP: '4',
+          OUTREACH_PER_TAB_SHARE: '50',
+          OUTREACH_QUOTA_RESERVE: '15',
+        },
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        remainingQuota: 100,
+        gmailSendHandler: (recipient) => {
+          callOrder.push('send:' + recipient);
+        },
+      });
+
+      const origScan = sandbox.scanRepliesAndOptOuts;
+      const origBounces = sandbox.detectAndMarkBounces;
+      sandbox.scanRepliesAndOptOuts = () => {
+        callOrder.push('scanRepliesAndOptOuts');
+        return origScan();
+      };
+      sandbox.detectAndMarkBounces = () => {
+        callOrder.push('detectAndMarkBounces');
+        return origBounces();
+      };
+
+      const res = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(res.sent, 4);
+      assert.strictEqual(res.sentEn, 2);
+      assert.strictEqual(res.sentEs, 2);
+      assert.strictEqual(res.stoppedReason, 'daily_cap');
+      assert.strictEqual(callOrder[0], 'scanRepliesAndOptOuts');
+      assert.strictEqual(callOrder[1], 'detectAndMarkBounces');
+      assert.ok(callOrder[2].startsWith('send:'));
+      assert.strictEqual(sentEmails.length, 4);
+      assert.strictEqual(flushEvents.length, 4);
+      assert.strictEqual(sleepCalls.length, 3);
+      assert.ok(lockEvents.some((e) => e.action === 'tryLock' && e.acquired));
+      assert.ok(lockEvents.some((e) => e.action === 'releaseLock'));
+    }
+
+    // 27d: Stops cleanly when Gmail quota reserve is reached
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'EN1', 'Media', 'en1@q.example', '', '', 'S1', 'B1', '', ''],
+      ]);
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: {
+          OUTREACH_AUTO_SEND_ENABLED: 'true',
+          OUTREACH_QUOTA_RESERVE: '15',
+        },
+        sheets: { 'Outreach - English': enSheet },
+        remainingQuota: 15,
+      });
+
+      const res = sandbox.runDailyOutreachPipeline();
+      assert.strictEqual(res.stoppedReason, 'quota_reserve');
+      assert.strictEqual(sentEmails.length, 0);
+    }
+
+    // 27e: installDailyOutreachPipelineTrigger deduplicates triggers & onOpen wires menu item
+    {
+      const { sandbox, activeTriggers, createdTriggers, deletedTriggers, menuItems } =
+        loadOutreachSandbox({
+          apiToken: VALID_TOKEN,
+          uiAvailable: true,
+          initialTriggers: [
+            { id: 'old-pipe-1', handler: 'runDailyOutreachPipeline' },
+            { id: 'monitor-keep', handler: 'runDailyOutreachMonitor' },
+          ],
+        });
+
+      sandbox.onOpen();
+      assert.ok(
+        menuItems.some((m) => m.fnName === 'installDailyOutreachPipelineTrigger'),
+        'onOpen menu must expose installDailyOutreachPipelineTrigger'
+      );
+
+      const installRes = sandbox.installDailyOutreachPipelineTrigger();
+      assert.strictEqual(installRes.installed, true);
+      assert.strictEqual(installRes.handler, 'runDailyOutreachPipeline');
+      assert.strictEqual(installRes.removedExisting, 1);
+      assert.strictEqual(deletedTriggers.length, 1);
+      assert.strictEqual(createdTriggers.length, 1);
+      assert.strictEqual(createdTriggers[0].everyDays, 1);
+      assert.strictEqual(createdTriggers[0].atHour, 9);
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'runDailyOutreachPipeline').length,
+        1
+      );
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'runDailyOutreachMonitor').length,
+        1
+      );
+    }
+
+    console.log(
+      '  ✓ runDailyOutreachPipeline() enforces monitor-first ordering, kill-switch, bounce circuit breaker, bilingual rotation, quota reserve, and trigger deduplication'
     );
   }
 

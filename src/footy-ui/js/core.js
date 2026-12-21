@@ -471,3 +471,14 @@ export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
   }
   return remapEmojiGrid(rows.join('\n'));
 }
+
+export function extractRarityEventFields(opts) {
+  if (!opts || !Number.isFinite(opts.rarityScore)) return;
+  const tier = opts.rarityTierKey || opts.rarityTier;
+  const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+  return {
+    rarity_score: Math.round(opts.rarityScore),
+    ...(tier && { rarity_tier: tier }),
+    ...(pick && { rarest_pick: pick }),
+  };
+}

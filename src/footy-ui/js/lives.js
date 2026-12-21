@@ -410,3 +410,32 @@ export function FootyWrongGuesses(sectionId, containerId) {
 
   activeWrongGuessesInstances.add(this);
 }
+
+export function resolveOverridePlayerId(ov, list, opts) {
+  if (!ov || typeof ov !== 'object') return null;
+  const idOf = (v) => {
+    const s = String(v ?? '').trim();
+    return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+  };
+  let id = idOf(ov.player_id);
+  if (id !== null) return id;
+  const raw = String(ov.player_name || '').trim();
+  const name = normalizeStr(raw);
+  if (!name) return null;
+  const nat = normalizeStr(opts?.nationality || ov.nationality);
+  const scan = (arr) => {
+    for (const p of arr || []) {
+      const pid = idOf(p?.player_id);
+      if (pid === null || normalizeStr(p.Name || p.name) !== name) continue;
+      if (!nat || normalizeStr(p.Nationality || p.nationality) === nat) return pid;
+      id ??= pid;
+    }
+    return id;
+  };
+  const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+  return (
+    scan(list) ??
+    (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
+    idOf(cat?.findCached?.('players', raw)?.player_id)
+  );
+}

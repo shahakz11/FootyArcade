@@ -12,7 +12,7 @@ import {
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
-import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { getActiveGameMetadata, readRawChallengeParam, trackEvent } from './analytics.js';
 
 export const CHALLENGE_SCHEMA_VERSION = 1;
 export const CHALLENGE_NAME_STORAGE_KEY = 'fa_challenge_name';
@@ -377,12 +377,7 @@ export function initChallenge() {
 
   const leagueSlug = normSlug(meta.leagueSlug);
   const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum, leagueSlug);
-  let rawParam = null;
-  try {
-    const { hash = '', search = '' } = window.location;
-    rawParam =
-      new URLSearchParams(hash.replace('#', '')).get('c') ?? new URLSearchParams(search).get('c');
-  } catch (_) {}
+  const rawParam = readRawChallengeParam();
 
   if (rawParam !== null) {
     const decoded = decodeChallengePayload(rawParam);

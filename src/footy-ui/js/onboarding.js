@@ -1,5 +1,5 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
-import { $id, $el, isSpanishLocale, escapeStatsHtml } from './core.js';
+import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
 import { FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -292,7 +292,11 @@ function hydrateHowToPlayModal(htpModal, gameId) {
 export function initHowToPlay() {
   const htpBtn = $id('how-to-play-btn');
   const htpModal = $id('how-to-play-modal');
-  if (!htpModal || htpModal.dataset?.htp) return;
+  if (!htpModal) return;
+  if (htpModal.dataset?.htp) {
+    htpModal._faScheduleAutoOpen?.();
+    return;
+  }
   if (htpModal.dataset) htpModal.dataset.htp = '1';
 
   const gameId = resolveOnboardingGameId();
@@ -300,8 +304,11 @@ export function initHowToPlay() {
 
   let openedAt = 0;
   let openedAuto = false;
+  let interacted = false;
+  let scheduled = false;
 
   const closeModal = (method = 'close_button') => {
+    interacted = true;
     const wasVisible = !htpModal.classList.contains('hidden');
     htpModal.classList.add('hidden');
     FootyDialog.close(htpModal);
@@ -324,6 +331,7 @@ export function initHowToPlay() {
     }
   };
   const openModal = (isAuto) => {
+    interacted = true;
     openedAt = Date.now();
     openedAuto = Boolean(isAuto);
     htpModal.classList.remove('hidden');
@@ -344,11 +352,16 @@ export function initHowToPlay() {
     if (e.target === htpModal) closeModal('backdrop');
   });
 
-  if (shouldAutoOpenHowToPlay(gameId) && window.requestAnimationFrame) {
-    window.requestAnimationFrame(() => {
-      if (htpModal.classList.contains('hidden') && shouldAutoOpenHowToPlay(gameId)) {
-        openModal(true);
-      }
-    });
-  }
+  const canAuto = () =>
+    !interacted &&
+    !isPendingLeagueLoad(gameId) &&
+    htpModal.classList.contains('hidden') &&
+    shouldAutoOpenHowToPlay(gameId);
+  const scheduleAutoOpen = () => {
+    if (scheduled || !canAuto() || !window.requestAnimationFrame) return;
+    scheduled = true;
+    window.requestAnimationFrame(() => canAuto() && openModal(true));
+  };
+  htpModal._faScheduleAutoOpen = scheduleAutoOpen;
+  scheduleAutoOpen();
 }

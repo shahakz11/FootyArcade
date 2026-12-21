@@ -509,6 +509,17 @@
     return remapEmojiGrid(rows.join('\n'));
   }
 
+  function extractRarityEventFields(opts) {
+    if (!opts || !Number.isFinite(opts.rarityScore)) return;
+    const tier = opts.rarityTierKey || opts.rarityTier;
+    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+    return {
+      rarity_score: Math.round(opts.rarityScore),
+      ...(tier && { rarity_tier: tier }),
+      ...(pick && { rarest_pick: pick }),
+    };
+  }
+
   // ── Module: src/footy-ui/js/registry.js ──
   // Live daily games registry and puzzle cycle date math
 
@@ -1587,112 +1598,76 @@
     const isDailyOnly = Boolean(opts?.dailyOnly);
     const activeLeague =
       !isDailyOnly && typeof window !== 'undefined' && window.FootyLeagueMode?.active;
-    const resolverScopedId = !isDailyOnly && storageScopeResolver?.(gameId);
-    const isNativeLeagueScoped = Boolean(activeLeague?.gameId === gameId && activeLeague.slug);
+    const slug = activeLeague?.slug;
     const scopedGameId =
-      resolverScopedId ||
-      (isNativeLeagueScoped
-        ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
+      (!isDailyOnly && storageScopeResolver?.(gameId)) ||
+      (slug &&
+      (activeLeague.gameId === gameId ||
+        window.FootyLeagueMode?.LEAGUE_MODES?.[slug]?.includes(gameId))
+        ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
+          `${gameId}_league_${slug}`
         : gameId);
-    const isLeagueScoped =
-      isNativeLeagueScoped || Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
+    const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
     const isPersistentPack =
       opts && 'persistentPack' in opts ? Boolean(opts.persistentPack) : isLeagueScoped;
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
-    let cachedMainRaw = undefined;
-    let cachedMainData = null;
-    let cachedInProgressRaw = undefined;
-    let cachedInProgressData = null;
-
-    function invalidateMainCache() {
-      cachedMainRaw = undefined;
-      cachedMainData = null;
-    }
-
-    function invalidateInProgressCache() {
-      cachedInProgressRaw = undefined;
-      cachedInProgressData = null;
-    }
-
-    function cloneMainData(d) {
-      return { ...d, history: { ...d.history } };
-    }
-
-    function normalizeMain(p = {}) {
-      return {
-        played: p.played || 0,
-        won: p.won || 0,
-        streak: p.streak || 0,
-        bestStreak: p.bestStreak || 0,
-        lastPlayedDate: p.lastPlayedDate || null,
-        lastPuzzleNum: p.lastPuzzleNum ?? null,
-        history: { ...p.history },
-      };
-    }
+    let mainRaw, mainData, ipRaw, ipData;
+    const resetMain = () => (mainRaw = mainData = undefined);
+    const resetIp = () => (ipRaw = ipData = undefined);
+    const cloneMain = (d) => ({ ...d, history: { ...d.history } });
+    const normalizeMain = (p = {}) => ({
+      played: p.played || 0,
+      won: p.won || 0,
+      streak: p.streak || 0,
+      bestStreak: p.bestStreak || 0,
+      lastPlayedDate: p.lastPlayedDate || null,
+      lastPuzzleNum: p.lastPuzzleNum ?? null,
+      history: { ...p.history },
+    });
 
     function load() {
       try {
         const raw = localStorage.getItem(KEY);
-        if (cachedMainData !== null && raw === cachedMainRaw) {
-          return cloneMainData(cachedMainData);
-        }
+        if (mainData && raw === mainRaw) return cloneMain(mainData);
+        mainRaw = raw;
         if (raw) {
-          const normalized = normalizeMain(JSON.parse(raw));
-          cachedMainRaw = raw;
-          cachedMainData = normalized;
-          return cloneMainData(normalized);
+          mainData = normalizeMain(JSON.parse(raw));
+          return cloneMain(mainData);
         }
-        cachedMainRaw = raw;
-        cachedMainData = null;
+        mainData = null;
       } catch (_) {
-        invalidateMainCache();
+        resetMain();
       }
       return normalizeMain();
     }
 
     function save(data) {
-      invalidateMainCache();
+      resetMain();
       try {
-        const serialized = JSON.stringify(data);
-        localStorage.setItem(KEY, serialized);
-        cachedMainRaw = serialized;
-        cachedMainData = cloneMainData(data);
+        const s = JSON.stringify(data);
+        localStorage.setItem(KEY, s);
+        mainRaw = s;
+        mainData = cloneMain(data);
       } catch (_) {
-        invalidateMainCache();
+        resetMain();
       }
     }
 
     function loadInProgressData() {
       try {
         const raw = localStorage.getItem(INPROGRESS_KEY);
-        if (cachedInProgressRaw !== undefined && raw === cachedInProgressRaw) {
-          return cachedInProgressData;
-        }
-        if (!raw) {
-          cachedInProgressRaw = raw;
-          cachedInProgressData = null;
-          return null;
-        }
-        const parsed = JSON.parse(raw);
-        cachedInProgressRaw = raw;
-        cachedInProgressData = parsed;
-        return parsed;
+        if (ipRaw !== undefined && raw === ipRaw) return ipData;
+        ipRaw = raw;
+        return (ipData = raw ? JSON.parse(raw) : null);
       } catch (_) {
-        invalidateInProgressCache();
+        resetIp();
         return null;
       }
     }
 
-    /** Returns today's ISO date string "YYYY-MM-DD" */
-    function todayStr() {
-      return new Date().toISOString().slice(0, 10);
-    }
-
     /** Returns true if a history key belongs to a Back-in-Time archive puzzle */
-    function isArchiveKey(key) {
-      return typeof key === 'string' && key.startsWith('bit_');
-    }
+    const isArchiveKey = (key) => typeof key === 'string' && key.startsWith('bit_');
 
     /**
      * Dynamically resolves whether a puzzle interaction should use archive ('bit_') storage
@@ -1702,17 +1677,10 @@
     function resolveArchiveMode(puzzleNum, isBackInTime) {
       if (!isBackInTime) return false;
       const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-      if (/_p\d+\.html$/.test(p)) {
-        return resolveIsBackInTime(p, gameId, puzzleNum);
-      }
+      if (/_p\d+\.html$/.test(p)) return resolveIsBackInTime(p, gameId, puzzleNum);
       if (/_d\d+\.html$/.test(p)) return true;
-      const numericPuzzle = Number(puzzleNum);
-      if (!Number.isFinite(numericPuzzle) || numericPuzzle <= 0) return true;
-      const liveTodayNum = getGamePuzzleNum(gameId);
-      if (liveTodayNum > 0 && numericPuzzle === liveTodayNum) {
-        return false;
-      }
-      return true;
+      const n = Number(puzzleNum);
+      return !Number.isFinite(n) || n <= 0 || n !== getGamePuzzleNum(gameId);
     }
 
     /**
@@ -1731,12 +1699,8 @@
 
     /** Returns active streak or 0 if lastPlayedDate is older than yesterday in UTC */
     function getActiveStreak(data) {
-      if (!data || !data.streak) return 0;
-      const daysSinceLast = utcDayDiff(data.lastPlayedDate, todayStr());
-      if (daysSinceLast === null || daysSinceLast > 1) {
-        return 0;
-      }
-      return data.streak;
+      const diff = data?.streak ? utcDayDiff(data.lastPlayedDate, todayStr()) : null;
+      return diff !== null && diff <= 1 ? data.streak : 0;
     }
 
     /** Returns true if the user has already completed today's puzzle */
@@ -1747,32 +1711,26 @@
 
     function resolveTodayResult(d) {
       const today = todayStr();
-      if (d.lastPlayedDate === today && d.lastPuzzleNum !== null) {
-        const lastKey = String(d.lastPuzzleNum);
-        if (!isArchiveKey(lastKey)) {
-          const res = d.history[lastKey];
-          if (res) return res;
-        }
-      }
-      for (const k in d.history || {}) {
-        if (isArchiveKey(k)) continue;
-        if (d.history[k] && d.history[k].date === today) {
-          return d.history[k];
-        }
-      }
-      return null;
+      const lk =
+        d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
+      if (lk && !isArchiveKey(lk) && d.history[lk]) return d.history[lk];
+      return (
+        Object.entries(d.history || {}).find(
+          ([k, v]) => !isArchiveKey(k) && v?.date === today
+        )?.[1] || null
+      );
     }
 
     function writeRawInProgress(payload) {
-      invalidateInProgressCache();
+      resetIp();
       try {
-        const serialized = payload ? JSON.stringify(payload) : null;
-        if (serialized) localStorage.setItem(INPROGRESS_KEY, serialized);
+        const s = payload ? JSON.stringify(payload) : null;
+        if (s) localStorage.setItem(INPROGRESS_KEY, s);
         else localStorage.removeItem(INPROGRESS_KEY);
-        cachedInProgressRaw = serialized;
-        cachedInProgressData = payload || null;
+        ipRaw = s;
+        ipData = payload || null;
       } catch (_) {
-        invalidateInProgressCache();
+        resetIp();
       }
     }
 
@@ -1784,21 +1742,26 @@
     }
 
     function resolveTodayStatus(d) {
-      const res = resolveTodayResult(d);
-      if (res) {
-        const outcome =
-          res.won || res.outcome === 'win' ? 'win' : res.outcome === 'partial' ? 'partial' : 'loss';
-        return {
-          status: outcome === 'win' ? 'won' : outcome,
-          score: res.score,
-          maxScore: res.maxScore,
-          outcome,
-        };
+      let res = resolveTodayResult(d);
+      if (!res) {
+        const data = getActiveInProgress();
+        if (data) return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
+        if (isPersistentPack) {
+          const lk = d.lastPuzzleNum != null ? String(d.lastPuzzleNum) : '';
+          res =
+            (!isArchiveKey(lk) && d.history[lk]) ||
+            Object.entries(d.history || {}).find(([k, v]) => !isArchiveKey(k) && v)?.[1];
+        }
       }
-      const data = getActiveInProgress();
-      return data
-        ? { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum }
-        : { status: 'unplayed' };
+      if (!res) return { status: 'unplayed' };
+      const outcome =
+        res.won || res.outcome === 'win' ? 'win' : res.outcome === 'partial' ? 'partial' : 'loss';
+      return {
+        status: outcome === 'win' ? 'won' : outcome,
+        score: res.score,
+        maxScore: res.maxScore,
+        outcome,
+      };
     }
 
     /** Returns today's completed result if present */
@@ -1834,33 +1797,30 @@
         }
         save(d);
       } else {
-        invalidateMainCache();
+        resetMain();
       }
       return d;
     };
 
-    const ARCHIVE_INPROGRESS_MAX_AGE_DAYS = 14;
-    const ARCHIVE_INPROGRESS_MAX_ENTRIES = 10;
-    const PACK_INPROGRESS_MAX_ENTRIES = 50;
     let lastMapWriteTs = 0;
 
     function loadInProgressMap(archiveMode) {
       try {
-        const parsed = archiveMode
+        const p = archiveMode
           ? JSON.parse(localStorage.getItem(`${INPROGRESS_KEY}_bit`) || 'null')
           : loadInProgressData();
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-        if (!archiveMode && parsed.puzzleNum != null && parsed.state) {
+        if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
+        if (!archiveMode && p.puzzleNum != null && p.state) {
           return {
-            [String(parsed.puzzleNum)]: {
-              puzzleNum: Number(parsed.puzzleNum),
-              date: parsed.date || todayStr(),
-              updatedAt: Date.parse(parsed.date) || 0,
-              state: parsed.state,
+            [String(p.puzzleNum)]: {
+              puzzleNum: Number(p.puzzleNum),
+              date: p.date || todayStr(),
+              updatedAt: Date.parse(p.date) || 0,
+              state: p.state,
             },
           };
         }
-        return { ...parsed };
+        return { ...p };
       } catch (_) {
         return {};
       }
@@ -1868,40 +1828,31 @@
 
     function saveInProgressMap(map, archiveMode) {
       const nonEmpty = map && Object.keys(map).length ? map : null;
-      if (!archiveMode) {
-        writeRawInProgress(nonEmpty);
-        return;
-      }
+      if (!archiveMode) return writeRawInProgress(nonEmpty);
       try {
-        const key = `${INPROGRESS_KEY}_bit`;
-        if (nonEmpty) localStorage.setItem(key, JSON.stringify(nonEmpty));
-        else localStorage.removeItem(key);
+        const k = `${INPROGRESS_KEY}_bit`;
+        if (nonEmpty) localStorage.setItem(k, JSON.stringify(nonEmpty));
+        else localStorage.removeItem(k);
       } catch (_) {}
     }
 
     function pruneInProgressMap(map, archiveMode) {
       const today = todayStr();
-      const maxEntries = archiveMode ? ARCHIVE_INPROGRESS_MAX_ENTRIES : PACK_INPROGRESS_MAX_ENTRIES;
-      const validEntries = [];
-      for (const k of Object.keys(map || {})) {
-        const entry = map[k];
-        if (!entry || typeof entry !== 'object' || !entry.state) continue;
-        if (archiveMode) {
-          const daysOld = utcDayDiff(entry.date, today);
-          if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
-        }
-        const sortTs =
-          typeof entry.updatedAt === 'number' && !Number.isNaN(entry.updatedAt)
-            ? entry.updatedAt
-            : Date.parse(entry.date) || 0;
-        validEntries.push({ key: k, entry, sortTs });
-      }
-      validEntries.sort((a, b) => b.sortTs - a.sortTs);
-      const pruned = {};
-      for (const item of validEntries.slice(0, maxEntries)) {
-        pruned[item.key] = item.entry;
-      }
-      return pruned;
+      const ts = (e) =>
+        typeof e.updatedAt === 'number' && !Number.isNaN(e.updatedAt)
+          ? e.updatedAt
+          : Date.parse(e.date) || 0;
+      return Object.fromEntries(
+        Object.entries(map || {})
+          .filter(([, e]) => {
+            if (!e || typeof e !== 'object' || !e.state) return false;
+            if (!archiveMode) return true;
+            const d = utcDayDiff(e.date, today);
+            return d !== null && d <= 14;
+          })
+          .sort(([, a], [, b]) => ts(b) - ts(a))
+          .slice(0, archiveMode ? 10 : 50)
+      );
     }
 
     /** Clear any mid-game in-progress state */
@@ -1955,7 +1906,7 @@
         if (!entry || typeof entry !== 'object') return null;
         if (archiveMode) {
           const daysOld = utcDayDiff(entry.date, todayStr());
-          if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) {
+          if (daysOld === null || daysOld > 14) {
             delete map[key];
             saveInProgressMap(map, true);
             return null;
@@ -2370,6 +2321,15 @@
     utmTerm: '',
   });
 
+  function readRawChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+    try {
+      const getC = (s) => new URLSearchParams(s || '').get('c');
+      return loc ? (getC((loc.hash || '').replace(/^#/, '')) ?? getC(loc.search)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /**
    * Captures and returns non-identifying landing campaign attribution
    * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
@@ -2398,16 +2358,10 @@
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
       const refSource = resolveReferrerSource();
-      const hashC =
-        !explicitUrlSource && !prevStoredSource && !refSource
-          ? new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c')
-          : '';
+      const rawC =
+        !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
       const hasChallengeFallback = Boolean(
-        typeof hashC === 'string' &&
-        hashC.length > 0 &&
-        hashC.length <= 200 &&
-        hashC.length % 4 !== 1 &&
-        /^[A-Za-z0-9_-]+$/.test(hashC)
+        typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
       );
       const urlSource =
         explicitUrlSource ||
@@ -2620,7 +2574,7 @@
     'game_end',
   ]);
   const NAVIGATION_EVENTS = new Set(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
       ','
     )
   );
@@ -2819,7 +2773,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -3209,9 +3163,9 @@
 
   const SOCIAL_HOST_RE =
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
-  const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html(?:[?#].*)?$/i;
-  const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
-  const CONTENT_CTA_ROUTES = new Set(['guides', 'trivia', 'marketing']);
+  const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
+  const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
+  const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
 
   function resolveSocialPlatform(href) {
     if (!/^https?:\/\//i.test(href)) return '';
@@ -3260,28 +3214,30 @@
 
           if (gId === 'answers') {
             const m = href.match(ARCHIVE_HREF_RE);
-            if (!m) return;
-            const n = parseInt(m[3], 10);
-            return trackEvent('archive_replay_click', {
-              game_id: m[1],
-              extraDetails: 'surface: answers_hub',
-              ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
-            });
+            if (m) {
+              const n = parseInt(m[3], 10);
+              return trackEvent('archive_replay_click', {
+                game_id: m[1],
+                extraDetails: 'surface: answers_hub',
+                ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+              });
+            }
           }
 
           if (gId === 'leagues') {
             const m = href.match(
               /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
-            if (!m) return;
-            const lg = normalizeLeagueId(m[2]) || meta.league_id;
-            return trackEvent('league_hub_game_click', {
-              from_game: 'leagues',
-              to_game: m[1],
-              league_id: lg,
-              useBeacon: true,
-              extraDetails: `surface: league_hub | league: ${lg}`,
-            });
+            if (m) {
+              const lg = normalizeLeagueId(m[2]) || meta.league_id;
+              return trackEvent('league_hub_game_click', {
+                from_game: 'leagues',
+                to_game: m[1],
+                league_id: lg,
+                useBeacon: true,
+                extraDetails: `surface: league_hub | league: ${lg}`,
+              });
+            }
           }
 
           if (
@@ -4197,6 +4153,14 @@
     return { slug: active.slug, hubUrl: active.hubUrl || '', modes };
   }
 
+  function cmpNewOrder(a, b) {
+    if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+    if (a.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
+      return a.puzzleNum - b.puzzleNum;
+    }
+    return a.originalIndex - b.originalIndex;
+  }
+
   // ────────────────────────────────────────────────────────
   // Shared Daily Progress & UTC Midnight Countdown Helper
   // ────────────────────────────────────────────────────────
@@ -4214,25 +4178,16 @@
           : typeof nowInput === 'number'
             ? new Date(nowInput)
             : new Date();
-      const nextMidnightUtc = Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth(),
-        now.getUTCDate() + 1,
+      return Math.max(
         0,
-        0,
-        0,
-        0
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()
       );
-      return Math.max(0, nextMidnightUtc - now.getTime());
     }
 
     function formatUtcCountdown(nowInput) {
-      const totalSeconds = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
-      const hours = Math.floor(totalSeconds / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+      const s = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
     }
 
     function startUtcCountdown(onTick, intervalMs = 1000) {
@@ -4248,25 +4203,28 @@
       };
     }
 
-    function resolveLocale(opts = {}) {
-      if (opts.lang === 'es' || opts.locale === 'es') return 'es';
-      if (opts.lang === 'en' || opts.locale === 'en') return 'en';
-      return isSpanishLocale() ? 'es' : 'en';
-    }
+    const resolveLocale = (opts = {}) =>
+      opts.lang === 'es' || opts.locale === 'es'
+        ? 'es'
+        : opts.lang === 'en' || opts.locale === 'en'
+          ? 'en'
+          : isSpanishLocale()
+            ? 'es'
+            : 'en';
 
     function inferContext(opts = {}) {
       if (opts.context === 'hub' || opts.context === 'game') return opts.context;
-      const pathname = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
-      if (pathname.includes('/games/')) return 'game';
-      return /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(pathname) ? 'hub' : 'root';
+      const p = typeof window !== 'undefined' ? String(window.location?.pathname || '') : '';
+      return p.includes('/games/')
+        ? 'game'
+        : /^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(p)
+          ? 'hub'
+          : 'root';
     }
 
-    function extractGameFile(gameOrFile) {
-      if (!gameOrFile) return '';
-      const raw =
-        typeof gameOrFile === 'string'
-          ? gameOrFile
-          : gameOrFile.file || gameOrFile.link || (gameOrFile.id ? `${gameOrFile.id}.html` : '');
+    function extractGameFile(g) {
+      if (!g) return '';
+      const raw = typeof g === 'string' ? g : g.file || g.link || (g.id ? `${g.id}.html` : '');
       return raw ? String(raw).replace(/^.*\//, '') : '';
     }
 
@@ -4301,11 +4259,8 @@
 
     function resolveHubUrl(opts = {}) {
       const lang = resolveLocale(opts);
-      const context = inferContext(opts);
-      if (context === 'game') {
-        const leagueCtx = getActiveLeagueContext();
-        if (leagueCtx && leagueCtx.hubUrl) return leagueCtx.hubUrl;
-        return lang === 'es' ? '../../es/' : '/';
+      if (inferContext(opts) === 'game') {
+        return getActiveLeagueContext()?.hubUrl || (lang === 'es' ? '../../es/' : '/');
       }
       return lang === 'es' ? '/es/' : '/';
     }
@@ -4347,8 +4302,10 @@
           todayStatus = statusByGameId[game.id];
         } else {
           try {
-            const storage = new FootyStorage(game.id, { dailyOnly: true });
-            todayStatus = storage.getTodayStatus();
+            todayStatus = new FootyStorage(
+              game.id,
+              leagueCtx ? undefined : { dailyOnly: true }
+            ).getTodayStatus();
           } catch (_) {}
         }
         const status = (todayStatus && todayStatus.status) || 'unplayed';
@@ -4388,15 +4345,15 @@
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
         .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }));
 
-      candidates.sort((a, b) => {
-        const newA = a.isNew ? 0 : 1;
-        const newB = b.isNew ? 0 : 1;
-        if (newA !== newB) return newA - newB;
-        if (a.isNew && b.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
-          return a.puzzleNum - b.puzzleNum;
-        }
-        return a.rank - b.rank || a.originalIndex - b.originalIndex;
-      });
+      candidates.sort((a, b) =>
+        a.isNew !== b.isNew
+          ? a.isNew
+            ? -1
+            : 1
+          : a.rank !== b.rank
+            ? a.rank - b.rank
+            : cmpNewOrder(a, b)
+      );
 
       const nextGame = candidates.length > 0 ? candidates[0] : null;
 
@@ -4429,20 +4386,13 @@
 
     const currentGame =
       opts.currentGame ||
-      (typeof container.getAttribute === 'function'
-        ? container.getAttribute('data-current-game')
-        : '') ||
+      container.getAttribute?.('data-current-game') ||
       (typeof window !== 'undefined' ? window.GAME_ID : '') ||
       '';
-    const leagueCtx = getActiveLeagueContext();
-    const rawOtherGames = GAMES_REGISTRY.filter(
-      (g) => g.id !== currentGame && (!leagueCtx?.modes || leagueCtx.modes.includes(g.id))
-    );
-
     const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
-    const isSpanishPath = isSpanishLocale() || currentLang === 'es';
-    const homeUrl = leagueCtx?.hubUrl || (isSpanishPath ? '../../es/' : '/');
-    const leagueQuery = leagueCtx ? `?league=${encodeURIComponent(leagueCtx.slug)}` : '';
+    const lang = isSpanishLocale() || currentLang === 'es' ? 'es' : 'en';
+    const snap = FootyDailyProgress.getSnapshot({ context: 'game', lang });
+    const homeUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
     const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
     const backText = uiT('back_to_playmaker', '← Back to Playmaker');
     const newText = uiT('badge_new', 'NEW ✨');
@@ -4452,80 +4402,45 @@
       loss: ['failed', uiT('badge_failed', 'MISSED ❌')],
       in_progress: ['inprogress', uiT('badge_in_progress', 'IN PROGRESS ⏳')],
     };
+    const STATUS_PRIORITY = { unplayed: 1, in_progress: 2, won: 3, partial: 4, loss: 5 };
 
-    const STATUS_PRIORITY = {
-      unplayed: 1,
-      in_progress: 2,
-      won: 3,
-      partial: 4,
-      loss: 5,
-    };
+    const otherGames = snap.games
+      .filter((g) => g.id !== currentGame)
+      .map((g) => ({
+        ...GAMES_REGISTRY.find((r) => r.id === g.id),
+        ...g,
+        rank: STATUS_PRIORITY[g.status] || 1,
+      }))
+      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : cmpNewOrder(a, b)));
 
-    const otherGames = rawOtherGames.map((game, originalIndex) => {
-      let todayStatus = { status: 'unplayed' };
-      try {
-        const storage = new FootyStorage(game.id, { dailyOnly: true });
-        todayStatus = storage.getTodayStatus();
-      } catch (_) {}
-      const rank = STATUS_PRIORITY[todayStatus.status] || 1;
-      const isNew = isNewGame(game);
-      const puzzleNum = getGamePuzzleNum(game);
-      return {
-        ...game,
-        todayStatus,
-        rank,
-        isNew,
-        puzzleNum,
-        originalIndex,
-      };
-    });
-
-    // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
-    // Ties break by newer puzzle (lower puzzleNum), then original order.
-    otherGames.sort((a, b) => {
-      if (a.rank !== b.rank) return a.rank - b.rank;
-      const newA = a.isNew ? 0 : 1;
-      const newB = b.isNew ? 0 : 1;
-      if (newA !== newB) return newA - newB;
-      if (a.isNew && b.isNew && a.puzzleNum !== b.puzzleNum) {
-        return a.puzzleNum - b.puzzleNum;
-      }
-      return a.originalIndex - b.originalIndex;
-    });
-
-    let cardsHtml = '';
-    otherGames.forEach((game) => {
-      const gameTitle = uiT(game.nameKey, game.defaultName);
-      const gameTagline = uiT(game.taglineKey, game.defaultTagline);
-      const statusKey = game.todayStatus ? game.todayStatus.status : 'unplayed';
-      const sb = statusBadges[statusKey];
-      const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
-
-      const isNew = game.isNew;
-      const newBadge = isNew
-        ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
-        : '';
-
-      cardsHtml +=
-        `<a href="${game.file}${leagueQuery}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
-        `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
-        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
-        `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`;
-    });
+    const cardsHtml = otherGames
+      .map((game) => {
+        const gameTitle = uiT(game.nameKey, game.defaultName);
+        const gameTagline = uiT(game.taglineKey, game.defaultTagline);
+        const sb = statusBadges[game.status];
+        const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
+        const newBadge = game.isNew
+          ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
+          : '';
+        return (
+          `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${game.isNew ? 'true' : 'false'}">` +
+          `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+          `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
+          `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`
+        );
+      })
+      .join('');
 
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
       `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
-    const cardLinks = container.querySelectorAll('.fa-suggestion-card');
-    cardLinks.forEach((card, index) => {
+    container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
-        const targetGame = card.getAttribute('data-game-id');
-        const targetStatus = card.getAttribute('data-status') || 'unplayed';
         trackEvent('game_suggestion_click', {
           from_game: currentGame,
-          to_game: targetGame,
-          target_status: targetStatus,
+          to_game: card.getAttribute('data-game-id'),
+          target_status: card.getAttribute('data-status') || 'unplayed',
           sort_rank: index + 1,
           locale: currentLang,
         });

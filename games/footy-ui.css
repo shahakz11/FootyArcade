@@ -70,7 +70,7 @@
   --fa-header-height: 64px;
   --fa-consent-height: 0px;
   --fa-scroll-padding-top: calc(var(--fa-header-height) + 16px);
-  --fa-scroll-padding-bottom: calc(84px + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px));
+  --fa-scroll-padding-bottom: calc( 84px + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px) );
   --fa-bg-rgb:
     14,
     14,

@@ -45,23 +45,34 @@
     ],
   };
 
-  const LEAGUE_HUB_URLS = {
-    'premier-league': { en: '/leagues/premier-league/', es: '/es/ligas/premier-league/' },
-    'la-liga': { en: '/leagues/la-liga/', es: '/es/ligas/la-liga/' },
-    'champions-league': { en: '/leagues/champions-league/', es: '/es/ligas/champions-league/' },
-    'serie-a': { en: '/leagues/serie-a/', es: '/es/ligas/serie-a/' },
-    bundesliga: { en: '/leagues/bundesliga/', es: '/es/ligas/bundesliga/' },
-    'ligue-1': { en: '/leagues/ligue-1/', es: '/es/ligas/ligue-1/' },
-    'world-cup': { en: '/leagues/world-cup/', es: '/es/ligas/mundial/' },
-  };
-
   let activeState = null;
   let pendingLoad = false;
+  const replaySessions = typeof WeakMap === 'function' ? new WeakMap() : null;
+  let fallbackReplaySession = null;
+
+  function getReplaySession(st) {
+    if (!st) return null;
+    if (replaySessions) {
+      let sess = replaySessions.get(st);
+      if (!sess) {
+        sess = { results: Object.create(null), inProgress: Object.create(null) };
+        replaySessions.set(st, sess);
+      }
+      return sess;
+    }
+    if (!fallbackReplaySession || fallbackReplaySession.state !== st) {
+      fallbackReplaySession = {
+        state: st,
+        results: Object.create(null),
+        inProgress: Object.create(null),
+      };
+    }
+    return fallbackReplaySession;
+  }
 
   function resolveLeagueHubUrl(slug, es) {
-    const entry = LEAGUE_HUB_URLS[slug];
-    if (entry) return es ? entry.es : entry.en;
-    return es ? '/es/' : '/';
+    if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) return es ? '/es/' : '/';
+    return es ? `/es/ligas/${slug === 'world-cup' ? 'mundial' : slug}/` : `/leagues/${slug}/`;
   }
 
   function readLeagueStorage(gameId, slug) {
@@ -92,11 +103,29 @@
     const st = activeState;
     if (!st || (gameIdArg && st.gameId !== gameIdArg)) return null;
     const total = Math.max(1, Number(st.total) || 1);
+    const puzzles = Array.isArray(st.puzzles) ? st.puzzles : null;
+    const hrefSource = puzzles || st.manifest || null;
+
+    if (st.isReplay) {
+      const currentDone = Math.min(total, Math.max(1, (Number(st.index) || 0) + 1));
+      const hasNext = st.index + 1 < total;
+      const nextIdx = hasNext ? st.index + 1 : -1;
+      const nextHref =
+        nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource, true) : null;
+      return {
+        solved: currentDone,
+        total,
+        remaining: Math.max(0, total - currentDone),
+        percent: Math.round((currentDone / total) * 100),
+        allCompleted: !hasNext,
+        nextIndex: nextIdx,
+        nextHref,
+      };
+    }
+
     const data = readLeagueStorage(st.gameId, st.slug);
     const solvedSet = getSolvedPuzzleNums(data);
     const solved = Math.min(total, solvedSet.size);
-    const puzzles = Array.isArray(st.puzzles) ? st.puzzles : null;
-    const hrefSource = puzzles || st.manifest || null;
 
     let nextIdx = -1;
     if (solved < total) {
@@ -114,7 +143,8 @@
       }
     }
 
-    const nextHref = nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource) : null;
+    const nextHref =
+      nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, hrefSource, false) : null;
     return {
       solved,
       total,
@@ -141,6 +171,39 @@
       return window.location.pathname.includes('/es/');
     }
     return false;
+  }
+
+  function stripLeagueParamsFromUrl() {
+    if (typeof window === 'undefined' || !window.location?.search) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      let changed = false;
+      for (const k of ['league', 'p', 'idx', 'match', 'replay']) {
+        if (params.has(k)) {
+          params.delete(k);
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      const qs = params.toString();
+      const nextUrl = `${window.location.pathname || ''}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+      window.history?.replaceState?.(window.history.state || null, '', nextUrl);
+    } catch (_) {}
+  }
+
+  function fallbackToDaily(opts, startFn, origBoot) {
+    activeState = null;
+    pendingLoad = false;
+    if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+      window.FootyLeagueMode.active = null;
+    }
+    stripLeagueParamsFromUrl();
+    const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
+    if (typeof window !== 'undefined') {
+      window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
+      window.FootyUI?.initHowToPlay?.();
+    }
+    return res;
   }
 
   function getStaticLeagueSlug() {
@@ -198,8 +261,10 @@
     const rawPage = params ? params.get('p') || params.get('idx') || '1' : '1';
     const parsedPage = parseInt(rawPage, 10);
     const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const rawReplay = params ? (params.get('replay') || '').trim().toLowerCase() : '';
+    const replay = rawReplay === '1' || rawReplay === 'true';
 
-    return { league: slug, match, page, isStatic: Boolean(!querySlug && staticSlug) };
+    return { league: slug, match, page, replay, isStatic: Boolean(!querySlug && staticSlug) };
   }
 
   function resolveLeaguePacksBase() {
@@ -300,8 +365,18 @@
     return Math.max(0, Math.min(total - 1, page - 1));
   }
 
-  function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles) {
+  function buildPuzzleHref(gameId, slug, index, manifestOrPuzzles, replay) {
     const isStatic = getStaticLeagueSlug() === slug;
+    const useReplay =
+      replay !== undefined
+        ? Boolean(replay)
+        : Boolean(
+            activeState &&
+            activeState.isReplay &&
+            activeState.gameId === gameId &&
+            activeState.slug === slug
+          );
+    const replaySuffix = useReplay ? '&replay=1' : '';
     if (gameId === 'linem_up' && manifestOrPuzzles) {
       let mid = '';
       if (Array.isArray(manifestOrPuzzles)) {
@@ -316,14 +391,17 @@
       }
       if (mid) {
         return isStatic
-          ? `?match=${encodeURIComponent(mid)}`
-          : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}`;
+          ? `?match=${encodeURIComponent(mid)}${replaySuffix}`
+          : `${gameId}.html?league=${encodeURIComponent(slug)}&match=${encodeURIComponent(mid)}${replaySuffix}`;
       }
     }
     return isStatic
-      ? `?p=${index + 1}`
-      : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}`;
+      ? `?p=${index + 1}${replaySuffix}`
+      : `${gameId}.html?league=${encodeURIComponent(slug)}&p=${index + 1}${replaySuffix}`;
   }
+
+  const lmIcon = (name, size = 16) =>
+    `<span class="material-symbols-outlined" style="font-size:${size}px" aria-hidden="true">${name}</span>`;
 
   function escapeHtml(str) {
     return String(str || '')
@@ -339,108 +417,82 @@
     const style = document.createElement('style');
     style.id = 'fa-league-mode-styles';
     style.textContent =
+      '#fa-league-mode-bar,.fa-lm-hub-label,.fa-lm-hub-count,.fa-lm-hub-cta,.fa-lm-card-count,.fa-lm-completed-badge,.fa-lm-err-title,.fa-lm-err-btn{' +
+      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);}' +
       '#fa-league-mode-bar{' +
-      'width:100%;max-width:48rem;margin:0 auto 1rem auto;padding:.625rem .875rem;' +
+      'width:100%;max-width:48rem;margin:0 auto 1rem;padding:.625rem .875rem;' +
       'border-radius:1rem;border:1px solid rgba(255,255,255,.12);' +
       'background:linear-gradient(135deg,rgba(20,22,26,.94),rgba(14,14,16,.96));' +
       'backdrop-filter:blur(12px);display:flex;flex-wrap:wrap;align-items:center;' +
       'justify-content:space-between;gap:.5rem .75rem;box-shadow:0 8px 24px rgba(0,0,0,.35);' +
-      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'box-sizing:border-box;overflow-wrap:anywhere;' +
-      '}' +
+      'box-sizing:border-box;overflow-wrap:anywhere;}' +
       '#fa-league-mode-bar .fa-lm-left,#fa-league-mode-bar .fa-lm-actions{' +
-      'display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;' +
-      '}' +
+      'display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;}' +
       '#fa-league-mode-bar .fa-lm-badge{' +
       'display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;' +
-      'letter-spacing:.06em;text-transform:uppercase;color:var(--fa-accent,#39ff14);' +
-      '}' +
+      'letter-spacing:.06em;text-transform:uppercase;color:var(--fa-accent,#39ff14);}' +
       '#fa-league-mode-bar .fa-lm-counter{' +
       'display:inline-flex;align-items:center;padding:.18rem .55rem;border-radius:9999px;' +
       'background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);' +
-      'color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;' +
-      '}' +
+      'color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;}' +
+      '#fa-league-mode-bar .fa-lm-replay-badge{' +
+      'display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:9999px;' +
+      'background:rgba(var(--fa-accent-rgb,57,255,20),.14);border:1px solid rgba(var(--fa-accent-rgb,57,255,20),.42);' +
+      'color:var(--fa-accent,#39ff14);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      '#fa-league-mode-bar .fa-lm-btn,.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-err-btn{' +
+      'display:inline-flex;align-items:center;justify-content:center;}' +
       '#fa-league-mode-bar .fa-lm-btn{' +
-      'display:inline-flex;align-items:center;justify-content:center;gap:.2rem;' +
-      'min-height:36px;padding:.35rem .65rem;border-radius:.625rem;' +
+      'gap:.2rem;min-height:36px;padding:.35rem .65rem;border-radius:.625rem;' +
       'border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);' +
       'color:#f3f4f6;font-size:.72rem;font-weight:600;text-decoration:none;' +
-      'letter-spacing:.04em;text-transform:uppercase;transition:background .15s,border-color .15s;' +
-      'white-space:nowrap;' +
-      '}' +
-      '#fa-league-mode-bar .fa-lm-btn:hover:not(.fa-lm-disabled){' +
-      'background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);' +
-      '}' +
-      '#fa-league-mode-bar .fa-lm-btn.fa-lm-daily{' +
-      'border-color:rgba(var(--fa-accent-rgb,57,255,20),.4);' +
-      'color:var(--fa-accent,#39ff14);background:rgba(var(--fa-accent-rgb,57,255,20),.08);' +
-      '}' +
-      '#fa-league-mode-bar .fa-lm-btn.fa-lm-disabled{' +
-      'opacity:.35;pointer-events:none;cursor:default;' +
-      '}' +
-      '@media(max-width:640px){' +
-      '#fa-league-mode-bar{padding:.6rem .7rem;gap:.5rem;}' +
-      '#fa-league-mode-bar .fa-lm-actions{width:100%;justify-content:space-between;}' +
-      '#fa-league-mode-bar .fa-lm-btn{flex:1 1 auto;padding:.35rem .45rem;font-size:.68rem;}' +
-      '}' +
-      '#fa-league-hub-progress{' +
-      'background:linear-gradient(180deg,rgba(22,27,23,.88) 0%,rgba(16,20,17,.94) 100%);' +
+      'letter-spacing:.04em;text-transform:uppercase;transition:background .15s,border-color .15s;white-space:nowrap;}' +
+      '#fa-league-mode-bar .fa-lm-btn:hover:not(.fa-lm-disabled){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);}' +
+      '#fa-league-mode-bar .fa-lm-btn.fa-lm-daily{border-color:rgba(var(--fa-accent-rgb,57,255,20),.4);color:var(--fa-accent,#39ff14);background:rgba(var(--fa-accent-rgb,57,255,20),.08);}' +
+      '#fa-league-mode-bar .fa-lm-btn.fa-lm-disabled{opacity:.35;pointer-events:none;cursor:default;}' +
+      '#fa-league-hub-progress{background:linear-gradient(180deg,rgba(22,27,23,.88) 0%,rgba(16,20,17,.94) 100%);' +
       'backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:.875rem;' +
       'padding:.875rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;' +
-      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:0 12px 32px -8px rgba(0,0,0,.6);' +
-      '}' +
+      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:0 12px 32px -8px rgba(0,0,0,.6);}' +
       '#fa-league-hub-progress.hidden{display:none!important;}' +
       '.fa-lm-hub-left{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;min-width:0;}' +
       '.fa-lm-hub-title-row{display:flex;align-items:center;gap:.6rem;}' +
-      '.fa-lm-hub-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;' +
-      'border-radius:.375rem;border:1px solid rgba(57,255,20,.3);background:rgba(57,255,20,.1);color:#39ff14;flex-shrink:0;}' +
-      '.fa-lm-hub-label{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e5e7eb;}' +
+      '.fa-lm-hub-icon{width:28px;height:28px;border-radius:.375rem;border:1px solid rgba(57,255,20,.3);background:rgba(57,255,20,.1);color:#39ff14;flex-shrink:0;}' +
+      '.fa-lm-hub-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e5e7eb;}' +
       '.fa-lm-hub-bar-wrap{display:flex;align-items:center;gap:.75rem;}' +
       '.fa-lm-hub-track{width:9rem;height:6px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;flex-shrink:0;}' +
       '.fa-lm-hub-fill{height:100%;border-radius:9999px;background:#39ff14;box-shadow:0 0 8px rgba(57,255,20,.8);transition:width .3s ease;}' +
-      '.fa-lm-hub-count{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.75rem;font-weight:500;color:#9ca3af;white-space:nowrap;}' +
-      '.fa-lm-hub-cta{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;' +
-      'border-radius:9999px;background:#39ff14;color:#06120c;padding:.45rem 1rem;' +
-      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:#9ca3af;white-space:nowrap;}' +
+      '.fa-lm-hub-cta{gap:.45rem;border-radius:9999px;background:#39ff14;color:#06120c;padding:.45rem 1rem;' +
       'font-size:.75rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;' +
       'box-shadow:0 0 16px rgba(57,255,20,.35);transition:filter .15s ease;flex-shrink:0;}' +
       '.fa-lm-hub-cta:hover{filter:brightness(1.1);}' +
       '.fa-lm-card-progress{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;}' +
       '.fa-lm-card-track{flex:1 1 auto;height:4px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;}' +
       '.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease;}' +
-      '.fa-lm-card-count{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.6875rem;font-weight:600;white-space:nowrap;}' +
+      '.fa-lm-card-count{font-size:.6875rem;font-weight:600;white-space:nowrap;}' +
       '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end;}' +
-      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid;' +
-      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
-      '#fa-league-error-banner{' +
-      'width:100%;max-width:48rem;margin:0 auto 1.25rem auto;padding:1rem 1.25rem;border-radius:1rem;' +
+      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid;font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      '#fa-league-error-banner{width:100%;max-width:48rem;margin:0 auto 1.25rem;padding:1rem 1.25rem;border-radius:1rem;' +
       'border:1px solid rgba(255,77,77,.45);background:linear-gradient(135deg,rgba(40,16,18,.95),rgba(18,14,16,.97));' +
-      'box-shadow:0 12px 32px rgba(0,0,0,.45);color:#f3f4f6;box-sizing:border-box;' +
-      '}' +
+      'box-shadow:0 12px 32px rgba(0,0,0,.45);color:#f3f4f6;box-sizing:border-box;}' +
       '.fa-lm-err-head{display:flex;align-items:flex-start;gap:.65rem;margin-bottom:.75rem;}' +
       '.fa-lm-err-icon{color:#ff6b6b;flex-shrink:0;margin-top:2px;}' +
-      '.fa-lm-err-title{margin:0 0 .2rem 0;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fca5a5;}' +
+      '.fa-lm-err-title{margin:0 0 .2rem;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fca5a5;}' +
       '.fa-lm-err-desc{margin:0;font-size:.84rem;line-height:1.45;color:#d1d5db;}' +
       '.fa-lm-err-actions{display:flex;flex-wrap:wrap;gap:.5rem;}' +
-      '.fa-lm-err-btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;' +
-      'min-height:38px;padding:.45rem .85rem;border-radius:.625rem;border:1px solid rgba(255,255,255,.16);' +
-      'background:rgba(255,255,255,.07);color:#f3f4f6;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
-      'font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer;}' +
+      '.fa-lm-err-btn{gap:.35rem;min-height:38px;padding:.45rem .85rem;border-radius:.625rem;border:1px solid rgba(255,255,255,.16);' +
+      'background:rgba(255,255,255,.07);color:#f3f4f6;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer;}' +
       '.fa-lm-err-btn:hover{background:rgba(255,255,255,.15);}' +
       '.fa-lm-err-btn.is-primary{background:#39ff14;color:#06120c;border-color:#39ff14;}' +
       '.fa-lm-err-btn.is-primary:hover{filter:brightness(1.08);}' +
       '@media(max-width:640px){' +
+      '#fa-league-mode-bar{padding:.6rem .7rem;gap:.5rem;}' +
+      '#fa-league-mode-bar .fa-lm-actions{width:100%;justify-content:space-between;}' +
+      '#fa-league-mode-bar .fa-lm-btn{flex:1 1 auto;padding:.35rem .45rem;font-size:.68rem;}' +
       '#fa-league-hub-progress{padding:.85rem 1rem;}' +
-      '.fa-lm-hub-cta{width:100%;}' +
-      '.fa-lm-hub-bar-wrap{width:100%;}' +
+      '.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%;}' +
       '.fa-lm-hub-track{flex:1 1 auto;width:auto;}' +
-      '.fa-lm-err-btn{flex:1 1 auto;}' +
-      '}';
+      '.fa-lm-err-btn{flex:1 1 auto;}}';
     document.head.appendChild(style);
   }
 
@@ -451,11 +503,11 @@
       const es = isSpanish();
       const prevHref =
         state.index > 0
-          ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles)
+          ? buildPuzzleHref(state.gameId, state.slug, state.index - 1, puzzles, state.isReplay)
           : null;
       const nextHref =
         state.index < state.total - 1
-          ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles)
+          ? buildPuzzleHref(state.gameId, state.slug, state.index + 1, puzzles, state.isReplay)
           : null;
 
       const prevLabel = es ? 'Anterior' : 'Previous';
@@ -466,12 +518,12 @@
       const iconName = state.slug === 'world-cup' ? 'public' : 'emoji_events';
 
       const prevHtml = prevHref
-        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${es ? 'Anterior puzzle de la liga' : 'Previous league puzzle'}"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_left</span><span>${prevLabel}</span></a>`
-        : `<span id="fa-lm-prev" class="fa-lm-btn fa-lm-disabled" aria-disabled="true"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_left</span><span>${prevLabel}</span></span>`;
+        ? `<a id="fa-lm-prev" class="fa-lm-btn" href="${escapeHtml(prevHref)}" aria-label="${es ? 'Anterior puzzle de la liga' : 'Previous league puzzle'}">${lmIcon('chevron_left')}<span>${prevLabel}</span></a>`
+        : `<span id="fa-lm-prev" class="fa-lm-btn fa-lm-disabled" aria-disabled="true">${lmIcon('chevron_left')}<span>${prevLabel}</span></span>`;
 
       const nextHtml = nextHref
-        ? `<a id="fa-lm-next" class="fa-lm-btn" href="${escapeHtml(nextHref)}" aria-label="${es ? 'Siguiente puzzle de la liga' : 'Next league puzzle'}"><span>${nextLabel}</span><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_right</span></a>`
-        : `<span id="fa-lm-next" class="fa-lm-btn fa-lm-disabled" aria-disabled="true"><span>${nextLabel}</span><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">chevron_right</span></span>`;
+        ? `<a id="fa-lm-next" class="fa-lm-btn" href="${escapeHtml(nextHref)}" aria-label="${es ? 'Siguiente puzzle de la liga' : 'Next league puzzle'}"><span>${nextLabel}</span>${lmIcon('chevron_right')}</a>`
+        : `<span id="fa-lm-next" class="fa-lm-btn fa-lm-disabled" aria-disabled="true"><span>${nextLabel}</span>${lmIcon('chevron_right')}</span>`;
 
       const existing = document.getElementById('fa-league-mode-bar');
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
@@ -480,15 +532,20 @@
       bar.id = 'fa-league-mode-bar';
       bar.setAttribute('aria-label', navAria);
       bar.setAttribute('data-league', state.slug);
+      const replayBadgeHtml = state.isReplay
+        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${es ? 'REPETICION' : 'REPLAY'}</span>`
+        : '';
+
       bar.innerHTML =
         `<div class="fa-lm-left">` +
-        `<span class="fa-lm-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">${iconName}</span><span>${escapeHtml(state.leagueName)}</span></span>` +
+        `<span class="fa-lm-badge">${lmIcon(iconName)}<span>${escapeHtml(state.leagueName)}</span></span>` +
         `<span id="fa-lm-counter" class="fa-lm-counter">${state.index + 1} / ${state.total}</span>` +
+        replayBadgeHtml +
         `</div>` +
         `<div class="fa-lm-actions">` +
         prevHtml +
         nextHtml +
-        `<a id="fa-lm-hub" class="fa-lm-btn" href="${escapeHtml(state.hubUrl)}"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>` +
+        `<a id="fa-lm-hub" class="fa-lm-btn" href="${escapeHtml(state.hubUrl)}">${lmIcon('arrow_back', 15)}<span>${hubLabel}</span></a>` +
         `<a id="fa-lm-daily" class="fa-lm-btn fa-lm-daily" href="${escapeHtml(state.dailyUrl)}">${dailyLabel}</a>` +
         `</div>`;
 
@@ -599,9 +656,9 @@
         `<div><h2 class="fa-lm-err-title">${escapeHtml(titleText)}</h2>` +
         `<p class="fa-lm-err-desc">${escapeHtml(descText)}</p></div></div>` +
         `<div class="fa-lm-err-actions">` +
-        `<button id="fa-lm-retry-btn" type="button" class="fa-lm-err-btn is-primary"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">rotate_right</span><span>${escapeHtml(retryLabel)}</span></button>` +
-        `<a id="fa-lm-error-hub" class="fa-lm-err-btn" href="${escapeHtml(hubUrl)}"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">arrow_back</span><span>${escapeHtml(hubLabel)}</span></a>` +
-        `<button id="fa-lm-error-daily" type="button" class="fa-lm-err-btn"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">sports_soccer</span><span>${escapeHtml(dailyLabel)}</span></button>` +
+        `<button id="fa-lm-retry-btn" type="button" class="fa-lm-err-btn is-primary">${lmIcon('rotate_right', 15)}<span>${escapeHtml(retryLabel)}</span></button>` +
+        `<a id="fa-lm-error-hub" class="fa-lm-err-btn" href="${escapeHtml(hubUrl)}">${lmIcon('arrow_back', 15)}<span>${escapeHtml(hubLabel)}</span></a>` +
+        `<button id="fa-lm-error-daily" type="button" class="fa-lm-err-btn">${lmIcon('sports_soccer', 15)}<span>${escapeHtml(dailyLabel)}</span></button>` +
         `</div>`;
 
       const main = (document.querySelector && document.querySelector('main')) || document.body;
@@ -631,16 +688,7 @@
       if (dailyBtn && typeof dailyBtn.addEventListener === 'function') {
         dailyBtn.addEventListener('click', () => {
           if (banner.parentNode) banner.parentNode.removeChild(banner);
-          activeState = null;
-          if (typeof window !== 'undefined' && window.FootyLeagueMode) {
-            window.FootyLeagueMode.active = null;
-          }
-          if (typeof origBoot === 'function') {
-            origBoot(opts, startFn);
-          }
-          if (typeof window !== 'undefined' && typeof window.FootyUI?.trackEvent === 'function') {
-            window.FootyUI.trackEvent('page_view', { league_id: '' });
-          }
+          fallbackToDaily(opts, startFn, origBoot);
         });
       }
     };
@@ -649,6 +697,25 @@
       mount();
     } else {
       document.addEventListener('DOMContentLoaded', mount, { once: true });
+    }
+  }
+
+  function stripCardQueryParams(href) {
+    const str = String(href || '');
+    const qIdx = str.indexOf('?');
+    if (qIdx === -1) return str;
+    const pathPart = str.slice(0, qIdx);
+    const hashIdx = str.indexOf('#', qIdx);
+    const queryPart = hashIdx === -1 ? str.slice(qIdx + 1) : str.slice(qIdx + 1, hashIdx);
+    const hashPart = hashIdx === -1 ? '' : str.slice(hashIdx);
+    try {
+      const params = new URLSearchParams(queryPart);
+      params.delete('p');
+      params.delete('replay');
+      const qs = params.toString();
+      return `${pathPart}${qs ? `?${qs}` : ''}${hashPart}`;
+    } catch (_) {
+      return str.replace(/[?&](?:p=\d+|replay=[^&#]*)/gi, '');
     }
   }
 
@@ -698,11 +765,11 @@
       totalPuzzles += packTotal;
 
       const rawHref = card.getAttribute('data-base-href') || card.getAttribute('href') || '';
-      const baseHref = rawHref.replace(/[?&]p=\d+$/i, '');
+      const baseHref = stripCardQueryParams(rawHref);
       card.setAttribute('data-base-href', baseHref);
       const sep = baseHref.includes('?') ? '&' : '?';
       const targetHref = isCompleted
-        ? `${baseHref}${sep}p=1`
+        ? `${baseHref}${sep}p=1&replay=1`
         : solved > 0
           ? `${baseHref}${sep}p=${nextNum}`
           : baseHref;
@@ -832,16 +899,85 @@
     return { leagueSlug, totalSolved, totalPuzzles, resumeTarget: firstResume || firstUnfinished };
   }
 
+  function injectModalReplayCta() {
+    const st = activeState;
+    if (!st || typeof document === 'undefined') return;
+    const ctaWrap = document.getElementById('fa-modal-next-game-wrap');
+    if (!ctaWrap) return;
+    const hasHubCta = Boolean(
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-hub-cta')) ||
+      String(ctaWrap.innerHTML || '').includes('fa-modal-league-hub-cta')
+    );
+    if (!hasHubCta) return;
+
+    const existing =
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-replay-link')) ||
+      (Array.isArray(ctaWrap.children)
+        ? ctaWrap.children.find((ch) => ch && ch.id === 'fa-modal-league-replay-link')
+        : null);
+    if (existing && existing.parentNode && typeof existing.parentNode.removeChild === 'function') {
+      existing.parentNode.removeChild(existing);
+    }
+
+    const es = isSpanish();
+    const replayHref = buildPuzzleHref(
+      st.gameId,
+      st.slug,
+      0,
+      st.manifest || st.puzzles || null,
+      true
+    );
+    const replayLabel = es ? 'REPETIR PACK' : 'REPLAY PACK';
+    const replayLink = document.createElement('a');
+    replayLink.id = 'fa-modal-league-replay-link';
+    replayLink.className = 'fa-modal-league-hub-link';
+    replayLink.setAttribute('href', replayHref);
+    replayLink.setAttribute('data-league', st.slug);
+    replayLink.innerHTML = `${lmIcon('rotate_right', 14)}<span>${escapeHtml(replayLabel)}</span>`;
+    if (typeof replayLink.addEventListener === 'function') {
+      replayLink.addEventListener('click', () => {
+        const track = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
+        if (typeof track !== 'function') return;
+        track('league_nav_click', {
+          league_id: st.slug,
+          method: 'replay_pack',
+          to_game: st.gameId,
+          useBeacon: true,
+          extraDetails: 'surface: end_modal | action: replay_pack',
+        });
+      });
+    }
+
+    const dailyLink =
+      (typeof ctaWrap.querySelector === 'function' &&
+        ctaWrap.querySelector('#fa-modal-league-daily-link')) ||
+      null;
+    if (
+      dailyLink &&
+      dailyLink.parentNode === ctaWrap &&
+      typeof ctaWrap.insertBefore === 'function'
+    ) {
+      ctaWrap.insertBefore(replayLink, dailyLink);
+    } else if (typeof ctaWrap.appendChild === 'function') {
+      ctaWrap.appendChild(replayLink);
+    }
+  }
+
   function installRuntimeWrappers() {
     if (typeof window === 'undefined') return;
     window.FootyUI = window.FootyUI || {};
 
     const origBoot = window.FootyUI.bootGamePermalink;
     const origStorage = window.FootyUI.FootyStorage;
+    const origModal = window.FootyUI.FootyModal;
     const origInitDayNav = window.FootyUI.initDayNavigation;
     const origBuildBit = window.FootyUI.buildBackInTimeLinks;
 
-    if (typeof origStorage === 'function' && typeof origStorage.setScopeResolver === 'function') {
+    const hasScopeResolver =
+      typeof origStorage === 'function' && typeof origStorage.setScopeResolver === 'function';
+    if (hasScopeResolver) {
       origStorage.setScopeResolver((gameId) => {
         if (!activeState || !gameId || String(gameId).indexOf('_league_') !== -1) return gameId;
         const supported = LEAGUE_MODES[activeState.slug];
@@ -850,18 +986,175 @@
         }
         return gameId;
       });
-    } else if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
+    }
+    if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
       function ScopedFootyStorage(gameId, opts) {
         if (opts && opts.dailyOnly) {
           return new origStorage(gameId, opts);
         }
-        const isLeagueActive = Boolean(activeState && activeState.gameId === gameId);
-        const scopedId = isLeagueActive ? activeState.storageGameId : gameId;
-        const nextOpts = isLeagueActive ? Object.assign({ persistentPack: true }, opts) : opts;
-        return new origStorage(scopedId, nextOpts);
+        let base;
+        if (hasScopeResolver) {
+          base = new origStorage(gameId, opts);
+        } else {
+          const isLeagueActive = Boolean(activeState && activeState.gameId === gameId);
+          const scopedId = isLeagueActive ? activeState.storageGameId : gameId;
+          const nextOpts = isLeagueActive ? Object.assign({ persistentPack: true }, opts) : opts;
+          base = new origStorage(scopedId, nextOpts);
+        }
+        if (!base || typeof base !== 'object') return base;
+
+        const isReplayForGame = () =>
+          Boolean(activeState && activeState.isReplay && activeState.gameId === gameId);
+
+        const origGetPuzzleResult =
+          typeof base.getPuzzleResult === 'function' ? base.getPuzzleResult.bind(base) : null;
+        const origHasPlayedPuzzle =
+          typeof base.hasPlayedPuzzle === 'function' ? base.hasPlayedPuzzle.bind(base) : null;
+        const origRecordResult =
+          typeof base.recordResult === 'function' ? base.recordResult.bind(base) : null;
+        const origSaveInProgress =
+          typeof base.saveInProgress === 'function' ? base.saveInProgress.bind(base) : null;
+        const origGetInProgress =
+          typeof base.getInProgress === 'function' ? base.getInProgress.bind(base) : null;
+        const origClearInProgress =
+          typeof base.clearInProgress === 'function' ? base.clearInProgress.bind(base) : null;
+        const origResetPuzzle =
+          typeof base.resetPuzzle === 'function' ? base.resetPuzzle.bind(base) : null;
+
+        if (origGetPuzzleResult) {
+          base.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              return (sess && sess.results[String(puzzleNum)]) || null;
+            }
+            return origGetPuzzleResult(puzzleNum, isBackInTime);
+          };
+        }
+        if (origHasPlayedPuzzle) {
+          base.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              return Boolean(sess && sess.results[String(puzzleNum)]);
+            }
+            return origHasPlayedPuzzle(puzzleNum, isBackInTime);
+          };
+        }
+        if (origRecordResult) {
+          base.recordResult = (
+            puzzleNum,
+            won,
+            score,
+            maxScore,
+            isBackInTime = false,
+            outcome = null,
+            extra = null
+          ) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (sess) {
+                delete sess.inProgress[key];
+                const resolvedOutcome = outcome || (won ? 'win' : 'loss');
+                const today = new Date().toISOString().slice(0, 10);
+                const baseRes = {
+                  won: Boolean(won),
+                  outcome: resolvedOutcome,
+                  score,
+                  maxScore,
+                  date: today,
+                };
+                sess.results[key] =
+                  extra && typeof extra === 'object' && !Array.isArray(extra)
+                    ? Object.assign({}, extra, baseRes)
+                    : baseRes;
+              }
+              return typeof base.getStats === 'function'
+                ? base.getStats()
+                : { played: 1, won: won ? 1 : 0, streak: 0, bestStreak: 0, history: {} };
+            }
+            return origRecordResult(puzzleNum, won, score, maxScore, isBackInTime, outcome, extra);
+          };
+        }
+        if (origSaveInProgress) {
+          base.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (sess && !sess.results[key]) {
+                sess.inProgress[key] = state;
+              }
+              return;
+            }
+            return origSaveInProgress(puzzleNum, state, isBackInTime);
+          };
+        }
+        if (origGetInProgress) {
+          base.getInProgress = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              const key = String(puzzleNum);
+              if (!sess || sess.results[key]) return null;
+              return Object.prototype.hasOwnProperty.call(sess.inProgress, key)
+                ? sess.inProgress[key]
+                : null;
+            }
+            return origGetInProgress(puzzleNum, isBackInTime);
+          };
+        }
+        if (origClearInProgress) {
+          base.clearInProgress = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              if (sess) {
+                if (puzzleNum != null) {
+                  delete sess.inProgress[String(puzzleNum)];
+                } else {
+                  sess.inProgress = Object.create(null);
+                }
+              }
+              return;
+            }
+            return origClearInProgress(puzzleNum, isBackInTime);
+          };
+        }
+        if (origResetPuzzle) {
+          base.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+            if (isReplayForGame()) {
+              const sess = getReplaySession(activeState);
+              if (sess) {
+                const key = String(puzzleNum);
+                delete sess.results[key];
+                delete sess.inProgress[key];
+              }
+              return typeof base.getStats === 'function' ? base.getStats() : { history: {} };
+            }
+            return origResetPuzzle(puzzleNum, isBackInTime);
+          };
+        }
+        return base;
+      }
+      if (hasScopeResolver) {
+        ScopedFootyStorage.setScopeResolver = origStorage.setScopeResolver;
       }
       ScopedFootyStorage.__faLeagueWrapped = true;
       window.FootyUI.FootyStorage = ScopedFootyStorage;
+    }
+
+    if (typeof origModal === 'function' && !origModal.__faLeagueWrapped) {
+      function WrappedFootyModal(cfg) {
+        const instance = new origModal(cfg);
+        if (instance && typeof instance.show === 'function') {
+          const origShow = instance.show.bind(instance);
+          instance.show = function (opts) {
+            const res = origShow(opts);
+            injectModalReplayCta();
+            return res;
+          };
+        }
+        return instance;
+      }
+      WrappedFootyModal.__faLeagueWrapped = true;
+      window.FootyUI.FootyModal = WrappedFootyModal;
     }
 
     if (typeof origInitDayNav === 'function' && !origInitDayNav.__faLeagueWrapped) {
@@ -913,16 +1206,7 @@
               ? fetch
               : null;
         if (!fetchFn) {
-          activeState = null;
-          pendingLoad = false;
-          if (typeof window !== 'undefined' && window.FootyLeagueMode) {
-            window.FootyLeagueMode.active = null;
-          }
-          const fallbackRes = origBoot(opts, startFn);
-          if (typeof window !== 'undefined' && typeof window.FootyUI?.trackEvent === 'function') {
-            window.FootyUI.trackEvent('page_view', { league_id: '' });
-          }
-          return fallbackRes;
+          return fallbackToDaily(opts, startFn, origBoot);
         }
 
         pendingLoad = true;
@@ -1029,11 +1313,13 @@
                 : idx + 1;
 
             const prevHref =
-              idx > 0 ? buildPuzzleHref(gameId, parsed.league, idx - 1, manifest) : null;
+              idx > 0
+                ? buildPuzzleHref(gameId, parsed.league, idx - 1, manifest, parsed.replay)
+                : null;
             const nextIndex = idx + 1 < total ? idx + 1 : null;
             const nextHref =
               nextIndex !== null
-                ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest)
+                ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest, parsed.replay)
                 : null;
 
             activeState = {
@@ -1047,6 +1333,7 @@
               prevHref,
               nextIndex,
               nextHref,
+              isReplay: Boolean(parsed.replay),
               puzzleNum,
               puzzleId: entry.id || puzzleNum,
               matchId: entry.match_id || '',
@@ -1071,6 +1358,9 @@
               }
               if (typeof window.FootyUI?.initChallenge === 'function') {
                 window.FootyUI.initChallenge();
+              }
+              if (typeof window.FootyUI?.initHowToPlay === 'function') {
+                window.FootyUI.initHowToPlay();
               }
             } else {
               pendingLoad = false;

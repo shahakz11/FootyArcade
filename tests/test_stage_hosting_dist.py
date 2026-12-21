@@ -124,11 +124,12 @@ class TestStageHostingDist(unittest.TestCase):
                     f"Leaked preview image in dist/: {entry.name}",
                 )
 
-            # Confirm minified runtime bundles are staged and unminified sources are excluded
+            # Confirm minified runtime bundles are staged and unminified/legacy sources are excluded
             for min_name in (
                 "footy-ui.min.js",
                 "footy-shell.min.js",
-                "footy-i18n.min.js",
+                "footy-i18n.en.min.js",
+                "footy-i18n.es.min.js",
                 "footy-lobby.min.js",
                 "footy-top10-engine.min.js",
                 "footy-ui.min.css",
@@ -140,13 +141,14 @@ class TestStageHostingDist(unittest.TestCase):
                 "footy-ui.js",
                 "footy-shell.js",
                 "footy-i18n.js",
+                "footy-i18n.min.js",
                 "footy-lobby.js",
                 "footy-top10-engine.js",
                 "footy-ui.css",
             ):
                 self.assertFalse(
                     (dist_dir / "games" / src_name).exists(),
-                    f"Leaked unminified games/{src_name} in dist/",
+                    f"Leaked unminified/legacy games/{src_name} in dist/",
                 )
 
     def test_verify_fails_when_required_file_missing(self):

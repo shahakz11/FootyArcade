@@ -59,7 +59,12 @@ import {
 } from './accessibility.js';
 import { toast, confirmModal } from './notifications.js';
 import { FootyDropdown, formatPlayerBadge, reportCatalogError } from './dropdown.js';
-import { FootyLives, createVarLifecycleController, FootyWrongGuesses } from './lives.js';
+import {
+  FootyLives,
+  createVarLifecycleController,
+  FootyWrongGuesses,
+  resolveOverridePlayerId,
+} from './lives.js';
 import { FootyStorage } from './storage.js';
 import { FootyConsent, initAnalyticsAndConsent } from './consent.js';
 import {
@@ -372,6 +377,7 @@ function initFootyUIRuntime(global) {
     trackGameEnd: _te('game_end'),
     syncPuzzleOverrides,
     resolveOverrideSteps,
+    resolveOverridePlayerId,
     upsertOverridePlayer,
     getVisitorId,
     getSessionId,
