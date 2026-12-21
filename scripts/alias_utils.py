@@ -960,6 +960,17 @@ SENIOR_CLUB_ALLOWLIST = {
 }
 
 
+WOMENS_CLUB_RE = re.compile(
+    r"(?:^|[\s(\-])(?:"
+    r"Women(?:'s|’s)?|W\.?F\.?C\.?|Ladies|"
+    r"Femen[ií]|Femenino|F[eé]minin(?:e|es)?|Frauen"
+    r")(?=$|[\s.)\-,])",
+    re.I,
+)
+
+ORPHANED_ALL_PLAYER_GROUP_RE = re.compile(r"\(\s*all\s*\)$", re.IGNORECASE)
+
+
 def is_youth_or_reserve_club_name(name):
     """Returns True if a raw club name represents a youth, reserve, amateur, U19/U21/U23, or B/C/D/II squad."""
     if not name or not isinstance(name, str):
@@ -970,6 +981,216 @@ def is_youth_or_reserve_club_name(name):
     if s.lower() in SENIOR_CLUB_ALLOWLIST:
         return False
     return bool(YOUTH_OR_RESERVE_CLUB_RE.search(s))
+
+
+def is_womens_club_name(name):
+    """Returns True if a raw club name represents a women's squad."""
+    if not name or not isinstance(name, str):
+        return False
+    s = name.strip()
+    if not s:
+        return False
+    if s.lower() in SENIOR_CLUB_ALLOWLIST:
+        return False
+    return bool(WOMENS_CLUB_RE.search(s))
+
+
+def validate_aliases_config(config, all_clubs=None):
+    """
+    Validates an aliases config dictionary against the same blocking rules enforced by
+    audit_master_entities in scripts/verify_daily_puzzles.py:
+      - Club groups:
+          * Disallowed youth, reserve, amateur, or women's team names
+          * Cross-group normalized alias collisions
+          * Aliases colliding with distinct numeric clubs in all_clubs.json (when all_clubs is provided)
+      - Player groups:
+          * Orphaned '(All)' display names
+          * Cross-group normalized player alias conflicts
+    Returns a list of violation dicts (empty when valid).
+    """
+    violations = []
+    if not isinstance(config, dict):
+        return violations
+
+    clubs_cfg = config.get("clubs") or {}
+    club_groups = clubs_cfg.get("groups") or []
+    players_cfg = config.get("players") or {}
+    player_groups = players_cfg.get("groups") or []
+
+    numeric_clubs_by_norm = {}
+    numeric_clubs_by_canon = {}
+    if all_clubs:
+        for c in all_clubs:
+            if not isinstance(c, dict):
+                continue
+            cid = c.get("club_id")
+            cname = (c.get("name") or "").strip()
+            if not cname or not is_numeric_entity_id(cid):
+                continue
+            norm_c = normalize_search_text(cname)
+            canon_c = canonicalize_club_key(cname)
+            if norm_c:
+                numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
+            if canon_c:
+                numeric_clubs_by_canon.setdefault(canon_c, []).append((cid, cname))
+
+    club_norm_owners = {}
+    for idx, group in enumerate(club_groups):
+        if not isinstance(group, dict):
+            continue
+        display = str(group.get("display_name") or "").strip()
+        if not display:
+            continue
+
+        raw_aliases = [
+            str(a).strip()
+            for a in (group.get("aliases") or [])
+            if isinstance(a, str) and str(a).strip()
+        ]
+
+        # 1. Disallowed youth/reserve/amateur or women's team names
+        for candidate in [display] + [a for a in raw_aliases if a != display]:
+            if is_youth_or_reserve_club_name(candidate):
+                violations.append(
+                    {
+                        "entity_type": "club",
+                        "code": "youth_or_reserve_club",
+                        "group": display,
+                        "alias": candidate,
+                        "message": (
+                            f"Club group '{display}': youth, reserve, or amateur alias "
+                            f"'{candidate}' is not allowed in senior club groups"
+                        ),
+                    }
+                )
+            elif is_womens_club_name(candidate):
+                violations.append(
+                    {
+                        "entity_type": "club",
+                        "code": "womens_club",
+                        "group": display,
+                        "alias": candidate,
+                        "message": (
+                            f"Club group '{display}': women's squad alias '{candidate}' "
+                            f"is not allowed in senior club groups"
+                        ),
+                    }
+                )
+
+        # 2. Track normalized club aliases across groups
+        seen_in_group = set()
+        for candidate in [display] + raw_aliases:
+            norm = normalize_search_text(candidate)
+            if norm and norm not in seen_in_group:
+                seen_in_group.add(norm)
+                club_norm_owners.setdefault(norm, []).append((idx, display, candidate))
+
+        # 3. Distinct numeric club collisions against all_clubs.json
+        if numeric_clubs_by_norm or numeric_clubs_by_canon:
+            d_norm = normalize_search_text(display)
+            d_canon = canonicalize_club_key(display)
+            group_numeric_ids = {
+                m[0]
+                for m in (
+                    numeric_clubs_by_norm.get(d_norm, []) + numeric_clubs_by_canon.get(d_canon, [])
+                )
+            }
+            for alias_clean in raw_aliases:
+                if alias_clean == display:
+                    continue
+                a_norm = normalize_search_text(alias_clean)
+                a_canon = canonicalize_club_key(alias_clean)
+                colliding = []
+                for m in numeric_clubs_by_norm.get(a_norm, []) + numeric_clubs_by_canon.get(
+                    a_canon, []
+                ):
+                    if m[0] not in group_numeric_ids and m not in colliding:
+                        colliding.append(m)
+                if colliding:
+                    violations.append(
+                        {
+                            "entity_type": "club",
+                            "code": "club_numeric_collision",
+                            "group": display,
+                            "alias": alias_clean,
+                            "colliding_clubs": [{"club_id": m[0], "name": m[1]} for m in colliding],
+                            "message": (
+                                f"Club group '{display}': alias '{alias_clean}' collides "
+                                f"with distinct numeric club(s) {colliding}"
+                            ),
+                        }
+                    )
+
+    for norm, owners in sorted(club_norm_owners.items()):
+        if len(owners) > 1:
+            group_names = sorted({o[1] for o in owners})
+            sample_alias = owners[0][2]
+            violations.append(
+                {
+                    "entity_type": "club",
+                    "code": "club_alias_conflict",
+                    "group": group_names[0],
+                    "groups": group_names,
+                    "alias": sample_alias,
+                    "normalized_alias": norm,
+                    "message": (
+                        f"Normalized club alias conflict for '{norm}' across groups {group_names}"
+                    ),
+                }
+            )
+
+    player_norm_owners = {}
+    for idx, group in enumerate(player_groups):
+        if not isinstance(group, dict):
+            continue
+        display = str(group.get("display_name") or "").strip()
+        if not display:
+            continue
+
+        # 4. Orphaned '(All)' player display names
+        if ORPHANED_ALL_PLAYER_GROUP_RE.search(display):
+            violations.append(
+                {
+                    "entity_type": "player",
+                    "code": "orphaned_all_player_group",
+                    "group": display,
+                    "alias": display,
+                    "message": f"Orphaned '(All)' player alias group '{display}' is not allowed",
+                }
+            )
+
+        # 5. Track normalized player aliases across groups
+        raw_aliases = [
+            str(a).strip()
+            for a in (group.get("aliases") or [])
+            if isinstance(a, str) and str(a).strip()
+        ]
+        seen_in_group = set()
+        for candidate in [display] + raw_aliases:
+            norm = normalize_search_text(candidate)
+            if norm and norm not in seen_in_group:
+                seen_in_group.add(norm)
+                player_norm_owners.setdefault(norm, []).append((idx, display, candidate))
+
+    for norm, owners in sorted(player_norm_owners.items()):
+        if len(owners) > 1:
+            group_names = sorted({o[1] for o in owners})
+            sample_alias = owners[0][2]
+            violations.append(
+                {
+                    "entity_type": "player",
+                    "code": "player_alias_conflict",
+                    "group": group_names[0],
+                    "groups": group_names,
+                    "alias": sample_alias,
+                    "normalized_alias": norm,
+                    "message": (
+                        f"Normalized player alias conflict for '{norm}' across groups {group_names}"
+                    ),
+                }
+            )
+
+    return violations
 
 
 def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
