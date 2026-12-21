@@ -836,10 +836,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
 
     def test_wrong_guess_tracks_before_life_depletion_across_affected_modes(self):
-        """Verify all 9 affected modes emit trackGuess with post-decrement lives before livesCtrl.lose and persist after."""
+        """Verify all affected modes emit trackGuess with post-decrement lives before livesCtrl.lose and persist after."""
         affected_specs = [
             ("games/footy-top10-engine.js", "saveCurrentProgress()"),
             ("src/engines/anyone_but.js", "saveCurrentProgress()"),
+            ("src/engines/club_connect.js", "saveCurrentProgress()"),
             ("src/engines/linem_up.js", "saveGameProgress()"),
             ("src/engines/passport_fc.js", "saveCurrentProgress()"),
             ("src/engines/played_with.js", "saveCurrentProgress()"),
@@ -1172,10 +1173,17 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
         seen_hint_types = set()
         for raw_args in hint_calls:
+            m = re.search(r"hintType:\s*['\"]([^'\"]+)['\"]", raw_args)
+            hint_type = m.group(1) if m else ""
+            expected_lives = (
+                "lives: remainingLives"
+                if hint_type == "manual_reveal"
+                else "lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES"
+            )
             for canonical_key in (
                 "step: index + 1",
                 "target: name",
-                "lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES",
+                expected_lives,
                 "hintType:",
             ):
                 self.assertIn(
@@ -1187,9 +1195,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 re.search(r"\b(?:index\s*(?:,|:|\})|player\s*:|type\s*:)", raw_args),
                 f"{engine_rel} FootyUI.trackHint must not pass legacy index/player/type keys: {raw_args!r}",
             )
-            m = re.search(r"hintType:\s*['\"]([^'\"]+)['\"]", raw_args)
-            if m:
-                seen_hint_types.add(m.group(1))
+            if hint_type:
+                seen_hint_types.add(hint_type)
 
         self.assertEqual(
             seen_hint_types,
@@ -1416,20 +1423,27 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             )
 
     def test_var_decision_logged_after_on_var_accepted(self):
-        """Verify var.js logs var_decision once inside renderDecision after opts.onVarAccepted completes."""
+        """Verify var.js holds side-effect events during opts.onVarAccepted, emits var_decision before flushing them, and emits var_error on technical errors."""
         for rel_path in ("src/footy-ui/js/var.js", "games/footy-ui.js"):
             with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
                 content = f.read()
 
             start_idx = content.index("function startVarReview(")
             render_idx = content.index("function renderDecision(", start_idx)
-            callback_idx = content.index("opts.onVarAccepted(result)", render_idx)
+            error_idx = content.index("trackEvent('var_error'", render_idx)
             decision_idx = content.index("trackEvent('var_decision'", start_idx)
+            hold_idx = content.index("withEventHold(", render_idx)
+            callback_idx = content.index("opts.onVarAccepted(result)", hold_idx)
 
-            self.assertGreater(
-                decision_idx,
+            self.assertLess(
+                hold_idx,
                 callback_idx,
-                f"{rel_path} must emit var_decision after opts.onVarAccepted(result)",
+                f"{rel_path} must wrap opts.onVarAccepted(result) in withEventHold()",
+            )
+            self.assertGreater(
+                error_idx,
+                render_idx,
+                f"{rel_path} must emit var_error for technical errors and rate limits",
             )
             # Ensure no second premature trackEvent('var_decision' exists inside startVarReview
             next_decision_idx = content.find("trackEvent('var_decision'", decision_idx + 1)
@@ -1443,7 +1457,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     f"{rel_path} must not emit duplicate var_decision calls inside startVarReview",
                 )
 
-            decision_slice = content[callback_idx : decision_idx + 300]
+            decision_slice = content[max(render_idx, decision_idx - 500) : decision_idx + 200]
             self.assertIn(
                 "isCorrect: clientAccepted",
                 decision_slice,
@@ -1454,6 +1468,55 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 decision_slice,
                 f"{rel_path} var_decision must include client rejection context when rejectedByClient is true",
             )
+
+    def test_engine_manual_reveal_lives_and_more_or_less_give_up_target(self):
+        """Verify this_and_that manual_reveal logs post-decrement lives and more_or_less give_up includes challenger target."""
+        # 1. this_and_that.js manual_reveal post-decrement lives before livesCtrl.lose()
+        with open(
+            os.path.join(REPO_ROOT, "src", "engines", "this_and_that.js"), "r", encoding="utf-8"
+        ) as f:
+            tat = f.read()
+        hint_match = re.search(
+            r"FootyUI\.trackHint\(\s*\{[^}]*hintType:\s*['\"]manual_reveal['\"][^}]*\}\s*\)",
+            tat,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(hint_match, "this_and_that.js missing manual_reveal trackHint call")
+        self.assertNotIn(
+            "livesCtrl.get()",
+            hint_match.group(0),
+            "this_and_that.js manual_reveal trackHint must not pass pre-decrement livesCtrl.get()",
+        )
+        tat_before = tat[max(0, hint_match.start() - 300) : hint_match.start()]
+        self.assertIn(
+            "Math.max(0, livesCtrl.get() - 1)",
+            tat_before,
+            "this_and_that.js must compute post-decrement lives before manual_reveal trackHint",
+        )
+        tat_after = tat[hint_match.end() : hint_match.end() + 250]
+        self.assertIn(
+            "livesCtrl.lose()",
+            tat_after,
+            "this_and_that.js must call livesCtrl.lose() after manual_reveal trackHint",
+        )
+
+        # 2. more_or_less.js trackGiveUp includes current challenger target
+        with open(
+            os.path.join(REPO_ROOT, "src", "engines", "more_or_less.js"), "r", encoding="utf-8"
+        ) as f:
+            mol = f.read()
+        mol_giveups = [raw for m, _, raw in _iter_track_calls(mol) if m == "trackGiveUp"]
+        self.assertEqual(len(mol_giveups), 1, "more_or_less.js should have 1 trackGiveUp call")
+        self.assertIn(
+            "target:",
+            mol_giveups[0],
+            "more_or_less.js trackGiveUp must include target for active challenger",
+        )
+        self.assertIn(
+            "chain[currentRoundIdx + 1]?.name",
+            mol_giveups[0],
+            "more_or_less.js trackGiveUp target must match current round challenger",
+        )
 
     def test_four_engines_standardized_telemetry_fields(self):
         """Verify linem_up, played_with, teammates, and footy-top10-engine populate standardized telemetry fields."""
