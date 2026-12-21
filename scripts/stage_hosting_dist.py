@@ -663,6 +663,78 @@ def _verify_staged_games_json(
     return errors
 
 
+_LINK_TAG_RE = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
+_META_TAG_RE = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+_ATTR_RE = re.compile(r"""(\b[a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def _parse_html_tag_attrs(tag: str) -> dict[str, str]:
+    attrs: dict[str, str] = {}
+    for match in _ATTR_RE.finditer(tag):
+        key = match.group(1).lower()
+        val = match.group(2) if match.group(2) is not None else match.group(3)
+        attrs[key] = val.strip()
+    return attrs
+
+
+def _verify_staged_html_pwa_metadata(dist_dir: Path) -> tuple[list[str], int]:
+    """Verify every staged .html file in dist/ exposes manifest, theme-color, and apple-touch-icon."""
+    errors: list[str] = []
+    checked = 0
+    valid_manifests = {
+        (dist_dir / "manifest.json").resolve(),
+        (dist_dir / "es" / "manifest.json").resolve(),
+    }
+
+    for html_path in sorted(dist_dir.rglob("*.html")):
+        checked += 1
+        rel_path = html_path.relative_to(dist_dir).as_posix()
+        text = html_path.read_text(encoding="utf-8", errors="ignore")
+
+        manifest_href: str | None = None
+        has_apple_touch_icon = False
+        for tag_match in _LINK_TAG_RE.finditer(text):
+            attrs = _parse_html_tag_attrs(tag_match.group(0))
+            rel_tokens = set(attrs.get("rel", "").lower().split())
+            if "manifest" in rel_tokens and manifest_href is None:
+                manifest_href = attrs.get("href", "")
+            if "apple-touch-icon" in rel_tokens:
+                has_apple_touch_icon = True
+
+        theme_color_content: str | None = None
+        for tag_match in _META_TAG_RE.finditer(text):
+            attrs = _parse_html_tag_attrs(tag_match.group(0))
+            if attrs.get("name", "").lower() == "theme-color":
+                theme_color_content = attrs.get("content", "")
+                break
+
+        if manifest_href is None:
+            errors.append(f'Staged HTML missing <link rel="manifest">: {rel_path}')
+        else:
+            clean_href = manifest_href.split("?", 1)[0].split("#", 1)[0].strip()
+            if not clean_href or clean_href.startswith(("http://", "https://", "//")):
+                errors.append(
+                    f"Staged HTML has invalid manifest href '{manifest_href}': {rel_path}"
+                )
+            else:
+                if clean_href.startswith("/"):
+                    resolved = (dist_dir / clean_href.lstrip("/")).resolve()
+                else:
+                    resolved = (html_path.parent / clean_href).resolve()
+                if resolved not in valid_manifests or not resolved.is_file():
+                    errors.append(
+                        f"Staged HTML manifest href '{manifest_href}' does not resolve to a staged manifest.json: {rel_path}"
+                    )
+
+        if not theme_color_content:
+            errors.append(f'Staged HTML missing <meta name="theme-color">: {rel_path}')
+
+        if not has_apple_touch_icon:
+            errors.append(f'Staged HTML missing <link rel="apple-touch-icon">: {rel_path}')
+
+    return errors, checked
+
+
 _ANSWERS_HUB_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _LIVE_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
 _HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
@@ -968,7 +1040,11 @@ def verify_staged_dist(
                     f"Missing ESM chunk referenced by games/footy-ui.min.js in dist/: games/{chunk_rel}"
                 )
 
-    # 11. Verify answers hubs have zero broken internal links and zero live PUZZLE_NUMBER spoilers.
+    # 11. Verify every staged HTML file includes manifest, theme-color, and apple-touch-icon.
+    pwa_errors, html_pwa_checked = _verify_staged_html_pwa_metadata(dist_dir)
+    errors.extend(pwa_errors)
+
+    # 12. Verify answers hubs have zero broken internal links and zero live PUZZLE_NUMBER spoilers.
     errors.extend(_verify_answers_hubs(dist_dir))
 
     return errors, {
@@ -979,6 +1055,7 @@ def verify_staged_dist(
         "active_games": active_games,
         "puzzle_archive_files": puzzle_archive_files,
         "league_pack_files": league_pack_files,
+        "html_pwa_checked": html_pwa_checked,
     }
 
 
@@ -1037,7 +1114,7 @@ def main(argv: list[str] | None = None) -> int:
         f"staged {stats['files']} public files ({total_mib:.2f} MiB / {stats['bytes']} bytes) into {dist_dir} "
         f"({len(ALLOWED_ROOT_FILES)} root files, {len(ALLOWED_PUBLIC_DIRS)} public dirs, "
         f"{stats['active_games']} active game pages, {stats['sitemap_routes']} sitemap routes, "
-        f"{stats['sw_assets']} SW precache assets verified)."
+        f"{stats['sw_assets']} SW precache assets, {stats['html_pwa_checked']} HTML PWA headers verified)."
     )
     return 0
 

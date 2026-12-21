@@ -50,6 +50,7 @@ EXPECTED_CI_JOBS = (
     "css-build-check",
     "video-engine-build",
     "python-pipeline-tests",
+    "playwright-e2e-shard",
     "playwright-e2e-tests",
 )
 
@@ -66,7 +67,7 @@ _TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
 
 OPTIONAL_CI_PACKAGES = ("playwright", "PIL")
 PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
-    "playwright": "playwright-e2e-tests",
+    "playwright": "playwright-e2e-shard",
     "PIL": "python-pipeline-tests or video-engine-build",
 }
 JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
@@ -75,7 +76,7 @@ JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
     "verify_daily_puzzles": set(),
     "verify_puzzle_integrity": set(),
     "detect_changes": set(),
-    "playwright-e2e-tests": {"playwright"},
+    "playwright-e2e-shard": {"playwright"},
     "python-pipeline-tests": {"PIL"},
     "video-engine-build": {"PIL"},
 }
@@ -1044,7 +1045,7 @@ class TestCiParity(unittest.TestCase):
 
         # Also verify every Playwright and Pillow test class/script on disk is executed
         # by a job that actually installs its dependency.
-        playwright_covered = set(job_targets.get("playwright-e2e-tests", []))
+        playwright_covered = set(job_targets.get("playwright-e2e-shard", []))
         pillow_covered = set(job_targets.get("python-pipeline-tests", [])) | set(
             job_targets.get("video-engine-build", [])
         )
@@ -1092,7 +1093,7 @@ class TestCiParity(unittest.TestCase):
         self.assertEqual(
             missing_playwright,
             [],
-            f"Playwright tests not executed in playwright-e2e-tests: {missing_playwright}",
+            f"Playwright tests not executed in playwright-e2e-shard: {missing_playwright}",
         )
         self.assertEqual(
             missing_pillow,
@@ -1115,7 +1116,7 @@ class TestCiParity(unittest.TestCase):
         self.assertEqual(len(violations), 4, f"Expected 4 violations, got: {violations}")
         joined = "\n".join(violations)
         self.assertIn("test_contrast_accessibility.py", joined)
-        self.assertIn("playwright-e2e-tests", joined)
+        self.assertIn("playwright-e2e-shard", joined)
         self.assertIn("test_seo_robots_sitemap.py", joined)
         self.assertIn("python-pipeline-tests or video-engine-build", joined)
         self.assertIn("test_content_hubs_and_guides.py", joined)
@@ -1141,7 +1142,7 @@ class TestCiParity(unittest.TestCase):
             "python-stdlib-tests",
             "python-pipeline-tests",
             "video-engine-build",
-            "playwright-e2e-tests",
+            "playwright-e2e-shard",
         ):
             self.assertIn(
                 "scripts/run_unittest.py --fail-on-skip",
@@ -1181,13 +1182,13 @@ class TestCiParity(unittest.TestCase):
 
         self.assertIn(
             "npm ci",
-            ci_blocks["playwright-e2e-tests"],
-            "playwright-e2e-tests must install pinned axe-core via npm ci",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must install pinned axe-core via npm ci",
         )
         self.assertIn(
             "AXE_CORE_PATH",
-            ci_blocks["playwright-e2e-tests"],
-            "playwright-e2e-tests must expose AXE_CORE_PATH for axe-core contrast tests",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must expose AXE_CORE_PATH for axe-core contrast tests",
         )
 
         # All stages in scripts/verify_ci.py that run unittest targets must enforce --fail-on-skip
@@ -1687,19 +1688,74 @@ jobs:
                 f"`pip install {args_str}`"
             )
 
-        # Verify playwright-e2e-tests derives its Chromium cache key from requirements.txt
-        playwright_job_start = ci_text.index("  playwright-e2e-tests:")
-        playwright_job_block = ci_text[playwright_job_start:]
+        # Verify playwright-e2e-shard derives its Chromium cache key from requirements.txt
+        ci_blocks = _parse_workflow_job_blocks(ci_text)
+        playwright_job_block = ci_blocks["playwright-e2e-shard"]
         self.assertIn(
             "grep -iE '^playwright==' requirements.txt",
             playwright_job_block,
-            "playwright-e2e-tests must extract the pinned playwright version from requirements.txt",
+            "playwright-e2e-shard must extract the pinned playwright version from requirements.txt",
         )
         self.assertIn(
             "${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
             playwright_job_block,
-            "playwright-e2e-tests must key its Playwright Chromium cache on requirements.txt",
+            "playwright-e2e-shard must key its Playwright Chromium cache on requirements.txt",
         )
+
+    def test_playwright_e2e_sharding_aggregator_and_cached_deps_guard(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        ci_blocks = _parse_workflow_job_blocks(ci_text)
+
+        shard_block = ci_blocks["playwright-e2e-shard"]
+        self.assertIn("fail-fast: false", shard_block)
+        self.assertIn("ldd", shard_block)
+        self.assertIn("python3 -m playwright install-deps chromium", shard_block)
+
+        # Split matrix include entries by "- shard:" and verify 3 shards with zero target overlap
+        shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
+        # re.split with one capture group yields [prefix, id1, body1, id2, body2, ...]
+        shard_ids = shard_sections[1::2]
+        shard_bodies = shard_sections[2::2]
+        self.assertEqual(
+            shard_ids,
+            ["1", "2", "3"],
+            f"Expected 3 Playwright E2E shards (1, 2, 3), got {shard_ids}",
+        )
+
+        # Trim the last shard body before steps: so we only inspect matrix target declarations
+        shard_bodies[-1] = shard_bodies[-1].split("\n    steps:", 1)[0]
+
+        seen_targets: dict[tuple[Path, str | None], str] = {}
+        overlaps: list[str] = []
+        for shard_id, body in zip(shard_ids, shard_bodies):
+            targets = _extract_python_test_targets(body)
+            self.assertGreater(
+                len(targets),
+                0,
+                f"Playwright shard {shard_id} must declare at least one test target",
+            )
+            for target in targets:
+                if target in seen_targets:
+                    rel = target[0].relative_to(REPO_ROOT)
+                    label = f"{rel}::{target[1]}" if target[1] else str(rel)
+                    overlaps.append(
+                        f"{label} duplicated in shards {seen_targets[target]} and {shard_id}"
+                    )
+                else:
+                    seen_targets[target] = shard_id
+
+        self.assertEqual(
+            overlaps,
+            [],
+            f"Playwright shards have overlapping targets: {overlaps}",
+        )
+
+        # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name
+        aggregator_block = ci_blocks["playwright-e2e-tests"]
+        self.assertIn("name: Playwright E2E Tests", aggregator_block)
+        self.assertIn("playwright-e2e-shard", aggregator_block)
+        self.assertIn("if: always()", aggregator_block)
+        self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
 
     def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")

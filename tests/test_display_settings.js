@@ -187,6 +187,13 @@ function createHarness(pathname, opts = {}) {
     return el;
   }
 
+  const head = createEl('head', 'head');
+  if (!opts.omitThemeColorMeta) {
+    const themeColorMeta = createEl('meta');
+    themeColorMeta.setAttribute('name', 'theme-color');
+    themeColorMeta.setAttribute('content', '#0e0e0e');
+    head.appendChild(themeColorMeta);
+  }
   const body = createEl('body', 'body');
   const header = createEl('header', 'site-header');
   const headerControls = createEl('div', 'header-controls');
@@ -218,6 +225,7 @@ function createHarness(pathname, opts = {}) {
   const document = {
     readyState: 'loading',
     documentElement,
+    head,
     body,
     activeElement: null,
     getElementById(id) {
@@ -228,6 +236,13 @@ function createHarness(pathname, opts = {}) {
     },
     querySelector(sel) {
       if (sel === 'header') return header;
+      if (sel === 'meta[name="theme-color"]') {
+        return (
+          head.children.find(
+            (c) => c.tagName === 'META' && c.getAttribute('name') === 'theme-color'
+          ) || null
+        );
+      }
       if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
       return null;
     },
@@ -543,6 +558,49 @@ test('defines semantic CSS theme tokens across all 4 theme states and legible Li
   assert.ok(
     !css.includes('rgba(15, 23, 42, 0.35)'),
     'Must not retain low-contrast rgba(15, 23, 42, 0.35) on Light Mode #lang-switcher span'
+  );
+});
+
+test('syncs <meta name="theme-color"> during pre-paint init and live Dark/Light toggles', () => {
+  // Default dark mode -> #0e0e0e
+  const darkHarness = createHarness('/index.html', { pageType: 'lobby' });
+  assert.strictEqual(
+    darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#0e0e0e'
+  );
+
+  // Saved light mode -> #f6f7f9 before first paint
+  const lightHarness = createHarness('/games/top_transfers.html', {
+    initialPrefs: JSON.stringify({ theme: 'light', contrast: 'default' }),
+  });
+  assert.strictEqual(
+    lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#f6f7f9'
+  );
+
+  // Creates <meta name="theme-color"> if not yet parsed in <head>
+  const createdHarness = createHarness('/about.html', {
+    initialPrefs: JSON.stringify({ theme: 'light', contrast: 'default' }),
+    omitThemeColorMeta: true,
+  });
+  assert.strictEqual(
+    createdHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#f6f7f9'
+  );
+
+  // Live toggle in Display Settings updates #0e0e0e -> #f6f7f9 -> #0e0e0e
+  darkHarness.fireDOMContentLoaded();
+  darkHarness.document.getElementById('fa-settings-btn').click();
+  const darkSwitch = darkHarness.document.getElementById('fa-toggle-dark-theme');
+  darkSwitch.click();
+  assert.strictEqual(
+    darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#f6f7f9'
+  );
+  darkSwitch.click();
+  assert.strictEqual(
+    darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#0e0e0e'
   );
 });
 
