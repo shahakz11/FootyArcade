@@ -418,6 +418,79 @@ async function run() {
     assert.ok(esEnv.mainEl.children[0].innerHTML.includes('Jugar el puzzle de hoy'));
   });
 
+  await test('FootyCatalog.getConfig ignores engine bundle document.currentScript and resolves catalog/puzzle URLs from footy-ui script', () => {
+    const engineSrc = '../games/engines/played_with.min.js?v=19';
+    const uiSrc = '../games/footy-ui.min.js?v=19';
+    const { sandbox } = createSandbox({
+      pathname: '/games/played_with_p1.html',
+      scriptSrc: uiSrc,
+    });
+    // Simulate synchronous engine bundle evaluation where document.currentScript is the engine script
+    sandbox.document.scripts.push({
+      getAttribute: (a) => (a === 'src' ? engineSrc : null),
+      src: engineSrc,
+    });
+    sandbox.document.currentScript = {
+      getAttribute: (a) => (a === 'src' ? engineSrc : null),
+      src: engineSrc,
+    };
+
+    const cfg = sandbox.FootyUI.FootyCatalog.getConfig();
+    assert.strictEqual(cfg.baseUrl, '../games/catalog');
+    assert.strictEqual(cfg.version, '19');
+    assert.strictEqual(
+      sandbox.FootyUI.resolvePuzzleJsonUrl('played_with', 1),
+      '../games/puzzles/played_with/p1.json'
+    );
+  });
+
+  await test('renderPermalinkRecovery preserves <main> header section containing #puzzle-badge and day navigation', () => {
+    const badgeEl = makeElement('SPAN');
+    badgeEl.id = 'puzzle-badge';
+    const backBtn = makeElement('A');
+    backBtn.id = 'nav-back-btn';
+    const frontBtn = makeElement('A');
+    frontBtn.id = 'nav-front-btn';
+
+    const { sandbox, mainEl } = createSandbox({
+      pathname: '/games/played_with_p99999.html',
+      elements: {
+        'puzzle-badge': badgeEl,
+        'nav-back-btn': backBtn,
+        'nav-front-btn': frontBtn,
+      },
+    });
+
+    const headerSection = makeElement('SECTION');
+    headerSection.querySelector = (sel) => (sel.includes('#puzzle-badge') ? badgeEl : null);
+    const boardSection = makeElement('SECTION');
+    boardSection.id = 'clue-cards-section';
+    boardSection.remove = () => {
+      const idx = mainEl.children.indexOf(boardSection);
+      if (idx !== -1) mainEl.children.splice(idx, 1);
+    };
+    mainEl.appendChild(headerSection);
+    mainEl.appendChild(boardSection);
+
+    sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'played_with',
+        embeddedData: { mystery_player: 'Test' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      () => {
+        throw new Error('Future puzzle must not launch game');
+      }
+    );
+
+    assert.strictEqual(mainEl.children.length, 2);
+    assert.strictEqual(mainEl.children[0], headerSection);
+    assert.strictEqual(mainEl.children[1].id, 'fa-permalink-recovery');
+    assert.strictEqual(badgeEl.textContent, 'PUZZLE #99999 — UNAVAILABLE');
+    assert.strictEqual(backBtn.getAttribute('href'), 'played_with_p41.html');
+  });
+
   await test('resolveOnboardingGameId and FootyI18n.getCounterpartUrl preserve _p{N}.html permalinks', () => {
     const enEnv = createSandbox({ pathname: '/games/club_connect_p10.html' });
     assert.strictEqual(enEnv.sandbox.FootyUI.resolveOnboardingGameId(), 'club_connect');

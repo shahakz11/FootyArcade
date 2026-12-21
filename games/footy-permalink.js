@@ -141,7 +141,42 @@
         `<a href="${gameId}.html" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-black font-bold text-sm hover:opacity-90 transition-opacity">` +
         `<span>${cta}</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span></a>`;
 
-      if (typeof main.innerHTML === 'string') {
+      const headerSelectors =
+        '#puzzle-badge, #nav-back-btn, #prev-puzzle-btn, #nav-front-btn, #next-puzzle-btn';
+      let preservedHeader = null;
+      if (main.children && main.children.length) {
+        for (let i = 0; i < main.children.length; i++) {
+          const child = main.children[i];
+          if (
+            child &&
+            ((typeof child.matches === 'function' && child.matches(headerSelectors)) ||
+              (typeof child.querySelector === 'function' && child.querySelector(headerSelectors)))
+          ) {
+            preservedHeader = child;
+            break;
+          }
+        }
+      }
+
+      if (preservedHeader) {
+        const toRemove = [];
+        for (let i = 0; i < main.children.length; i++) {
+          if (main.children[i] !== preservedHeader) {
+            toRemove.push(main.children[i]);
+          }
+        }
+        for (let i = 0; i < toRemove.length; i++) {
+          const node = toRemove[i];
+          if (typeof node.remove === 'function') {
+            node.remove();
+          } else if (typeof main.removeChild === 'function') {
+            main.removeChild(node);
+          }
+        }
+        if (typeof main.appendChild === 'function') {
+          main.appendChild(card);
+        }
+      } else if (typeof main.innerHTML === 'string') {
         main.innerHTML = '';
         main.appendChild(card);
       } else if (typeof main.appendChild === 'function') {

@@ -300,6 +300,7 @@ jobs:
           python3 tests/test_played_with_e2e.py
           python3 tests/test_teammates_e2e.py
           python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_permalinks_e2e.py \
             tests/test_hint_focus_preservation.py \
             tests/test_contrast_accessibility.py \
             tests/test_text_spacing.py \

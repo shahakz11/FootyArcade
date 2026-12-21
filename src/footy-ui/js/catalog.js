@@ -25,6 +25,15 @@ export const FootyCatalog = (function () {
   };
   const manifestInflight = { players: null, clubs: null };
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
+  const FOOTY_UI_SCRIPT_RE = /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/;
+  const FOOTY_UI_PATH_RE = /\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/;
+  const initialScriptSrc =
+    typeof document !== 'undefined' &&
+    document.currentScript &&
+    document.currentScript.src &&
+    FOOTY_UI_SCRIPT_RE.test(document.currentScript.src)
+      ? document.currentScript.src
+      : '';
   let resolvedConfig = null;
 
   function getConfig() {
@@ -32,20 +41,18 @@ export const FootyCatalog = (function () {
     let baseUrl = '../games/catalog';
     let version = '';
     try {
-      let scriptSrc = '';
-      if (typeof document !== 'undefined') {
-        if (
-          document.currentScript &&
-          document.currentScript.src &&
-          /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(document.currentScript.src)
-        ) {
-          scriptSrc = document.currentScript.src;
+      let scriptSrc = initialScriptSrc;
+      if (!scriptSrc && typeof document !== 'undefined') {
+        const curSrc =
+          document.currentScript && document.currentScript.src ? document.currentScript.src : '';
+        if (curSrc && FOOTY_UI_SCRIPT_RE.test(curSrc)) {
+          scriptSrc = curSrc;
         } else if (document.scripts && document.scripts.length) {
           for (let i = document.scripts.length - 1; i >= 0; i--) {
             const src = document.scripts[i].getAttribute
               ? document.scripts[i].getAttribute('src') || document.scripts[i].src || ''
               : document.scripts[i].src || '';
-            if (src && /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(src)) {
+            if (src && FOOTY_UI_SCRIPT_RE.test(src)) {
               scriptSrc = src;
               break;
             }
@@ -64,7 +71,9 @@ export const FootyCatalog = (function () {
           if (m) version = decodeURIComponent(m[1]);
         }
         const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
-        baseUrl = cleanSrc.replace(/\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/, '/catalog');
+        if (FOOTY_UI_PATH_RE.test(cleanSrc)) {
+          baseUrl = cleanSrc.replace(FOOTY_UI_PATH_RE, '/catalog');
+        }
       }
     } catch (e) {}
     resolvedConfig = { baseUrl, version };
