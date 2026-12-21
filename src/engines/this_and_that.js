@@ -44,11 +44,20 @@ FootyUI.bootGamePermalink(
     let modal;
     let storage;
     let gameOver = false;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
     let gameSurrendered = false;
     let guessedPlayers = new Set();
     let revealedHints = new Set();
     let manuallyRevealed = new Set();
     let score = 0;
+    let lastVarMatchedPlayer = null;
     let totalAnswers =
       puzzleData.total_answers || (puzzleData.answer_names ? puzzleData.answer_names.length : 0);
     const validAnswerNames = (puzzleData.answer_names || []).slice();
@@ -137,6 +146,7 @@ FootyUI.bootGamePermalink(
         revealedHints: Array.from(revealedHints),
         manuallyRevealed: Array.from(manuallyRevealed),
         validAnswerNames: validAnswerNames.slice(),
+        validPlayerIds: validPlayerIds.slice(),
         totalAnswers,
         lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
         wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
@@ -150,8 +160,21 @@ FootyUI.bootGamePermalink(
           const grid = document.getElementById('answers-grid');
           for (let i = validAnswerNames.length; i < state.validAnswerNames.length; i++) {
             const newName = state.validAnswerNames[i];
+            const restoredPid =
+              Array.isArray(state.validPlayerIds) && i < state.validPlayerIds.length
+                ? state.validPlayerIds[i]
+                : null;
+            const normRestoredPid = normalizePid(restoredPid);
             validAnswerNames.push(newName);
-            validNormMap[norm(newName)] = { name: newName, index: i };
+            validPlayerIds.push(normRestoredPid !== null ? restoredPid : null);
+            validNormMap[norm(newName)] = {
+              name: newName,
+              index: i,
+              player_id: normRestoredPid !== null ? restoredPid : null,
+            };
+            if (normRestoredPid !== null) {
+              validIdMap[normRestoredPid] = { name: newName, index: i, player_id: restoredPid };
+            }
             if (grid) grid.appendChild(createAnswerCard(i));
           }
           totalAnswers = validAnswerNames.length;
@@ -213,8 +236,21 @@ FootyUI.bootGamePermalink(
             const grid = document.getElementById('answers-grid');
             for (let i = validAnswerNames.length; i < saved.validAnswerNames.length; i++) {
               const newName = saved.validAnswerNames[i];
+              const restoredPid =
+                Array.isArray(saved.validPlayerIds) && i < saved.validPlayerIds.length
+                  ? saved.validPlayerIds[i]
+                  : null;
+              const normRestoredPid = normalizePid(restoredPid);
               validAnswerNames.push(newName);
-              validNormMap[norm(newName)] = { name: newName, index: i };
+              validPlayerIds.push(normRestoredPid !== null ? restoredPid : null);
+              validNormMap[norm(newName)] = {
+                name: newName,
+                index: i,
+                player_id: normRestoredPid !== null ? restoredPid : null,
+              };
+              if (normRestoredPid !== null) {
+                validIdMap[normRestoredPid] = { name: newName, index: i, player_id: restoredPid };
+              }
               if (grid) grid.appendChild(createAnswerCard(i));
             }
             totalAnswers = validAnswerNames.length;
@@ -354,7 +390,9 @@ FootyUI.bootGamePermalink(
           initial: INITIAL_LIVES,
           isGameOver: () => gameOver,
           onDead: () => {
-            endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {
@@ -426,14 +464,32 @@ FootyUI.bootGamePermalink(
             const playerName = ov.player_name;
             if (!playerName) return;
             const nVal = norm(playerName);
-            if (!(nVal in validNormMap)) {
+            const ovPid = normalizePid(ov.player_id);
+            const alreadyPresent = (ovPid !== null && ovPid in validIdMap) || nVal in validNormMap;
+            if (!alreadyPresent) {
               const targetIndex = validAnswerNames.length;
+              const rawPid = ovPid !== null ? ov.player_id : null;
               validAnswerNames.push(playerName);
-              validNormMap[nVal] = { name: playerName, index: targetIndex };
+              validPlayerIds.push(rawPid);
+              validNormMap[nVal] = { name: playerName, index: targetIndex, player_id: rawPid };
+              if (ovPid !== null) {
+                validIdMap[ovPid] = { name: playerName, index: targetIndex, player_id: rawPid };
+              }
               totalAnswers = validAnswerNames.length;
               const totalEl = document.getElementById('total-count');
               if (totalEl) totalEl.textContent = totalAnswers;
               if (grid) grid.appendChild(createAnswerCard(targetIndex));
+            } else if (ovPid !== null && !(ovPid in validIdMap) && nVal in validNormMap) {
+              const existingIdx = validNormMap[nVal].index;
+              if (normalizePid(validPlayerIds[existingIdx]) === null) {
+                validPlayerIds[existingIdx] = ov.player_id;
+                validNormMap[nVal].player_id = ov.player_id;
+                validIdMap[ovPid] = {
+                  name: validAnswerNames[existingIdx],
+                  index: existingIdx,
+                  player_id: ov.player_id,
+                };
+              }
             }
             FootyUI.upsertOverridePlayer(allPlayersList, ov, { Nationality: '' });
           });
@@ -701,61 +757,147 @@ FootyUI.bootGamePermalink(
       });
     }
 
-    function handleVarApproved(playerName, res) {
-      if (!res || typeof res !== 'object') return false;
-      const reason = String(res.reason || '').trim();
-      const stmtAEv = String(res.statement_a_evidence || '').trim();
-      const stmtBEv = String(res.statement_b_evidence || '').trim();
+    function handleVarApproved(playerOrName, res) {
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        const reason = String(res.reason || '').trim();
+        const stmtAEv = String(res.statement_a_evidence || '').trim();
+        const stmtBEv = String(res.statement_b_evidence || '').trim();
+        if (
+          !reason ||
+          reason.length < 12 ||
+          reason === 'Appeal accepted after VAR review!' ||
+          stmtAEv.length < 8 ||
+          stmtBEv.length < 8
+        ) {
+          return false;
+        }
+
+        const playerName =
+          playerOrName && typeof playerOrName === 'object'
+            ? playerOrName.Name || playerOrName.name || ''
+            : String(playerOrName || '');
+        const nVal = norm(playerName);
+        const normPidFn =
+          typeof normalizePid === 'function'
+            ? normalizePid
+            : (v) =>
+                v !== undefined && v !== null && String(v).trim() !== '' ? String(v).trim() : null;
+        const playersPool =
+          typeof allPlayersList !== 'undefined' && Array.isArray(allPlayersList)
+            ? allPlayersList
+            : [];
+        const lastMatched =
+          typeof lastVarMatchedPlayer !== 'undefined' &&
+          lastVarMatchedPlayer &&
+          norm(lastVarMatchedPlayer.Name || lastVarMatchedPlayer.name || '') === nVal
+            ? lastVarMatchedPlayer
+            : null;
+        const catalogMatch =
+          playersPool.find((p) => norm(p && p.Name) === nVal) ||
+          (typeof FootyUI !== 'undefined' &&
+          FootyUI.FootyCatalog &&
+          typeof FootyUI.FootyCatalog.findCached === 'function'
+            ? FootyUI.FootyCatalog.findCached('players', playerName)
+            : null);
+        const rawPid =
+          playerOrName &&
+          typeof playerOrName === 'object' &&
+          normPidFn(playerOrName.player_id) !== null
+            ? playerOrName.player_id
+            : lastMatched && normPidFn(lastMatched.player_id) !== null
+              ? lastMatched.player_id
+              : normPidFn(res.player_id) !== null
+                ? res.player_id
+                : catalogMatch && normPidFn(catalogMatch.player_id) !== null
+                  ? catalogMatch.player_id
+                  : null;
+        const pid = normPidFn(rawPid);
+        const idMap = typeof validIdMap !== 'undefined' && validIdMap ? validIdMap : null;
+        const idList =
+          typeof validPlayerIds !== 'undefined' && Array.isArray(validPlayerIds)
+            ? validPlayerIds
+            : null;
+
+        livesCtrl.add(1, 'var');
+        if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
+          wrongGuessesCtrl.delete(lastMatched || playerOrName);
+        }
+
+        let targetIndex;
+        if (pid !== null && idMap && pid in idMap) {
+          targetIndex = idMap[pid].index;
+        } else if (nVal in validNormMap) {
+          targetIndex = validNormMap[nVal].index;
+          if (pid !== null && idList && normPidFn(idList[targetIndex]) === null) {
+            idList[targetIndex] = rawPid;
+            validNormMap[nVal].player_id = rawPid;
+            if (idMap) {
+              idMap[pid] = {
+                name: validAnswerNames[targetIndex],
+                index: targetIndex,
+                player_id: rawPid,
+              };
+            }
+          }
+        } else {
+          // VAR challenge accepted adds a new card slot (does not replace existing answer)
+          targetIndex = validAnswerNames.length;
+          validAnswerNames.push(playerName);
+          if (idList) {
+            idList.push(pid !== null ? rawPid : null);
+          }
+          validNormMap[nVal] = {
+            name: playerName,
+            index: targetIndex,
+            player_id: pid !== null ? rawPid : null,
+          };
+          if (pid !== null && idMap) {
+            idMap[pid] = { name: playerName, index: targetIndex, player_id: rawPid };
+          }
+          totalAnswers = validAnswerNames.length;
+          document.getElementById('total-count').textContent = totalAnswers;
+
+          const grid = document.getElementById('answers-grid');
+          grid.appendChild(createAnswerCard(targetIndex));
+        }
+
+        const slotKey =
+          typeof getAnswerSlotKey === 'function' ? getAnswerSlotKey(targetIndex) : pid || nVal;
+        guessedPlayers.add(slotKey);
+
+        revealPlayerCard(targetIndex, playerName, true);
+        score++;
+        document.getElementById('found-count').textContent = score;
+
+        const isEs = FootyUI.isSpanishLocale();
+        FootyUI.toast(
+          isEs
+            ? `¡VAR Aprobado! ${playerName} es válido.`
+            : `VAR Approved! ${playerName} matches both statements.`,
+          'success'
+        );
+        saveCurrentProgress();
+
+        if (score >= totalAnswers) {
+          endGame(true);
+        }
+        return true;
+      };
+
       if (
-        !reason ||
-        reason.length < 12 ||
-        reason === 'Appeal accepted after VAR review!' ||
-        stmtAEv.length < 8 ||
-        stmtBEv.length < 8
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
       ) {
-        return false;
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          res,
+          onApprove: applyApproval,
+        });
       }
-
-      livesCtrl.add(1, 'var');
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
-        wrongGuessesCtrl.delete(playerName);
-      }
-
-      const nVal = norm(playerName);
-      guessedPlayers.add(nVal);
-
-      let targetIndex;
-      if (nVal in validNormMap) {
-        targetIndex = validNormMap[nVal].index;
-      } else {
-        // VAR challenge accepted adds a new card slot (does not replace existing answer)
-        targetIndex = validAnswerNames.length;
-        validAnswerNames.push(playerName);
-        validNormMap[nVal] = { name: playerName, index: targetIndex };
-        totalAnswers = validAnswerNames.length;
-        document.getElementById('total-count').textContent = totalAnswers;
-
-        const grid = document.getElementById('answers-grid');
-        grid.appendChild(createAnswerCard(targetIndex));
-      }
-
-      revealPlayerCard(targetIndex, playerName, true);
-      score++;
-      document.getElementById('found-count').textContent = score;
-
-      const isEs = FootyUI.isSpanishLocale();
-      FootyUI.toast(
-        isEs
-          ? `¡VAR Aprobado! ${playerName} es válido.`
-          : `VAR Approved! ${playerName} matches both statements.`,
-        'success'
-      );
-      saveCurrentProgress();
-
-      if (score >= totalAnswers) {
-        endGame(true);
-      }
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      return applyApproval();
     }
 
     async function submitGuess() {
@@ -908,8 +1050,24 @@ FootyUI.bootGamePermalink(
             maxScore: totalAnswers,
           });
         }
-        livesCtrl.lose();
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: playerName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
 
+        const isDeadAfterMiss =
+          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) {
+          saveCurrentProgress();
+        }
+
+        lastVarMatchedPlayer = matchedPlayer;
         FootyUI.showFeedback({
           isCorrect: false,
           title: isEs ? 'INCORRECTO' : 'INCORRECT!',
@@ -917,16 +1075,20 @@ FootyUI.bootGamePermalink(
             ? `${playerName} no cumple ambas condiciones. Pierdes 1 vida.`
             : `${playerName} does not match both statements! Lost 1 life.`,
           guess: playerName,
+          player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
           gameId: GAME_ID,
           puzzleNum,
           puzzleId,
           theme: `${puzzleData.statement_a} & ${puzzleData.statement_b}`,
-          context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). Provide exact career evidence for both statements.`,
+          context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set accepted: true and provide exact career evidence for both statements.`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(playerName, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
+            }
+          },
         });
-
-        saveCurrentProgress();
       }
     }
 
@@ -997,6 +1159,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won, isSurrender = false) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       gameSurrendered = Boolean(isSurrender);
 
@@ -1009,8 +1172,9 @@ FootyUI.bootGamePermalink(
 
       // Reveal all unfound answers
       validAnswerNames.forEach((name, idx) => {
+        const slotKey = getAnswerSlotKey(idx);
         const nVal = norm(name);
-        if (!guessedPlayers.has(nVal)) {
+        if (!guessedPlayers.has(slotKey) && !guessedPlayers.has(nVal)) {
           revealPlayerCard(idx, name, false);
         }
       });
@@ -1036,6 +1200,7 @@ FootyUI.bootGamePermalink(
         revealedHints: Array.from(revealedHints),
         manuallyRevealed: Array.from(manuallyRevealed),
         validAnswerNames: validAnswerNames.slice(),
+        validPlayerIds: validPlayerIds.slice(),
         totalAnswers,
         wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
         won: isFullWin,
@@ -1078,8 +1243,9 @@ FootyUI.bootGamePermalink(
       const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
       const weightStr = puzzleData && puzzleData.rarity_weights;
       const buckets = puzzleData && puzzleData.rarity_buckets;
-      names.forEach((name) => {
-        if (guessedPlayers.has(norm(name))) {
+      names.forEach((name, idx) => {
+        const slotKey = getAnswerSlotKey(idx);
+        if (guessedPlayers.has(slotKey) || guessedPlayers.has(norm(name))) {
           const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
           picks.push({ name, weight: w });
         }

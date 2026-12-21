@@ -352,6 +352,35 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertIn("#fyp", cleaned)
         self.assertIn("playmaker.best", cleaned)
 
+        raw_es = "Juega hoy en playmaker.best/es/ (enlace en la bio) #reels #futbol #enlaceenlabio"
+        cleaned_es = clean_tiktok_caption(raw_es)
+        self.assertNotIn("enlace en la bio", cleaned_es.lower())
+        self.assertNotIn("#enlaceenlabio", cleaned_es.lower())
+        self.assertIn("playmaker.best/es/", cleaned_es)
+
+    @patch("scripts.tiktok_uploader._save_ledger")
+    @patch("scripts.tiktok_uploader._load_ledger")
+    def test_bilingual_ledger_isolation_en_and_es(self, mock_load, mock_save):
+        ledger = {}
+        mock_load.side_effect = lambda: dict(ledger)
+        mock_save.side_effect = lambda d: ledger.update(d)
+
+        mark_as_posted("played_with", "2026-10-13", "pub_en", target_name="WHO AM I? #1", lang="en")
+        self.assertIn("2026-10-13_played_with", ledger)
+
+        # EN is posted, ES on the same day is NOT blocked
+        self.assertTrue(is_already_posted("played_with", "2026-10-13", lang="en")[0])
+        self.assertFalse(is_already_posted("played_with", "2026-10-13", lang="es")[0])
+
+        # Mark ES as posted -> uses _es suffix and blocks duplicate ES
+        mark_as_posted(
+            "played_with", "2026-10-13", "pub_es", target_name="¿QUIÉN SOY? #1", lang="es"
+        )
+        self.assertIn("2026-10-13_played_with_es", ledger)
+        posted_es, pub_es = is_already_posted("played_with", "2026-10-13", lang="es")
+        self.assertTrue(posted_es)
+        self.assertEqual(pub_es, "pub_es")
+
 
 if __name__ == "__main__":
     unittest.main()

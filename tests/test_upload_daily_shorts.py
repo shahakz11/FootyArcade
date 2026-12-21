@@ -455,5 +455,67 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
                 os.remove(fake_video)
 
 
+class TestSpanishUploadPipeline(unittest.IsolatedAsyncioTestCase):
+    """Verifies --lang es routing through process_all_games for preview and dry-run modes."""
+
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    async def test_process_all_games_spanish_preview_fast(self, mock_ig, mock_yt):
+        results = await process_all_games(
+            mode="played_with",
+            selected_game="played_with",
+            dry_run=True,
+            preview=True,
+            day=1,
+            no_youtube=True,
+            no_instagram=True,
+            no_tiktok=True,
+            lang="es",
+        )
+        self.assertEqual(len(results), 1)
+        item = results[0]
+        self.assertEqual(item["yt_status"], "Preview Generated")
+        self.assertTrue(item["yt_url"].endswith("_es.jpg"))
+        self.assertTrue(os.path.exists(item["yt_url"]))
+        if os.path.exists(item["yt_url"]):
+            os.remove(item["yt_url"])
+        mock_yt.assert_not_called()
+        mock_ig.assert_not_called()
+
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_process_all_games_spanish_dry_run_passes_lang_es(
+        self, mock_render, mock_ig, mock_yt
+    ):
+        def fake_render(*args, **kwargs):
+            out = kwargs.get("output_path")
+            self.assertEqual(kwargs.get("lang"), "es")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "w") as f:
+                f.write("mock es video")
+            return out
+
+        mock_render.side_effect = fake_render
+        results = await process_all_games(
+            mode="played_with",
+            selected_game="played_with",
+            dry_run=True,
+            day=1,
+            no_youtube=True,
+            no_instagram=True,
+            no_tiktok=True,
+            lang="es",
+        )
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["yt_status"], "Rendered (Dry Run)")
+        out_path = mock_render.call_args.kwargs["output_path"]
+        self.assertTrue(out_path.endswith("_es.mp4"))
+        if os.path.exists(out_path):
+            os.remove(out_path)
+        mock_yt.assert_not_called()
+        mock_ig.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

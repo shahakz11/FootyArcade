@@ -150,62 +150,6 @@
     "hook": "⚔️ BUNDESLIGA MATCHDAY SPECIAL!"
   },
   {
-    "date": "2026-09-24",
-    "clash_name": "Tottenham vs Roma",
-    "competition": "UEFA Europa League",
-    "home_club": "Tottenham",
-    "away_club": "Roma",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#COYS",
-      "#Roma"
-    ],
-    "hook": "⭐ EUROPA LEAGUE BLOCKBUSTER!"
-  },
-  {
-    "date": "2026-10-01",
-    "clash_name": "Porto vs Manchester United",
-    "competition": "UEFA Europa League",
-    "home_club": "Porto",
-    "away_club": "Manchester United",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#FCPorto",
-      "#MUFC"
-    ],
-    "hook": "⭐ EUROPA LEAGUE CLASH!"
-  },
-  {
-    "date": "2026-10-09",
-    "clash_name": "England vs Germany",
-    "competition": "UEFA Nations League",
-    "home_club": "England",
-    "away_club": "Germany",
-    "hashtags": [
-      "#NationsLeague",
-      "#England",
-      "#Germany",
-      "#ENGGER"
-    ],
-    "hook": "🌍 NATIONS LEAGUE HEAVYWEIGHT CLASH!"
-  },
-  {
-    "date": "2026-10-10",
-    "clash_name": "Italy vs Belgium",
-    "competition": "UEFA Nations League",
-    "home_club": "Italy",
-    "away_club": "Belgium",
-    "hashtags": [
-      "#NationsLeague",
-      "#Italy",
-      "#Belgium",
-      "#ITABEL"
-    ],
-    "hook": "🌍 NATIONS LEAGUE SHOWDOWN!"
-  },
-  {
     "date": "2026-10-10",
     "clash_name": "Tottenham vs Manchester United",
     "competition": "Premier League",
@@ -260,20 +204,6 @@
       "#ManchesterUnited"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
-  },
-  {
-    "date": "2026-10-13",
-    "clash_name": "Germany vs Netherlands",
-    "competition": "UEFA Nations League",
-    "home_club": "Germany",
-    "away_club": "Netherlands",
-    "hashtags": [
-      "#NationsLeague",
-      "#Germany",
-      "#Netherlands",
-      "#GERNED"
-    ],
-    "hook": "🌍 EUROPEAN CLASSIC SHOWDOWN!"
   },
   {
     "date": "2026-10-14",
@@ -372,20 +302,6 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
-    "date": "2026-10-22",
-    "clash_name": "Fenerbahçe vs Manchester United",
-    "competition": "UEFA Europa League",
-    "home_club": "Fenerbahçe",
-    "away_club": "Manchester United",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#Fenerbahce",
-      "#MUFC"
-    ],
-    "hook": "⭐ EUROPA LEAGUE NIGHT!"
-  },
-  {
     "date": "2026-10-24",
     "clash_name": "Chelsea vs Tottenham",
     "competition": "Premier League",
@@ -472,21 +388,6 @@
   },
   {
     "date": "2026-11-01",
-    "clash_name": "Derby della Madonnina",
-    "competition": "Serie A",
-    "home_club": "Milan",
-    "away_club": "Inter",
-    "hashtags": [
-      "#InterMilan",
-      "#DerbyMilano",
-      "#SerieA",
-      "#Inter",
-      "#ACMilan"
-    ],
-    "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!"
-  },
-  {
-    "date": "2026-11-01",
     "clash_name": "Liverpool vs Arsenal",
     "competition": "Premier League",
     "home_club": "Liverpool",
@@ -553,20 +454,6 @@
       "#ManchesterCity"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
-  },
-  {
-    "date": "2026-11-05",
-    "clash_name": "Galatasaray vs Tottenham",
-    "competition": "UEFA Europa League",
-    "home_club": "Galatasaray",
-    "away_club": "Tottenham",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#Galatasaray",
-      "#COYS"
-    ],
-    "hook": "⭐ EUROPA LEAGUE SHOWDOWN!"
   },
   {
     "date": "2026-11-08",
@@ -694,20 +581,6 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
-    "date": "2026-11-26",
-    "clash_name": "Tottenham vs Roma",
-    "competition": "UEFA Europa League",
-    "home_club": "Tottenham",
-    "away_club": "Roma",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#COYS",
-      "#Roma"
-    ],
-    "hook": "⭐ EUROPA LEAGUE GIANTS CLASH!"
-  },
-  {
     "date": "2026-11-28",
     "clash_name": "Manchester City vs Arsenal",
     "competition": "Premier League",
@@ -750,20 +623,6 @@
   },
   {
     "date": "2026-12-05",
-    "clash_name": "Chelsea vs Liverpool",
-    "competition": "Premier League",
-    "home_club": "Chelsea",
-    "away_club": "Liverpool",
-    "hashtags": [
-      "#CHELIV",
-      "#Chelsea",
-      "#Liverpool",
-      "#PremierLeague"
-    ],
-    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
-  },
-  {
-    "date": "2026-12-06",
     "clash_name": "Chelsea vs Liverpool",
     "competition": "Premier League",
     "home_club": "Chelsea",
@@ -831,20 +690,6 @@
       "#Inter"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
-  },
-  {
-    "date": "2026-12-10",
-    "clash_name": "Rangers vs Tottenham",
-    "competition": "UEFA Europa League",
-    "home_club": "Rangers",
-    "away_club": "Tottenham",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#Rangers",
-      "#COYS"
-    ],
-    "hook": "⭐ BRITISH SHOWDOWN IN EUROPE!"
   },
   {
     "date": "2026-12-12",
@@ -1038,20 +883,6 @@
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
-    "date": "2027-01-21",
-    "clash_name": "Chelsea vs Real Betis",
-    "competition": "UEFA Conference League",
-    "home_club": "Chelsea",
-    "away_club": "Real Betis",
-    "hashtags": [
-      "#UECL",
-      "#ConferenceLeague",
-      "#Chelsea",
-      "#RealBetis"
-    ],
-    "hook": "⭐ CONFERENCE LEAGUE SPECIAL!"
-  },
-  {
     "date": "2027-01-23",
     "clash_name": "North West Derby",
     "competition": "Premier League",
@@ -1078,20 +909,6 @@
       "#Lille"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
-  },
-  {
-    "date": "2027-01-28",
-    "clash_name": "Lazio vs Real Sociedad",
-    "competition": "UEFA Europa League",
-    "home_club": "Lazio",
-    "away_club": "Real Sociedad",
-    "hashtags": [
-      "#UEL",
-      "#EuropaLeague",
-      "#Lazio",
-      "#RealSociedad"
-    ],
-    "hook": "⭐ EUROPA LEAGUE SHOWDOWN!"
   },
   {
     "date": "2027-01-30",
@@ -1500,20 +1317,6 @@
       "#CHELIV",
       "#Chelsea",
       "#Liverpool",
-      "#PremierLeague"
-    ],
-    "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
-  },
-  {
-    "date": "2027-05-02",
-    "clash_name": "Chelsea vs Liverpool",
-    "competition": "Premier League",
-    "home_club": "Liverpool",
-    "away_club": "Chelsea",
-    "hashtags": [
-      "#CHELIV",
-      "#Liverpool",
-      "#Chelsea",
       "#PremierLeague"
     ],
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"

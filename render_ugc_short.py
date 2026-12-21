@@ -167,9 +167,16 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None, target_date=None)
 
 
 def render_ugc_video(
-    data, output_path, bg_video_path=None, audio_path=None, duration=DURATION_SEC, fps=FPS
+    data,
+    output_path,
+    bg_video_path=None,
+    audio_path=None,
+    duration=DURATION_SEC,
+    fps=FPS,
+    lang="en",
 ):
     """Renders authentic clean white text over background video with rotating background music."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     total_frames = int(duration * fps)
 
     if not bg_video_path or not os.path.exists(bg_video_path):
@@ -188,9 +195,9 @@ def render_ugc_video(
         os.makedirs(out_dir, exist_ok=True)
 
     font_header = get_font(60, bold=True)
-    font_main = get_font(58, bold=True)
-    font_highlight = get_font(64, bold=True)
-    font_seed = get_font(58, bold=True)
+    font_main = get_font(54 if norm_lang == "es" else 58, bold=True)
+    font_highlight = get_font(60 if norm_lang == "es" else 64, bold=True)
+    font_seed = get_font(54 if norm_lang == "es" else 58, bold=True)
     font_cta = get_font(42, bold=True)
 
     # Pre-render static 20% dark overlay and outlined typography once outside the frame loop
@@ -202,7 +209,7 @@ def render_ugc_video(
     draw_text_with_outline_and_shadow(
         draw,
         (WIDTH // 2, 480),
-        "BALL KNOWLEDGE TEST",
+        "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST",
         font_header,
         stroke_width=6,
         shadow_color=ugc_shadow,
@@ -211,10 +218,20 @@ def render_ugc_video(
     # 2. MAIN PROMPT
     if data["mode"] == "player_chain":
         if data.get("is_country"):
+            line1 = (
+                f"Nombra UN jugador de {data['entity_2']}"
+                if norm_lang == "es"
+                else f"Name ONE {data['entity_2']} player"
+            )
+            line2 = (
+                f"que jugó en {data['entity_1']}"
+                if norm_lang == "es"
+                else f"who played for {data['entity_1']}"
+            )
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 680),
-                f"Name ONE {data['entity_2']} player",
+                line1,
                 font_main,
                 stroke_width=5,
                 shadow_color=ugc_shadow,
@@ -222,7 +239,7 @@ def render_ugc_video(
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 770),
-                f"who played for {data['entity_1']}",
+                line2,
                 font_highlight,
                 stroke_width=6,
                 shadow_color=ugc_shadow,
@@ -231,7 +248,7 @@ def render_ugc_video(
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 680),
-                "Name ONE player",
+                "Nombra UN jugador" if norm_lang == "es" else "Name ONE player",
                 font_main,
                 stroke_width=5,
                 shadow_color=ugc_shadow,
@@ -239,12 +256,16 @@ def render_ugc_video(
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 765),
-                "who played for BOTH",
+                "que jugó en AMBOS" if norm_lang == "es" else "who played for BOTH",
                 font_main,
                 stroke_width=5,
                 shadow_color=ugc_shadow,
             )
-            clubs_text = f"{data['entity_1']} & {data['entity_2']}"
+            clubs_text = (
+                f"{data['entity_1']} y {data['entity_2']}"
+                if norm_lang == "es"
+                else f"{data['entity_1']} & {data['entity_2']}"
+            )
             draw_text_with_outline_and_shadow(
                 draw,
                 (WIDTH // 2, 865),
@@ -257,13 +278,19 @@ def render_ugc_video(
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 970),
-            "no one else in the comments will say",
+            "que nadie más dirá en comentarios"
+            if norm_lang == "es"
+            else "no one else in the comments will say",
             font_main,
             stroke_width=5,
             shadow_color=ugc_shadow,
         )
 
-        seed_text = f"I'll start... {data['seed_player']}"
+        seed_text = (
+            f"Empiezo yo... {data['seed_player']}"
+            if norm_lang == "es"
+            else f"I'll start... {data['seed_player']}"
+        )
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 1180),
@@ -276,7 +303,9 @@ def render_ugc_video(
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 680),
-            f"Name ONE {data['entity_2']} player",
+            f"Nombra UN jugador de {data['entity_2']}"
+            if norm_lang == "es"
+            else f"Name ONE {data['entity_2']} player",
             font_main,
             stroke_width=5,
             shadow_color=ugc_shadow,
@@ -284,7 +313,9 @@ def render_ugc_video(
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 770),
-            f"who played for {data['entity_1']}",
+            f"que jugó en {data['entity_1']}"
+            if norm_lang == "es"
+            else f"who played for {data['entity_1']}",
             font_highlight,
             stroke_width=6,
             shadow_color=ugc_shadow,
@@ -292,13 +323,19 @@ def render_ugc_video(
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 875),
-            "no one else in the comments will say",
+            "que nadie más dirá en comentarios"
+            if norm_lang == "es"
+            else "no one else in the comments will say",
             font_main,
             stroke_width=5,
             shadow_color=ugc_shadow,
         )
 
-        seed_text = f"I'll start... {data['seed_player']}"
+        seed_text = (
+            f"Empiezo yo... {data['seed_player']}"
+            if norm_lang == "es"
+            else f"I'll start... {data['seed_player']}"
+        )
         draw_text_with_outline_and_shadow(
             draw,
             (WIDTH // 2, 1120),
@@ -312,7 +349,7 @@ def render_ugc_video(
     draw_text_with_outline_and_shadow(
         draw,
         (WIDTH // 2, HEIGHT - 240),
-        "Drop yours in the comments",
+        "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
         font_cta,
         stroke_width=4,
         shadow_color=ugc_shadow,
@@ -364,17 +401,48 @@ def render_ugc_video(
     return output_path, audio_path
 
 
-def generate_social_copy(data):
+def generate_social_copy(data, lang="en"):
     """Generates viral Instagram/TikTok captions with UTM-tagged Playmaker URLs."""
     from scripts.social_config import build_utm_url
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     mode = data.get("mode") or "player_chain"
     play_url = build_utm_url(
         source="instagram",
         medium="reels",
         campaign=f"{mode}_ugc",
         game_id=mode,
+        lang=norm_lang,
+        content="es" if norm_lang == "es" else None,
     )
+    if norm_lang == "es":
+        if mode == "player_chain":
+            if data.get("is_country"):
+                return (
+                    f"Nombra UN jugador de {data['entity_2']} que jugó en {data['entity_1']} "
+                    f"que NADIE MÁS dirá en los comentarios.\n\n"
+                    f"Empiezo yo... {data['seed_player']}\n\n"
+                    f"Deja el tuyo abajo 👇⚽️\n\n"
+                    f"Juega el reto completo de Cadena de Jugadores hoy en {play_url} (enlace en la bio)\n\n"
+                    f"#futbol #fútbol #quizdefutbol #triviafutbol #laliga #premierleague #seriea #championsleague #reels"
+                )
+            return (
+                f"Nombra UN jugador que jugó en AMBOS {data['entity_1']} y {data['entity_2']} "
+                f"que NADIE MÁS dirá en los comentarios.\n\n"
+                f"Empiezo yo... {data['seed_player']}\n\n"
+                f"Deja el tuyo abajo 👇⚽️\n\n"
+                f"Juega el reto completo de Cadena de Jugadores hoy en {play_url} (enlace en la bio)\n\n"
+                f"#futbol #fútbol #quizdefutbol #triviafutbol #laliga #premierleague #seriea #championsleague #reels"
+            )
+        return (
+            f"Nombra UN jugador de {data['entity_2']} que jugó en {data['entity_1']} "
+            f"que NADIE MÁS dirá en los comentarios.\n\n"
+            f"Empiezo yo... {data['seed_player']}\n\n"
+            f"Deja el tuyo abajo 👇⚽️\n\n"
+            f"Juega el reto completo de Pasaporte FC hoy en {play_url} (enlace en la bio)\n\n"
+            f"#futbol #fútbol #quizdefutbol #triviafutbol #barcelona #realmadrid #championsleague #reels"
+        )
+
     if mode == "player_chain":
         if data.get("is_country"):
             caption = (
@@ -424,6 +492,13 @@ def main():
     )
     parser.add_argument("--output", type=str, default=None, help="Output MP4 file path")
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Language for on-screen text and captions (en or es)",
+    )
+    parser.add_argument(
         "--upload",
         action="store_true",
         help="Automatically upload to YouTube Shorts and Instagram Reels",
@@ -439,20 +514,23 @@ def main():
 
     if not args.output:
         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-        filename = f"ugc_rarity_{args.game}_day{data['game_day']}.mp4"
+        lang_suffix = "_es" if args.lang == "es" else ""
+        filename = f"ugc_rarity_{args.game}_day{data['game_day']}{lang_suffix}.mp4"
         output_path = os.path.join(BASE_DIR, "output_shorts", filename)
     else:
         output_path = args.output
 
-    print(f"\n--- [UGC SHORT: {args.game.upper()} (DAY {data['game_day']})] ---")
+    print(
+        f"\n--- [UGC SHORT: {args.game.upper()} (DAY {data['game_day']}, {args.lang.upper()})] ---"
+    )
     print(f"Entities: {data['entity_1']} + {data['entity_2']}")
     print(f"Random Seed Player: {data['seed_player']}")
     print(f"B-Roll Background: {bg_clip}")
     print("---------------------------------------------------\n")
 
-    render_ugc_video(data, output_path, bg_video_path=bg_clip)
+    render_ugc_video(data, output_path, bg_video_path=bg_clip, lang=args.lang)
 
-    caption = generate_social_copy(data)
+    caption = generate_social_copy(data, lang=args.lang)
     print("\n📝 --- [INSTAGRAM / TIKTOK READY CAPTION] ---")
     print(caption)
     print("---------------------------------------------\n")
@@ -460,10 +538,16 @@ def main():
     if args.upload:
         print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
 
-        if data["mode"] == "passport_fc" or data.get("is_country"):
-            yt_title = f"Name ONE {data['entity_2']} player for {data['entity_1']} (No one else will say) ⚽️ #Shorts"
+        if args.lang == "es":
+            if data["mode"] == "passport_fc" or data.get("is_country"):
+                yt_title = f"Nombra UN jugador de {data['entity_2']} en {data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
+            else:
+                yt_title = f"Nombra UN jugador de {data['entity_1']} y {data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
         else:
-            yt_title = f"Name ONE player for {data['entity_1']} & {data['entity_2']} (No one else will say) ⚽️ #Shorts"
+            if data["mode"] == "passport_fc" or data.get("is_country"):
+                yt_title = f"Name ONE {data['entity_2']} player for {data['entity_1']} (No one else will say) ⚽️ #Shorts"
+            else:
+                yt_title = f"Name ONE player for {data['entity_1']} & {data['entity_2']} (No one else will say) ⚽️ #Shorts"
 
         cmd_yt = [
             sys.executable,
@@ -474,6 +558,8 @@ def main():
             yt_title,
             "--privacy",
             "public",
+            "--lang",
+            args.lang,
         ]
         try:
             subprocess.run(cmd_yt, check=True)

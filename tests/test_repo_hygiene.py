@@ -194,8 +194,14 @@ class TestRepoHygiene(unittest.TestCase):
     def test_career_flight_preview_writes_to_output_shorts(self):
         source = (REPO_ROOT / "render_career_flight_short.py").read_text(encoding="utf-8")
         self.assertIn('os.path.join(BASE_DIR, "output_shorts")', source)
-        self.assertIn('os.path.join(preview_dir, f"preview_career_flight_{sanitized}.jpg")', source)
-        self.assertNotIn('os.path.join(BASE_DIR, f"preview_career_flight_{sanitized}.jpg")', source)
+        self.assertRegex(
+            source,
+            r'os\.path\.join\(\s*preview_dir,\s*f"preview_career_flight_\{sanitized\}\{lang_suffix\}\.jpg"\s*\)',
+        )
+        self.assertNotRegex(
+            source,
+            r'os\.path\.join\(\s*BASE_DIR,\s*f"preview_career_flight_',
+        )
 
     def test_required_runtime_assets_remain_present(self):
         for rel_path in REQUIRED_KEPT_PATHS:

@@ -1003,5 +1003,144 @@ class TestYouTubePoolMatchingPaginationAndInstagramIdentity(unittest.TestCase):
             self.assertEqual(load_ledger(ig_ledger), {})
 
 
+class TestBilingualSpanishAutoReply(unittest.TestCase):
+    """Tests for Spanish chatter filtering, language detection, caption extraction, and bilingual replies."""
+
+    def test_spanish_audit_comments_match_and_detect_spanish(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        pool = [
+            "Luka Modrić",
+            "Gareth Bale",
+            "Zinédine Zidane",
+            "Andrés Iniesta",
+            "Raúl",
+            "Xavi",
+            "Karim Benzema",
+            "Iker Casillas",
+        ]
+        spanish_cases = [
+            ("es Modric hermano", "Luka Modrić"),
+            ("creo que es Bale", "Gareth Bale"),
+            ("para mi obvio Zidane", "Zinédine Zidane"),
+            ("yo digo Iniesta facil", "Andrés Iniesta"),
+            ("seguro que es Raul", "Raúl"),
+            ("el mejor crack Xavi", "Xavi"),
+            ("claro si Benzema", "Karim Benzema"),
+            ("leyenda total Casillas", "Iker Casillas"),
+        ]
+        for comment, expected_player in spanish_cases:
+            matched = match_comment_to_pool(comment, pool)
+            self.assertEqual(
+                matched, expected_player, f"Failed to match Spanish comment: {comment!r}"
+            )
+            lang = detect_comment_language(comment)
+            self.assertEqual(lang, "es", f"Expected 'es' for Spanish comment: {comment!r}")
+
+    def test_english_control_comments_match_and_detect_english(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        pool = ["Luka Modrić", "Gareth Bale", "Zinédine Zidane", "Andrés Iniesta"]
+        english_cases = [
+            ("Modric for sure bro", "Luka Modrić"),
+            ("I think it is Bale", "Gareth Bale"),
+            ("obviously Zidane", "Zinédine Zidane"),
+            ("definitely Iniesta mate", "Andrés Iniesta"),
+        ]
+        for comment, expected_player in english_cases:
+            matched = match_comment_to_pool(comment, pool)
+            self.assertEqual(
+                matched, expected_player, f"Failed to match English comment: {comment!r}"
+            )
+            lang = detect_comment_language(comment)
+            self.assertEqual(lang, "en", f"Expected 'en' for English comment: {comment!r}")
+
+    def test_foreign_two_word_collision_guard_preserved_with_spanish_chatter(self):
+        self.assertIsNone(match_comment_to_pool("Felix Kroos", ["João Félix"]))
+        self.assertIsNone(match_comment_to_pool("Bernardo Silva", ["António Silva"]))
+        self.assertIsNone(match_comment_to_pool("Eric García", ["Joan García"]))
+        self.assertIsNone(match_comment_to_pool("Gabriel Jesus", ["Gabriel"]))
+
+    def test_detect_comment_language_from_spanish_post_caption(self):
+        from scripts.auto_reply_comments import detect_comment_language
+
+        # Ambiguous single-name comment inherits Spanish from Spanish post caption
+        self.assertEqual(
+            detect_comment_language(
+                "Modric",
+                caption_or_title="¿QUIÉN SOY? #20 ⚽️ https://playmaker.best/es/games/played_with.html?utm_content=es",
+            ),
+            "es",
+        )
+        self.assertEqual(
+            detect_comment_language("Modric", caption_or_title="WHO AM I? #20 ⚽️ playmaker.best"),
+            "en",
+        )
+
+    def test_extract_pool_from_spanish_captions(self):
+        pools = [
+            {
+                "type": "played_with",
+                "game_day": 20,
+                "mystery_player": "Stevan Jovetić",
+                "players": ["Stevan Jovetić"],
+                "teammates": ["Valon Behrami", "Matija Nastasić", "Stefan Savić"],
+            },
+            {
+                "type": "this_and_that",
+                "game_day": 5,
+                "statement_a": "Won the Premier League",
+                "statement_b": "Played for Arsenal",
+                "players": ["Thierry Henry"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Chelsea",
+                "entity_2": "France",
+                "players": ["Malo Gusto", "N'Golo Kanté"],
+            },
+        ]
+        self.assertEqual(
+            extract_pool_from_caption(
+                "¿QUIÉN SOY? #20 | Jugué con Savić y Nastasić #Shorts", pools
+            ),
+            ["Stevan Jovetić"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption("Jugó Con #20 — Adivina el futbolista #futbol", pools),
+            ["Stevan Jovetić"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption("⚡ ESTO Y AQUELLO #5: Premier League & Arsenal", pools),
+            ["Thierry Henry"],
+        )
+        self.assertEqual(
+            extract_pool_from_caption(
+                "Pasaporte FC: Nombra UN jugador de France que jugó en Chelsea", pools
+            ),
+            ["Malo Gusto", "N'Golo Kanté"],
+        )
+
+    def test_build_reply_message_spanish_youtube_and_instagram(self):
+        from scripts.auto_reply_comments import build_reply_message
+
+        yt_es = build_reply_message(
+            "Luka Modrić", platform="youtube", is_played_with=True, game_id="played_with", lang="es"
+        )
+        self.assertIn("/es/games/played_with.html", yt_es)
+        self.assertIn("utm_content=es", yt_es)
+        self.assertNotIn("enlace en la bio", yt_es.lower())
+
+        ig_es = build_reply_message(
+            "Luka Modrić",
+            platform="instagram",
+            is_played_with=True,
+            game_id="played_with",
+            lang="es",
+        )
+        self.assertIn("playmaker.best/es/", ig_es)
+        self.assertIn("enlace en la bio", ig_es.lower())
+
+
 if __name__ == "__main__":
     unittest.main()

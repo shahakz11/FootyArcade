@@ -485,9 +485,16 @@ async def process_all_games(
     day=None,
     date=None,
     preview=False,
+    lang="en",
 ):
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    lang_suffix = "_es" if norm_lang == "es" else ""
+    utm_content = "es" if norm_lang == "es" else None
+
     print("\n" + "=" * 68)
-    print("   ⚽  PLAYMAKER — DAILY SOCIAL AUTO-PUBLISHER (SHORTS, CAROUSELS, TIKTOK)")
+    print(
+        f"   ⚽  PLAYMAKER — DAILY SOCIAL AUTO-PUBLISHER [{norm_lang.upper()}] (SHORTS, CAROUSELS, TIKTOK)"
+    )
     print("=" * 68)
 
     today_str = get_operational_date().strftime("%Y-%m-%d")
@@ -658,10 +665,15 @@ async def process_all_games(
                 if not no_youtube and channel_id:
                     try:
                         yt_already_done, yt_existing_url = is_youtube_already_uploaded(
-                            game_id=game_id, target_name=preview_target, date_str=today_str
+                            game_id=game_id,
+                            target_name=preview_target,
+                            date_str=today_str,
+                            lang=norm_lang,
                         )
                         if yt_already_done:
-                            print(f"   ℹ️ [YouTube Check] Already uploaded today: {yt_existing_url}")
+                            print(
+                                f"   ℹ️ [YouTube Check ({norm_lang})] Already uploaded today: {yt_existing_url}"
+                            )
                     except Exception as e:
                         print(f"   ⚠️ YouTube deduplication check error: {e}")
 
@@ -669,11 +681,14 @@ async def process_all_games(
                 if not no_instagram and ig_id:
                     try:
                         ig_already_done, ig_existing_url = is_ig_already_posted(
-                            game_id=game_id, date_str=today_str, target_name=preview_target
+                            game_id=game_id,
+                            date_str=today_str,
+                            target_name=preview_target,
+                            lang=norm_lang,
                         )
                         if ig_already_done:
                             print(
-                                f"   ℹ️ [Instagram Check] Already uploaded today: {ig_existing_url}"
+                                f"   ℹ️ [Instagram Check ({norm_lang})] Already uploaded today: {ig_existing_url}"
                             )
                     except Exception as e:
                         print(f"   ⚠️ Instagram deduplication check error: {e}")
@@ -682,10 +697,15 @@ async def process_all_games(
                 if not no_tiktok and is_tt_already_posted:
                     try:
                         tt_already_done, tt_existing_url = is_tt_already_posted(
-                            game_id=game_id, date_str=today_str, target_name=preview_target
+                            game_id=game_id,
+                            date_str=today_str,
+                            target_name=preview_target,
+                            lang=norm_lang,
                         )
                         if tt_already_done:
-                            print(f"   ℹ️ [TikTok Check] Already uploaded today: {tt_existing_url}")
+                            print(
+                                f"   ℹ️ [TikTok Check ({norm_lang})] Already uploaded today: {tt_existing_url}"
+                            )
                     except Exception as e:
                         print(f"   ⚠️ TikTok deduplication check error: {e}")
 
@@ -731,7 +751,7 @@ async def process_all_games(
 
                     puzzle_data = load_destination_puzzle()
                     target_name = puzzle_data["player_name"]
-                    meta = generate_career_flight_metadata(puzzle_data)
+                    meta = generate_career_flight_metadata(puzzle_data, lang=norm_lang)
                     custom_yt_title = meta["youtube_title"]
                     custom_yt_desc = meta["youtube_description"]
                     custom_yt_tags = meta["youtube_tags"]
@@ -741,9 +761,13 @@ async def process_all_games(
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                     clean_name = target_name.replace(" ", "_").replace("'", "")
                     video_out = os.path.join(
-                        BASE_DIR, "output_shorts", f"career_flight_{clean_name}_{today_str}.mp4"
+                        BASE_DIR,
+                        "output_shorts",
+                        f"career_flight_{clean_name}_{today_str}{lang_suffix}.mp4",
                     )
-                    video_path = render_career_flight_video(output_path=video_out, force=force)
+                    video_path = render_career_flight_video(
+                        output_path=video_out, force=force, lang=norm_lang
+                    )
 
                 elif game_id == "played_with":
                     from render_played_with_short import (
@@ -755,13 +779,15 @@ async def process_all_games(
 
                     puzzle_data = load_played_with_puzzle(day=day, date_str=date)
                     target_name = puzzle_data["mystery_player"]
-                    social_meta = generate_played_with_social_copy(puzzle_data)
+                    social_meta = generate_played_with_social_copy(puzzle_data, lang=norm_lang)
 
                     yt_played_with_url = build_utm_url(
                         source="youtube",
                         medium="shorts",
                         campaign="played_with_daily",
                         game_id="played_with",
+                        lang=norm_lang,
+                        content=utm_content,
                     )
                     yt_caption_body = rewrite_utm_params(
                         social_meta.get("caption") or "",
@@ -770,13 +796,22 @@ async def process_all_games(
                         campaign="played_with_daily",
                     )
                     custom_yt_title = social_meta.get("youtube_title")
-                    custom_yt_desc = (
-                        f"{custom_yt_title}\n\n"
-                        f"{yt_caption_body}\n\n"
-                        f"🎮 Play today's free daily puzzles on Playmaker:\n"
-                        f"👉 {yt_played_with_url}\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
-                    )
+                    if norm_lang == "es":
+                        custom_yt_desc = (
+                            f"{custom_yt_title}\n\n"
+                            f"{yt_caption_body}\n\n"
+                            f"🎮 Juega los quizzes diarios gratis en Playmaker:\n"
+                            f"👉 {yt_played_with_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+                        )
+                    else:
+                        custom_yt_desc = (
+                            f"{custom_yt_title}\n\n"
+                            f"{yt_caption_body}\n\n"
+                            f"🎮 Play today's free daily puzzles on Playmaker:\n"
+                            f"👉 {yt_played_with_url}\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
+                        )
                     custom_yt_tags = [t.lstrip("#") for t in social_meta.get("hashtags", [])]
                     custom_ig_caption = social_meta.get("caption")
                     audio_track_title = "Trending Football Beat"
@@ -789,7 +824,7 @@ async def process_all_games(
                         preview_out = os.path.join(
                             BASE_DIR,
                             "output_shorts",
-                            f"played_with_preview_{clean_name}_day_{puzzle_day}.jpg",
+                            f"played_with_preview_{clean_name}_day_{puzzle_day}{lang_suffix}.jpg",
                         )
                         broll_clip = select_broll_clip(
                             exclude_paths=session_used_broll, game_id="played_with"
@@ -811,7 +846,7 @@ async def process_all_games(
                             ret, frame = cap.read()
                             cap.release()
                         pil_img = render_played_with_frame(
-                            frame, puzzle_data, frame_idx=180, total_frames=225
+                            frame, puzzle_data, frame_idx=180, total_frames=225, lang=norm_lang
                         )
                         pil_img.convert("RGB").save(preview_out, quality=95)
                         video_path = preview_out
@@ -822,7 +857,7 @@ async def process_all_games(
                         video_out = os.path.join(
                             BASE_DIR,
                             "output_shorts",
-                            f"played_with_{clean_name}_day_{puzzle_day}_{today_str}.mp4",
+                            f"played_with_{clean_name}_day_{puzzle_day}_{today_str}{lang_suffix}.mp4",
                         )
                         broll_clip = select_broll_clip(
                             exclude_paths=session_used_broll, game_id="played_with"
@@ -830,7 +865,10 @@ async def process_all_games(
                         if broll_clip:
                             session_used_broll.append(broll_clip)
                         video_path = render_played_with_video(
-                            puzzle_data=puzzle_data, output_path=video_out, bg_clip=broll_clip
+                            puzzle_data=puzzle_data,
+                            output_path=video_out,
+                            bg_clip=broll_clip,
+                            lang=norm_lang,
                         )
 
                 elif game_id == "this_and_that":
@@ -850,44 +888,75 @@ async def process_all_games(
                         medium="shorts",
                         campaign="this_and_that_daily",
                         game_id="this_and_that",
+                        lang=norm_lang,
+                        content=utm_content,
                     )
                     ig_tat_url = build_utm_url(
                         source="instagram",
                         medium="reels",
                         campaign="this_and_that_daily",
                         game_id="this_and_that",
+                        lang=norm_lang,
+                        content=utm_content,
                     )
-                    custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
-                    custom_yt_desc = (
-                        f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
-                        f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
-                        f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
-                    )
-                    custom_yt_tags = [
-                        "Shorts",
-                        "football",
-                        "soccer",
-                        "trivia",
-                        "quiz",
-                        "ball knowledge",
-                        "this and that",
-                        "playmaker",
-                    ]
-                    custom_ig_caption = (
-                        f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
-                        f"Can you name the players who match BOTH?\n\n"
-                        f"💬 Drop your names in the comments below!\n\n"
-                        f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
-                        f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
-                    )
+                    if norm_lang == "es":
+                        custom_yt_title = f"Nombra UN jugador de {row['statement_a']} y {row['statement_b']} ⚽️ #Shorts"
+                        custom_yt_desc = (
+                            f"⚡ ESTO Y AQUELLO #{game_day}: {row['statement_a']} y {row['statement_b']}\n\n"
+                            f"¿Puedes nombrar jugadores que cumplan AMBOS? ¡Déjalos en los comentarios 👇\n\n"
+                            f"🎮 Juega el reto diario completo en {yt_tat_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #estoyaquello"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futbol",
+                            "fútbol",
+                            "trivia futbol",
+                            "quiz de futbol",
+                            "esto y aquello",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚡ ESTO Y AQUELLO #{game_day}: {row['statement_a']} y {row['statement_b']}\n\n"
+                            f"¿Puedes nombrar jugadores que cumplan AMBOS?\n\n"
+                            f"💬 ¡Deja tus nombres en los comentarios abajo!\n\n"
+                            f"🎮 Juega el reto interactivo completo hoy en {ig_tat_url} (enlace en la bio) ⚽\n\n"
+                            f"#futbol #fútbol #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
+                        )
+                    else:
+                        custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
+                        custom_yt_desc = (
+                            f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
+                            f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "this and that",
+                            "playmaker",
+                        ]
+                        custom_ig_caption = (
+                            f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"Can you name the players who match BOTH?\n\n"
+                            f"💬 Drop your names in the comments below!\n\n"
+                            f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
+                            f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
+                        )
                     audio_track_title = "This & That Audio Beat"
 
                     from render_this_and_that_final_video import render_video
 
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                     video_out = os.path.join(
-                        BASE_DIR, "output_shorts", f"this_and_that_day_{game_day}_{today_str}.mp4"
+                        BASE_DIR,
+                        "output_shorts",
+                        f"this_and_that_day_{game_day}_{today_str}{lang_suffix}.mp4",
                     )
                     video_path = await render_video(game_day=game_day, output_mp4=video_out)
 
@@ -914,48 +983,82 @@ async def process_all_games(
                         medium="shorts",
                         campaign="linem_up_daily",
                         game_id="linem_up",
+                        lang=norm_lang,
+                        content=utm_content,
                     )
                     ig_linemup_url = build_utm_url(
                         source="instagram",
                         medium="reels",
                         campaign="linem_up_daily",
                         game_id="linem_up",
+                        lang=norm_lang,
+                        content=utm_content,
                     )
-                    custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
-                    custom_yt_desc = (
-                        f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
-                        f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
-                        f"If you disagree with any pick, drop a comment below! 👇\n\n"
-                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                        f"🎮 Play today's Line'm Up free (no app, no signup):\n"
-                        f"👉 {yt_linemup_url}\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
-                    )
-                    custom_yt_tags = [
-                        "Shorts",
-                        "football",
-                        "soccer",
-                        "trivia",
-                        "quiz",
-                        "ball knowledge",
-                        "linem up",
-                        "playmaker",
-                        "lineup",
-                    ]
-                    custom_ig_caption = (
-                        f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
-                        f"8 Starter Head-to-Head Battles in their absolute prime!\n"
-                        f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
-                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                        f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
-                        f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
-                    )
+                    if norm_lang == "es":
+                        custom_yt_title = f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
+                        custom_yt_desc = (
+                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})\n\n"
+                            f"¡8 duelos de titulares cara a cara! ¿Quién fue mejor en su mejor momento?\n"
+                            f"Si no estás de acuerdo con alguna elección, ¡comenta abajo! 👇\n\n"
+                            f"🎮 Juega Line'm Up hoy gratis (sin app ni registro):\n"
+                            f"👉 {yt_linemup_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "futbol",
+                            "fútbol",
+                            "trivia futbol",
+                            "quiz de futbol",
+                            "linem up",
+                            "playmaker",
+                            "alineacion",
+                        ]
+                        custom_ig_caption = (
+                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})\n\n"
+                            f"¡8 duelos de titulares en su mejor momento!\n"
+                            f"💬 SI NO ESTÁS DE ACUERDO, ¡DEJA UN COMENTARIO ABAJO! 👇\n\n"
+                            f"🎮 Juega el reto interactivo de Line'm Up hoy en {ig_linemup_url} (enlace en la bio) ⚽\n\n"
+                            f"#reels #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #linemup #championsleague"
+                        )
+                    else:
+                        custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
+                        custom_yt_desc = (
+                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
+                            f"If you disagree with any pick, drop a comment below! 👇\n\n"
+                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                            f"🎮 Play today's Line'm Up free (no app, no signup):\n"
+                            f"👉 {yt_linemup_url}\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
+                        )
+                        custom_yt_tags = [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "linem up",
+                            "playmaker",
+                            "lineup",
+                        ]
+                        custom_ig_caption = (
+                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                            f"8 Starter Head-to-Head Battles in their absolute prime!\n"
+                            f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
+                            f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                            f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
+                            f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
+                        )
                     audio_track_title = "Brazilian Phonk Drift"
 
                     if preview:
                         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                         preview_path = os.path.join(
-                            BASE_DIR, "output_shorts", f"linemup_preview_{today_str}.jpg"
+                            BASE_DIR,
+                            "output_shorts",
+                            f"linemup_preview_{today_str}{lang_suffix}.jpg",
                         )
                         anchor = os.path.join(
                             BASE_DIR, "assets", "avatar_clips", "marco_casual_still_anchor.png"
@@ -972,7 +1075,9 @@ async def process_all_games(
 
                         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                         video_out = os.path.join(
-                            BASE_DIR, "output_shorts", f"linemup_day_{game_day}_{today_str}.mp4"
+                            BASE_DIR,
+                            "output_shorts",
+                            f"linemup_day_{game_day}_{today_str}{lang_suffix}.mp4",
                         )
                         rc = render_linemup_short(
                             day=game_day_cycled,
@@ -997,21 +1102,31 @@ async def process_all_games(
 
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                     video_path = os.path.join(
-                        BASE_DIR, "output_shorts", f"ugc_rarity_{game_id}_{today_str}.mp4"
+                        BASE_DIR,
+                        "output_shorts",
+                        f"ugc_rarity_{game_id}_{today_str}{lang_suffix}.mp4",
                     )
-                    render_res = render_ugc_video(ugc_data, video_path, bg_video_path=broll_clip)
+                    render_res = render_ugc_video(
+                        ugc_data, video_path, bg_video_path=broll_clip, lang=norm_lang
+                    )
                     if isinstance(render_res, tuple):
                         video_path, audio_clip = render_res
                         audio_track_title = get_track_display_name(audio_clip)
                     else:
                         video_path = render_res
                         audio_track_title = "Trending Football Beat"
-                    custom_ig_caption = generate_ugc_caption(ugc_data)
+                    custom_ig_caption = generate_ugc_caption(ugc_data, lang=norm_lang)
 
-                    if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
-                        custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"
+                    if norm_lang == "es":
+                        if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
+                            custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_2']} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
+                        else:
+                            custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_1']} y {ugc_data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
                     else:
-                        custom_yt_title = f"Name ONE player for {ugc_data['entity_1']} & {ugc_data['entity_2']} (No one else will say) ⚽️ #Shorts"
+                        if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
+                            custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"
+                        else:
+                            custom_yt_title = f"Name ONE player for {ugc_data['entity_1']} & {ugc_data['entity_2']} (No one else will say) ⚽️ #Shorts"
                 else:
                     render_res = await record_short_video(
                         game_id=game_id, day_offset=0, fast_mode=fast_mode, port=port, force=force
@@ -1045,9 +1160,15 @@ async def process_all_games(
             if dry_run or preview:
                 status_label = "Preview Generated" if preview else "Rendered (Dry Run)"
                 print(f"🔎 {status_label}: Media created at {video_path}, skipping actual uploads.")
+                if custom_yt_title:
+                    print(f"   📺 YouTube Title ({norm_lang}): {custom_yt_title}")
+                if custom_ig_caption:
+                    first_line = custom_ig_caption.splitlines()[0]
+                    print(f"   📸 Instagram Caption ({norm_lang}): {first_line}")
                 results.append(
                     {
                         "game": game_name,
+                        "lang": norm_lang,
                         "yt_status": status_label,
                         "yt_url": video_path,
                         "ig_status": status_label,
@@ -1084,33 +1205,52 @@ async def process_all_games(
                         medium="shorts",
                         campaign=f"{game_id}_daily",
                         game_id=game_id,
+                        lang=norm_lang,
+                        content=utm_content,
                     )
-                    desc = (
-                        custom_yt_desc
-                        if custom_yt_desc
-                        else (
+                    if custom_yt_desc:
+                        desc = custom_yt_desc
+                    elif norm_lang == "es":
+                        desc = (
+                            f"{title}\n\n"
+                            f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
+                            f"👉 {fallback_yt_url}\n\n"
+                            f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+                        )
+                    else:
+                        desc = (
                             f"{title}\n\n"
                             f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
                             f"👉 {fallback_yt_url}\n\n"
                             f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
                         )
-                    )
                     tags = (
                         custom_yt_tags
                         if custom_yt_tags
-                        else [
-                            "Shorts",
-                            "football",
-                            "soccer",
-                            "trivia",
-                            "quiz",
-                            "ball knowledge",
-                            "reels",
-                        ]
+                        else (
+                            [
+                                "Shorts",
+                                "futbol",
+                                "fútbol",
+                                "trivia futbol",
+                                "quiz de futbol",
+                                "playmaker",
+                            ]
+                            if norm_lang == "es"
+                            else [
+                                "Shorts",
+                                "football",
+                                "soccer",
+                                "trivia",
+                                "quiz",
+                                "ball knowledge",
+                                "reels",
+                            ]
+                        )
                     )
                 else:
                     title, desc, tags = build_default_metadata(
-                        game_id=game_id, target_name=target_name
+                        game_id=game_id, target_name=target_name, lang=norm_lang
                     )
 
                 try:
@@ -1130,6 +1270,7 @@ async def process_all_games(
                         tags=tags,
                         privacy_status="public",
                         publish_at=publish_at,
+                        lang=norm_lang,
                     )
                     yt_status = "Live Now" if not publish_at else "Scheduled"
                     yt_url = shorts_url
@@ -1147,7 +1288,9 @@ async def process_all_games(
                 ig_caption = (
                     custom_ig_caption
                     if custom_ig_caption
-                    else build_instagram_caption(game_id=game_id, target_name=target_name)
+                    else build_instagram_caption(
+                        game_id=game_id, target_name=target_name, lang=norm_lang
+                    )
                 )
 
                 if publish_at is None or instant_reels:
@@ -1162,7 +1305,9 @@ async def process_all_games(
                             audio_name=audio_track_title,
                             use_trending_audio=False,
                         )
-                        mark_ig_as_posted(game_id, today_str, permalink, ig_media_id)
+                        mark_ig_as_posted(
+                            game_id, today_str, permalink, ig_media_id, lang=norm_lang
+                        )
                         ig_status = "Live Now"
                         ig_url = permalink
                     except Exception as e:
@@ -1179,6 +1324,7 @@ async def process_all_games(
                             game_id=game_id,
                             date_str=today_str,
                             target_name=target_name,
+                            lang=norm_lang,
                         )
                         ig_status = f"Queued ({timing_label})"
                         ig_url = "Pending Schedule"
@@ -1202,6 +1348,7 @@ async def process_all_games(
                         target_name=target_name,
                         matchday_context=matchday_context,
                         date_str=today_str,
+                        lang=norm_lang,
                     )
                 else:
                     fallback_tt_url = build_utm_url(
@@ -1209,10 +1356,13 @@ async def process_all_games(
                         medium="video",
                         campaign=f"{game_id}_daily",
                         game_id=game_id,
+                        lang=norm_lang,
+                        content=utm_content,
                     )
-                    tt_caption = (
-                        f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
-                    )
+                    if norm_lang == "es":
+                        tt_caption = f"Juega hoy {game_name} en {fallback_tt_url} ⚽ #fyp #futbol #triviafutbol"
+                    else:
+                        tt_caption = f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
                 try:
                     print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
                     publish_id, tt_res = upload_tiktok_now(
@@ -1228,6 +1378,7 @@ async def process_all_games(
                             publish_id,
                             target_name=target_name,
                             post_data=tt_res,
+                            lang=norm_lang,
                         )
                     raw_tt_status = tt_res.get("status", "") if isinstance(tt_res, dict) else ""
                     if raw_tt_status == "SEND_TO_USER_INBOX":
@@ -1438,6 +1589,13 @@ def main():
         help="Publish complete daily package: alternating video short + H2H Instagram Carousel",
     )
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Content language for rendering, narration, captions, and upload dedupe (en or es)",
+    )
+    parser.add_argument(
         "--carousel-only",
         action="store_true",
         help="Generate and publish H2H Carousel only (skips video shorts)",
@@ -1499,6 +1657,7 @@ def main():
             day=args.day,
             date=args.date,
             preview=args.preview,
+            lang=args.lang,
         )
     )
     if has_pipeline_failures(results):
