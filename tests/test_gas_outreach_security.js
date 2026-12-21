@@ -9,6 +9,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => [...r]);
+  const setValuesCalls = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -34,6 +35,25 @@ function createMockSheet(name, initialRows = []) {
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
+      setValues(matrix) {
+        setValuesCalls.push({
+          startRow,
+          startCol,
+          numRows,
+          numCols,
+          values: matrix.map((r) => [...r]),
+        });
+        for (let r = 0; r < matrix.length; r++) {
+          const targetRow = startRow - 1 + r;
+          while (rows.length <= targetRow) rows.push([]);
+          for (let c = 0; c < matrix[r].length; c++) {
+            const targetCol = startCol - 1 + c;
+            while (rows[targetRow].length <= targetCol) rows[targetRow].push('');
+            rows[targetRow][targetCol] = matrix[r][c];
+          }
+        }
+        return this;
+      },
       setFontWeight() {
         return this;
       },
@@ -56,6 +76,7 @@ function createMockSheet(name, initialRows = []) {
     _name: name,
     _rows: rows,
     _appendedRows: [],
+    _setValuesCalls: setValuesCalls,
     getName: () => name,
     clear: () => {
       rows.length = 0;
@@ -90,6 +111,8 @@ function loadOutreachSandbox({
   uiAlertResponse = 'YES',
   uiPromptResponses = [],
   dateNow = null,
+  initialTriggers = [],
+  scriptAppThrows = false,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const fetchedUrls = [];
@@ -103,6 +126,18 @@ function loadOutreachSandbox({
   const logMessages = [];
   const uiAlerts = [];
   const menuItems = [];
+  const flushEvents = [];
+  const createdTriggers = [];
+  const deletedTriggers = [];
+  let triggerIdCounter = 1;
+  const activeTriggers = initialTriggers.map((t) => ({
+    id: t.id || 'init-' + triggerIdCounter++,
+    handler: t.handler,
+    delayMs: t.delayMs || null,
+    getHandlerFunction() {
+      return this.handler;
+    },
+  }));
   let quotaCounter = typeof remainingQuota === 'number' ? remainingQuota : 100;
 
   function wrapSheet(sheet) {
@@ -201,11 +236,63 @@ function loadOutreachSandbox({
       getScriptProperties: () => ({
         getProperty: (key) =>
           Object.prototype.hasOwnProperty.call(propsMap, key) ? propsMap[key] : null,
+        setProperty: (key, val) => {
+          propsMap[key] = String(val);
+        },
+        deleteProperty: (key) => {
+          delete propsMap[key];
+        },
       }),
+    },
+    ScriptApp: {
+      getProjectTriggers: () => [...activeTriggers],
+      deleteTrigger: (trigger) => {
+        const idx = activeTriggers.indexOf(trigger);
+        if (idx >= 0) {
+          activeTriggers.splice(idx, 1);
+        }
+        deletedTriggers.push({ id: trigger.id, handler: trigger.getHandlerFunction() });
+      },
+      newTrigger: (handlerName) => {
+        if (scriptAppThrows) {
+          throw new Error('You do not have permission to call ScriptApp.newTrigger');
+        }
+        let configuredDelayMs = null;
+        const builder = {
+          timeBased() {
+            return builder;
+          },
+          after(ms) {
+            configuredDelayMs = ms;
+            return builder;
+          },
+          create() {
+            const triggerObj = {
+              id: 'trg-' + triggerIdCounter++,
+              handler: handlerName,
+              delayMs: configuredDelayMs,
+              getHandlerFunction() {
+                return this.handler;
+              },
+            };
+            activeTriggers.push(triggerObj);
+            createdTriggers.push({
+              id: triggerObj.id,
+              handler: handlerName,
+              delayMs: configuredDelayMs,
+            });
+            return triggerObj;
+          },
+        };
+        return builder;
+      },
     },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
+      flush: () => {
+        flushEvents.push({ sentSoFar: sentEmails.length });
+      },
       getUi: () => {
         if (!uiAvailable) {
           throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
@@ -290,6 +377,11 @@ function loadOutreachSandbox({
     logMessages,
     uiAlerts,
     menuItems,
+    flushEvents,
+    activeTriggers,
+    createdTriggers,
+    deletedTriggers,
+    propsMap,
   };
 }
 
@@ -1961,6 +2053,476 @@ function runTests() {
     );
     console.log(
       '  ✓ promptProspectDomains tracks res.duplicate and reports skipped duplicates in alert'
+    );
+  }
+
+  // 23. Idempotent setupSheetTab() merge: single batched setValues(), selective refresh of READY/PENDING_REVIEW, terminal-row preservation, ui.alert() summary
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    const catalogLeads = [];
+    for (let i = 1; i <= 36; i++) {
+      catalogLeads.push({
+        company: i === 25 ? '=FORMULA_CO' : 'Lead ' + i,
+        category: 'Updated Cat ' + i,
+        email: i === 23 ? '' : 'lead' + i + '@sync.example',
+        fallbackChannel: 'Updated Channel ' + i,
+        fallbackUrl: 'https://www.lead' + i + '.example/contact',
+        subject: 'Updated Subject ' + i,
+        body: 'Updated Body ' + i,
+      });
+    }
+
+    // Seed 23 existing leads with terminal, non-refreshable, and refreshable statuses
+    const existingRows = [
+      headers,
+      [
+        'SENT',
+        'Lead 1',
+        'Old Cat 1',
+        'LEAD1@sync.example',
+        'Old Ch',
+        'https://old1.example',
+        'Old Sub 1',
+        'Old Body 1',
+        '2026-01-01T00:00:00Z',
+        'Sent ok',
+      ],
+      [
+        'BOUNCED',
+        'Lead 2',
+        'Old Cat 2',
+        'lead2@sync.example',
+        'Old Ch',
+        'https://old2.example',
+        'Old Sub 2',
+        'Old Body 2',
+        '2026-01-02T00:00:00Z',
+        'BOUNCED: 550',
+      ],
+      [
+        'UNSUBSCRIBED',
+        'Lead 3',
+        'Old Cat 3',
+        'lead3@sync.example',
+        'Old Ch',
+        'https://old3.example',
+        'Old Sub 3',
+        'Old Body 3',
+        '',
+        'Opted out',
+      ],
+      [
+        'FALLBACK_SENT',
+        'Lead 4',
+        'Old Cat 4',
+        'lead4@sync.example',
+        'Old Ch',
+        'https://old4.example',
+        'Old Sub 4',
+        'Old Body 4',
+        '',
+        'DM sent',
+      ],
+      [
+        'SKIP',
+        'Lead 5',
+        'Old Cat 5',
+        'lead5@sync.example',
+        'Old Ch',
+        'https://old5.example',
+        'Old Sub 5',
+        'Old Body 5',
+        '',
+        'Skipped dup',
+      ],
+      [
+        'NEEDS_FALLBACK',
+        'Lead 6',
+        'Old Cat 6',
+        'lead6@sync.example',
+        'Old Ch',
+        'https://old6.example',
+        'Old Sub 6',
+        'Old Body 6',
+        '',
+        'No email',
+      ],
+      [
+        'ERROR',
+        'Lead 7',
+        'Old Cat 7',
+        'lead7@sync.example',
+        'Old Ch',
+        'https://old7.example',
+        'Old Sub 7',
+        'Old Body 7',
+        '',
+        'Timeout',
+      ],
+    ];
+    for (let i = 8; i <= 22; i++) {
+      existingRows.push([
+        i % 2 === 0 ? 'READY' : 'PENDING_REVIEW',
+        'Lead ' + i,
+        'Old Cat ' + i,
+        'lead' + i + '@sync.example',
+        'Old Ch',
+        'https://old' + i + '.example',
+        'Old Sub ' + i,
+        'Old Body ' + i,
+        '',
+        '',
+      ]);
+    }
+    // Lead 23 has blank email -> matched by normalized domain from fallbackUrl
+    existingRows.push([
+      'READY',
+      'Lead 23',
+      'Old Cat 23',
+      '',
+      'Old Ch',
+      'https://lead23.example/old-form',
+      'Old Sub 23',
+      'Old Body 23',
+      '',
+      '',
+    ]);
+
+    const esSheet = createMockSheet('Outreach - Spanish', existingRows);
+    const { sandbox, appendedRows, uiAlerts, flushEvents } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: { 'Outreach - Spanish': esSheet },
+      activeSheetName: 'Outreach - Spanish',
+      uiAvailable: true,
+    });
+
+    const syncRes = sandbox.setupSheetTab('Outreach - Spanish', catalogLeads);
+    assert.strictEqual(syncRes.added, 13, 'Must append exactly 13 missing leads (36 - 23)');
+    assert.strictEqual(
+      syncRes.updated,
+      16,
+      'Must update 15 READY/PENDING_REVIEW email rows + 1 domain-matched READY row'
+    );
+    assert.strictEqual(syncRes.preserved, 7, 'Must preserve all 7 non-refreshable/terminal rows');
+    assert.strictEqual(appendedRows.length, 0, 'Must NOT use per-row appendRow()');
+
+    // Verify all 13 missing rows were appended in a single batched setValues() call
+    const batchAppends = esSheet._setValuesCalls.filter(
+      (c) => c.numRows === 13 && c.numCols === 10
+    );
+    assert.strictEqual(
+      batchAppends.length,
+      1,
+      'Missing leads must be appended in a single batched setValues() call'
+    );
+    assert.strictEqual(esSheet.getLastRow(), 37, 'Sheet must have 1 header + 36 lead rows');
+
+    // Verify formula sanitization on newly appended lead 25 (=FORMULA_CO -> '=FORMULA_CO)
+    const lead25Row = esSheet._rows.find((r) => String(r[3]) === 'lead25@sync.example');
+    assert.ok(lead25Row, 'Lead 25 must exist in sheet');
+    assert.strictEqual(
+      lead25Row[1],
+      "'=FORMULA_CO",
+      'Appended rows must be sanitized against formula injection'
+    );
+
+    // Verify all 7 terminal / non-refreshable rows remained completely untouched
+    for (let idx = 1; idx <= 7; idx++) {
+      const row = esSheet._rows[idx];
+      assert.strictEqual(row[2], 'Old Cat ' + idx, `Preserved row ${idx} category must not change`);
+      assert.strictEqual(row[6], 'Old Sub ' + idx, `Preserved row ${idx} subject must not change`);
+      assert.strictEqual(row[7], 'Old Body ' + idx, `Preserved row ${idx} body must not change`);
+    }
+
+    // Verify READY (row 8) and PENDING_REVIEW (row 9) and domain-matched READY (row 23) were refreshed
+    assert.strictEqual(esSheet._rows[8][0], 'READY');
+    assert.strictEqual(esSheet._rows[8][2], 'Updated Cat 8');
+    assert.strictEqual(esSheet._rows[8][6], 'Updated Subject 8');
+    assert.strictEqual(esSheet._rows[8][7], 'Updated Body 8');
+
+    assert.strictEqual(esSheet._rows[9][0], 'PENDING_REVIEW');
+    assert.strictEqual(esSheet._rows[9][2], 'Updated Cat 9');
+    assert.strictEqual(esSheet._rows[9][6], 'Updated Subject 9');
+
+    assert.strictEqual(esSheet._rows[23][0], 'READY');
+    assert.strictEqual(esSheet._rows[23][6], 'Updated Subject 23');
+
+    assert.ok(flushEvents.length >= 1, 'setupSheetTab must flush spreadsheet');
+    assert.strictEqual(
+      uiAlerts.length,
+      1,
+      'setupSheetTab must show ui.alert() summary when UI is available'
+    );
+    assert.ok(uiAlerts[0].prompt.includes('Added: 13'));
+    assert.ok(uiAlerts[0].prompt.includes('Updated (READY/PENDING_REVIEW): 16'));
+    assert.ok(uiAlerts[0].prompt.includes('Preserved: 7'));
+
+    // Re-running setupSheetTab immediately must be a no-op (added=0, updated=0, preserved=36)
+    const secondRes = sandbox.setupSheetTab('Outreach - Spanish', catalogLeads);
+    assert.strictEqual(secondRes.added, 0);
+    assert.strictEqual(secondRes.updated, 0);
+    assert.strictEqual(secondRes.preserved, 36);
+    console.log(
+      '  ✓ setupSheetTab idempotently merges leads in one batched setValues(), refreshes only READY/PENDING_REVIEW, preserves terminal rows, and alerts UI'
+    );
+  }
+
+  // 24. batchSendActiveTabOutreach() flushes after every SENT/SKIP/ERROR write and rejects blank subject or body
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const enSheet = createMockSheet('Outreach - English', [
+      headers,
+      [
+        'READY',
+        'BlankSub',
+        'Media',
+        'blank-sub@guard.example',
+        '',
+        '',
+        '   ',
+        'Valid body',
+        '',
+        '',
+      ],
+      [
+        'READY',
+        'BlankBody',
+        'Media',
+        'blank-body@guard.example',
+        '',
+        '',
+        'Valid subject',
+        '\n\t  ',
+        '',
+        '',
+      ],
+      ['READY', 'BothBlank', 'Media', 'both-blank@guard.example', '', '', '', '', '', ''],
+      [
+        'READY',
+        'Valid1',
+        'Media',
+        'valid1@guard.example',
+        '',
+        '',
+        '  Hello 1  ',
+        '  Body 1  ',
+        '',
+        '',
+      ],
+      ['READY', 'Valid2', 'Media', 'valid2@guard.example', '', '', 'Hello 2', 'Body 2', '', ''],
+    ]);
+
+    const { sandbox, sentEmails, flushEvents, uiAlerts } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: { 'Outreach - English': enSheet },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      uiAvailable: true,
+    });
+
+    const res = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(
+      res.sent,
+      2,
+      'Only the 2 rows with non-blank subject and body should be sent'
+    );
+    assert.strictEqual(res.errors, 3, 'All 3 blank subject/body rows must be counted as errors');
+    assert.strictEqual(res.stoppedReason, 'completed');
+    assert.strictEqual(sentEmails.length, 2);
+    assert.strictEqual(sentEmails[0].subject, 'Hello 1', 'Subject must be trimmed before sending');
+    assert.strictEqual(sentEmails[0].body, 'Body 1', 'Body must be trimmed before sending');
+
+    for (const [rowNum, expectedSnippet] of [
+      [2, 'blank email subject'],
+      [3, 'blank email body'],
+      [4, 'blank email subject and body'],
+    ]) {
+      assert.strictEqual(enSheet.getRange(rowNum, 1).getValue(), 'ERROR');
+      const note = String(enSheet.getRange(rowNum, 10).getValue()).toLowerCase();
+      assert.ok(
+        note.includes(expectedSnippet),
+        `Row ${rowNum} note must explain blank guard failure: ${note}`
+      );
+    }
+
+    // 3 ERROR flushes + 2 SENT flushes = 5 immediate flushes, with SENT flushes occurring after each send
+    assert.strictEqual(
+      flushEvents.length,
+      5,
+      'Expected immediate flush after every ERROR and SENT write'
+    );
+    assert.strictEqual(
+      flushEvents[3].sentSoFar,
+      1,
+      'First SENT flush must occur immediately after 1st send'
+    );
+    assert.strictEqual(
+      flushEvents[4].sentSoFar,
+      2,
+      'Second SENT flush must occur immediately after 2nd send'
+    );
+
+    // Verify ui.alert() summary shown when UI is available
+    assert.strictEqual(uiAlerts.length, 1, 'Interactive batch send must show summary ui.alert()');
+    assert.ok(uiAlerts[0].prompt.includes('Sent: 2'));
+    assert.ok(uiAlerts[0].prompt.includes('Errors: 3'));
+    console.log(
+      '  ✓ batchSendActiveTabOutreach flushes immediately after every SENT/ERROR write, blocks blank subject/body, and displays ui.alert() summary'
+    );
+  }
+
+  // 25. ScriptApp auto-resume trigger deduplication on time_limit and optional batch_cap, plus resumeBatchSendOutreach()
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    // 25a: time_limit deletes pre-existing resume triggers (preserving unrelated triggers) and creates 1 trigger
+    {
+      let fakeNow = 500000;
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'R1', 'Media', 'r1@resume.example', '', '', 'S1', 'B1', '', ''],
+        ['READY', 'R2', 'Media', 'r2@resume.example', '', '', 'S2', 'B2', '', ''],
+      ]);
+      const { sandbox, activeTriggers, createdTriggers, deletedTriggers, propsMap, uiAlerts } =
+        loadOutreachSandbox({
+          apiToken: VALID_TOKEN,
+          sheets: { 'Outreach - English': enSheet },
+          activeSheetName: 'Outreach - English',
+          remainingQuota: 100,
+          uiAvailable: false,
+          dateNow: () => fakeNow,
+          gmailSendHandler: () => {
+            fakeNow += 270000;
+          },
+          initialTriggers: [
+            { id: 'old-resume-1', handler: 'resumeBatchSendOutreach' },
+            { id: 'old-resume-2', handler: 'resumeBatchSendOutreach' },
+            { id: 'bounce-cron', handler: 'detectAndMarkBounces' },
+          ],
+        });
+
+      const res = sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.strictEqual(res.resumeScheduled, true);
+      assert.strictEqual(
+        uiAlerts.length,
+        0,
+        'Headless/trigger run must skip ui.alert() gracefully'
+      );
+      assert.strictEqual(deletedTriggers.length, 2, 'Both stale resume triggers must be deleted');
+      assert.strictEqual(
+        createdTriggers.length,
+        1,
+        'Exactly one new resume trigger must be created'
+      );
+      assert.strictEqual(createdTriggers[0].handler, 'resumeBatchSendOutreach');
+      assert.strictEqual(createdTriggers[0].delayMs, 120000);
+      assert.strictEqual(propsMap.OUTREACH_RESUME_TAB, 'Outreach - English');
+
+      // Active triggers: 1 unrelated bounce trigger + 1 deduplicated resume trigger
+      assert.strictEqual(activeTriggers.length, 2);
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'resumeBatchSendOutreach').length,
+        1
+      );
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'detectAndMarkBounces').length,
+        1
+      );
+
+      // Now invoke resumeBatchSendOutreach() to finish remaining row and clean up trigger
+      const resumeRes = sandbox.resumeBatchSendOutreach();
+      assert.strictEqual(resumeRes.sent, 1);
+      assert.strictEqual(resumeRes.stoppedReason, 'completed');
+      assert.strictEqual(resumeRes.resumeScheduled, false);
+      assert.strictEqual(
+        activeTriggers.filter((t) => t.getHandlerFunction() === 'resumeBatchSendOutreach').length,
+        0,
+        'Completed resume run must leave zero pending resume triggers'
+      );
+    }
+
+    // 25b: batch_cap respects OUTREACH_AUTO_RESUME_BATCH_CAP (false by default, true schedules 24h trigger)
+    {
+      const makeSheet = () =>
+        createMockSheet('Outreach - Spanish', [
+          headers,
+          ['READY', 'B1', 'Media', 'b1@cap.example', '', '', 'S1', 'B1', '', ''],
+          ['READY', 'B2', 'Media', 'b2@cap.example', '', '', 'S2', 'B2', '', ''],
+        ]);
+
+      const defaultCap = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_BATCH_SEND_CAP: '1' },
+        sheets: { 'Outreach - Spanish': makeSheet() },
+        activeSheetName: 'Outreach - Spanish',
+        remainingQuota: 100,
+      });
+      const rDefault = defaultCap.sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(rDefault.stoppedReason, 'batch_cap');
+      assert.strictEqual(rDefault.resumeScheduled, false);
+      assert.strictEqual(defaultCap.createdTriggers.length, 0);
+
+      const enabledCap = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: {
+          OUTREACH_BATCH_SEND_CAP: '1',
+          OUTREACH_AUTO_RESUME_BATCH_CAP: 'true',
+        },
+        sheets: { 'Outreach - Spanish': makeSheet() },
+        activeSheetName: 'Outreach - Spanish',
+        remainingQuota: 100,
+        initialTriggers: [{ id: 'stale-cap', handler: 'resumeBatchSendOutreach' }],
+      });
+      const rEnabled = enabledCap.sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(rEnabled.stoppedReason, 'batch_cap');
+      assert.strictEqual(rEnabled.resumeScheduled, true);
+      assert.strictEqual(enabledCap.deletedTriggers.length, 1);
+      assert.strictEqual(enabledCap.createdTriggers.length, 1);
+      assert.strictEqual(enabledCap.createdTriggers[0].delayMs, 24 * 60 * 60 * 1000);
+      assert.strictEqual(
+        enabledCap.activeTriggers.filter(
+          (t) => t.getHandlerFunction() === 'resumeBatchSendOutreach'
+        ).length,
+        1
+      );
+    }
+    console.log(
+      '  ✓ ScriptApp auto-resume triggers deduplicate cleanly on time_limit/batch_cap and complete via resumeBatchSendOutreach()'
     );
   }
 

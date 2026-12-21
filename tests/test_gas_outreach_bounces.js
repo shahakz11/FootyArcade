@@ -956,6 +956,13 @@ function runTests() {
     assert.strictEqual(enSheet._rows[1][0], 'SKIP');
     assert.strictEqual(enSheet._rows[2][0], 'SKIP');
 
+    const alertsAfterBatchSend = uiAlerts.length;
+    assert.strictEqual(
+      alertsAfterBatchSend,
+      1,
+      'batchSendActiveTabOutreach must show 1 summary alert when UI is available'
+    );
+
     const resetRes = sandbox.resetErrorsToReady();
     assert.strictEqual(resetRes.reset, 1, 'Only ERROR row should reset to READY');
     assert.strictEqual(
@@ -964,9 +971,10 @@ function runTests() {
       'REPLIED row must be preserved by resetErrorsToReady'
     );
     assert.strictEqual(enSheet._rows[5][0], 'READY', 'ERROR row must reset to READY');
-    assert.strictEqual(uiAlerts.length, 1);
+    const resetAlerts = uiAlerts.slice(alertsAfterBatchSend);
+    assert.strictEqual(resetAlerts.length, 1);
     assert.ok(
-      uiAlerts[0].prompt.includes('REPLIED'),
+      resetAlerts[0].prompt.includes('REPLIED'),
       'resetErrorsToReady confirmation prompt must list REPLIED among preserved statuses'
     );
     console.log(

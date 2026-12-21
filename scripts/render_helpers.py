@@ -20,12 +20,15 @@ import subprocess
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
     from typing import IO
 
     from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
+DEFAULT_CAPTION_SAFE_X: tuple[int, int] = (70, 1010)
+DEFAULT_CAPTION_SAFE_Y: tuple[int, int] = (1465, 1650)
 
 
 def get_ffmpeg_exe() -> str:
@@ -128,6 +131,323 @@ def draw_text_with_outline_and_shadow(
     )
 
 
+def _measure_text_bbox(
+    font: ImageFont.ImageFont,
+    text: str,
+    stroke_width: int = 0,
+) -> tuple[int, int]:
+    """Measures rendered (width, height) of a single line of text."""
+    try:
+        bbox = font.getbbox(text, stroke_width=stroke_width)
+        return max(0, int(bbox[2] - bbox[0])), max(1, int(bbox[3] - bbox[1]))
+    except Exception:
+        bbox = font.getbbox(text)
+        return (
+            max(0, int(bbox[2] - bbox[0]) + stroke_width * 2),
+            max(1, int(bbox[3] - bbox[1]) + stroke_width * 2),
+        )
+
+
+def wrap_caption_text(
+    text: str,
+    font: ImageFont.ImageFont,
+    max_width: int,
+    *,
+    max_lines: int = 3,
+    stroke_width: int = 4,
+) -> list[str]:
+    """Word-wraps caption text cleanly to fit within max_width pixels."""
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        return []
+    max_w = max(40, int(max_width))
+    words = clean.split(" ")
+    lines: list[str] = []
+    current = ""
+
+    for word in words:
+        candidate = f"{current} {word}".strip() if current else word
+        cand_w, _ = _measure_text_bbox(font, candidate, stroke_width=stroke_width)
+        if cand_w <= max_w:
+            current = candidate
+            continue
+
+        if current:
+            lines.append(current)
+            current = word
+        else:
+            # Single token wider than max_w: split by character
+            chunk = ""
+            for ch in word:
+                test_chunk = chunk + ch
+                ch_w, _ = _measure_text_bbox(font, test_chunk, stroke_width=stroke_width)
+                if ch_w <= max_w or not chunk:
+                    chunk = test_chunk
+                else:
+                    lines.append(chunk)
+                    chunk = ch
+            current = chunk
+
+    if current:
+        lines.append(current)
+
+    if max_lines > 0 and len(lines) > max_lines:
+        kept = lines[:max_lines]
+        last = kept[-1]
+        while last:
+            cand = last.rstrip(" .,!?;:") + "…"
+            w, _ = _measure_text_bbox(font, cand, stroke_width=stroke_width)
+            if w <= max_w or len(last) <= 1:
+                kept[-1] = cand
+                break
+            last = last[:-1]
+        return kept
+
+    return lines
+
+
+def get_active_caption_text(
+    schedule: Sequence[dict[str, Any]] | None,
+    t_sec: float,
+) -> str | None:
+    """Returns the active caption text at timestamp t_sec from a resolved cue schedule."""
+    if not schedule:
+        return None
+    for entry in schedule:
+        try:
+            start = float(entry.get("start", -1.0))
+            end = float(entry.get("end", -1.0))
+        except (TypeError, ValueError):
+            continue
+        if start <= t_sec < end:
+            txt = str(entry.get("text") or "").strip()
+            if txt:
+                return txt
+    return None
+
+
+def render_caption_overlay(
+    text: str,
+    width: int = 1080,
+    height: int = 1920,
+    *,
+    safe_x: tuple[int, int] = DEFAULT_CAPTION_SAFE_X,
+    safe_y: tuple[int, int] = DEFAULT_CAPTION_SAFE_Y,
+    font_size: int = 40,
+    min_font_size: int = 22,
+    max_lines: int = 3,
+    padding_x: int = 28,
+    padding_y: int = 14,
+    line_spacing: int = 8,
+    pill_radius: int = 24,
+    pill_fill: tuple[int, int, int, int] = (10, 16, 28, 210),
+    pill_outline: tuple[int, int, int, int] = (255, 255, 255, 95),
+    pill_outline_width: int = 2,
+    fill_color: tuple[int, int, int, int] = (255, 255, 255, 255),
+    stroke_color: tuple[int, int, int, int] = (0, 0, 0, 240),
+    stroke_width: int = 4,
+    base_dir: str | None = None,
+) -> Image.Image:
+    """
+    Renders a semi-transparent caption pill with wrapped, outlined text positioned
+    strictly inside the configured (safe_x, safe_y) vertical safe zone.
+    """
+    from PIL import Image, ImageDraw
+
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        return overlay
+
+    x_min = max(0, min(width, int(safe_x[0])))
+    x_max = max(x_min + 40, min(width, int(safe_x[1])))
+    y_min = max(0, min(height, int(safe_y[0])))
+    y_max = max(y_min + 24, min(height, int(safe_y[1])))
+
+    max_pill_w = x_max - x_min
+    max_pill_h = y_max - y_min
+    max_text_w = max(40, max_pill_w - 2 * padding_x)
+
+    chosen_font = get_font(font_size, bold=True, base_dir=base_dir)
+    chosen_lines: list[str] = []
+    chosen_line_heights: list[int] = []
+    chosen_text_w = 0
+    chosen_text_h = 0
+
+    for fs in range(int(font_size), int(min_font_size) - 1, -2):
+        font = get_font(fs, bold=True, base_dir=base_dir)
+        lines = wrap_caption_text(
+            clean, font, max_text_w, max_lines=max_lines, stroke_width=stroke_width
+        )
+        if not lines:
+            return overlay
+        metrics = [_measure_text_bbox(font, ln, stroke_width=stroke_width) for ln in lines]
+        text_w = max(m[0] for m in metrics)
+        line_hs = [m[1] for m in metrics]
+        text_h = sum(line_hs) + line_spacing * max(0, len(lines) - 1)
+        pill_h = text_h + 2 * padding_y
+
+        chosen_font = font
+        chosen_lines = lines
+        chosen_line_heights = line_hs
+        chosen_text_w = text_w
+        chosen_text_h = text_h
+        if pill_h <= max_pill_h and text_w <= max_text_w:
+            break
+
+    pill_w = min(max_pill_w, chosen_text_w + 2 * padding_x)
+    pill_h = min(max_pill_h, chosen_text_h + 2 * padding_y)
+
+    cx = (x_min + x_max) // 2
+    cy = (y_min + y_max) // 2
+    px0 = max(x_min, cx - pill_w // 2)
+    px1 = min(x_max, px0 + pill_w)
+    py0 = max(y_min, cy - pill_h // 2)
+    py1 = min(y_max, py0 + pill_h)
+
+    draw = ImageDraw.Draw(overlay)
+    draw.rounded_rectangle(
+        (px0, py0, px1, py1),
+        radius=min(pill_radius, max(4, (py1 - py0) // 2)),
+        fill=pill_fill,
+        outline=pill_outline,
+        width=pill_outline_width,
+    )
+
+    text_cx = (px0 + px1) / 2.0
+    total_lines_h = sum(chosen_line_heights) + line_spacing * max(0, len(chosen_lines) - 1)
+    cur_y = (py0 + py1 - total_lines_h) / 2.0
+    for ln, lh in zip(chosen_lines, chosen_line_heights):
+        draw_text_with_outline_and_shadow(
+            draw,
+            (text_cx, cur_y + lh / 2.0),
+            ln,
+            font=chosen_font,
+            fill_color=fill_color,
+            stroke_color=stroke_color,
+            stroke_width=stroke_width,
+            anchor="mm",
+            shadow_offset=max(2, stroke_width),
+        )
+        cur_y += lh + line_spacing
+
+    return overlay
+
+
+def draw_caption_overlay(
+    frame: Image.Image,
+    text: str | None,
+    *,
+    cache: dict[Any, Image.Image] | None = None,
+    safe_x: tuple[int, int] = DEFAULT_CAPTION_SAFE_X,
+    safe_y: tuple[int, int] = DEFAULT_CAPTION_SAFE_Y,
+    font_size: int = 40,
+    min_font_size: int = 22,
+    max_lines: int = 3,
+    padding_x: int = 28,
+    padding_y: int = 14,
+    line_spacing: int = 8,
+    pill_radius: int = 24,
+    pill_fill: tuple[int, int, int, int] = (10, 16, 28, 210),
+    pill_outline: tuple[int, int, int, int] = (255, 255, 255, 95),
+    pill_outline_width: int = 2,
+    fill_color: tuple[int, int, int, int] = (255, 255, 255, 255),
+    stroke_color: tuple[int, int, int, int] = (0, 0, 0, 240),
+    stroke_width: int = 4,
+    base_dir: str | None = None,
+) -> Image.Image:
+    """Composites a cached Pillow caption overlay onto an RGBA PIL frame."""
+    clean = " ".join(str(text or "").split())
+    if not clean:
+        return frame
+
+    w, h = frame.size
+    cache_key = (
+        clean,
+        w,
+        h,
+        safe_x,
+        safe_y,
+        font_size,
+        min_font_size,
+        max_lines,
+        padding_x,
+        padding_y,
+        line_spacing,
+        pill_radius,
+        pill_fill,
+        pill_outline,
+        pill_outline_width,
+        fill_color,
+        stroke_color,
+        stroke_width,
+        base_dir,
+    )
+    overlay = cache.get(cache_key) if cache is not None else None
+    if overlay is None:
+        overlay = render_caption_overlay(
+            clean,
+            width=w,
+            height=h,
+            safe_x=safe_x,
+            safe_y=safe_y,
+            font_size=font_size,
+            min_font_size=min_font_size,
+            max_lines=max_lines,
+            padding_x=padding_x,
+            padding_y=padding_y,
+            line_spacing=line_spacing,
+            pill_radius=pill_radius,
+            pill_fill=pill_fill,
+            pill_outline=pill_outline,
+            pill_outline_width=pill_outline_width,
+            fill_color=fill_color,
+            stroke_color=stroke_color,
+            stroke_width=stroke_width,
+            base_dir=base_dir,
+        )
+        if cache is not None:
+            cache[cache_key] = overlay
+
+    if frame.mode != "RGBA":
+        frame = frame.convert("RGBA")
+    frame.alpha_composite(overlay)
+    return frame
+
+
+def composite_caption_on_bgr_frame(
+    frame_bgr: Any,
+    overlay_rgba: Image.Image | None,
+) -> Any:
+    """Alpha-composites a pre-rendered PIL RGBA caption overlay onto an OpenCV BGR ndarray."""
+    if overlay_rgba is None:
+        return frame_bgr
+    import numpy as np
+
+    bbox = overlay_rgba.getbbox()
+    if bbox is None:
+        return frame_bgr
+
+    x0, y0, x1, y1 = bbox
+    fh, fw = frame_bgr.shape[:2]
+    x0 = max(0, min(fw, x0))
+    y0 = max(0, min(fh, y0))
+    x1 = max(x0, min(fw, x1))
+    y1 = max(y0, min(fh, y1))
+    if x1 <= x0 or y1 <= y0:
+        return frame_bgr
+
+    crop = np.asarray(overlay_rgba.crop((x0, y0, x1, y1)), dtype=np.float32)
+    alpha = crop[:, :, 3:4] / 255.0
+    fg_bgr = crop[:, :, 2::-1]
+
+    out = frame_bgr.copy()
+    bg_roi = out[y0:y1, x0:x1].astype(np.float32)
+    blended = fg_bgr * alpha + bg_roi * (1.0 - alpha)
+    out[y0:y1, x0:x1] = np.clip(blended, 0, 255).astype(np.uint8)
+    return out
+
+
 def center_crop_and_fill(
     frame: Any,
     target_w: int = 1080,
@@ -184,8 +504,9 @@ def _append_h264_output_args(
     preset: str,
     crf: int,
     audio_bitrate: str,
+    loudnorm: bool = True,
 ) -> list[str]:
-    """Appends shared libx264 / yuv420p / AAC output flags and destination path."""
+    """Appends shared libx264 / yuv420p / AAC (with optional EBU R128 loudnorm) output flags."""
     cmd.extend(
         [
             "-c:v",
@@ -199,6 +520,8 @@ def _append_h264_output_args(
         ]
     )
     if has_audio:
+        if loudnorm:
+            cmd.extend(["-af", DEFAULT_LOUDNORM_FILTER])
         cmd.extend(["-c:a", "aac", "-b:a", audio_bitrate])
     if faststart:
         cmd.extend(["-movflags", "+faststart"])
@@ -218,6 +541,7 @@ def build_h264_mux_cmd(
     preset: str = "fast",
     crf: int = 18,
     audio_bitrate: str = "192k",
+    loudnorm: bool = True,
     ffmpeg_exe: str | None = None,
 ) -> list[str]:
     """Builds an FFmpeg command to encode/mux a video file with an optional audio track."""
@@ -240,6 +564,7 @@ def build_h264_mux_cmd(
         preset=preset,
         crf=crf,
         audio_bitrate=audio_bitrate,
+        loudnorm=loudnorm,
     )
 
 
@@ -256,6 +581,7 @@ def build_rawvideo_pipe_cmd(
     preset: str = "fast",
     crf: int = 18,
     audio_bitrate: str = "192k",
+    loudnorm: bool = True,
     ffmpeg_exe: str | None = None,
 ) -> list[str]:
     """Builds an FFmpeg command to encode rawvideo frames piped over stdin with optional audio."""
@@ -288,6 +614,7 @@ def build_rawvideo_pipe_cmd(
         preset=preset,
         crf=crf,
         audio_bitrate=audio_bitrate,
+        loudnorm=loudnorm,
     )
 
 

@@ -531,9 +531,7 @@ export function startVarReview(opts) {
       );
       if (icon) {
         const row = mk('div', `${FX}gap:6px;margin-bottom:6px;`);
-        const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
-        ic.setAttribute('aria-hidden', 'true');
-        row.appendChild(ic);
+        row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
         row.appendChild(
           mk(
             'span',
