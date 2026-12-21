@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta, UTC
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -107,7 +107,66 @@ def _default_puzzle_for_offset(root_dir, base_date=None):
     return puzzle_for_offset
 
 
-def collect_today_exclusion_context(games, puzzle_for_offset_fn):
+_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
+_PUZZLE_ID_RE = re.compile(r"\bconst\s+PUZZLE_ID\s*=\s*(\d+)\b")
+
+
+def read_live_compiled_puzzles(root_dir, games):
+    """Reads live (PUZZLE_NUMBER, PUZZLE_ID) from compiled games/{gid}.html files on disk."""
+    live_puzzles = {}
+    if not root_dir:
+        return live_puzzles
+    live_games = [g for g in (games or []) if g.get("status") != "coming_soon"]
+    for g in live_games:
+        gid = g.get("id")
+        if not gid:
+            continue
+        game_path = os.path.join(root_dir, "games", f"{gid}.html")
+        if not os.path.isfile(game_path):
+            continue
+        try:
+            with open(game_path, "r", encoding="utf-8") as f:
+                html = f.read()
+        except OSError:
+            continue
+        m_num = _PUZZLE_NUMBER_RE.search(html)
+        m_id = _PUZZLE_ID_RE.search(html)
+        pnum = int(m_num.group(1)) if m_num else None
+        pid = int(m_id.group(1)) if m_id else None
+        if pnum is not None or pid is not None:
+            live_puzzles[gid] = (pnum, pid)
+    return live_puzzles
+
+
+def infer_build_date_from_live_games(root_dir, games, live_puzzles=None):
+    """Infers the active build date from live compiled games/{gid}.html and games.json launchDate."""
+    puzzles = (
+        live_puzzles if live_puzzles is not None else read_live_compiled_puzzles(root_dir, games)
+    )
+    if not puzzles:
+        return None
+    date_votes = Counter()
+    live_games = [g for g in (games or []) if g.get("status") != "coming_soon"]
+    for g in live_games:
+        gid = g.get("id")
+        launch_str = (g.get("launchDate") or "").strip()
+        if not gid or not launch_str or gid not in puzzles:
+            continue
+        pnum, _pid = puzzles[gid]
+        if pnum is None or pnum < 1:
+            continue
+        try:
+            launch_d = datetime.strptime(launch_str, "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        inferred = launch_d + timedelta(days=pnum - 1)
+        date_votes[inferred] += 1
+    if not date_votes:
+        return None
+    return max(date_votes.items(), key=lambda item: (item[1], item[0]))[0]
+
+
+def collect_today_exclusion_context(games, puzzle_for_offset_fn, live_puzzles=None):
     """
     Collects all day_offset=0 (today's live puzzle) game_days and target/answer entities
     across all live modes so neither /trivia/ nor /answers/ ever leaks or overlaps today.
@@ -122,59 +181,67 @@ def collect_today_exclusion_context(games, puzzle_for_offset_fn):
     for g in live_games:
         gid = g["id"]
         launch = g.get("launchDate", "")
-        pnum0, cid0 = puzzle_for_offset_fn(0, launch, game_id=gid)
-        if cid0 is None:
+        _pnum0, cid0 = puzzle_for_offset_fn(0, launch, game_id=gid)
+        cids_to_exclude = set()
+        if cid0 is not None:
+            cids_to_exclude.add(int(cid0))
+        if live_puzzles and gid in live_puzzles:
+            _live_pnum, live_cid = live_puzzles[gid]
+            if live_cid is not None:
+                cids_to_exclude.add(int(live_cid))
+        if not cids_to_exclude:
             continue
-        excluded_days_by_mode[gid].add(int(cid0))
         loader = fetch_daily.GAME_LOADERS.get(gid)
-        if not loader:
-            continue
-        gd, _ = loader(cid0)
-        if not isinstance(gd, dict):
-            continue
-
         mode_targets = set()
-        if gid == "top_transfers":
-            mode_targets.add(_norm(gd.get("name")))
-            for t in gd.get("transfers", []):
-                mode_targets.add(_norm(t.get("player_name")))
-                mode_targets.add(_norm(t.get("to_club_name")))
-        elif gid == "transfer_destination":
-            mode_targets.add(_norm(gd.get("player_name")))
-        elif gid == "top_scorers":
-            mode_targets.add(_norm(gd.get("name")))
-            for s in gd.get("scorers", []):
-                mode_targets.add(_norm(s.get("player_name")))
-        elif gid == "club_connect":
-            mode_targets.add(_norm(gd.get("club")))
-            for p in gd.get("players", []):
-                mode_targets.add(_norm(p.get("player_name")))
-        elif gid == "player_chain":
-            mode_targets.add(_norm(gd.get("target_player")))
-        elif gid == "played_with":
-            mode_targets.add(_norm(gd.get("mystery_player")))
-        elif gid == "passport_fc":
-            mode_targets.add(_norm(gd.get("club")))
-        elif gid == "this_and_that":
-            mode_targets.add(_norm(gd.get("statement_a")))
-            mode_targets.add(_norm(gd.get("statement_b")))
-            for n in gd.get("answer_names", []):
-                mode_targets.add(_norm(n))
-        elif gid == "anyone_but":
-            mode_targets.add(_norm(gd.get("excluded_player")))
-        elif gid == "linem_up":
-            mode_targets.add(_norm(gd.get("clash_name")))
-            mode_targets.add(str(gd.get("game_id", "")))
-            for n in gd.get("home_hidden_players", []) + gd.get("away_hidden_players", []):
-                mode_targets.add(_norm(n))
-        elif gid == "teammates":
-            main_p = gd.get("main_player") or {}
-            mode_targets.add(_norm(main_p.get("name")))
-            for tm in gd.get("teammates") or []:
-                mode_targets.add(_norm(tm.get("name")))
-        elif gid == "more_or_less":
-            for node in gd.get("chain") or []:
-                mode_targets.add(_norm(node.get("name")))
+        for cid in sorted(cids_to_exclude):
+            excluded_days_by_mode[gid].add(cid)
+            if not loader:
+                continue
+            gd, _ = loader(cid)
+            if not isinstance(gd, dict):
+                continue
+
+            if gid == "top_transfers":
+                mode_targets.add(_norm(gd.get("name")))
+                for t in gd.get("transfers", []):
+                    mode_targets.add(_norm(t.get("player_name")))
+                    mode_targets.add(_norm(t.get("to_club_name")))
+            elif gid == "transfer_destination":
+                mode_targets.add(_norm(gd.get("player_name")))
+            elif gid == "top_scorers":
+                mode_targets.add(_norm(gd.get("name")))
+                for s in gd.get("scorers", []):
+                    mode_targets.add(_norm(s.get("player_name")))
+            elif gid == "club_connect":
+                mode_targets.add(_norm(gd.get("club")))
+                for p in gd.get("players", []):
+                    mode_targets.add(_norm(p.get("player_name")))
+            elif gid == "player_chain":
+                mode_targets.add(_norm(gd.get("target_player")))
+            elif gid == "played_with":
+                mode_targets.add(_norm(gd.get("mystery_player")))
+            elif gid == "passport_fc":
+                mode_targets.add(_norm(gd.get("club")))
+            elif gid == "this_and_that":
+                mode_targets.add(_norm(gd.get("statement_a")))
+                mode_targets.add(_norm(gd.get("statement_b")))
+                for n in gd.get("answer_names", []):
+                    mode_targets.add(_norm(n))
+            elif gid == "anyone_but":
+                mode_targets.add(_norm(gd.get("excluded_player")))
+            elif gid == "linem_up":
+                mode_targets.add(_norm(gd.get("clash_name")))
+                mode_targets.add(str(gd.get("game_id", "")))
+                for n in gd.get("home_hidden_players", []) + gd.get("away_hidden_players", []):
+                    mode_targets.add(_norm(n))
+            elif gid == "teammates":
+                main_p = gd.get("main_player") or {}
+                mode_targets.add(_norm(main_p.get("name")))
+                for tm in gd.get("teammates") or []:
+                    mode_targets.add(_norm(tm.get("name")))
+            elif gid == "more_or_less":
+                for node in gd.get("chain") or []:
+                    mode_targets.add(_norm(node.get("name")))
 
         mode_targets.discard("")
         today_targets_by_mode[gid] = mode_targets
@@ -1272,11 +1339,13 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     return "", []
 
 
-def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date, root_dir=None):
+def build_yesterday_answers_data(
+    games, puzzle_for_offset_fn, build_date, root_dir=None, live_puzzles=None
+):
     """
     Loads day_offset=1 answers, day_offset=1..7 dated solution recaps,
     and day_offset=1..7 archive schedule for all live modes.
-    Never loads day_offset=0 puzzles.
+    Never loads day_offset=0 puzzles or live compiled PUZZLE_NUMBER/PUZZLE_ID puzzles.
     """
     import fetch_daily
 
@@ -1297,21 +1366,28 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date, root_d
         gid = g["id"]
         launch = g.get("launchDate", "")
         loader = fetch_daily.GAME_LOADERS.get(gid)
+        live_pnum, live_cid = (live_puzzles or {}).get(gid, (None, None))
 
         # 7-day archive row and dated solutions recap (day_offset=1..7)
         days_cells = []
         for d in range(1, 8):
             pd_num, cid_d = puzzle_for_offset_fn(d, launch, game_id=gid)
+            is_live_spoiler = (
+                live_pnum is not None and pd_num is not None and int(pd_num) == int(live_pnum)
+            ) or (live_cid is not None and cid_d is not None and int(cid_d) == int(live_cid))
+            if is_live_spoiler:
+                pd_num = None
+                cid_d = None
             en_rel = os.path.join("games", f"{gid}_d{d}.html")
             es_rel = os.path.join("es", "games", f"{gid}_d{d}.html")
             href_en = (
                 f"/games/{gid}_d{d}.html"
-                if os.path.isfile(os.path.join(resolved_root, en_rel))
+                if pd_num is not None and os.path.isfile(os.path.join(resolved_root, en_rel))
                 else None
             )
             href_es = (
                 f"/es/games/{gid}_d{d}.html"
-                if os.path.isfile(os.path.join(resolved_root, es_rel))
+                if pd_num is not None and os.path.isfile(os.path.join(resolved_root, es_rel))
                 else None
             )
             days_cells.append(
@@ -2400,15 +2476,22 @@ def prune_stale_dated_archives(root_dir, valid_dates):
 def generate_trivia_and_answer_hubs(
     hubs_mod, root_dir, games, puzzle_for_offset_fn=None, build_date=None
 ):
-    resolved_date = build_date or datetime.now(UTC).date()
+    live_puzzles = read_live_compiled_puzzles(root_dir, games)
+    if build_date is not None:
+        resolved_date = build_date
+    else:
+        resolved_date = (
+            infer_build_date_from_live_games(root_dir, games, live_puzzles=live_puzzles)
+            or datetime.now(UTC).date()
+        )
     resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(
         root_dir, base_date=resolved_date
     )
 
-    exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
+    exclusion_ctx = collect_today_exclusion_context(games, resolved_fn, live_puzzles=live_puzzles)
     questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx, games=games)
     answers_data = build_yesterday_answers_data(
-        games, resolved_fn, resolved_date, root_dir=root_dir
+        games, resolved_fn, resolved_date, root_dir=root_dir, live_puzzles=live_puzzles
     )
     answers_data["games"] = games
 

@@ -41,6 +41,8 @@ def strip_invisible_chars(text):
     """Removes invisible Unicode control/formatting characters and trims outer whitespace."""
     if not text or not isinstance(text, str):
         return ""
+    if text.isascii():
+        return text.strip()
     return INVISIBLE_CHARS_RE.sub("", text).strip()
 
 
@@ -55,11 +57,17 @@ def normalize_player_name(text):
     """
     if not text:
         return ""
-    s = INVISIBLE_CHARS_RE.sub("", str(text))
-    s = s.replace("&", " and ")
-    s = s.translate(_SPECIAL_LATIN_TRANS)
-    s = unicodedata.normalize("NFD", s)
-    s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    s = str(text)
+    if s.isascii():
+        if "&" in s:
+            s = s.replace("&", " and ")
+    else:
+        s = INVISIBLE_CHARS_RE.sub("", s)
+        if "&" in s:
+            s = s.replace("&", " and ")
+        s = s.translate(_SPECIAL_LATIN_TRANS)
+        s = unicodedata.normalize("NFD", s)
+        s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
     s = s.lower()
     s = PUNCT_TO_SPACE_RE.sub(" ", s)
     s = MULTI_SPACE_RE.sub(" ", s)

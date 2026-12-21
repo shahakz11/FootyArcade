@@ -45,6 +45,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -99,6 +100,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -148,6 +151,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -189,15 +194,13 @@ jobs:
     name: Compile, Stage & Verify Site Guardrails
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
     outputs:
       compiled_site_sha256: ${{ steps.package_site.outputs.sha256 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -236,11 +239,37 @@ jobs:
           path: /tmp/compiled-site.tar.gz
           retention-days: 1
 
+  attest_site:
+    name: Attest Compiled Site Provenance
+    needs: [compile_and_stage]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download compiled site artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compiled-site
+          path: /tmp/compiled-site
+
+      - name: Verify compiled site SHA-256 digest
+        env:
+          EXPECTED_SHA256: ${{ needs.compile_and_stage.outputs.compiled_site_sha256 }}
+        run: |
+          if [ -z "$EXPECTED_SHA256" ]; then
+            echo "::error::Expected SHA-256 digest for compiled-site.tar.gz is empty."
+            exit 1
+          fi
+          printf '%s  %s\n' "$EXPECTED_SHA256" /tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -
+
       - name: Generate build provenance attestation for compiled site
-        if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: /tmp/compiled-site.tar.gz
+          subject-path: /tmp/compiled-site/compiled-site.tar.gz
 
   verify_daily_puzzles:
     name: Verify Daily Puzzles (Deterministic Gate)
@@ -249,6 +278,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -266,6 +297,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -280,6 +313,7 @@ jobs:
     name: Deploy to Firebase Hosting
     needs:
       - compile_and_stage
+      - attest_site
       - verify_daily_puzzles
       - verify_puzzle_integrity
       - detect_changes
@@ -288,6 +322,7 @@ jobs:
       !cancelled() &&
       github.event_name != 'pull_request' &&
       needs.compile_and_stage.result == 'success' &&
+      needs.attest_site.result == 'success' &&
       needs.verify_daily_puzzles.result == 'success' &&
       needs.verify_puzzle_integrity.result == 'success' &&
       needs.detect_changes.result == 'success' &&
@@ -297,6 +332,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -344,6 +381,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

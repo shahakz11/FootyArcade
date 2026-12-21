@@ -37,6 +37,7 @@ MIGRATED_SCRIPTS = (
     "scripts/alias_portal.py",
     "scripts/enrich_club_market_values.py",
     "scripts/enrich_player_market_values.py",
+    "scripts/player_scores_utils.py",
     "scripts/player_stats_aggregator.py",
 )
 
@@ -323,11 +324,17 @@ class TestKaggleCacheHelper(unittest.TestCase):
                 text,
                 f"{rel_path} still contains a recursive glob.glob lookup",
             )
-            self.assertIn(
-                "kaggle_cache",
-                text,
-                f"{rel_path} must import from scripts/kaggle_cache.py",
-            )
+            if rel_path == "scripts/player_scores_utils.py":
+                self.assertIn(
+                    "kaggle_cache",
+                    text,
+                    f"{rel_path} must import from scripts/kaggle_cache.py",
+                )
+            else:
+                self.assertTrue(
+                    "kaggle_cache" in text or "player_scores_utils" in text,
+                    f"{rel_path} must import from scripts/kaggle_cache.py or scripts/player_scores_utils.py",
+                )
 
 
 if __name__ == "__main__":

@@ -688,6 +688,82 @@ class TestStageHostingDist(unittest.TestCase):
                 f"Expected missing apple-touch-icon error, got: {errors}",
             )
 
+    def test_verify_answers_hubs_rejects_broken_internal_links_and_live_spoilers(self):
+        """Verification fails if answers hubs contain broken internal links or publish live PUZZLE_NUMBER."""
+        import re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            en_hub = dist_dir / "answers" / "index.html"
+            es_hub = dist_dir / "es" / "respuestas" / "index.html"
+            orig_en = en_hub.read_text(encoding="utf-8")
+            orig_es = es_hub.read_text(encoding="utf-8")
+
+            # 1. Broken internal archive link in answers/index.html
+            en_hub.write_text(
+                orig_en.replace(
+                    "</main>",
+                    '<a href="/games/teammates_d9.html">Broken archive</a></main>',
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken internal link in answers/index.html" in err
+                    and "/games/teammates_d9.html" in err
+                    for err in errors
+                ),
+                f"Expected broken internal link error in EN answers hub, got: {errors}",
+            )
+            en_hub.write_text(orig_en, encoding="utf-8")
+
+            # 2. Broken internal archive link in es/respuestas/index.html
+            es_hub.write_text(
+                orig_es.replace(
+                    "</main>",
+                    '<a href="/es/games/more_or_less_d9.html">Archivo roto</a></main>',
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Broken internal link in es/respuestas/index.html" in err
+                    and "/es/games/more_or_less_d9.html" in err
+                    for err in errors
+                ),
+                f"Expected broken internal link error in ES answers hub, got: {errors}",
+            )
+            es_hub.write_text(orig_es, encoding="utf-8")
+
+            # 3. Live PUZZLE_NUMBER spoiler in answers/index.html
+            live_mol_html = (dist_dir / "games" / "more_or_less.html").read_text(encoding="utf-8")
+            m = re.search(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b", live_mol_html)
+            self.assertIsNotNone(m, "Expected const PUZZLE_NUMBER in games/more_or_less.html")
+            live_pnum = int(m.group(1))
+            spoiler_card = (
+                '<article class="fa-acard">'
+                f'<div class="fa-asub">PUZZLE #{live_pnum} · 2026-12-21 UTC</div>'
+                '<a href="/games/more_or_less.html" class="fa-actl">Play Today</a>'
+                "</article>"
+            )
+            en_hub.write_text(
+                orig_en.replace("</main>", f"{spoiler_card}</main>"),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "Live puzzle spoiler in answers/index.html" in err
+                    and f"more_or_less card publishes live PUZZLE_NUMBER #{live_pnum}" in err
+                    for err in errors
+                ),
+                f"Expected live PUZZLE_NUMBER spoiler error, got: {errors}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

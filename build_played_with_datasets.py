@@ -19,7 +19,6 @@ import argparse
 import os
 import json
 import csv
-import re
 import random
 from collections import defaultdict, Counter
 
@@ -29,113 +28,16 @@ except ImportError:
     pd = None
 
 from scripts.alias_utils import get_canonical_player_resolver
-from scripts.kaggle_cache import resolve_or_download_kaggle_dataset
 from scripts.nationality_utils import normalize_nationality
-
-PINNED_PLAYER_SCORES_VERSION = "679"
-PINNED_PLAYER_SCORES_DATASET = f"davidcariboo/player-scores/versions/{PINNED_PLAYER_SCORES_VERSION}"
-
-# Club name cleaning patterns
-PREFIX_PATTERN = re.compile(
-    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+",
-    re.I,
+from scripts.player_scores_utils import (
+    CLUB_ALIASES as ALIASES,  # noqa: F401
+    CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
+    CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
+    PINNED_PLAYER_SCORES_VERSION,  # noqa: F401
+    clean_club_name,
+    load_all_players_nationality_maps as _load_all_players_nationality_maps,
+    resolve_player_scores_dataset_path as resolve_dataset_path,
 )
-SUFFIX_PATTERN = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
-    re.I,
-)
-
-ALIASES = {
-    "FC Bayern München": "Bayern Munich",
-    "FC Bayern Munich": "Bayern Munich",
-    "Bayern Munich": "Bayern Munich",
-    "Borussia Dortmund": "Borussia Dortmund",
-    "Bayer 04 Leverkusen": "Bayer Leverkusen",
-    "Bayer Leverkusen": "Bayer Leverkusen",
-    "RB Leipzig": "RB Leipzig",
-    "RasenBallsport Leipzig": "RB Leipzig",
-    "Paris Saint-Germain": "Paris Saint-Germain",
-    "Paris Saint-Germain FC": "Paris Saint-Germain",
-    "Real Madrid CF": "Real Madrid",
-    "Real Madrid": "Real Madrid",
-    "FC Barcelona": "Barcelona",
-    "Barcelona": "Barcelona",
-    "Atlético de Madrid": "Atlético Madrid",
-    "Atlético Madrid": "Atlético Madrid",
-    "Club Atlético de Madrid": "Atlético Madrid",
-    "Manchester United FC": "Manchester United",
-    "Manchester United": "Manchester United",
-    "Manchester City FC": "Manchester City",
-    "Manchester City": "Manchester City",
-    "Liverpool FC": "Liverpool",
-    "Liverpool": "Liverpool",
-    "Chelsea FC": "Chelsea",
-    "Chelsea": "Chelsea",
-    "Arsenal FC": "Arsenal",
-    "Arsenal": "Arsenal",
-    "Tottenham Hotspur": "Tottenham",
-    "Tottenham Hotspur FC": "Tottenham",
-    "Juventus FC": "Juventus",
-    "Juventus": "Juventus",
-    "FC Internazionale Milano": "Inter Milan",
-    "Inter Milan": "Inter Milan",
-    "AC Milan": "AC Milan",
-    "SSC Napoli": "Napoli",
-    "Napoli": "Napoli",
-    "AS Roma": "AS Roma",
-    "SS Lazio": "Lazio",
-}
-
-
-def clean_club_name(raw_name: str) -> str:
-    if not raw_name or not isinstance(raw_name, str):
-        return ""
-    name = raw_name.strip()
-    if name in ALIASES:
-        return ALIASES[name]
-    # Strip prefixes and suffixes
-    cleaned = PREFIX_PATTERN.sub("", name)
-    cleaned = SUFFIX_PATTERN.sub("", cleaned).strip()
-    if cleaned in ALIASES:
-        return ALIASES[cleaned]
-    return cleaned if len(cleaned) >= 3 else name
-
-
-def resolve_dataset_path(dataset_path: str | None = None) -> str:
-    """Resolve explicit dataset path or download pinned davidcariboo/player-scores snapshot."""
-    return resolve_or_download_kaggle_dataset(
-        "davidcariboo/player-scores",
-        dataset_path=dataset_path,
-        pinned_version=PINNED_PLAYER_SCORES_VERSION,
-    )
-
-
-def _load_all_players_nationality_maps(all_players_path: str | None = None):
-    """Load nationality fallback maps keyed by player_id (str) and exact Name from all_players.json."""
-    if all_players_path is None:
-        all_players_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "all_players.json"
-        )
-    nat_by_id = {}
-    nat_by_name = {}
-    if os.path.exists(all_players_path):
-        try:
-            with open(all_players_path, "r", encoding="utf-8") as ap_file:
-                for ap_row in json.load(ap_file):
-                    if not isinstance(ap_row, dict):
-                        continue
-                    ap_nat = str(ap_row.get("Nationality", "") or "").strip()
-                    if not ap_nat:
-                        continue
-                    ap_pid = ap_row.get("player_id")
-                    if ap_pid is not None:
-                        nat_by_id[str(ap_pid).strip()] = ap_nat
-                    ap_name = str(ap_row.get("Name", "") or "").strip()
-                    if ap_name and ap_name not in nat_by_name:
-                        nat_by_name[ap_name] = ap_nat
-        except (OSError, json.JSONDecodeError):
-            pass
-    return nat_by_id, nat_by_name
 
 
 def resolve_player_nationality(

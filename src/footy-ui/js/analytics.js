@@ -261,6 +261,13 @@ export function getActiveGameMetadata() {
           !window.FootyLeagueMode.parseLeagueParams(search, path, gameId)
         ) {
           leagueId = '';
+        } else if (
+          leagueId &&
+          !window.FootyLeagueMode?.parseLeagueParams &&
+          window.FootyUI?.hasPendingLeagueParam &&
+          !window.FootyUI.hasPendingLeagueParam(search, path, gameId)
+        ) {
+          leagueId = '';
         }
       }
     }
