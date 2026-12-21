@@ -62,6 +62,14 @@ ENTITY_FREEZE_CONFIG = {
         "entity_type": "club",
         "min_days": 40,  # 45 unique clubs played daily -> 45d theoretical max
     },
+    "played_with": {
+        "entity_type": "player",
+        "min_days": FREEZE_DAYS,
+    },
+    "linem_up": {
+        "entity_type": "clash_pair",
+        "min_days": 40,  # 152 unique canonical club clash pairs across 360 puzzles
+    },
 }
 
 # Canonical club alias lookup for cross-CSV and fixture matching
@@ -385,9 +393,13 @@ def load_puzzle_metadata(base_dir=None):
     linem_up_clash_puzzles = defaultdict(list)
     linem_up_club_puzzles = defaultdict(list)
     linem_up_comp_puzzles = defaultdict(list)
+    puzzle_to_linem_up_clash = {}
+    puzzle_to_linem_up_clash_raw = {}
 
     destination_club_puzzles = defaultdict(list)
     played_with_club_counts = defaultdict(Counter)
+    puzzle_to_played_with_mystery_id = {}
+    puzzle_to_played_with_mystery_name = {}
     teammates_club_counts = defaultdict(Counter)
 
     # 1. daily_transfer_games.csv (top_transfers odd slots + club_connect)
@@ -449,13 +461,18 @@ def load_puzzle_metadata(base_dir=None):
         with open(linem_up_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
-                home = canonicalize_club_name(r.get("home_club_name", ""))
-                away = canonicalize_club_name(r.get("away_club_name", ""))
+                raw_home = (r.get("home_club_name") or "").strip()
+                raw_away = (r.get("away_club_name") or "").strip()
+                home = canonicalize_club_name(raw_home)
+                away = canonicalize_club_name(raw_away)
                 comp = canonicalize_competition_name(
                     r.get("competition_name") or r.get("competition") or ""
                 )
                 if home and away:
                     clash_key = tuple(sorted([home, away]))
+                    puzzle_to_linem_up_clash[pnum] = clash_key
+                    raw_pair = sorted([raw_home or home, raw_away or away])
+                    puzzle_to_linem_up_clash_raw[pnum] = f"{raw_pair[0]} vs {raw_pair[1]}"
                     if pnum not in linem_up_clash_puzzles[clash_key]:
                         linem_up_clash_puzzles[clash_key].append(pnum)
                 for c in (home, away):
@@ -481,6 +498,11 @@ def load_puzzle_metadata(base_dir=None):
         with open(played_with_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 pnum = int(r.get("game_day", 1))
+                mystery_id = str(r.get("mystery_id") or "").strip()
+                mystery_name = (r.get("mystery_player") or "").strip()
+                if mystery_id and pnum not in puzzle_to_played_with_mystery_id:
+                    puzzle_to_played_with_mystery_id[pnum] = mystery_id
+                    puzzle_to_played_with_mystery_name[pnum] = mystery_name or mystery_id
                 raw_clubs = (r.get("shared_clubs") or "").strip()
                 if not raw_clubs:
                     continue
@@ -551,8 +573,12 @@ def load_puzzle_metadata(base_dir=None):
         "linem_up_clash_puzzles": dict(linem_up_clash_puzzles),
         "linem_up_club_puzzles": dict(linem_up_club_puzzles),
         "linem_up_comp_puzzles": dict(linem_up_comp_puzzles),
+        "puzzle_to_linem_up_clash": puzzle_to_linem_up_clash,
+        "puzzle_to_linem_up_clash_raw": puzzle_to_linem_up_clash_raw,
         "destination_club_puzzles": dict(destination_club_puzzles),
         "played_with_club_puzzles": played_with_club_puzzles,
+        "puzzle_to_played_with_mystery_id": puzzle_to_played_with_mystery_id,
+        "puzzle_to_played_with_mystery_name": puzzle_to_played_with_mystery_name,
         "teammates_club_puzzles": teammates_club_puzzles,
     }
 
@@ -580,6 +606,18 @@ def _entity_for_puzzle(game_id, pnum, metadata):
         canon = metadata["puzzle_to_passport_club"].get(pnum)
         raw = metadata["puzzle_to_passport_club_raw"].get(pnum, canon)
         return ("passport_fc", canon, raw) if canon else (None, None, None)
+
+    if game_id == "played_with":
+        mystery_id = metadata.get("puzzle_to_played_with_mystery_id", {}).get(pnum)
+        mystery_name = metadata.get("puzzle_to_played_with_mystery_name", {}).get(pnum, mystery_id)
+        return ("played_with", mystery_id, mystery_name) if mystery_id else (None, None, None)
+
+    if game_id == "linem_up":
+        clash_key = metadata.get("puzzle_to_linem_up_clash", {}).get(pnum)
+        raw_clash = metadata.get("puzzle_to_linem_up_clash_raw", {}).get(pnum)
+        if not raw_clash and clash_key:
+            raw_clash = " vs ".join(clash_key)
+        return ("linem_up", clash_key, raw_clash) if clash_key else (None, None, None)
 
     return (None, None, None)
 
@@ -647,6 +685,12 @@ def build_schedule_ledger(
     last_used_nationalities = {
         "top_transfers": {},
     }
+    last_used_players = {
+        "played_with": {},
+    }
+    last_used_clashes = {
+        "linem_up": {},
+    }
     last_featured_derby = {}
 
     def _entity_store(bucket):
@@ -658,6 +702,10 @@ def build_schedule_ledger(
             return last_used_clubs["passport_fc"]
         if bucket == "top_transfers_nationality":
             return last_used_nationalities["top_transfers"]
+        if bucket == "played_with":
+            return last_used_players["played_with"]
+        if bucket == "linem_up":
+            return last_used_clashes["linem_up"]
         return None
 
     # Marquee club puzzles reserved for matchdays on non-matchday rotation passes
