@@ -36,8 +36,48 @@ import csv
 import html as html_lib
 import json
 import os
+import re
 import sys
 from collections import defaultdict
+
+MATCH_ROUNDS_ES = {
+    "group stage": "Fase de Grupos",
+    "last 16": "Octavos de Final",
+    "round of 16": "Octavos de Final",
+    "round of 32": "Dieciseisavos de Final",
+    "quarter-finals": "Cuartos de Final",
+    "quarter-final": "Cuartos de Final",
+    "semi-finals": "Semifinales",
+    "semi-final": "Semifinales",
+    "final": "Final",
+    "third place": "Tercer Puesto",
+    "3rd place": "Tercer Puesto",
+    "intermediate stage": "Ronda Intermedia",
+    "play-offs": "Play-Offs",
+    "playoffs": "Play-Offs",
+    "classic": "Clásico",
+}
+
+
+def translate_match_round(round_str: str, lang: str = "es") -> str:
+    """Translate match-round labels into Spanish, mirroring FootyI18n.translateMatchRound."""
+    if not round_str:
+        return ""
+    raw = str(round_str).strip()
+    if lang != "es":
+        return raw
+    m = re.match(r"^(?:(\d+)\.\s*matchday|matchday\s*(\d+))$", raw, re.IGNORECASE)
+    if m:
+        return f"Jornada {m.group(1) or m.group(2)}"
+    leg = re.search(r"\s+(1st|2nd)\s+leg$", raw, re.IGNORECASE)
+    base = raw[: leg.start()].strip() if leg else raw
+    tx = MATCH_ROUNDS_ES.get(base.lower())
+    if tx:
+        suffix = (" (Ida)" if leg.group(1).startswith("1") else " (Vuelta)") if leg else ""
+        return f"{tx}{suffix}"
+    g = re.match(r"^group\s+([a-z0-9]+)$", raw, re.IGNORECASE)
+    return f"Grupo {g.group(1).upper()}" if g else raw
+
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -2791,7 +2831,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                 match_cards_html.append(f"""                    <a href="{match_href}" class="bg-black/40 border border-white/10 fa-accent-hover-lime rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>{esc(m.get("date", ""))}</span>
-                            <span class="fa-accent-lime">{esc(m.get("round", ""))}</span>
+                            <span class="fa-accent-lime">{esc(translate_match_round(m.get("round", ""), "es" if is_es else "en"))}</span>
                         </div>
                         <div class="font-title font-bold text-sm text-on-background">{esc(m.get("clash_name", ""))}</div>
                         <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">

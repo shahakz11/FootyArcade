@@ -106,25 +106,28 @@ export function initFeedbackSystem() {
   const isEs = isSpanishLocale();
   const t = _tKey;
 
-  // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
-  const trigger = $el('button');
-  trigger.type = 'button';
-  trigger.className = 'fa-feedback-trigger';
-  trigger.id = 'fa-feedback-btn';
-  trigger.innerHTML = `
+  // Reuse pre-mounted feedback trigger if present, otherwise create it
+  let trigger = $id('fa-feedback-btn');
+  if (!trigger) {
+    trigger = $el('button');
+    trigger.type = 'button';
+    trigger.className = 'fa-feedback-trigger';
+    trigger.id = 'fa-feedback-btn';
+    trigger.innerHTML = `
           ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
-  const dock = $el('div');
-  dock.className = 'fa-feedback-dock';
-  dock.appendChild(trigger);
+    const dock = $el('div');
+    dock.className = 'fa-feedback-dock';
+    dock.appendChild(trigger);
 
-  const feedbackHost =
-    (typeof document.querySelector === 'function'
-      ? document.querySelector('footer') || document.querySelector('main')
-      : null) || document.body;
-  if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
-    feedbackHost.appendChild(dock);
+    const feedbackHost =
+      (typeof document.querySelector === 'function'
+        ? document.querySelector('footer') || document.querySelector('main')
+        : null) || document.body;
+    if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
+      feedbackHost.appendChild(dock);
+    }
   }
 
   const localePrefix = isEs ? '/es' : '';

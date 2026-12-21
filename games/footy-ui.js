@@ -12,7 +12,27 @@
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
+    entryScriptUrl: '',
   };
+
+  // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
+  const varState = {
+    checkedPlayers: new Set(),
+    tokens: 1, // Player starts with 1 token!
+    successfulUses: 0, // Number of successful appeals
+    maxSuccess: 3, // Hard cap: max 3 successful reviews per game
+  };
+
+  const activeWrongGuessesInstances = new Set();
+
+  function canAppealGuessWithVar(normGuess) {
+    if (!normGuess) return false;
+    return (
+      varState.tokens > 0 &&
+      varState.successfulUses < varState.maxSuccess &&
+      !varState.checkedPlayers.has(normGuess)
+    );
+  }
 
   // ── Module: src/footy-ui/js/core.js ──
   // Core DOM helpers, configuration, i18n lookup, and shared formatting utilities
@@ -356,6 +376,148 @@
     if (!el?.classList) return;
     el.classList.add('animate-shake');
     setTimeout(() => el.classList.remove('animate-shake'), durationMs);
+  }
+
+  // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
+  const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
+  const DEFAULT_DISPLAY_PREFS = Object.freeze({
+    theme: 'dark',
+    contrast: 'default',
+  });
+
+  let _memoryDisplayPrefs = null;
+
+  function _normalizePrefs(raw) {
+    const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
+    const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
+    return { theme, contrast };
+  }
+
+  function getDisplayPrefs() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const normalized = _normalizePrefs(parsed);
+          _memoryDisplayPrefs = normalized;
+          return { ...normalized };
+        }
+      }
+    } catch (e) {}
+
+    if (_memoryDisplayPrefs) {
+      return { ..._memoryDisplayPrefs };
+    }
+    return { ...DEFAULT_DISPLAY_PREFS };
+  }
+
+  function applyDisplayPrefs(prefs) {
+    const normalized = _normalizePrefs(prefs);
+    _memoryDisplayPrefs = normalized;
+
+    if (typeof document !== 'undefined' && document.documentElement) {
+      const root = document.documentElement;
+      if (typeof root.setAttribute === 'function') {
+        root.setAttribute('data-theme', normalized.theme);
+        root.setAttribute('data-contrast', normalized.contrast);
+      }
+      if (root.classList) {
+        if (normalized.theme === 'light') {
+          root.classList.remove('dark');
+        } else {
+          root.classList.add('dark');
+        }
+      }
+    }
+
+    return normalized;
+  }
+
+  function _syncSettingsSwitchStates(prefs) {
+    const current = _normalizePrefs(prefs);
+    $id('fa-toggle-dark-theme')?.setAttribute?.(
+      'aria-checked',
+      current.theme === 'dark' ? 'true' : 'false'
+    );
+    $id('fa-toggle-high-contrast')?.setAttribute?.(
+      'aria-checked',
+      current.contrast === 'high' ? 'true' : 'false'
+    );
+  }
+
+  function setDisplayPrefs(partial) {
+    const current = getDisplayPrefs();
+    const next = _normalizePrefs({ ...current, ...(partial || {}) });
+    _memoryDisplayPrefs = next;
+
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch (e) {}
+
+    applyDisplayPrefs(next);
+    _syncSettingsSwitchStates(next);
+
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      try {
+        const evt =
+          typeof CustomEvent === 'function'
+            ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+            : { type: 'footy:display-prefs-changed', detail: { ...next } };
+        window.dispatchEvent(evt);
+      } catch (e) {}
+    }
+
+    return next;
+  }
+
+  const isPendingLeagueLoad = (gameId) =>
+    Boolean(
+      typeof window !== 'undefined' &&
+      window.FootyLeagueMode?.parseLeagueParams?.(
+        window.location?.search,
+        window.location?.pathname,
+        gameId
+      ) &&
+      !window.FootyLeagueMode.active
+    );
+
+  function remapEmojiGrid(gridStr) {
+    if (!gridStr) return '';
+    const prefs = getDisplayPrefs();
+    let out = String(gridStr);
+    if (prefs.contrast === 'high') {
+      out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+    }
+    if (prefs.theme === 'light') {
+      out = out.replace(/⬛/g, '⬜');
+    }
+    return out;
+  }
+
+  function buildEmojiGrid(score, maxScore, won, isPartial = false) {
+    const cells = [];
+    for (let i = 0; i < maxScore; i++) {
+      cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+    }
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 5) {
+      rows.push(cells.slice(i, i + 5).join(''));
+    }
+    return remapEmojiGrid(rows.join('\n'));
+  }
+
+  function extractRarityEventFields(opts) {
+    if (!opts || !Number.isFinite(opts.rarityScore)) return;
+    const tier = opts.rarityTierKey || opts.rarityTier;
+    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+    return {
+      rarity_score: Math.round(opts.rarityScore),
+      ...(tier && { rarity_tier: tier }),
+      ...(pick && { rarest_pick: pick }),
+    };
   }
 
   // ── Module: src/footy-ui/js/normalization.js ──
@@ -1190,6 +1352,10 @@
             }
           }
         }
+        if (!scriptSrc) {
+          const metaUrl = runtimeState.entryScriptUrl || '' || '';
+          if (metaUrl) scriptSrc = metaUrl;
+        }
         if (scriptSrc) {
           const qIdx = scriptSrc.indexOf('?');
           if (qIdx !== -1) {
@@ -1198,7 +1364,7 @@
             if (m) version = decodeURIComponent(m[1]);
           }
           const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
-          baseUrl = cleanSrc.replace(/\/footy-ui(?:\.min)?\.js$/, '/catalog');
+          baseUrl = cleanSrc.replace(/\/(?:footy-ui(?:\.min)?\.js|chunks\/[^/]+\.js)$/, '/catalog');
         }
       } catch (e) {}
       resolvedConfig = { baseUrl, version };
@@ -3928,7 +4094,7 @@
   }
 
   // ── Module: src/footy-ui/js/lives.js ──
-  // Animated life counter with ARIA live announcements
+  // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -4039,6 +4205,332 @@
     // Render initial value
     if (counterEl) counterEl.textContent = lives;
     syncAddBtn();
+  }
+
+  function createVarLifecycleController(cfg = {}) {
+    const isFn = (v) => typeof v === 'function';
+    const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
+    const defMs = toMs(cfg.defaultDelayMs, 5800);
+    let timer = null;
+    let suppress = false;
+    let lastLc = null;
+    let lastEnd = null;
+    const isOver = (o) => {
+      const f = o !== undefined ? o : cfg.isGameOver;
+      return !!(isFn(f) ? f() : f);
+    };
+    const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
+    const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+    const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+    const clearPendingLoss = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const schedulePendingLoss = (ms = defMs, ov = {}) => {
+      clearPendingLoss();
+      timer = setTimeout(
+        () => {
+          timer = null;
+          if (isOver(ov.isGameOver)) return;
+          if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+          if (
+            typeof document !== 'undefined' &&
+            document.querySelector?.('.fa-var-modal-backdrop')
+          ) {
+            schedulePendingLoss(1000, ov);
+            return;
+          }
+          getEnd(ov.onEndGame)?.();
+        },
+        toMs(ms, defMs)
+      );
+    };
+    const handleLifeLoss = ({
+      livesCtrl,
+      guessName,
+      onEndGame,
+      delayMs = defMs,
+      amount = 1,
+    } = {}) => {
+      const lc = getLc(livesCtrl);
+      if (lc) lastLc = lc;
+      if (isFn(onEndGame)) lastEnd = onEndGame;
+      if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
+      const isFinalLife = lc.get ? lc.get() <= amount : false;
+      const varAvailable = isFinalLife && canOfferVar(guessName);
+      suppress = varAvailable;
+      try {
+        lc.lose(amount);
+      } finally {
+        suppress = false;
+      }
+      const isDead = !!lc.isDead?.();
+      if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+      return { isFinalLife, varAvailable, isDead };
+    };
+    const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
+      if (isOver(isGameOver)) return false;
+      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+        return false;
+      }
+      if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+        return false;
+      const out = isFn(onApprove) ? onApprove(res) : true;
+      if (out === false) return false;
+      clearPendingLoss();
+      return out === undefined ? true : !!out;
+    };
+    return {
+      canOfferVar,
+      handleLifeLoss,
+      schedulePendingLoss,
+      clearPendingLoss,
+      guardApproval,
+      isAutoDeadSuppressed: () => suppress,
+    };
+  }
+
+  // ────────────────────────────────────────────────────────
+  // 6. FootyWrongGuesses — Wrong guess badge renderer
+  // ────────────────────────────────────────────────────────
+  /**
+   * @param {string} sectionId   — ID of the wrapper section (hidden by default)
+   * @param {string} containerId — ID of the flex container for badges
+   */
+  function FootyWrongGuesses(sectionId, containerId) {
+    let section = $id(sectionId);
+    let container = $id(containerId);
+
+    // Auto-correct if arguments were passed in reverse
+    if (
+      section &&
+      typeof sectionId === 'string' &&
+      sectionId.includes('container') &&
+      typeof containerId === 'string' &&
+      containerId.includes('section')
+    ) {
+      const tmp = section;
+      section = container;
+      container = tmp;
+    }
+
+    const entries = new Map();
+    const varAppeals = new Map();
+    const badgeElements = new Map();
+
+    function parseEntry(item) {
+      if (!item) return null;
+      if (typeof item === 'object') {
+        const label = String(item.Name || item.name || item.player_name || '').trim();
+        const rawId = item.player_id ?? item.id;
+        const id = (rawId != null && String(rawId).trim()) || null;
+        const norm = label ? normalizeStr(label) : '';
+        if (!norm && !id) return null;
+        return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
+      }
+      const label = String(item).trim();
+      const norm = normalizeStr(label);
+      if (!norm) return null;
+      return { id: null, label, norm, key: norm };
+    }
+
+    function findMatchKey(parsed) {
+      if (!parsed) return null;
+      if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
+      const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
+      let fallbackKey = null;
+      entries.forEach((entry, k) => {
+        if (parsed.id !== null && entry.id !== null) {
+          if (entry.id === parsed.id) {
+            fallbackKey = k;
+          } else if (
+            !(isNumQuery && /^\d+$/.test(entry.id)) &&
+            parsed.norm &&
+            entry.norm === parsed.norm
+          ) {
+            fallbackKey = k;
+          }
+        } else if (parsed.norm && entry.norm === parsed.norm) {
+          fallbackKey = k;
+        }
+      });
+      return fallbackKey;
+    }
+
+    function renderBadgeVarButton(badge, entryKey) {
+      if (!badge) return;
+      const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
+      const appealOpts = varAppeals.get(entryKey);
+      const entry = entries.get(entryKey);
+      const varNorm = (entry && entry.norm) || entryKey;
+      const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
+
+      if (!eligible) {
+        existingBtn?.remove?.();
+        badge.classList?.remove('has-var-action');
+        return;
+      }
+
+      badge.classList?.add('has-var-action');
+      if (existingBtn) return;
+
+      const btn = $el('button');
+      btn.type = 'button';
+      btn.className = 'fa-wrong-var-btn';
+      btn.textContent = uiT('var_check_btn', 'Check VAR');
+      btn.setAttribute?.(
+        'aria-label',
+        uiT('var_check_for_aria', { guess: appealOpts.guess }, `Check VAR for ${appealOpts.guess}`)
+      );
+      btn.addEventListener?.('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+        const latestOpts = varAppeals.get(entryKey) || appealOpts;
+        if (latestOpts) window.FootyUI?.startVarReview?.(latestOpts);
+      });
+      badge.appendChild?.(btn);
+    }
+
+    this.has = (item) => {
+      const parsed = parseEntry(item);
+      return parsed ? findMatchKey(parsed) !== null : false;
+    };
+
+    this.getAll = () =>
+      Array.from(entries.values()).map((e) =>
+        e.id !== null ? { name: e.label, player_id: e.id } : e.norm
+      );
+    this.getGuesses = this.getAll;
+
+    this.setVarAppeal = (item, appealOpts) => {
+      if (!item || !appealOpts) return;
+      const key = findMatchKey(parseEntry(item));
+      if (!key) return;
+      varAppeals.set(key, appealOpts);
+      renderBadgeVarButton(badgeElements.get(key), key);
+    };
+
+    this.refreshVarButtons = () => {
+      badgeElements.forEach((badge, key) => {
+        renderBadgeVarButton(badge, key);
+      });
+    };
+
+    this.restore = (list) => {
+      if (Array.isArray(list)) {
+        list.forEach((item) => {
+          if (item) this.add(item);
+        });
+      }
+    };
+
+    this.add = (item, appealOpts) => {
+      const parsed = parseEntry(item);
+      if (!parsed) return;
+      const existingKey = findMatchKey(parsed);
+      if (existingKey !== null) {
+        if (appealOpts) {
+          this.setVarAppeal(item, appealOpts);
+        }
+        return;
+      }
+      entries.set(parsed.key, parsed);
+      if (appealOpts) {
+        varAppeals.set(parsed.key, appealOpts);
+      }
+
+      section?.classList.remove('hidden');
+      const badge = $el('span');
+      badge.className = 'fa-wrong-badge';
+      if (badge.dataset) {
+        badge.dataset.guessNorm = parsed.norm;
+        badge.dataset.guessKey = parsed.key;
+      } else {
+        badge._guessNorm = parsed.norm;
+        badge._guessKey = parsed.key;
+      }
+
+      if (typeof badge.appendChild === 'function') {
+        const nameSpan = $el('span');
+        nameSpan.className = 'fa-wrong-badge-name';
+        nameSpan.textContent = parsed.label;
+        badge.appendChild(nameSpan);
+      } else {
+        badge.textContent = parsed.label;
+      }
+
+      badgeElements.set(parsed.key, badge);
+      renderBadgeVarButton(badge, parsed.key);
+      container?.appendChild(badge);
+    };
+
+    this.delete = (item) => {
+      const parsed = parseEntry(item);
+      if (!parsed) return;
+      const key = findMatchKey(parsed);
+      if (!key) return;
+      const removed = entries.get(key);
+      entries.delete(key);
+      varAppeals.delete(key);
+      badgeElements.delete(key);
+
+      if (container) {
+        const badges = container.querySelectorAll('.fa-wrong-badge');
+        badges.forEach((b) => {
+          const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
+          const badgeNorm =
+            (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
+          if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
+            b.remove();
+          }
+        });
+      }
+      if (entries.size === 0 && section) {
+        section.classList.add('hidden');
+      }
+    };
+    this.remove = this.delete;
+
+    this.clear = () => {
+      entries.clear();
+      varAppeals.clear();
+      badgeElements.clear();
+      if (container) container.innerHTML = '';
+      section?.classList.add('hidden');
+    };
+
+    activeWrongGuessesInstances.add(this);
+  }
+
+  function resolveOverridePlayerId(ov, list, opts) {
+    if (!ov || typeof ov !== 'object') return null;
+    const idOf = (v) => {
+      const s = String(v ?? '').trim();
+      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
+    };
+    let id = idOf(ov.player_id);
+    if (id !== null) return id;
+    const raw = String(ov.player_name || '').trim();
+    const name = normalizeStr(raw);
+    if (!name) return null;
+    const nat = normalizeStr(opts?.nationality || ov.nationality);
+    const scan = (arr) => {
+      for (const p of arr || []) {
+        const pid = idOf(p?.player_id);
+        if (pid === null || normalizeStr(p.Name || p.name) !== name) continue;
+        if (!nat || normalizeStr(p.Nationality || p.nationality) === nat) return pid;
+        id ??= pid;
+      }
+      return id;
+    };
+    const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+    return (
+      scan(list) ??
+      (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
+      idOf(cat?.findCached?.('players', raw)?.player_id)
+    );
   }
 
   // ── Module: src/footy-ui/js/storage.js ──
@@ -5864,25 +6356,28 @@
     const isEs = isSpanishLocale();
     const t = _tKey;
 
-    // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
-    const trigger = $el('button');
-    trigger.type = 'button';
-    trigger.className = 'fa-feedback-trigger';
-    trigger.id = 'fa-feedback-btn';
-    trigger.innerHTML = `
+    // Reuse pre-mounted feedback trigger if present, otherwise create it
+    let trigger = $id('fa-feedback-btn');
+    if (!trigger) {
+      trigger = $el('button');
+      trigger.type = 'button';
+      trigger.className = 'fa-feedback-trigger';
+      trigger.id = 'fa-feedback-btn';
+      trigger.innerHTML = `
           ${faIconSvg(ICON_RATE_REVIEW, 18, 'shrink-0')}
           <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
       `;
-    const dock = $el('div');
-    dock.className = 'fa-feedback-dock';
-    dock.appendChild(trigger);
+      const dock = $el('div');
+      dock.className = 'fa-feedback-dock';
+      dock.appendChild(trigger);
 
-    const feedbackHost =
-      (typeof document.querySelector === 'function'
-        ? document.querySelector('footer') || document.querySelector('main')
-        : null) || document.body;
-    if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
-      feedbackHost.appendChild(dock);
+      const feedbackHost =
+        (typeof document.querySelector === 'function'
+          ? document.querySelector('footer') || document.querySelector('main')
+          : null) || document.body;
+      if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
+        feedbackHost.appendChild(dock);
+      }
     }
 
     const localePrefix = isEs ? '/es' : '';
@@ -7519,7 +8014,10 @@
     modal.querySelector('#stats-share-btn')?.addEventListener('click', (e) => {
       e.preventDefault();
       if (runtimeState.lastEndGameOpts) {
-        share({ ...runtimeState.lastEndGameOpts, shareSurface: 'stats_modal_share_btn' });
+        window.FootyUI?.share?.({
+          ...runtimeState.lastEndGameOpts,
+          shareSurface: 'stats_modal_share_btn',
+        });
       } else if (data.todayResult) {
         const r = data.todayResult;
         const fallbackOpts = {
@@ -7532,7 +8030,7 @@
           shareSurface: 'stats_modal_share_btn',
         };
         if (r.lives !== undefined) fallbackOpts.lives = r.lives;
-        share(fallbackOpts);
+        window.FootyUI?.share?.(fallbackOpts);
       }
     });
 
@@ -7596,100 +8094,6 @@
   // ── Module: src/footy-ui/js/settings.js ──
   // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
   // and persisted Light Mode / High Contrast Mode preferences.
-
-  const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
-  const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'dark',
-    contrast: 'default',
-  });
-
-  let _memoryDisplayPrefs = null;
-
-  function _normalizePrefs(raw) {
-    const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
-    const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
-    return { theme, contrast };
-  }
-
-  function getDisplayPrefs() {
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const normalized = _normalizePrefs(parsed);
-          _memoryDisplayPrefs = normalized;
-          return { ...normalized };
-        }
-      }
-    } catch (e) {}
-
-    if (_memoryDisplayPrefs) {
-      return { ..._memoryDisplayPrefs };
-    }
-    return { ...DEFAULT_DISPLAY_PREFS };
-  }
-
-  function applyDisplayPrefs(prefs) {
-    const normalized = _normalizePrefs(prefs);
-    _memoryDisplayPrefs = normalized;
-
-    if (typeof document !== 'undefined' && document.documentElement) {
-      const root = document.documentElement;
-      if (typeof root.setAttribute === 'function') {
-        root.setAttribute('data-theme', normalized.theme);
-        root.setAttribute('data-contrast', normalized.contrast);
-      }
-      if (root.classList) {
-        if (normalized.theme === 'light') {
-          root.classList.remove('dark');
-        } else {
-          root.classList.add('dark');
-        }
-      }
-    }
-
-    return normalized;
-  }
-
-  function setDisplayPrefs(partial) {
-    const current = getDisplayPrefs();
-    const next = _normalizePrefs({ ...current, ...(partial || {}) });
-    _memoryDisplayPrefs = next;
-
-    try {
-      if (typeof localStorage !== 'undefined' && localStorage) {
-        localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
-      }
-    } catch (e) {}
-
-    applyDisplayPrefs(next);
-    _syncSettingsSwitchStates(next);
-
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      try {
-        const evt =
-          typeof CustomEvent === 'function'
-            ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
-            : { type: 'footy:display-prefs-changed', detail: { ...next } };
-        window.dispatchEvent(evt);
-      } catch (e) {}
-    }
-
-    return next;
-  }
-
-  function _syncSettingsSwitchStates(prefs) {
-    const current = _normalizePrefs(prefs);
-    $id('fa-toggle-dark-theme')?.setAttribute?.(
-      'aria-checked',
-      current.theme === 'dark' ? 'true' : 'false'
-    );
-    $id('fa-toggle-high-contrast')?.setAttribute?.(
-      'aria-checked',
-      current.contrast === 'high' ? 'true' : 'false'
-    );
-  }
 
   function _ensureSettingsModal() {
     let modal = $id('fa-settings-modal');
@@ -8251,17 +8655,6 @@
     return banner;
   }
 
-  const isPendingLeagueLoad = (gameId) =>
-    Boolean(
-      typeof window !== 'undefined' &&
-      window.FootyLeagueMode?.parseLeagueParams?.(
-        window.location?.search,
-        window.location?.pathname,
-        gameId
-      ) &&
-      !window.FootyLeagueMode.active
-    );
-
   function initChallenge() {
     if (typeof window === 'undefined' || !window.location) return null;
     const meta = getActiveGameMetadata();
@@ -8481,17 +8874,6 @@
       payload.rarityScore = Math.round(Number(opts.rarityScore));
     }
     return payload;
-  }
-
-  function extractRarityEventFields(opts) {
-    if (!opts || !Number.isFinite(opts.rarityScore)) return;
-    const tier = opts.rarityTierKey || opts.rarityTier;
-    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
-    return {
-      rarity_score: Math.round(opts.rarityScore),
-      ...(tier && { rarity_tier: tier }),
-      ...(pick && { rarest_pick: pick }),
-    };
   }
 
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
@@ -8971,23 +9353,6 @@
     );
   }
 
-  function remapEmojiGrid(gridStr) {
-    if (!gridStr) return '';
-    const { contrast, theme } = getDisplayPrefs();
-    let out = String(gridStr);
-    if (contrast === 'high') out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-    return theme === 'light' ? out.replace(/⬛/g, '⬜') : out;
-  }
-
-  function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-    let out = '';
-    for (let i = 0; i < maxScore; i++) {
-      if (i && !(i % 5)) out += '\n';
-      out += i < score ? '🟩' : isPartial ? '🟨' : '⬛';
-    }
-    return remapEmojiGrid(out);
-  }
-
   function _showManualCopyBox(text) {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     const isEs = isSpanishLocale();
@@ -9077,113 +9442,9 @@
   // ── Module: src/footy-ui/js/var.js ──
   // VAR (Video Assistant Referee) Review System & Wrong Guess Badge Renderer
 
-  // ── VAR System State ──────────────────────────────────────────
-  const varState = {
-    checkedPlayers: new Set(),
-    tokens: 1, // Player starts with 1 token!
-    successfulUses: 0, // Number of successful appeals
-    maxSuccess: 3, // Hard cap: max 3 successful reviews per game
-  };
-
-  const activeWrongGuessesInstances = new Set();
-
   const ephemeralVarToken =
     (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
     (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
-
-  function canAppealGuessWithVar(normGuess) {
-    if (!normGuess) return false;
-    return (
-      varState.tokens > 0 &&
-      varState.successfulUses < varState.maxSuccess &&
-      !varState.checkedPlayers.has(normGuess)
-    );
-  }
-
-  function createVarLifecycleController(cfg = {}) {
-    const isFn = (v) => typeof v === 'function';
-    const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
-    const defMs = toMs(cfg.defaultDelayMs, 5800);
-    let timer = null;
-    let suppress = false;
-    let lastLc = null;
-    let lastEnd = null;
-    const isOver = (o) => {
-      const f = o !== undefined ? o : cfg.isGameOver;
-      return !!(isFn(f) ? f() : f);
-    };
-    const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
-    const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
-    const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
-    const clearPendingLoss = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-    const schedulePendingLoss = (ms = defMs, ov = {}) => {
-      clearPendingLoss();
-      timer = setTimeout(
-        () => {
-          timer = null;
-          if (isOver(ov.isGameOver)) return;
-          if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
-          if (
-            typeof document !== 'undefined' &&
-            document.querySelector?.('.fa-var-modal-backdrop')
-          ) {
-            schedulePendingLoss(1000, ov);
-            return;
-          }
-          getEnd(ov.onEndGame)?.();
-        },
-        toMs(ms, defMs)
-      );
-    };
-    const handleLifeLoss = ({
-      livesCtrl,
-      guessName,
-      onEndGame,
-      delayMs = defMs,
-      amount = 1,
-    } = {}) => {
-      const lc = getLc(livesCtrl);
-      if (lc) lastLc = lc;
-      if (isFn(onEndGame)) lastEnd = onEndGame;
-      if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
-      const isFinalLife = lc.get ? lc.get() <= amount : false;
-      const varAvailable = isFinalLife && canOfferVar(guessName);
-      suppress = varAvailable;
-      try {
-        lc.lose(amount);
-      } finally {
-        suppress = false;
-      }
-      const isDead = !!lc.isDead?.();
-      if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
-      return { isFinalLife, varAvailable, isDead };
-    };
-    const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
-      if (isOver(isGameOver)) return false;
-      if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
-        return false;
-      }
-      if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
-        return false;
-      const out = isFn(onApprove) ? onApprove(res) : true;
-      if (out === false) return false;
-      clearPendingLoss();
-      return out === undefined ? true : !!out;
-    };
-    return {
-      canOfferVar,
-      handleLifeLoss,
-      schedulePendingLoss,
-      clearPendingLoss,
-      guardApproval,
-      isAutoDeadSuppressed: () => suppress,
-    };
-  }
 
   function refreshAllWrongGuessVarButtons() {
     activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
@@ -9321,7 +9582,7 @@
       bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
     } else if (canShowReportIssue) {
       bindAction('#fa-feedback-report-btn', (triggerEl) =>
-        openFeedback({
+        window.FootyUI?.openFeedback?.({
           category: 'Wrong / Missing Answer',
           guess: opts.guess || '',
           gameId,
@@ -9844,247 +10105,6 @@
     }
   }
 
-  // ────────────────────────────────────────────────────────
-  // 6. FootyWrongGuesses — Wrong guess badge renderer
-  // ────────────────────────────────────────────────────────
-  /**
-   * @param {string} sectionId   — ID of the wrapper section (hidden by default)
-   * @param {string} containerId — ID of the flex container for badges
-   */
-  function FootyWrongGuesses(sectionId, containerId) {
-    let section = $id(sectionId);
-    let container = $id(containerId);
-
-    // Auto-correct if arguments were passed in reverse
-    if (
-      section &&
-      typeof sectionId === 'string' &&
-      sectionId.includes('container') &&
-      typeof containerId === 'string' &&
-      containerId.includes('section')
-    ) {
-      const tmp = section;
-      section = container;
-      container = tmp;
-    }
-
-    const entries = new Map();
-    const varAppeals = new Map();
-    const badgeElements = new Map();
-
-    function parseEntry(item) {
-      if (!item) return null;
-      if (typeof item === 'object') {
-        const label = String(item.Name || item.name || item.player_name || '').trim();
-        const rawId = item.player_id ?? item.id;
-        const id = (rawId != null && String(rawId).trim()) || null;
-        const norm = label ? normalizeStr(label) : '';
-        if (!norm && !id) return null;
-        return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
-      }
-      const label = String(item).trim();
-      const norm = normalizeStr(label);
-      if (!norm) return null;
-      return { id: null, label, norm, key: norm };
-    }
-
-    function findMatchKey(parsed) {
-      if (!parsed) return null;
-      if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-      const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
-      let fallbackKey = null;
-      entries.forEach((entry, k) => {
-        if (parsed.id !== null && entry.id !== null) {
-          if (entry.id === parsed.id) {
-            fallbackKey = k;
-          } else if (
-            !(isNumQuery && /^\d+$/.test(entry.id)) &&
-            parsed.norm &&
-            entry.norm === parsed.norm
-          ) {
-            fallbackKey = k;
-          }
-        } else if (parsed.norm && entry.norm === parsed.norm) {
-          fallbackKey = k;
-        }
-      });
-      return fallbackKey;
-    }
-
-    function renderBadgeVarButton(badge, entryKey) {
-      if (!badge) return;
-      const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
-      const appealOpts = varAppeals.get(entryKey);
-      const entry = entries.get(entryKey);
-      const varNorm = (entry && entry.norm) || entryKey;
-      const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
-
-      if (!eligible) {
-        existingBtn?.remove?.();
-        badge.classList?.remove('has-var-action');
-        return;
-      }
-
-      badge.classList?.add('has-var-action');
-      if (existingBtn) return;
-
-      const btn = $el('button');
-      btn.type = 'button';
-      btn.className = 'fa-wrong-var-btn';
-      btn.textContent = uiT('var_check_btn', 'Check VAR');
-      btn.setAttribute?.(
-        'aria-label',
-        uiT('var_check_for_aria', { guess: appealOpts.guess }, `Check VAR for ${appealOpts.guess}`)
-      );
-      btn.addEventListener?.('click', (e) => {
-        e.stopPropagation();
-        document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
-        const latestOpts = varAppeals.get(entryKey) || appealOpts;
-        if (latestOpts) startVarReview(latestOpts);
-      });
-      badge.appendChild?.(btn);
-    }
-
-    this.has = (item) => {
-      const parsed = parseEntry(item);
-      return parsed ? findMatchKey(parsed) !== null : false;
-    };
-
-    this.getAll = () =>
-      Array.from(entries.values()).map((e) =>
-        e.id !== null ? { name: e.label, player_id: e.id } : e.norm
-      );
-    this.getGuesses = this.getAll;
-
-    this.setVarAppeal = (item, appealOpts) => {
-      if (!item || !appealOpts) return;
-      const key = findMatchKey(parseEntry(item));
-      if (!key) return;
-      varAppeals.set(key, appealOpts);
-      renderBadgeVarButton(badgeElements.get(key), key);
-    };
-
-    this.refreshVarButtons = () => {
-      badgeElements.forEach((badge, key) => {
-        renderBadgeVarButton(badge, key);
-      });
-    };
-
-    this.restore = (list) => {
-      if (Array.isArray(list)) {
-        list.forEach((item) => {
-          if (item) this.add(item);
-        });
-      }
-    };
-
-    this.add = (item, appealOpts) => {
-      const parsed = parseEntry(item);
-      if (!parsed) return;
-      const existingKey = findMatchKey(parsed);
-      if (existingKey !== null) {
-        if (appealOpts) {
-          this.setVarAppeal(item, appealOpts);
-        }
-        return;
-      }
-      entries.set(parsed.key, parsed);
-      if (appealOpts) {
-        varAppeals.set(parsed.key, appealOpts);
-      }
-
-      section?.classList.remove('hidden');
-      const badge = $el('span');
-      badge.className = 'fa-wrong-badge';
-      if (badge.dataset) {
-        badge.dataset.guessNorm = parsed.norm;
-        badge.dataset.guessKey = parsed.key;
-      } else {
-        badge._guessNorm = parsed.norm;
-        badge._guessKey = parsed.key;
-      }
-
-      if (typeof badge.appendChild === 'function') {
-        const nameSpan = $el('span');
-        nameSpan.className = 'fa-wrong-badge-name';
-        nameSpan.textContent = parsed.label;
-        badge.appendChild(nameSpan);
-      } else {
-        badge.textContent = parsed.label;
-      }
-
-      badgeElements.set(parsed.key, badge);
-      renderBadgeVarButton(badge, parsed.key);
-      container?.appendChild(badge);
-    };
-
-    this.delete = (item) => {
-      const parsed = parseEntry(item);
-      if (!parsed) return;
-      const key = findMatchKey(parsed);
-      if (!key) return;
-      const removed = entries.get(key);
-      entries.delete(key);
-      varAppeals.delete(key);
-      badgeElements.delete(key);
-
-      if (container) {
-        const badges = container.querySelectorAll('.fa-wrong-badge');
-        badges.forEach((b) => {
-          const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
-          const badgeNorm =
-            (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
-          if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
-            b.remove();
-          }
-        });
-      }
-      if (entries.size === 0 && section) {
-        section.classList.add('hidden');
-      }
-    };
-    this.remove = this.delete;
-
-    this.clear = () => {
-      entries.clear();
-      varAppeals.clear();
-      badgeElements.clear();
-      if (container) container.innerHTML = '';
-      section?.classList.add('hidden');
-    };
-
-    activeWrongGuessesInstances.add(this);
-  }
-
-  function resolveOverridePlayerId(ov, list, opts) {
-    if (!ov || typeof ov !== 'object') return null;
-    const idOf = (v) => {
-      const s = String(v ?? '').trim();
-      return s && s !== '0' ? (typeof v === 'string' ? s : v) : null;
-    };
-    let id = idOf(ov.player_id);
-    if (id !== null) return id;
-    const raw = String(ov.player_name || '').trim();
-    const name = normalizeStr(raw);
-    if (!name) return null;
-    const nat = normalizeStr(opts?.nationality || ov.nationality);
-    const scan = (arr) => {
-      for (const p of arr || []) {
-        const pid = idOf(p?.player_id);
-        if (pid === null || normalizeStr(p.Name || p.name) !== name) continue;
-        if (!nat || normalizeStr(p.Nationality || p.nationality) === nat) return pid;
-        id ??= pid;
-      }
-      return id;
-    };
-    const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
-    return (
-      scan(list) ??
-      (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
-      idOf(cat?.findCached?.('players', raw)?.player_id)
-    );
-  }
-
   // ── Module: src/footy-ui/js/modal.js ──
   // End-game modal (win / partial / loss) & post-game reopen bar
 
@@ -10605,7 +10625,7 @@
         emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
         emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
         emojiPreviewEl.onclick = () =>
-          share({ ...opts, shareSurface: 'result_modal_emoji_preview' });
+          window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
       }
 
       // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
@@ -10692,8 +10712,23 @@
           const nameInput =
             $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
           if (nameInput) {
-            nameInput.value = getChallengeName();
-            const syncName = () => setChallengeName(nameInput.value);
+            const syncApi = window.FootyUI?._challengeApi;
+            if (syncApi) {
+              nameInput.value = syncApi.getChallengeName();
+            } else {
+              try {
+                nameInput.value = (localStorage.getItem('fa_challenge_name') || '').slice(0, 16);
+              } catch (_) {
+                nameInput.value = '';
+              }
+            }
+            const syncName = () => {
+              if (window.FootyUI?._challengeApi) {
+                window.FootyUI._challengeApi.setChallengeName(nameInput.value);
+              } else {
+                window.FootyUI?.setChallengeName?.(nameInput.value);
+              }
+            };
             nameInput.oninput = syncName;
             nameInput.onchange = syncName;
             nameInput.addEventListener?.('input', syncName);
@@ -10702,121 +10737,136 @@
       }
 
       // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
-      try {
-        const activeChallenge = getActiveChallenge(
-          activeGameId,
-          resolvedPuzzleNum,
-          meta.leagueSlug
-        );
-        const comparison =
-          activeChallenge && opts.score !== undefined
-            ? compareChallengeResults(
-                {
-                  gameId: activeGameId,
-                  score: opts.score,
-                  maxScore: opts.maxScore,
-                  lives: opts.lives,
-                  won: Boolean(opts.won),
-                  outcome,
-                  rarityScore: opts.rarityScore,
-                },
-                activeChallenge
-              )
-            : null;
-
-        let h2hEl = $id('fa-modal-h2h');
-        if (comparison && modal && modalCard && typeof document.createElement === 'function') {
-          const safeFriendName = comparison.challengerName
-            ? escapeStatsHtml(comparison.challengerName)
-            : '';
-          const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
-          const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
-          const v = comparison.verdict;
-          const verdictText =
-            v === 'tie'
-              ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
-              : v === 'win'
-                ? safeFriendName
-                  ? t(
-                      'challenge_h2h_win_named',
-                      { name: safeFriendName },
-                      isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
-                    )
-                  : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
-                : safeFriendName
-                  ? t(
-                      'challenge_h2h_loss_named',
-                      { name: safeFriendName },
-                      isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
-                    )
-                  : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
-          const challengeBackLabel = t(
-            'challenge_back_btn',
-            isEs ? 'Retar de Vuelta' : 'Challenge Back'
+      const renderH2HComparison = (challengeApi) => {
+        try {
+          const activeChallenge = challengeApi.getActiveChallenge(
+            activeGameId,
+            resolvedPuzzleNum,
+            meta.leagueSlug
           );
+          const comparison =
+            activeChallenge && opts.score !== undefined
+              ? challengeApi.compareChallengeResults(
+                  {
+                    gameId: activeGameId,
+                    score: opts.score,
+                    maxScore: opts.maxScore,
+                    lives: opts.lives,
+                    won: Boolean(opts.won),
+                    outcome,
+                    rarityScore: opts.rarityScore,
+                  },
+                  activeChallenge
+                )
+              : null;
 
-          if (!h2hEl) {
-            h2hEl = $el('div');
-            h2hEl.id = 'fa-modal-h2h';
-            h2hEl.setAttribute?.('role', 'region');
-            const refEl =
-              emojiPreviewEl?.parentElement === modalCard
-                ? emojiPreviewEl
-                : shareActionRow?.parentElement === modalCard
-                  ? shareActionRow
-                  : null;
-            if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
-            else modalCard.appendChild?.(h2hEl);
-          }
-          const tieNote =
-            comparison.tieBreaker === 'rarity'
-              ? v === 'win'
-                ? isEs
-                  ? ' (Ganado por Rareza)'
-                  : ' (Won on Rarity)'
-                : isEs
-                  ? ' (Perdido por Rareza)'
-                  : ' (Lost on Rarity)'
+          let h2hEl = $id('fa-modal-h2h');
+          if (comparison && modal && modalCard && typeof document.createElement === 'function') {
+            const safeFriendName = comparison.challengerName
+              ? escapeStatsHtml(comparison.challengerName)
               : '';
-          const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-          const h2hCol = (lbl, sc, lv, r) =>
-            `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
-          h2hEl.className = `is-${v}`;
-          h2hEl.setAttribute?.('data-verdict', v);
-          h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
-          h2hEl.innerHTML =
-            `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
-            `<div class="fa-h2h-vs">VS</div>` +
-            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
-            `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+            const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
+            const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
+            const v = comparison.verdict;
+            const verdictText =
+              v === 'tie'
+                ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
+                : v === 'win'
+                  ? safeFriendName
+                    ? t(
+                        'challenge_h2h_win_named',
+                        { name: safeFriendName },
+                        isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
+                      )
+                    : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
+                  : safeFriendName
+                    ? t(
+                        'challenge_h2h_loss_named',
+                        { name: safeFriendName },
+                        isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
+                      )
+                    : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
+            const challengeBackLabel = t(
+              'challenge_back_btn',
+              isEs ? 'Retar de Vuelta' : 'Challenge Back'
+            );
 
-          const challengeBackBtn =
-            $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
-          if (challengeBackBtn) {
-            challengeBackBtn.onclick = (e) => {
-              e?.preventDefault?.();
-              share(Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' }));
-            };
-          }
+            if (!h2hEl) {
+              h2hEl = $el('div');
+              h2hEl.id = 'fa-modal-h2h';
+              h2hEl.setAttribute?.('role', 'region');
+              const refEl =
+                emojiPreviewEl?.parentElement === modalCard
+                  ? emojiPreviewEl
+                  : shareActionRow?.parentElement === modalCard
+                    ? shareActionRow
+                    : null;
+              if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
+              else modalCard.appendChild?.(h2hEl);
+            }
+            const tieNote =
+              comparison.tieBreaker === 'rarity'
+                ? v === 'win'
+                  ? isEs
+                    ? ' (Ganado por Rareza)'
+                    : ' (Won on Rarity)'
+                  : isEs
+                    ? ' (Perdido por Rareza)'
+                    : ' (Lost on Rarity)'
+                : '';
+            const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+            const h2hCol = (lbl, sc, lv, r) =>
+              `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
+            h2hEl.className = `is-${v}`;
+            h2hEl.setAttribute?.('data-verdict', v);
+            h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
+            h2hEl.innerHTML =
+              `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
+              `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
+              `<div class="fa-h2h-vs">VS</div>` +
+              `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
+              `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
-          if (!isRestore && !hasTrackedChallengeEnd) {
-            hasTrackedChallengeEnd = true;
-            trackEvent('challenge_completed', {
-              gameId: activeGameId,
-              puzzleNum: resolvedPuzzleNum,
-              score: opts.score,
-              maxScore: opts.maxScore,
-              lives: opts.lives,
-              won: opts.won,
-              outcome,
-              challenge_result: comparison.verdict,
-            });
+            const challengeBackBtn =
+              $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
+            if (challengeBackBtn) {
+              challengeBackBtn.onclick = (e) => {
+                e?.preventDefault?.();
+                window.FootyUI?.share?.(
+                  Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' })
+                );
+              };
+            }
+
+            if (!isRestore && !hasTrackedChallengeEnd) {
+              hasTrackedChallengeEnd = true;
+              trackEvent('challenge_completed', {
+                gameId: activeGameId,
+                puzzleNum: resolvedPuzzleNum,
+                score: opts.score,
+                maxScore: opts.maxScore,
+                lives: opts.lives,
+                won: opts.won,
+                outcome,
+                challenge_result: comparison.verdict,
+              });
+            }
+          } else if (h2hEl) {
+            h2hEl.classList?.add('hidden');
           }
-        } else if (h2hEl) {
-          h2hEl.classList?.add('hidden');
-        }
-      } catch (_) {}
+        } catch (_) {}
+      };
+
+      if (window.FootyUI?._challengeApi) {
+        renderH2HComparison(window.FootyUI._challengeApi);
+      } else if (runtimeState.activeChallenge) {
+        window.FootyUI?._loadChallenge?.()
+          .then(renderH2HComparison)
+          .catch(() => {});
+      } else {
+        const h2hEl = $id('fa-modal-h2h');
+        if (h2hEl) h2hEl.classList?.add('hidden');
+      }
 
       const bindShare = (btn, fn) => {
         if (btn)
@@ -10825,11 +10875,19 @@
             fn();
           };
       };
-      bindShare(waBtn, () => shareWhatsApp({ ...opts, shareSurface: 'result_modal_whatsapp_btn' }));
-      bindShare(copyBtn, () =>
-        share({ ...opts, forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
+      bindShare(waBtn, () =>
+        window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
       );
-      bindShare(shareBtn, () => share({ ...opts, shareSurface: 'result_modal_share_btn' }));
+      bindShare(copyBtn, () =>
+        window.FootyUI?.share?.({
+          ...opts,
+          forceClipboard: true,
+          shareSurface: 'result_modal_copy_btn',
+        })
+      );
+      bindShare(shareBtn, () =>
+        window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
+      );
 
       // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
       try {
@@ -11188,18 +11246,6 @@
   }
 
   // ── Module: src/footy-ui/js/index.js ──
-  /**
-   * footy-ui.js — Playmaker Shared Component Library
-   *
-   * Loaded by every game BEFORE the game-specific script.
-   * Exposes a global `FootyUI` object with factory methods for all
-   * shared game components: autocomplete dropdown, lives, hints,
-   * end-game modal, share, localStorage storage, and back-in-time.
-   *
-   * Modular source lives under `src/footy-ui/js/` and is bundled into
-   * `games/footy-ui.js` and `games/footy-ui.min.js` via `npm run build:runtime`.
-   */
-
   function initFootyUIRuntime(global) {
     if (enforceCanonicalDomain()) {
       return;
@@ -11208,6 +11254,12 @@
     bindGameStartListeners();
 
     const _te = (name) => (params) => trackEvent(name, params);
+    const _challengeApi = {
+      getActiveChallenge,
+      compareChallengeResults,
+      getChallengeName,
+      setChallengeName,
+    };
 
     // ────────────────────────────────────────────────────────
     // Public API
@@ -11313,6 +11365,8 @@
       dismissChallengeBanner,
       renderChallengeBanner,
       initChallenge,
+      _challengeApi,
+      _loadChallenge: () => Promise.resolve(_challengeApi),
       initGameSuggestions,
       GAMES_REGISTRY,
       FootyDailyProgress,

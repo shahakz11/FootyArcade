@@ -17,6 +17,9 @@ import {
   ICON_HOME,
   ICON_HISTORY,
   ICON_SPORTS_SOCCER,
+  buildEmojiGrid,
+  remapEmojiGrid,
+  extractRarityEventFields,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -24,19 +27,6 @@ import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
-import {
-  getActiveChallenge,
-  compareChallengeResults,
-  getChallengeName,
-  setChallengeName,
-} from './challenge.js';
-import {
-  share,
-  shareWhatsApp,
-  buildEmojiGrid,
-  remapEmojiGrid,
-  extractRarityEventFields,
-} from './share.js';
 
 // ────────────────────────────────────────────────────────
 // 3. FootyModal — End-game modal (success / failure)
@@ -554,7 +544,8 @@ export function FootyModal(cfg) {
           : '';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
       emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
-      emojiPreviewEl.onclick = () => share({ ...opts, shareSurface: 'result_modal_emoji_preview' });
+      emojiPreviewEl.onclick = () =>
+        window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
 
     // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
@@ -641,8 +632,23 @@ export function FootyModal(cfg) {
         const nameInput =
           $id('fa-challenge-name-input') || nameWrap.querySelector?.('#fa-challenge-name-input');
         if (nameInput) {
-          nameInput.value = getChallengeName();
-          const syncName = () => setChallengeName(nameInput.value);
+          const syncApi = window.FootyUI?._challengeApi;
+          if (syncApi) {
+            nameInput.value = syncApi.getChallengeName();
+          } else {
+            try {
+              nameInput.value = (localStorage.getItem('fa_challenge_name') || '').slice(0, 16);
+            } catch (_) {
+              nameInput.value = '';
+            }
+          }
+          const syncName = () => {
+            if (window.FootyUI?._challengeApi) {
+              window.FootyUI._challengeApi.setChallengeName(nameInput.value);
+            } else {
+              window.FootyUI?.setChallengeName?.(nameInput.value);
+            }
+          };
           nameInput.oninput = syncName;
           nameInput.onchange = syncName;
           nameInput.addEventListener?.('input', syncName);
@@ -651,117 +657,136 @@ export function FootyModal(cfg) {
     }
 
     // Head-to-Head Challenge Comparison Card (#fa-modal-h2h)
-    try {
-      const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum, meta.leagueSlug);
-      const comparison =
-        activeChallenge && opts.score !== undefined
-          ? compareChallengeResults(
-              {
-                gameId: activeGameId,
-                score: opts.score,
-                maxScore: opts.maxScore,
-                lives: opts.lives,
-                won: Boolean(opts.won),
-                outcome,
-                rarityScore: opts.rarityScore,
-              },
-              activeChallenge
-            )
-          : null;
-
-      let h2hEl = $id('fa-modal-h2h');
-      if (comparison && modal && modalCard && typeof document.createElement === 'function') {
-        const safeFriendName = comparison.challengerName
-          ? escapeStatsHtml(comparison.challengerName)
-          : '';
-        const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
-        const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
-        const v = comparison.verdict;
-        const verdictText =
-          v === 'tie'
-            ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
-            : v === 'win'
-              ? safeFriendName
-                ? t(
-                    'challenge_h2h_win_named',
-                    { name: safeFriendName },
-                    isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
-                  )
-                : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
-              : safeFriendName
-                ? t(
-                    'challenge_h2h_loss_named',
-                    { name: safeFriendName },
-                    isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
-                  )
-                : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
-        const challengeBackLabel = t(
-          'challenge_back_btn',
-          isEs ? 'Retar de Vuelta' : 'Challenge Back'
+    const renderH2HComparison = (challengeApi) => {
+      try {
+        const activeChallenge = challengeApi.getActiveChallenge(
+          activeGameId,
+          resolvedPuzzleNum,
+          meta.leagueSlug
         );
+        const comparison =
+          activeChallenge && opts.score !== undefined
+            ? challengeApi.compareChallengeResults(
+                {
+                  gameId: activeGameId,
+                  score: opts.score,
+                  maxScore: opts.maxScore,
+                  lives: opts.lives,
+                  won: Boolean(opts.won),
+                  outcome,
+                  rarityScore: opts.rarityScore,
+                },
+                activeChallenge
+              )
+            : null;
 
-        if (!h2hEl) {
-          h2hEl = $el('div');
-          h2hEl.id = 'fa-modal-h2h';
-          h2hEl.setAttribute?.('role', 'region');
-          const refEl =
-            emojiPreviewEl?.parentElement === modalCard
-              ? emojiPreviewEl
-              : shareActionRow?.parentElement === modalCard
-                ? shareActionRow
-                : null;
-          if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
-          else modalCard.appendChild?.(h2hEl);
-        }
-        const tieNote =
-          comparison.tieBreaker === 'rarity'
-            ? v === 'win'
-              ? isEs
-                ? ' (Ganado por Rareza)'
-                : ' (Won on Rarity)'
-              : isEs
-                ? ' (Perdido por Rareza)'
-                : ' (Lost on Rarity)'
+        let h2hEl = $id('fa-modal-h2h');
+        if (comparison && modal && modalCard && typeof document.createElement === 'function') {
+          const safeFriendName = comparison.challengerName
+            ? escapeStatsHtml(comparison.challengerName)
             : '';
-        const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
-        const h2hCol = (lbl, sc, lv, r) =>
-          `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
-        h2hEl.className = `is-${v}`;
-        h2hEl.setAttribute?.('data-verdict', v);
-        h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
-        h2hEl.innerHTML =
-          `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
-          `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
-          `<div class="fa-h2h-vs">VS</div>` +
-          `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
-          `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
+          const friendLabel = safeFriendName || t('challenge_friend', isEs ? 'Amigo' : 'Friend');
+          const youLabel = t('challenge_you', isEs ? 'Tú' : 'You');
+          const v = comparison.verdict;
+          const verdictText =
+            v === 'tie'
+              ? t('challenge_h2h_tie', isEs ? '¡Empate!' : "It's a tie!")
+              : v === 'win'
+                ? safeFriendName
+                  ? t(
+                      'challenge_h2h_win_named',
+                      { name: safeFriendName },
+                      isEs ? `¡Superaste a ${safeFriendName}!` : `You beat ${safeFriendName}!`
+                    )
+                  : t('challenge_h2h_win', isEs ? '¡Ganaste el reto!' : 'You won the challenge!')
+                : safeFriendName
+                  ? t(
+                      'challenge_h2h_loss_named',
+                      { name: safeFriendName },
+                      isEs ? `¡Gana ${safeFriendName}!` : `${safeFriendName} wins!`
+                    )
+                  : t('challenge_h2h_loss', isEs ? '¡Te superaron!' : 'Challenger wins!');
+          const challengeBackLabel = t(
+            'challenge_back_btn',
+            isEs ? 'Retar de Vuelta' : 'Challenge Back'
+          );
 
-        const challengeBackBtn =
-          $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
-        if (challengeBackBtn) {
-          challengeBackBtn.onclick = (e) => {
-            e?.preventDefault?.();
-            share(Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' }));
-          };
-        }
+          if (!h2hEl) {
+            h2hEl = $el('div');
+            h2hEl.id = 'fa-modal-h2h';
+            h2hEl.setAttribute?.('role', 'region');
+            const refEl =
+              emojiPreviewEl?.parentElement === modalCard
+                ? emojiPreviewEl
+                : shareActionRow?.parentElement === modalCard
+                  ? shareActionRow
+                  : null;
+            if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
+            else modalCard.appendChild?.(h2hEl);
+          }
+          const tieNote =
+            comparison.tieBreaker === 'rarity'
+              ? v === 'win'
+                ? isEs
+                  ? ' (Ganado por Rareza)'
+                  : ' (Won on Rarity)'
+                : isEs
+                  ? ' (Perdido por Rareza)'
+                  : ' (Lost on Rarity)'
+              : '';
+          const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+          const h2hCol = (lbl, sc, lv, r) =>
+            `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
+          h2hEl.className = `is-${v}`;
+          h2hEl.setAttribute?.('data-verdict', v);
+          h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
+          h2hEl.innerHTML =
+            `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
+            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
+            `<div class="fa-h2h-vs">VS</div>` +
+            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
+            `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
-        if (!isRestore && !hasTrackedChallengeEnd) {
-          hasTrackedChallengeEnd = true;
-          trackEvent('challenge_completed', {
-            gameId: activeGameId,
-            puzzleNum: resolvedPuzzleNum,
-            score: opts.score,
-            maxScore: opts.maxScore,
-            lives: opts.lives,
-            won: opts.won,
-            outcome,
-            challenge_result: comparison.verdict,
-          });
+          const challengeBackBtn =
+            $id('fa-challenge-back-btn') || h2hEl.querySelector?.('#fa-challenge-back-btn');
+          if (challengeBackBtn) {
+            challengeBackBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              window.FootyUI?.share?.(
+                Object.assign({}, opts, { shareSurface: 'result_modal_challenge_back' })
+              );
+            };
+          }
+
+          if (!isRestore && !hasTrackedChallengeEnd) {
+            hasTrackedChallengeEnd = true;
+            trackEvent('challenge_completed', {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              lives: opts.lives,
+              won: opts.won,
+              outcome,
+              challenge_result: comparison.verdict,
+            });
+          }
+        } else if (h2hEl) {
+          h2hEl.classList?.add('hidden');
         }
-      } else if (h2hEl) {
-        h2hEl.classList?.add('hidden');
-      }
-    } catch (_) {}
+      } catch (_) {}
+    };
+
+    if (window.FootyUI?._challengeApi) {
+      renderH2HComparison(window.FootyUI._challengeApi);
+    } else if (runtimeState.activeChallenge) {
+      window.FootyUI?._loadChallenge?.()
+        .then(renderH2HComparison)
+        .catch(() => {});
+    } else {
+      const h2hEl = $id('fa-modal-h2h');
+      if (h2hEl) h2hEl.classList?.add('hidden');
+    }
 
     const bindShare = (btn, fn) => {
       if (btn)
@@ -770,11 +795,19 @@ export function FootyModal(cfg) {
           fn();
         };
     };
-    bindShare(waBtn, () => shareWhatsApp({ ...opts, shareSurface: 'result_modal_whatsapp_btn' }));
-    bindShare(copyBtn, () =>
-      share({ ...opts, forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
+    bindShare(waBtn, () =>
+      window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
     );
-    bindShare(shareBtn, () => share({ ...opts, shareSurface: 'result_modal_share_btn' }));
+    bindShare(copyBtn, () =>
+      window.FootyUI?.share?.({
+        ...opts,
+        forceClipboard: true,
+        shareSurface: 'result_modal_copy_btn',
+      })
+    );
+    bindShare(shareBtn, () =>
+      window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
+    );
 
     // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
     try {

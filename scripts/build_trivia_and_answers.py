@@ -24,6 +24,7 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
+from scripts.build_content_hubs import translate_match_round
 from scripts.jsonld_graph import (
     ORG_ID,
     WEBSITE_ID,
@@ -419,6 +420,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         mdate = r.get("date", "")
         stadium = r.get("stadium", "")
         mround = r.get("round", "")
+        mround_es = translate_match_round(mround, "es")
         easy.append(
             {
                 "difficulty": "easy",
@@ -430,7 +432,7 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
                 "source_csv": "daily_linem_up_games.csv",
                 "q_en": f"What was the final score of the classic {clash} clash ({mround}, {mdate}) at {stadium}, and which 6 stars are featured as hidden starters?",
                 "a_en": f"{hclub} {hscore}–{ascore} {aclub}. Hidden starters in Playmaker's verified lineup: {', '.join(home_hidden)} ({hclub}) and {', '.join(away_hidden)} ({aclub}).",
-                "q_es": f"¿Cuál fue el marcador final del clásico {clash} ({mround}, {mdate}) en {stadium} y qué 6 titulares ocultos protagonizan el reto?",
+                "q_es": f"¿Cuál fue el marcador final del clásico {clash} ({mround_es}, {mdate}) en {stadium} y qué 6 titulares ocultos protagonizan el reto?",
                 "a_es": f"{hclub} {hscore}–{ascore} {aclub}. Titulares ocultos verificados: {', '.join(home_hidden)} ({hclub}) y {', '.join(away_hidden)} ({aclub}).",
             }
         )
