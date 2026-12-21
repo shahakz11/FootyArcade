@@ -24,23 +24,6 @@ const getFeedbackPreviewNotice = (isEs) =>
       : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
   );
 
-const feedbackLabels = (isEs) => ({
-  submit: _tKey('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT'),
-  submitting: _tKey('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...'),
-  archive: _tKey('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
-  guess: _tKey('feedback_guess_label', isEs ? 'Respuesta' : 'Guess'),
-});
-
-const formatContextPill = (label, pnum, isArchive, guess, labels) =>
-  [
-    label,
-    pnum && `Puzzle #${pnum}`,
-    isArchive && labels.archive,
-    guess && `${labels.guess}: ${guess}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
 export async function submitFeedbackPayload(rawPayload) {
   const isEs = isSpanishLocale();
   const host = window.location.hostname;
@@ -147,7 +130,13 @@ export function initFeedbackSystem() {
   const localePrefix = isEs ? '/es' : '';
   const reportBugPath = `${localePrefix}/report-bug`;
   const contactPath = `${localePrefix}/contact`;
-  const labels = feedbackLabels(isEs);
+  const reportBugLinkText = t(
+    'feedback_report_bug_link',
+    isEs ? 'Reportar un error' : 'Report a Bug'
+  );
+  const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
+  const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
+  const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
   // Create modal
   const modal = $el('div');
@@ -158,14 +147,13 @@ export function initFeedbackSystem() {
   modal.setAttribute('aria-labelledby', 'fa-feedback-title');
   const lblCls =
     'block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5';
-  const cats =
-    'Wrong / Missing Answer:wrong_answer|Player / Transfer Data Error:data_error|Bug Report:bug_report|Suggestion:suggestion|General Contact:general_contact'
-      .split('|')
-      .map((e) => {
-        const [v, k] = e.split(':');
-        return `<option value="${v}">${t(`feedback_cat_${k}`, v)}</option>`;
-      })
-      .join('');
+  const cats = [
+    ['Wrong / Missing Answer', 'feedback_cat_wrong_answer'],
+    ['Player / Transfer Data Error', 'feedback_cat_data_error'],
+    ['Bug Report', 'feedback_cat_bug_report'],
+    ['Suggestion', 'feedback_cat_suggestion'],
+    ['General Contact', 'feedback_cat_general_contact'],
+  ];
   modal.innerHTML =
     `<div class="fa-feedback-modal-card">` +
     `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">${faIconSvg(ICON_CLOSE, 22)}</button>` +
@@ -174,16 +162,17 @@ export function initFeedbackSystem() {
     `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +
     `<form id="fa-feedback-form" class="space-y-4 text-left">` +
     `<div><label for="fa-feedback-category" class="${lblCls}">${t('feedback_category_label', 'Category')}</label>` +
-    `<select id="fa-feedback-category" class="fa-feedback-input" required>${cats}</select></div>` +
+    `<select id="fa-feedback-category" class="fa-feedback-input" required>${cats.map(([v, k]) => `<option value="${v}">${t(k, v)}</option>`).join('')}</select></div>` +
     `<div><label for="fa-feedback-message" class="${lblCls}">${t('feedback_message_label', 'Message')}</label>` +
     `<textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', '')}" required></textarea></div>` +
     `<div><label for="fa-feedback-email" class="${lblCls}">${t('feedback_email_label', 'Email')}</label>` +
     `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
     `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
-    `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${labels.submit}</button></div></form>` +
-    `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${t('feedback_report_bug_link', isEs ? 'Reportar un error' : 'Report a Bug')}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us')}</a></p></div>`;
+    `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
+    `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
   document.body.appendChild(modal);
 
+  const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
   const [
     titleEl,
     subtitleEl,
@@ -198,10 +187,21 @@ export function initFeedbackSystem() {
     closeBtn,
     form,
     submitBtn,
-  ] =
-    'title,subtitle,context-pill,report-bug-link,category,message,email,error,error-msg,retry,close,form,submit'
-      .split(',')
-      .map((s) => modal.querySelector(`#fa-feedback-${s}`));
+  ] = [
+    'title',
+    'subtitle',
+    'context-pill',
+    'report-bug-link',
+    'category',
+    'message',
+    'email',
+    'error',
+    'error-msg',
+    'retry',
+    'close',
+    'form',
+    'submit',
+  ].map(fq);
 
   let activeFeedbackContext = {
     gameId: 'lobby',
@@ -211,7 +211,7 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const setFeedbackStatus = (msg, isInfo) => {
+  const showFeedbackError = (msg, isInfo) => {
     if (errorMsgEl) errorMsgEl.textContent = msg;
     if (errorBox) {
       errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
@@ -244,7 +244,14 @@ export function initFeedbackSystem() {
 
     if (contextPillEl) {
       contextPillEl.textContent = isGamePage
-        ? formatContextPill(getGameDisplayName(gameId), puzzleNum, isBackInTime, guess, labels)
+        ? [
+            getGameDisplayName(gameId),
+            puzzleNum && `Puzzle #${puzzleNum}`,
+            isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
+            guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
         : '';
       contextPillEl.classList[isGamePage ? 'remove' : 'add']('hidden');
       if (subtitleEl) subtitleEl.classList[isGamePage ? 'add' : 'remove']('hidden');
@@ -283,7 +290,7 @@ export function initFeedbackSystem() {
       prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
         ? { triggerEl: prefillOrTrigger }
         : prefillOrTrigger || {};
-    setFeedbackStatus('', false);
+    showFeedbackError('', false);
     syncContextUI(prefill);
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
@@ -328,10 +335,10 @@ export function initFeedbackSystem() {
       guess = '',
     } = activeFeedbackContext;
 
-    setFeedbackStatus('', false);
+    showFeedbackError('', false);
     submitBtn.disabled = true;
     if (retryBtn) retryBtn.disabled = true;
-    submitBtn.textContent = labels.submitting;
+    submitBtn.textContent = submittingLabel;
 
     try {
       const result = await submitFeedbackPayload({
@@ -345,11 +352,11 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result?.skipped) {
-        setFeedbackStatus(getFeedbackPreviewNotice(isEs), true);
+        showFeedbackError(getFeedbackPreviewNotice(isEs), true);
         return;
       }
 
-      setFeedbackStatus('', false);
+      showFeedbackError('', false);
       toast(isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.', 'success');
       trackEvent('feedback_submit', { extraDetails: category });
       if (messageEl) messageEl.value = '';
@@ -357,7 +364,7 @@ export function initFeedbackSystem() {
       closeModal();
     } catch (err) {
       console.error('Feedback:', err);
-      setFeedbackStatus(
+      showFeedbackError(
         isEs
           ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
           : 'Could not send feedback. Your message was preserved — please try again.',
@@ -372,7 +379,7 @@ export function initFeedbackSystem() {
     } finally {
       submitBtn.disabled = false;
       if (retryBtn) retryBtn.disabled = false;
-      submitBtn.textContent = labels.submit;
+      submitBtn.textContent = submitLabel;
     }
   };
 
@@ -427,8 +434,13 @@ export function initContactForm() {
   if (!form) return;
 
   const isEs = isSpanishLocale();
-  const [categoryEl, emailEl, messageEl, statusEl, submitBtn] =
-    'category,email,message,status,submit'.split(',').map((s) => $id(`contact-${s}`));
+  const [categoryEl, emailEl, messageEl, statusEl, submitBtn] = [
+    'category',
+    'email',
+    'message',
+    'status',
+    'submit',
+  ].map((s) => $id(`contact-${s}`));
 
   const params = getLocationSearchParams();
   const qGame = params.get('game') || '';
@@ -494,12 +506,19 @@ export function initReportBugForm() {
   if (!form) return;
 
   const isEs = isSpanishLocale();
-  const labels = feedbackLabels(isEs);
+  const t = _tKey;
   const params = getLocationSearchParams();
-  const [gameEl, puzzleEl, categoryEl, guessEl, messageEl, emailEl, pillEl, statusEl, submitBtn] =
-    'game,puzzle,category,guess,message,email,context-pill,status,submit'
-      .split(',')
-      .map((s) => $id(`rb-${s}`));
+  const [gameEl, puzzleEl, categoryEl, guessEl, messageEl, emailEl, pillEl, statusEl, submitBtn] = [
+    'game',
+    'puzzle',
+    'category',
+    'guess',
+    'message',
+    'email',
+    'context-pill',
+    'status',
+    'submit',
+  ].map((s) => $id(`rb-${s}`));
 
   const gp = (k) => (params.get(k) || '').trim();
   const qGame = gp('game') || gp('gameId');
@@ -513,6 +532,10 @@ export function initReportBugForm() {
   if (qGuess && guessEl) guessEl.value = qGuess;
   selectIfValid(categoryEl, gp('category'));
 
+  const archiveBadge = t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive');
+  const guessLabel = t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess');
+  const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
+  const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
   const previewNotice = getFeedbackPreviewNotice(isEs);
   const successMsg = isEs
     ? '¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.'
@@ -524,15 +547,15 @@ export function initReportBugForm() {
   const refreshContextPill = () => {
     if (!pillEl || !gameEl) return;
     const gid = gameEl.value;
+    const pnum = String(puzzleEl?.value || '').trim();
+    const guess = String(guessEl?.value || '').trim();
     if (gid && gid !== 'lobby') {
       const label = gameEl.options?.[gameEl.selectedIndex]?.textContent || gid;
-      pillEl.textContent = formatContextPill(
-        label,
-        String(puzzleEl?.value || '').trim(),
-        isBackInTime,
-        String(guessEl?.value || '').trim(),
-        labels
-      );
+      const parts = [label];
+      if (pnum) parts.push(`Puzzle #${pnum}`);
+      if (isBackInTime) parts.push(archiveBadge);
+      if (guess) parts.push(`${guessLabel}: ${guess}`);
+      pillEl.textContent = parts.join(' · ');
       pillEl.classList?.remove('hidden');
     } else {
       pillEl.textContent = '';
@@ -559,7 +582,7 @@ export function initReportBugForm() {
     e.preventDefault();
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = labels.submitting;
+      submitBtn.textContent = submittingLabel;
     }
     if (statusEl) statusEl.className = 'hidden';
 
@@ -596,12 +619,12 @@ export function initReportBugForm() {
         refreshContextPill();
       }
     } catch (err) {
-      console.error('ReportBug:', err);
+      console.error('[ReportBug] Submission failed:', err);
       showStatus(errorMsg, false);
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = labels.submit;
+        submitBtn.textContent = submitLabel;
       }
     }
   });

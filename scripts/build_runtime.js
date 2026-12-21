@@ -437,8 +437,12 @@ async function buildFootyShellJs() {
     legalComments: 'none',
     plugins: [
       {
-        name: 'compact-shell-i18n-fallbacks',
+        name: 'compact-shell-runtime-tables',
         setup(build) {
+          build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
+            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            loader: 'js',
+          }));
           build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
             contents: compactRedundantI18nFallbacks(
               fs.readFileSync(args.path, 'utf8'),

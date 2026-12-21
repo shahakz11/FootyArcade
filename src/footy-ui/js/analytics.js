@@ -326,6 +326,18 @@ const PROTECTED_PRE_CONSENT_EVENTS = new Set(
 const preConsentQueue = [];
 let hasQueuedPageView = false;
 let hasQueuedGameStart = false;
+let heldEvents = null;
+
+export function withEventHold(fn, beforeFlush) {
+  const q = (heldEvents = []);
+  try {
+    fn();
+  } finally {
+    heldEvents = null;
+  }
+  beforeFlush?.();
+  for (const e of q) trackEvent(e[0], e[1], e[2]);
+}
 
 export function clearPreConsentEvents() {
   preConsentQueue.length = 0;
@@ -358,6 +370,14 @@ export function detachGameStartListeners() {
 }
 
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+  if (heldEvents) {
+    heldEvents.push([
+      eventName,
+      params && typeof params === 'object' ? { ...params } : {},
+      queuedTimestamp,
+    ]);
+    return;
+  }
   const consent = FootyConsent.getConsent();
   if (consent !== 'granted') {
     if (consent === null) {
@@ -782,27 +802,37 @@ let hasBoundDelegatedAnalyticsTracking = false;
 
 function resolveLanguageSwitchTargetLocale(linkEl) {
   if (!linkEl) return '';
-  const attr = (n) => linkEl.getAttribute?.(n) ?? null;
+  const getAttr = (name) => linkEl.getAttribute?.(name) ?? null;
   const explicit =
-    attr('data-target-lang') || linkEl.dataset?.targetLang || attr('hreflang') || attr('lang');
-  const norm = explicit ? String(explicit).trim().toLowerCase().slice(0, 2) : '';
-  if (norm === 'en' || norm === 'es') return norm;
-  const m = String(attr('onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
-  if (m) return m[1].toLowerCase();
-  if (/(?:^|\/)es(?:\/|$)/i.test(String(attr('href') || linkEl.href || ''))) return 'es';
+    getAttr('data-target-lang') ||
+    linkEl.dataset?.targetLang ||
+    getAttr('hreflang') ||
+    getAttr('lang');
+  if (explicit) {
+    const norm = String(explicit).trim().toLowerCase().slice(0, 2);
+    if (norm === 'en' || norm === 'es') return norm;
+  }
+  const onclickMatch = String(getAttr('onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
+  if (onclickMatch) return onclickMatch[1].toLowerCase();
+  if (/(?:^|\/)es(?:\/|$)/i.test(String(getAttr('href') || linkEl.href || ''))) return 'es';
   const text = String(linkEl.textContent || '')
     .trim()
     .toLowerCase();
-  return text === 'es' || text === 'en' ? text : getActiveLocale() === 'es' ? 'en' : 'es';
+  if (text === 'es' || text === 'en') return text;
+  return getActiveLocale() === 'es' ? 'en' : 'es';
 }
 
 function handleLanguageSwitcherClick(linkEl, event) {
-  if (!linkEl || event?.__faLangSwitchTracked) return;
-  if (event && typeof event === 'object') event.__faLangSwitchTracked = true;
+  if (!linkEl) return;
+  if (event && event.__faLangSwitchTracked) return;
+  if (event && typeof event === 'object') {
+    event.__faLangSwitchTracked = true;
+  }
   const sourceLocale = getActiveLocale();
   const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
+  const meta = getActiveGameMetadata();
   trackEvent('language_switch_click', {
-    gameId: getActiveGameMetadata().gameId,
+    gameId: meta.gameId,
     locale: sourceLocale,
     source_locale: sourceLocale,
     target_locale: targetLocale,
@@ -815,34 +845,29 @@ const HEADER_ARCHIVE_NAV_SELECTOR =
 const HEADER_PREV_IDS = new Set(['nav-back-btn', 'prev-puzzle-btn']);
 const HEADER_NEXT_IDS = new Set(['nav-front-btn', 'next-puzzle-btn']);
 
-const hasCssClass = (el, tok) =>
-  el.classList?.contains
-    ? el.classList.contains(tok)
-    : typeof el.className === 'string' && el.className.trim().split(/\s+/).includes(tok);
+function hasCssClass(el, token) {
+  if (el.classList?.contains) return el.classList.contains(token);
+  return typeof el.className === 'string' && el.className.trim().split(/\s+/).includes(token);
+}
 
-const getControlTargetHref = (el) => {
+function getControlTargetHref(el) {
   if (!el) return '';
-  const attr = (n) => el.getAttribute?.(n) ?? null;
+  const tag = String(el.tagName || '').toUpperCase();
+  const getAttr = (name) => el.getAttribute?.(name) ?? null;
   const raw =
-    String(el.tagName || '').toUpperCase() === 'A'
-      ? (attr('href') ?? el.href)
-      : (attr('data-href') ?? el.dataset?.href ?? attr('href'));
+    tag === 'A'
+      ? (getAttr('href') ?? el.href)
+      : (getAttr('data-href') ?? el.dataset?.href ?? getAttr('href'));
   return String(raw ?? '').trim();
-};
+}
 
 function isHeaderArchiveControlInactive(el) {
-  if (
-    !el ||
-    isInteractiveControlDisabled(el) ||
-    el.hidden === true ||
-    el.hasAttribute?.('hidden') ||
-    hasCssClass(el, 'hidden') ||
-    hasCssClass(el, 'pointer-events-none')
-  )
-    return true;
+  if (!el || isInteractiveControlDisabled(el)) return true;
+  if (el.hidden === true || el.hasAttribute?.('hidden')) return true;
+  if (hasCssClass(el, 'hidden') || hasCssClass(el, 'pointer-events-none')) return true;
   if (String(el.tagName || '').toUpperCase() === 'A') {
     const href = getControlTargetHref(el);
-    return !href || href === '#' || /^javascript:/i.test(href);
+    if (!href || href === '#' || /^javascript:/i.test(href)) return true;
   }
   return false;
 }

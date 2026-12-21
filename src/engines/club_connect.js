@@ -497,7 +497,19 @@ FootyUI.bootGamePermalink(
           .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
           .filter(Boolean);
         const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
         wrongGuesses.add(guessedName);
+
+        FootyUI.trackGuess({
+          guess: guessedName,
+          isCorrect: false,
+          step: cardsAtGuess,
+          target: activeGameData.club,
+          lives: remainingLives,
+          score: cardsAtGuess,
+          maxScore: totalPlayers,
+        });
+
         if (varLifecycle) {
           varLifecycle.handleLifeLoss({
             livesCtrl,
@@ -508,16 +520,6 @@ FootyUI.bootGamePermalink(
         } else {
           livesCtrl.lose();
         }
-
-        FootyUI.trackGuess({
-          guess: guessedName,
-          isCorrect: false,
-          step: cardsAtGuess,
-          target: activeGameData.club,
-          lives: livesCtrl.get(),
-          score: cardsAtGuess,
-          maxScore: totalPlayers,
-        });
 
         if (!livesCtrl.isDead()) {
           // Reveal the next player card
