@@ -932,7 +932,46 @@ async function runShareAttributionTests() {
     'Value',
     'UTM Content',
     'UTM Term',
+    'Rarity Score',
+    'Rarity Tier',
+    'Rarest Pick',
   ]);
+
+  // Verify ?c= query challenge link attributes to challenge_link / social_share
+  {
+    const { mockWin } = createMockWindow(
+      'https://playmaker.best/games/top_transfers.html?c=eyJ2IjoxLCJzIjo4LCJtIjoxMCwibCI6MiwibyI6InAiLCJuIjoiQ2FybG9zIn0'
+    );
+    const FootyUI = loadFootyUI(mockWin);
+    assert.strictEqual(
+      FootyUI.getUrlSource(),
+      'challenge_link',
+      'Valid ?c= challenge link must attribute urlSource to challenge_link'
+    );
+    assert.strictEqual(
+      mockWin.sessionStorage.getItem('fa_utm_medium'),
+      'social_share',
+      'Valid ?c= challenge link must set fa_utm_medium to social_share'
+    );
+  }
+
+  // Verify buildEventsRow maps Rarity Score, Rarity Tier, and Rarest Pick
+  {
+    const rarityRow = gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'game_end',
+        gameId: 'passport_fc',
+        rarity_score: 75,
+        rarity_tier: 'rarity_tier_deep_cut',
+        rarest_pick: 'Stole Dimitrievski',
+      },
+      '2026-12-18T00:00:00.000Z'
+    );
+    assert.strictEqual(rarityRow[headers.indexOf('Rarity Score')], 75);
+    assert.strictEqual(rarityRow[headers.indexOf('Rarity Tier')], 'rarity_tier_deep_cut');
+    assert.strictEqual(rarityRow[headers.indexOf('Rarest Pick')], 'Stole Dimitrievski');
+  }
 
   // Internal playmaker.best / www.playmaker.best referrers must return '' for URL Source
   for (const internalRef of [
