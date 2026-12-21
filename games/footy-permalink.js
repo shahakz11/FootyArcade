@@ -24,8 +24,8 @@
     try {
       const cat = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.FootyCatalog;
       const catBase = cat && typeof cat.getConfig === 'function' ? cat.getConfig().baseUrl : '';
-      if (catBase) {
-        base = catBase.replace(/\/catalog$/, '/puzzles');
+      if (typeof catBase === 'string' && /\/catalog\/?$/.test(catBase)) {
+        base = catBase.replace(/\/catalog\/?$/, '/puzzles');
       } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
         base = window.location.pathname.includes('/es/games/')
           ? '../../games/puzzles'
@@ -191,6 +191,21 @@
     }
   }
 
+  function normalizePrefetchUrl(url) {
+    if (typeof url !== 'string' || !url) return '';
+    try {
+      if (
+        typeof URL === 'function' &&
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.href
+      ) {
+        return new URL(url, window.location.href).href;
+      }
+    } catch (_) {}
+    return url;
+  }
+
   function bootGamePermalink(opts, startFn) {
     const gameId = opts.gameId;
     const embeddedData = opts.embeddedData;
@@ -266,19 +281,32 @@
       return launch(embeddedData, embeddedPuzzleId, isSameDay, offset);
     }
 
-    const fetchFn =
-      typeof opts.fetchFn === 'function'
-        ? opts.fetchFn
-        : typeof fetch === 'function'
-          ? fetch
-          : null;
-    if (!fetchFn) return fail('unavailable');
+    const hasCustomFetch = typeof opts.fetchFn === 'function';
+    const targetUrl = resolvePuzzleJsonUrl(gameId, requestedNum);
 
-    return fetchFn(resolvePuzzleJsonUrl(gameId, requestedNum))
-      .then((resp) => {
+    let payloadPromise = null;
+    if (!hasCustomFetch && typeof window !== 'undefined' && window.__faRoutePrefetch) {
+      const prefetch = window.__faRoutePrefetch;
+      if (
+        prefetch.type === 'permalink' &&
+        prefetch.jsonPromise &&
+        normalizePrefetchUrl(prefetch.url) === normalizePrefetchUrl(targetUrl)
+      ) {
+        window.__faRoutePrefetch = null;
+        payloadPromise = prefetch.jsonPromise;
+      }
+    }
+
+    if (!payloadPromise) {
+      const fetchFn = hasCustomFetch ? opts.fetchFn : typeof fetch === 'function' ? fetch : null;
+      if (!fetchFn) return fail('unavailable');
+      payloadPromise = fetchFn(targetUrl).then((resp) => {
         if (!resp || !resp.ok) throw new Error('HTTP error');
         return resp.json();
-      })
+      });
+    }
+
+    return payloadPromise
       .then((payload) => {
         const data = payload && payload.data !== undefined ? payload.data : payload;
         if (!data || typeof data !== 'object') throw new Error('Invalid payload');

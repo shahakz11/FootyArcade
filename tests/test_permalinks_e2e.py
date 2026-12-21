@@ -235,23 +235,31 @@ class TestPermalinksE2E(unittest.TestCase):
             with self.subTest(lang=lang, route=route):
                 page = self._new_page()
                 archive_requests: list[str] = []
-                page.on(
-                    "request",
-                    lambda req: (
-                        archive_requests.append(urlsplit(req.url).path)
-                        if "/games/puzzles/" in req.url
-                        else None
-                    ),
-                )
+
+                def _abort_archive_fetch(req_route):
+                    archive_requests.append(urlsplit(req_route.request.url).path)
+                    req_route.abort()
+
+                # Abort any speculative <head> prefetch for /games/puzzles/ so we prove
+                # same-day permalinks boot synchronously from embedded data without
+                # depending on or consuming an archive JSON fetch.
+                page.route("**/games/puzzles/**", _abort_archive_fetch)
 
                 page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
                 page.wait_for_selector("#clue-cards-section > div", timeout=5000)
 
                 self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
-                self.assertEqual(
-                    archive_requests,
-                    [],
-                    f"Same-day permalink {route} must boot from embedded data without fetching {archive_requests}",
+                self.assertLessEqual(
+                    len(archive_requests),
+                    1,
+                    f"Same-day permalink {route} must not trigger duplicate archive fetches: {archive_requests}",
+                )
+                prefetch_still_unconsumed = page.evaluate(
+                    "() => window.__faRoutePrefetch === undefined || window.__faRoutePrefetch !== null"
+                )
+                self.assertTrue(
+                    prefetch_still_unconsumed,
+                    f"Same-day permalink {route} should boot from embedded data without consuming __faRoutePrefetch",
                 )
                 badge_text = page.locator("#puzzle-badge").inner_text().strip()
                 self.assertIn(f"#{today_num}", badge_text)

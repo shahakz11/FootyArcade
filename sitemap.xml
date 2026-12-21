@@ -122,6 +122,15 @@
 
   <!-- English League Hubs & Evergreen Guides -->
   <url>
+    <loc>https://playmaker.best/leagues/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/leagues/premier-league/</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
@@ -613,6 +622,15 @@
   </url>
 
   <!-- Spanish League Hubs & Evergreen Guides -->
+  <url>
+    <loc>https://playmaker.best/es/ligas/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/"/>
+  </url>
   <url>
     <loc>https://playmaker.best/es/ligas/premier-league/</loc>
     <lastmod>2026-12-21</lastmod>

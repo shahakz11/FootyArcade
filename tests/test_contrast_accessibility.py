@@ -2688,6 +2688,162 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
+        """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
+        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui.css"):
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
+                css = fh.read()
+            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
+            self.assertIsNotNone(
+                match,
+                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
+            )
+            body = match.group(1)
+            self.assertIn(
+                "color: var(--fa-text-strong)",
+                body,
+                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
+            )
+            self.assertIn(
+                "background: transparent",
+                body,
+                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
+            )
+
+        # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
+        dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
+        self.assertGreaterEqual(
+            contrast_ratio(hex_to_rgb("#ffffff"), dark_tile_bg),
+            15.0,
+            "Dark / HC-dark .htp-v.htp-c-a contrast must exceed 15:1",
+        )
+        light_tile_bg = composite_rgba("#0f172a", 0.09, "#f1f5f9")
+        self.assertGreaterEqual(
+            contrast_ratio(hex_to_rgb("#0f172a"), light_tile_bg),
+            13.0,
+            "Light / HC-light .htp-v.htp-c-a contrast must exceed 13:1",
+        )
+
+    def test_onboarding_active_badge_playwright_axe_core_all_modes(self):
+        """WCAG 2.2 SC 1.4.3: passport_fc and linem_up onboarding active badges compute --fa-text-strong with zero axe color-contrast violations across all four theme modes."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+        if not axe_path:
+            self.skipTest("axe-core bundle not found (set AXE_CORE_PATH to run live axe audit)")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        modes = (
+            ("dark", "default", (255, 255, 255), (12, 13, 16)),
+            ("dark", "high", (255, 255, 255), (12, 13, 16)),
+            ("light", "default", (15, 23, 42), (241, 245, 249)),
+            ("light", "high", (15, 23, 42), (241, 245, 249)),
+        )
+        routes = ("/games/passport_fc.html", "/games/linem_up.html")
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for route in routes:
+                    for theme, contrast, expected_text_rgb, htp_surface_rgb in modes:
+                        prefs = json.dumps({"theme": theme, "contrast": contrast})
+                        ctx = browser.new_context(
+                            viewport={"width": 1280, "height": 800},
+                            service_workers="block",
+                        )
+                        ctx.add_init_script(
+                            f"""
+                            localStorage.setItem('playmaker_cookie_consent', 'granted');
+                            localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});
+                            """
+                        )
+                        page = ctx.new_page()
+                        page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                        page.wait_for_selector(".htp-v.htp-c-a", state="visible", timeout=10000)
+
+                        badge_state = page.evaluate(
+                            """() => {
+                                const badge = document.querySelector('.htp-v.htp-c-a');
+                                const tile = badge?.closest('.htp-c.htp-c-a');
+                                const bs = getComputedStyle(badge);
+                                const ts = getComputedStyle(tile);
+                                const rootCs = getComputedStyle(document.documentElement);
+                                return {
+                                    color: bs.color,
+                                    bg: bs.backgroundColor,
+                                    borderStyle: bs.borderTopStyle,
+                                    tileBg: ts.backgroundColor,
+                                    textStrongVar: rootCs.getPropertyValue('--fa-text-strong').trim(),
+                                };
+                            }"""
+                        )
+
+                        fg_rgba = _parse_css_rgba(badge_state["color"])
+                        self.assertEqual(
+                            tuple(round(c) for c in fg_rgba[:3]),
+                            expected_text_rgb,
+                            f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must compute --fa-text-strong ({expected_text_rgb}), got {badge_state['color']}",
+                        )
+                        badge_bg_rgba = _parse_css_rgba(badge_state["bg"])
+                        self.assertEqual(
+                            badge_bg_rgba[3],
+                            0.0,
+                            f"{route} ({theme}/{contrast}): .htp-v.htp-c-a background must be transparent, got {badge_state['bg']}",
+                        )
+                        self.assertEqual(
+                            badge_state["borderStyle"],
+                            "dashed",
+                            f"{route} ({theme}/{contrast}): .htp-v.htp-c-a must preserve dashed accent border",
+                        )
+
+                        eff_bg = _composite_rgba_over_rgb(
+                            _parse_css_rgba(badge_state["tileBg"]), htp_surface_rgb
+                        )
+                        ratio = contrast_ratio(fg_rgba[:3], eff_bg)
+                        self.assertGreaterEqual(
+                            ratio,
+                            4.5,
+                            f"{route} ({theme}/{contrast}): .htp-v.htp-c-a contrast {ratio:.2f}:1 < 4.5:1",
+                        )
+
+                        page.add_script_tag(path=axe_path)
+                        violations = page.evaluate(
+                            """async () => {
+                                const res = await axe.run(document, {
+                                    runOnly: { type: 'rule', values: ['color-contrast'] }
+                                });
+                                return res.violations;
+                            }"""
+                        )
+                        self.assertEqual(
+                            violations,
+                            [],
+                            f"{route} ({theme}/{contrast}): axe-core color-contrast violations: {json.dumps(violations, indent=2)}",
+                        )
+                        ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
