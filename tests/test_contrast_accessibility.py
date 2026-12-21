@@ -1818,16 +1818,18 @@ class TestContrastAccessibility(unittest.TestCase):
             "rose",
         )
 
-        def extract_block(selector_prefix: str) -> str:
-            idx = css.find(selector_prefix)
-            self.assertNotEqual(idx, -1, f"Missing CSS block {selector_prefix}")
-            start = css.index("{", idx) + 1
+        def extract_block(selector_pattern: str) -> str:
+            m_blk = re.search(selector_pattern, css)
+            self.assertIsNotNone(m_blk, f"Missing CSS block matching {selector_pattern}")
+            start = css.index("{", m_blk.start()) + 1
             end = css.index("}", start)
             return css[start:end]
 
-        dark_block = extract_block(":root {")
-        light_block = extract_block(':root[data-theme="light"] {')
-        light_hc_block = extract_block(':root[data-theme="light"][data-contrast="high"] {')
+        dark_block = extract_block(r":root\s*\{")
+        light_block = extract_block(r":root\[data-theme=['\"]light['\"]\]\s*\{")
+        light_hc_block = extract_block(
+            r":root\[data-theme=['\"]light['\"]\]\[data-contrast=['\"]high['\"]\]\s*\{"
+        )
 
         white = hex_to_rgb("#ffffff")
         surface_low = hex_to_rgb("#f1f4f8")
