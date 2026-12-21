@@ -450,9 +450,7 @@ export function startVarReview(opts) {
         "font-family:'Space Grotesk',monospace;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;";
       if (icon) {
         const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
-        const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
-        ic.setAttribute('aria-hidden', 'true');
-        row.appendChild(ic);
+        row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
         row.appendChild(
           mk(
             'span',

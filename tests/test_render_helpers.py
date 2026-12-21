@@ -364,6 +364,7 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
             "out.mp4",
             ffmpeg_exe="/usr/bin/ffmpeg",
         )
+        self.assertNotIn("-af", cmd)
         self.assertEqual(
             cmd,
             [
@@ -413,6 +414,8 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 "18",
                 "-pix_fmt",
                 "yuv420p",
+                "-af",
+                "loudnorm=I=-14:TP=-1.5:LRA=11",
                 "-c:a",
                 "aac",
                 "-b:a",
@@ -423,6 +426,18 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 "out.mp4",
             ],
         )
+
+    def test_build_h264_mux_cmd_loudnorm_opt_out(self):
+        cmd = rh.build_h264_mux_cmd(
+            "raw.mp4",
+            "out.mp4",
+            audio_input="music.mp3",
+            loudnorm=False,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertNotIn("-af", cmd)
+        self.assertNotIn(rh.DEFAULT_LOUDNORM_FILTER, cmd)
+        self.assertIn("-c:a", cmd)
 
     def test_build_h264_mux_cmd_with_audio_no_loop_no_faststart(self):
         cmd = rh.build_h264_mux_cmd(
@@ -510,6 +525,8 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 "18",
                 "-pix_fmt",
                 "yuv420p",
+                "-af",
+                "loudnorm=I=-14:TP=-1.5:LRA=11",
                 "-c:a",
                 "aac",
                 "-b:a",
@@ -518,6 +535,17 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 "flight.mp4",
             ],
         )
+
+    def test_build_rawvideo_pipe_cmd_loudnorm_opt_out(self):
+        cmd = rh.build_rawvideo_pipe_cmd(
+            "flight.mp4",
+            audio_input="career_audio.wav",
+            loudnorm=False,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertNotIn("-af", cmd)
+        self.assertNotIn(rh.DEFAULT_LOUDNORM_FILTER, cmd)
+        self.assertIn("-c:a", cmd)
 
     def test_build_rawvideo_pipe_cmd_defaults_to_faststart_true(self):
         cmd = rh.build_rawvideo_pipe_cmd(
@@ -538,10 +566,92 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
             ffmpeg_exe="ffmpeg",
         )
         self.assertIn("-movflags", cmd)
+        self.assertNotIn("-af", cmd)
         self.assertNotIn("-c:a", cmd)
         self.assertNotIn("-shortest", cmd)
         self.assertEqual(cmd[cmd.index("-s") + 1], "720x1280")
         self.assertEqual(cmd[cmd.index("-r") + 1], "24")
+
+
+class TestPillowCaptionHelpers(unittest.TestCase):
+    def test_wrap_caption_text_respects_max_width(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        font = rh.get_font(40, bold=True)
+        text = "Can you guess Real Madrid's all-time record transfer before the clock runs out?"
+        lines = rh.wrap_caption_text(text, font, max_width=860, max_lines=3, stroke_width=4)
+        self.assertGreaterEqual(len(lines), 2)
+        self.assertLessEqual(len(lines), 3)
+        for line in lines:
+            w, _ = rh._measure_text_bbox(font, line, stroke_width=4)
+            self.assertLessEqual(w, 860)
+
+    def test_render_caption_overlay_stays_within_safe_zone(self):
+        try:
+            from PIL import Image  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        safe_x = (70, 1010)
+        safe_y = (1465, 1650)
+        overlay = rh.render_caption_overlay(
+            "Number one signed from Borussia Dortmund for 103 million! Who is this superstar?",
+            width=1080,
+            height=1920,
+            safe_x=safe_x,
+            safe_y=safe_y,
+        )
+        self.assertEqual(overlay.size, (1080, 1920))
+        self.assertEqual(overlay.mode, "RGBA")
+        bbox = overlay.getbbox()
+        self.assertIsNotNone(bbox)
+        x0, y0, x1, y1 = bbox
+        self.assertGreaterEqual(x0, safe_x[0])
+        self.assertLessEqual(x1, safe_x[1])
+        self.assertGreaterEqual(y0, safe_y[0])
+        self.assertLessEqual(y1, safe_y[1])
+
+    def test_draw_caption_overlay_caches_and_composites_on_1080x1920(self):
+        try:
+            from PIL import Image
+            import numpy as np
+        except ImportError:
+            self.skipTest("Pillow / NumPy not installed in this Python environment")
+
+        base = Image.new("RGBA", (1080, 1920), (15, 20, 30, 255))
+        cache = {}
+        out1 = rh.draw_caption_overlay(base.copy(), "Guess the teammate!", cache=cache)
+        self.assertEqual(out1.size, (1080, 1920))
+        self.assertEqual(len(cache), 1)
+
+        with patch.object(
+            rh, "render_caption_overlay", side_effect=AssertionError("should use cache")
+        ):
+            out2 = rh.draw_caption_overlay(base.copy(), "Guess the teammate!", cache=cache)
+        self.assertEqual(out2.size, (1080, 1920))
+
+        # Verify BGR compositing modifies pixels only inside the safe zone
+        bgr = np.zeros((1920, 1080, 3), dtype=np.uint8)
+        overlay = next(iter(cache.values()))
+        composited = rh.composite_caption_on_bgr_frame(bgr, overlay)
+        self.assertEqual(composited.shape, (1920, 1080, 3))
+        self.assertGreater(int(composited[1465:1650, 70:1010].sum()), 0)
+        self.assertEqual(int(composited[:1400, :].sum()), 0)
+
+    def test_get_active_caption_text(self):
+        schedule = [
+            {"start": 0.2, "end": 1.5, "text": "Intro hook"},
+            {"start": 2.0, "end": 3.5, "text": "Clue one"},
+        ]
+        self.assertIsNone(rh.get_active_caption_text(schedule, 0.1))
+        self.assertEqual(rh.get_active_caption_text(schedule, 0.2), "Intro hook")
+        self.assertEqual(rh.get_active_caption_text(schedule, 1.49), "Intro hook")
+        self.assertIsNone(rh.get_active_caption_text(schedule, 1.5))
+        self.assertEqual(rh.get_active_caption_text(schedule, 2.5), "Clue one")
+        self.assertIsNone(rh.get_active_caption_text([], 0.5))
 
 
 class TestOpenRawvideoFfmpegPipe(unittest.TestCase):

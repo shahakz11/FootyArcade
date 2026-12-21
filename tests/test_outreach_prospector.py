@@ -1,10 +1,14 @@
 import csv
+import email.message
+import io
 import json
 import os
 import pathlib
 import re
+import socket
 import subprocess
 import sys
+import tempfile
 import unicodedata
 import unittest
 import urllib.error
@@ -166,7 +170,9 @@ class TestOutreachProspector(unittest.TestCase):
         html = "<html><head><title>FotMob - Football</title></head><body><a href='mailto:Press@FotMob.com'>Contact</a></body></html>"
         with mock.patch.object(outreach_prospector, "DNS_AVAILABLE", False):
             with (
-                mock.patch.object(outreach_prospector, "fetch_url", return_value=html),
+                mock.patch.object(
+                    outreach_prospector, "fetch_url", return_value=(html, "https://fotmob.com")
+                ),
                 mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")),
                 mock.patch("subprocess.run", side_effect=FileNotFoundError("dig not found")),
             ):
@@ -312,6 +318,334 @@ class TestOutreachProspector(unittest.TestCase):
                         outreach_prospector.scan_prospect_domain(bad_domain)
             mock_fetch.assert_not_called()
 
+    def _make_fake_html_response(self, body: bytes, content_type: str = "text/html; charset=utf-8"):
+        headers = email.message.Message()
+        headers["Content-Type"] = content_type
+        stream = io.BytesIO(body)
+
+        class _Resp:
+            status = 200
+
+            def __init__(self):
+                self.headers = headers
+                self.bytes_read = 0
+
+            def read(self, amt=-1):
+                chunk = stream.read(amt)
+                self.bytes_read += len(chunk)
+                return chunk
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        return _Resp()
+
+    def _make_redirect_error(self, url: str, code: int, location: str):
+        headers = email.message.Message()
+        headers["Location"] = location
+        return urllib.error.HTTPError(url, code, "Redirect", headers, io.BytesIO(b""))
+
+    def test_fetch_url_blocks_private_ips_and_dns_failures(self):
+        blocked_ips = [
+            "127.0.0.1",
+            "10.0.0.1",
+            "172.16.0.5",
+            "192.168.1.10",
+            "169.254.169.254",
+            "224.0.0.1",
+            "240.0.0.1",
+            "0.0.0.0",
+            "::1",
+            "fe80::1",
+            "fc00::1",
+            "::ffff:127.0.0.1",
+        ]
+        for ip in blocked_ips:
+            with self.subTest(ip=ip):
+                fake_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0))]
+                fake_opener = mock.MagicMock()
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=fake_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    html, base_url = outreach_prospector.fetch_url("https://fotmob.com")
+                    self.assertIsNone(html)
+                    self.assertEqual(base_url, "https://fotmob.com")
+                    fake_opener.open.assert_not_called()
+
+        # DNS lookup failure aborts before opening
+        fake_opener = mock.MagicMock()
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("NXDOMAIN")),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            html, _ = outreach_prospector.fetch_url("https://fotmob.com")
+            self.assertIsNone(html)
+            fake_opener.open.assert_not_called()
+
+        # Redirect hop resolving to private IP must be blocked before opening hop 2
+        opened_urls = []
+
+        def fake_getaddrinfo(host, *_args, **_kwargs):
+            if host == "fotmob.com":
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 0))]
+
+        def fake_open(req, timeout=8):
+            opened_urls.append(req.full_url)
+            raise self._make_redirect_error(req.full_url, 301, "https://www.fotmob.com/")
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_open
+        with (
+            mock.patch("socket.getaddrinfo", side_effect=fake_getaddrinfo),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            html, _ = outreach_prospector.fetch_url("https://fotmob.com")
+            self.assertIsNone(html)
+            self.assertEqual(opened_urls, ["https://fotmob.com"])
+
+    def test_fetch_url_blocks_cross_site_and_invalid_scheme_redirects(self):
+        blocked_targets = [
+            "https://evil.example/steal",
+            "https://sub.fotmob.com/contact",
+            "http://169.254.169.254/latest/meta-data",
+            "http://localhost/admin",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "https://fotmob.com:8080/",
+            "https://user@fotmob.com/",
+        ]
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+        for target in blocked_targets:
+            with self.subTest(target=target):
+                opened_urls = []
+
+                def fake_open(req, timeout=8, _target=target):
+                    opened_urls.append(req.full_url)
+                    raise self._make_redirect_error(req.full_url, 302, _target)
+
+                fake_opener = mock.MagicMock()
+                fake_opener.open.side_effect = fake_open
+                with (
+                    mock.patch("socket.getaddrinfo", return_value=public_addr),
+                    mock.patch("urllib.request.build_opener", return_value=fake_opener),
+                ):
+                    html, base_url = outreach_prospector.fetch_url("https://fotmob.com")
+                    self.assertIsNone(html)
+                    self.assertEqual(base_url, "https://fotmob.com")
+                    self.assertEqual(opened_urls, ["https://fotmob.com"])
+
+    def test_fetch_url_follows_same_site_redirects_up_to_three_hops(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+
+        # 3 hops succeed and return canonical base URL
+        opened_urls = []
+
+        def fake_open_3_hops(req, timeout=8):
+            opened_urls.append(req.full_url)
+            redirects = {
+                "https://fotmob.com": (301, "https://www.fotmob.com/"),
+                "https://www.fotmob.com/": (302, "/en"),
+                "https://www.fotmob.com/en": (308, "/en/"),
+            }
+            if req.full_url in redirects:
+                code, loc = redirects[req.full_url]
+                raise self._make_redirect_error(req.full_url, code, loc)
+            return self._make_fake_html_response(b"<html><body>ok</body></html>")
+
+        fake_opener = mock.MagicMock()
+        fake_opener.open.side_effect = fake_open_3_hops
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            html, base_url = outreach_prospector.fetch_url("https://fotmob.com")
+            self.assertEqual(html, "<html><body>ok</body></html>")
+            self.assertEqual(base_url, "https://www.fotmob.com")
+            self.assertEqual(len(opened_urls), 4)
+
+        # 4th hop must be aborted without fetching hop 4
+        opened_urls_4 = []
+
+        def fake_open_4_hops(req, timeout=8):
+            opened_urls_4.append(req.full_url)
+            redirects = {
+                "https://fotmob.com": (301, "https://www.fotmob.com/h1"),
+                "https://www.fotmob.com/h1": (301, "/h2"),
+                "https://www.fotmob.com/h2": (301, "/h3"),
+                "https://www.fotmob.com/h3": (301, "/h4"),
+            }
+            if req.full_url in redirects:
+                code, loc = redirects[req.full_url]
+                raise self._make_redirect_error(req.full_url, code, loc)
+            return self._make_fake_html_response(b"<html><body>unreachable</body></html>")
+
+        fake_opener_4 = mock.MagicMock()
+        fake_opener_4.open.side_effect = fake_open_4_hops
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener_4),
+        ):
+            html, base_url = outreach_prospector.fetch_url("https://fotmob.com")
+            self.assertIsNone(html)
+            self.assertEqual(base_url, "https://www.fotmob.com")
+            self.assertEqual(len(opened_urls_4), 4)
+            self.assertNotIn("https://www.fotmob.com/h4", opened_urls_4)
+
+    def test_fetch_url_enforces_2mib_response_size_cap(self):
+        public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        oversized = b"a" * (outreach_prospector.MAX_RESPONSE_BYTES + 65536)
+        resp = self._make_fake_html_response(oversized)
+        fake_opener = mock.MagicMock()
+        fake_opener.open.return_value = resp
+
+        with (
+            mock.patch("socket.getaddrinfo", return_value=public_addr),
+            mock.patch("urllib.request.build_opener", return_value=fake_opener),
+        ):
+            html, base_url = outreach_prospector.fetch_url("https://fotmob.com")
+
+        self.assertIsNotNone(html)
+        self.assertEqual(base_url, "https://fotmob.com")
+        self.assertEqual(len(html), outreach_prospector.MAX_RESPONSE_BYTES)
+        self.assertEqual(resp.bytes_read, outreach_prospector.MAX_RESPONSE_BYTES)
+
+    def test_extract_contacts_unescapes_html_and_excludes_invalid_form_links(self):
+        html = """
+        <html>
+          <body>
+            <p>Press: press&#64;fotmob.com and partners&#x40;fotmob.com</p>
+            <a href="javascript:openContact()">JS Contact</a>
+            <a href="javascript:void(0)">Contact Void</a>
+            <a href="tel:+1-800-contact">Call Support</a>
+            <a href="#contact-section">Jump to Contact</a>
+            <a href="/contact-team">Real Contact Form</a>
+          </body>
+        </html>
+        """
+        extracted = outreach_prospector.extract_contacts_from_html(html, "https://www.fotmob.com")
+        self.assertEqual(set(extracted["emails"]), {"press@fotmob.com", "partners@fotmob.com"})
+        self.assertEqual(extracted["contact_forms"], ["https://www.fotmob.com/contact-team"])
+
+    def test_scan_prospect_domain_unescapes_title_reuses_canonical_url_and_crawls_forms_first(self):
+        fetched_urls = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://fotmob.com":
+                return (
+                    "<html><head><title>FotMob &amp; Partners - Scores</title></head>"
+                    "<body><a href='/reach-contact-us'>Reach Us</a></body></html>",
+                    "https://www.fotmob.com",
+                )
+            if url == "https://www.fotmob.com/reach-contact-us":
+                return (
+                    "<html><body>Email: hello&#64;fotmob.com</body></html>",
+                    "https://www.fotmob.com",
+                )
+            return None, "https://www.fotmob.com"
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            result = outreach_prospector.scan_prospect_domain("fotmob.com")
+
+        self.assertEqual(result["company"], "FotMob & Partners")
+        self.assertEqual(result["verified_emails"], ["hello@fotmob.com"])
+        self.assertEqual(
+            fetched_urls,
+            ["https://fotmob.com", "https://www.fotmob.com/reach-contact-us"],
+        )
+
+    def test_cli_input_file_dedupe_csv_csv_out_and_delay(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            input_file = tmp / "domains.txt"
+            input_file.write_text(
+                "# Batch domains\nfotmob.com\nwww.biwenger.com, whoareya.com\n",
+                encoding="utf-8",
+            )
+            dedupe_csv = tmp / "existing.csv"
+            dedupe_csv.write_text(
+                "Target Company,Email,Notes\nFotMob,press@fotmob.com,https://www.fotmob.com\n",
+                encoding="utf-8",
+            )
+            csv_out = tmp / "results.csv"
+
+            scanned = []
+
+            def fake_scan(domain):
+                scanned.append(domain)
+                return {
+                    "domain": domain,
+                    "company": domain.split(".")[0].title(),
+                    "verified_emails": [f"info@{domain}"],
+                    "unverified_emails": [],
+                    "contact_forms": [f"https://{domain}/contact"],
+                    "socials": {"twitter": f"https://x.com/{domain.split('.')[0]}"},
+                }
+
+            with (
+                mock.patch.object(
+                    outreach_prospector, "scan_prospect_domain", side_effect=fake_scan
+                ),
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                rc = outreach_prospector.main(
+                    [
+                        "--input-file",
+                        str(input_file),
+                        "--dedupe-csv",
+                        str(dedupe_csv),
+                        "--csv-out",
+                        str(csv_out),
+                        "--delay",
+                        "0.25",
+                        "--en",
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(scanned, ["biwenger.com", "whoareya.com"])
+            mock_sleep.assert_called_once_with(0.25)
+
+            with csv_out.open(encoding="utf-8", newline="") as fh:
+                rows = list(csv.DictReader(fh))
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["domain"], "biwenger.com")
+            self.assertEqual(rows[0]["verified_emails"], "info@biwenger.com")
+            self.assertEqual(rows[0]["twitter"], "https://x.com/biwenger")
+            self.assertEqual(rows[1]["domain"], "whoareya.com")
+
+    def test_cli_backward_compatible_positional_domains_and_push(self):
+        fake_result = {
+            "domain": "fotmob.com",
+            "company": "FotMob",
+            "verified_emails": ["press@fotmob.com"],
+            "unverified_emails": [],
+            "contact_forms": [],
+            "socials": {},
+        }
+        with (
+            mock.patch.object(
+                outreach_prospector, "scan_prospect_domain", return_value=fake_result
+            ) as mock_scan,
+            mock.patch.object(
+                outreach_prospector, "push_to_google_sheet", return_value=True
+            ) as mock_push,
+        ):
+            rc = outreach_prospector.main(["fotmob.com", "--en", "--push"])
+
+        self.assertEqual(rc, 0)
+        mock_scan.assert_called_once_with("fotmob.com")
+        mock_push.assert_called_once_with("fotmob.com", is_spanish=False)
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (
@@ -332,13 +666,15 @@ def _normalize_prospect_slug(raw_name: str) -> str:
 
 class TestOutreachCsvCompliance(unittest.TestCase):
     def _assert_csv_compliance(
-        self, csv_filename: str, expected_count: int, expected_campaign: str, expected_optout: str
+        self, csv_filename: str, min_count: int, expected_campaign: str, expected_optout: str
     ):
         csv_path = REPO_ROOT / csv_filename
         with csv_path.open(encoding="utf-8", newline="") as f:
             rows = list(csv.DictReader(f))
 
-        self.assertEqual(len(rows), expected_count, f"{csv_filename} row count mismatch")
+        self.assertGreaterEqual(
+            len(rows), min_count, f"{csv_filename} must have at least {min_count} rows"
+        )
         for row in rows:
             company = row["Target Company"]
             body = row["Email Body"]
@@ -372,12 +708,12 @@ class TestOutreachCsvCompliance(unittest.TestCase):
 
     def test_english_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_english_leads.csv", 31, "partner_outreach_en", OUTREACH_OPTOUT_EN
+            "outreach_english_leads.csv", 50, "partner_outreach_en", OUTREACH_OPTOUT_EN
         )
 
     def test_spanish_leads_csv_utm_and_optout_compliance(self):
         self._assert_csv_compliance(
-            "outreach_spanish_leads.csv", 36, "partner_outreach_es", OUTREACH_OPTOUT_ES
+            "outreach_spanish_leads.csv", 50, "partner_outreach_es", OUTREACH_OPTOUT_ES
         )
 
 

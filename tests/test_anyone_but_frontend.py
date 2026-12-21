@@ -11,10 +11,12 @@ Validates:
 6. Behavioral verification for Rafinha alias, Edin Dzeko diacritics, and duplicate wrong guesses.
 """
 
+import csv
 import glob
 import os
 import subprocess
 import unittest
+from collections import defaultdict
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -351,6 +353,50 @@ console.log('NAV_PASS');
             check=True,
         )
         self.assertIn("NAV_PASS", proc.stdout)
+
+    def test_var_context_length_across_all_daily_puzzles_and_puzzle_id(self):
+        """Verify Anyone But VAR context stays well below 500 chars across all 360 daily puzzles and forwards puzzleId."""
+        self.assertIn(
+            "context: `Tables: ${criteriaContext}. Excluded: ${activeGameData.excluded_player}.`,",
+            self.engine_js,
+        )
+        self.assertNotIn("YOU MUST VERIFY which specific table", self.engine_js)
+        self.assertIn("puzzleId: varPuzzleId,", self.engine_js)
+
+        csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
+        puzzles = defaultdict(lambda: {"excluded": "", "tables": []})
+        with open(csv_path, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                day = int(row["game_day"])
+                puzzles[day]["excluded"] = row["excluded_player"]
+                puzzles[day]["tables"].append((int(row["table_number"]), row["table_label"]))
+
+        self.assertEqual(
+            len(puzzles), 360, f"Expected 360 Anyone But puzzles, found {len(puzzles)}"
+        )
+
+        max_len = 0
+        max_day = None
+        for day, data in sorted(puzzles.items()):
+            ordered_labels = [label for _, label in sorted(data["tables"])]
+            criteria_context = " | ".join(
+                f"Table {idx + 1}: {label}" for idx, label in enumerate(ordered_labels)
+            )
+            context = f"Tables: {criteria_context}. Excluded: {data['excluded']}."
+            if len(context) > max_len:
+                max_len = len(context)
+                max_day = day
+            self.assertLess(
+                len(context),
+                500,
+                f"Day {day} VAR context length {len(context)} exceeds 500 chars: {context}",
+            )
+
+        self.assertLess(
+            max_len,
+            300,
+            f"Expected max VAR context length well below 500 chars, got {max_len} on day {max_day}",
+        )
 
 
 if __name__ == "__main__":
