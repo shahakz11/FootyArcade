@@ -257,10 +257,6 @@
   box-shadow: 0 4px 14px rgba(var(--fa-whatsapp-rgb, 28, 232, 118), 0.2) !important;
 }
 
-.fa-modal-share-actions .material-symbols-outlined {
-  font-size: 16px !important;
-}
-
 .fa-modal-close-row {
   width: 100%;
   margin-top: 0.5rem;
