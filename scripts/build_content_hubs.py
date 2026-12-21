@@ -2079,6 +2079,9 @@ def render_head(
         jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
         indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
+    manifest_href = (
+        f"{asset_prefix}es/manifest.json" if lang == "es" else f"{asset_prefix}manifest.json"
+    )
     extra_css_links = "".join(
         f'\n    <link rel="stylesheet" href="{href}"/>' for href in extra_stylesheets
     )
@@ -2095,7 +2098,7 @@ def render_head(
     <link rel="alternate" hreflang="es" href="{es_url}"/>
     <link rel="alternate" hreflang="x-default" href="{en_url}"/>
 
-    <link rel="manifest" href="{asset_prefix}manifest.json"/>
+    <link rel="manifest" href="{manifest_href}"/>
     <link rel="shortcut icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/png" sizes="32x32" href="{asset_prefix}assets/favicon-32.png"/>

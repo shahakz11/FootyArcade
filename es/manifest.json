@@ -1,0 +1,116 @@
+{
+  "id": "/es/",
+  "name": "Playmaker | Trivia Diaria de Fútbol",
+  "short_name": "Playmaker",
+  "description": "Retos diarios de fichajes de fútbol, trayectorias de jugadores y trivia.",
+  "lang": "es",
+  "start_url": "/es/",
+  "scope": "/es/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e0e0e",
+  "theme_color": "#0e0e0e",
+  "categories": ["games", "sports", "trivia"],
+  "icons": [
+    {
+      "src": "/assets/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Top Fichajes",
+      "short_name": "Fichajes",
+      "description": "Adivina los 10 fichajes récord del club o nacionalidad del día.",
+      "url": "/es/games/top_transfers.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Cadena de Jugadores",
+      "short_name": "Cadena",
+      "description": "Deduce al Jugador Misterioso del Día conectando su cadena de clubes.",
+      "url": "/es/games/player_chain.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Once Inicial",
+      "short_name": "Once",
+      "description": "Adivina la alineación titular histórica de un partido icónico.",
+      "url": "/es/games/linem_up.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Conexión de Clubes",
+      "short_name": "Clubes",
+      "description": "Descubre el único club misterioso que fichó a los 5 futbolistas.",
+      "url": "/es/games/club_connect.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/assets/pwa/home-es-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Lobby diario de trivia de fútbol de Playmaker en móvil"
+    },
+    {
+      "src": "/assets/pwa/home-es-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Lobby diario de trivia de fútbol de Playmaker en escritorio"
+    }
+  ]
+}

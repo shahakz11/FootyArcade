@@ -1,26 +1,40 @@
 {
+  "id": "/",
   "name": "Playmaker | Daily Football Trivia Arcade",
   "short_name": "Playmaker",
   "description": "Daily football transfer challenges, player career chains, and trivia.",
+  "lang": "en",
   "start_url": "/",
-  "scope": "./",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0e0e0e",
-  "theme_color": "#39ff14",
+  "theme_color": "#0e0e0e",
   "categories": ["games", "sports", "trivia"],
   "icons": [
     {
       "src": "assets/favicon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "assets/favicon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "assets/logo.png",
@@ -28,6 +42,75 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Top Transfers",
+      "short_name": "Transfers",
+      "description": "Guess the top 10 record football signings for today's club or nation.",
+      "url": "/games/top_transfers.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Player Chain",
+      "short_name": "Chain",
+      "description": "Deduce today's Mystery Player across an expanding chain of career clubs.",
+      "url": "/games/player_chain.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Lin'em Up",
+      "short_name": "Lin'em Up",
+      "description": "Guess the iconic starting XI from a classic football match.",
+      "url": "/games/linem_up.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Club Connect",
+      "short_name": "Clubs",
+      "description": "Name the single mystery club that signed all 5 revealed footballers.",
+      "url": "/games/club_connect.html",
+      "icons": [
+        {
+          "src": "/assets/favicon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "assets/pwa/home-en-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Playmaker daily football trivia lobby on mobile"
+    },
+    {
+      "src": "assets/pwa/home-en-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Playmaker daily football trivia lobby on desktop"
+    }
   ]
 }
-
