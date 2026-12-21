@@ -196,9 +196,9 @@ Notes:
      tests/test_contrast_accessibility.py
 
    # Shard 2 (gameplay-e2e)
-   python3 tests/test_played_with_e2e.py
-   python3 tests/test_teammates_e2e.py
    python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_played_with_e2e.py \
+     tests/test_teammates_e2e.py \
      tests/test_passport_fc_initial_load.py \
      tests/test_permalinks_e2e.py \
      tests/test_league_mode_e2e.py \
@@ -210,7 +210,8 @@ Notes:
      tests/test_text_spacing.py \
      tests/test_responsive_reflow.py \
      tests/test_focus_indicator_accessibility.py \
-     tests/test_offline_recovery_e2e.py
+     tests/test_offline_recovery_e2e.py \
+     tests/test_lobby_and_i18n_e2e.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity

@@ -248,28 +248,26 @@ jobs:
         include:
           - shard: 1
             name: contrast-a11y
-            scripts: ''
             unittest_targets: >-
               tests/test_contrast_accessibility.py
           - shard: 2
             name: gameplay-e2e
-            scripts: >-
+            unittest_targets: >-
               tests/test_played_with_e2e.py
               tests/test_teammates_e2e.py
-            unittest_targets: >-
               tests/test_passport_fc_initial_load.py
               tests/test_permalinks_e2e.py
               tests/test_league_mode_e2e.py
               tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
           - shard: 3
             name: focus-layout-e2e
-            scripts: ''
             unittest_targets: >-
               tests/test_hint_focus_preservation.py
               tests/test_text_spacing.py
               tests/test_responsive_reflow.py
               tests/test_focus_indicator_accessibility.py
               tests/test_offline_recovery_e2e.py
+              tests/test_lobby_and_i18n_e2e.py
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -343,19 +341,10 @@ jobs:
       - name: Run Playwright E2E shard (${{ matrix.name }})
         env:
           AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
-          SHARD_SCRIPTS: ${{ matrix.scripts }}
           SHARD_UNITTEST_TARGETS: ${{ matrix.unittest_targets }}
         run: |
-          if [ -n "$SHARD_SCRIPTS" ]; then
-            read -r -a script_list <<< "$SHARD_SCRIPTS"
-            for script in "${script_list[@]}"; do
-              python3 "$script"
-            done
-          fi
-          if [ -n "$SHARD_UNITTEST_TARGETS" ]; then
-            read -r -a target_list <<< "$SHARD_UNITTEST_TARGETS"
-            python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
-          fi
+          read -r -a target_list <<< "$SHARD_UNITTEST_TARGETS"
+          python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
 
   playwright-e2e-tests:
     name: Playwright E2E Tests
