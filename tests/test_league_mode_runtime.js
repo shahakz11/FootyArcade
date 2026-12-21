@@ -222,6 +222,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     addEventListener() {},
     FootyI18n: {
       getLang: () => lang,
+      isSpanish: () => lang === 'es',
       t: (k) => k,
     },
     fetch: fetchImpl || (async () => ({ ok: false, status: 404 })),
@@ -1253,7 +1254,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         PUZZLE_ID: 99,
         matchMedia: () => ({ matches: false, addEventListener() {} }),
         addEventListener() {},
-        FootyI18n: { getLang: () => 'en', t: (k) => k },
+        FootyI18n: { getLang: () => 'en', isSpanish: () => false, t: (k) => k },
         fetch: async (url, opts) => {
           if (opts && opts.body) {
             tracked.push(JSON.parse(opts.body));
@@ -1825,7 +1826,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         PUZZLE_ID: 99,
         matchMedia: () => ({ matches: false, addEventListener() {} }),
         addEventListener() {},
-        FootyI18n: { getLang: () => 'en', t: (k) => k },
+        FootyI18n: { getLang: () => 'en', isSpanish: () => false, t: (k) => k },
         fetch: async (url, opts) => {
           if (opts && opts.body) {
             tracked.push(JSON.parse(opts.body));
@@ -3511,6 +3512,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       },
       FootyI18n: {
         getLang: () => lang,
+        isSpanish: () => lang === 'es',
         t: (k) => k,
       },
       fetch: async (url, init) => {

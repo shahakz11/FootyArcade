@@ -25,21 +25,6 @@
   }
 
   /**
-   * Resolve a localized string via FootyI18n.t when available, falling back cleanly.
-   *
-   * @param {string} key
-   * @param {string} fallback
-   * @param {Object} [params]
-   * @returns {string}
-   */
-  function translate(key, fallback, params) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      return params !== undefined ? FootyI18n.t(key, params) : FootyI18n.t(key, fallback);
-    }
-    return fallback;
-  }
-
-  /**
    * Resolve the optional league-mode storage scope suffix for a game ID.
    *
    * @param {string} gameId
@@ -182,19 +167,31 @@
       if (typeof cfg.isGameOver === 'function' && cfg.isGameOver()) return;
       if (typeof cfg.canGiveUp === 'function' && !cfg.canGiveUp()) return;
       FootyUI.confirm({
-        title: translate(cfg.titleKey || 'top10_give_up_title', cfg.titleFallback || 'GIVE UP?'),
-        message: translate(
-          cfg.messageKey || 'top10_give_up_msg',
-          cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?'
-        ),
-        confirmText: translate(
-          cfg.confirmKey || 'top10_give_up_confirm',
-          cfg.confirmFallback || 'GIVE UP'
-        ),
-        cancelText: translate(
-          cfg.cancelKey || 'top10_give_up_cancel',
-          cfg.cancelFallback || 'KEEP PLAYING'
-        ),
+        title:
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr(cfg.titleKey || 'top10_give_up_title', cfg.titleFallback || 'GIVE UP?')
+            : cfg.titleFallback || 'GIVE UP?',
+        message:
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr(
+                cfg.messageKey || 'top10_give_up_msg',
+                cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?'
+              )
+            : cfg.messageFallback || 'Are you sure you want to give up and reveal all answers?',
+        confirmText:
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr(
+                cfg.confirmKey || 'top10_give_up_confirm',
+                cfg.confirmFallback || 'GIVE UP'
+              )
+            : cfg.confirmFallback || 'GIVE UP',
+        cancelText:
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+            ? FootyI18n.tr(
+                cfg.cancelKey || 'top10_give_up_cancel',
+                cfg.cancelFallback || 'KEEP PLAYING'
+              )
+            : cfg.cancelFallback || 'KEEP PLAYING',
         onConfirm: () => {
           if (typeof cfg.onConfirm === 'function') {
             cfg.onConfirm();
@@ -408,16 +405,6 @@
   const DEFAULT_RARITY_BUCKETS = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
   const NEUTRAL_RARITY_WEIGHT = 50;
 
-  function isSpanishLocale() {
-    if (typeof FootyUI !== 'undefined' && typeof FootyUI.isSpanishLocale === 'function') {
-      return Boolean(FootyUI.isSpanishLocale());
-    }
-    return (
-      typeof document !== 'undefined' &&
-      Boolean(document.documentElement && document.documentElement.lang === 'es')
-    );
-  }
-
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -602,7 +589,10 @@
     return {
       rarityScore,
       rarityTierKey,
-      rarityTier: translate(rarityTierKey, fallbackTier),
+      rarityTier:
+        typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+          ? FootyI18n.tr(rarityTierKey, fallbackTier)
+          : fallbackTier,
       rarestPick,
       pickBreakdown,
     };
@@ -620,7 +610,10 @@
   function renderRarityBadgeHtml(weight, opts) {
     const w = clampWeight(weight);
     const variant = (opts && opts.variant) || 'pick';
-    const isEs = isSpanishLocale();
+    const isEs =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function'
+        ? FootyI18n.isSpanish()
+        : Boolean(typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.());
     const prefix = opts && opts.prefix ? `${escapeHtml(opts.prefix)} ` : '';
     let tone = 'bg-accent/15 text-accent border-accent/30';
     let title = isEs ? `Rareza: ${w} (menor es más raro)` : `Rarity: ${w} (lower is rarer)`;
@@ -647,7 +640,10 @@
     }
     const w = clampWeight(weight);
     const variant = (opts && opts.variant) || 'pick';
-    const isEs = isSpanishLocale();
+    const isEs =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function'
+        ? FootyI18n.isSpanish()
+        : Boolean(typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.());
     const prefix = opts && opts.prefix ? `${opts.prefix} ` : '';
     let tone = 'bg-accent/15 text-accent border-accent/30';
     let title = isEs ? `Rareza: ${w} (menor es más raro)` : `Rarity: ${w} (lower is rarer)`;
@@ -682,7 +678,10 @@
     ) {
       return null;
     }
-    const isEs = isSpanishLocale();
+    const isEs =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function'
+        ? FootyI18n.isSpanish()
+        : Boolean(typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.());
     const wrap = document.createElement('div');
     wrap.className =
       (opts && opts.className) ||
@@ -734,7 +733,10 @@
    */
   function renderCandidateBenchmarksHtml(benchmarks) {
     if (!benchmarks || (!benchmarks.mostPopular && !benchmarks.rarestPossible)) return '';
-    const isEs = isSpanishLocale();
+    const isEs =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function'
+        ? FootyI18n.isSpanish()
+        : Boolean(typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.());
     const parts = [];
     if (benchmarks.mostPopular && benchmarks.mostPopular.name) {
       parts.push(
@@ -770,7 +772,11 @@
    */
   function renderModalRarityRow(rarityRow, opts) {
     if (!rarityRow || !opts || typeof document === 'undefined') return;
-    const isEs = isSpanishLocale();
+    const isEs =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.isSpanish === 'function'
+        ? FootyI18n.isSpanish()
+        : Boolean(typeof FootyUI !== 'undefined' && FootyUI.isSpanishLocale?.());
+    const hasTr = typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function';
     const mk = (tag, cls, txt, id, parent) => {
       const n = document.createElement(tag);
       if (id) n.id = id;
@@ -781,18 +787,16 @@
     };
 
     const tierText =
-      opts.rarityTier || (opts.rarityTierKey ? translate(opts.rarityTierKey, '') : '');
+      opts.rarityTier || (opts.rarityTierKey && hasTr ? FootyI18n.tr(opts.rarityTierKey, '') : '');
     const tierIcon =
       { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
         (opts.rarityTierKey || '').slice(12, 14)
       ] || '💎';
 
-    rarityRow.title = translate(
-      'rarity_tooltip',
-      isEs
-        ? 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)'
-        : 'Lower is rarer (1–99 per pick, +100 per missed slot)'
-    );
+    const rarityTooltipFb = isEs
+      ? 'Menor es más raro (1–99 por acierto, +100 por casilla fallada)'
+      : 'Lower is rarer (1–99 per pick, +100 per missed slot)';
+    rarityRow.title = hasTr ? FootyI18n.tr('rarity_tooltip', rarityTooltipFb) : rarityTooltipFb;
     rarityRow.textContent = '';
 
     const topLine = mk(
@@ -803,10 +807,11 @@
       rarityRow
     );
     const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
+    const rarityScoreFb = isEs ? 'Puntuación de Rareza' : 'Rarity Score';
     mk(
       'span',
       'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
-      translate('rarity_score', isEs ? 'Puntuación de Rareza' : 'Rarity Score'),
+      hasTr ? FootyI18n.tr('rarity_score', rarityScoreFb) : rarityScoreFb,
       null,
       labelWrap
     );
@@ -835,10 +840,11 @@
         'modal-rarest-pick',
         rarityRow
       );
+      const rarestPickFb = isEs ? 'Elección más rara' : 'Rarest Pick';
       mk(
         'span',
         '',
-        `${translate('rarity_rarest_pick', isEs ? 'Elección más rara' : 'Rarest Pick')}:`,
+        `${hasTr ? FootyI18n.tr('rarity_rarest_pick', rarestPickFb) : rarestPickFb}:`,
         null,
         pickLine
       );

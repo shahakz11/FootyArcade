@@ -151,20 +151,6 @@
     return `${base}/${gameId}/p${puzzleNum}.json`;
   }
 
-  function isSpanish() {
-    if (
-      typeof window !== 'undefined' &&
-      window.FootyI18n &&
-      typeof window.FootyI18n.getLang === 'function'
-    ) {
-      return window.FootyI18n.getLang() === 'es';
-    }
-    if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-      return window.location.pathname.startsWith('/es/');
-    }
-    return false;
-  }
-
   function setPermalinkHead(puzzleNum) {
     if (typeof document === 'undefined') return;
     try {
@@ -196,7 +182,7 @@
     const gameId = opts.gameId || '';
     const puzzleNum = opts.puzzleNum;
     const isFuture = opts.reason === 'future';
-    const es = isSpanish();
+    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
     const title = isFuture
       ? es
         ? `El Puzzle #${puzzleNum} aún no está disponible`

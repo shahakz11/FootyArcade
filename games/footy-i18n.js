@@ -1171,6 +1171,19 @@
     return currentLang || 'en';
   }
 
+  function isSpanish() {
+    return (
+      getLang() === 'es' ||
+      (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+      Boolean(
+        typeof window !== 'undefined' &&
+        window.location &&
+        typeof window.location.pathname === 'string' &&
+        (window.location.pathname === '/es' || window.location.pathname.includes('/es/'))
+      )
+    );
+  }
+
   function setLang(lang) {
     if (lang !== 'es' && lang !== 'en') lang = 'en';
     currentLang = lang;
@@ -1194,13 +1207,22 @@
       .replace(/>/g, '&gt;');
   }
 
+  function interpolate(str, params) {
+    if (params && typeof params === 'object') {
+      Object.keys(params).forEach((k) => {
+        str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
+      });
+    }
+    return str;
+  }
+
   /**
    * Translates a given key with optional string interpolation params.
    */
   function t(key, params, langOverride) {
     const lang = langOverride || currentLang || 'en';
     const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
-    let str =
+    const str =
       dict[key] !== undefined
         ? dict[key]
         : TRANSLATIONS.en[key] !== undefined
@@ -1209,12 +1231,25 @@
             ? params
             : key;
 
-    if (params && typeof params === 'object') {
-      Object.keys(params).forEach((k) => {
-        str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
-      });
-    }
-    return str;
+    return interpolate(str, params);
+  }
+
+  /**
+   * Translates a given key with an explicit fallback string and optional interpolation params.
+   */
+  function tr(key, fallback, params, langOverride) {
+    const lang = langOverride || currentLang || 'en';
+    const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+    const str =
+      dict[key] !== undefined
+        ? dict[key]
+        : TRANSLATIONS.en[key] !== undefined
+          ? TRANSLATIONS.en[key]
+          : fallback !== undefined && fallback !== null
+            ? fallback
+            : key;
+
+    return interpolate(String(str), params);
   }
 
   /**
@@ -1572,7 +1607,9 @@
   global.FootyI18n = {
     getLang,
     setLang,
+    isSpanish,
     t,
+    tr,
     escapeAttr,
     applyTranslations,
     getCounterpartUrl,

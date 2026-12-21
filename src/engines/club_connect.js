@@ -289,7 +289,7 @@ FootyUI.bootGamePermalink(
     function renderCards() {
       const grid = document.getElementById('cards-grid');
       grid.innerHTML = '';
-      const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+      const isEs = FootyI18n.isSpanish();
       const playerLabel = isEs ? 'Jugador' : 'Player';
       const hintBtnText = isEs ? 'PISTA' : 'HINT';
       activeGameData.players.forEach((_, i) => {
@@ -341,7 +341,7 @@ FootyUI.bootGamePermalink(
       const wrapper = document.getElementById(`card-wrapper-${index}`);
       if (!p || !inner || inner.classList.contains('flipped')) return;
 
-      const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+      const isEs = FootyI18n.isSpanish();
       // Populate back face data
       document.getElementById(`card-name-${index}`).textContent = p.player_name;
       document.getElementById(`card-from-${index}`).textContent = isEs
@@ -415,12 +415,10 @@ FootyUI.bootGamePermalink(
       if (feeEl) feeEl.classList.add('hint-revealed');
 
       if (!silent && !gameOver) {
-        const hintToastMsg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('toast_hint_revealed')
-            : document.documentElement.lang === 'es' || location.pathname.includes('/es/')
-              ? '¡Pista revelada! 💡'
-              : 'Hint revealed! 💡';
+        const hintToastMsg = FootyI18n.tr(
+          'toast_hint_revealed',
+          FootyI18n.isSpanish() ? '¡Pista revelada! 💡' : 'Hint revealed! 💡'
+        );
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         const fromText = fromEl ? fromEl.textContent.trim() : '';
         const feeText = feeEl ? feeEl.textContent.trim() : '';

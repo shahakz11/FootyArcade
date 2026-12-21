@@ -137,9 +137,6 @@ FootyUI.bootGamePermalink(
           result.outcome === 'partial' || (!result.won && score > 0 && score < total);
         const outcome = result.outcome || (result.won ? 'win' : isPartial ? 'partial' : 'loss');
 
-        const t = (key, params, fallback) =>
-          typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, params) : fallback;
-
         modal.show({
           isRestore,
           gameId: GAME_ID,
@@ -147,16 +144,16 @@ FootyUI.bootGamePermalink(
           outcome,
           isPartial,
           title: result.won
-            ? t('td_career_solved_title', null, 'CAREER SOLVED!')
+            ? FootyI18n.tr('td_career_solved_title', 'CAREER SOLVED!')
             : isPartial
-              ? t('td_career_survived_title', null, 'CAREER SURVIVED!')
-              : t('top10_game_over_title', null, 'GAME OVER'),
+              ? FootyI18n.tr('td_career_survived_title', 'CAREER SURVIVED!')
+              : FootyI18n.tr('top10_game_over_title', 'GAME OVER'),
           message: result.won
-            ? t('top10_already_completed_msg', null, 'You have already completed this puzzle.')
-            : t(
+            ? FootyI18n.tr('top10_already_completed_msg', 'You have already completed this puzzle.')
+            : FootyI18n.tr(
                 'top10_already_played_msg',
-                { score, total },
-                `You already played this puzzle. Final score: ${score} / ${total}.`
+                `You already played this puzzle. Final score: ${score} / ${total}.`,
+                { score, total }
               ),
           score: score,
           maxScore: total,
@@ -311,12 +308,10 @@ FootyUI.bootGamePermalink(
             activeStep++;
             wrongGuesses.clear();
             updateStepState();
-            const hintToastMsg =
-              typeof FootyI18n !== 'undefined' && FootyI18n.t
-                ? FootyI18n.t('toast_hint_revealed')
-                : document.documentElement.lang === 'es' || location.pathname.includes('/es/')
-                  ? '¡Pista revelada! 💡'
-                  : 'Hint revealed! 💡';
+            const hintToastMsg = FootyI18n.tr(
+              'toast_hint_revealed',
+              FootyI18n.isSpanish() ? '¡Pista revelada! 💡' : 'Hint revealed! 💡'
+            );
             FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
             if (revealedClub) {
               FootyUI.announceReveal(revealedClub, { type: 'step' });
