@@ -498,7 +498,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 104, f"Expected 104 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 118, f"Expected 118 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -1223,6 +1223,80 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     self.assertNotIn(
                         tok, vis, f"Visible HTML in {rel} leaked internal token {tok!r}"
                     )
+
+    def test_strategy_and_alternatives_guides_reach_20_static_inlinks(self):
+        """Verify all 10 strategy and alternatives guides receive >= 20 static internal links across canonical EN/ES pages."""
+        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        root = ET.fromstring(sitemap_xml)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+
+        target_guides = [
+            "/guides/more-or-less-strategy/",
+            "/guides/transfer-destination-strategy/",
+            "/guides/linem-up-strategy/",
+            "/guides/top-transfers-strategy/",
+            "/guides/daily-football-trivia-alternatives/",
+            "/es/guias/estrategia-mas-o-menos/",
+            "/es/guias/estrategia-destino-de-fichaje/",
+            "/es/guias/estrategia-once-inicial/",
+            "/es/guias/estrategia-top-fichajes/",
+            "/es/guias/alternativas-trivia-futbol-diaria/",
+        ]
+        inlinks = {g: 0 for g in target_guides}
+        for loc in locs:
+            rel = loc.replace(SITE_ORIGIN, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            html = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            for g in target_guides:
+                if f'href="{g}"' in html:
+                    inlinks[g] += 1
+
+        for g, count in inlinks.items():
+            self.assertGreaterEqual(
+                count,
+                20,
+                f"Guide {g} has only {count} static internal links across canonical pages (expected >= 20)",
+            )
+
+    def test_all_canonical_images_declare_explicit_loading_hints(self):
+        """Verify 100% of <img> tags across all canonical EN and ES pages specify loading='eager' or loading='lazy'."""
+        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        root = ET.fromstring(sitemap_xml)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+
+        missing = []
+        total_imgs = 0
+
+        class _ImgLoadingParser(HTMLParser):
+            def __init__(self, rel_path):
+                super().__init__()
+                self.rel_path = rel_path
+
+            def handle_starttag(self, tag, attrs):
+                nonlocal total_imgs
+                if tag.lower() != "img":
+                    return
+                total_imgs += 1
+                attr_map = dict(attrs)
+                if attr_map.get("loading") not in ("eager", "lazy"):
+                    missing.append((self.rel_path, attr_map.get("id") or attr_map.get("src")))
+
+        for loc in locs:
+            rel = loc.replace(SITE_ORIGIN, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            html = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            _ImgLoadingParser(rel).feed(html)
+
+        self.assertGreater(total_imgs, 0, "Expected canonical pages to contain <img> elements")
+        self.assertEqual(
+            missing,
+            [],
+            f"Canonical <img> elements missing explicit loading attribute: {missing[:10]}",
+        )
 
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):

@@ -2061,6 +2061,8 @@ def render_head(
     asset_prefix,
     jsonld_obj,
     og_type="website",
+    compact_jsonld=False,
+    extra_stylesheets=(),
     og_image_url=None,
     og_image_alt=None,
 ):
@@ -2071,9 +2073,15 @@ def render_head(
     og_locale_alt = "en_US" if lang == "es" else "es_ES"
     resolved_og_image = og_image_url or _resolve_hub_og_image_url(canonical_path, lang)
     resolved_og_alt = og_image_alt or f"Playmaker — {title.replace(' | Playmaker', '')}"
-    jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
-    indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
+    if compact_jsonld:
+        indented_ld = json.dumps(jsonld_obj, ensure_ascii=False, separators=(",", ":"))
+    else:
+        jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
+        indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
 
+    extra_css_links = "".join(
+        f'\n    <link rel="stylesheet" href="{href}"/>' for href in extra_stylesheets
+    )
     return f"""<!DOCTYPE html>
 <html class="dark" lang="{lang}">
 <head>
@@ -2125,7 +2133,7 @@ def render_head(
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
-    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{extra_css_links}
     <style>
         :root {{
             --fa-accent-rgb: 57,255,20;
@@ -2170,7 +2178,7 @@ def render_header(lang, asset_prefix, en_path, es_path):
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
         <a href="{home_href}" class="flex items-center group" aria-label="{home_aria}">
-            <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+            <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" loading="eager" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
@@ -2221,13 +2229,20 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
+            ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
+        ]
+        guide_links = [
             ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
-            ("/es/trivia/", "Preguntas de Trivia"),
-            ("/es/respuestas/", "Respuestas de Ayer"),
-            ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
+            ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos"),
+            ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
+            ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
+            ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+            ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
@@ -2254,18 +2269,29 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
+            ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
+        ]
+        guide_links = [
             ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
-            ("/trivia/", "Football Trivia Bank"),
-            ("/answers/", "Yesterday's Answers"),
-            ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
+            ("/guides/more-or-less-strategy/", "More or Less Strategy"),
+            ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
+            ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
+            ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+            ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
         f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
         for href, label in hub_links
+    )
+    guide_html = ' <span aria-hidden="true">·</span> '.join(
+        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
+        for href, label in guide_links
     )
 
     extra_script_tags = ""
@@ -2281,6 +2307,7 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
         <div>{rights}</div>
         <div class="fa-footer-links">{legal}</div>
         <div class="fa-footer-links">{hub_html}</div>
+        <div class="fa-footer-links">{guide_html}</div>
     </footer>
     <script src="{asset_prefix}games/{i18n_bundle}?v={ASSET_VERSION}"></script>
     <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
@@ -2897,26 +2924,34 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
     if is_es:
-        cross_links_html.append(
-            '<a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">'
-            '<span class="font-headline text-lg italic uppercase fa-accent-cyan">Juegos Wordle de Fútbol</span>'
-            '<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        )
-        cross_links_html.append(
-            '<a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-amber transition-colors">'
-            f'<span class="font-headline text-lg italic uppercase fa-accent-amber">Cómo Jugar los {mode_count} Modos</span>'
-            '<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        )
+        league_guide_cards = [
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol", "cyan"),
+            ("/es/guias/como-jugar/", f"Cómo Jugar los {mode_count} Modos", "amber"),
+            ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos", "cyan"),
+            ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje", "amber"),
+            ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial", "cyan"),
+            ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes", "amber"),
+            (
+                "/es/guias/alternativas-trivia-futbol-diaria/",
+                "Alternativas de Trivia Diaria",
+                "cyan",
+            ),
+        ]
     else:
+        league_guide_cards = [
+            ("/guides/football-wordle-games/", "Football Wordle Guide", "cyan"),
+            ("/guides/how-to-play/", f"How to Play All {mode_count} Modes", "amber"),
+            ("/guides/more-or-less-strategy/", "More or Less Strategy", "cyan"),
+            ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy", "amber"),
+            ("/guides/linem-up-strategy/", "Lin'em Up Strategy", "cyan"),
+            ("/guides/top-transfers-strategy/", "Top Transfers Strategy", "amber"),
+            ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives", "cyan"),
+        ]
+    for g_href, g_label, g_hue in league_guide_cards:
         cross_links_html.append(
-            '<a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">'
-            '<span class="font-headline text-lg italic uppercase fa-accent-cyan">Football Wordle Guide</span>'
-            '<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        )
-        cross_links_html.append(
-            '<a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-amber transition-colors">'
-            f'<span class="font-headline text-lg italic uppercase fa-accent-amber">How to Play All {mode_count} Modes</span>'
-            '<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+            f'<a href="{g_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-{g_hue} transition-colors">'
+            f'<span class="font-headline text-lg italic uppercase fa-accent-{g_hue}">{esc(g_label)}</span>'
+            f'<span class="material-symbols-outlined fa-accent-{g_hue} text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
 
     hero_h1 = (

@@ -1328,7 +1328,9 @@ class TestGeoParity(unittest.TestCase):
             for u in tree.getroot().findall("sm:url", ns)
         ]
         self.assertEqual(
-            len(url_entries), 104, f"Expected 104 canonical sitemap URLs, found {len(url_entries)}"
+            len(url_entries),
+            118,
+            f"Expected 118 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1479,8 +1481,8 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertEqual(
             collection_page_count,
-            20,
-            f"Expected 20 CollectionPage hubs across sitemap, found {collection_page_count}",
+            34,
+            f"Expected 34 CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,

@@ -4528,6 +4528,49 @@ async function runSupportFormTests() {
     );
   }
 
+  // Test 18: league_daily_cta_click uses sendBeacon navigation transport and forwards league_id & locale
+  {
+    const beaconCalls = [];
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?league=world-cup&p=1',
+      consent: 'granted',
+      sendBeacon: (u, b) => {
+        beaconCalls.push({ url: u, body: JSON.parse(b) });
+        return true;
+      },
+    });
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    env.FootyUI.trackEvent('league_daily_cta_click', {
+      from_game: 'top_transfers',
+      to_game: 'top_transfers',
+      league_id: 'world-cup',
+      locale: 'en',
+      extraDetails: 'world-cup->daily',
+    });
+
+    const ctaBeacon = beaconCalls.find(
+      (c) => c.body && c.body.eventName === 'league_daily_cta_click'
+    );
+    const ctaGtag = env.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'league_daily_cta_click'
+    );
+    assert.ok(ctaBeacon, 'league_daily_cta_click must be dispatched via navigator.sendBeacon');
+    assert.strictEqual(ctaBeacon.body.from_game, 'top_transfers');
+    assert.strictEqual(ctaBeacon.body.to_game, 'top_transfers');
+    assert.strictEqual(ctaBeacon.body.league_id, 'world-cup');
+    assert.strictEqual(ctaBeacon.body.locale, 'en');
+    assert.ok(ctaGtag, 'GA4 gtag must receive league_daily_cta_click');
+    assert.strictEqual(ctaGtag[2].league_id, 'world-cup');
+    assert.strictEqual(ctaGtag[2].from_game, 'top_transfers');
+    assert.strictEqual(ctaGtag[2].to_game, 'top_transfers');
+
+    console.log(
+      '  ✓ Test 18 Passed: league_daily_cta_click uses sendBeacon navigation transport and forwards league_id/locale'
+    );
+  }
+
   // ── Test 19: hasTrackedPageView re-entry guard (footy-ui + footy-shell) and League Mode early-consent deduplication ──
   {
     // 19a. hasTrackedPageView re-entry guard suppresses repeat page_view calls in footy-ui.js and footy-shell.js
