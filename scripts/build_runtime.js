@@ -75,9 +75,16 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-consent-init.js', out: 'games/footy-consent-init.min.js', js: true },
   {
     src: 'games/footy-i18n.js',
-    out: 'games/footy-i18n.min.js',
+    out: 'games/footy-i18n.en.min.js',
     js: true,
-    compactI18n: true,
+    compactI18n: 'en',
+    charset: 'utf8',
+  },
+  {
+    src: 'games/footy-i18n.js',
+    out: 'games/footy-i18n.es.min.js',
+    js: true,
+    compactI18n: 'es',
     charset: 'utf8',
   },
   {
@@ -533,7 +540,7 @@ function buildFootyUiCss() {
   ];
 }
 
-function compactI18nSource(rawSource) {
+function compactI18nSource(rawSource, locale) {
   const vm = require('vm');
   const sb = { window: {}, document: {}, location: { pathname: '/' } };
   vm.runInNewContext(rawSource, sb);
@@ -543,12 +550,15 @@ function compactI18nSource(rawSource) {
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)])).sort();
+  const activeLocale = locale === 'es' ? 'es' : 'en';
+  const localeDict = T[activeLocale];
+  const keys = Object.keys(localeDict).sort();
   const canPack = keys.every(
     (k) =>
       /^[a-z0-9_]+$/.test(k) &&
-      (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
-      (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
+      localeDict[k] !== undefined &&
+      localeDict[k] !== '' &&
+      !String(localeDict[k]).includes('\t')
   );
   let replacement;
   if (canPack) {
@@ -560,11 +570,7 @@ function compactI18nSource(rawSource) {
       prevKey = k;
       return lcp >= 2 ? String.fromCharCode(63 + lcp) + k.slice(lcp) : k;
     });
-    const parts = [
-      ...packedKeys,
-      ...keys.map((k) => (T.en[k] === undefined ? '' : T.en[k])),
-      ...keys.map((k) => (T.es[k] === undefined ? '' : T.es[k])),
-    ];
+    const parts = [...packedKeys, ...keys.map((k) => localeDict[k])];
     const packed = parts
       .join('\t')
       .replace(/\\/g, '\\\\')
@@ -573,29 +579,53 @@ function compactI18nSource(rawSource) {
     replacement =
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
       `  const _p = \`${packed}\`.split('\\t');\n` +
-      `  const _n = _p.length / 3;\n` +
+      `  const _n = _p.length / 2;\n` +
       `  let _pre = '';\n` +
       `  for (let i = 0; i < _n; i++) {\n` +
       `    let k = _p[i];\n` +
       `    const _c = k.charCodeAt(0);\n` +
       `    if (_c >= 65 && _c <= 90) k = _pre.slice(0, _c - 63) + k.slice(1);\n` +
       `    _pre = k;\n` +
-      `    if (_p[i + _n]) TRANSLATIONS.en[k] = _p[i + _n];\n` +
-      `    if (_p[i + _n * 2]) TRANSLATIONS.es[k] = _p[i + _n * 2];\n` +
+      `    if (_p[i + _n]) TRANSLATIONS.${activeLocale}[k] = _p[i + _n];\n` +
       `  }`;
   } else {
-    const paired = {};
-    for (const k of keys) {
-      paired[k] = [T.en[k], T.es[k]];
-    }
     replacement =
       `const TRANSLATIONS = { en: {}, es: {} };\n` +
-      `  for (const [k, v] of Object.entries(${JSON.stringify(paired)})) {\n` +
-      `    if (v[0] !== undefined) TRANSLATIONS.en[k] = v[0];\n` +
-      `    if (v[1] !== undefined) TRANSLATIONS.es[k] = v[1];\n` +
-      `  }`;
+      `  Object.assign(TRANSLATIONS.${activeLocale}, ${JSON.stringify(localeDict)});`;
   }
-  return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
+  let output =
+    rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
+
+  if (activeLocale === 'en') {
+    const esMapsStart = output.indexOf('const POSITIONS_ES = {};');
+    const esMapsEnd = output.indexOf('  function renderLanguageSwitcher() {');
+    if (esMapsStart !== -1 && esMapsEnd !== -1 && esMapsEnd > esMapsStart) {
+      const natKeys = Object.keys(sb.window.FootyI18n.NATIONALITIES_ES || {});
+      const packedNatKeys = natKeys
+        .join('|')
+        .replace(/\\/g, '\\\\')
+        .replace(/`/g, '\\`')
+        .replace(/\$\{/g, '\\${');
+      const enMapsStub =
+        `const POSITIONS_ES = {};\n` +
+        `  const NATIONALITIES_ES = {};\n` +
+        `  const DEMONYMS_ES = {};\n` +
+        `  const ZONES_ES = {};\n` +
+        `  \`${packedNatKeys}\`.split('|').forEach((k) => {\n` +
+        `    if (k) NATIONALITIES_ES[k] = k;\n` +
+        `  });\n` +
+        `  const _tx = (val) => (val ? val : '');\n` +
+        `  const translateZone = _tx;\n` +
+        `  const translatePosition = _tx;\n` +
+        `  const translateNationality = _tx;\n` +
+        `  const translateDemonym = _tx;\n` +
+        `  const translateMatchRound = (round) => (round ? String(round).trim() : '');\n` +
+        `  const translateFormation = (formation) => (formation ? String(formation).trim() : '');\n\n`;
+      output = output.slice(0, esMapsStart) + enMapsStub + output.slice(esMapsEnd);
+    }
+  }
+
+  return output;
 }
 
 function buildStandaloneTarget(target, bilingualKeys) {
@@ -604,7 +634,7 @@ function buildStandaloneTarget(target, bilingualKeys) {
   let result;
   if (target.compactI18n || target.compactFallbackGames || target.compactFallbacks) {
     let compacted = fs.readFileSync(entry, 'utf8');
-    if (target.compactI18n) compacted = compactI18nSource(compacted);
+    if (target.compactI18n) compacted = compactI18nSource(compacted, target.compactI18n);
     if (target.compactFallbackGames) compacted = compactFallbackGamesSource(compacted);
     if (target.compactFallbacks) {
       compacted = compactRedundantI18nFallbacks(compacted, bilingualKeys);

@@ -133,7 +133,14 @@
             if (footerLobby) footerLobby.textContent = 'Lobby del Arcade';
         })();
     </script>
-    <script src="/games/footy-i18n.min.js?v=19"></script>
+    <script>
+        (function() {
+            var p = window.location.pathname || '';
+            var isEs = p === '/es' || p.indexOf('/es/') === 0;
+            var src = isEs ? '/games/footy-i18n.es.min.js?v=19' : '/games/footy-i18n.en.min.js?v=19';
+            document.write('<script src="' + src + '"><\/script>');
+        })();
+    </script>
     <script src="/games/footy-shell.min.js?v=19"></script>
 </body>
 </html>

@@ -2275,12 +2275,14 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             for script in extra_scripts
         )
 
+    i18n_bundle = "footy-i18n.es.min.js" if is_es else "footy-i18n.en.min.js"
+
     return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>{rights}</div>
         <div class="fa-footer-links">{legal}</div>
         <div class="fa-footer-links">{hub_html}</div>
     </footer>
-    <script src="{asset_prefix}games/footy-i18n.min.js?v={ASSET_VERSION}"></script>
+    <script src="{asset_prefix}games/{i18n_bundle}?v={ASSET_VERSION}"></script>
     <script src="{asset_prefix}games/footy-shell.min.js?v={ASSET_VERSION}"></script>{extra_script_tags}
 </body>
 </html>"""
