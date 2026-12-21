@@ -52,20 +52,20 @@ function canAppealGuessWithVar(normGuess) {
 }
 
 export function createVarLifecycleController(cfg = {}) {
-  const defMs =
-    typeof cfg.defaultDelayMs === 'number' && cfg.defaultDelayMs >= 0 ? cfg.defaultDelayMs : 5800;
+  const isFn = (v) => typeof v === 'function';
+  const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
+  const defMs = toMs(cfg.defaultDelayMs, 5800);
   let timer = null;
   let suppress = false;
   let lastLc = null;
   let lastEnd = null;
   const isOver = (o) => {
     const f = o !== undefined ? o : cfg.isGameOver;
-    return typeof f === 'function' ? Boolean(f()) : Boolean(f);
+    return !!(isFn(f) ? f() : f);
   };
-  const getLc = (o) => o || (typeof cfg.getLivesCtrl === 'function' ? cfg.getLivesCtrl() : lastLc);
-  const getEnd = (o) =>
-    typeof o === 'function' ? o : typeof cfg.onEndGame === 'function' ? cfg.onEndGame : lastEnd;
-  const canOfferVar = (g) => Boolean(g) && canAppealGuessWithVar(normalizeStr(g));
+  const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
+  const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+  const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
   const clearPendingLoss = () => {
     if (timer) {
       clearTimeout(timer);
@@ -78,15 +78,14 @@ export function createVarLifecycleController(cfg = {}) {
       () => {
         timer = null;
         if (isOver(ov.isGameOver)) return;
-        const lc = getLc(ov.livesCtrl);
-        if (lc?.isDead && !lc.isDead()) return;
+        if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
         if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
           schedulePendingLoss(1000, ov);
           return;
         }
         getEnd(ov.onEndGame)?.();
       },
-      typeof ms === 'number' && ms >= 0 ? ms : defMs
+      toMs(ms, defMs)
     );
   };
   const handleLifeLoss = ({
@@ -98,7 +97,7 @@ export function createVarLifecycleController(cfg = {}) {
   } = {}) => {
     const lc = getLc(livesCtrl);
     if (lc) lastLc = lc;
-    if (typeof onEndGame === 'function') lastEnd = onEndGame;
+    if (isFn(onEndGame)) lastEnd = onEndGame;
     if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
     const isFinalLife = lc.get ? lc.get() <= amount : false;
     const varAvailable = isFinalLife && canOfferVar(guessName);
@@ -108,25 +107,21 @@ export function createVarLifecycleController(cfg = {}) {
     } finally {
       suppress = false;
     }
-    const isDead = Boolean(lc.isDead?.());
+    const isDead = !!lc.isDead?.();
     if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
     return { isFinalLife, varAvailable, isDead };
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
     if (isOver(isGameOver)) return false;
-    if (
-      expectedStep !== undefined &&
-      typeof getCurrentStep === 'function' &&
-      expectedStep !== getCurrentStep()
-    ) {
+    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
       return false;
     }
     if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
       return false;
-    const out = typeof onApprove === 'function' ? onApprove(res) : true;
+    const out = isFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
     clearPendingLoss();
-    return out === undefined ? true : Boolean(out);
+    return out === undefined ? true : !!out;
   };
   return {
     canOfferVar,

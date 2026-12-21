@@ -88,6 +88,7 @@ function loadOutreachSandbox({
   remainingQuota = 100,
   uiAvailable = false,
   uiAlertResponse = 'YES',
+  uiPromptResponses = [],
   dateNow = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
@@ -130,12 +131,20 @@ function loadOutreachSandbox({
     },
   };
 
+  const promptQueue = Array.isArray(uiPromptResponses) ? [...uiPromptResponses] : [];
   const mockUi = {
     Button: { YES: 'YES', NO: 'NO', OK: 'OK', CANCEL: 'CANCEL' },
     ButtonSet: { YES_NO: 'YES_NO', OK: 'OK', OK_CANCEL: 'OK_CANCEL' },
     alert: (title, prompt, buttons) => {
       uiAlerts.push({ title, prompt, buttons });
       return uiAlertResponse;
+    },
+    prompt: () => {
+      const next = promptQueue.length > 0 ? promptQueue.shift() : { button: 'OK', text: '' };
+      return {
+        getSelectedButton: () => next.button || 'OK',
+        getResponseText: () => next.text || '',
+      };
     },
     createMenu: (title) => {
       const menu = {
@@ -1638,6 +1647,320 @@ function runTests() {
     }
     console.log(
       '  ✓ resetErrorsToReady resets only ERROR rows, preserves all other statuses/logs, prompts UI, and replaces resetActiveTabToReady in menu'
+    );
+  }
+
+  // 18. Unified subpage email filter blocks .css, .js, example.com, wixpress, and sentry
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [headers]),
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+    };
+
+    const { sandbox, appendedRows } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      urlFetchHandler: (url) => {
+        if (url === 'https://cleanfilter.test') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><title>CleanFilter FC</title><body>No email here</body></html>',
+          };
+        }
+        if (url === 'https://cleanfilter.test/contact') {
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><body>' +
+              'styles@bundle.css app@chunk.js placeholder@example.com ' +
+              'noise@sentry.wixpress.com alert@o123.ingest.sentry.io ' +
+              'partnerships@cleanfilter.test' +
+              '</body></html>',
+          };
+        }
+        return { getResponseCode: () => 404, getHeaders: () => ({}), getContentText: () => '' };
+      },
+    });
+
+    const res = sandbox.prospectAndAddDomain('cleanfilter.test', false);
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.email, 'partnerships@cleanfilter.test');
+    assert.strictEqual(appendedRows.length, 1);
+    assert.strictEqual(appendedRows[0].row[3], 'partnerships@cleanfilter.test');
+    console.log(
+      '  ✓ Subpage email filter blocks .css, .js, example.com, wixpress, and sentry consistently with homepage filter'
+    );
+  }
+
+  // 19. Contact subpage fetch loop is skipped when homepage scraping already yields valid emails
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [headers]),
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+    };
+
+    const { sandbox, fetchedUrls } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getHeaders: () => ({}),
+        getContentText: () =>
+          '<html><title>HomeEmail FC</title><body>Email us at contact@homeemail.test</body></html>',
+      }),
+    });
+
+    const res = sandbox.prospectAndAddDomain('homeemail.test', false);
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.email, 'contact@homeemail.test');
+    assert.deepStrictEqual(
+      fetchedUrls,
+      ['https://homeemail.test'],
+      'Must skip contact subpage fetches when homepage already populates cleanEmails'
+    );
+    console.log(
+      '  ✓ Contact subpage fetch loop is skipped when homepage already yields valid emails'
+    );
+  }
+
+  // 20. LinkedIn extraction preserves personal /in/ URLs and /company/ URLs
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    // Personal /in/ profile
+    {
+      const sheets = {
+        'Outreach - English': createMockSheet('Outreach - English', [headers]),
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+      };
+      const { sandbox, appendedRows } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+        activeSheetName: 'Outreach - English',
+        urlFetchHandler: () => ({
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () =>
+            '<html><title>Creator Site</title><body>' +
+            'contact@creator-li.test <a href="https://www.linkedin.com/in/jane-football-99">LI</a>' +
+            '</body></html>',
+        }),
+      });
+      sandbox.prospectAndAddDomain('creator-li.test', false);
+      assert.strictEqual(
+        appendedRows[0].row[5].includes('https://linkedin.com/in/jane-football-99'),
+        true,
+        `Personal LinkedIn /in/ URL must be preserved, got: ${appendedRows[0].row[5]}`
+      );
+      assert.strictEqual(
+        appendedRows[0].row[5].includes('/company/jane-football-99'),
+        false,
+        'Personal LinkedIn /in/ URL must not be rewritten to /company/'
+      );
+    }
+
+    // Company /company/ profile
+    {
+      const sheets = {
+        'Outreach - English': createMockSheet('Outreach - English', [headers]),
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+      };
+      const { sandbox, appendedRows } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+        activeSheetName: 'Outreach - English',
+        urlFetchHandler: () => ({
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () =>
+            '<html><title>Company Site</title><body>' +
+            'contact@company-li.test <a href="https://www.linkedin.com/company/footy-corp">LI</a>' +
+            '</body></html>',
+        }),
+      });
+      sandbox.prospectAndAddDomain('company-li.test', false);
+      assert.strictEqual(
+        appendedRows[0].row[5].includes('https://linkedin.com/company/footy-corp'),
+        true,
+        `Company LinkedIn /company/ URL must be preserved, got: ${appendedRows[0].row[5]}`
+      );
+    }
+    console.log('  ✓ LinkedIn extraction preserves personal /in/ and /company/ URLs');
+  }
+
+  // 21. detectProspectCategory inspects visible text, title, and meta description rather than raw HTML
+  {
+    const { sandbox } = loadOutreachSandbox({ apiToken: VALID_TOKEN });
+
+    const fantasyHtmlWithRawCreatorNoise =
+      '<html><head>' +
+      '<title>Biwenger - Liga Fantasy</title>' +
+      '<meta name="description" content="Compite en tu liga fantasy de futbol cada jornada">' +
+      '<link rel="preconnect" href="https://youtube.com">' +
+      '<style>.modal.show { display: block; } .icon-youtube { color: red; }</style>' +
+      '<script>window.socialLinks = ["https://youtube.com/channel/abc", "tiktok", "podcast"];</script>' +
+      '</head><body>' +
+      '<header><nav class="dropdown show"><svg class="youtube-icon"></svg></nav></header>' +
+      '<main><h1>Gestiona tus alineaciones y fichajes de fantasy</h1></main>' +
+      '</body></html>';
+
+    const fantasyCat = sandbox.detectProspectCategory(
+      'biwenger.example',
+      'Biwenger',
+      fantasyHtmlWithRawCreatorNoise,
+      true
+    );
+    assert.strictEqual(
+      fantasyCat.key,
+      'fantasy',
+      `Fantasy site with raw HTML creator noise must classify as fantasy, got: ${fantasyCat.key}`
+    );
+
+    const mediaHtmlWithShowClass =
+      '<html><head><title>Diario Futbol</title><style>.banner.show{opacity:1}</style></head>' +
+      '<body><div class="nav show"><p>Noticias de fichajes y actualidad deportiva.</p></div></body></html>';
+    const mediaCat = sandbox.detectProspectCategory(
+      'diariofutbol.example',
+      'Diario Futbol',
+      mediaHtmlWithShowClass,
+      true
+    );
+    assert.strictEqual(
+      mediaCat.key,
+      'editorial',
+      `Editorial site with class="show" must classify as editorial, got: ${mediaCat.key}`
+    );
+
+    const actualCreatorHtml =
+      '<html><head><title>Tactics Weekly</title>' +
+      '<meta name="description" content="Weekly football podcast and newsletter for fans">' +
+      '</head><body><main><p>Subscribe to our weekly analysis.</p></main></body></html>';
+    const creatorCat = sandbox.detectProspectCategory(
+      'tacticsweekly.example',
+      'Tactics Weekly',
+      actualCreatorHtml,
+      false
+    );
+    assert.strictEqual(
+      creatorCat.key,
+      'creator',
+      `Site with creator keywords in meta description must classify as creator, got: ${creatorCat.key}`
+    );
+    console.log(
+      '  ✓ detectProspectCategory strips head/script/style/tags and uses visible text, title, and meta description'
+    );
+  }
+
+  // 22. promptProspectDomains tracks res.duplicate and reports skipped duplicate count in operator alert
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [
+        headers,
+        [
+          'READY',
+          'ExistingCo',
+          'Media',
+          'info@existing.test',
+          'Web Form',
+          'https://existing.test',
+          'S',
+          'B',
+          '',
+          '',
+        ],
+      ]),
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+    };
+
+    const { sandbox, uiAlerts } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      uiAvailable: true,
+      uiPromptResponses: [
+        { button: 'OK', text: 'existing.test, freshdomain.test' },
+        { button: 'OK', text: 'EN' },
+      ],
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getHeaders: () => ({}),
+        getContentText: () =>
+          '<html><title>FreshDomain</title><body>contact@freshdomain.test</body></html>',
+      }),
+    });
+
+    sandbox.promptProspectDomains();
+    assert.strictEqual(uiAlerts.length, 1, 'Expected completion summary alert');
+    const summaryText = uiAlerts[0].prompt;
+    assert.strictEqual(
+      summaryText.includes('Se agregaron 1'),
+      true,
+      `Alert must report 1 added prospect: ${summaryText}`
+    );
+    assert.strictEqual(
+      summaryText.includes('Se omitieron 1 duplicados'),
+      true,
+      `Alert must report 1 skipped duplicate: ${summaryText}`
+    );
+    assert.strictEqual(
+      summaryText.includes('existing.test'),
+      true,
+      `Alert must list skipped duplicate domain: ${summaryText}`
+    );
+    console.log(
+      '  ✓ promptProspectDomains tracks res.duplicate and reports skipped duplicates in alert'
     );
   }
 
