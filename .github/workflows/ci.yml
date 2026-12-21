@@ -259,11 +259,18 @@ jobs:
       matrix:
         include:
           - shard: 1
-            name: contrast-a11y
+            name: contrast-a11y-1
+            needs_axe: true
             unittest_targets: >-
-              tests/test_contrast_accessibility.py
+              tests.test_contrast_accessibility.TestContrastAccessibilityCore
           - shard: 2
+            name: contrast-a11y-2
+            needs_axe: true
+            unittest_targets: >-
+              tests.test_contrast_accessibility.TestContrastAccessibilityThemesAndOverlays
+          - shard: 3
             name: gameplay-e2e
+            needs_axe: false
             unittest_targets: >-
               tests/test_all_arcade_modes_e2e.py
               tests/test_challenge_links_e2e.py
@@ -273,8 +280,9 @@ jobs:
               tests/test_permalinks_e2e.py
               tests/test_league_mode_e2e.py
               tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
-          - shard: 3
+          - shard: 4
             name: focus-layout-e2e
+            needs_axe: false
             unittest_targets: >-
               tests/test_hint_focus_preservation.py
               tests/test_text_spacing.py
@@ -298,12 +306,14 @@ jobs:
           cache-dependency-path: 'requirements.txt'
 
       - name: Set up Node.js 22
+        if: ${{ matrix.needs_axe }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Install root Node dependencies (pinned axe-core)
+        if: ${{ matrix.needs_axe }}
         run: npm ci --no-audit --no-fund
 
       - name: Install Playwright
@@ -358,10 +368,13 @@ jobs:
 
       - name: Run Playwright E2E shard (${{ matrix.name }})
         env:
-          AXE_CORE_PATH: ${{ github.workspace }}/node_modules/axe-core/axe.min.js
+          NEEDS_AXE: ${{ matrix.needs_axe }}
           SHARD_UNITTEST_TARGETS: ${{ matrix.unittest_targets }}
         run: |
           read -r -a target_list <<< "$SHARD_UNITTEST_TARGETS"
+          if [ "$NEEDS_AXE" = "true" ]; then
+            export AXE_CORE_PATH="${GITHUB_WORKSPACE}/node_modules/axe-core/axe.min.js"
+          fi
           python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
 
   playwright-e2e-tests:
@@ -370,7 +383,7 @@ jobs:
     timeout-minutes: 5
     needs:
       - playwright-e2e-shard
-    if: always()
+    if: ${{ !cancelled() }}
     steps:
       - name: Verify all Playwright E2E shards passed
         env:
