@@ -12,11 +12,16 @@ Shared rendering utilities for FootyArcade / Playmaker vertical short video scri
 
 from __future__ import annotations
 
+import asyncio
+import concurrent.futures
 from contextlib import contextmanager
 import datetime
 from functools import lru_cache
+import inspect
 import os
+import re
 import subprocess
+import tempfile
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -649,3 +654,263 @@ def open_rawvideo_ffmpeg_pipe(cmd: list[str]) -> Iterator[IO[bytes] | None]:
     if proc.returncode != 0:
         err_msg = stderr_output.decode("utf-8", errors="ignore")
         raise RuntimeError(f"FFmpeg encoding failed: {err_msg}")
+
+
+def _run_async_safely(coro_or_res: Any) -> Any:
+    """Runs an awaitable safely whether or not an asyncio event loop is already active."""
+    if not inspect.isawaitable(coro_or_res):
+        return coro_or_res
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro_or_res)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro_or_res).result()
+
+
+def mix_narration_over_bed(
+    narration_wav: str,
+    bed_audio_path: str | None,
+    output_wav_path: str,
+    duration: float,
+    *,
+    bed_volume: float = 0.22,
+    voice_volume: float = 1.0,
+    loop_bed: bool = True,
+    ffmpeg_exe: str | None = None,
+) -> str:
+    """
+    Mixes a narration WAV track over a ducked background music or procedural SFX bed
+    using FFmpeg `amix`. Falls back to `narration_wav` if no bed exists or mixing fails.
+    """
+    if not bed_audio_path or not os.path.exists(bed_audio_path):
+        return narration_wav
+
+    dur = max(0.5, float(duration))
+    cmd: list[str] = [ffmpeg_exe or FFMPEG_EXE, "-y", "-i", narration_wav]
+    if loop_bed:
+        cmd.extend(["-stream_loop", "-1"])
+    cmd.extend(
+        [
+            "-i",
+            bed_audio_path,
+            "-filter_complex",
+            (
+                f"[0:a]volume={voice_volume:.2f}[v];"
+                f"[1:a]volume={bed_volume:.2f}[m];"
+                f"[v][m]amix=inputs=2:duration=longest:dropout_transition=2,atrim=0:{dur:.2f}[a]"
+            ),
+            "-map",
+            "[a]",
+            "-t",
+            f"{dur:.2f}",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            output_wav_path,
+        ]
+    )
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.exists(output_wav_path) and os.path.getsize(output_wav_path) > 0:
+            return output_wav_path
+    except Exception as e:
+        print(f"⚠️ Could not mix narration with bed audio ({e}), using narration WAV directly.")
+    return narration_wav
+
+
+def _resolve_caption_schedule_from_timeline(
+    resolved_timeline: Sequence[dict[str, Any]] | None,
+    valid_cues: Sequence[tuple[str, float]],
+) -> list[dict[str, Any]]:
+    """Maps narration_tts timeline entries back to [{'start', 'end', 'text'}] caption cues."""
+    if not resolved_timeline:
+        return []
+    schedule: list[dict[str, Any]] = []
+    for pos, entry in enumerate(resolved_timeline):
+        try:
+            start = float(entry["start"])
+            end = float(entry["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        text = str(entry.get("text") or "").strip()
+        if not text:
+            wav_name = os.path.basename(str(entry.get("wav_path") or ""))
+            match = re.match(r"clip_(\d+)\.wav$", wav_name)
+            if match:
+                idx = int(match.group(1))
+                if 0 <= idx < len(valid_cues):
+                    text = valid_cues[idx][0]
+            elif 0 <= pos < len(valid_cues):
+                text = valid_cues[pos][0]
+        if text and end > start:
+            schedule.append({"start": start, "end": end, "text": text})
+    return schedule
+
+
+@contextmanager
+def prepare_narrated_audio_and_captions(
+    cues: Sequence[tuple[str, float]],
+    duration: float,
+    *,
+    bed_audio_path: str | None = None,
+    lang: str = "en",
+    rate: str | None = None,
+    bed_volume: float = 0.22,
+    voice_volume: float = 1.0,
+    loop_bed: bool = True,
+    min_gap_sec: float = 0.15,
+    ffmpeg_exe: str | None = None,
+) -> Iterator[tuple[str | None, list[dict[str, Any]]]]:
+    """
+    Synthesizes bilingual Edge-TTS narration cues via narration_tts.generate_narration_audio_track,
+    ducks `bed_audio_path` under speech with FFmpeg `amix`, and guarantees cleanup of all temporary
+    WAV files inside a `tempfile.TemporaryDirectory`.
+
+    Yields `(resolved_audio_path, caption_schedule)` where `caption_schedule` is a list of
+    `{"start": float, "end": float, "text": str}` entries. Degrades gracefully to
+    `(bed_audio_path, [])` when `edge-tts` fails or is offline.
+    """
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    resolved_bed = bed_audio_path if (bed_audio_path and os.path.exists(bed_audio_path)) else None
+    valid_cues = [
+        (" ".join(str(text).split()), float(ts))
+        for text, ts in (cues or [])
+        if str(text or "").strip() and float(ts) >= 0.0
+    ]
+
+    with tempfile.TemporaryDirectory(prefix="playmaker_narration_") as temp_dir:
+        if not valid_cues:
+            yield resolved_bed, []
+            return
+
+        narration_wav = os.path.join(temp_dir, f"narration_{norm_lang}.wav")
+        mixed_wav = os.path.join(temp_dir, f"mixed_{norm_lang}.wav")
+        generated_wav: str | None = None
+        resolved_timeline: list[dict[str, Any]] = []
+
+        try:
+            import narration_tts
+
+            track_kwargs: dict[str, Any] = {
+                "min_gap_sec": min_gap_sec,
+                "return_timeline": True,
+                "lang": norm_lang,
+            }
+            if rate is not None:
+                track_kwargs["rate"] = rate
+            res = _run_async_safely(
+                narration_tts.generate_narration_audio_track(
+                    valid_cues,
+                    duration,
+                    narration_wav,
+                    **track_kwargs,
+                )
+            )
+            if isinstance(res, tuple) and len(res) == 2:
+                generated_wav, resolved_timeline = res[0], list(res[1] or [])
+            else:
+                generated_wav = res
+        except Exception as e:
+            print(f"⚠️ Narration synthesis unavailable ({norm_lang}), keeping bed audio only: {e}")
+            generated_wav = None
+            resolved_timeline = []
+
+        if generated_wav and os.path.exists(generated_wav) and os.path.getsize(generated_wav) > 0:
+            caption_schedule = _resolve_caption_schedule_from_timeline(
+                resolved_timeline, valid_cues
+            )
+            final_audio = mix_narration_over_bed(
+                generated_wav,
+                resolved_bed,
+                mixed_wav,
+                duration,
+                bed_volume=bed_volume,
+                voice_volume=voice_volume,
+                loop_bed=loop_bed,
+                ffmpeg_exe=ffmpeg_exe,
+            )
+            yield final_audio, caption_schedule
+        else:
+            yield resolved_bed, []
+
+
+def _format_ass_timestamp(seconds: float) -> str:
+    """Formats seconds into ASS timestamp H:MM:SS.cs."""
+    clamped = max(0.0, float(seconds))
+    total_cs = int(round(clamped * 100))
+    cs = total_cs % 100
+    total_sec = total_cs // 100
+    sec = total_sec % 60
+    total_min = total_sec // 60
+    mins = total_min % 60
+    hours = total_min // 60
+    return f"{hours}:{mins:02d}:{sec:02d}.{cs:02d}"
+
+
+def _escape_ass_text(text: str) -> str:
+    """Escapes special ASS override characters while normalizing whitespace."""
+    clean = " ".join(str(text or "").split())
+    return clean.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+
+
+def build_ass_subtitles_from_schedule(
+    caption_schedule: Sequence[dict[str, Any]],
+    ass_path: str,
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    safe_x: tuple[int, int] = DEFAULT_CAPTION_SAFE_X,
+    safe_y: tuple[int, int] = DEFAULT_CAPTION_SAFE_Y,
+    font_name: str = "Space Grotesk",
+    font_size: int = 40,
+) -> str:
+    """
+    Generates an ASS v4+ subtitle file matching Playmaker typography and strictly
+    bounded within `(safe_x, safe_y)` for FFmpeg `ass=` post-pass caption burn-in.
+    """
+    margin_l = max(0, int(safe_x[0]))
+    margin_r = max(0, int(width) - int(safe_x[1]))
+    # Alignment=2 anchors bottom-center at y = height - MarginV; keep inside safe_y
+    margin_v = max(0, int(height) - int(safe_y[1]))
+
+    header = (
+        "[Script Info]\n"
+        "ScriptType: v4.00+\n"
+        f"PlayResX: {int(width)}\n"
+        f"PlayResY: {int(height)}\n"
+        "WrapStyle: 1\n"
+        "ScaledBorderAndShadow: yes\n"
+        "\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
+        "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
+        "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: PlaymakerCaption,{font_name},{int(font_size)},&H00E1E2E5,&H0014FF39,"
+        f"&H24131313,&H3C131313,1,0,0,0,100,100,0,0,3,14,0,2,{margin_l},{margin_r},{margin_v},1\n"
+        "\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+
+    lines = [header]
+    for entry in caption_schedule or []:
+        txt = _escape_ass_text(entry.get("text", ""))
+        if not txt:
+            continue
+        try:
+            start = float(entry["start"])
+            end = float(entry["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if end <= start:
+            continue
+        lines.append(
+            f"Dialogue: 0,{_format_ass_timestamp(start)},{_format_ass_timestamp(end)},"
+            f"PlaymakerCaption,,0,0,0,,{txt}\n"
+        )
+
+    with open(ass_path, "w", encoding="utf-8") as fh:
+        fh.writelines(lines)
+    return ass_path

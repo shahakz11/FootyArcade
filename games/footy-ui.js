@@ -7342,8 +7342,16 @@
       'teammates',
       0,
       'chain',
-      { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
-      [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
+      {
+        h: 'EASIEST → HARDEST|MÁS FÁCIL → MÁS DIFÍCIL',
+        n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']],
+        ar: '→',
+      },
+      [
+        mkB('10 teammates', '10 compañeros'),
+        tapH('Hint', 'Pista'),
+        mkB('Unlimited guesses or skip', 'Intentos ilimitados o salta'),
+      ],
       r10,
     ],
     [
@@ -7419,10 +7427,21 @@
 
     const badge = (ic, cl, txt) =>
       `<span class="htp-k">${htpIco(ic, cl)}<span>${escapeStatsHtml(txt)}</span></span>`;
-    const livesText = cfg.livesLabel
-      ? (es && cfg.livesLabelEs) || cfg.livesLabel
-      : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`;
-    const badges = `<div class="htp-w">${badge('favorite', 'htp-a', livesText)}${cfg.hasVar ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON') : ''}</div>`;
+    const livesBadge =
+      cfg.initialLives > 0 || cfg.livesLabel
+        ? badge(
+            cfg.initialLives > 0 ? 'favorite' : 'timelapse',
+            'htp-a',
+            cfg.livesLabel
+              ? (es && cfg.livesLabelEs) || cfg.livesLabel
+              : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`
+          )
+        : '';
+    const varBadge = cfg.hasVar
+      ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON')
+      : '';
+    const badges =
+      livesBadge || varBadge ? `<div class="htp-w">${livesBadge}${varBadge}</div>` : '';
 
     const ex = cfg.example;
     let exHtml = '';

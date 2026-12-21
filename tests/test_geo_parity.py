@@ -1758,6 +1758,98 @@ class TestGeoParity(unittest.TestCase):
                     game_cfg, missing_markers_tpl, games=self.games, root_dir=ROOT_DIR
                 )
 
+    def test_llms_txt_120_sitemap_url_parity_and_dynamic_llms_full_counts(self):
+        """Verify llms.txt and llms-full.txt cover all 120 canonical sitemap URLs and compute counts dynamically."""
+        import xml.etree.ElementTree as ET
+        from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
+
+        sitemap_tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sitemap_urls = [
+            el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
+        ]
+        self.assertEqual(len(sitemap_urls), 120)
+
+        with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
+            llms_txt = f.read()
+        with open(os.path.join(ROOT_DIR, "llms-full.txt"), "r", encoding="utf-8") as f:
+            llms_full_txt = f.read()
+
+        url_re = re.compile(r"https://playmaker\.best[^\s|)>]*")
+        llms_urls = set(url_re.findall(llms_txt))
+        llms_full_urls = set(url_re.findall(llms_full_txt))
+
+        missing_from_llms = [u for u in sitemap_urls if u not in llms_urls]
+        missing_from_llms_full = [u for u in sitemap_urls if u not in llms_full_urls]
+        self.assertEqual(
+            missing_from_llms,
+            [],
+            f"llms.txt missing canonical sitemap URLs: {missing_from_llms}",
+        )
+        self.assertEqual(
+            missing_from_llms_full,
+            [],
+            f"llms-full.txt missing canonical sitemap URLs: {missing_from_llms_full}",
+        )
+
+        # Explicitly confirm all 12 EN + 12 ES curated league-mode URLs are present
+        for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
+            self.assertIn(f"{SITE_URL}{en_path}", llms_txt)
+            self.assertIn(f"{SITE_URL}{es_path}", llms_txt)
+            self.assertIn(f"{SITE_URL}{en_path}", llms_full_txt)
+            self.assertIn(f"{SITE_URL}{es_path}", llms_full_txt)
+
+        # Confirm dynamic count computation matches sitemap.xml and rejects stale hardcoded numbers
+        total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
+            self.games, root_dir=ROOT_DIR
+        )
+        self.assertEqual((total_urls, core_urls, dated_urls), (120, 106, 14))
+        self.assertIn(
+            "120 canonical EN/ES URLs: 106 core pages + 14 rolling dated answer archives",
+            llms_full_txt,
+        )
+        self.assertNotIn("118 canonical EN/ES URLs", llms_full_txt)
+
+        # Removing one live game must dynamically decrement total and core counts by 2
+        fewer_games = self.live_games[:-1]
+        rendered_fewer = build_geo_surfaces.render_llms_full_txt(fewer_games, root_dir=ROOT_DIR)
+        self.assertIn(
+            "118 canonical EN/ES URLs: 104 core pages + 14 rolling dated answer archives",
+            rendered_fewer,
+        )
+
+    def test_about_pages_emit_localized_dataset_jsonld(self):
+        """Verify about.html and es/about.html emit localized schema.org/Dataset JSON-LD linked to #organization."""
+        for rel_path, expected_lang, expected_cutoff, expected_mol in (
+            ("about.html", "en", "June 2026", "September 2025"),
+            ("es/about.html", "es", "junio de 2026", "septiembre de 2025"),
+        ):
+            with open(os.path.join(ROOT_DIR, rel_path), "r", encoding="utf-8") as f:
+                html_text = f.read()
+            blocks = _extract_jsonld(html_text)
+            self.assertGreaterEqual(len(blocks), 1, f"{rel_path} missing JSON-LD")
+            graph = json.loads(blocks[0]).get("@graph", [])
+            dataset_nodes = [
+                n for n in graph if isinstance(n, dict) and n.get("@type") == "Dataset"
+            ]
+            self.assertEqual(
+                len(dataset_nodes),
+                1,
+                f"{rel_path} must contain exactly 1 Dataset JSON-LD node",
+            )
+            ds = dataset_nodes[0]
+            self.assertEqual(ds.get("@id"), f"{SITE_URL}/#dataset")
+            self.assertEqual(ds.get("inLanguage"), expected_lang)
+            self.assertEqual(ds.get("creator"), {"@id": f"{SITE_URL}/#organization"})
+            self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_URL}/#organization"})
+            self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
+            self.assertIn("2026-06", ds.get("temporalCoverage", ""))
+            self.assertIn("2025-09", ds.get("temporalCoverage", ""))
+            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
+            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
+            self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -185,11 +185,14 @@ class TestResponsiveReflow(unittest.TestCase):
                         ("/es/games/linem_up.html", "Escribe un futbolista..."),
                         ("/es/games/linem_up_d1.html", "Escribe un futbolista..."),
                     ]
+                    from tests._playwright_e2e_helpers import install_external_route_blocker
+
                     for route, expected_placeholder in routes:
                         ctx = browser.new_context(
                             viewport={"width": 390, "height": 844},
                             service_workers="block",
                         )
+                        install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
                         )

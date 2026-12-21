@@ -551,6 +551,100 @@ class TestPlayedWithSpanishSupport(unittest.TestCase):
         self.assertIn("Real Madrid", joined)
         self.assertIn("fichajes", joined.lower())
 
+    def test_played_with_bilingual_narration_cues_and_caption_overlay(self):
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        puzzle = rps.load_played_with_puzzle(day=1)
+        en_cues = rps.build_played_with_narration_cues(puzzle, duration=7.5, lang="en")
+        es_cues = rps.build_played_with_narration_cues(puzzle, duration=7.5, lang="es")
+
+        self.assertEqual(len(en_cues), 3)
+        self.assertEqual(len(es_cues), 3)
+        self.assertIn("Who am I?", en_cues[0][0])
+        self.assertIn("¿Quién soy?", es_cues[0][0])
+        self.assertIn("I played with", en_cues[1][0])
+        self.assertIn("Jugué con", es_cues[1][0])
+
+        # Caption overlay composites visibly inside safe zone without mutating frame size
+        base_frame = rps.render_played_with_frame(None, puzzle, frame_idx=30, total_frames=225)
+        captioned = rps.render_played_with_frame(
+            None,
+            puzzle,
+            frame_idx=30,
+            total_frames=225,
+            caption_text="Who am I?",
+            caption_cache={},
+        )
+        self.assertEqual(captioned.size, (1080, 1920))
+        self.assertNotEqual(base_frame.tobytes(), captioned.tobytes())
+
+    def test_played_with_render_uses_bilingual_helper_and_leaks_zero_wavs(self):
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        import tempfile
+        from contextlib import contextmanager
+        import numpy as np
+
+        puzzle = rps.load_played_with_puzzle(day=1)
+        captured_langs = []
+        captured_cmds = []
+
+        @contextmanager
+        def _fake_prepare(cues, duration, **kwargs):
+            captured_langs.append(kwargs.get("lang"))
+            with tempfile.TemporaryDirectory() as td:
+                tmp_wav = os.path.join(td, "mixed.wav")
+                with open(tmp_wav, "wb") as fh:
+                    fh.write(b"RIFFfake")
+                yield tmp_wav, [{"start": 0.0, "end": 7.5, "text": cues[0][0]}]
+
+        @contextmanager
+        def _fake_pipe(cmd):
+            captured_cmds.append(cmd)
+            out_path = cmd[-1]
+            with open(out_path, "wb") as fh:
+                fh.write(b"MP4")
+            yield MagicMock()
+
+        fake_cap = MagicMock()
+        fake_cap.isOpened.return_value = True
+        fake_cap.read.return_value = (True, np.zeros((100, 100, 3), dtype=np.uint8))
+
+        with tempfile.TemporaryDirectory() as out_dir:
+            bg_file = os.path.join(out_dir, "bg.mp4")
+            with open(bg_file, "wb") as fh:
+                fh.write(b"bg")
+            for lang in ("en", "es"):
+                out_mp4 = os.path.join(out_dir, f"played_with_{lang}.mp4")
+                with (
+                    patch.object(rps.cv2, "VideoCapture", return_value=fake_cap),
+                    patch.object(
+                        rps, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare
+                    ),
+                    patch.object(rps, "open_rawvideo_ffmpeg_pipe", side_effect=_fake_pipe),
+                    patch.object(
+                        rps, "draw_caption_overlay", wraps=rps.draw_caption_overlay
+                    ) as mock_cap,
+                ):
+                    rps.render_played_with_video(
+                        puzzle,
+                        out_mp4,
+                        bg_clip=bg_file,
+                        audio_track=None,
+                        duration=7.0,
+                        fps=1,
+                        lang=lang,
+                    )
+                    self.assertGreaterEqual(mock_cap.call_count, 1)
+
+            # Verify zero stray .wav files leaked next to output MP4s
+            wavs = [f for f in os.listdir(out_dir) if f.endswith(".wav")]
+            self.assertEqual(wavs, [])
+
+        self.assertEqual(captured_langs, ["en", "es"])
+        for cmd in captured_cmds:
+            self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", cmd)
+
 
 if __name__ == "__main__":
     unittest.main()

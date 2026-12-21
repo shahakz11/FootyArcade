@@ -77,7 +77,7 @@ class TestVarMechanism(unittest.TestCase):
             "api.groq.com", content, "Groq API calls must be removed from google-apps-script.js"
         )
 
-        # Check Gemini search grounded models in priority order
+        # Check active Gemini 3.x/4.x models in priority order (grounded -> ungrounded fallback)
         expected_models = [
             "gemini-4-hydrogen",
             "gemini-helium",
@@ -86,21 +86,40 @@ class TestVarMechanism(unittest.TestCase):
             "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
             "gemini-3-flash-preview",
-            "gemini-2.5-flash-lite",
         ]
         last_idx = -1
         for model_id in expected_models:
             self.assertIn(model_id, content, f"Missing {model_id} in google-apps-script.js")
-            idx = content.find(f"model: '{model_id}'")
+            idx = content.find(f"'{model_id}'")
             self.assertGreater(
                 idx,
                 last_idx,
-                f"Expected {model_id} in waterfallSteps priority order in google-apps-script.js",
+                f"Expected {model_id} in waterfallModels priority order in google-apps-script.js",
             )
             last_idx = idx
         self.assertIn("googleSearch", content, "Missing googleSearch tool in google-apps-script.js")
+        self.assertIn(
+            "responseMimeType",
+            content,
+            "Missing ungrounded responseMimeType fallback in google-apps-script.js",
+        )
+        self.assertIn(
+            "Ungrounded",
+            content,
+            "Missing Ungrounded label in google-apps-script.js",
+        )
 
         # Ensure retired Gemini and ungrounded Groq models are not present
+        self.assertNotIn(
+            "gemini-2.5-flash-lite",
+            content,
+            "Retired gemini-2.5-flash-lite found in google-apps-script.js",
+        )
+        self.assertNotIn(
+            "gemini-2.5-flash",
+            content,
+            "Retired gemini-2.5-flash found in google-apps-script.js",
+        )
         self.assertNotIn(
             "gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js"
         )

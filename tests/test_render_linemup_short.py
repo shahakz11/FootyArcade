@@ -469,5 +469,96 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertEqual(code, 1)
 
 
+class TestLineMUpPostprocessPass(unittest.TestCase):
+    """Verifies bilingual narration cues, FFmpeg post-pass args, atomic replace, and cleanup."""
+
+    def test_build_linemup_narration_cues_bilingual(self):
+        from scripts.render_linemup_short import build_linemup_narration_cues
+
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
+        payload = json.loads(real_day_1.read_text(encoding="utf-8"))
+
+        en_cues = build_linemup_narration_cues(payload, lang="en")
+        es_cues = build_linemup_narration_cues(payload, lang="es")
+
+        # 1 intro + 8 rounds + 1 CTA = 10 cues
+        self.assertEqual(len(en_cues), 10)
+        self.assertEqual(len(es_cues), 10)
+        self.assertIn("combined XI", en_cues[0][0])
+        self.assertIn("once", es_cues[0][0].lower())
+        self.assertIn("Iker Casillas", en_cues[1][0])
+        self.assertIn("Thibaut Courtois", en_cues[1][0])
+        self.assertIn("comments", en_cues[-1][0].lower())
+        self.assertIn("comentarios", es_cues[-1][0].lower())
+
+    def test_build_linemup_postprocess_cmd_includes_amix_ass_and_loudnorm(self):
+        from scripts.render_linemup_short import build_linemup_postprocess_cmd
+
+        cmd_with_vo = build_linemup_postprocess_cmd(
+            "/tmp/in.mp4",
+            "/tmp/out.mp4",
+            narration_wav="/tmp/vo.wav",
+            ass_path="/tmp/caps.ass",
+            fonts_dir="/tmp/fonts",
+        )
+        joined = " ".join(cmd_with_vo)
+        self.assertIn("amix=inputs=2", joined)
+        self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", joined)
+        self.assertIn("ass='/tmp/caps.ass':fontsdir='/tmp/fonts'", joined)
+        self.assertIn("aac", cmd_with_vo)
+
+        cmd_offline = build_linemup_postprocess_cmd(
+            "/tmp/in.mp4",
+            "/tmp/out.mp4",
+            narration_wav=None,
+            ass_path=None,
+        )
+        self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", cmd_offline)
+        self.assertIn("-af", cmd_offline)
+        self.assertIn("copy", cmd_offline)
+
+    def test_postprocess_linemup_video_replaces_atomically_and_cleans_temp_files(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        import scripts.render_linemup_short as rls
+
+        real_day_1 = WORKSPACE_ROOT / "data" / "video_payloads" / "linemup_day_1.json"
+        payload = json.loads(real_day_1.read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / "linemup.mp4"
+            out_file.write_bytes(b"original_remotion_mp4")
+            captured_cmds = []
+
+            @contextmanager
+            def _fake_prepare(cues, duration, **kwargs):
+                with tempfile.TemporaryDirectory() as td:
+                    wav = Path(td) / "vo.wav"
+                    wav.write_bytes(b"RIFFvo")
+                    yield str(wav), [{"start": 0.2, "end": 2.0, "text": cues[0][0]}]
+
+            def _fake_post_runner(cmd):
+                captured_cmds.append(cmd)
+                Path(cmd[-1]).write_bytes(b"postprocessed_mp4_with_vo_and_captions")
+                return 0
+
+            with patch.object(
+                rls, "prepare_narrated_audio_and_captions", side_effect=_fake_prepare
+            ):
+                ok = rls.postprocess_linemup_video(
+                    out_file,
+                    payload,
+                    lang="en",
+                    postprocess_runner=_fake_post_runner,
+                )
+
+            self.assertTrue(ok)
+            self.assertEqual(out_file.read_bytes(), b"postprocessed_mp4_with_vo_and_captions")
+            self.assertEqual(len(captured_cmds), 1)
+            self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", " ".join(captured_cmds[0]))
+            # Zero leaked temp/staged files in output directory
+            self.assertEqual([p.name for p in Path(tmpdir).iterdir()], ["linemup.mp4"])
+
+
 if __name__ == "__main__":
     unittest.main()

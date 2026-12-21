@@ -248,12 +248,12 @@
   .slot-def-1 { top: 78%; left: 28%; }
   .slot-def-2 { top: 78%; left: 72%; }
 
-  /* Broadcast Header: Floating RIGHT ABOVE THE PITCH */
+  /* Broadcast Header: Floating RIGHT ABOVE THE PITCH (strictly inside safe zone) */
   .broadcast-header {
     position: absolute;
     top: 320px;
-    left: 0;
-    width: 1080px;
+    left: 48px;
+    width: 984px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -270,12 +270,14 @@
     color: #E5E2E1;
     margin-bottom: 12px;
     text-shadow: 0 3px 12px rgba(0,0,0,0.95);
+    max-width: 100%;
   }
   .match-criteria {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 14px;
+    width: 100%;
   }
   .crit-card {
     display: flex;
@@ -283,9 +285,12 @@
     gap: 14px;
     background: rgba(19,19,19,0.96);
     border-radius: 18px;
-    padding: 10px 22px;
-    min-width: 400px;
+    padding: 10px 20px;
+    min-width: 340px;
+    max-width: 440px;
+    flex: 1;
     box-shadow: 0 8px 24px rgba(0,0,0,0.85);
+    text-align: left;
   }
   .crit-a { border: 3px solid #39FF14; }
   .crit-b { border: 3px solid #39FF14; }
@@ -319,36 +324,39 @@
     text-shadow: 0 2px 8px rgba(0,0,0,0.9);
   }
 
-  /* Footer CTA (strictly inside y <= 1520 safe zone) */
+  /* Footer CTA (strictly inside x in [48, 920] and y <= 1520 safe zone) */
   .broadcast-footer {
     position: absolute;
     bottom: 420px;
-    left: 0;
-    width: 1080px;
+    left: 48px;
+    width: 872px;
     z-index: 100;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 14px;
+    text-align: center;
   }
   .footer-cta-text {
     font-family: 'Anton', sans-serif;
     font-style: italic;
-    font-size: 34px;
+    font-size: 32px;
     font-weight: 400;
     color: #E5E2E1;
     text-shadow: 0 3px 12px rgba(0,0,0,0.95);
+    max-width: 100%;
   }
   .playmaker-pill-btn {
     background: #39FF14;
     color: #0E0E0E;
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 27px;
+    font-size: 25px;
     font-weight: 700;
-    padding: 15px 50px;
+    padding: 14px 36px;
     border-radius: 40px;
     box-shadow: 0 0 35px rgba(57,255,20,0.45);
     letter-spacing: 0.5px;
+    max-width: 100%;
   }
 </style>
 </head>
@@ -457,7 +465,7 @@
   <!-- Footer CTA -->
   <div class="broadcast-footer">
     <div class="footer-cta-text">{footer_cta_text}</div>
-    <div class="playmaker-pill-btn">{playmaker_pill_btn}</div>
+    <div class="playmaker-pill-btn">{footer_btn_text}</div>
   </div>
 
 </body>

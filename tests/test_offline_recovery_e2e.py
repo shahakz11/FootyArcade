@@ -117,10 +117,13 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
 
     def _new_context(self):
         """Create an isolated browser context with Service Workers enabled."""
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
         context = self.browser.new_context(
             viewport={"width": 1280, "height": 800},
             service_workers="allow",
         )
+        install_external_route_blocker(context)
         context.add_init_script(
             """() => {
                 try {

@@ -515,7 +515,7 @@ async def process_all_games(
     wait_queue=False,
     force=False,
     trending_audio=True,
-    youtube_audio=False,
+    youtube_audio=True,
     day=None,
     date=None,
     preview=False,
@@ -1201,6 +1201,22 @@ async def process_all_games(
                             custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_2']} en {ugc_data['entity_1']} (Nadie más lo dirá) ⚽️ #Shorts"
                         else:
                             custom_yt_title = f"Nombra UN jugador de {ugc_data['entity_1']} y {ugc_data['entity_2']} (Nadie más lo dirá) ⚽️ #Shorts"
+                            yt_player_chain_url = build_utm_url(
+                                source="youtube",
+                                medium="shorts",
+                                campaign=f"{game_id}_daily",
+                                game_id=game_id,
+                                lang=norm_lang,
+                                content=utm_content,
+                            )
+                            custom_yt_desc = (
+                                f"Nombra UN jugador que jugó en AMBOS {ugc_data['entity_1']} y {ugc_data['entity_2']} "
+                                f"que NADIE MÁS dirá en los comentarios.\n\n"
+                                f"Deja el tuyo abajo 👇⚽️\n\n"
+                                f"🎮 Juega el reto diario gratis (sin descargas ni registro):\n"
+                                f"👉 {yt_player_chain_url}\n\n"
+                                f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker"
+                            )
                     else:
                         if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
                             custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"
@@ -1354,10 +1370,8 @@ async def process_all_games(
                     )
 
                 try:
-                    # Keep synthesized audio for career_flight, played_with, this_and_that, and linem_up unless explicitly disabled
-                    strip_audio = not youtube_audio and (
-                        game_id not in ("career_flight", "played_with", "this_and_that", "linem_up")
-                    )
+                    # Preserve audio on YouTube Shorts for all modes by default; strip only when explicitly disabled
+                    strip_audio = not youtube_audio
                     yt_video_path = prepare_youtube_video(video_path, strip_audio=strip_audio)
                     if yt_video_path != video_path:
                         print(
@@ -1690,7 +1704,12 @@ def main():
     parser.add_argument(
         "--youtube-with-audio",
         action="store_true",
-        help="Keep audio when uploading to YouTube Shorts (default: stripped/silent for UGC; kept for career_flight and played_with)",
+        help="Keep audio when uploading to YouTube Shorts (default behavior; kept for backwards compatibility)",
+    )
+    parser.add_argument(
+        "--youtube-strip-audio",
+        action="store_true",
+        help="Strip audio when uploading to YouTube Shorts (opt-out of default audio preservation)",
     )
     parser.add_argument("--no-instagram", action="store_true", help="Skip Instagram upload")
     parser.add_argument("--no-tiktok", action="store_true", help="Skip TikTok upload")
@@ -1782,7 +1801,7 @@ def main():
             wait_queue=args.wait_queue,
             force=args.force,
             trending_audio=not args.no_trending_audio,
-            youtube_audio=args.youtube_with_audio,
+            youtube_audio=not args.youtube_strip_audio,
             day=args.day,
             date=args.date,
             preview=args.preview,
