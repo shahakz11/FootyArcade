@@ -51,6 +51,9 @@ from scripts.jsonld_graph import get_stable_file_lastmod
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
+    normalize_player_name,
+    prefer_canonical_display_name,
+    strip_invisible_chars,
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
@@ -3103,15 +3106,24 @@ def _dedupe_canonical_names_with_ids(names, ids):
         return [], []
     if not isinstance(ids, list) or len(ids) != len(names):
         return _dedupe_canonical_names(names), []
-    deduped_names = _dedupe_canonical_names(names)
-    if len(deduped_names) == len(names):
-        return deduped_names, [normalize_entity_id(pid) for pid in ids]
-    id_by_norm = {}
+    seen = {}
     for raw_name, raw_id in zip(names, ids):
-        norm_k = normalize_search_text(str(raw_name or ""))
-        if norm_k and norm_k not in id_by_norm:
-            id_by_norm[norm_k] = normalize_entity_id(raw_id)
-    aligned_ids = [id_by_norm.get(normalize_search_text(str(n or ""))) for n in deduped_names]
+        if not raw_name or not isinstance(raw_name, str):
+            continue
+        clean = strip_invisible_chars(raw_name)
+        if not clean:
+            continue
+        norm_k = normalize_player_name(clean)
+        if not norm_k:
+            continue
+        pid = normalize_entity_id(raw_id)
+        key = ("id", str(pid)) if pid is not None else ("name", norm_k)
+        if key not in seen:
+            seen[key] = [clean, pid]
+        else:
+            seen[key][0] = prefer_canonical_display_name(seen[key][0], clean)
+    deduped_names = [entry[0] for entry in seen.values()]
+    aligned_ids = [entry[1] for entry in seen.values()]
     return deduped_names, aligned_ids
 
 

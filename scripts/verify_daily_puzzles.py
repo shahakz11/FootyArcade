@@ -3060,6 +3060,7 @@ class PuzzleVerifier:
         target_norm = normalize_str(target) if target else ""
         prev_valid_len = None
         prev_valid_set = None
+        prev_valid_id_keys = None
         for st in steps:
             s_num = st.get("step_number", 1)
             club = st.get("club", "")
@@ -3094,6 +3095,7 @@ class PuzzleVerifier:
                         f"Step {s_num} valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
                         f"does not match valid_players count ({len(valid)})",
                     )
+                    prev_valid_id_keys = None
                 else:
                     valid_id_keys = set()
                     for vp, vpid in zip(valid, valid_ids):
@@ -3114,6 +3116,17 @@ class PuzzleVerifier:
                             "player",
                             target,
                         )
+                    if prev_valid_id_keys is not None and not valid_id_keys.issubset(
+                        prev_valid_id_keys
+                    ):
+                        added_ids = sorted(valid_id_keys - prev_valid_id_keys)
+                        self.log_issue(
+                            "player_chain",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} breaks valid_player_ids subset monotonicity: player_ids not in previous step: {added_ids[:5]}",
+                        )
+                    prev_valid_id_keys = valid_id_keys
                 if target_norm and target_norm not in valid_norms:
                     self.log_issue(
                         "player_chain",
