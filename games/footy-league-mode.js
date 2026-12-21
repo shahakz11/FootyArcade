@@ -56,6 +56,7 @@
   };
 
   let activeState = null;
+  let pendingLoad = false;
 
   function resolveLeagueHubUrl(slug, es) {
     const entry = LEAGUE_HUB_URLS[slug];
@@ -901,6 +902,7 @@
         const parsed = parseLeagueParams(opts && opts.search, opts && opts.pathname, gameId);
         if (!parsed) {
           activeState = null;
+          pendingLoad = false;
           return origBoot(opts, startFn);
         }
 
@@ -912,6 +914,7 @@
               : null;
         if (!fetchFn) {
           activeState = null;
+          pendingLoad = false;
           if (typeof window !== 'undefined' && window.FootyLeagueMode) {
             window.FootyLeagueMode.active = null;
           }
@@ -921,6 +924,8 @@
           }
           return fallbackRes;
         }
+
+        pendingLoad = true;
 
         const fetchJson = (url) =>
           fetchFn(url).then((resp) => {
@@ -1055,10 +1060,8 @@
               window.PUZZLE_ID = activeState.puzzleId;
               window.IS_BACK_IN_TIME = false;
               window.DAY_OFFSET = 0;
+              pendingLoad = false;
               window.FootyLeagueMode.active = activeState;
-              if (typeof window.FootyUI?.initChallenge === 'function') {
-                window.FootyUI.initChallenge();
-              }
               if (typeof window.FootyUI?.trackEvent === 'function') {
                 window.FootyUI.trackEvent('page_view', {
                   puzzleNum,
@@ -1066,6 +1069,11 @@
                   league_id: activeState.slug,
                 });
               }
+              if (typeof window.FootyUI?.initChallenge === 'function') {
+                window.FootyUI.initChallenge();
+              }
+            } else {
+              pendingLoad = false;
             }
 
             renderContextBar(activeState, manifest);
@@ -1087,6 +1095,7 @@
           })
           .catch(() => {
             activeState = null;
+            pendingLoad = false;
             if (typeof window !== 'undefined' && window.FootyLeagueMode) {
               window.FootyLeagueMode.active = null;
             }
@@ -1114,6 +1123,12 @@
     },
     set active(val) {
       activeState = val;
+    },
+    get pendingLoad() {
+      return pendingLoad;
+    },
+    set pendingLoad(val) {
+      pendingLoad = Boolean(val);
     },
     getStorageScope(gameId) {
       if (activeState && (!gameId || activeState.gameId === gameId)) {

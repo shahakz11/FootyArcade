@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import gzip
 import html as html_lib
 import json
@@ -43,7 +44,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         configs = build_content_hubs.LEAGUE_CONFIGS
         self.assertEqual(len(configs), 7)
 
-        champ_set = set(build_league_packs.WORLD_CUP_CHAMPION_NATIONS)
+        qualifier_set = set(build_league_packs.WORLD_CUP_QUALIFIER_NATIONS)
         pools_dir = PACKS_ROOT / "_pools"
         self.assertTrue(pools_dir.is_dir(), "Missing shared _pools/ directory")
         pool_cache: dict[str, list[str]] = {}
@@ -163,31 +164,42 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         data = entry["data"]
                         if is_intl:
                             self.assertEqual(data.get("category"), "club_nation")
+                            combined = (
+                                f"{data.get('statement_a', '')} {data.get('statement_b', '')}"
+                            )
+                            self.assertIsNotNone(
+                                build_league_packs._WORLD_CUP_QUALIFIER_NATION_OR_DEMONYM_RE.search(
+                                    combined
+                                ),
+                                f"world-cup/this_and_that references non-qualifier nation: {combined!r}",
+                            )
                         self.assertGreater(len(data.get("answer_names", [])), 0)
                 elif mode == "passport_fc":
                     self.assertLessEqual(
                         len(puzzles),
                         build_league_packs.MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE,
                     )
-                    prev_champ_hits = None
+                    prev_qual_hits = None
                     for entry in puzzles:
                         data = entry["data"]
                         steps = data.get("steps", [])
                         self.assertGreater(len(steps), 0)
                         if is_intl:
-                            champ_hits = sum(1 for s in steps if s.get("nationality") in champ_set)
-                            self.assertGreater(
-                                champ_hits,
-                                0,
-                                f"world-cup/passport_fc contains zero-champion-nation puzzle: {data.get('club')}",
+                            qual_hits = sum(
+                                1 for s in steps if s.get("nationality") in qualifier_set
                             )
-                            if prev_champ_hits is not None:
+                            self.assertGreaterEqual(
+                                qual_hits,
+                                2,
+                                f"world-cup/passport_fc puzzle below >=2 qualifier threshold: {data.get('club')}",
+                            )
+                            if prev_qual_hits is not None:
                                 self.assertLessEqual(
-                                    champ_hits,
-                                    prev_champ_hits,
-                                    "world-cup/passport_fc must be ordered by descending champion-nation count",
+                                    qual_hits,
+                                    prev_qual_hits,
+                                    "world-cup/passport_fc must be ordered by descending qualifier-nation count",
                                 )
-                            prev_champ_hits = champ_hits
+                            prev_qual_hits = qual_hits
                 elif mode == "player_chain":
                     self.assertLessEqual(
                         len(puzzles),
@@ -219,7 +231,7 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         )
                         self.assertTrue(pool_ref.get("v"))
                         if is_intl:
-                            self.assertIn(data.get("target_nationality"), champ_set)
+                            self.assertIn(data.get("target_nationality"), qualifier_set)
                 elif mode == "played_with":
                     self.assertLessEqual(
                         len(puzzles),
@@ -230,16 +242,38 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                         self.assertTrue(data.get("mystery_player"))
                         self.assertGreater(len(data.get("steps", [])), 0)
                         if is_intl:
-                            self.assertIn(data.get("mystery_nationality"), champ_set)
+                            self.assertIn(data.get("mystery_nationality"), qualifier_set)
                 elif mode == "anyone_but":
                     self.assertLessEqual(
                         len(puzzles),
                         build_league_packs.MAX_ANYONE_BUT_PUZZLES_PER_LEAGUE,
                     )
+                    prev_ab_hits = None
                     for entry in puzzles:
                         data = entry["data"]
                         self.assertTrue(data.get("excluded_player"))
-                        self.assertGreater(len(data.get("tables", [])), 0)
+                        tables = data.get("tables", [])
+                        self.assertGreater(len(tables), 0)
+                        if is_intl:
+                            ab_hits = sum(
+                                1
+                                for tbl in tables
+                                if build_league_packs._WORLD_CUP_QUALIFIER_DEMONYM_RE.search(
+                                    tbl.get("label", "")
+                                )
+                            )
+                            self.assertGreaterEqual(
+                                ab_hits,
+                                2,
+                                f"world-cup/anyone_but puzzle below >=2 qualifier demonym threshold: {data.get('excluded_player')}",
+                            )
+                            if prev_ab_hits is not None:
+                                self.assertLessEqual(
+                                    ab_hits,
+                                    prev_ab_hits,
+                                    "world-cup/anyone_but must be ordered by descending qualifier demonym count",
+                                )
+                            prev_ab_hits = ab_hits
                 elif mode == "transfer_destination":
                     self.assertLessEqual(
                         len(puzzles),
@@ -250,8 +284,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             data = entry["data"]
                             self.assertIn(
                                 data.get("nationality"),
-                                champ_set,
-                                f"world-cup/transfer_destination has non-champion nation: {data.get('nationality')}",
+                                qualifier_set,
+                                f"world-cup/transfer_destination has non-qualifier nation: {data.get('nationality')}",
                             )
                 elif mode == "teammates":
                     self.assertLessEqual(
@@ -263,8 +297,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             data = entry["data"]
                             self.assertIn(
                                 data["main_player"].get("nationality"),
-                                champ_set,
-                                f"world-cup/teammates has non-champion nation: {data['main_player'].get('nationality')}",
+                                qualifier_set,
+                                f"world-cup/teammates has non-qualifier nation: {data['main_player'].get('nationality')}",
                             )
                 elif mode == "more_or_less":
                     self.assertLessEqual(
@@ -283,8 +317,8 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                             if is_intl:
                                 self.assertIn(
                                     node.get("nationality"),
-                                    champ_set,
-                                    f"world-cup/more_or_less has non-champion nation: {node.get('nationality')}",
+                                    qualifier_set,
+                                    f"world-cup/more_or_less has non-qualifier nation: {node.get('nationality')}",
                                 )
                             if idx > 0:
                                 prev = chain[idx - 1]
@@ -564,6 +598,140 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             [],
             f"Found {len(mismatches)} player_id->Name mismatches in league packs: {mismatches[:10]}",
         )
+
+    def test_big5_domestic_transfer_packs_recover_all_17_clubs_with_zero_duplicates(self):
+        # 1. Zero duplicate raw club spellings in daily_transfer_games.csv
+        with (REPO_ROOT / "daily_transfer_games.csv").open("r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                for col in ("selected_club", "to_club_name", "from_club_name"):
+                    val = (row.get(col) or "").strip()
+                    self.assertNotIn(
+                        val,
+                        {"E. Frankfurt", "Forest"},
+                        f"Duplicate raw club spelling {val!r} still present in daily_transfer_games.csv ({col})",
+                    )
+
+        # 2. Aliases config and build_league_packs synonyms mirror both spellings
+        aliases_cfg = json.loads((REPO_ROOT / "data" / "aliases_config.json").read_text("utf-8"))
+        groups = {g["display_name"]: g.get("aliases", []) for g in aliases_cfg["clubs"]["groups"]}
+        self.assertIn("Forest", groups.get("Nottingham Forest", []))
+        self.assertIn("E. Frankfurt", groups.get("Eintracht Frankfurt", []))
+        self.assertIn(
+            "forest", build_league_packs._CLUB_EXTRA_SYNONYMS.get("nottingham forest", ())
+        )
+        self.assertIn(
+            "e frankfurt", build_league_packs._CLUB_EXTRA_SYNONYMS.get("eintracht frankfurt", ())
+        )
+
+        # 3. All 17 recovered Big-5 clubs are present in both top_transfers and club_connect
+        expected_big5 = build_league_packs.BIG5_EXTRA_CLUBS
+        self.assertEqual(sum(len(v) for v in expected_big5.values()), 17)
+
+        for slug, recovered_clubs in expected_big5.items():
+            _, tt_puzzles = self._load_pack_puzzles(slug, "top_transfers")
+            _, cc_puzzles = self._load_pack_puzzles(slug, "club_connect")
+            tt_names = [entry["data"]["name"] for entry in tt_puzzles]
+            cc_names = [entry["data"]["club"] for entry in cc_puzzles]
+
+            # Zero duplicate spellings in either pack
+            self.assertEqual(
+                len(tt_names), len(set(tt_names)), f"Duplicate club in {slug}/top_transfers"
+            )
+            self.assertEqual(
+                len(cc_names), len(set(cc_names)), f"Duplicate club in {slug}/club_connect"
+            )
+            for forbidden in ("E. Frankfurt", "Forest"):
+                self.assertNotIn(forbidden, tt_names)
+                self.assertNotIn(forbidden, cc_names)
+
+            for club in recovered_clubs:
+                self.assertIn(
+                    club,
+                    tt_names,
+                    f"{slug}/top_transfers missing recovered Big-5 club {club!r}",
+                )
+                self.assertIn(
+                    club,
+                    cc_names,
+                    f"{slug}/club_connect missing recovered Big-5 club {club!r}",
+                )
+
+        # Verify Eintracht Frankfurt and Nottingham Forest appear once each
+        _, b_tt = self._load_pack_puzzles("bundesliga", "top_transfers")
+        _, b_cc = self._load_pack_puzzles("bundesliga", "club_connect")
+        self.assertEqual([p["data"]["name"] for p in b_tt].count("Eintracht Frankfurt"), 1)
+        self.assertEqual([p["data"]["club"] for p in b_cc].count("Eintracht Frankfurt"), 1)
+
+        _, pl_tt = self._load_pack_puzzles("premier-league", "top_transfers")
+        _, pl_cc = self._load_pack_puzzles("premier-league", "club_connect")
+        self.assertEqual([p["data"]["name"] for p in pl_tt].count("Nottingham Forest"), 1)
+        self.assertEqual([p["data"]["club"] for p in pl_cc].count("Nottingham Forest"), 1)
+
+    def test_world_cup_packs_enforce_qualifier_filter_and_multi_hit_thresholds(self):
+        champ_set = set(build_league_packs.WORLD_CUP_CHAMPION_NATIONS)
+        qualifier_set = set(build_league_packs.WORLD_CUP_QUALIFIER_NATIONS)
+
+        # 1. world-cup/top_transfers: Mali excluded, 49 verified World Cup qualifiers, champions first
+        _, wc_tt = self._load_pack_puzzles("world-cup", "top_transfers")
+        nations = [entry["data"]["name"] for entry in wc_tt]
+        self.assertEqual(len(nations), 49)
+        self.assertNotIn("Mali", nations)
+        for nation in nations:
+            self.assertIn(nation, qualifier_set)
+        self.assertEqual(
+            nations[: len(champ_set)], list(build_league_packs.WORLD_CUP_CHAMPION_NATIONS)
+        )
+
+        # 2. world-cup/passport_fc: zero single-hit puzzles (>= 2 qualifier nation steps)
+        _, wc_pfc = self._load_pack_puzzles("world-cup", "passport_fc")
+        self.assertGreater(len(wc_pfc), 0)
+        for entry in wc_pfc:
+            hits = sum(1 for s in entry["data"]["steps"] if s.get("nationality") in qualifier_set)
+            self.assertGreaterEqual(hits, 2)
+
+        # 3. world-cup/anyone_but: zero single-hit puzzles (>= 2 qualifier demonym tables)
+        _, wc_ab = self._load_pack_puzzles("world-cup", "anyone_but")
+        self.assertGreater(len(wc_ab), 0)
+        for entry in wc_ab:
+            hits = sum(
+                1
+                for tbl in entry["data"]["tables"]
+                if build_league_packs._WORLD_CUP_QUALIFIER_DEMONYM_RE.search(tbl.get("label", ""))
+            )
+            self.assertGreaterEqual(hits, 2)
+
+        # 4. Player modes include non-champion World Cup qualifiers alongside champion nations
+        player_mode_extractors = (
+            ("teammates", lambda d: d["main_player"]["nationality"]),
+            ("transfer_destination", lambda d: d["nationality"]),
+            ("played_with", lambda d: d["mystery_nationality"]),
+            ("player_chain", lambda d: d["target_nationality"]),
+        )
+        for mode, get_nat in player_mode_extractors:
+            _, puzzles = self._load_pack_puzzles("world-cup", mode)
+            nats = [get_nat(p["data"]) for p in puzzles]
+            self.assertTrue(
+                all(n in qualifier_set for n in nats), f"Non-qualifier in world-cup/{mode}"
+            )
+            champ_flags = [n in champ_set for n in nats]
+            self.assertTrue(any(champ_flags), f"No champion-nation players in world-cup/{mode}")
+            self.assertTrue(
+                any(not f for f in champ_flags),
+                f"No non-champion World Cup qualifier players in world-cup/{mode}",
+            )
+            # Champion nations are ordered before non-champion qualifiers
+            first_non_champ = champ_flags.index(False)
+            self.assertTrue(
+                all(not f for f in champ_flags[first_non_champ:]),
+                f"Champion-nation players must be prioritized first in world-cup/{mode}",
+            )
+
+        # 5. world-cup/more_or_less includes both champion and non-champion qualifiers
+        _, wc_mol = self._load_pack_puzzles("world-cup", "more_or_less")
+        mol_nats = [node["nationality"] for p in wc_mol for node in p["data"]["chain"]]
+        self.assertTrue(all(n in qualifier_set for n in mol_nats))
+        self.assertTrue(any(n in champ_set for n in mol_nats))
+        self.assertTrue(any(n not in champ_set for n in mol_nats))
 
 
 if __name__ == "__main__":
