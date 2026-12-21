@@ -462,4 +462,115 @@ function getAllText(el) {
   assert.ok(!ttText.includes('Rarity Score'));
 }
 
+// 6. Test getSlotRarityBenchmarks, extended pickBreakdown, and modal breakdown rendering (EN & ES)
+{
+  const { sandbox: enSb, document: enDoc } = createRuntime('en', 'passport_fc');
+  const enKit = enSb.FootyEngineKit;
+  const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+
+  const bm = enKit.getSlotRarityBenchmarks(
+    ['Goncalo Guedes', 'Nani', 'Ruben Vezo'],
+    '840',
+    buckets
+  );
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(bm)), {
+    mostPopular: { name: 'Goncalo Guedes', weight: 85 },
+    rarestPossible: { name: 'Ruben Vezo', weight: 5 },
+  });
+  assert.strictEqual(enKit.getSlotRarityBenchmarks([], '', buckets), null);
+
+  const summary = enKit.computeRaritySummary(
+    [
+      {
+        name: 'Nani',
+        weight: 35,
+        label: '🇵🇹 Portugal',
+        candidates: ['Goncalo Guedes', 'Nani', 'Ruben Vezo'],
+        weightStr: '840',
+      },
+      {
+        name: null,
+        solved: false,
+        label: '🇧🇷 Brazil',
+        candidates: ['Jonas', 'Neto'],
+        weightStr: '60',
+      },
+    ],
+    2,
+    { buckets }
+  );
+  assert.strictEqual(summary.rarityScore, 135);
+  assert.strictEqual(summary.pickBreakdown.length, 2);
+  assert.strictEqual(summary.pickBreakdown[0].mostPopular.name, 'Goncalo Guedes');
+  assert.strictEqual(summary.pickBreakdown[0].rarestPossible.name, 'Ruben Vezo');
+  assert.strictEqual(summary.pickBreakdown[1].solved, false);
+  assert.strictEqual(summary.pickBreakdown[1].mostPopular.weight, 65);
+  assert.strictEqual(summary.pickBreakdown[1].rarestPossible.weight, 5);
+
+  const enModal = new enSb.FootyUI.FootyModal('result-modal');
+  enModal.show({
+    gameId: 'passport_fc',
+    won: false,
+    isPartial: true,
+    score: 1,
+    maxScore: 2,
+    streak: 1,
+    ...summary,
+  });
+  const enBreakdown = enDoc.getElementById('modal-rarity-breakdown');
+  assert.ok(enBreakdown, 'Expected #modal-rarity-breakdown to be rendered');
+  const enText = getAllText(enBreakdown);
+  assert.ok(enText.includes('Your Pick'));
+  assert.ok(enText.includes('Most Pop.'));
+  assert.ok(enText.includes('Rarest'));
+  assert.ok(enText.includes('Nani'));
+  assert.ok(enText.includes('35'));
+  assert.ok(enText.includes('85'));
+  assert.ok(enText.includes('Missed'));
+
+  // Badge & candidate benchmark strip helpers
+  const badgeEl = enKit.createRarityBadge(35);
+  assert.strictEqual(badgeEl.textContent, '35');
+  assert.ok(enKit.renderRarityBadgeHtml(15).includes('fa-pick-rarity-badge'));
+  const stripEl = enKit.createCandidateBenchmarksStrip(bm);
+  const stripText = getAllText(stripEl);
+  assert.ok(stripText.includes('Most Popular:'));
+  assert.ok(stripText.includes('Goncalo Guedes'));
+  assert.ok(stripText.includes('Rarest Possible:'));
+  assert.ok(stripText.includes('Ruben Vezo'));
+
+  // Spanish localization for modal breakdown & candidate benchmarks
+  const { sandbox: esSb, document: esDoc } = createRuntime('es', 'passport_fc');
+  const esKit = esSb.FootyEngineKit;
+  const esSummary = esKit.computeRaritySummary(
+    [
+      {
+        name: 'Nani',
+        weight: 35,
+        label: '🇵🇹 Portugal',
+        candidates: ['Goncalo Guedes', 'Nani', 'Ruben Vezo'],
+        weightStr: '840',
+      },
+    ],
+    1,
+    { buckets }
+  );
+  const esModal = new esSb.FootyUI.FootyModal('result-modal');
+  esModal.show({
+    gameId: 'passport_fc',
+    won: true,
+    score: 1,
+    maxScore: 1,
+    streak: 1,
+    ...esSummary,
+  });
+  const esBreakdownText = getAllText(esDoc.getElementById('modal-rarity-breakdown'));
+  assert.ok(esBreakdownText.includes('Tu Elección'));
+  assert.ok(esBreakdownText.includes('Más Pop.'));
+  assert.ok(esBreakdownText.includes('Más Raro'));
+  const esStripText = getAllText(esKit.createCandidateBenchmarksStrip(bm));
+  assert.ok(esStripText.includes('Más Popular:'));
+  assert.ok(esStripText.includes('Más Raro Posible:'));
+}
+
 console.log('test_rarity_scoring.js: all assertions passed');
