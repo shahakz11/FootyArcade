@@ -380,6 +380,186 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
             + "\n".join(failures[:20]),
         )
 
+    def test_offline_pages_focus_visible_indicators(self):
+        """WCAG 2.2 SC 2.4.7: verify offline.html and es/offline.html define and render :focus-visible rings on every link across all 4 modes."""
+        offline_files = (
+            ("offline.html", "/offline.html"),
+            (os.path.join("es", "offline.html"), "/es/offline.html"),
+        )
+
+        # 1. Static CSS checks
+        for rel_path, _route in offline_files:
+            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+                html = f.read()
+
+            style_match = re.search(r"<style>([\s\S]*?)</style>", html)
+            self.assertIsNotNone(style_match, f"{rel_path} missing inline <style> block")
+            style_css = style_match.group(1)
+
+            self.assertNotRegex(
+                style_css,
+                r"\boutline\s*:\s*(?:none|0)(?:\s*!important)?\s*(?:;|\}|$)",
+                f"{rel_path} must not suppress focus outlines",
+            )
+            for selector in (
+                r"\.brand:focus-visible",
+                r"\.lang-row\s+a:focus-visible",
+                r"footer\s+a:focus-visible",
+            ):
+                rule_match = re.search(selector + r"\s*\{([^}]+)\}", style_css)
+                self.assertIsNotNone(rule_match, f"{rel_path} missing {selector} rule")
+                body = rule_match.group(1)
+                self.assertIn("outline: 2px solid var(--accent);", body)
+                self.assertIn("outline-offset: 2px;", body)
+                self.assertIn("border-radius: 0.25rem;", body)
+
+            footer_focus = re.search(r"footer\s+a:focus-visible\s*\{([^}]+)\}", style_css)
+            self.assertIn("color: var(--accent);", footer_focus.group(1))
+            self.assertIn("text-decoration: underline;", footer_focus.group(1))
+
+            primary_focus = re.search(
+                r"\.btn-primary:hover\s*,\s*\.btn-primary:focus-visible\s*\{([^}]+)\}", style_css
+            )
+            self.assertIsNotNone(
+                primary_focus, f"{rel_path} missing .btn-primary:focus-visible rule"
+            )
+            self.assertIn("outline: 2px solid var(--focus-primary);", primary_focus.group(1))
+
+        # 2. Live Playwright keyboard-focus audit across all 4 theme/contrast modes
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed in this environment")
+
+        import json
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        modes = (
+            ("dark", "default", (8, 11, 18), (255, 255, 255)),
+            ("dark", "high", (8, 11, 18), (255, 255, 255)),
+            ("light", "default", (246, 247, 249), (15, 23, 42)),
+            ("light", "high", (246, 247, 249), (15, 23, 42)),
+        )
+
+        try:
+            with sync_playwright() as p:
+                from tests._playwright_e2e_helpers import install_external_route_blocker
+
+                browser = p.chromium.launch(headless=True)
+                for theme, contrast, canvas_rgb, expected_primary_focus in modes:
+                    prefs_json = json.dumps({"theme": theme, "contrast": contrast})
+                    context = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    install_external_route_blocker(context)
+                    context.add_init_script(
+                        f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
+                    )
+                    try:
+                        page = context.new_page()
+                        for _rel_path, route in offline_files:
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
+                            page.keyboard.press("Tab")
+                            controls = page.evaluate(
+                                """() => {
+                                    const nodes = Array.from(document.querySelectorAll('a[href], button:not([disabled])'));
+                                    const out = [];
+                                    for (const el of nodes) {
+                                        const rect = el.getBoundingClientRect();
+                                        const base = getComputedStyle(el);
+                                        if (rect.width < 2 || rect.height < 2 || base.display === 'none' || base.visibility === 'hidden') {
+                                            continue;
+                                        }
+                                        el.focus({ focusVisible: true });
+                                        const s = getComputedStyle(el);
+                                        const ancestors = [];
+                                        let cur = el.parentElement;
+                                        while (cur) {
+                                            ancestors.push(getComputedStyle(cur).backgroundColor);
+                                            cur = cur.parentElement;
+                                        }
+                                        out.push({
+                                            tag: el.tagName.toLowerCase(),
+                                            cls: el.className || '',
+                                            inFooter: Boolean(el.closest('footer')),
+                                            matchesFocusVisible: el.matches(':focus-visible'),
+                                            outlineStyle: s.outlineStyle,
+                                            outlineWidth: s.outlineWidth,
+                                            outlineOffset: s.outlineOffset,
+                                            outlineColor: s.outlineColor,
+                                            textDecorationLine: s.textDecorationLine,
+                                            ancestors,
+                                        });
+                                    }
+                                    return out;
+                                }"""
+                            )
+                            self.assertGreaterEqual(
+                                len(controls),
+                                6,
+                                f"{route} ({theme}/{contrast}) expected at least 6 focusable controls",
+                            )
+                            for ctrl in controls:
+                                label = f"{route} ({theme}/{contrast}) <{ctrl['tag']} class={ctrl['cls']!r}>"
+                                self.assertTrue(
+                                    ctrl["matchesFocusVisible"],
+                                    f"{label} did not match :focus-visible",
+                                )
+                                self.assertEqual(
+                                    ctrl["outlineStyle"], "solid", f"{label} outlineStyle"
+                                )
+                                self.assertEqual(
+                                    ctrl["outlineWidth"], "2px", f"{label} outlineWidth"
+                                )
+                                self.assertEqual(
+                                    ctrl["outlineOffset"], "2px", f"{label} outlineOffset"
+                                )
+
+                                parent_rgb = canvas_rgb
+                                for bg_str in reversed(ctrl["ancestors"]):
+                                    rgba = parse_css_rgba(bg_str)
+                                    if rgba[3] > 0:
+                                        parent_rgb = composite(rgba, parent_rgb)
+                                outline_rgb = composite(
+                                    parse_css_rgba(ctrl["outlineColor"]), parent_rgb
+                                )
+                                ratio = contrast_ratio(outline_rgb, parent_rgb)
+                                self.assertGreaterEqual(
+                                    ratio,
+                                    3.0,
+                                    f"{label}: outline {outline_rgb} vs parent {parent_rgb} = {ratio:.2f}:1 < 3.0:1",
+                                )
+
+                                if "btn-primary" in ctrl["cls"]:
+                                    self.assertEqual(
+                                        outline_rgb,
+                                        expected_primary_focus,
+                                        f"{label}: .btn-primary focus outline must stay var(--focus-primary)",
+                                    )
+                                if ctrl["inFooter"]:
+                                    self.assertIn(
+                                        "underline",
+                                        ctrl["textDecorationLine"],
+                                        f"{label}: footer a:focus-visible must be underlined",
+                                    )
+                    finally:
+                        context.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

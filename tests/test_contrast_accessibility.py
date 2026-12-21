@@ -2988,6 +2988,210 @@ class TestContrastAccessibility(unittest.TestCase):
             finally:
                 ctx.close()
 
+    def test_offline_pages_contrast_and_lang_attributes(self):
+        """WCAG 2.2 SC 1.4.3 & SC 3.1.2: verify offline.html and es/offline.html tokens, lang attrs, and >= 4.5:1 contrast across all 4 theme/contrast modes."""
+        offline_specs = (
+            ("offline.html", "/offline.html", "en", "es", "/es/", "Español"),
+            (os.path.join("es", "offline.html"), "/es/offline.html", "es", "en", "/", "English"),
+        )
+
+        # 1. Static token & cross-language markup assertions
+        for rel_path, _route, page_lang, other_lang, other_href, other_label in offline_specs:
+            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+                html = f.read()
+
+            self.assertIn(f'<html lang="{page_lang}">', html)
+            self.assertIn(
+                "--footer-muted: #475569;",
+                html,
+                f"{rel_path} must use #475569 footer-muted in light mode",
+            )
+            self.assertNotIn(
+                "--footer-muted: #64748b;",
+                html,
+                f"{rel_path} must not use legacy #64748b footer-muted",
+            )
+
+            hc_light_match = re.search(
+                r':root\[data-theme="light"\]\[data-contrast="high"\]\s*\{([^}]+)\}', html
+            )
+            self.assertIsNotNone(
+                hc_light_match, f"{rel_path} missing light high-contrast token block"
+            )
+            hc_block = hc_light_match.group(1)
+            for expected_decl in (
+                "--accent: #9a3412;",
+                "--accent-dark: #ffffff;",
+                "--accent-soft: rgba(154, 52, 18, 0.1);",
+                "--accent-soft-hover: rgba(154, 52, 18, 0.18);",
+                "--accent-border: rgba(154, 52, 18, 0.45);",
+                "--accent-shadow: rgba(154, 52, 18, 0.22);",
+                "--bg-glow: rgba(154, 52, 18, 0.08);",
+            ):
+                self.assertIn(expected_decl, hc_block, f"{rel_path} missing {expected_decl}")
+            self.assertNotIn("#c2410c", hc_block, f"{rel_path} must not use legacy #c2410c accent")
+            self.assertNotIn(
+                "194, 65, 12", hc_block, f"{rel_path} must not use legacy 194, 65, 12 rgba"
+            )
+
+            self.assertIn(
+                f'<div class="lang-row" lang="{other_lang}">',
+                html,
+                f"{rel_path} .lang-row must declare lang={other_lang!r}",
+            )
+            self.assertIn(
+                f'<a href="{other_href}" lang="{other_lang}">{other_label}</a>',
+                html,
+                f"{rel_path} footer language link must declare lang={other_lang!r}",
+            )
+
+        # 2. Live browser contrast audit across all 4 theme/contrast modes
+        browser, port = self._require_browser()
+        axe_candidates = [
+            os.environ.get("AXE_CORE_PATH", ""),
+            os.path.join(PROJECT_ROOT, "node_modules", "axe-core", "axe.min.js"),
+            "/tmp/axe_pkg/node_modules/axe-core/axe.min.js",
+        ]
+        axe_path = next((p for p in axe_candidates if p and os.path.exists(p)), None)
+
+        modes = (
+            ("dark", "default", (8, 11, 18)),
+            ("dark", "high", (8, 11, 18)),
+            ("light", "default", (246, 247, 249)),
+            ("light", "high", (246, 247, 249)),
+        )
+        selectors = [
+            ".brand",
+            ".header-link",
+            ".badge",
+            "h1",
+            ".card p",
+            ".btn-primary",
+            ".lang-row",
+            ".lang-row a",
+            "footer",
+            "footer a",
+        ]
+
+        def resolve_bg(bg_stack, canvas_rgb):
+            rgb = canvas_rgb
+            for bg_str in reversed(bg_stack):
+                rgba = _parse_css_rgba(bg_str)
+                if rgba[3] > 0:
+                    rgb = _composite_rgba_over_rgb(rgba, rgb)
+            return rgb
+
+        for theme, contrast, canvas_rgb in modes:
+            prefs_json = json.dumps({"theme": theme, "contrast": contrast})
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
+                )
+                page = ctx.new_page()
+                for (
+                    _rel_path,
+                    route,
+                    _page_lang,
+                    other_lang,
+                    other_href,
+                    _other_label,
+                ) in offline_specs:
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
+
+                    attrs = page.evaluate(
+                        """({ otherHref }) => ({
+                            theme: document.documentElement.getAttribute('data-theme'),
+                            contrast: document.documentElement.getAttribute('data-contrast'),
+                            langRowLang: document.querySelector('.lang-row')?.getAttribute('lang'),
+                            footerOtherLang: document.querySelector(`footer a[href="${otherHref}"]`)?.getAttribute('lang'),
+                        })""",
+                        {"otherHref": other_href},
+                    )
+                    self.assertEqual(attrs["theme"], theme)
+                    self.assertEqual(attrs["contrast"], contrast)
+                    self.assertEqual(attrs["langRowLang"], other_lang)
+                    self.assertEqual(attrs["footerOtherLang"], other_lang)
+
+                    # Measure resting contrast for all key text elements
+                    metrics = page.evaluate(
+                        """(sels) => {
+                            const out = [];
+                            for (const sel of sels) {
+                                for (const el of document.querySelectorAll(sel)) {
+                                    const s = getComputedStyle(el);
+                                    if (s.display === 'none' || s.visibility === 'hidden') continue;
+                                    const stack = [s.backgroundColor];
+                                    let cur = el.parentElement;
+                                    while (cur) {
+                                        stack.push(getComputedStyle(cur).backgroundColor);
+                                        cur = cur.parentElement;
+                                    }
+                                    out.push({ sel, fg: s.color, stack });
+                                }
+                            }
+                            return out;
+                        }""",
+                        selectors,
+                    )
+                    for item in metrics:
+                        bg_rgb = resolve_bg(item["stack"], canvas_rgb)
+                        fg_rgb = _composite_rgba_over_rgb(_parse_css_rgba(item["fg"]), bg_rgb)
+                        ratio = contrast_ratio(fg_rgb, bg_rgb)
+                        self.assertGreaterEqual(
+                            ratio,
+                            4.5,
+                            f"{route} ({theme}/{contrast}) {item['sel']}: {fg_rgb} on {bg_rgb} = {ratio:.2f}:1 < 4.5:1",
+                        )
+
+                    # Measure .header-link hover contrast
+                    page.hover(".header-link")
+                    hover_metric = page.evaluate(
+                        """() => {
+                            const el = document.querySelector('.header-link');
+                            const s = getComputedStyle(el);
+                            const stack = [s.backgroundColor];
+                            let cur = el.parentElement;
+                            while (cur) {
+                                stack.push(getComputedStyle(cur).backgroundColor);
+                                cur = cur.parentElement;
+                            }
+                            return { fg: s.color, stack };
+                        }"""
+                    )
+                    hover_bg = resolve_bg(hover_metric["stack"], canvas_rgb)
+                    hover_fg = _composite_rgba_over_rgb(
+                        _parse_css_rgba(hover_metric["fg"]), hover_bg
+                    )
+                    hover_ratio = contrast_ratio(hover_fg, hover_bg)
+                    self.assertGreaterEqual(
+                        hover_ratio,
+                        4.5,
+                        f"{route} ({theme}/{contrast}) .header-link:hover: {hover_fg} on {hover_bg} = {hover_ratio:.2f}:1 < 4.5:1",
+                    )
+
+                    if axe_path:
+                        page.add_script_tag(path=axe_path)
+                        violations = page.evaluate(
+                            """async () => {
+                                const res = await axe.run(document, {
+                                    runOnly: { type: 'rule', values: ['color-contrast'] }
+                                });
+                                return res.violations;
+                            }"""
+                        )
+                        self.assertEqual(
+                            len(violations),
+                            0,
+                            f"{route} ({theme}/{contrast}) axe color-contrast violations: {json.dumps(violations, indent=2)}",
+                        )
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
