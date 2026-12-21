@@ -1124,7 +1124,7 @@ var VAR_ALLOWED_GAME_IDS = {
 
 var VAR_MAX_GUESS_LENGTH = 100;
 var VAR_MAX_THEME_LENGTH = 200;
-var VAR_MAX_CONTEXT_LENGTH = 500;
+var VAR_MAX_CONTEXT_LENGTH = 600;
 var VAR_MAX_WATERFALL_ATTEMPTS = 2;
 var VAR_DEADLINE_MS = 22000;
 var VAR_RETRY_BASE_DELAY_MS = 500;
@@ -2189,7 +2189,7 @@ function handleVarCheck(payload) {
         : puzzleNum;
   var theme = sanitizeVarText(payload.theme || '', 200);
   var guess = sanitizeVarText(payload.guess || '', 150);
-  var context = sanitizeVarText(payload.context || '', 600);
+  var context = sanitizeVarText(payload.context || '', VAR_MAX_CONTEXT_LENGTH);
   var url = sanitizeVarText(payload.url || '', 500);
   var payloadPlayers = sanitizeVarStringArray_(payload.players, 10, 120);
   var payloadRevealedCount =

@@ -228,6 +228,7 @@ function loadGasOutreach({ urlFetchHandler = null, sheets = {} } = {}) {
 
 const PLAYMAKER_URL_REGEX = /https?:\/\/playmaker\.best[^\s)"'<>]*/gi;
 const LOWERCASE_UTM_TOKEN_REGEX = /^[a-z0-9_]+$/;
+const ALLOWED_UTM_CONTENT_SLOTS = new Set(['hero', 'league_hub', 'game_link', 'cta', 'signature']);
 const EMAIL_SYNTAX_REGEX =
   /^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
 const HTTP_URL_REGEX = /https?:\/\/[^\s)"'<>]+/gi;
@@ -316,6 +317,7 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
     const utmSource = parsed.searchParams.get('utm_source');
     const utmMedium = parsed.searchParams.get('utm_medium');
     const utmCampaign = parsed.searchParams.get('utm_campaign');
+    const utmContent = parsed.searchParams.get('utm_content');
 
     assert.strictEqual(
       utmSource,
@@ -332,11 +334,16 @@ function validateTemplateCompliance({ body, expectedSlug, isSpanish, optOutFoote
       expectedCampaign,
       `${label}: URL ${cleanUrl} has utm_campaign=${JSON.stringify(utmCampaign)}, expected ${JSON.stringify(expectedCampaign)}`
     );
+    assert.ok(
+      utmContent && ALLOWED_UTM_CONTENT_SLOTS.has(utmContent),
+      `${label}: URL ${cleanUrl} has invalid utm_content=${JSON.stringify(utmContent)}, expected one of ${Array.from(ALLOWED_UTM_CONTENT_SLOTS).join(', ')}`
+    );
 
     for (const [paramName, paramVal] of [
       ['utm_source', utmSource],
       ['utm_medium', utmMedium],
       ['utm_campaign', utmCampaign],
+      ['utm_content', utmContent],
     ]) {
       assert.strictEqual(
         paramVal,
@@ -391,7 +398,12 @@ function runTests() {
 
   const { sandbox, exports: gas } = loadGasOutreach();
 
-  // 1. Unit tests for normalizeProspectSlug and buildOutreachUtmUrl
+  // 1. Unit tests for normalizeProspectSlug and buildPlaymakerUtmUrl (and dead helper removal)
+  assert.strictEqual(
+    typeof sandbox.buildOutreachUtmUrl,
+    'undefined',
+    'Unused buildOutreachUtmUrl helper must be removed from gas_outreach/Code.js'
+  );
   assert.strictEqual(sandbox.normalizeProspectSlug('FotMob'), 'fotmob');
   assert.strictEqual(sandbox.normalizeProspectSlug('FútbolFantasy'), 'futbolfantasy');
   assert.strictEqual(sandbox.normalizeProspectSlug('Comunio España'), 'comunio_espana');
@@ -408,19 +420,27 @@ function runTests() {
   assert.strictEqual(sandbox.normalizeProspectSlug('', ''), 'partner');
 
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best', 'FotMob', false),
-    'https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en'
+    sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', 'hero'),
+    'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero'
   );
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/', 'Biwenger (Diario AS)', true),
-    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
+    sandbox.buildPlaymakerUtmUrl('/es/', 'biwenger_diario_as', 'partner_outreach_es', 'League Hub'),
+    'https://playmaker.best/es/?utm_source=biwenger_diario_as&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=league_hub'
   );
   assert.strictEqual(
-    sandbox.buildOutreachUtmUrl('https://playmaker.best/es/?lang=es#top', 'Promiedos', true),
-    'https://playmaker.best/es/?lang=es&utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es#top'
+    sandbox.buildPlaymakerUtmUrl('/es/games/linem_up.html', 'Promiedos', 'partner_outreach_es'),
+    'https://playmaker.best/es/games/linem_up.html?utm_source=promiedos&utm_medium=outreach_email&utm_campaign=partner_outreach_es'
   );
+  for (const blankContent of ['', '   ', null, '!!!']) {
+    const built = sandbox.buildPlaymakerUtmUrl('/', 'FotMob', 'partner_outreach_en', blankContent);
+    assert.strictEqual(
+      built,
+      'https://playmaker.best/?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+      `buildPlaymakerUtmUrl must omit utm_content when blank/empty (${JSON.stringify(blankContent)})`
+    );
+  }
   console.log(
-    '  ✓ normalizeProspectSlug and buildOutreachUtmUrl produce deterministic lowercase UTMs'
+    '  ✓ normalizeProspectSlug and buildPlaymakerUtmUrl produce deterministic lowercase UTMs with optional utm_content'
   );
 
   // 2. Parse both CSVs and verify exact 1:1 parity with gas_outreach/Code.js
@@ -580,7 +600,20 @@ function runTests() {
     assert.throws(
       () =>
         validateTemplateCompliance({
-          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en',
+          body: `Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en\n\n${gas.OUTREACH_OPTOUT_EN}`,
+          expectedSlug: 'fotmob',
+          isSpanish: false,
+          optOutFooter: gas.OUTREACH_OPTOUT_EN,
+          label: 'Missing utm_content',
+        }),
+      /utm_content/i,
+      'Compliance validator must fail when a playmaker.best link omits utm_content'
+    );
+
+    assert.throws(
+      () =>
+        validateTemplateCompliance({
+          body: 'Visit https://playmaker.best?utm_source=fotmob&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=hero',
           expectedSlug: 'fotmob',
           isSpanish: false,
           optOutFooter: gas.OUTREACH_OPTOUT_EN,
