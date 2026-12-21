@@ -3,6 +3,7 @@ Allow: /
 
 # Allow PWA manifest, game list JSON, and llms.txt / llms-full.txt for search engines and AI crawlers
 Allow: /manifest.json
+Allow: /es/manifest.json
 Allow: /games.json
 Allow: /games.json?*
 Allow: /llms.txt

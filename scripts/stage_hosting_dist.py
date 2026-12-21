@@ -67,6 +67,7 @@ ALLOWED_ASSET_SUBDIRS: tuple[str, ...] = (
     "badges",
     "marketing",
     "og",
+    "pwa",
 )
 
 # Explicit allowlist of root image file extensions inside assets/.

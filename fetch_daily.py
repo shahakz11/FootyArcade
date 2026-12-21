@@ -668,7 +668,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     head_html = head_html.replace('href="../games/', 'href="../../games/')
     head_html = head_html.replace('src="../games/', 'src="../../games/')
     head_html = head_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
-    head_html = head_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     head_html = render_head_metadata_and_jsonld(
         head_html,
@@ -691,7 +690,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('href="../games/', 'href="../../games/')
     es_html = es_html.replace('src="../games/', 'src="../../games/')
     es_html = es_html.replace("footy-i18n.en.min.js", "footy-i18n.es.min.js")
-    es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = re.sub(
         r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',

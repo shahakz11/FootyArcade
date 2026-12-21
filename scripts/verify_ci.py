@@ -103,6 +103,15 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("scripts/stage_hosting_dist.py",),
         ),
         Check(
+            name="Verify bilingual PWA manifests, icons, screenshots, and Spanish links",
+            runtime="python",
+            args=(
+                "scripts/run_unittest.py",
+                "--fail-on-skip",
+                "tests/test_pwa_manifests.py",
+            ),
+        ),
+        Check(
             name="Verify Firebase Hosting staging tests",
             runtime="python",
             args=(
