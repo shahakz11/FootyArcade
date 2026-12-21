@@ -14,6 +14,7 @@ import {
   ICON_ROTATE_RIGHT,
 } from './core.js';
 import { normalizeStr } from './normalization.js';
+import { isVarSupportedGame } from './registry.js';
 import { varState, activeWrongGuessesInstances } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
@@ -60,21 +61,11 @@ export function showFeedback(opts) {
 
   const meta = getActiveGameMetadata();
   const gameId = opts.gameId || meta.gameId;
-  const isVarSupportedGame = [
-    'top_scorers',
-    'top_transfers',
-    'player_chain',
-    'passport_fc',
-    'anyone_but',
-    'this_and_that',
-    'club_connect',
-    'transfer_destination',
-  ].includes(gameId);
   const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
   const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
   const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
   const isVarEligibleGuess =
-    !opts.isCorrect && opts.canVar !== false && isVarSupportedGame && Boolean(opts.guess);
+    !opts.isCorrect && opts.canVar !== false && isVarSupportedGame(gameId) && Boolean(opts.guess);
   const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
   // Dispatch bottom toast for high visibility across mobile & desktop viewports

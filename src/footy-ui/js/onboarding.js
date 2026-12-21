@@ -1,5 +1,6 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
 import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
+import { isVarSupportedGame } from './registry.js';
 import { FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
@@ -42,7 +43,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'anyone_but',
     5,
-    1,
     'anyone_but',
     {
       ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
@@ -62,7 +62,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'club_connect',
     3,
-    1,
     'tiles',
     mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
     [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkVar(3)],
@@ -70,7 +69,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'passport_fc',
     5,
-    1,
     'tiles',
     {
       h: fcb,
@@ -87,7 +85,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'top_transfers',
     5,
-    1,
     'rows',
     mkTop(rm, '€35M', '€60M'),
     [mkB('Top 10 signings', 'Top 10 fichajes'), tapH('rows', 'filas'), v5],
@@ -95,7 +92,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'top_scorers',
     6,
-    1,
     'rows',
     mkTop('LALIGA', '30', '18'),
     [mkB('Top 10 scorers', 'Top 10 goles'), tapH('rows', 'filas'), mkVar(6)],
@@ -103,7 +99,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'transfer_destination',
     5,
-    1,
     'chain',
     { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
     [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), v5],
@@ -111,7 +106,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'player_chain',
     5,
-    1,
     'chain',
     mkPlus('CHAIN|CADENA', [
       [fcb, 'h'],
@@ -123,7 +117,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'played_with',
     5,
-    0,
     'tiles',
     mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
     [
@@ -135,7 +128,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'this_and_that',
     5,
-    1,
     'chain',
     mkPlus('BOTH|AMBAS', [
       [rm, 'h'],
@@ -146,7 +138,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'linem_up',
     5,
-    0,
     'tiles',
     {
       h: '6 STARTERS|6 TITULARES',
@@ -161,7 +152,6 @@ export const ONBOARDING_REGISTRY = {};
   [
     'teammates',
     0,
-    0,
     'chain',
     { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
     [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
@@ -170,15 +160,14 @@ export const ONBOARDING_REGISTRY = {};
   [
     'more_or_less',
     5,
-    0,
     'chain',
     { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
     [mkB('More or Less', 'Más o Menos'), mkB('Challenger slides left', 'Retador pasa a base'), l5],
   ],
-].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
+].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
   ONBOARDING_REGISTRY[id] = {
     initialLives,
-    hasVar: !!hv,
+    hasVar: isVarSupportedGame(id),
     example: { kind, ...ex },
     rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
     ...(lbl ? { livesLabel: biPick(lbl, 0), livesLabelEs: biPick(lbl, 1) } : {}),

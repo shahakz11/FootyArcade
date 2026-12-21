@@ -225,6 +225,29 @@ if (hasRuntimeBuildDeps()) {
     0,
     `scripts/build_runtime.js --check failed:\n${check.stdout}\n${check.stderr}`
   );
+
+  // Verify build-time supportsVar injection fails fast on missing game ID or non-boolean value
+  const { injectSupportsVarIntoRegistrySource } = require('../scripts/build_runtime.js');
+  const rawRegistrySrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'footy-ui', 'js', 'registry.js'),
+    'utf8'
+  );
+  assert.throws(
+    () => injectSupportsVarIntoRegistrySource(rawRegistrySrc, new Map()),
+    /missing from games\.json/i,
+    'injectSupportsVarIntoRegistrySource must fail when a GAMES_REGISTRY game ID is missing from games.json'
+  );
+  const badTypeMap = new Map(
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8')).map((g) => [
+      g.id,
+      g.id === 'top_transfers' ? 'yes' : g.supportsVar,
+    ])
+  );
+  assert.throws(
+    () => injectSupportsVarIntoRegistrySource(rawRegistrySrc, badTypeMap),
+    /boolean supportsVar/i,
+    'injectSupportsVarIntoRegistrySource must fail when supportsVar is not a boolean'
+  );
 } else {
   console.log(
     '  ℹ Skipping scripts/build_runtime.js --check (esbuild/prettier not installed in zero-dependency environment).'
@@ -364,6 +387,34 @@ async function verifyFootyUiApiParity() {
       typeof shellDevSandbox.FootyUI[key],
       `Type mismatch for shell FootyUI.${key}`
     );
+  }
+
+  // 5. Verify GAMES_REGISTRY exposes boolean supportsVar matching games.json across all 4 bundles
+  const gamesJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
+  const expectedSupportsVar = new Map(gamesJson.map((g) => [g.id, g.supportsVar]));
+  for (const [bundleLabel, registry] of [
+    ['games/footy-ui.js', devSandbox.FootyUI.GAMES_REGISTRY],
+    ['games/footy-ui.min.js', minSandbox.FootyUI.GAMES_REGISTRY],
+    ['games/footy-shell.js', shellDevSandbox.FootyUI.GAMES_REGISTRY],
+    ['games/footy-shell.min.js', shellMinSandbox.FootyUI.GAMES_REGISTRY],
+  ]) {
+    assert.strictEqual(
+      registry.length,
+      expectedSupportsVar.size,
+      `${bundleLabel}: GAMES_REGISTRY length must match games.json`
+    );
+    for (const entry of registry) {
+      assert.strictEqual(
+        typeof entry.supportsVar,
+        'boolean',
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].supportsVar must be boolean`
+      );
+      assert.strictEqual(
+        entry.supportsVar,
+        expectedSupportsVar.get(entry.id),
+        `${bundleLabel}: GAMES_REGISTRY[${entry.id}].supportsVar must match games.json`
+      );
+    }
   }
 
   console.log(
