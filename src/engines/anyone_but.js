@@ -12,7 +12,7 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
+  ({ gameData: activeGameData, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
     if (activeGameData) {
@@ -70,6 +70,14 @@ FootyUI.bootGamePermalink(
     let guessedPlayers = new Set();
     let revealedHints = new Set();
     let gameOver = false;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
 
     // FootyUI Controller Instances
     let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
@@ -234,7 +242,9 @@ FootyUI.bootGamePermalink(
           isGameOver: () => gameOver,
           onAddLife: () => saveCurrentProgress(),
           onDead: () => {
-            endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {},
@@ -906,18 +916,33 @@ FootyUI.bootGamePermalink(
             maxScore: totals.maxScore,
           });
         }
-        livesCtrl.lose();
-        saveCurrentProgress();
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: canonicalName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
+        const isDeadAfterMiss =
+          typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0;
+        if (!isDeadAfterMiss) {
+          saveCurrentProgress();
+        }
 
         const criteriaContext = (activeGameData.tables || [])
           .map((t, idx) => `Table ${idx + 1}: ${t.label}`)
           .join(' | ');
         const varPuzzleId =
-          typeof PUZZLE_ID !== 'undefined'
-            ? PUZZLE_ID
-            : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
-              ? activeGameData.puzzle_id || activeGameData.puzzle_num
-              : puzzleNum;
+          puzzleId !== undefined && puzzleId !== null
+            ? puzzleId
+            : typeof PUZZLE_ID !== 'undefined'
+              ? PUZZLE_ID
+              : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
+                ? activeGameData.puzzle_id || activeGameData.puzzle_num
+                : puzzleNum;
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -926,6 +951,10 @@ FootyUI.bootGamePermalink(
             ? `${canonicalName} no encaja en las tablas activas. Perdiste 1 vida.`
             : `${canonicalName} doesn't fit any active table. Lost 1 life.`,
           guess: canonicalName,
+          player_id:
+            matchCandidate && typeof matchCandidate === 'object' && matchCandidate.player_id != null
+              ? matchCandidate.player_id
+              : null,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
           puzzleId: varPuzzleId,
@@ -933,6 +962,11 @@ FootyUI.bootGamePermalink(
           context: `Tables: ${criteriaContext}. Excluded: ${activeGameData.excluded_player}.`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(canonicalName, res),
+          onVarRejected: () => {
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
+            }
+          },
         });
       }
     }
@@ -1111,60 +1145,78 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(matched, res) {
-      const assignedTableIndices = getMatchingTableIndices(matched, res);
-      if (!Array.isArray(assignedTableIndices) || assignedTableIndices.length === 0) {
-        return false;
-      }
-
-      livesCtrl.add(1, 'var');
-      if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
-        wrongGuessesCtrl.delete(matched);
-      }
-
-      assignedTableIndices.forEach((tIdx) => {
-        const targetTable = activeGameData.tables[tIdx];
-        if (!targetTable) return;
-
-        const existing = targetTable.answers.find(
-          (a) => isSamePlayer(matched, a) || normalizePlayerName(a) === normalizePlayerName(matched)
-        );
-        if (existing) {
-          if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-          solvedAnswers[tIdx].add(existing);
-        } else {
-          // Append new approved player to table answers rather than replacing
-          targetTable.answers.push(matched);
-          targetTable.answer_count = targetTable.answers.length;
-          if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-          solvedAnswers[tIdx].add(matched);
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        const assignedTableIndices = getMatchingTableIndices(matched, res);
+        if (!Array.isArray(assignedTableIndices) || assignedTableIndices.length === 0) {
+          return false;
         }
-      });
 
-      guessedPlayers.add(normalizePlayerName(matched));
+        livesCtrl.add(1, 'var');
+        if (wrongGuessesCtrl && typeof wrongGuessesCtrl.delete === 'function') {
+          wrongGuessesCtrl.delete(matched);
+        }
 
-      const isEs = FootyUI.isSpanishLocale();
-      if (assignedTableIndices.length > 1) {
-        FootyUI.toast(
-          isEs
-            ? `🔥 VAR Aprobado: ¡"${matched}" completó casillas en ${assignedTableIndices.length} tablas!`
-            : `🔥 VAR Overruled: "${matched}" solved slots in ${assignedTableIndices.length} tables!`,
-          'success'
-        );
-      } else {
-        const tblNum = assignedTableIndices[0] + 1;
-        FootyUI.toast(
-          isEs
-            ? `✅ VAR Aprobado: ¡"${matched}" añadido a la Tabla ${tblNum}!`
-            : `✅ VAR Overruled: "${matched}" added to Table ${tblNum}!`,
-          'success'
-        );
+        assignedTableIndices.forEach((tIdx) => {
+          const targetTable = activeGameData.tables[tIdx];
+          if (!targetTable) return;
+
+          const existing = targetTable.answers.find(
+            (a) =>
+              isSamePlayer(matched, a) || normalizePlayerName(a) === normalizePlayerName(matched)
+          );
+          if (existing) {
+            if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
+            solvedAnswers[tIdx].add(existing);
+          } else {
+            // Append new approved player to table answers rather than replacing
+            targetTable.answers.push(matched);
+            targetTable.answer_count = targetTable.answers.length;
+            if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
+            solvedAnswers[tIdx].add(matched);
+          }
+        });
+
+        guessedPlayers.add(normalizePlayerName(matched));
+
+        const isEs = FootyUI.isSpanishLocale();
+        if (assignedTableIndices.length > 1) {
+          FootyUI.toast(
+            isEs
+              ? `🔥 VAR Aprobado: ¡"${matched}" completó casillas en ${assignedTableIndices.length} tablas!`
+              : `🔥 VAR Overruled: "${matched}" solved slots in ${assignedTableIndices.length} tables!`,
+            'success'
+          );
+        } else {
+          const tblNum = assignedTableIndices[0] + 1;
+          FootyUI.toast(
+            isEs
+              ? `✅ VAR Aprobado: ¡"${matched}" añadido a la Tabla ${tblNum}!`
+              : `✅ VAR Overruled: "${matched}" added to Table ${tblNum}!`,
+            'success'
+          );
+        }
+
+        renderTables();
+        updateScoreBar();
+        saveCurrentProgress();
+        checkWinCondition();
+        return true;
+      };
+
+      if (
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
+      ) {
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          res,
+          onApprove: applyApproval,
+        });
       }
-
-      renderTables();
-      updateScoreBar();
-      saveCurrentProgress();
-      checkWinCondition();
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      return applyApproval();
     }
 
     function computeAnyoneButRarity() {
@@ -1212,6 +1264,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       if (gameOver) return;
       gameOver = true;
 

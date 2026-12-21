@@ -157,6 +157,7 @@ def calculate_adaptive_font_size(
     base_size: int = 44,
     min_size: int = 32,
     stroke_width: int = 5,
+    lang: str = "en",
 ) -> int:
     """
     Finds the optimal uniform font size across all clues so all text lines
@@ -167,15 +168,20 @@ def calculate_adaptive_font_size(
     if not clues:
         return base_size
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    effective_min = 28 if (norm_lang == "es" and min_size == 32) else min_size
     stroke_padding = stroke_width * 2
-    for size in range(base_size, min_size - 1, -1):
+    for size in range(base_size, effective_min - 1, -1):
         font = get_font(size, bold=True)
         fits_all = True
         for clue in clues:
             if isinstance(clue, dict):
                 apps = clue.get("appearances_together", "")
                 name = clue.get("teammate_name", "")
-                text = f"I played {apps} games with {name}"
+                if norm_lang == "es":
+                    text = f"Jugué {apps} partidos con {name}"
+                else:
+                    text = f"I played {apps} games with {name}"
             elif isinstance(clue, str):
                 text = clue
             else:
@@ -187,7 +193,7 @@ def calculate_adaptive_font_size(
                 break
         if fits_all:
             return size
-    return min_size
+    return effective_min
 
 
 class SocialCopy(dict):
@@ -206,11 +212,35 @@ class SocialCopy(dict):
         return self.get("caption", "")
 
 
-def generate_youtube_title(puzzle_data: dict) -> str:
+def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
     """Generates engaging YouTube Shorts title strictly < 95 characters."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     day = puzzle_data.get("game_day") or puzzle_data.get("day")
-    day_prefix = f"WHO AM I? #{day} | " if day else "WHO AM I? | "
     steps = puzzle_data.get("steps", [])
+
+    if norm_lang == "es":
+        day_prefix = f"¿QUIÉN SOY? #{day} | " if day else "¿QUIÉN SOY? | "
+        if len(steps) >= 5:
+            s4 = steps[3]["teammate_name"].split()[-1]
+            s5 = steps[4]["teammate_name"].split()[-1]
+            title = f"{day_prefix}Jugué con {s4} y {s5}... ¿Me adivinas? ⚽️ #Shorts"
+        else:
+            title = (
+                f"¿QUIÉN SOY? #{day} ⚽️ ¡Adivina al futbolista con 5 compañeros! #Shorts"
+                if day
+                else "¿QUIÉN SOY? ⚽️ ¡Adivina al futbolista con 5 compañeros! #Shorts"
+            )
+        if len(title) >= 95:
+            title = (
+                f"¿QUIÉN SOY? #{day} ⚽️ ¡Adivina al futbolista con 5 compañeros! #Shorts"
+                if day
+                else "¿QUIÉN SOY? ⚽️ ¡Adivina al futbolista con 5 compañeros! #Shorts"
+            )
+        if len(title) >= 95:
+            title = f"¿QUIÉN SOY? #{day} ⚽️ #Shorts" if day else "¿QUIÉN SOY? ⚽️ #Shorts"
+        return title
+
+    day_prefix = f"WHO AM I? #{day} | " if day else "WHO AM I? | "
     if len(steps) >= 5:
         s4 = steps[3]["teammate_name"].split()[-1]
         s5 = steps[4]["teammate_name"].split()[-1]
@@ -234,13 +264,64 @@ def generate_youtube_title(puzzle_data: dict) -> str:
     return title
 
 
-def generate_social_copy(puzzle_data: dict) -> SocialCopy:
+def generate_social_copy(puzzle_data: dict, lang: str = "en") -> SocialCopy:
     """
     Generates high-converting platform social copy, YouTube Shorts title,
     comment CTA, and playmaker.best promo.
     """
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     day = puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
+
+    from scripts.social_config import build_utm_url, get_active_mode_count
+
+    mode_count = get_active_mode_count()
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="played_with_daily",
+        game_id="played_with",
+        lang=norm_lang,
+        content="es" if norm_lang == "es" else None,
+    )
+
+    if norm_lang == "es":
+        clue_bullets = "\n".join(
+            [
+                f"• Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
+                for s in steps
+            ]
+        )
+        header = f"¿QUIÉN SOY? #{day} ⚽️🤔" if day else "¿QUIÉN SOY? ⚽️🤔"
+        day_tag = f"#jugocon_{day}" if day else "#jugocon"
+        hashtags = [
+            day_tag,
+            "#jugocon",
+            "#futbol",
+            "#fútbol",
+            "#quizdefutbol",
+            "#triviafutbol",
+            "#laliga",
+            "#premierleague",
+            "#championsleague",
+            "#seriea",
+            "#reels",
+            "#shorts",
+        ]
+        tags_str = " ".join(hashtags)
+        caption = (
+            f"{header}\n\n"
+            f"Jugué con estos 5 compañeros durante mi carrera:\n"
+            f"{clue_bullets}\n\n"
+            f"¿Puedes adivinar a este futbolista antes de ver los comentarios? 👇 ¡Deja tu respuesta abajo!\n\n"
+            f"🎮 Supera los {mode_count} quizzes diarios de fútbol hoy en {play_url} (enlace en la bio)\n\n"
+            f"{tags_str}"
+        )
+        youtube_title = generate_youtube_title(puzzle_data, lang="es")
+        return SocialCopy(
+            {"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags}
+        )
+
     clue_bullets = "\n".join(
         [f"• I played {s['appearances_together']} games with {s['teammate_name']}" for s in steps]
     )
@@ -264,16 +345,6 @@ def generate_social_copy(puzzle_data: dict) -> SocialCopy:
     ]
     tags_str = " ".join(hashtags)
 
-    from scripts.social_config import build_utm_url, get_active_mode_count
-
-    mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
-        medium="reels",
-        campaign="played_with_daily",
-        game_id="played_with",
-    )
-
     caption = (
         f"{header}\n\n"
         f"I played with these 5 teammates during my career:\n"
@@ -283,7 +354,7 @@ def generate_social_copy(puzzle_data: dict) -> SocialCopy:
         f"{tags_str}"
     )
 
-    youtube_title = generate_youtube_title(puzzle_data)
+    youtube_title = generate_youtube_title(puzzle_data, lang="en")
 
     return SocialCopy({"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags})
 
@@ -305,11 +376,13 @@ def _build_played_with_ui_overlay(
     is_hook_active: bool,
     font_size: int,
     hook_frame: int = 0,
+    lang: str = "en",
 ) -> Image.Image:
     """Renders translucent clue cards, hook card, and typography onto a transparent RGBA overlay."""
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     steps = puzzle_data.get("steps", [])
 
     # Clue ladder vertical centers
@@ -389,10 +462,16 @@ def _build_played_with_ui_overlay(
     font_cta2 = get_font(32, bold=True)
 
     # Top Header
+    header_text = "TEST DE FÚTBOL" if norm_lang == "es" else "BALL KNOWLEDGE TEST"
+    sub_text = (
+        "¿Puedes adivinar a este futbolista?"
+        if norm_lang == "es"
+        else "Can you name this mystery footballer?"
+    )
     draw_text_with_outline_and_shadow(
         draw_ol,
         (WIDTH // 2, 350),
-        "BALL KNOWLEDGE TEST",
+        header_text,
         font=font_header,
         fill_color=(255, 255, 255),
         stroke_color=(0, 0, 0, 240),
@@ -402,7 +481,7 @@ def _build_played_with_ui_overlay(
     draw_text_with_outline_and_shadow(
         draw_ol,
         (WIDTH // 2, 420),
-        "Can you name this mystery footballer?",
+        sub_text,
         font=font_sub,
         fill_color=(255, 213, 79),
         stroke_color=(0, 0, 0, 240),
@@ -414,7 +493,10 @@ def _build_played_with_ui_overlay(
     for i in range(5):
         if i < len(steps):
             s = steps[i]
-            clue_text = f"I played {s['appearances_together']} games with {s['teammate_name']}"
+            if norm_lang == "es":
+                clue_text = f"Jugué {s['appearances_together']} partidos con {s['teammate_name']}"
+            else:
+                clue_text = f"I played {s['appearances_together']} games with {s['teammate_name']}"
             cy = centers[i]
             step_num = i + 1
 
@@ -440,22 +522,23 @@ def _build_played_with_ui_overlay(
                 shadow_offset=6,
             )
 
-    # Hook Card Text ("WHO AM I?")
+    # Hook Card Text ("WHO AM I?" / "¿QUIÉN SOY?")
     if is_hook_active:
-        hook_font = get_font(88, bold=True)
+        hook_font = get_font(84 if norm_lang == "es" else 88, bold=True)
         hook_col = (0, 240, 120)
         hook_stroke_w = 7
         hook_shadow = 10
     else:
-        hook_font = get_font(84, bold=True)
+        hook_font = get_font(80 if norm_lang == "es" else 84, bold=True)
         hook_col = (0, 230, 118)
         hook_stroke_w = 6
         hook_shadow = 8
 
+    hook_label = "¿QUIÉN SOY?" if norm_lang == "es" else "WHO AM I?"
     draw_text_with_outline_and_shadow(
         draw_ol,
         (hook_cx, hook_cy),
-        "WHO AM I?",
+        hook_label,
         font=hook_font,
         fill_color=hook_col,
         stroke_color=(0, 0, 0, 255),
@@ -465,10 +548,20 @@ def _build_played_with_ui_overlay(
     )
 
     # Secondary Call To Action
+    cta1_text = (
+        "Deja tu respuesta en comentarios"
+        if norm_lang == "es"
+        else "Drop your guess in the comments"
+    )
+    cta2_text = (
+        "PLAYMAKER.BEST/ES • QUIZZES DIARIOS"
+        if norm_lang == "es"
+        else "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES"
+    )
     draw_text_with_outline_and_shadow(
         draw_ol,
         (WIDTH // 2, 1655),
-        "Drop your guess in the comments",
+        cta1_text,
         font=font_cta1,
         fill_color=(255, 255, 255),
         stroke_color=(0, 0, 0, 240),
@@ -478,7 +571,7 @@ def _build_played_with_ui_overlay(
     draw_text_with_outline_and_shadow(
         draw_ol,
         (WIDTH // 2, 1720),
-        "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES",
+        cta2_text,
         font=font_cta2,
         fill_color=(64, 196, 255),
         stroke_color=(0, 0, 0, 240),
@@ -495,6 +588,7 @@ def render_played_with_frame(
     frame_idx: int = 0,
     total_frames: int = 225,
     font_size: int | None = None,
+    lang: str = "en",
     state_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
@@ -545,13 +639,14 @@ def render_played_with_frame(
         is_hook_active = True
         hook_frame = frame_idx - hook_start_frame
 
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     steps = puzzle_data.get("steps", [])
     if font_size is None:
-        font_size = calculate_adaptive_font_size(steps, max_width=MAX_SAFE_WIDTH)
+        font_size = calculate_adaptive_font_size(steps, max_width=MAX_SAFE_WIDTH, lang=norm_lang)
 
     # 3. Reuse cached UI overlay for the 5 discrete pre-hook states
     if not is_hook_active and state_cache is not None:
-        cache_key = ("step", active_step, font_size)
+        cache_key = ("step", active_step, font_size, norm_lang)
         ui_overlay = state_cache.get(cache_key)
         if ui_overlay is None:
             ui_overlay = _build_played_with_ui_overlay(
@@ -560,6 +655,7 @@ def render_played_with_frame(
                 revealed_steps=revealed_steps,
                 is_hook_active=False,
                 font_size=font_size,
+                lang=norm_lang,
             )
             state_cache[cache_key] = ui_overlay
     else:
@@ -570,9 +666,98 @@ def render_played_with_frame(
             is_hook_active=is_hook_active,
             font_size=font_size,
             hook_frame=hook_frame,
+            lang=norm_lang,
         )
 
     return Image.alpha_composite(base, ui_overlay)
+
+
+def synthesize_played_with_narration(
+    puzzle_data: dict,
+    wav_output_path: str,
+    lang: str = "es",
+) -> str | None:
+    """Synthesizes concise Spanish narration WAV for Played With using edge-tts."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    steps = puzzle_data.get("steps", [])
+    if not steps:
+        return None
+    try:
+        from narration_tts import synthesize_text_to_wav
+    except Exception as e:
+        print(f"⚠️ Could not import narration_tts for Played With narration: {e}")
+        return None
+
+    teammate_names = [s.get("teammate_name", "") for s in steps[:5] if s.get("teammate_name")]
+    if norm_lang == "es":
+        if len(teammate_names) >= 2:
+            joined = ", ".join(teammate_names[:-1]) + f" y {teammate_names[-1]}"
+        else:
+            joined = ", ".join(teammate_names)
+        script = f"¿Quién soy? Jugué con {joined}. ¡Deja tu respuesta en comentarios!"
+    else:
+        if len(teammate_names) >= 2:
+            joined = ", ".join(teammate_names[:-1]) + f" and {teammate_names[-1]}"
+        else:
+            joined = ", ".join(teammate_names)
+        script = f"Who am I? I played with {joined}. Drop your guess in the comments!"
+
+    try:
+        import asyncio
+        import concurrent.futures
+        import inspect
+
+        coro_or_res = synthesize_text_to_wav(script, wav_output_path, rate="+12%", lang=norm_lang)
+        if inspect.isawaitable(coro_or_res):
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                ok = asyncio.run(coro_or_res)
+            else:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                    ok = pool.submit(asyncio.run, coro_or_res).result()
+        else:
+            ok = coro_or_res
+        if ok and os.path.exists(wav_output_path) and os.path.getsize(wav_output_path) > 0:
+            print(f"🎙️ Generated {norm_lang.upper()} narration WAV: {wav_output_path}")
+            return wav_output_path
+    except Exception as e:
+        print(f"⚠️ Narration synthesis warning ({norm_lang}): {e}")
+    return None
+
+
+def _mix_narration_and_music(
+    narration_wav: str, music_path: str | None, mixed_wav_path: str, duration: float
+) -> str:
+    """Mixes narration WAV over ducked background music (or returns narration WAV directly)."""
+    if not music_path or not os.path.exists(music_path):
+        return narration_wav
+    try:
+        cmd = [
+            FFMPEG_EXE,
+            "-y",
+            "-i",
+            narration_wav,
+            "-stream_loop",
+            "-1",
+            "-i",
+            music_path,
+            "-filter_complex",
+            f"[0:a]volume=1.0[v];[1:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:dropout_transition=2,atrim=0:{duration:.2f}[a]",
+            "-map",
+            "[a]",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            mixed_wav_path,
+        ]
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.exists(mixed_wav_path) and os.path.getsize(mixed_wav_path) > 0:
+            return mixed_wav_path
+    except Exception as e:
+        print(f"⚠️ Could not mix narration with music ({e}), using narration WAV directly.")
+    return narration_wav
 
 
 def render_played_with_video(
@@ -582,14 +767,16 @@ def render_played_with_video(
     audio_track: str | None = None,
     duration: float = DURATION_SEC,
     fps: int = FPS,
+    lang: str = "en",
 ) -> str:
     """
-    Renders 1080x1920 30fps vertical MP4 video with looped audio:
+    Renders 1080x1920 30fps vertical MP4 video with looped audio (and Spanish TTS narration when lang='es'):
     - Centers and crops B-roll clip
-    - Applies progressive ladder animation & WHO AM I hook
-    - Muxes with looped audio (-stream_loop -1 -shortest)
+    - Applies progressive ladder animation & WHO AM I / ¿QUIÉN SOY? hook
+    - Muxes with looped audio (-stream_loop -1 -shortest) or mixed Spanish narration WAV
     - Returns output_path string
     """
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     if duration < 7.0 or duration > 9.0:
         raise ValueError(
             f"Target duration must be strictly between 7.0 and 9.0 seconds, got {duration}"
@@ -616,22 +803,35 @@ def render_played_with_video(
         os.makedirs(out_dir, exist_ok=True)
 
     resolved_audio = audio_track if (audio_track and os.path.exists(audio_track)) else None
+    loop_audio = True
+    mixed_audio_tmp = None
+
+    if norm_lang == "es":
+        narration_wav = os.path.splitext(output_path)[0] + "_narration_es.wav"
+        generated_wav = synthesize_played_with_narration(puzzle_data, narration_wav, lang="es")
+        if generated_wav:
+            mixed_audio_tmp = os.path.splitext(output_path)[0] + "_mixed_es.wav"
+            resolved_audio = _mix_narration_and_music(
+                generated_wav, resolved_audio, mixed_audio_tmp, duration
+            )
+            loop_audio = False
+
     cmd = build_rawvideo_pipe_cmd(
         output_path,
         width=WIDTH,
         height=HEIGHT,
         fps=fps,
         audio_input=resolved_audio,
-        loop_audio=True,
+        loop_audio=loop_audio,
         faststart=True,
         ffmpeg_exe=FFMPEG_EXE,
     )
 
     adaptive_size = calculate_adaptive_font_size(
-        puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH
+        puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH, lang=norm_lang
     )
     print(
-        f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
+        f"🎬 Rendering Played With Short [{norm_lang.upper()}] ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
     )
 
     state_cache: dict[Any, Image.Image] = {}
@@ -651,6 +851,7 @@ def render_played_with_video(
                     frame_idx=f_idx,
                     total_frames=total_frames,
                     font_size=adaptive_size,
+                    lang=norm_lang,
                     state_cache=state_cache,
                 )
 
@@ -661,6 +862,20 @@ def render_played_with_video(
                     print(f"   Progress: {f_idx + 1}/{total_frames} ({pct:.1f}%)")
     finally:
         cap.release()
+        if (
+            mixed_audio_tmp
+            and os.path.exists(mixed_audio_tmp)
+            and mixed_audio_tmp != resolved_audio
+        ):
+            try:
+                os.remove(mixed_audio_tmp)
+            except OSError:
+                pass
+        elif mixed_audio_tmp and os.path.exists(mixed_audio_tmp):
+            try:
+                os.remove(mixed_audio_tmp)
+            except OSError:
+                pass
 
     print(
         f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"
@@ -680,6 +895,13 @@ def main():
     )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second (default 30)")
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Language for on-screen captions, metadata, and narration (en or es)",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Generate single preview JPEG frame instead of full video",
@@ -695,7 +917,7 @@ def main():
         f"🎯 Loaded Played With Puzzle #{puzzle['game_day']}: {puzzle['mystery_player']} ({puzzle['mystery_nationality']}, {puzzle['mystery_position']})"
     )
 
-    social_copy = generate_social_copy(puzzle)
+    social_copy = generate_social_copy(puzzle, lang=args.lang)
     print(f"\n📺 YouTube Shorts Title: {social_copy['youtube_title']}")
     print(f"\n📝 Caption:\n{social_copy['caption']}\n")
 
@@ -703,7 +925,7 @@ def main():
         out_img = (
             args.output
             if (args.output and (args.output.endswith(".jpg") or args.output.endswith(".png")))
-            else "preview_played_with.jpg"
+            else f"preview_played_with{'_es' if args.lang == 'es' else ''}.jpg"
         )
         bg_clip = (
             args.bg
@@ -719,7 +941,9 @@ def main():
             ret, frame = cap.read()
             cap.release()
 
-        pil_img = render_played_with_frame(frame, puzzle, frame_idx=180, total_frames=225)
+        pil_img = render_played_with_frame(
+            frame, puzzle, frame_idx=180, total_frames=225, lang=args.lang
+        )
         pil_img.convert("RGB").save(out_img, quality=95)
         print(f"📸 Preview frame saved to {out_img}")
         return
@@ -728,7 +952,10 @@ def main():
     if not output_path:
         out_dir = os.path.join(BASE_DIR, "output")
         os.makedirs(out_dir, exist_ok=True)
-        output_path = os.path.join(out_dir, f"played_with_day_{puzzle['game_day']}.mp4")
+        lang_suffix = "_es" if args.lang == "es" else ""
+        output_path = os.path.join(
+            out_dir, f"played_with_day_{puzzle['game_day']}{lang_suffix}.mp4"
+        )
 
     render_played_with_video(
         puzzle_data=puzzle,
@@ -737,6 +964,7 @@ def main():
         audio_track=args.audio,
         duration=args.duration,
         fps=args.fps,
+        lang=args.lang,
     )
 
     if args.upload:
@@ -750,6 +978,8 @@ def main():
             social_copy["youtube_title"],
             "--privacy",
             "public",
+            "--lang",
+            args.lang,
         ]
         try:
             subprocess.run(cmd_yt, check=True)

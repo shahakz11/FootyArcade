@@ -304,43 +304,79 @@ function bootPlayerChain({
   };
 }
 
+function parseCsvLine(line) {
+  const fields = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      fields.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  fields.push(cur);
+  return fields;
+}
+
+function loadLargePlayerChainFixture(targetDay = 83) {
+  const csvPath = path.join(ROOT, 'daily_player_chain_games.csv');
+  const lines = fs.readFileSync(csvPath, 'utf8').split(/\r?\n/);
+  const headers = parseCsvLine(lines[0]);
+  const dayPrefix = `${targetDay},`;
+  const rows = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line || !line.startsWith(dayPrefix)) continue;
+    const cols = parseCsvLine(line);
+    const row = {};
+    headers.forEach((h, idx) => {
+      row[h] = cols[idx] ?? '';
+    });
+    rows.push(row);
+  }
+  rows.sort((a, b) => Number(a.step_number || 1) - Number(b.step_number || 1));
+  assert(rows.length > 0, `Expected daily_player_chain_games.csv rows for game_day=${targetDay}`);
+  const first = rows[0];
+  return {
+    puzzle_num: targetDay,
+    target_player: first.target_player.trim(),
+    target_player_id: Number(first.target_player_id) || first.target_player_id,
+    target_nationality: first.target_nationality.trim(),
+    target_position: first.target_position.trim(),
+    total_steps: Number(first.total_steps || rows.length),
+    steps: rows.map((r) => ({
+      step_number: Number(r.step_number || 1),
+      new_constraint: (r.new_constraint || '').trim(),
+      club: (r.club || '').trim(),
+      active_constraints: JSON.parse(r.active_constraints || '[]'),
+      active_clubs: JSON.parse(r.active_clubs || '[]'),
+      valid_players: JSON.parse(r.valid_players || '[]'),
+      valid_player_ids: JSON.parse(r.valid_player_ids || '[]'),
+    })),
+  };
+}
+
 async function runTests() {
   // ── Test 1: Boot does NOT eagerly ingest valid_players into FootyDropdown ──
-  console.log('Test 1: Boot keeps allPlayersList minimal on World Cup puzzle 42 (12,601 players)');
-  const wcManifest = JSON.parse(
-    fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', 'index.json'),
-      'utf8'
-    )
-  );
-  const puzzle42Idx = 41;
-  const chunkSize = wcManifest.chunk_size || 10;
-  const chunkIdx = Math.floor(puzzle42Idx / chunkSize);
-  const wcChunk = JSON.parse(
-    fs.readFileSync(
-      path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain', `c${chunkIdx}.json`),
-      'utf8'
-    )
-  );
-  const puzzle42Entry = wcChunk.puzzles.find((p) => p.puzzle_num === 42);
-  assert(puzzle42Entry && puzzle42Entry.data, 'World Cup puzzle 42 must exist');
-  const puzzle42 = JSON.parse(JSON.stringify(puzzle42Entry.data));
-  if (puzzle42.steps[0].valid_players_pool) {
-    const poolId = puzzle42.steps[0].valid_players_pool.id;
-    const poolPayload = JSON.parse(
-      fs.readFileSync(path.join(ROOT, 'games', 'league-packs', '_pools', `${poolId}.json`), 'utf8')
-    );
-    puzzle42.steps[0].valid_players = Array.isArray(poolPayload)
-      ? poolPayload
-      : poolPayload.valid_players;
-    if (!Array.isArray(poolPayload) && Array.isArray(poolPayload.valid_player_ids)) {
-      puzzle42.steps[0].valid_player_ids = poolPayload.valid_player_ids;
-    }
-    delete puzzle42.steps[0].valid_players_pool;
-  }
+  console.log('Test 1: Boot keeps allPlayersList minimal on Day 83 Italy puzzle (12,601 players)');
+  const puzzle42 = loadLargePlayerChainFixture(83);
   assert(
     puzzle42.steps[0].valid_players.length >= 12000,
-    'Puzzle 42 Step 1 must have >= 12,000 valid players'
+    'Day 83 Step 1 must have >= 12,000 valid players'
   );
 
   const bootStart = performance.now();
@@ -634,7 +670,7 @@ async function runTests() {
 
   // Now measure indexed lookups directly on a fresh session after 1st-guess index warm-up
   const wcBenchSession = bootPlayerChain({
-    gameData: JSON.parse(JSON.stringify(puzzle42Entry.data)),
+    gameData: JSON.parse(JSON.stringify(puzzle42)),
     allPlayers: [],
     resolveMatchFn: async (q) => ({ Name: q }),
   });

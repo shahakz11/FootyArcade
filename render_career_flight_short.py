@@ -151,12 +151,22 @@ def draw_flag_badge(country_name, size=(44, 30)):
     return flag
 
 
-def format_fee_label(fee_val):
-    """Formats transfer fee cleanly: e.g. '€105M RECORD' or 'FREE TRANSFER'."""
+def format_fee_label(fee_val, lang="en"):
+    """Formats transfer fee cleanly: e.g. '€105M FEE' or 'FREE TRANSFER' (or Spanish equivalent)."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     try:
         f = float(fee_val or 0.0)
     except Exception:
         f = 0.0
+    if norm_lang == "es":
+        if f <= 0.0:
+            return "LIBRE"
+        elif f >= 1_000_000:
+            m = f / 1_000_000.0
+            return f"€{m:.1f}M" if m % 1 != 0 else f"€{int(m)}M"
+        elif f >= 1_000:
+            return f"€{int(f / 1000)}K"
+        return f"€{int(f)}"
     if f <= 0.0:
         return "FREE TRANSFER"
     elif f >= 1_000_000:
@@ -408,7 +418,7 @@ def load_destination_puzzle(target_date=None, puzzle_num_override=None):
     }
 
 
-def generate_career_flight_metadata(puzzle_data):
+def generate_career_flight_metadata(puzzle_data, lang="en"):
     """
     Generates high-exposure, SEO-optimized metadata for YouTube Shorts and Instagram Reels:
     - YouTube Title: punchy, under 70 characters with #Shorts
@@ -416,7 +426,10 @@ def generate_career_flight_metadata(puzzle_data):
     - YouTube Tags: target player, clubs, general football SEO tags
     - Instagram Caption: emoji route timeline, engaging rating question, call to action, 18+ high-intent hashtags
     """
-    player = puzzle_data.get("player_name", "Football Legend")
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    player = puzzle_data.get(
+        "player_name", "Leyenda del Fútbol" if norm_lang == "es" else "Football Legend"
+    )
     origin = puzzle_data.get("origin_club", "")
     legs = puzzle_data.get("legs", [])
 
@@ -457,9 +470,135 @@ def generate_career_flight_metadata(puzzle_data):
     elif total_fees > 0:
         fee_str = f"€{total_fees / 1000:.0f}K"
     else:
-        fee_str = "Free Transfers / Academy"
+        fee_str = "Agente Libre / Cantera" if norm_lang == "es" else "Free Transfers / Academy"
 
     clean_tag = player.replace(" ", "").replace("'", "").replace("-", "")
+
+    from scripts.social_config import build_utm_url
+
+    utm_content = "es" if norm_lang == "es" else None
+    yt_mode_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign="career_flight_daily",
+        game_id="transfer_destination",
+        lang=norm_lang,
+        content=utm_content,
+    )
+    yt_home_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign="career_flight_hub",
+        lang=norm_lang,
+        content=utm_content,
+    )
+    ig_mode_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="career_flight_daily",
+        game_id="transfer_destination",
+        lang=norm_lang,
+        content=utm_content,
+    )
+
+    leg_bullets = []
+    for leg in legs:
+        from_c = leg.get("from_club", "")
+        to_c = leg.get("to_club", "")
+        season = leg.get("season", "")
+        season_str = f" ({season})" if season else ""
+        icon = "🚗" if leg.get("travel_method") == "car" else "✈️"
+        leg_bullets.append(f"• {from_c} {icon} {to_c}{season_str}")
+    route_bullets_str = "\n".join(leg_bullets) if leg_bullets else f"• {route_arrow_str}"
+
+    if norm_lang == "es":
+        if all_car:
+            yt_title = f"¡Ruta por carretera de {player}! 🚗 ¿Dónde jugó? #Shorts"
+            if len(yt_title) > 95:
+                yt_title = f"¡Ruta de {player}! 🚗 #Shorts"
+            desc_intro = f"🚗 Siguiendo toda la ruta por carretera de la carrera de {player}.\n"
+            dist_str = f"📏 Distancia total recorrida: {int(total_km):,} km\n"
+            route_label = "🚗 Ruta"
+            ig_header = (
+                f"🚗 ¡TODA LA RUTA DE {player.upper()}!\n"
+                f"{int(total_km):,} km recorridos en toda su carrera.\n\n"
+            )
+        elif has_car and has_flight:
+            yt_title = f"¡Trayectoria de {player}! ✈️🚗 ¿Dónde jugó? #Shorts"
+            if len(yt_title) > 95:
+                yt_title = f"¡Trayectoria de {player}! ✈️🚗 #Shorts"
+            desc_intro = f"✈️🚗 Siguiendo todos los vuelos y viajes de la carrera de {player}.\n"
+            dist_str = f"📏 Distancia total: {int(total_km):,} km ({int(flight_km):,} km volados, {int(drive_km):,} km por carretera)\n"
+            route_label = "🛫/🚗 Ruta"
+            ig_header = (
+                f"✈️🚗 ¡TODA LA TRAYECTORIA DE {player.upper()}!\n"
+                f"{int(total_km):,} km recorridos ({int(flight_km):,} km volados, {int(drive_km):,} km en coche).\n\n"
+            )
+        else:
+            yt_title = f"¡Mapa de vuelos de {player}! ✈️🌍 ¿Dónde jugó? #Shorts"
+            if len(yt_title) > 95:
+                yt_title = f"¡Mapa de vuelos de {player}! ✈️🌍 #Shorts"
+            desc_intro = (
+                f"✈️ Siguiendo el mapa completo de vuelos de la carrera de {player} por el mundo.\n"
+            )
+            dist_str = f"📏 Distancia total volada: {int(total_km):,} km\n"
+            route_label = "🛫 Ruta"
+            ig_header = (
+                f"✈️🌍 ¡MAPA DE VUELOS DE {player.upper()}!\n"
+                f"{int(total_km):,} km volados en toda su carrera.\n\n"
+            )
+
+        yt_desc = (
+            f"{desc_intro}"
+            f"¿Puedes nombrar todos los clubes en los que jugó sin fallar ninguno? 🤔\n\n"
+            f"📍 Origen: {origin}\n"
+            f"{route_label}: {route_arrow_str}\n"
+            f"{dist_str}"
+            f"💰 Total en fichajes: {fee_str}\n\n"
+            f"🎮 Adivina el destino misterioso de hoy gratis (sin registro):\n"
+            f"👉 {yt_mode_url}\n"
+            f"👉 {yt_home_url}\n\n"
+            f"#Shorts #futbol #fútbol #{clean_tag} #fichajes #mapadevuelos #trayectoria #triviafutbol #quizdefutbol #playmaker"
+        )
+        yt_tags = [
+            "Shorts",
+            "futbol",
+            "fútbol",
+            player,
+            "fichajes",
+            "mapa de vuelos",
+            "trayectoria",
+            "trivia futbol",
+            "quiz de futbol",
+            "playmaker",
+            "la liga",
+            "champions league",
+        ]
+        for c in route_clubs[:4]:
+            if c and c not in yt_tags:
+                yt_tags.append(c)
+
+        ig_caption = (
+            f"{ig_header}"
+            f"¿Puedes nombrar cada club en el que jugó? 🤔\n\n"
+            f"📍 La trayectoria completa:\n"
+            f"{route_bullets_str}\n\n"
+            f"👇 ¡CALIFICA SU CARRERA DEL 1 AL 10 EN LOS COMENTARIOS!\n\n"
+            f"🎮 Adivina el destino misterioso de hoy en {ig_mode_url} (enlace en la bio)\n\n"
+            f"#reels #futbol #fútbol #{clean_tag} #fichajes #mercadodefichajes #mapadevuelos "
+            f"#trayectoria #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
+        )
+        return {
+            "youtube_title": yt_title,
+            "youtube_description": yt_desc,
+            "youtube_tags": yt_tags,
+            "instagram_caption": ig_caption,
+            "target_name": player,
+            "total_km": total_km,
+            "flight_km": flight_km,
+            "drive_km": drive_km,
+            "route_str": route_arrow_str,
+        }
 
     # 1. YouTube Title (< 70 chars for clean mobile truncation)
     if all_car:
@@ -490,26 +629,6 @@ def generate_career_flight_metadata(puzzle_data):
         desc_intro = f"✈️ Tracing {player}'s complete career flight journey across the globe!\n"
         dist_str = f"📏 Total Distance Flown: {int(total_km):,} km\n"
         route_label = "🛫 Route"
-
-    from scripts.social_config import build_utm_url
-
-    yt_mode_url = build_utm_url(
-        source="youtube",
-        medium="shorts",
-        campaign="career_flight_daily",
-        game_id="transfer_destination",
-    )
-    yt_home_url = build_utm_url(
-        source="youtube",
-        medium="shorts",
-        campaign="career_flight_hub",
-    )
-    ig_mode_url = build_utm_url(
-        source="instagram",
-        medium="reels",
-        campaign="career_flight_daily",
-        game_id="transfer_destination",
-    )
 
     yt_desc = (
         f"{desc_intro}"
@@ -551,17 +670,6 @@ def generate_career_flight_metadata(puzzle_data):
             yt_tags.append(c)
 
     # 4. Instagram Caption
-    leg_bullets = []
-    for leg in legs:
-        from_c = leg.get("from_club", "")
-        to_c = leg.get("to_club", "")
-        season = leg.get("season", "")
-        season_str = f" ({season})" if season else ""
-        icon = "🚗" if leg.get("travel_method") == "car" else "✈️"
-        leg_bullets.append(f"• {from_c} {icon} {to_c}{season_str}")
-
-    route_bullets_str = "\n".join(leg_bullets) if leg_bullets else f"• {route_arrow_str}"
-
     if all_car:
         ig_header = (
             f"🚗 {player.upper()}'S COMPLETE CAREER ROAD TRIP!\n"
@@ -702,9 +810,11 @@ def render_flight_frame(
     airplane_sprite,
     player_portrait_img,
     car_sprite=None,
+    lang="en",
     render_cache=None,
 ):
     """Renders a single 1080x1920 video frame with 3D Earth, flight/road trajectory, and HUD cards."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     if car_sprite is None and os.path.exists(CAR_PATH):
         try:
             car_sprite = Image.open(CAR_PATH).convert("RGBA")
@@ -897,10 +1007,18 @@ def render_flight_frame(
     draw.rectangle([0, 0, WIDTH, 175], fill=(7, 10, 18, 230))
     draw.line([(0, 175), (WIDTH, 175)], fill=(0, 240, 255, 180), width=3)
 
-    header_title = f"{player_name.upper()}'S CAREER"
+    header_title = (
+        f"CARRERA DE {player_name.upper()}"
+        if norm_lang == "es"
+        else f"{player_name.upper()}'S CAREER"
+    )
     # Title centered in available left-to-right area
     draw.text(
-        (450, 58), header_title, fill=(255, 255, 255, 255), font=get_font(48, True), anchor="mm"
+        (450, 58),
+        header_title,
+        fill=(255, 255, 255, 255),
+        font=get_font(44 if norm_lang == "es" else 48, True),
+        anchor="mm",
     )
 
     # Subtitle Pill with Nationality Flag
@@ -913,11 +1031,15 @@ def render_flight_frame(
     all_car = all(leg_item.get("travel_method") == "car" for leg_item in legs)
 
     if curr_is_car or (is_intro and all_car):
-        subtitle_text = "CAREER ROAD TRIP • PLAYMAKER"
+        subtitle_text = (
+            "RUTA DE CARRERA • PLAYMAKER" if norm_lang == "es" else "CAREER ROAD TRIP • PLAYMAKER"
+        )
         pill_border = (255, 200, 0)
         pill_text_col = (255, 200, 0)
     else:
-        subtitle_text = "CAREER FLIGHT MAP • PLAYMAKER"
+        subtitle_text = (
+            "MAPA DE VUELOS • PLAYMAKER" if norm_lang == "es" else "CAREER FLIGHT MAP • PLAYMAKER"
+        )
         pill_border = (0, 240, 255)
         pill_text_col = (0, 240, 255)
 
@@ -952,9 +1074,14 @@ def render_flight_frame(
         outline=(255, 215, 0, 180),
         width=2,
     )
+    leg_counter_text = (
+        f"ETAPA {min(active_leg_idx + 1, num_legs)} DE {num_legs}"
+        if norm_lang == "es"
+        else f"LEG {min(active_leg_idx + 1, num_legs)} OF {num_legs}"
+    )
     draw.text(
         (WIDTH - 125, 42),
-        f"LEG {min(active_leg_idx + 1, num_legs)} OF {num_legs}",
+        leg_counter_text,
         fill=(255, 215, 0, 255),
         font=get_font(15, True),
         anchor="mm",
@@ -981,19 +1108,28 @@ def render_flight_frame(
         if is_intro:
             disp_club = origin_club
             disp_loc = origin_loc
-            disp_tag = "ORIGIN / EARLY CAREER"
-            disp_fee = "DEPARTURE"
-            disp_dist = "HOME BASE"
+            disp_tag = "ORIGEN / INICIOS" if norm_lang == "es" else "ORIGIN / EARLY CAREER"
+            disp_fee = "SALIDA" if norm_lang == "es" else "DEPARTURE"
+            disp_dist = "CLUB DE ORIGEN" if norm_lang == "es" else "HOME BASE"
         else:
             disp_club = curr_leg["to_club"]
             disp_loc = curr_leg["to_loc"]
-            disp_tag = f"SEASON {curr_leg['season']}" if curr_leg["season"] else "TRANSFER"
-            disp_fee = format_fee_label(curr_leg["fee"])
-            disp_dist = (
-                f"+{int(curr_leg['distance_km']):,} KM DRIVEN"
-                if is_car_leg
-                else f"+{int(curr_leg['distance_km']):,} KM FLOWN"
-            )
+            if norm_lang == "es":
+                disp_tag = f"TEMP. {curr_leg['season']}" if curr_leg["season"] else "FICHAJE"
+                disp_fee = format_fee_label(curr_leg["fee"], lang="es")
+                disp_dist = (
+                    f"+{int(curr_leg['distance_km']):,} KM COCHE"
+                    if is_car_leg
+                    else f"+{int(curr_leg['distance_km']):,} KM VUELO"
+                )
+            else:
+                disp_tag = f"SEASON {curr_leg['season']}" if curr_leg["season"] else "TRANSFER"
+                disp_fee = format_fee_label(curr_leg["fee"], lang="en")
+                disp_dist = (
+                    f"+{int(curr_leg['distance_km']):,} KM DRIVEN"
+                    if is_car_leg
+                    else f"+{int(curr_leg['distance_km']):,} KM FLOWN"
+                )
 
         # Luminous backing disc for badge so dark crests stand out
         badge_cx, badge_cy = card_x + 95, card_y + 105
@@ -1066,7 +1202,7 @@ def render_flight_frame(
 
         draw.text(
             (card_x + card_w // 2, card_y + 35),
-            "COMPLETE CAREER ROUTE",
+            "RUTA COMPLETA DE CARRERA" if norm_lang == "es" else "COMPLETE CAREER ROUTE",
             fill=(255, 215, 0, 255),
             font=get_font(34, True),
             anchor="mm",
@@ -1087,7 +1223,7 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + col_w * 0.5, card_y + 130),
-            "CLUBS PLAYED",
+            "CLUBES" if norm_lang == "es" else "CLUBS PLAYED",
             fill=(160, 180, 210, 255),
             font=get_font(18, True),
             anchor="mm",
@@ -1103,14 +1239,18 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + col_w * 1.5, card_y + 130),
-            "KM TRAVELED",
+            "KM RECORRIDOS" if norm_lang == "es" else "KM TRAVELED",
             fill=(160, 180, 210, 255),
             font=get_font(18, True),
             anchor="mm",
         )
 
         # Stat 3: Total Fees
-        fee_str = f"€{int(total_fees)}M" if total_fees >= 1 else "FREE"
+        fee_str = (
+            f"€{int(total_fees)}M"
+            if total_fees >= 1
+            else ("LIBRE" if norm_lang == "es" else "FREE")
+        )
         draw.text(
             (card_x + col_w * 2.5, card_y + 85),
             fee_str,
@@ -1120,7 +1260,7 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + col_w * 2.5, card_y + 130),
-            "TOTAL FEES",
+            "FICHAJES" if norm_lang == "es" else "TOTAL FEES",
             fill=(160, 180, 210, 255),
             font=get_font(18, True),
             anchor="mm",
@@ -1136,9 +1276,11 @@ def render_flight_frame(
         )
         draw.text(
             (card_x + card_w // 2, card_y + 180),
-            "CAN YOU GUESS TODAY'S CAREER? PLAY ON PLAYMAKER.BEST",
+            "¿ADIVINAS LA CARRERA DE HOY? JUEGA EN PLAYMAKER.BEST/ES"
+            if norm_lang == "es"
+            else "CAN YOU GUESS TODAY'S CAREER? PLAY ON PLAYMAKER.BEST",
             fill=(0, 240, 255, 255),
-            font=get_font(18, True),
+            font=get_font(17 if norm_lang == "es" else 18, True),
             anchor="mm",
         )
 
@@ -1177,10 +1319,15 @@ def render_flight_frame(
         )
 
     # 9. Brand Watermark & Link (Bottom Left)
-    draw.text((60, 1845), "playmaker.best", fill=(0, 240, 255, 220), font=get_font(30, True))
+    draw.text(
+        (60, 1845),
+        "playmaker.best/es" if norm_lang == "es" else "playmaker.best",
+        fill=(0, 240, 255, 220),
+        font=get_font(30, True),
+    )
     draw.text(
         (60, 1880),
-        "Daily Football Transfer Puzzles",
+        "Quizzes Diarios de Fichajes" if norm_lang == "es" else "Daily Football Transfer Puzzles",
         fill=(160, 180, 210, 200),
         font=get_font(20, False),
     )
@@ -1195,13 +1342,14 @@ def render_flight_frame(
 # Main Video Synthesis Engine
 # ─────────────────────────────────────────────────────────────
 def render_career_flight_video(
-    target_date=None, puzzle_num=None, output_path=None, force=False, preview_only=False
+    target_date=None, puzzle_num=None, output_path=None, force=False, preview_only=False, lang="en"
 ):
     """
     Synthesizes the complete 1080x1920 MP4 video for the career flight short.
     Uses FFmpeg stdin pipe to encode at high speed without creating millions of temp image files on disk.
     """
-    print("🌍 Initializing Playmaker Career Flight Video Generator...")
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    print(f"🌍 Initializing Playmaker Career Flight Video Generator [{norm_lang.upper()}]...")
 
     puzzle_data = load_destination_puzzle(target_date=target_date, puzzle_num_override=puzzle_num)
     player_name = puzzle_data["player_name"]
@@ -1217,8 +1365,11 @@ def render_career_flight_video(
         )
 
     sanitized = player_name.replace(" ", "_").replace("'", "")
+    lang_suffix = "_es" if norm_lang == "es" else ""
     if not output_path:
-        output_path = os.path.join(BASE_DIR, f"output_career_flight_{sanitized}_{date_str}.mp4")
+        output_path = os.path.join(
+            BASE_DIR, f"output_career_flight_{sanitized}_{date_str}{lang_suffix}.mp4"
+        )
 
     if (
         not force
@@ -1259,10 +1410,13 @@ def render_career_flight_video(
             airplane_sprite,
             player_portrait_img,
             car_sprite=car_sprite,
+            lang=norm_lang,
         )
         preview_dir = os.path.join(BASE_DIR, "output_shorts")
         os.makedirs(preview_dir, exist_ok=True)
-        preview_out = os.path.join(preview_dir, f"preview_career_flight_{sanitized}.jpg")
+        preview_out = os.path.join(
+            preview_dir, f"preview_career_flight_{sanitized}{lang_suffix}.jpg"
+        )
         img.save(preview_out, quality=95)
         print(f"✓ Saved preview frame to {preview_out}")
         return preview_out
@@ -1301,6 +1455,7 @@ def render_career_flight_video(
                         airplane_sprite,
                         player_portrait_img,
                         car_sprite=car_sprite,
+                        lang=norm_lang,
                         render_cache=render_cache,
                     )
                     frame_bytes = frame_img.tobytes()
@@ -1339,6 +1494,13 @@ def main():
     )
     parser.add_argument("--output", type=str, default=None, help="Output MP4 video path")
     parser.add_argument(
+        "--lang",
+        type=str,
+        default="en",
+        choices=["en", "es"],
+        help="Language for on-screen labels and metadata (en or es)",
+    )
+    parser.add_argument(
         "--preview",
         action="store_true",
         help="Generate single preview JPEG frame instead of full video",
@@ -1361,6 +1523,7 @@ def main():
         output_path=args.output,
         force=args.force,
         preview_only=args.preview,
+        lang=args.lang,
     )
 
 

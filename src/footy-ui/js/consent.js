@@ -46,20 +46,17 @@ export const FootyConsent = {
   },
 
   setConsent(status) {
-    const normalized = status === 'granted' ? 'granted' : 'denied';
+    const isGranted = status === 'granted';
+    const normalized = isGranted ? 'granted' : 'denied';
     try {
       localStorage.setItem(this.STORAGE_KEY, normalized);
-      localStorage.setItem(this.LEGACY_KEY, normalized === 'granted' ? 'accepted' : 'declined');
-      if (normalized === 'denied') {
-        localStorage.removeItem('footy_visitor_id');
-      }
+      localStorage.setItem(this.LEGACY_KEY, isGranted ? 'accepted' : 'declined');
+      if (!isGranted) localStorage.removeItem('footy_visitor_id');
     } catch (e) {}
 
-    if (normalized === 'denied') {
+    if (!isGranted) {
       try {
-        if (typeof sessionStorage !== 'undefined') {
-          sessionStorage.removeItem('footy_session_id');
-        }
+        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('footy_session_id');
       } catch (e) {}
       clearAttributionStorage();
       clearPreConsentEvents();
@@ -67,11 +64,11 @@ export const FootyConsent = {
 
     updateGtagConsent(normalized);
 
-    if (normalized === 'granted' && typeof trackEvent === 'function') {
-      if (!runtimeState.hasTrackedPageView) {
+    if (isGranted && typeof trackEvent === 'function') {
+      flushPreConsentEvents();
+      if (!runtimeState.hasTrackedPageView && !globalThis.FootyLeagueMode?.pendingLoad) {
         trackEvent('page_view');
       }
-      flushPreConsentEvents();
       trackEvent('cookie_consent_decision', { consent_status: normalized });
     }
 
@@ -88,18 +85,15 @@ export const FootyConsent = {
 
   _syncBannerMetrics(banner) {
     if (!banner || typeof document === 'undefined') return;
-    let heightPx = 0;
     const rect = banner.getBoundingClientRect?.();
+    let heightPx = 0;
     if (rect?.height > 0) {
-      heightPx =
-        typeof window !== 'undefined' &&
-        typeof window.innerHeight === 'number' &&
-        window.innerHeight > 0 &&
-        typeof rect.top === 'number'
-          ? Math.max(Math.ceil(rect.height), Math.ceil(window.innerHeight - rect.top))
-          : Math.ceil(rect.height);
-    }
-    if (!heightPx && typeof banner.offsetHeight === 'number' && banner.offsetHeight > 0) {
+      heightPx = Math.ceil(
+        typeof window !== 'undefined' && window.innerHeight > 0 && typeof rect.top === 'number'
+          ? Math.max(rect.height, window.innerHeight - rect.top)
+          : rect.height
+      );
+    } else if (banner.offsetHeight > 0) {
       heightPx = Math.ceil(banner.offsetHeight);
     }
     document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
@@ -139,23 +133,17 @@ export const FootyConsent = {
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
     const prefix = isSpanishLocale() ? '/es' : '';
-    const privacyPath = `${prefix}/privacy.html`;
-    const termsPath = `${prefix}/terms.html`;
-    const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
-    const msg = uiT('cookie_consent_msg', '');
-    const privacyText = uiT('cookie_privacy_link', 'Privacy');
-    const termsText = uiT('cookie_terms_link', 'Terms');
-    const declineText = uiT('cookie_consent_decline', 'DECLINE');
-    const acceptText = uiT('cookie_consent_accept', 'ACCEPT');
+    const link = (p, k, fb) =>
+      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${uiT(k, fb)}</a>`;
 
     banner.innerHTML =
-      `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
+      `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
       `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-      `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
+      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', 'cookie_privacy_link', 'Privacy')} ` +
       `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-      `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
-      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
-      `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
+      `${link('terms', 'cookie_terms_link', 'Terms')}</p></div>` +
+      `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
+      `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
     document.body?.appendChild?.(banner);
 
@@ -175,9 +163,7 @@ export const FootyConsent = {
     );
     if (typeof window !== 'undefined') {
       window.requestAnimationFrame?.(syncLive);
-      if (this._resizeHandler) {
-        window.removeEventListener?.('resize', this._resizeHandler);
-      }
+      if (this._resizeHandler) window.removeEventListener?.('resize', this._resizeHandler);
       this._resizeHandler = syncLive;
       window.addEventListener?.('resize', syncLive);
     }
@@ -188,26 +174,22 @@ export const FootyConsent = {
     this._focusAndScrollBanner(banner, opts);
   },
 
-  _focusAndScrollBanner(banner, opts) {
-    if (!banner || !opts) return;
-    if (opts.focus) {
-      const focusTarget =
-        (typeof banner.querySelector === 'function'
-          ? banner.querySelector('#fa-consent-decline') ||
-            banner.querySelector('#fa-consent-accept') ||
-            banner.querySelector('#fa-consent-title')
-          : null) ||
-        $id('fa-consent-decline') ||
-        $id('fa-consent-accept') ||
-        $id('fa-consent-title');
-      if (focusTarget && typeof focusTarget.focus === 'function') {
-        try {
-          focusTarget.focus({ preventScroll: true });
-        } catch (e) {
-          focusTarget.focus();
-        }
-      }
+  _focusNoScroll(el) {
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      el.focus();
     }
+  },
+
+  _focusAndScrollBanner(banner, opts) {
+    if (!banner || !opts?.focus) return;
+    const ids = ['fa-consent-decline', 'fa-consent-accept', 'fa-consent-title'];
+    const target =
+      (typeof banner.querySelector === 'function'
+        ? ids.map((id) => banner.querySelector(`#${id}`)).find(Boolean)
+        : null) || ids.map($id).find(Boolean);
+    if (typeof target?.focus === 'function') this._focusNoScroll(target);
   },
 
   hideBanner() {
@@ -218,10 +200,7 @@ export const FootyConsent = {
 
     if (el) {
       const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-      const focusWasInside = Boolean(
-        activeEl &&
-        (activeEl === el || (typeof el.contains === 'function' && el.contains(activeEl)))
-      );
+      const focusWasInside = Boolean(activeEl && (activeEl === el || el.contains?.(activeEl)));
 
       if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
         try {
@@ -229,28 +208,20 @@ export const FootyConsent = {
         } catch (e) {}
       } else if (focusWasInside && typeof document.querySelector === 'function') {
         const mainEl = document.querySelector('main');
-        if (mainEl && typeof mainEl.focus === 'function') {
-          if (typeof mainEl.hasAttribute === 'function' && !mainEl.hasAttribute('tabindex')) {
+        if (typeof mainEl?.focus === 'function') {
+          if (mainEl.hasAttribute && !mainEl.hasAttribute('tabindex')) {
             mainEl.setAttribute('tabindex', '-1');
           }
-          try {
-            mainEl.focus({ preventScroll: true });
-          } catch (e) {
-            mainEl.focus();
-          }
+          this._focusNoScroll(mainEl);
         }
       }
 
       el.style.opacity = '0';
       el.style.transform = 'translateY(16px)';
-      if (this._hideTimer) {
-        clearTimeout(this._hideTimer);
-      }
+      if (this._hideTimer) clearTimeout(this._hideTimer);
       this._hideTimer = setTimeout(() => {
         this._hideTimer = null;
-        if (typeof el.remove === 'function') {
-          el.remove();
-        }
+        el.remove?.();
       }, 200);
     }
   },
@@ -264,13 +235,9 @@ export const FootyConsent = {
   },
 
   _onTriggerClick(e) {
-    if (e && e.preventDefault) e.preventDefault();
+    e?.preventDefault?.();
     FootyConsent._lastTriggerEl =
-      e && e.currentTarget
-        ? e.currentTarget
-        : typeof document !== 'undefined'
-          ? document.activeElement
-          : null;
+      e?.currentTarget || (typeof document !== 'undefined' ? document.activeElement : null);
     FootyConsent.showBanner({ focus: true, scrollIntoView: true });
   },
 };
