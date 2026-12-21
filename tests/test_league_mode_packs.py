@@ -502,9 +502,39 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"Canonical URL changed in {rel_path}",
                 )
                 self.assertIn(
+                    "footy-permalink.min.js",
+                    html,
+                    f"{rel_path} missing footy-permalink.min.js script",
+                )
+                self.assertNotIn(
                     "footy-league-mode.min.js",
                     html,
-                    f"{rel_path} missing footy-league-mode.min.js script",
+                    f"{rel_path} must lazy-load footy-league-mode.min.js instead of a static script tag",
+                )
+
+        # All 12 game templates and all EN/ES daily & archive game HTML pages must omit static footy-league-mode.min.js
+        for tmpl_path in sorted((REPO_ROOT / "templates").glob("*_template.html")):
+            self.assertNotIn(
+                "footy-league-mode.min.js",
+                tmpl_path.read_text(encoding="utf-8"),
+                f"{tmpl_path.relative_to(REPO_ROOT)} must not statically include footy-league-mode.min.js",
+            )
+        for game_html_dir in (REPO_ROOT / "games", REPO_ROOT / "es" / "games"):
+            for page_path in sorted(game_html_dir.glob("*.html")):
+                self.assertNotIn(
+                    "footy-league-mode.min.js",
+                    page_path.read_text(encoding="utf-8"),
+                    f"{page_path.relative_to(REPO_ROOT)} must not statically include footy-league-mode.min.js",
+                )
+
+        # All 14 league hub pages must retain the static footy-league-mode.min.js script tag
+        for cfg in build_content_hubs.LEAGUE_CONFIGS:
+            for rel_dir in (cfg["en_path"].lstrip("/"), cfg["es_path"].lstrip("/")):
+                hub_path = REPO_ROOT / rel_dir / "index.html"
+                self.assertIn(
+                    "footy-league-mode.min.js",
+                    hub_path.read_text(encoding="utf-8"),
+                    f"{hub_path.relative_to(REPO_ROOT)} must retain static footy-league-mode.min.js",
                 )
 
         # Verify games/footy-league-mode.js mode lists match built league packs
