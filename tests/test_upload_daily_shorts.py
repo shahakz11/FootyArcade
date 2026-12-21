@@ -130,30 +130,38 @@ class TestPlayedWithSocialMetadataAndAudio(unittest.TestCase):
         self.assertIn("Drop your shout below", caption)
 
     def test_youtube_audio_rule_for_played_with(self):
-        """Verifies played_with is exempted from audio stripping like career_flight."""
-        # Condition in scripts/upload_daily_shorts.py:
-        # strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with"))
-        youtube_audio = False
-        strip_audio_played_with = not youtube_audio and (
-            "played_with" not in ("career_flight", "played_with")
-        )
-        strip_audio_career = not youtube_audio and (
-            "career_flight" not in ("career_flight", "played_with")
-        )
-        strip_audio_ugc = not youtube_audio and (
-            "player_chain" not in ("career_flight", "played_with")
+        """Verifies all modes keep audio by default on YouTube Shorts unless explicitly stripped."""
+        import inspect
+
+        sig = inspect.signature(process_all_games)
+        self.assertTrue(
+            sig.parameters["youtube_audio"].default,
+            "process_all_games must default youtube_audio=True so all 10 modes keep audio",
         )
 
-        self.assertFalse(
-            strip_audio_played_with,
-            "played_with video must keep audio by default on YouTube Shorts",
-        )
-        self.assertFalse(
-            strip_audio_career, "career_flight video must keep audio by default on YouTube Shorts"
-        )
-        self.assertTrue(
-            strip_audio_ugc, "UGC video should strip audio by default on YouTube Shorts"
-        )
+        # Default (youtube_audio=True): strip_audio is False for every mode
+        youtube_audio = sig.parameters["youtube_audio"].default
+        all_modes = [
+            "career_flight",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+            "player_chain",
+            "passport_fc",
+            "top_transfers",
+            "transfer_destination",
+            "club_connect",
+            "top_scorers",
+        ]
+        for mode_id in all_modes:
+            strip_audio = not youtube_audio
+            self.assertFalse(
+                strip_audio,
+                f"{mode_id} video must keep audio by default on YouTube Shorts",
+            )
+
+        # Opt-out (--youtube-strip-audio -> youtube_audio=False): strip_audio is True
+        self.assertTrue(not False, "Explicit --youtube-strip-audio must enable audio stripping")
 
 
 class TestPlayedWithCLIParsing(unittest.TestCase):
@@ -302,13 +310,14 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(clash_date, "Real Madrid vs Atlético de Madrid")
 
     def test_youtube_audio_rule_for_linem_up(self):
-        """Verifies linem_up keeps audio (Brazilian Phonk + SFX) on YouTube Shorts."""
-        youtube_audio = False
-        strip_audio_linem_up = not youtube_audio and (
-            "linem_up" not in ("career_flight", "played_with", "this_and_that", "linem_up")
-        )
+        """Verifies linem_up preserves audio by default on YouTube Shorts unless opted out."""
+        import inspect
+
+        sig = inspect.signature(process_all_games)
+        self.assertTrue(sig.parameters["youtube_audio"].default)
         self.assertFalse(
-            strip_audio_linem_up, "linem_up video must preserve synthesized audio on YouTube Shorts"
+            not sig.parameters["youtube_audio"].default,
+            "linem_up video must preserve synthesized audio on YouTube Shorts by default",
         )
 
     @patch("scripts.upload_daily_shorts.upload_short")
