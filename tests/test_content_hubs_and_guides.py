@@ -534,7 +534,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 120, f"Expected 120 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 128, f"Expected 128 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -1307,40 +1307,183 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
 
     def test_strategy_and_alternatives_guides_reach_20_static_inlinks(self):
-        """Verify all 10 strategy and alternatives guides receive >= 20 static internal links across canonical EN/ES pages."""
+        """Verify all 12 EN & 12 ES guides plus /leagues/ and /es/ligas/ receive >= 20 static internal links across canonical pages."""
         sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
         root = ET.fromstring(sitemap_xml)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
-        target_guides = [
+        target_routes = [
+            "/leagues/",
+            "/es/ligas/",
+            "/guides/football-wordle-games/",
+            "/guides/how-to-play/",
+            "/guides/transfer-trivia-fact-check/",
             "/guides/more-or-less-strategy/",
             "/guides/transfer-destination-strategy/",
             "/guides/linem-up-strategy/",
             "/guides/top-transfers-strategy/",
+            "/guides/club-connect-strategy/",
+            "/guides/player-chain-strategy/",
+            "/guides/teammates-strategy/",
+            "/guides/top-scorers-strategy/",
             "/guides/daily-football-trivia-alternatives/",
+            "/es/guias/juegos-wordle-futbol/",
+            "/es/guias/como-jugar/",
+            "/es/guias/verificacion-datos-fichajes/",
             "/es/guias/estrategia-mas-o-menos/",
             "/es/guias/estrategia-destino-de-fichaje/",
             "/es/guias/estrategia-once-inicial/",
             "/es/guias/estrategia-top-fichajes/",
+            "/es/guias/estrategia-conexion-de-clubes/",
+            "/es/guias/estrategia-cadena-de-jugadores/",
+            "/es/guias/estrategia-companeros/",
+            "/es/guias/estrategia-maximos-goleadores/",
             "/es/guias/alternativas-trivia-futbol-diaria/",
         ]
-        inlinks = {g: 0 for g in target_guides}
+        inlinks = {route: 0 for route in target_routes}
         for loc in locs:
             rel = loc.replace(SITE_ORIGIN, "", 1).lstrip("/")
             if not rel or rel.endswith("/"):
                 rel = f"{rel}index.html"
             html = (REPO_ROOT / rel).read_text(encoding="utf-8")
-            for g in target_guides:
-                if f'href="{g}"' in html:
-                    inlinks[g] += 1
+            for route in target_routes:
+                if f'href="{route}"' in html:
+                    inlinks[route] += 1
 
-        for g, count in inlinks.items():
+        for route, count in inlinks.items():
             self.assertGreaterEqual(
                 count,
                 20,
-                f"Guide {g} has only {count} static internal links across canonical pages (expected >= 20)",
+                f"Route {route} has only {count} static internal links across canonical pages (expected >= 20)",
             )
+
+        # Verify homepages link to /leagues/ and /es/ligas/ in their below-the-fold hub sections
+        en_home = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        es_home = (REPO_ROOT / "es/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/leagues/"', en_home)
+        self.assertIn('href="/es/ligas/"', es_home)
+
+    def test_league_mode_breadcrumbs_howto_parity_and_inlinks(self):
+        """Verify all 24 league-mode pages have 4-level breadcrumbs, 1:1 HowTo parity, and targeted same-language static inlinks."""
+        import html as html_lib
+        from scripts import build_league_mode_pages
+
+        leagues_index_en = (REPO_ROOT / "leagues/index.html").read_text(encoding="utf-8")
+        leagues_index_es = (REPO_ROOT / "es/ligas/index.html").read_text(encoding="utf-8")
+
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            league_slug = entry["league_slug"]
+            game_id = entry["game_id"]
+            lmeta = build_league_mode_pages.LEAGUE_META[league_slug]
+            mode = build_league_mode_pages.PROMOTED_MODES_BY_ID[game_id]
+
+            for lang, rel_path in (("en", entry["en_path"]), ("es", entry["es_path"])):
+                is_es = lang == "es"
+                page_html = (REPO_ROOT / rel_path.lstrip("/") / "index.html").read_text(
+                    encoding="utf-8"
+                )
+                nodes = extract_json_ld_blocks(page_html)
+
+                # 1. 4-level BreadcrumbList with /leagues/ or /es/ligas/ at position 2
+                bc_nodes = [n for n in nodes if n.get("@type") == "BreadcrumbList"]
+                self.assertEqual(len(bc_nodes), 1, f"{rel_path} must have 1 BreadcrumbList")
+                bc_items = bc_nodes[0]["itemListElement"]
+                self.assertEqual(len(bc_items), 4, f"{rel_path} must have 4-level BreadcrumbList")
+                expected_pos2_url = f"{SITE_ORIGIN}{'/es/ligas/' if is_es else '/leagues/'}"
+                self.assertEqual(bc_items[1]["position"], 2)
+                self.assertEqual(bc_items[1]["item"], expected_pos2_url)
+                self.assertEqual(bc_items[1]["name"], "Ligas" if is_es else "Leagues")
+
+                # 2. Matching visible below-the-fold breadcrumb <nav>
+                expected_aria = "Ruta de navegación" if is_es else "Breadcrumb"
+                nav_match = re.search(
+                    rf'<nav\s+aria-label="{re.escape(expected_aria)}"[^>]*>(.*?)</nav>',
+                    page_html,
+                    flags=re.S,
+                )
+                self.assertIsNotNone(
+                    nav_match, f"{rel_path} missing visible breadcrumb nav ({expected_aria})"
+                )
+                nav_html = nav_match.group(1)
+                self.assertIn(f'href="{"/es/ligas/" if is_es else "/leagues/"}"', nav_html)
+                hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
+                self.assertIn(f'href="{hub_href}"', nav_html)
+                for item in bc_items:
+                    self.assertIn(html_lib.escape(item["name"]), nav_html)
+
+                # 3. HowTo JSON-LD matching visible How-To steps 1:1
+                howto_nodes = [n for n in nodes if n.get("@type") == "HowTo"]
+                self.assertEqual(len(howto_nodes), 1, f"{rel_path} must emit 1 HowTo node")
+                howto_steps = howto_nodes[0].get("step", [])
+                self.assertEqual(len(howto_steps), 3, f"{rel_path} must have 3 HowToSteps")
+
+                howto_sec_match = re.search(
+                    r'<section[^>]*aria-labelledby="howto-heading"[^>]*>(.*?)</section>',
+                    page_html,
+                    flags=re.S,
+                )
+                self.assertIsNotNone(howto_sec_match, f"{rel_path} missing visible How-To section")
+                howto_sec_html = howto_sec_match.group(1)
+                vis_step_names = [
+                    html_lib.unescape(re.sub(r"\s+", " ", s).strip())
+                    for s in re.findall(r"<h3[^>]*>(.*?)</h3>", howto_sec_html, flags=re.S)
+                ]
+                vis_step_texts = [
+                    html_lib.unescape(re.sub(r"\s+", " ", s).strip())
+                    for s in re.findall(r"<p[^>]*>(.*?)</p>", howto_sec_html, flags=re.S)
+                ]
+                self.assertEqual(
+                    vis_step_names,
+                    [s["name"] for s in howto_steps],
+                    f"{rel_path} visible How-To step names must match JSON-LD 1:1",
+                )
+                self.assertEqual(
+                    vis_step_texts,
+                    [s["text"] for s in howto_steps],
+                    f"{rel_path} visible How-To step texts must match JSON-LD 1:1",
+                )
+
+                # 4. Sibling mode cross-links (other 3 promoted modes in same league & language)
+                for other_mode in build_league_mode_pages.PROMOTED_MODES:
+                    if other_mode["game_id"] == game_id:
+                        continue
+                    other_entry = build_league_mode_pages.PROMOTED_ROUTE_MAP[
+                        (league_slug, other_mode["game_id"])
+                    ]
+                    other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
+                    self.assertIn(
+                        f'href="{other_href}"',
+                        page_html,
+                        f"{rel_path} missing sibling link to {other_href}",
+                    )
+
+                # 5. Targeted static inlinks from parent league hub, base game page, and /leagues/ index
+                hub_html = (REPO_ROOT / hub_href.lstrip("/") / "index.html").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn(
+                    f'href="{rel_path}"', hub_html, f"{hub_href} missing link to {rel_path}"
+                )
+
+                base_game_rel = f"es/games/{game_id}.html" if is_es else f"games/{game_id}.html"
+                base_game_html = (REPO_ROOT / base_game_rel).read_text(encoding="utf-8")
+                self.assertIn(
+                    f'href="{rel_path}"',
+                    base_game_html,
+                    f"{base_game_rel} missing Play by League link to {rel_path}",
+                )
+
+                idx_html = leagues_index_es if is_es else leagues_index_en
+                self.assertIn(
+                    f'href="{rel_path}"',
+                    idx_html,
+                    f"{'/es/ligas/' if is_es else '/leagues/'} missing link to {rel_path}",
+                )
+
+                # Verify mode's strategy guide is linked from footer on the page
+                guide_href = mode["guide_es"] if is_es else mode["guide_en"]
+                self.assertIn(f'href="{guide_href}"', page_html)
 
     def test_all_canonical_images_declare_explicit_loading_hints(self):
         """Verify 100% of <img> tags across all canonical EN and ES pages specify loading='eager' or loading='lazy'."""
@@ -1612,11 +1755,11 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                     html,
                 )
 
-                # JSON-LD must include VideoGame, BreadcrumbList, FAQPage matching visible <details> 1:1
+                # JSON-LD must include VideoGame, BreadcrumbList, HowTo, FAQPage matching visible HTML 1:1
                 nodes = extract_json_ld_blocks(html)
                 types = {n.get("@type") for n in nodes if isinstance(n, dict)}
                 self.assertTrue(
-                    {"VideoGame", "BreadcrumbList", "FAQPage"}.issubset(types),
+                    {"VideoGame", "BreadcrumbList", "HowTo", "FAQPage"}.issubset(types),
                     f"{rel_path} missing required JSON-LD types: {types}",
                 )
                 faq_nodes = [n for n in nodes if n.get("@type") == "FAQPage"]
@@ -1665,6 +1808,120 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
                     "plantel",
                 ):
                     self.assertIn(vocab, html.lower(), f"{rel_path} missing Spanish term: {vocab}")
+
+    def test_complete_12_of_12_mode_strategy_guides_and_head_terms(self):
+        """Verify all 4 new bilingual strategy guides (completing 12/12), head terms, and game cross-links."""
+        new_guide_pairs = [
+            (
+                "this_and_that",
+                "guides/this-and-that-strategy/index.html",
+                "es/guias/estrategia-esto-y-aquello/index.html",
+                ("football grid", "immaculate grid"),
+                ("cuadrícula de fútbol",),
+            ),
+            (
+                "played_with",
+                "guides/played-with-strategy/index.html",
+                "es/guias/estrategia-jugo-con/index.html",
+                ("guess the football player",),
+                ("adivina el jugador",),
+            ),
+            (
+                "passport_fc",
+                "guides/passport-fc-strategy/index.html",
+                "es/guias/estrategia-pasaporte-fc/index.html",
+                ("passport fc",),
+                ("pasaporte fc",),
+            ),
+            (
+                "anyone_but",
+                "guides/anyone-but-strategy/index.html",
+                "es/guias/estrategia-cualquiera-menos/index.html",
+                ("anyone but",),
+                ("cualquiera menos",),
+            ),
+        ]
+        en_guides_idx = (REPO_ROOT / "guides" / "index.html").read_text(encoding="utf-8")
+        es_guides_idx = (REPO_ROOT / "es" / "guias" / "index.html").read_text(encoding="utf-8")
+
+        for gid, en_rel, es_rel, en_terms, es_terms in new_guide_pairs:
+            en_slug = "/" + en_rel.replace("index.html", "")
+            es_slug = "/" + es_rel.replace("index.html", "")
+            en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
+            es_html = (REPO_ROOT / es_rel).read_text(encoding="utf-8")
+
+            for term in en_terms:
+                self.assertIn(term, en_html.lower(), f"{en_rel} missing head term: {term}")
+            for term in es_terms:
+                self.assertIn(term, es_html.lower(), f"{es_rel} missing head term: {term}")
+
+            self.assertIn(en_slug, en_guides_idx, f"/guides/ missing link to {en_slug}")
+            self.assertIn(es_slug, es_guides_idx, f"/es/guias/ missing link to {es_slug}")
+
+            # Mode pages must cross-link to their respective strategy guide below the fold
+            en_game_html = (REPO_ROOT / "games" / f"{gid}.html").read_text(encoding="utf-8")
+            es_game_html = (REPO_ROOT / "es" / "games" / f"{gid}.html").read_text(encoding="utf-8")
+            self.assertIn(
+                en_slug, en_game_html, f"games/{gid}.html missing strategy link {en_slug}"
+            )
+            self.assertIn(
+                es_slug, es_game_html, f"es/games/{gid}.html missing strategy link {es_slug}"
+            )
+
+        # Head-term alignment on this_and_that, played_with, and player_chain game pages
+        self.assertIn(
+            "football grid",
+            (REPO_ROOT / "games" / "this_and_that.html").read_text(encoding="utf-8").lower(),
+        )
+        self.assertIn(
+            "cuadrícula de fútbol",
+            (REPO_ROOT / "es" / "games" / "this_and_that.html").read_text(encoding="utf-8").lower(),
+        )
+        for gid in ("played_with", "player_chain"):
+            self.assertIn(
+                "guess the football player",
+                (REPO_ROOT / "games" / f"{gid}.html").read_text(encoding="utf-8").lower(),
+            )
+            self.assertIn(
+                "adivina el jugador",
+                (REPO_ROOT / "es" / "games" / f"{gid}.html").read_text(encoding="utf-8").lower(),
+            )
+
+    def test_competitor_matrix_today_answers_policy_and_llms_sitemap_parity(self):
+        """Verify 5 named competitors on EN/ES alternatives guides, spoiler-safe today-answers block, and dynamic llms-full.txt count."""
+        competitors = (
+            "playfootball.games",
+            "futbol-11.com",
+            "unicornergame.lol",
+            "dailyfootballgames.com",
+            "topbins.games",
+        )
+        for rel_path in (
+            "guides/daily-football-trivia-alternatives/index.html",
+            "es/guias/alternativas-trivia-futbol-diaria/index.html",
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('id="competitor-comparison-matrix-heading"', html)
+            for domain in competitors:
+                self.assertIn(domain, html, f"{rel_path} missing competitor {domain}")
+
+        en_ans = (REPO_ROOT / "answers" / "index.html").read_text(encoding="utf-8")
+        es_ans = (REPO_ROOT / "es" / "respuestas" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="today-answers-policy"', en_ans)
+        self.assertIn("daily answers today", en_ans.lower())
+        self.assertIn('id="today-answers-policy"', es_ans)
+        self.assertIn("respuestas de hoy", es_ans.lower())
+
+        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        root = ET.fromstring(sitemap_xml)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        sitemap_count = len(root.findall("sm:url/sm:loc", ns))
+        llms_full = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertIn(
+            f"{sitemap_count} canonical EN/ES URLs",
+            llms_full,
+            "llms-full.txt sitemap URL count must match live sitemap.xml count",
+        )
 
 
 if __name__ == "__main__":

@@ -3481,6 +3481,12 @@ footer {
   min-height: 32px;
   padding: 0 6px;
   border-radius: 4px;
+  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fa-footer-links a:hover,
+.fa-footer-links button:hover {
+  text-decoration: underline;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 .fa-footer-links a:focus-visible,
 .fa-footer-links button:focus-visible {

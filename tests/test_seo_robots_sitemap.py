@@ -655,6 +655,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/player-chain-strategy/",
             "https://playmaker.best/guides/teammates-strategy/",
             "https://playmaker.best/guides/top-scorers-strategy/",
+            "https://playmaker.best/guides/this-and-that-strategy/",
+            "https://playmaker.best/guides/played-with-strategy/",
+            "https://playmaker.best/guides/passport-fc-strategy/",
+            "https://playmaker.best/guides/anyone-but-strategy/",
             "https://playmaker.best/guides/daily-football-trivia-alternatives/",
             "https://playmaker.best/leagues/premier-league/club-connect/",
             "https://playmaker.best/leagues/premier-league/top-transfers/",
@@ -692,6 +696,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/",
             "https://playmaker.best/es/guias/estrategia-companeros/",
             "https://playmaker.best/es/guias/estrategia-maximos-goleadores/",
+            "https://playmaker.best/es/guias/estrategia-esto-y-aquello/",
+            "https://playmaker.best/es/guias/estrategia-jugo-con/",
+            "https://playmaker.best/es/guias/estrategia-pasaporte-fc/",
+            "https://playmaker.best/es/guias/estrategia-cualquiera-menos/",
             "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
             "https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/",
             "https://playmaker.best/es/ligas/premier-league/top-fichajes/",
@@ -1091,8 +1099,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
             len(url_nodes),
-            120,
-            f"Expected 120 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            128,
+            f"Expected 128 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1525,7 +1533,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 120)
+        self.assertEqual(len(url_nodes), 128)
 
         locs = []
         for node in url_nodes:
@@ -1942,8 +1950,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            78,
-            f"Expected exactly 78 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            86,
+            f"Expected exactly 86 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2002,7 +2010,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 120)
+            self.assertEqual(len(future_locs), 128)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {}
@@ -2081,7 +2089,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 120, f"Expected 120 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 128, f"Expected 128 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024

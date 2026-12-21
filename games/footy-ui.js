@@ -1348,8 +1348,9 @@
         split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
       };
     }
+    const embeddedPlayersManifest = createManifest(EMBEDDED_PLAYERS_MANIFEST);
     const manifestCache = {
-      players: createManifest(EMBEDDED_PLAYERS_MANIFEST),
+      players: embeddedPlayersManifest,
       clubs: null,
     };
     const manifestInflight = { players: null, clubs: null };
@@ -1464,6 +1465,13 @@
       }
       const c4 = tok.charAt(3);
       return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
+    }
+
+    function isSplitPrefix(entityType, query) {
+      if (normType(entityType) !== 'players') return false;
+      const m = manifestCache.players || embeddedPlayersManifest;
+      const p = m && getShardPrefix(query, m);
+      return Boolean(p && (m.split2.has(p) || m.split3.has(p)));
     }
 
     function makeEntitySlug(text) {
@@ -1636,17 +1644,16 @@
       const normTarget = normalizeStr(rawName);
       if (!normTarget) return null;
       const matchFn = entityType === 'clubs' ? isClubMatch : isPlayerMatch;
-      for (let i = 0; i < list.length; i++) {
-        const item = list[i];
-        if (!item) continue;
-        const label = typeof item === 'object' ? item.Name || item.name || '' : String(item);
-        if (normalizeStr(label) === normTarget) return item;
-      }
-      for (let i = 0; i < list.length; i++) {
-        const item = list[i];
-        if (item && matchFn(item, rawName)) return item;
-      }
-      return null;
+      return (
+        list.find(
+          (it) =>
+            it &&
+            normalizeStr(typeof it === 'object' ? it.Name || it.name || '' : String(it)) ===
+              normTarget
+        ) ||
+        list.find((it) => it && matchFn(it, rawName)) ||
+        null
+      );
     }
 
     function findCached(entityType, rawName) {
@@ -1689,6 +1696,7 @@
 
     return {
       getShardPrefix,
+      isSplitPrefix,
       loadManifest,
       resolveShardPrefix,
       loadQueryResult,
@@ -2522,21 +2530,19 @@
   // ── Module: src/footy-ui/js/dropdown.js ──
   // Unified accessible autocomplete combobox component
 
+  const getNat = (p) =>
+    (p && (p.Nationality || p.nationality || p.country || p.country_of_citizenship)) || '';
+  const getPos = (p) => (p && (p.Position || p.position)) || '';
+
   function formatPlayerBadge(p) {
     if (!p || typeof p !== 'object') return '';
     const name = p.Name || p.name || p.player_name || '';
     if (name && /\(\s*all\s*\)$/i.test(name)) return '';
-    const rawNat = p.Nationality || p.nationality || p.country || p.country_of_citizenship || '';
-    const rawPos = p.Position || p.position || '';
+    const rawNat = getNat(p);
+    const rawPos = getPos(p);
     const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
-    const nat =
-      rawNat && i18n && typeof i18n.translateNationality === 'function'
-        ? i18n.translateNationality(rawNat)
-        : rawNat;
-    const pos =
-      rawPos && i18n && typeof i18n.translatePosition === 'function'
-        ? i18n.translatePosition(rawPos)
-        : rawPos;
+    const nat = (rawNat && i18n?.translateNationality?.(rawNat)) || rawNat;
+    const pos = (rawPos && i18n?.translatePosition?.(rawPos)) || rawPos;
     return nat && pos ? `${nat} · ${pos}` : nat || pos || '';
   }
 
@@ -2596,8 +2602,10 @@
 
     function getMinQueryLength() {
       if (typeof cfg.minQueryLength === 'number') return cfg.minQueryLength;
-      if (!isClubDropdown && Array.isArray(cfg.data) && cfg.data.length >= 1000) return 2;
-      return 1;
+      return catalogType === 'players' ||
+        (!isClubDropdown && Array.isArray(cfg.data) && cfg.data.length >= 1000)
+        ? 2
+        : 1;
     }
 
     function nowMs() {
@@ -2610,10 +2618,8 @@
     }
 
     function i18nText(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
-        const translated = FootyI18n.t(key, params);
-        if (translated && translated !== key) return translated;
-      }
+      const translated = typeof FootyI18n !== 'undefined' && FootyI18n.t?.(key, params);
+      if (translated && translated !== key) return translated;
       if (params && typeof params === 'object') {
         return Object.keys(params).reduce(
           (str, k) => str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k])),
@@ -2663,13 +2669,17 @@
     list.classList.add('fa-dropdown-shell');
 
     const existingChildren = list.children ? Array.from(list.children) : [];
-    let listboxEl = existingChildren.find((c) => c && c.id === listboxId) || null;
-    if (!listboxEl) {
-      listboxEl = $el('div');
-      listboxEl.id = listboxId;
-      list.appendChild(listboxEl);
-    }
-    listboxEl.className = 'fa-dropdown-listbox hidden';
+    const ensureChild = (id, cls) => {
+      let el = existingChildren.find((c) => c && c.id === id);
+      if (!el) {
+        el = $el('div');
+        el.id = id;
+        list.appendChild(el);
+      }
+      el.className = cls;
+      return el;
+    };
+    const listboxEl = ensureChild(listboxId, 'fa-dropdown-listbox hidden');
     listboxEl.setAttribute('role', 'listbox');
     const listboxLabel =
       cfg.listboxLabel ||
@@ -2679,13 +2689,7 @@
         : i18nText('listbox_matching_players', null, 'Matching players'));
     listboxEl.setAttribute('aria-label', listboxLabel);
 
-    let feedbackEl = existingChildren.find((c) => c && c.id === feedbackId) || null;
-    if (!feedbackEl) {
-      feedbackEl = $el('div');
-      feedbackEl.id = feedbackId;
-      list.appendChild(feedbackEl);
-    }
-    feedbackEl.className = 'fa-dropdown-feedback hidden';
+    const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
 
     // Visually hidden polite status live region for debounced match-count announcements
     const statusId = `${cfg.listId}-status`;
@@ -2949,8 +2953,7 @@
 
       let canonNatKey = '';
       if (item && typeof item === 'object') {
-        const rawNat =
-          item.Nationality || item.nationality || item.country || item.country_of_citizenship || '';
+        const rawNat = getNat(item);
         if (rawNat) {
           canonNatKey = normalizeStr(canonicalizeCountry(rawNat));
         }
@@ -2994,25 +2997,22 @@
               prefixes.push(p);
             }
           };
+          const addWords = (ws) => {
+            if (!ws) return;
+            for (let w = 0; w < ws.length; w++) {
+              if (ws[w].length >= 2) addPrefix(ws[w].slice(0, 2));
+            }
+          };
 
           const normClean = item._nc;
-          if (normClean && normClean.length >= 2) {
-            addPrefix(normClean.slice(0, 2));
-          }
-          const words = item._w;
-          if (words) {
-            for (let w = 0; w < words.length; w++) {
-              if (words[w].length >= 2) addPrefix(words[w].slice(0, 2));
-            }
-          }
+          if (normClean && normClean.length >= 2) addPrefix(normClean.slice(0, 2));
+          addWords(item._w);
           const aliases = item._a;
           if (aliases) {
             for (let a = 0; a < aliases.length; a++) {
               const al = aliases[a];
               if (al.norm.length >= 2) addPrefix(al.norm.slice(0, 2));
-              for (let w = 0; w < al.words.length; w++) {
-                if (al.words[w].length >= 2) addPrefix(al.words[w].slice(0, 2));
-              }
+              addWords(al.words);
             }
           }
 
@@ -3068,15 +3068,16 @@
           return;
         }
 
+        const tChunkStart = nowMs();
         let processed = 0;
         const maxPerTick = INDEX_CHUNK_SIZE * 2;
         while (pool.n < dataLen && processed < maxPerTick) {
-          const end = Math.min(pool.n + INDEX_CHUNK_SIZE, dataLen);
+          const end = Math.min(pool.n + 256, dataLen);
           for (; pool.n < end; pool.n++) {
             pool.add(indexItem(poolItems[pool.n], pool.n));
             processed++;
           }
-          if (deadline?.timeRemaining?.() <= 4 || !deadline) {
+          if (deadline ? deadline.timeRemaining?.() <= 4 : nowMs() - tChunkStart >= 6) {
             break;
           }
         }
@@ -3143,7 +3144,7 @@
 
     rebuildIndex();
 
-    function searchAndRankPools(pools, query) {
+    function searchAndRankPools(pools, query, syncThreshold = SYNC_INDEX_THRESHOLD) {
       const normQ = normalizeStr(query);
       if (!normQ) return [];
       const activePools = [];
@@ -3269,12 +3270,15 @@
                 evaluateItem(bucket[i], bucket[i]._r);
               }
             }
-            if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
+            if (dataLen > syncThreshold && nowMs() - tColdStart >= 6) {
               coldBudgetExhausted = true;
             }
             // 2) Scan & index forward in pre-sorted pool within shared 6ms frame budget
-            //    (compact prefix shards <= 2000 items always index to completion so homonyms are never dropped under CPU jitter)
-            if ((!coldBudgetExhausted || dataLen <= 2000) && tier1.length < maxResults * 2) {
+            //    (small pools <= syncThreshold always index to completion synchronously)
+            if (
+              (!coldBudgetExhausted || dataLen <= syncThreshold) &&
+              tier1.length < maxResults * 2
+            ) {
               while (poolIdx.n < dataLen) {
                 const item = indexItem(data[poolIdx.n], poolIdx.n);
                 poolIdx.add(item);
@@ -3283,7 +3287,7 @@
                 coldScanned++;
                 if ((coldScanned & 127) === 0) {
                   if (tier1.length >= maxResults * 2) break;
-                  if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
+                  if (dataLen > syncThreshold && nowMs() - tColdStart >= 6) {
                     coldBudgetExhausted = true;
                     break;
                   }
@@ -3467,13 +3471,9 @@
         let dedupeKey = norm;
         if (r.item && typeof r.item === 'object') {
           const pid =
-            r.item.player_id !== undefined && r.item.player_id !== null && r.item.player_id !== ''
-              ? String(r.item.player_id)
-              : null;
+            r.item.player_id != null && r.item.player_id !== '' ? String(r.item.player_id) : null;
           const cid =
-            r.item.club_id !== undefined && r.item.club_id !== null && r.item.club_id !== ''
-              ? String(r.item.club_id)
-              : null;
+            r.item.club_id != null && r.item.club_id !== '' ? String(r.item.club_id) : null;
           if (pid !== null) {
             dedupeKey = `pid:${pid}`;
           } else if (cid !== null) {
@@ -3482,20 +3482,10 @@
             const natKey =
               r.item._ck !== undefined
                 ? r.item._ck
-                : normalizeStr(
-                    canonicalizeCountry(
-                      r.item.Nationality ||
-                        r.item.nationality ||
-                        r.item.country ||
-                        r.item.country_of_citizenship ||
-                        ''
-                    )
-                  );
+                : normalizeStr(canonicalizeCountry(getNat(r.item)));
             if (natKey) {
-              const rawPos = String(r.item.Position || r.item.position || '')
-                .trim()
-                .toLowerCase();
-              const roleBucket = rawPos === 'goalkeeper' ? 'gk' : 'outfield';
+              const roleBucket =
+                String(getPos(r.item)).trim().toLowerCase() === 'goalkeeper' ? 'gk' : 'outfield';
               dedupeKey = `${norm}|${natKey}|${roleBucket}`;
             } else if (r.item.id) {
               dedupeKey = `${norm}|${r.item.id}`;
@@ -3720,12 +3710,7 @@
             (/\(\s*all\s*\)$/i.test(itemLabel) ||
               (typeof item === 'object' &&
                 (/\(\s*all\s*\)$/i.test(item.Name || item.name || item.player_name || '') ||
-                  (!item.Position &&
-                    !item.position &&
-                    !item.Nationality &&
-                    !item.nationality &&
-                    !item.country &&
-                    !item.country_of_citizenship))));
+                  (!getPos(item) && !getNat(item)))));
           if (badgeText && !isAllAlias) {
             const disambig =
               item && typeof item === 'object'
@@ -3863,24 +3848,19 @@
         if (statusEl) statusEl.textContent = '';
         return Promise.resolve([]);
       }
-      if (!catalogType) {
-        lastFetchError = false;
-        activeRenderPools = [cfg.data];
+      const renderPools = (pools, failed) => {
+        lastFetchError = failed;
+        activeRenderPools = pools;
         activeRenderQuery = q;
-        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
-        renderList(matches, q, { fetchError: false });
-        return Promise.resolve(matches);
-      }
+        const matches = searchAndRankPools(pools, q).slice(0, maxResults);
+        renderList(matches, q, { fetchError: failed });
+        return matches;
+      };
+
+      if (!catalogType) return Promise.resolve(renderPools([cfg.data], false));
 
       const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-      if (cached !== null) {
-        lastFetchError = false;
-        activeRenderPools = [cfg.data, cached];
-        activeRenderQuery = q;
-        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
-        renderList(matches, q, { fetchError: false });
-        return Promise.resolve(matches);
-      }
+      if (cached !== null) return Promise.resolve(renderPools([cfg.data, cached], false));
 
       // Subtle loading indicator only if fetch takes >120ms
       loadingTimer = setTimeout(() => {
@@ -3894,11 +3874,7 @@
       const finishFetch = (failed, poolSource) => {
         clearTimeout(loadingTimer);
         if (mySeq !== requestSeq || input.value.trim() !== q) return null;
-        lastFetchError = failed;
-        activeRenderPools = [cfg.data, poolSource];
-        activeRenderQuery = q;
-        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
-        renderList(matches, q, { fetchError: failed });
+        const matches = renderPools([cfg.data, poolSource], failed);
         if (opts?.focusInput) input.focus();
         return matches;
       };
@@ -3926,12 +3902,21 @@
       clearTimeout(loadingTimer);
       selectedItem = null; // typing invalidates a previous selection
       ++requestSeq; // invalidate any in-flight request immediately
-      debounceTimer = setTimeout(
-        () => {
-          runQuery(input.value);
-        },
-        catalogType ? 20 : 80
-      );
+      let delay = 80;
+      if (catalogType) {
+        const q = String(input.value || '').trim();
+        delay =
+          !q || q.length < getMinQueryLength() || FootyCatalog.getCachedForQuery(catalogType, q)
+            ? 20
+            : typeof cfg.remoteDebounceMs === 'number'
+              ? cfg.remoteDebounceMs
+              : FootyCatalog.isSplitPrefix?.(catalogType, q)
+                ? 220
+                : 150;
+      }
+      debounceTimer = setTimeout(() => {
+        runQuery(input.value);
+      }, delay);
     });
 
     input.addEventListener('keydown', (e) => {
@@ -4009,7 +3994,7 @@
               FootyCatalog.getLoadedItems(catalogType),
           ]
         : [cfg.data];
-      const matches = searchAndRankPools(pools, q);
+      const matches = searchAndRankPools(pools, q, 2000);
       return matches.length > 0 ? matches[0] : null;
     };
 
@@ -4030,17 +4015,10 @@
 
       const local = Array.isArray(cfg.data) ? cfg.data : [];
       const normQ = normalizeStr(q);
-      const findExact = (arr) => {
-        for (let i = 0; i < arr.length; i++) {
-          const it = arr[i];
-          if (it && normalizeStr(getItemLabel(it)) === normQ) return it;
-        }
-        for (let i = 0; i < arr.length; i++) {
-          const it = arr[i];
-          if (it && matchFn(it, q)) return it;
-        }
-        return null;
-      };
+      const findExact = (arr) =>
+        arr.find((it) => it && normalizeStr(getItemLabel(it)) === normQ) ||
+        arr.find((it) => it && matchFn(it, q)) ||
+        null;
 
       const localExact = findExact(local);
       if (localExact) {
@@ -4069,7 +4047,7 @@
       }
 
       if (exactOnly) return null;
-      const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q);
+      const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000);
       return ranked.length > 0 ? ranked[0] : null;
     };
 
@@ -7906,9 +7884,12 @@
       })
       .join('');
 
+    const existingLeaguesEl = container.querySelector?.('.fa-suggestions-leagues');
+    const leaguesStripHtml = existingLeaguesEl ? existingLeaguesEl.outerHTML : '';
+
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {

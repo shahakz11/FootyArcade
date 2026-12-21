@@ -302,6 +302,42 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/top-scorers-strategy/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/guides/this-and-that-strategy/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/this-and-that-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-esto-y-aquello/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/this-and-that-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/played-with-strategy/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/played-with-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-jugo-con/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/played-with-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/passport-fc-strategy/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/passport-fc-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-pasaporte-fc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/passport-fc-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/guides/anyone-but-strategy/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/anyone-but-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/anyone-but-strategy/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/guides/daily-football-trivia-alternatives/</loc>
     <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
@@ -801,6 +837,42 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/top-scorers-strategy/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-maximos-goleadores/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/top-scorers-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-esto-y-aquello/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/this-and-that-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-esto-y-aquello/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/this-and-that-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-jugo-con/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/played-with-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-jugo-con/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/played-with-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-pasaporte-fc/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/passport-fc-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-pasaporte-fc/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/passport-fc-strategy/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/estrategia-cualquiera-menos/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/anyone-but-strategy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-cualquiera-menos/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/anyone-but-strategy/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/</loc>

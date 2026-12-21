@@ -29,7 +29,7 @@ import json
 import os
 import re
 
-from scripts.build_geo_surfaces import format_lives_label
+from scripts.build_geo_surfaces import format_lives_label, load_seo_metadata
 from scripts.jsonld_graph import (
     DATE_PUBLISHED,
     ORG_ID,
@@ -534,6 +534,100 @@ def _build_faqs(league_slug, mode, records, pack_total, lives_label, is_es):
     ]
 
 
+def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
+    """Build league-adapted HowTo name, description, and 3 HowToSteps from data/seo_metadata.json."""
+    is_es = lang == "es"
+    lmeta = LEAGUE_META[entry["league_slug"]]
+    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+    mname = mode["name_es"] if is_es else mode["name_en"]
+    gid = mode["game_id"]
+    unit = mode["unit_es"] if is_es else mode["unit_en"]
+
+    base_steps = (
+        seo_metadata.get(gid, {}).get(lang, {}).get("jsonld", {}).get("howto_steps", [])
+        if seo_metadata
+        else []
+    )
+
+    if is_es:
+        howto_name = f"Cómo jugar a {mname} de la {lname}"
+        howto_desc = (
+            f"Instrucciones paso a paso para jugar a {mname} de la {lname} "
+            f"({pack_total} {unit}) en Playmaker."
+        )
+    else:
+        howto_name = f"How to Play {lname} {mname}"
+        howto_desc = (
+            f"Step-by-step instructions for playing {lname} {mname} "
+            f"({pack_total} {unit}) on Playmaker."
+        )
+
+    adapted_steps = []
+    for idx, step in enumerate(base_steps):
+        step_name = step["name"]
+        step_text = step["text"]
+        if is_es:
+            if gid == "club_connect" and idx == 2:
+                step_text = step_text.replace(
+                    "mantener tu racha diaria",
+                    f"completar los {pack_total} {unit} de la {lname}",
+                )
+            elif gid == "top_transfers" and idx == 0:
+                step_text = (
+                    f"Revisa el club destacado de la {lname} en este ranking de los "
+                    f"10 fichajes récord ({pack_total} {unit} disponibles)."
+                )
+            elif gid == "top_transfers" and idx == 2:
+                step_text = step_text.replace(
+                    "mantener tu racha diaria",
+                    f"avanzar por el paquete de la {lname} sin tocar tu racha diaria",
+                )
+            elif gid == "top_scorers" and idx == 0:
+                step_text = (
+                    f"Consulta la temporada destacada de la {lname} "
+                    f"({pack_total} {unit} de 2012/13 a 2025/26)."
+                )
+            elif gid == "top_scorers" and idx == 2:
+                step_text = (
+                    f"Desbloquea pistas de nacionalidad o partidos en casillas difíciles "
+                    f"y usa Anterior/Siguiente para recorrer las {pack_total} {unit} de la {lname}."
+                )
+        else:
+            if gid == "club_connect" and idx == 2:
+                step_text = step_text.replace(
+                    "daily streak",
+                    f"{lname} pack score across all {pack_total} {unit}",
+                )
+            elif gid == "top_transfers" and idx == 0:
+                step_text = (
+                    f"Check the featured {lname} club for this top 10 record transfer "
+                    f"leaderboard ({pack_total} {unit} in this pack)."
+                )
+            elif gid == "top_transfers" and idx == 2:
+                step_text = step_text.replace(
+                    "protect your daily streak",
+                    f"sweep the {lname} pack without affecting your global daily streak",
+                )
+            elif gid == "top_scorers" and idx == 0:
+                step_name = f"Check the {lname} Scoring Season"
+                step_text = (
+                    f"Review the featured {lname} single-season top-10 leaderboard "
+                    f"({pack_total} {unit} from 2012/13 to 2025/26)."
+                )
+            elif gid == "top_scorers" and idx == 2:
+                step_text = (
+                    f"Unlock nationality or appearance hints on tough slots and use Prev/Next "
+                    f"to play through all {pack_total} {lname} {unit}."
+                )
+        adapted_steps.append({"name": step_name, "text": step_text})
+
+    return {
+        "name": howto_name,
+        "description": howto_desc,
+        "steps": adapted_steps,
+    }
+
+
 def _render_jsonld(
     entry,
     mode,
@@ -541,6 +635,7 @@ def _render_jsonld(
     title,
     desc,
     faqs,
+    howto,
     games,
     lang,
     date_modified,
@@ -552,7 +647,9 @@ def _render_jsonld(
     canonical_path = entry["es_path"] if is_es else entry["en_path"]
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    leagues_url = f"{SITE_URL}/es/ligas/" if is_es else f"{SITE_URL}/leagues/"
     hub_url = f"{SITE_URL}{lmeta['hub_es'] if is_es else lmeta['hub_en']}"
+    leaf_label = mname if is_es else f"{lname} {mname}"
 
     graph = [
         build_organization_node(games=games, lang=lang),
@@ -583,11 +680,27 @@ def _render_jsonld(
         },
         build_breadcrumb_node(
             [
-                ("Playmaker", home_url),
-                (f"{lname} Trivia" if not is_es else f"Trivia {lname}", hub_url),
-                (f"{lname} {mname}", canonical_url),
+                ("Inicio" if is_es else "Home", home_url),
+                ("Ligas" if is_es else "Leagues", leagues_url),
+                (lname, hub_url),
+                (leaf_label, canonical_url),
             ],
         ),
+        {
+            "@type": "HowTo",
+            "@id": f"{canonical_url}#howto",
+            "name": howto["name"],
+            "description": howto["description"],
+            "step": [
+                {
+                    "@type": "HowToStep",
+                    "position": idx,
+                    "name": step["name"],
+                    "text": step["text"],
+                }
+                for idx, step in enumerate(howto["steps"], start=1)
+            ],
+        },
         {
             "@type": "FAQPage",
             "@id": f"{canonical_url}#faq",
@@ -658,6 +771,11 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
             ' <span aria-hidden="true">·</span> '
             f'<a href="{guide_href}" class="text-accent hover:underline font-bold">Guía de Estrategia de {html_lib.escape(mname)}</a>'
         )
+        sibling_label = f"Más modos de la {lname}:"
+        breadcrumb_aria = "Ruta de navegación"
+        home_href, home_label = "/es/", "Inicio"
+        leagues_href, leagues_label = "/es/ligas/", "Ligas"
+        leaf_label = mname
     else:
         heading = f"{lname} {mname}: Verified Competition Stats & Tactics"
         stats_p = (
@@ -687,9 +805,40 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
             ' <span aria-hidden="true">·</span> '
             f'<a href="{guide_href}" class="text-accent hover:underline font-bold">{html_lib.escape(mname)} Strategy Guide</a>'
         )
+        sibling_label = f"More {lname} Modes:"
+        breadcrumb_aria = "Breadcrumb"
+        home_href, home_label = "/", "Home"
+        leagues_href, leagues_label = "/leagues/", "Leagues"
+        leaf_label = f"{lname} {mname}"
+
+    league_slug = entry["league_slug"]
+    sibling_links = []
+    for other in PROMOTED_MODES:
+        if other["game_id"] == gid:
+            continue
+        other_entry = PROMOTED_ROUTE_MAP[(league_slug, other["game_id"])]
+        other_href = other_entry["es_path"] if is_es else other_entry["en_path"]
+        other_name = other["name_es"] if is_es else other["name_en"]
+        sibling_links.append(
+            f'<a href="{other_href}" class="text-accent hover:underline font-bold">{html_lib.escape(other_name)}</a>'
+        )
+    sibling_links_html = ' <span aria-hidden="true">·</span> '.join(sibling_links)
+
+    breadcrumb_nav_html = (
+        f'            <nav aria-label="{breadcrumb_aria}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">\n'
+        f'                <a href="{home_href}" class="hover:text-on-background transition-colors">{html_lib.escape(home_label)}</a>\n'
+        '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
+        f'                <a href="{leagues_href}" class="hover:text-on-background transition-colors">{html_lib.escape(leagues_label)}</a>\n'
+        '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
+        f'                <a href="{hub_href}" class="hover:text-on-background transition-colors">{html_lib.escape(lname)}</a>\n'
+        '                <span aria-hidden="true" class="text-on-surface-variant">/</span>\n'
+        f'                <span class="text-accent font-semibold" aria-current="page">{html_lib.escape(leaf_label)}</span>\n'
+        "            </nav>\n"
+    )
 
     return (
         "<!-- GEO:ARTICLE_START -->\n"
+        f"{breadcrumb_nav_html}"
         '            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">\n'
         '                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">\n'
         f"                    {html_lib.escape(heading)}\n"
@@ -706,13 +855,14 @@ def _render_editorial_article(entry, mode, records, pack_total, lives_label, is_
         '                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">\n'
         f"                    <p><strong>{html_lib.escape(cov_label)}</strong> {html_lib.escape(cov_text)}</p>\n"
         f"                    <p>{links_html}</p>\n"
+        f"                    <p><strong>{html_lib.escape(sibling_label)}</strong> {sibling_links_html}</p>\n"
         "                </div>\n"
         "            </article>\n"
         "<!-- GEO:ARTICLE_END -->"
     )
 
 
-def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, is_es):
+def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, howto, is_es):
     lmeta = LEAGUE_META[entry["league_slug"]]
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
@@ -746,6 +896,17 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, is_es):
         for k, v in rows
     )
 
+    howto_steps_html = "\n".join(
+        f"""                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">{idx:02d}</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">{html_lib.escape(step["name"])}</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">{html_lib.escape(step["text"])}</p>
+                        </div>
+                    </li>"""
+        for idx, step in enumerate(howto["steps"], start=1)
+    )
+
     faq_items_html = "\n".join(
         f"""                    <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -769,6 +930,14 @@ def _render_howto_faq(entry, mode, pack_total, lives_label, faqs, is_es):
                         </tbody>
                     </table>
                 </div>
+            </section>
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    {html_lib.escape(howto["name"])}
+                </h2>
+                <ol class="space-y-4">
+{howto_steps_html}
+                </ol>
             </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-mode-faq-heading">
                 <h2 id="league-mode-faq-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -846,6 +1015,8 @@ def render_league_mode_page(
 
     title, desc = _build_title_and_desc(league_slug, mode, pack_total, is_es=is_es)
     faqs = _build_faqs(league_slug, mode, records, pack_total, lives_label, is_es=is_es)
+    seo_metadata = load_seo_metadata(root_dir=root_dir)
+    howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 
     # 1. Rewrite relative asset & sibling links
     html_text = _rewrite_relative_paths(html_text, is_es=is_es)
@@ -976,7 +1147,7 @@ def render_league_mode_page(
         flags=re.DOTALL,
     )
 
-    # 6. Replace JSON-LD, Editorial Article, and Quick Facts + FAQ accordion
+    # 6. Replace JSON-LD, Editorial Article, and Quick Facts + How-To + FAQ accordion
     jsonld_block = _render_jsonld(
         entry=entry,
         mode=mode,
@@ -984,6 +1155,7 @@ def render_league_mode_page(
         title=title,
         desc=desc,
         faqs=faqs,
+        howto=howto,
         games=games,
         lang=lang,
         date_modified=resolved_date,
@@ -1018,6 +1190,7 @@ def render_league_mode_page(
         pack_total=pack_total,
         lives_label=lives_label,
         faqs=faqs,
+        howto=howto,
         is_es=is_es,
     )
     html_text = re.sub(

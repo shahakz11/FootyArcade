@@ -827,8 +827,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            73,
-            f"Expected 73 non-game HTML pages, found {len(non_game_pages)}",
+            81,
+            f"Expected 81 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:
@@ -1321,8 +1321,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            73,
-            f"Expected 73 non-game HTML pages, found {len(non_game_pages)}",
+            81,
+            f"Expected 81 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, "r", encoding="utf-8") as f:

@@ -3838,6 +3838,30 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "0.85",
         ),
         (
+            "guides/this-and-that-strategy/",
+            "es/guias/estrategia-esto-y-aquello/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/played-with-strategy/",
+            "es/guias/estrategia-jugo-con/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/passport-fc-strategy/",
+            "es/guias/estrategia-pasaporte-fc/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/anyone-but-strategy/",
+            "es/guias/estrategia-cualquiera-menos/",
+            "monthly",
+            "0.85",
+        ),
+        (
             "guides/daily-football-trivia-alternatives/",
             "es/guias/alternativas-trivia-futbol-diaria/",
             "monthly",

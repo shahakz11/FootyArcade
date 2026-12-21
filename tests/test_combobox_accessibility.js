@@ -570,7 +570,7 @@ async function runTests() {
 
   errInput.value = 'Bellingham';
   errInput._dispatch('input');
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
 
   assert.strictEqual(
     errDropdown.hasFetchError(),
@@ -663,7 +663,7 @@ async function runTests() {
   FootyUI.FootyCatalog.clearCache();
   errInput.value = 'Pedri';
   errInput._dispatch('input');
-  await new Promise((r) => setTimeout(r, 175));
+  await new Promise((r) => setTimeout(r, 320));
   assert.strictEqual(
     errList.classList.contains('hidden'),
     false,
@@ -708,7 +708,7 @@ async function runTests() {
   ]);
   errInput.value = 'Kroos';
   errInput._dispatch('input');
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   assert.strictEqual(
     errList.classList.contains('hidden'),
     false,
@@ -745,7 +745,7 @@ async function runTests() {
   global.FootyI18n.setLang('es');
   errInput.value = 'Zidane';
   errInput._dispatch('input');
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 210));
   await new Promise((r) => setTimeout(r, 270));
   assert.strictEqual(
     offlineStatus.textContent,

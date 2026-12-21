@@ -1333,8 +1333,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            120,
-            f"Expected 120 canonical sitemap URLs, found {len(url_entries)}",
+            128,
+            f"Expected 128 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1758,8 +1758,8 @@ class TestGeoParity(unittest.TestCase):
                     game_cfg, missing_markers_tpl, games=self.games, root_dir=ROOT_DIR
                 )
 
-    def test_llms_txt_120_sitemap_url_parity_and_dynamic_llms_full_counts(self):
-        """Verify llms.txt and llms-full.txt cover all 120 canonical sitemap URLs and compute counts dynamically."""
+    def test_llms_txt_128_sitemap_url_parity_and_dynamic_llms_full_counts(self):
+        """Verify llms.txt and llms-full.txt cover all 128 canonical sitemap URLs and compute counts dynamically."""
         import xml.etree.ElementTree as ET
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
@@ -1768,7 +1768,7 @@ class TestGeoParity(unittest.TestCase):
         sitemap_urls = [
             el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
         ]
-        self.assertEqual(len(sitemap_urls), 120)
+        self.assertEqual(len(sitemap_urls), 128)
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1803,9 +1803,9 @@ class TestGeoParity(unittest.TestCase):
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
         )
-        self.assertEqual((total_urls, core_urls, dated_urls), (120, 106, 14))
+        self.assertEqual((total_urls, core_urls, dated_urls), (128, 114, 14))
         self.assertIn(
-            "120 canonical EN/ES URLs: 106 core pages + 14 rolling dated answer archives",
+            "128 canonical EN/ES URLs: 114 core pages + 14 rolling dated answer archives",
             llms_full_txt,
         )
         self.assertNotIn("118 canonical EN/ES URLs", llms_full_txt)
@@ -1814,7 +1814,7 @@ class TestGeoParity(unittest.TestCase):
         fewer_games = self.live_games[:-1]
         rendered_fewer = build_geo_surfaces.render_llms_full_txt(fewer_games, root_dir=ROOT_DIR)
         self.assertIn(
-            "118 canonical EN/ES URLs: 104 core pages + 14 rolling dated answer archives",
+            "126 canonical EN/ES URLs: 112 core pages + 14 rolling dated answer archives",
             rendered_fewer,
         )
 

@@ -2180,6 +2180,1061 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             ],
         },
     },
+    "this_and_that_strategy": {
+        "en": {
+            "route_key": "this_and_that_strategy",
+            "game_id": "this_and_that",
+            "accent": "#c084fc",
+            "icon": "join_inner",
+            "title": "This & That Strategy: Football Grid Guide | Playmaker",
+            "description": (
+                "Master Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz "
+                "with Transfermarkt benchmarks, club overlaps, and 5-life strategy."
+            ),
+            "h1_prefix": "THIS & THAT",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to clear Playmaker's daily Football Grid and Immaculate Grid-style dual-criteria "
+                "boards across 360 verified Transfermarkt and Wikidata intersections."
+            ),
+            "crumb_label": "This & That Strategy",
+            "cta_label": "Play Today's This & That",
+            "summary_label": "HOW THIS & THAT (FOOTBALL GRID) WORKS IN PLAYMAKER",
+            "summary_body": (
+                "This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection "
+                "trivia game. Instead of picking one player per square, each daily board presents two "
+                "verified career statements—such as two European clubs, a club and a FIFA nationality, "
+                "a club and an MLS or Saudi Pro League spell, or a club and a major honour—and challenges "
+                "you to name every qualifying footballer before losing your 5 lives. All 360 boards are "
+                "grounded in Transfermarkt senior career records (1990 to June 2026) paired with Wikidata "
+                "honours for UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026)."
+            ),
+            "table_id": "this-and-that-benchmarks-table-heading",
+            "table_h2": "VERIFIED TRANSFERMARKT & WIKIDATA INTERSECTION BENCHMARKS",
+            "table_pill": "360 BOARDS · 4 CATEGORIES · 5 LIVES",
+            "table_headers": [
+                "Intersection Type",
+                "Verified Criteria Pair",
+                "Answer Count",
+                "Verified Matching Players & Tactical Cue",
+            ],
+            "table_rows": [
+                (
+                    "Club × Club (185 boards)",
+                    "Chelsea + Bayern Munich",
+                    "5 players",
+                    "Michael Ballack, Arjen Robben, Claudio Pizarro, Brian Laudrup, Nicolas Jackson — scan both marquee transfers and recent loans.",
+                ),
+                (
+                    "Club × Club (185 boards)",
+                    "Barcelona + Bayern Munich",
+                    "7 players",
+                    "Philippe Coutinho, Robert Lewandowski, Arturo Vidal, Mark van Bommel, Pepe Reina — check goalkeeper and midfield bridges.",
+                ),
+                (
+                    "Club × Club (185 boards)",
+                    "Real Madrid + Napoli",
+                    "6 players",
+                    "Fabio Cannavaro, Gonzalo Higuaín, José Callejón, Miguel Gutiérrez, Raúl Albiol — remember 2013 Rafa Benítez triple-move era.",
+                ),
+                (
+                    "Club × Club (185 boards)",
+                    "Real Madrid + Porto",
+                    "7 players",
+                    "Iker Casillas, Casemiro, Danilo, James Rodríguez, Pepe — watch for late-career club switches and Brazilian defenders.",
+                ),
+                (
+                    "Club × Club (185 boards)",
+                    "Liverpool + Fiorentina",
+                    "6 players",
+                    "Mohamed Salah, Federico Chiesa, Arthur Melo, Alberto Aquilani, Mohamed Sissoko — short Serie A loans still count.",
+                ),
+                (
+                    "Trophy × Club (19 boards)",
+                    "FIFA World Cup + Tottenham Hotspur",
+                    "6 players",
+                    "Jürgen Klinsmann, Cristian Romero, Hugo Lloris, Fernando Llorente, Juan Foyth — check 2018 France and 2022 Argentina squads.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "FOOTBALL GRID MENTAL SCANNING",
+                    "title": "Sweep by Coaching Eras and Transfer Pipelines Before Guessing",
+                    "paragraphs": [
+                        "Players coming from Immaculate Grid or classic 3x3 Football Grid games are used to hunting a single obscure name. In This & That, you need every qualifying player on the board—typically between 5 and 7 footballers—while protecting 5 lives. That flips the optimal strategy: start with guaranteed modern headliners first, then systematically sweep by transfer era rather than jumping randomly across decades.",
+                        "Across Playmaker's 360 verified boards (185 club-club, 142 club-nation, 19 trophy-club, and 14 club-league matchups), coaching pipelines explain a huge share of overlaps. For example, Real Madrid + Napoli immediately unlocks Gonzalo Higuaín, José Callejón, and Raúl Albiol from the same 2013 window, plus Fabio Cannavaro. Similarly, Chelsea + Bayern Munich spans both 2000s icons (Michael Ballack, Arjen Robben, Claudio Pizarro) and modern moves (Nicolas Jackson).",
+                        "Once the headline attackers and midfielders are placed, deliberately scan goalkeepers and backup defenders. Players like Pepe Reina (Barcelona + Bayern Munich), Iker Casillas (Real Madrid + Porto), or Hugo Lloris (FIFA World Cup + Tottenham Hotspur) are frequently the missing slot that saves a 5-life streak.",
+                    ],
+                    "tip": "Always sweep in chronological waves—2020s, 2010s, 2000s, 1990s—so you never overlook a recent loanee or veteran goalkeeper.",
+                },
+                {
+                    "num": "02",
+                    "badge": "HONOURS, LOANS & LEAGUE ROSTERS",
+                    "title": "How Trophy × Club and MLS / Saudi Pro League Intersections Are Verified",
+                    "paragraphs": [
+                        "Unlike transfer-fee modes that exclude loans, This & That counts verified senior club spells on Transfermarkt from 1990 through June 2026—including short loans that produced official appearances (such as Arthur Melo at Liverpool and Fiorentina, or Philippe Coutinho at Barcelona and Bayern Munich). Youth-only academy spells without senior appearances do not qualify.",
+                        "For the 19 trophy-club boards, honours are synced from Wikidata across three competitions with explicit date windows: UEFA Champions League winners (1990–2026), FIFA World Cup winners (1990–2026), and Ballon d'Or winners (1956–2026). Crucially, a player does not have to win the trophy while at the named club—they simply need to satisfy both statements independently across their career.",
+                        "The 14 club-league boards pair major European clubs with MLS or Saudi Pro League rosters. When you see one of those prompts, scan late-career European stars who moved to Inter Miami, LA Galaxy, Al-Hilal, Al-Nassr, or Al-Ittihad alongside South American internationals who passed through both leagues.",
+                    ],
+                    "tip": "On Trophy × Club boards, check both directions: stars who won the World Cup before joining the club (like Jürgen Klinsmann) and players who won it later.",
+                },
+                {
+                    "num": "03",
+                    "badge": "HINTS, LIVES & VAR VERIFICATION",
+                    "title": "Spend Position Hints Before Risking Your Final Life",
+                    "paragraphs": [
+                        "Every incorrect guess in This & That deducts 1 of your 5 lives, whereas valid matches fill the board and reveal verified career details. When 1 or 2 slots remain, use the built-in nationality and position hints to narrow the remaining player's profile instead of firing a low-percentage guess from memory.",
+                        "Finally, This & That supports live automated Check VAR appeals right inside the board.",
+                    ],
+                    "tip": "If two slots remain on a Club × Club board, reveal the position hint first—knowing the missing name is a goalkeeper or defender narrows the pool immediately.",
+                },
+            ],
+            "faqs": [
+                (
+                    "Is This & That similar to Football Grid or Immaculate Grid?",
+                    "Yes. This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection challenge, where you clear every qualifying player matching two verified career criteria instead of filling a single square.",
+                ),
+                (
+                    "How many lives do you get in This & That?",
+                    "You start with 5 lives per daily board. Each wrong guess deducts 1 life, while every valid player fills a slot on the intersection board.",
+                ),
+                (
+                    "Do loan spells count in This & That?",
+                    "Yes. Verified senior club spells since 1990—including loans with official senior appearances—qualify under Transfermarkt records updated to June 2026.",
+                ),
+                (
+                    "Does This & That support Check VAR appeals?",
+                    "Yes. This & That includes Playmaker's live Check VAR appeal button to audit contested answers and spelling aliases against verified Transfermarkt records.",
+                ),
+                (
+                    "Which major trophies appear on This & That boards?",
+                    "Honour statements cover UEFA Champions League (1990–2026), FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) winners synced from Wikidata.",
+                ),
+                (
+                    "When does a new This & That puzzle release?",
+                    "A new board unlocks every day at 00:00 UTC alongside all 12 Playmaker modes, with a playable 7-day back-in-time archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "this_and_that_strategy",
+            "game_id": "this_and_that",
+            "accent": "#c084fc",
+            "icon": "join_inner",
+            "title": "Estrategia Esto y Aquello: Cuadrícula de Fútbol | Playmaker",
+            "description": (
+                "Domina la Cuadrícula de Fútbol diaria de Playmaker con ejemplos verificados de "
+                "Transfermarkt y Wikidata, intersecciones de clubes y 5 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "ESTO Y AQUELLO",
+            "subtitle": (
+                "Cómo resolver la Cuadrícula de Fútbol diaria de Playmaker a través de 360 "
+                "intersecciones verificadas de Transfermarkt y Wikidata con 5 vidas."
+            ),
+            "crumb_label": "Estrategia Esto y Aquello",
+            "cta_label": "Jugar Esto y Aquello de Hoy",
+            "summary_label": "CÓMO FUNCIONA ESTO Y AQUELLO (CUADRÍCULA DE FÚTBOL)",
+            "summary_body": (
+                "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker al estilo Football Grid "
+                "e Immaculate Grid. Cada tablero presenta dos afirmaciones verificadas —dos clubes "
+                "europeos, club y nacionalidad FIFA, club y etapa en MLS o Liga Pro Saudí, o club y gran "
+                "título— y te reta a nombrar a todos los futbolistas que cumplen ambas condiciones antes "
+                "de agotar tus 5 vidas. Los 360 tableros combinan historiales sénior de Transfermarkt "
+                "(1990 a junio de 2026) con títulos de Champions League, Mundial (1990–2026) y Balón "
+                "de Oro (1956–2026) sincronizados desde Wikidata."
+            ),
+            "table_id": "this-and-that-benchmarks-table-heading",
+            "table_h2": "INTERSECCIONES VERIFICADAS EN TRANSFERMARKT Y WIKIDATA",
+            "table_pill": "360 TABLEROS · 4 CATEGORÍAS · 5 VIDAS",
+            "table_headers": [
+                "Tipo de Intersección",
+                "Par de Criterios Verificado",
+                "Total Válidos",
+                "Jugadores Verificados y Clave Táctica",
+            ],
+            "table_rows": [
+                (
+                    "Club × Club (185 tableros)",
+                    "Chelsea + Bayern Munich",
+                    "5 jugadores",
+                    "Michael Ballack, Arjen Robben, Claudio Pizarro, Brian Laudrup, Nicolas Jackson — combina estrellas clásicas y cesiones recientes.",
+                ),
+                (
+                    "Club × Club (185 tableros)",
+                    "Barcelona + Bayern Munich",
+                    "7 jugadores",
+                    "Philippe Coutinho, Robert Lewandowski, Arturo Vidal, Mark van Bommel, Pepe Reina — no olvides porteros ni mediocentros puente.",
+                ),
+                (
+                    "Club × Club (185 tableros)",
+                    "Real Madrid + Napoli",
+                    "6 jugadores",
+                    "Fabio Cannavaro, Gonzalo Higuaín, José Callejón, Miguel Gutiérrez, Raúl Albiol — recuerda el bloque de fichajes de 2013.",
+                ),
+                (
+                    "Club × Club (185 tableros)",
+                    "Real Madrid + Porto",
+                    "7 jugadores",
+                    "Iker Casillas, Casemiro, Danilo, James Rodríguez, Pepe — revisa veteranos de cierre de carrera y defensas brasileños.",
+                ),
+                (
+                    "Club × Club (185 tableros)",
+                    "Liverpool + Fiorentina",
+                    "6 jugadores",
+                    "Mohamed Salah, Federico Chiesa, Arthur Melo, Alberto Aquilani, Mohamed Sissoko — las cesiones cortas también cuentan.",
+                ),
+                (
+                    "Título × Club (19 tableros)",
+                    "Copa del Mundo + Tottenham Hotspur",
+                    "6 jugadores",
+                    "Jürgen Klinsmann, Cristian Romero, Hugo Lloris, Fernando Llorente, Juan Foyth — cruza campeones de 2018 y 2022.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "BARRIDO DE CUADRÍCULA DE FÚTBOL",
+                    "title": "Recorre Épocas de Entrenadores y Puentes de Fichajes Antes de Arriesgar",
+                    "paragraphs": [
+                        "A diferencia de una cuadrícula 3x3 donde basta un nombre por casilla, en Esto y Aquello debes completar todos los futbolistas que cumplen ambos criterios —normalmente entre 5 y 7 nombres— protegiendo tus 5 vidas. La mejor táctica consiste en asegurar primero a las figuras modernas evidentes y luego barrer década por década.",
+                        "En los 360 tableros verificados de Playmaker (185 club-club, 142 club-selección, 19 título-club y 14 club-liga), los entrenadores y ventanas concretas explican gran parte de los cruces. Por ejemplo, Real Madrid + Napoli desbloquea de golpe a Gonzalo Higuaín, José Callejón y Raúl Albiol de la etapa 2013, junto a Fabio Cannavaro.",
+                        "Cuando completes los atacantes más famosos, repasa siempre porteros y centrales: nombres como Pepe Reina (Barcelona + Bayern Munich), Iker Casillas (Real Madrid + Porto) o Hugo Lloris (Copa del Mundo + Tottenham) suelen ser la pieza decisiva para cerrar el tablero sin fallos.",
+                    ],
+                    "tip": "Barre siempre en orden cronológico —años 2020, 2010, 2000 y 1990— para no pasar por alto cedidos recientes ni porteros veteranos.",
+                },
+                {
+                    "num": "02",
+                    "badge": "TÍTULOS, CESIONES Y PLANTILLAS DE LIGA",
+                    "title": "Cómo Se Verifican Títulos, Cesiones y Etapas en MLS o Liga Pro Saudí",
+                    "paragraphs": [
+                        "A diferencia de los modos de traspasos por importe que excluyen cesiones, Esto y Aquello valida etapas sénior oficiales en Transfermarkt desde 1990 hasta junio de 2026, incluidas cesiones con partidos oficiales (como Arthur Melo en Liverpool y Fiorentina, o Philippe Coutinho en Barcelona y Bayern Munich).",
+                        "En los 19 tableros de título × club, los palmarés provienen de Wikidata con ventanas claras: UEFA Champions League (1990–2026), Copa del Mundo (1990–2026) y Balón de Oro (1956–2026). El jugador no necesita haber ganado el título en ese club concreto: basta con cumplir ambas condiciones a lo largo de su carrera.",
+                        "Los 14 tableros de club × liga cruzan grandes equipos europeos con plantillas de MLS o Liga Pro Saudí. Piensa tanto en estrellas europeas que cerraron su carrera en Estados Unidos o Arabia Saudí como en internacionales sudamericanos que pasaron por ambas competiciones.",
+                    ],
+                    "tip": "En tableros de Título × Club revisa ambos sentidos: campeones que llegaron después al club (como Jürgen Klinsmann) y jugadores que levantaron el trofeo tras salir.",
+                },
+                {
+                    "num": "03",
+                    "badge": "PISTAS, VIDAS Y REVISAR VAR",
+                    "title": "Usa las Pistas de Posición y Nacionalidad Antes de Tu Última Vida",
+                    "paragraphs": [
+                        "Cada error en Esto y Aquello resta 1 de tus 5 vidas, mientras que cada acierto completa una casilla con los datos verificados de carrera. Cuando falten 1 o 2 nombres, activa las pistas de nacionalidad y posición para acotar el perfil exacto antes de lanzar una respuesta a ciegas.",
+                        "Por último, Esto y Aquello incluye apelaciones automáticas con el botón Revisar VAR en vivo.",
+                    ],
+                    "tip": "Si te quedan uno o dos huecos en un tablero Club × Club, revela primero la pista de posición: saber que falta un portero o defensa reduce drásticamente las opciones.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Esto y Aquello funciona como una Cuadrícula de Fútbol o Football Grid?",
+                    "Sí. Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker al estilo Football Grid e Immaculate Grid, donde debes encontrar a todos los jugadores que cumplen dos criterios verificados.",
+                ),
+                (
+                    "¿Cuántas vidas tienes en Esto y Aquello?",
+                    "Dispones de 5 vidas por tablero diario. Cada fallo resta 1 vida y cada jugador válido rellena una casilla del panel.",
+                ),
+                (
+                    "¿Cuentan las cesiones en Esto y Aquello?",
+                    "Sí. Se incluyen todas las etapas sénior oficiales desde 1990 —incluidas cesiones con partidos oficiales— verificadas en Transfermarkt hasta junio de 2026.",
+                ),
+                (
+                    "¿Esto y Aquello tiene apelación Revisar VAR en vivo?",
+                    "Sí. Esto y Aquello integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Qué grandes títulos aparecen en Esto y Aquello?",
+                    "Los criterios de palmarés cubren UEFA Champions League (1990–2026), Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata.",
+                ),
+                (
+                    "¿Cuándo se renueva Esto y Aquello diario?",
+                    "Cada día a las 00:00 UTC junto con los 12 modos de Playmaker, con archivo jugable de los últimos 7 días.",
+                ),
+            ],
+        },
+    },
+    "played_with_strategy": {
+        "en": {
+            "route_key": "played_with_strategy",
+            "game_id": "played_with",
+            "accent": "#f97316",
+            "icon": "group",
+            "title": "Played With Strategy: Guess the Football Player | Playmaker",
+            "description": (
+                "Master Played With, Playmaker's daily Guess the Football Player teammate game, "
+                "using post-2012 Transfermarkt co-appearance ladders and 5-life tactics."
+            ),
+            "h1_prefix": "PLAYED WITH",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to solve Playmaker's daily Guess the Football Player teammate puzzle across "
+                "365 verified post-2012 Transfermarkt co-appearance ladders."
+            ),
+            "crumb_label": "Played With Strategy",
+            "cta_label": "Play Today's Played With",
+            "summary_label": "HOW PLAYED WITH (GUESS THE FOOTBALL PLAYER) WORKS",
+            "summary_body": (
+                "Played With is Playmaker's daily Guess the Football Player deduction challenge built "
+                "around competitive club co-appearances. Each day at 00:00 UTC, one mystery footballer "
+                "is selected from 365 verified Transfermarkt profiles, and up to five teammates are "
+                "revealed in ascending order of post-2012 competitive club matches shared together: "
+                "20th, 10th, 5th, 2nd, and #1 most frequent partner. You get 5 lives—every wrong guess "
+                "or skip unlocks the next closer teammate until you nail the mystery star."
+            ),
+            "table_id": "played-with-benchmarks-table-heading",
+            "table_h2": "VERIFIED POST-2012 TEAMMATE CO-APPEARANCE LADDERS",
+            "table_pill": "365 PUZZLES · 20TH TO #1 · 5 LIVES",
+            "table_headers": [
+                "Mystery Player",
+                "Card #1 (20th) → Card #2 (10th)",
+                "Card #5 (#1 Partner)",
+                "Club Overlap & Deduction Cue",
+            ],
+            "table_rows": [
+                (
+                    "João Félix (Portugal)",
+                    "İlkay Gündoğan (42) → Saúl Ñíguez (81)",
+                    "Jan Oblak (127)",
+                    "Barcelona (42) + Atlético Madrid (81–127) immediately isolates a 2023/24 Barça loanee from Atlético.",
+                ),
+                (
+                    "Pierre-Emile Højbjerg (Denmark)",
+                    "Rodrigo Bentancur (64) → Shane Long (93)",
+                    "Heung-min Son (157)",
+                    "Tottenham (64, 157) + Southampton (93) pinpoints the exact Southampton-to-Spurs midfielder.",
+                ),
+                (
+                    "Matheus Cunha (Brazil)",
+                    "Lukas Klostermann (42) → Craig Dawson (53)",
+                    "Nélson Semedo (85)",
+                    "RB Leipzig (42) + Wolves (53–85) narrows the answer to a single Bundesliga-to-Wolves forward.",
+                ),
+                (
+                    "Ronald Araujo (Uruguay)",
+                    "Gerard Martín (54) → Marc-André ter Stegen (98)",
+                    "Pedri (150)",
+                    "All 5 cards share Barcelona only, signalling a one-club modern core starter since 2020.",
+                ),
+                (
+                    "Cole Palmer (England)",
+                    "Thiago Silva (33) → Trevoh Chalobah (64)",
+                    "Moisés Caicedo (116)",
+                    "Lower #1 cap (116) plus Thiago Silva (33) points to a 2023 Chelsea arrival who became an instant starter.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "READING THE 20TH-TO-#1 LADDER",
+                    "title": "Use Card #1 and Card #2 Together to Triangulate Two Clubs Fast",
+                    "paragraphs": [
+                        "The biggest trap in Played With is firing a blind guess on Card #1 alone. Because Card #1 is the mystery player's 20th most frequent post-2012 club teammate, it often comes from a single season or a short loan spell—like İlkay Gündoğan (42 matches with João Félix at Barcelona) or Lukas Klostermann (42 matches with Matheus Cunha at RB Leipzig).",
+                        "Whenever Card #1 and Card #2 come from different clubs, their intersection usually collapses the entire world database down to one or two players. Seeing Rodrigo Bentancur (Tottenham, 64) followed by Shane Long (Southampton, 93) immediately identifies Pierre-Emile Højbjerg before you even need Hugo Lloris, Harry Kane, or Heung-min Son.",
+                        "Conversely, when Cards #1 through #3 all belong to the exact same club (such as Gerard Martín, Marc-André ter Stegen, and Jules Koundé for Ronald Araujo at Barcelona), you know you are looking for a multi-season mainstay at that club rather than a journeyman—so check which teammate is missing from that club's core XI.",
+                    ],
+                    "tip": "Read the match count on Card #1 alongside the player's name: 30–45 matches usually means one shared season, while 70+ on Card #1 signals a long-tenured club veteran.",
+                },
+                {
+                    "num": "02",
+                    "badge": "POST-2012 CLUB SCOPE",
+                    "title": "Why Match Counts Exclude National-Team Caps and Pre-2012 Seasons",
+                    "paragraphs": [
+                        "Played With tracks verified Transfermarkt post-2012 competitive senior club co-appearances across top domestic and European competitions (updated to June 2026). International matches for national teams are excluded, which is why a star's #1 teammate is always a club partner—even if they played 100 times together for their country.",
+                        "Understanding the post-2012 cutoff also helps calibrate veteran stars. A player who spent 2013–2025 at one club will show #1 counts well above 250–350 matches, whereas a younger breakout star like Cole Palmer (whose senior regular minutes began in 2023 at Chelsea) tops out at 116 matches with Moisés Caicedo.",
+                        "Notice also that goalkeepers and durable central midfielders frequently occupy the #1 slot (Jan Oblak for João Félix, Pedri for Ronald Araujo, Moisés Caicedo for Cole Palmer) because they rarely rotate and stay on the pitch for 90 minutes.",
+                    ],
+                    "tip": "Check the gap between Card #1 and Card #5: a tight range (33 to 116) screams a young or recently arrived starter; a wide range (80 to 350+) signals a decade-long veteran.",
+                },
+                {
+                    "num": "03",
+                    "badge": "LIFE MANAGEMENT & VERIFICATION",
+                    "title": "Know When to Skip vs. Guess to Protect Your 5-Life Run",
+                    "paragraphs": [
+                        "You have 5 lives across 5 teammate cards, and every wrong guess or skip reveals the next closer teammate. If Card #1 only gives you one club with 15 plausible teammates, submitting a high-upside guess from that exact squad costs the exact same 1 life as skipping—so only skip if you genuinely have no candidate in mind.",
+                        "Played With is a fixed-answer puzzle without automated Check VAR appeals.",
+                    ],
+                    "tip": "Never waste a guess on a player who already appeared on one of the revealed teammate cards—the mystery player is always someone else from that shared dressing room.",
+                },
+            ],
+            "faqs": [
+                (
+                    "Is Played With a Guess the Football Player game?",
+                    "Yes. Played With is Playmaker's daily Guess the Football Player challenge where you deduce one mystery footballer from 5 teammates ranked 20th to #1 in shared competitive club matches.",
+                ),
+                (
+                    "How many lives do you get in Played With?",
+                    "You get 5 lives per daily puzzle. Each wrong guess or skip deducts 1 life and reveals the next closer teammate card.",
+                ),
+                (
+                    "Do international national-team matches count in Played With?",
+                    "No. Played With counts post-2012 competitive senior club co-appearances across top domestic and European competitions sourced from Transfermarkt (updated to June 2026).",
+                ),
+                (
+                    "Why doesn't Played With have a Check VAR button?",
+                    "Played With is a fixed-answer mode without automated Check VAR appeals. If you spot a data issue, use the in-game Report Issue button or /report-bug.html.",
+                ),
+                (
+                    "What order are the 5 teammate clues revealed in?",
+                    "Clues always unlock from least to most frequent among the five selected ranks: 20th, 10th, 5th, 2nd, and finally the #1 most frequent club teammate.",
+                ),
+                (
+                    "When does Played With reset each day?",
+                    "A new mystery player publishes every day at 00:00 UTC alongside Playmaker's 7-day playable archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "played_with_strategy",
+            "game_id": "played_with",
+            "accent": "#f97316",
+            "icon": "group",
+            "title": "Estrategia Jugó Con: Adivina el Jugador | Playmaker",
+            "description": (
+                "Domina Jugó Con, el reto diario Adivina el Jugador por compañeros, con escaleras "
+                "de partidos juntos desde 2012 en Transfermarkt y 5 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "JUGÓ CON",
+            "subtitle": (
+                "Cómo resolver el reto diario Adivina el Jugador de Playmaker en 365 escaleras "
+                "verificadas de compañeros de club desde 2012."
+            ),
+            "crumb_label": "Estrategia Jugó Con",
+            "cta_label": "Jugar Jugó Con de Hoy",
+            "summary_label": "CÓMO FUNCIONA JUGÓ CON (ADIVINA EL JUGADOR)",
+            "summary_body": (
+                "Jugó Con es el juego diario Adivina el Jugador de Playmaker basado en partidos "
+                "oficiales compartidos en clubes. Cada día a las 00:00 UTC se selecciona un futbolista "
+                "misterioso entre 365 perfiles verificados de Transfermarkt y se revelan hasta cinco "
+                "compañeros en orden ascendente de partidos oficiales juntos desde 2012: 20.º, 10.º, "
+                "5.º, 2.º y #1 socio más frecuente. Dispones de 5 vidas: cada fallo o salto destapa "
+                "al siguiente compañero más cercano."
+            ),
+            "table_id": "played-with-benchmarks-table-heading",
+            "table_h2": "ESCALERAS VERIFICADAS DE PARTIDOS JUNTOS DESDE 2012",
+            "table_pill": "365 PUZZLES · DEL 20.º AL #1 · 5 VIDAS",
+            "table_headers": [
+                "Jugador Misterioso",
+                "Carta #1 (20.º) → Carta #2 (10.º)",
+                "Carta #5 (Socio #1)",
+                "Cruce de Clubes y Clave de Deducción",
+            ],
+            "table_rows": [
+                (
+                    "João Félix (Portugal)",
+                    "İlkay Gündoğan (42) → Saúl Ñíguez (81)",
+                    "Jan Oblak (127)",
+                    "Barcelona (42) + Atlético Madrid (81–127) aísla al instante al cedido del Atlético al Barça en 2023/24.",
+                ),
+                (
+                    "Pierre-Emile Højbjerg (Dinamarca)",
+                    "Rodrigo Bentancur (64) → Shane Long (93)",
+                    "Heung-min Son (157)",
+                    "Tottenham (64, 157) + Southampton (93) identifica al mediocentro exacto entre ambos clubes ingleses.",
+                ),
+                (
+                    "Matheus Cunha (Brasil)",
+                    "Lukas Klostermann (42) → Craig Dawson (53)",
+                    "Nélson Semedo (85)",
+                    "RB Leipzig (42) + Wolves (53–85) acota la respuesta a un único delantero de Bundesliga a Wolves.",
+                ),
+                (
+                    "Ronald Araujo (Uruguay)",
+                    "Gerard Martín (54) → Marc-André ter Stegen (98)",
+                    "Pedri (150)",
+                    "Las 5 cartas comparten solo el Barcelona, señal clara de un titular fijo del club desde 2020.",
+                ),
+                (
+                    "Cole Palmer (Inglaterra)",
+                    "Thiago Silva (33) → Trevoh Chalobah (64)",
+                    "Moisés Caicedo (116)",
+                    "Un tope #1 moderado (116) junto a Thiago Silva (33) señala a un fichaje del Chelsea 2023 titular inmediato.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "LEER LA ESCALERA DEL 20.º AL #1",
+                    "title": "Cruza la Carta #1 y la Carta #2 para Triangular Dos Clubes al Instante",
+                    "paragraphs": [
+                        "El error más habitual en Jugó Con es disparar sin contexto en la Carta #1. Al tratarse del 20.º compañero más frecuente desde 2012, suele corresponder a una sola temporada o una cesión breve, como İlkay Gündoğan (42 partidos con João Félix en el Barcelona) o Lukas Klostermann (42 con Matheus Cunha en el RB Leipzig).",
+                        "Cuando la Carta #1 y la Carta #2 pertenecen a clubes distintos, su intersección reduce toda la base de datos a uno o dos nombres. Ver a Rodrigo Bentancur (Tottenham, 64) y después a Shane Long (Southampton, 93) apunta directo a Pierre-Emile Højbjerg sin necesitar siquiera a Harry Kane ni a Heung-min Son.",
+                        "En cambio, si las cartas #1 a #3 son todas del mismo club (como Gerard Martín, Ter Stegen y Koundé para Ronald Araujo en el Barcelona), sabes que buscas a un pilar estable de esa plantilla y solo debes detectar quién falta en el once base.",
+                    ],
+                    "tip": "Fíjate en la cifra de partidos de la Carta #1: entre 30 y 45 suele indicar una temporada compartida; más de 70 apunta a un veterano de larga etapa.",
+                },
+                {
+                    "num": "02",
+                    "badge": "ALCANCE DE CLUBES DESDE 2012",
+                    "title": "Por Qué No Cuentan los Partidos de Selección ni Temporadas Previas a 2012",
+                    "paragraphs": [
+                        "Jugó Con contabiliza exclusivamente partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas domésticas y competiciones europeas de Transfermarkt (actualizado a junio de 2026). Los partidos de selección nacional no se suman, por lo que el compañero #1 siempre pertenece a un club.",
+                        "Tener presente el corte de 2012 ayuda a calibrar la edad del jugador misterioso. Un futbolista joven que se consolidó en 2023 como Cole Palmer en el Chelsea alcanza un máximo de 116 partidos con Moisés Caicedo, mientras que un veterano de una década en el mismo equipo supera con facilidad los 250–350.",
+                        "Además, los porteros y mediocentros con pocos descansos suelen ocupar el puesto #1 (Jan Oblak con João Félix, Pedri con Araujo, Caicedo con Palmer) por su continuidad de 90 minutos.",
+                    ],
+                    "tip": "Observa el salto entre la Carta #1 y la Carta #5: un rango compacto (33 a 116) delata a un talento reciente; uno amplio (80 a 350+) indica un referente de larga trayectoria.",
+                },
+                {
+                    "num": "03",
+                    "badge": "GESTIÓN DE VIDAS Y VERIFICACIÓN",
+                    "title": "Cuándo Conviene Enviar un Nombre vs. Saltar Pista con 5 Vidas",
+                    "paragraphs": [
+                        "Dispones de 5 vidas para 5 cartas de compañeros, y tanto un fallo como un salto revelan la siguiente pista. Si la Carta #1 te permite acotar una plantilla concreta de 15 titulares, probar un candidato probable cuesta exactamente la misma 1 vida que saltar.",
+                        "Jugó Con es un modo de respuesta fija sin botón de Revisar VAR automático.",
+                    ],
+                    "tip": "Nunca envíes a un jugador que ya aparece en las cartas reveladas: el futbolista misterioso es siempre otro compañero de ese vestuario.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Jugó Con es un juego de Adivina el Jugador?",
+                    "Sí. Jugó Con es el reto diario Adivina el Jugador de Playmaker donde deduces a un futbolista misterioso a partir de 5 compañeros ordenados del 20.º al #1 en partidos oficiales juntos.",
+                ),
+                (
+                    "¿Cuántas vidas tengo en Jugó Con?",
+                    "Dispones de 5 vidas por reto diario. Cada error o salto resta 1 vida y destapa la siguiente carta de compañero.",
+                ),
+                (
+                    "¿Cuentan los partidos con la selección nacional en Jugó Con?",
+                    "No. Jugó Con solo contabiliza partidos oficiales sénior en clubes desde 2012 en grandes ligas y torneos europeos según Transfermarkt (actualizado a junio de 2026).",
+                ),
+                (
+                    "¿Por qué Jugó Con no utiliza apelación VAR automática?",
+                    "Jugó Con es un modo de respuesta fija; si detectas un posible error de datos, puedes reportarlo desde Reportar Problema o en /es/report-bug.html.",
+                ),
+                (
+                    "¿En qué orden se revelan los 5 compañeros?",
+                    "Siempre de menos a más frecuente entre los cinco rangos elegidos: 20.º, 10.º, 5.º, 2.º y finalmente el #1 compañero más frecuente en clubes.",
+                ),
+                (
+                    "¿A qué hora se actualiza Jugó Con?",
+                    "Cada día a las 00:00 UTC junto con el archivo jugable de los últimos 7 días.",
+                ),
+            ],
+        },
+    },
+    "passport_fc_strategy": {
+        "en": {
+            "route_key": "passport_fc_strategy",
+            "game_id": "passport_fc",
+            "accent": "#10b981",
+            "icon": "public",
+            "title": "Passport FC Strategy: Football Nationality Guide | Playmaker",
+            "description": (
+                "Master Playmaker's daily Passport FC club nationality quiz across 45 clubs, "
+                "1,440 verified Transfermarkt stamps, and rare 1-player Unicorn tiers."
+            ),
+            "h1_prefix": "PASSPORT FC",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to collect all 4 progressive nationality stamps—including rare 1-player "
+                "Unicorns—across 45 clubs and 1,440 verified Transfermarkt rows."
+            ),
+            "crumb_label": "Passport FC Strategy",
+            "cta_label": "Play Today's Passport FC",
+            "summary_label": "HOW PASSPORT FC WORKS IN PLAYMAKER",
+            "summary_body": (
+                "Passport FC is Playmaker's daily football nationality puzzle covering 360 boards "
+                "across 45 anchor clubs and 108 FIFA nationalities (1,440 verified rows in Transfermarkt "
+                "updated to June 2026). Every board pairs one featured club with four progressive stamps: "
+                "Tier 1 (Easy, large talent pool), Tier 2 (Medium), Tier 3 (Hard), and Tier 4 (The Unicorn, "
+                "a rare nation represented by only 1 or 2 eligible players in club history). Any qualifying "
+                "senior player since 1990—plus verified historical legends—stamps the active tier."
+            ),
+            "table_id": "passport-fc-benchmarks-table-heading",
+            "table_h2": "VERIFIED CLUB PASSPORT LADDERS & 1-PLAYER UNICORNS",
+            "table_pill": "45 CLUBS · 1,440 ROWS · 5 LIVES",
+            "table_headers": [
+                "Anchor Club",
+                "Tiers 1 → 3 (Easy / Med / Hard)",
+                "Tier 4: The Unicorn",
+                "Verified Unicorn Answer & Pool Size",
+            ],
+            "table_rows": [
+                (
+                    "Barcelona",
+                    "France (14) → Argentina (9) → Ivory Coast (2)",
+                    "Iceland (1)",
+                    "Eiður Guðjohnsen (1) — Yaya Touré & Franck Kessié cover Ivory Coast (2) on Tier 3.",
+                ),
+                (
+                    "Arsenal",
+                    "England (70) → Netherlands (6) → Switzerland (5)",
+                    "Chile (1)",
+                    "Alexis Sánchez (1) — Granit Xhaka & Stephan Lichtsteiner anchor Switzerland (5).",
+                ),
+                (
+                    "Juventus",
+                    "Argentina (12) → Portugal (9) → Chile (3)",
+                    "Venezuela (1)",
+                    "Tomás Rincón (1) — Arturo Vidal & Marcelo Salas unlock Chile (3) on Tier 3.",
+                ),
+                (
+                    "Bayern Munich",
+                    "Germany (113) → Brazil (9) → Senegal (4)",
+                    "Poland (1)",
+                    "Robert Lewandowski (1) — Sadio Mané & Nicolas Jackson cover Senegal (4).",
+                ),
+                (
+                    "Paris Saint-Germain",
+                    "Argentina (10) → Morocco (6) → Uruguay (5)",
+                    "Georgia (1)",
+                    "Khvicha Kvaratskhelia (1) — Achraf Hakimi (Morocco) & Edinson Cavani (Uruguay) breeze through Tiers 2–3.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "PROTECTING LIVES FOR THE UNICORN",
+                    "title": "Play Safe on Tiers 1–3 So You Reach Tier 4 With All 5 Lives Intact",
+                    "paragraphs": [
+                        "In Passport FC, there is zero bonus for picking an obscure player on Tier 1 (Easy) or Tier 2 (Medium). When Barcelona asks for France (14 eligible players) or Arsenal asks for England (70 eligible players), submit your most indisputable modern star—Thierry Henry, Antoine Griezmann, or Bukayo Saka—and bank every single life for Tier 4.",
+                        "Tier 3 (Hard) typically shrinks to a 2-to-5 player pool, such as Ivory Coast at Barcelona (Yaya Touré, Franck Kessié) or Chile at Juventus (Arturo Vidal, Marcelo Salas). Before guessing on Tier 3, double-check that the player made official senior appearances or signed permanently for the club rather than appearing only in a pre-season friendly.",
+                        "Arriving at Tier 4 (The Unicorn) with all 5 lives gives you breathing room to test 2 or 3 plausible eras if the single-player nation does not click immediately—such as Tomás Rincón for Venezuela at Juventus or Eiður Guðjohnsen for Iceland at Barcelona.",
+                    ],
+                    "tip": "Never show off with a fringe academy guess on Tier 1 or Tier 2: save every life for Tier 3 and Tier 4 (The Unicorn).",
+                },
+                {
+                    "num": "02",
+                    "badge": "PRIMARY FIFA NATIONALITY RULES",
+                    "title": "Understand Primary FIFA Nationality and Dual-Citizenship Edge Cases",
+                    "paragraphs": [
+                        "Every player in Playmaker's 1,440-row Passport FC dataset is mapped to their primary FIFA nationality recorded on Transfermarkt (updated to June 2026). That means a dual-national player counts for the senior national team they represented—not their country of birth or secondary passport.",
+                        "For example, Achraf Hakimi counts for Morocco (not Spain), Riyad Mahrez counts for Algeria (not France), and Diego Costa counts for Spain (not Brazil). Keeping primary FIFA nationality in mind avoids the most common unforced error on Tier 2 and Tier 3 stamps.",
+                        "Eligibility spans official senior transfers and appearances since 1990 alongside verified historic club legends (such as Diego Maradona at Barcelona or Franz Beckenbauer and Gerd Müller at Bayern Munich). Recent blockbuster transfers through June 2026—such as Khvicha Kvaratskhelia at PSG for Georgia—are also live in the dataset.",
+                    ],
+                    "tip": "When a Unicorn nation looks impossible for a giant club, scan the club's 2024–2026 signings first—recent arrivals like Kvaratskhelia (Georgia at PSG) often create brand-new 1-player Unicorns.",
+                },
+                {
+                    "num": "03",
+                    "badge": "HINTS & LIVE CHECK VAR",
+                    "title": "Decode Unicorn Hints and Audit Edge Cases With Check VAR",
+                    "paragraphs": [
+                        "If Tier 4 stalls you, use the built-in position and era clues before burning multiple lives. Knowing whether Juventus's sole Venezuelan is a midfielder (Tomás Rincón) or Arsenal's sole Chilean is a forward (Alexis Sánchez) immediately eliminates false memories.",
+                        "Finally, Passport FC supports live automated Check VAR appeals right inside the board.",
+                    ],
+                    "tip": "Pair the Unicorn nation with the club's 2010s and 2020s trophy squads first—many 1-player Unicorns are world-famous stars (Lewandowski at Bayern, Alexis Sánchez at Arsenal, Kvaratskhelia at PSG).",
+                },
+            ],
+            "faqs": [
+                (
+                    "How many clubs and nationality rows are in Passport FC?",
+                    "Passport FC covers 360 daily boards across 45 anchor clubs, 108 FIFA nations, and 1,440 verified Transfermarkt club-nationality rows updated to June 2026.",
+                ),
+                (
+                    "How many lives do you get in Passport FC?",
+                    "You start with 5 lives per daily passport. Wrong guesses cost 1 life, while any qualifying player stamps the active nationality tier.",
+                ),
+                (
+                    "How are dual-nationality players handled in Passport FC?",
+                    "Each player is assigned to their primary FIFA nationality recorded on Transfermarkt—for example, the senior national team they represented rather than secondary citizenship.",
+                ),
+                (
+                    "Does Passport FC support Check VAR appeals?",
+                    "Yes. Passport FC includes Playmaker's live Check VAR appeal button to audit contested answers and spelling aliases against verified Transfermarkt records.",
+                ),
+                (
+                    "What is The Unicorn tier in Passport FC?",
+                    "Tier 4 (The Unicorn) is the final stamp on each board, featuring a rare nationality represented by only 1 or 2 eligible players in that club's verified history.",
+                ),
+                (
+                    "Do historical legends before 1990 count in Passport FC?",
+                    "Yes. Eligibility covers official senior appearances and transfers since 1990 plus verified iconic club legends such as Diego Maradona, Franz Beckenbauer, and Gerd Müller.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "passport_fc_strategy",
+            "game_id": "passport_fc",
+            "accent": "#10b981",
+            "icon": "public",
+            "title": "Estrategia Pasaporte FC: Sellos y Unicornios | Playmaker",
+            "description": (
+                "Domina el quiz diario de nacionalidades Pasaporte FC en 45 clubes y 1,440 filas "
+                "verificadas de Transfermarkt hasta superar El Unicornio con 5 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "PASAPORTE FC",
+            "subtitle": (
+                "Cómo conseguir los 4 sellos progresivos de nacionalidad —incluido El Unicornio "
+                "de 1 jugador— en 45 clubes y 1,440 filas verificadas de Transfermarkt."
+            ),
+            "crumb_label": "Estrategia Pasaporte FC",
+            "cta_label": "Jugar Pasaporte FC de Hoy",
+            "summary_label": "CÓMO FUNCIONA PASAPORTE FC EN PLAYMAKER",
+            "summary_body": (
+                "Pasaporte FC es el puzzle diario de nacionalidades de Playmaker con 360 tableros "
+                "que abarcan 45 clubes ancla y 108 nacionalidades FIFA (1,440 filas verificadas en "
+                "Transfermarkt actualizadas a junio de 2026). Cada reto combina un club destacado "
+                "con cuatro niveles crecientes: Nivel 1 (Fácil), Nivel 2 (Medio), Nivel 3 (Difícil) "
+                "y Nivel 4 (El Unicornio, un país con solo 1 o 2 futbolistas elegibles en la historia "
+                "del club). Cualquier jugador sénior desde 1990 —más leyendas históricas verificadas— "
+                "sella el nivel activo."
+            ),
+            "table_id": "passport-fc-benchmarks-table-heading",
+            "table_h2": "PASAPORTES VERIFICADOS DE CLUBES Y UNICORNIOS DE 1 JUGADOR",
+            "table_pill": "45 CLUBES · 1,440 FILAS · 5 VIDAS",
+            "table_headers": [
+                "Club Ancla",
+                "Niveles 1 → 3 (Fácil / Medio / Difícil)",
+                "Nivel 4: El Unicornio",
+                "Respuesta Verificada y Tamaño del Pool",
+            ],
+            "table_rows": [
+                (
+                    "Barcelona",
+                    "Francia (14) → Argentina (9) → Costa de Marfil (2)",
+                    "Islandia (1)",
+                    "Eiður Guðjohnsen (1) — Yaya Touré y Franck Kessié cubren Costa de Marfil (2) en el Nivel 3.",
+                ),
+                (
+                    "Arsenal",
+                    "Inglaterra (70) → Países Bajos (6) → Suiza (5)",
+                    "Chile (1)",
+                    "Alexis Sánchez (1) — Granit Xhaka y Stephan Lichtsteiner aseguran Suiza (5).",
+                ),
+                (
+                    "Juventus",
+                    "Argentina (12) → Portugal (9) → Chile (3)",
+                    "Venezuela (1)",
+                    "Tomás Rincón (1) — Arturo Vidal y Marcelo Salas desbloquean Chile (3) en el Nivel 3.",
+                ),
+                (
+                    "Bayern Munich",
+                    "Alemania (113) → Brasil (9) → Senegal (4)",
+                    "Polonia (1)",
+                    "Robert Lewandowski (1) — Sadio Mané y Nicolas Jackson cubren Senegal (4).",
+                ),
+                (
+                    "Paris Saint-Germain",
+                    "Argentina (10) → Marruecos (6) → Uruguay (5)",
+                    "Georgia (1)",
+                    "Khvicha Kvaratskhelia (1) — Achraf Hakimi (Marruecos) y Edinson Cavani (Uruguay) superan fácil los Niveles 2 y 3.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "GUARDAR VIDAS PARA EL UNICORNIO",
+                    "title": "Asegura los Niveles 1 a 3 para Llegar al Nivel 4 con Tus 5 Vidas",
+                    "paragraphs": [
+                        "En Pasaporte FC no hay bonificación por arriesgar con un nombre rebuscado en el Nivel 1 (Fácil) o Nivel 2 (Medio). Si el Barcelona pide Francia (14 jugadores válidos) o el Arsenal pide Inglaterra (70), envía a tu estrella más indiscutible —Thierry Henry, Antoine Griezmann o Bukayo Saka— y guarda tus 5 vidas intactas para el final.",
+                        "El Nivel 3 (Difícil) suele reducir el abanico a entre 2 y 5 futbolistas, como Costa de Marfil en el Barcelona (Yaya Touré, Franck Kessié) o Chile en la Juventus (Arturo Vidal, Marcelo Salas). Antes de responder, confirma que el jugador disputó partidos oficiales o fichó por el primer equipo.",
+                        "Llegar al Nivel 4 (El Unicornio) con las 5 vidas completas te permite explorar con calma épocas distintas si el país único no te viene a la cabeza al instante, como Tomás Rincón por Venezuela en la Juventus o Eiður Guðjohnsen por Islandia en el Barcelona.",
+                    ],
+                    "tip": "No arriesgues con canteranos dudosos en los Niveles 1 y 2: reserva todas tus vidas para el Nivel 3 y El Unicornio.",
+                },
+                {
+                    "num": "02",
+                    "badge": "NACIONALIDAD FIFA PRINCIPAL",
+                    "title": "Domina la Regla de Nacionalidad FIFA y Dobles Pasaportes",
+                    "paragraphs": [
+                        "Cada futbolista de las 1,440 filas de Pasaporte FC se asigna a su nacionalidad FIFA principal registrada en Transfermarkt (actualizado a junio de 2026). Por eso los jugadores con doble pasaporte cuentan para la selección absoluta que representaron y no para su país de nacimiento secundario.",
+                        "Por ejemplo, Achraf Hakimi computa para Marruecos (no España), Riyad Mahrez para Argelia (no Francia) y Diego Costa para España (no Brasil). Recordar esta regla evita el fallo más habitual en los niveles intermedios.",
+                        "La elegibilidad abarca traspasos y partidos oficiales sénior desde 1990 más leyendas históricas verificadas (como Diego Maradona en el Barcelona o Franz Beckenbauer y Gerd Müller en el Bayern Munich), además de fichajes recientes hasta junio de 2026 como Khvicha Kvaratskhelia por Georgia en el PSG.",
+                    ],
+                    "tip": "Cuando un país Unicornio parezca imposible en un club gigante, repasa primero los fichajes 2024–2026: incorporaciones recientes como Kvaratskhelia crean nuevos Unicornios de 1 jugador.",
+                },
+                {
+                    "num": "03",
+                    "badge": "PISTAS Y REVISAR VAR EN VIVO",
+                    "title": "Aprovecha las Pistas de El Unicornio y Audita Casos con Revisar VAR",
+                    "paragraphs": [
+                        "Si el Nivel 4 se resiste, usa las pistas integradas de posición y época antes de quemar varias vidas. Saber si el único venezolano de la Juventus es centrocampista (Tomás Rincón) o el único chileno del Arsenal es delantero (Alexis Sánchez) elimina falsos recuerdos al momento.",
+                        "Por último, Pasaporte FC incluye apelaciones automáticas con el botón Revisar VAR en vivo.",
+                    ],
+                    "tip": "Cruza primero el país Unicornio con las plantillas campeonas de los años 2010 y 2020: muchos Unicornios son estrellas mundiales (Lewandowski en el Bayern, Alexis Sánchez en el Arsenal, Kvaratskhelia en el PSG).",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Cuántos clubes y filas de nacionalidad cubre Pasaporte FC?",
+                    "Pasaporte FC incluye 360 tableros diarios en 45 clubes ancla, 108 selecciones FIFA y 1,440 filas verificadas de Transfermarkt actualizadas a junio de 2026.",
+                ),
+                (
+                    "¿Cuántas vidas tengo en Pasaporte FC?",
+                    "Empiezas con 5 vidas por pasaporte diario. Cada fallo resta 1 vida y cualquier jugador elegible del club y país sella el nivel activo.",
+                ),
+                (
+                    "¿Cómo se gestiona la doble nacionalidad en Pasaporte FC?",
+                    "Cada jugador se asigna a su nacionalidad FIFA principal en Transfermarkt, correspondiente a la selección absoluta que representó.",
+                ),
+                (
+                    "¿Pasaporte FC tiene apelación Revisar VAR en vivo?",
+                    "Sí. Pasaporte FC integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Qué es el nivel El Unicornio en Pasaporte FC?",
+                    "El Nivel 4 (El Unicornio) es el sello final del tablero y corresponde a un país con solo 1 o 2 futbolistas elegibles en la historia verificada del club.",
+                ),
+                (
+                    "¿Cuentan las leyendas históricas anteriores a 1990 en Pasaporte FC?",
+                    "Sí. Se incluyen fichajes y apariciones sénior desde 1990 junto con leyendas históricas verificadas como Diego Maradona, Franz Beckenbauer y Gerd Müller.",
+                ),
+            ],
+        },
+    },
+    "anyone_but_strategy": {
+        "en": {
+            "route_key": "anyone_but_strategy",
+            "game_id": "anyone_but",
+            "accent": "#ff6699",
+            "icon": "person_off",
+            "title": "Anyone But Strategy: Inverse Football Trivia | Playmaker",
+            "description": (
+                "Master Playmaker's daily Anyone But inverse football trivia with 3-table "
+                "multi-hit combo routes, Transfermarkt benchmarks, and 5-life tactics."
+            ),
+            "h1_prefix": "ANYONE BUT",
+            "h1_accent": "STRATEGY GUIDE",
+            "subtitle": (
+                "How to sweep all 3 criteria tables while avoiding today's excluded star using "
+                "multi-hit combos across 360 verified Transfermarkt boards."
+            ),
+            "crumb_label": "Anyone But Strategy",
+            "cta_label": "Play Today's Anyone But",
+            "summary_label": "HOW ANYONE BUT (INVERSE FOOTBALL TRIVIA) WORKS",
+            "summary_body": (
+                "Anyone But is Playmaker's daily inverse football trivia puzzle spanning 360 boards "
+                "and 1,080 verified Transfermarkt criteria tables (1990 to June 2026). Each board "
+                "names one iconic excluded superstar—such as Bernardo Silva, Thiago Alcántara, or "
+                "Zlatan Ibrahimović—and challenges you to fill three simultaneous criteria tables "
+                "built from that star's career traits without using them. You get 5 lives, and smart "
+                "guesses that satisfy two or all three tables at once trigger multi-hit combos."
+            ),
+            "table_id": "anyone-but-benchmarks-table-heading",
+            "table_h2": "VERIFIED 3-TABLE BOARDS & MULTI-HIT COMBO ROUTES",
+            "table_pill": "360 BOARDS · 1,080 TABLES · 5 LIVES",
+            "table_headers": [
+                "Excluded Star",
+                "Three Simultaneous Criteria Tables",
+                "Verified Combo Hit",
+                "Why That Combo Accelerates the Sweep",
+            ],
+            "table_rows": [
+                (
+                    "Thiago Alcántara",
+                    "Spanish at Bayern (7) · Barça & Bayern (6) · Bayern & Liverpool (11)",
+                    "Pepe Reina (3-table hit)",
+                    "Pepe Reina clears a slot in all 3 tables in one guess; Xabi Alonso and Philippe Coutinho each hit 2 tables.",
+                ),
+                (
+                    "Bernardo Silva",
+                    "Benfica & Man City (8) · Benfica ≥ €80M peak (5) · Portuguese 100+ goals (12)",
+                    "Rúben Dias (2-table hit)",
+                    "Rúben Dias satisfies both Benfica & Man City and Benfica ≥ €80M peak value simultaneously.",
+                ),
+                (
+                    "Georginio Wijnaldum",
+                    "Dutch at Liverpool (10) · Feyenoord & PSV (13) · PSV ≥ €50M peak (7)",
+                    "Cody Gakpo (2-table hit)",
+                    "Cody Gakpo hits Dutch at Liverpool and PSV ≥ €50M peak value at once.",
+                ),
+                (
+                    "Christian Eriksen",
+                    "Danish at Ajax (16) · Ajax & Man Utd (11) · Danish 75+ goals (11)",
+                    "Kasper Dolberg (2-table hit)",
+                    "Kasper Dolberg clears both Danish at Ajax and Danish 75+ career goals in a single submission.",
+                ),
+                (
+                    "Zlatan Ibrahimović",
+                    "Swedish at Juventus (6) · Barça & Juventus (13) · Swedish 50+ goals (13)",
+                    "Zero 3-way overlap",
+                    "When tables share no combo star, clear the narrowest 6-player table (Swedish at Juventus: Kulusevski, Ekdal) first.",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "MULTI-HIT COMBO HUNTING",
+                    "title": "Scan for 2-Table and 3-Table Combo Players Before Filling Single Slots",
+                    "paragraphs": [
+                        "Every Anyone But board is generated around three traits of the excluded superstar—for example, a nationality + club pair, a dual-club overlap, and a market-value or career-goal milestone. Because all three tables describe the excluded player's career neighborhood, other stars who walked a similar path often qualify for two or even all three tables at once.",
+                        "On the Thiago Alcántara board (Spanish at Bayern, Barcelona & Bayern, Bayern & Liverpool), Pepe Reina unlocks all three tables in a single guess, while Xabi Alonso (Spanish at Bayern + Bayern & Liverpool) and Philippe Coutinho (Barcelona & Bayern + Bayern & Liverpool) each deliver 2-table hits. Finding those intersections first builds momentum without risking lives on obscure single-table fillers.",
+                        "When a board has no combo overlap—like Zlatan Ibrahimović's split between Swedish at Juventus (6 players), Barcelona & Juventus (13), and Swedish 50+ goals (13)—pivot immediately to the smallest table first so you can focus your mental recall while all 5 lives remain intact.",
+                    ],
+                    "tip": "Read all three table headers together before typing your first guess: any player who fits two headers gives you double progress at zero extra risk.",
+                },
+                {
+                    "num": "02",
+                    "badge": "EXCLUDED-STAR SAFETY & THRESHOLDS",
+                    "title": "How the Excluded-Star Rule and Peak Market-Value Thresholds Work",
+                    "paragraphs": [
+                        "One player-friendly rule built directly into Playmaker's Anyone But engine: if you accidentally submit today's excluded star, the board displays a reminder without deducting a life. Only genuinely ineligible players who fail all three tables cost 1 of your 5 lives.",
+                        "Pay close attention to the exact threshold wording on valuation and goal tables. A table like 'Played for Benfica (peak market value ≥ €80M)' uses Transfermarkt historical peak market valuation—not current market value and not transfer fee paid. That is why Jan Oblak, Enzo Fernández, João Félix, João Neves, and Rúben Dias all qualify on Bernardo Silva's board.",
+                        "Similarly, career-goal tables such as 'Portuguese with 100+ career goals' or 'Danish with 75+ career goals' pull verified Transfermarkt senior goal totals from 1990 through June 2026, including prolific domestic-league forwards (like Paulinho or Pizzi for Portugal) alongside marquee Champions League stars.",
+                    ],
+                    "tip": "On peak-value tables (≥ €50M or ≥ €80M), remember that goalkeepers and defenders who peaked years ago (like Jan Oblak or Rúben Dias) still qualify even if their current valuation dropped.",
+                },
+                {
+                    "num": "03",
+                    "badge": "CLEARING THE FINAL SLOTS & VAR",
+                    "title": "Finish Tight Tables Systematically and Use Check VAR for Disputed Aliases",
+                    "paragraphs": [
+                        "As each table approaches completion, switch from broad star recall to era-by-era club sweeps. On 'Played for BOTH Ajax & Manchester United', sweeping Erik ten Hag's 2022–2024 signings (Antony, André Onana) plus 2010s bridges (Daley Blind) clears the bulk of the table quickly before you reach earlier veterans.",
+                        "Finally, Anyone But supports live automated Check VAR appeals right inside the board.",
+                    ],
+                    "tip": "Use the board's built-in hints on the final 1–2 slots of a 10+ player table rather than burning your last life on a marginal peak-value guess.",
+                },
+            ],
+            "faqs": [
+                (
+                    "What happens if I accidentally guess the excluded player in Anyone But?",
+                    "Guessing today's excluded superstar shows a reminder without costing a life. Only ineligible players who fail all three criteria tables deduct 1 of your 5 lives.",
+                ),
+                (
+                    "How do multi-hit combos work in Anyone But?",
+                    "If a player you submit satisfies two or all three criteria tables at the same time—such as Pepe Reina on Thiago Alcántara's board—they automatically fill a slot in every matching table.",
+                ),
+                (
+                    "How are peak market-value tables calculated in Anyone But?",
+                    "Peak market-value tables (such as ≥ €50M or ≥ €80M) use each player's highest historical Transfermarkt market valuation updated to June 2026, regardless of their current value.",
+                ),
+                (
+                    "Does Anyone But support Check VAR appeals?",
+                    "Yes. Anyone But includes Playmaker's live Check VAR appeal button to audit contested answers and spelling aliases against verified Transfermarkt records.",
+                ),
+                (
+                    "How many tables and lives are in each Anyone But board?",
+                    "Every daily board features 3 simultaneous criteria tables and 5 lives, backed by 360 verified Transfermarkt puzzles (1,080 tables total).",
+                ),
+                (
+                    "When does Anyone But update each day?",
+                    "A new excluded star and 3-table board unlock every day at 00:00 UTC alongside Playmaker's 7-day playable archive.",
+                ),
+            ],
+        },
+        "es": {
+            "route_key": "anyone_but_strategy",
+            "game_id": "anyone_but",
+            "accent": "#ff6699",
+            "icon": "person_off",
+            "title": "Estrategia Cualquiera Menos: Trivia Inversa | Playmaker",
+            "description": (
+                "Domina Cualquiera Menos, la trivia inversa diaria de Playmaker, con rutas combo "
+                "en 3 tablas, ejemplos de Transfermarkt y gestión de 5 vidas."
+            ),
+            "h1_prefix": "ESTRATEGIA DE",
+            "h1_accent": "CUALQUIERA MENOS",
+            "subtitle": (
+                "Cómo completar las 3 tablas de criterios evitando a la estrella excluida mediante "
+                "combos múltiples en 360 tableros verificados de Transfermarkt."
+            ),
+            "crumb_label": "Estrategia Cualquiera Menos",
+            "cta_label": "Jugar Cualquiera Menos de Hoy",
+            "summary_label": "CÓMO FUNCIONA CUALQUIERA MENOS (TRIVIA INVERSA)",
+            "summary_body": (
+                "Cualquiera Menos es el puzzle diario de trivia inversa de Playmaker con 360 "
+                "tableros y 1,080 tablas de criterios verificadas en Transfermarkt (1990 a junio "
+                "de 2026). Cada día aparece una estrella excluida —como Bernardo Silva, Thiago "
+                "Alcántara o Zlatan Ibrahimović— junto a tres tablas simultáneas basadas en su "
+                "trayectoria que debes completar sin nombrarla. Tienes 5 vidas y los jugadores "
+                "que cumplen dos o tres tablas a la vez activan combos múltiples."
+            ),
+            "table_id": "anyone-but-benchmarks-table-heading",
+            "table_h2": "TABLEROS VERIFICADOS DE 3 TABLAS Y RUTAS COMBO",
+            "table_pill": "360 TABLEROS · 1,080 TABLAS · 5 VIDAS",
+            "table_headers": [
+                "Estrella Excluida",
+                "Tres Tablas de Criterios Simultáneas",
+                "Acierto Combo Verificado",
+                "Por Qué Ese Combo Acelera el Tablero",
+            ],
+            "table_rows": [
+                (
+                    "Thiago Alcántara",
+                    "Español en Bayern (7) · Barça y Bayern (6) · Bayern y Liverpool (11)",
+                    "Pepe Reina (combo 3 tablas)",
+                    "Pepe Reina despeja las 3 tablas en un solo envío; Xabi Alonso y Philippe Coutinho aciertan 2 tablas cada uno.",
+                ),
+                (
+                    "Bernardo Silva",
+                    "Benfica y Man City (8) · Benfica pico ≥ €80M (5) · Portugués 100+ goles (12)",
+                    "Rúben Dias (combo 2 tablas)",
+                    "Rúben Dias cumple a la vez Benfica y Man City y valor pico ≥ €80M en el Benfica.",
+                ),
+                (
+                    "Georginio Wijnaldum",
+                    "Neerlandés en Liverpool (10) · Feyenoord y PSV (13) · PSV pico ≥ €50M (7)",
+                    "Cody Gakpo (combo 2 tablas)",
+                    "Cody Gakpo desbloquea simultáneamente neerlandés en Liverpool y PSV con valor pico ≥ €50M.",
+                ),
+                (
+                    "Christian Eriksen",
+                    "Danés en Ajax (16) · Ajax y Man Utd (11) · Danés 75+ goles (11)",
+                    "Kasper Dolberg (combo 2 tablas)",
+                    "Kasper Dolberg resuelve en un turno tanto danés en Ajax como danés con 75+ goles.",
+                ),
+                (
+                    "Zlatan Ibrahimović",
+                    "Sueco en Juventus (6) · Barça y Juventus (13) · Sueco 50+ goles (13)",
+                    "Sin cruce triple",
+                    "Cuando no hay combo, ataca primero la tabla más estrecha de 6 nombres (suecos en la Juventus: Kulusevski, Ekdal).",
+                ),
+            ],
+            "sections": [
+                {
+                    "num": "01",
+                    "badge": "CAZA DE COMBOS MÚLTIPLES",
+                    "title": "Busca Jugadores Combo de 2 o 3 Tablas Antes de Rellenar Casillas Sueltas",
+                    "paragraphs": [
+                        "Cada tablero de Cualquiera Menos gira en torno a tres rasgos de la estrella excluida —por ejemplo, nacionalidad en un club, doble paso por clubes y un hito de goles o valor de mercado. Como las tres tablas comparten la órbita del jugador excluido, otros futbolistas con recorridos afines suelen encajar en dos o incluso las tres tablas a la vez.",
+                        "En el tablero de Thiago Alcántara (español en el Bayern, Barcelona y Bayern, Bayern y Liverpool), Pepe Reina acierta las tres tablas en un único turno, mientras que Xabi Alonso y Philippe Coutinho desbloquean dos tablas cada uno. Detectar esos cruces al principio te da una ventaja enorme sin arriesgar vidas.",
+                        "Si el tablero no ofrece cruces combo —como el de Zlatan Ibrahimović entre suecos en la Juventus (6), Barcelona y Juventus (13) y suecos con 50+ goles (13)— empieza por la tabla más pequeña mientras conservas tus 5 vidas intactas.",
+                    ],
+                    "tip": "Lee siempre los tres encabezados juntos antes del primer intento: un jugador que encaje en dos tablas duplica tu avance sin riesgo adicional.",
+                },
+                {
+                    "num": "02",
+                    "badge": "ESTRELLA EXCLUIDA Y UMBRALES",
+                    "title": "Regla de la Estrella Excluida y Cómo Funcionan los Valores Pico",
+                    "paragraphs": [
+                        "Una regla clave integrada en el motor de Cualquiera Menos: si envías por error a la estrella excluida del día, el tablero muestra un aviso sin restarte ninguna vida. Solo los jugadores que no cumplen ninguna de las tres tablas cuestan 1 de tus 5 vidas.",
+                        "Fíjate bien en los umbrales de valor de mercado. Una tabla como 'Jugó en el Benfica (valor pico ≥ €80M)' utiliza el valor máximo histórico de Transfermarkt —no el valor actual ni el importe de traspaso—. Por eso Jan Oblak, Enzo Fernández, João Félix, João Neves y Rúben Dias son todos válidos en el tablero de Bernardo Silva.",
+                        "Del mismo modo, las tablas de goles ('Portugués con 100+ goles' o 'Danés con 75+ goles') suman goles sénior verificados en Transfermarkt desde 1990 hasta junio de 2026, incluyendo goleadores prolíficos de ligas nacionales como Paulinho o Pizzi.",
+                    ],
+                    "tip": "En tablas de valor pico (≥ €50M o ≥ €80M), recuerda que porteros y centrales que alcanzaron su pico hace años (como Jan Oblak o Rúben Dias) siguen siendo válidos aunque hoy valgan menos.",
+                },
+                {
+                    "num": "03",
+                    "badge": "CIERRE DE TABLAS Y REVISAR VAR",
+                    "title": "Cierra las Últimas Casillas por Épocas y Usa Revisar VAR Ante Dudas",
+                    "paragraphs": [
+                        "Cuando falten pocos huecos en una tabla amplia, pasa de recordar estrellas sueltas a barrer etapas concretas de entrenadores. En 'Jugó en Ajax y Manchester United', repasar los fichajes de Erik ten Hag (Antony, André Onana) y los puentes de los 2010 (Daley Blind) despeja rápidamente la mayor parte del panel.",
+                        "Por último, Cualquiera Menos incluye apelaciones automáticas con el botón Revisar VAR en vivo.",
+                    ],
+                    "tip": "Usa las pistas integradas en los últimos 1 o 2 huecos de una tabla de más de 10 jugadores antes de arriesgar tu última vida con un valor pico dudoso.",
+                },
+            ],
+            "faqs": [
+                (
+                    "¿Qué pasa si nombro por error a la estrella excluida en Cualquiera Menos?",
+                    "Elegir a la estrella excluida del día muestra un recordatorio sin restar vidas. Solo los jugadores no válidos que fallan las tres tablas cuestan 1 de tus 5 vidas.",
+                ),
+                (
+                    "¿Cómo funcionan los combos múltiples en Cualquiera Menos?",
+                    "Si el futbolista enviado cumple dos o las tres tablas de criterios a la vez —como Pepe Reina en el tablero de Thiago Alcántara—, rellena automáticamente una casilla en cada tabla correspondiente.",
+                ),
+                (
+                    "¿Cómo se calculan las tablas de valor de mercado pico en Cualquiera Menos?",
+                    "Las tablas de valor pico (≥ €50M o ≥ €80M) usan la valoración máxima histórica de Transfermarkt de cada jugador actualizada a junio de 2026, sin importar su valor actual.",
+                ),
+                (
+                    "¿Cualquiera Menos tiene apelación Revisar VAR en vivo?",
+                    "Sí. Cualquiera Menos integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt.",
+                ),
+                (
+                    "¿Cuántas tablas y vidas tiene cada tablero de Cualquiera Menos?",
+                    "Cada reto diario presenta 3 tablas simultáneas y 5 vidas, respaldados por 360 tableros verificados de Transfermarkt (1,080 tablas en total).",
+                ),
+                (
+                    "¿Cuándo se actualiza Cualquiera Menos cada día?",
+                    "Cada día a las 00:00 UTC se publica una nueva estrella excluida junto con el archivo jugable de los últimos 7 días.",
+                ),
+            ],
+        },
+    },
 }
 
 
@@ -2216,6 +3271,55 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "table_id": "alternatives-comparison-table-heading",
         "table_h2": "HOW PLAYMAKER'S 12 MODES MAP TO POPULAR DAILY TRIVIA FORMATS",
         "table_pill": "12 FREE MODES · EN & ES · ZERO SIGN-UP",
+        "competitor_table": {
+            "id": "competitor-comparison-matrix-heading",
+            "h2": "FACTUAL COMPARISON: PLAYMAKER VS. 5 DAILY FOOTBALL TRIVIA SITES",
+            "pill": "6 PLATFORMS · VERIFIED PRODUCT DIMENSIONS",
+            "headers": [
+                "Platform",
+                "Active Daily Modes & Formats",
+                "EN/ES Parity & Sign-Up",
+                "Data Provenance & Verification",
+            ],
+            "rows": [
+                (
+                    "Playmaker (playmaker.best)",
+                    "12 daily modes (Transfers, Career Path, Missing XI, Football Grid, Teammates, Top Scorers, Nationality, Inverse, Stats) + 7-day archive",
+                    "Full native EN & ES parity · 100% free, zero sign-up",
+                    "Transfermarkt (through June 2026), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
+                ),
+                (
+                    "playfootball.games",
+                    "Multi-mode football quizzes including Football Grid, Career Path, and 168 club/nation/stadium quiz hubs",
+                    "English-focused · Free browser play, no sign-up required",
+                    "Curated football quiz database covering clubs, national teams, and stadiums",
+                ),
+                (
+                    "futbol-11.com",
+                    "Daily football Wordle suite (classic player guessing, lineup, and career challenges)",
+                    "Spanish & English interfaces · Free browser play, no sign-up required",
+                    "Curated football player and club career records",
+                ),
+                (
+                    "unicornergame.lol",
+                    "Daily football Wordle / player deduction game plus editorial alternatives guides",
+                    "English-focused · Free browser play, no sign-up required",
+                    "Curated player attribute and career dataset",
+                ),
+                (
+                    "dailyfootballgames.com",
+                    "Multi-mode daily hub (Football Grid, Guess the Football Player, Missing XI, league-filtered modes)",
+                    "English-focused · Free browser play, no sign-up required",
+                    "Curated football league and player trivia datasets",
+                ),
+                (
+                    "topbins.games",
+                    "Daily football trivia arcade with dedicated how-to-play guides for every active mode",
+                    "English-focused · Free browser play, no sign-up required",
+                    "Curated football club, player, and match trivia datasets",
+                ),
+            ],
+        },
         "table_headers": [
             "If You Enjoy...",
             "Playmaker Mode to Try First",
@@ -2288,7 +3392,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "FULL ENGLISH & SPANISH PARITY",
                 "title": "Built for Both English and Spanish Football Fans Worldwide",
                 "paragraphs": [
-                    "A large share of daily football trivia sites exist only in English or rely on rough machine translation for Spanish players. Playmaker maintains full native English (/) and Spanish (/es/) parity across all 12 game boards, all 7 competition hubs, all 8 editorial and strategy guides, the Football Trivia Bank, and Yesterday's Answers.",
+                    "A large share of daily football trivia sites exist only in English or rely on rough machine translation for Spanish players. Playmaker maintains full native English (/) and Spanish (/es/) parity across all 12 game boards, all 7 competition hubs, all 16 editorial and per-mode strategy guides, the Football Trivia Bank, and Yesterday's Answers.",
                     "Every Spanish mode uses natural localized naming—Once Inicial for Lin'em Up, Más o Menos for More or Less, Destino de Fichaje for Transfer Destination, Top Fichajes for Top Transfers, and Compañeros for Teammates—with a single-click header switcher that maps directly between matching EN and ES URLs.",
                     "Our transfer and nationality datasets also cover 50 FIFA nations—including CONMEBOL, Copa América, and CONCACAF benchmarks for Argentina, Brazil, Colombia, Mexico, Uruguay, Ecuador, Chile, and Paraguay—making Playmaker equally rewarding for fans following European football, Copa Libertadores exports, or Liga MX stars abroad.",
                 ],
@@ -2353,6 +3457,55 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
         "table_id": "alternatives-comparison-table-heading",
         "table_h2": "QUÉ MODO DE PLAYMAKER ELEGIR SEGÚN TU FORMATO FAVORITO",
         "table_pill": "12 MODOS GRATIS · ES Y EN · SIN REGISTRO",
+        "competitor_table": {
+            "id": "competitor-comparison-matrix-heading",
+            "h2": "COMPARATIVA FACTUAL: PLAYMAKER VS. 5 SITIOS DE TRIVIA DE FÚTBOL",
+            "pill": "6 PLATAFORMAS · DIMENSIONES VERIFICADAS",
+            "headers": [
+                "Plataforma",
+                "Modos Diarios y Formatos Activos",
+                "Idiomas (ES/EN) y Registro",
+                "Origen de Datos y Verificación",
+            ],
+            "rows": [
+                (
+                    "Playmaker (playmaker.best)",
+                    "12 modos diarios (Fichajes, Trayectoria, Once Inicial, Cuadrícula, Compañeros, Goleadores, Nacionalidades, Inversa, Estadísticas) + archivo 7 días",
+                    "Paridad nativa ES y EN · 100% gratis, sin registro",
+                    "Transfermarkt (hasta junio de 2026), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
+                ),
+                (
+                    "playfootball.games",
+                    "Quizzes multimodo de fútbol incluyendo Football Grid, trayectorias y 168 hubs de clubes, selecciones y estadios",
+                    "Enfoque en inglés · Juego gratis en navegador sin registro",
+                    "Base curada de quizzes de clubes, selecciones y estadios",
+                ),
+                (
+                    "futbol-11.com",
+                    "Suite diaria de Wordle de fútbol (adivina el jugador, alineaciones y retos de carrera)",
+                    "Interfaz en español e inglés · Juego gratis en navegador sin registro",
+                    "Registros curados de futbolistas y trayectorias de clubes",
+                ),
+                (
+                    "unicornergame.lol",
+                    "Juego diario de deducción estilo Wordle de fútbol más guías editoriales de alternativas",
+                    "Enfoque en inglés · Juego gratis en navegador sin registro",
+                    "Base curada de atributos y trayectorias de jugadores",
+                ),
+                (
+                    "dailyfootballgames.com",
+                    "Hub diario multimodo (Football Grid, Guess the Football Player, Missing XI y modos por liga)",
+                    "Enfoque en inglés · Juego gratis en navegador sin registro",
+                    "Bases curadas de ligas y trivia diaria de futbolistas",
+                ),
+                (
+                    "topbins.games",
+                    "Arcade diario de trivia futbolística con guías paso a paso para cada modo activo",
+                    "Enfoque en inglés · Juego gratis en navegador sin registro",
+                    "Bases curadas de clubes, futbolistas y partidos",
+                ),
+            ],
+        },
         "table_headers": [
             "Si Te Gustan...",
             "Modo Recomendado en Playmaker",
@@ -2425,7 +3578,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                 "badge": "PARIDAD REAL EN ESPAÑOL E INGLÉS",
                 "title": "Pensado Tanto para Europa Como para América Latina",
                 "paragraphs": [
-                    "Gran parte de las plataformas de trivia de fútbol solo existen en inglés o dependen de traducciones automáticas rígidas. Playmaker mantiene paridad nativa en español (/es/) e inglés (/) en los 12 modos diarios, los 7 hubs de ligas, las 8 guías editoriales y de estrategia, el Banco de Trivia y las Respuestas de Ayer.",
+                    "Gran parte de las plataformas de trivia de fútbol solo existen en inglés o dependen de traducciones automáticas rígidas. Playmaker mantiene paridad nativa en español (/es/) e inglés (/) en los 12 modos diarios, los 7 hubs de ligas, las 16 guías editoriales y de estrategia, el Banco de Trivia y las Respuestas de Ayer.",
                     "Cada modo usa su nombre localizado en español —Once Inicial, Más o Menos, Destino de Fichaje, Top Fichajes y Compañeros— con un selector en la cabecera que cambia limpiamente entre cada página y su equivalente en inglés.",
                     "Nuestros archivos de 50 nacionalidades FIFA integran además referentes verificados de CONMEBOL, Copa América, Copa Libertadores, CONCACAF y Liga MX (Argentina, Brasil, Colombia, México, Uruguay, Ecuador, Chile y Paraguay), combinando con naturalidad términos como fichajes, traspasos y arquero para audiencias de todo el mundo hispanohablante.",
                 ],
@@ -2532,6 +3685,10 @@ def get_mode_strategy_spec(route_key: str, games: list[dict], lang: str) -> dict
         "player_chain_strategy",
         "teammates_strategy",
         "top_scorers_strategy",
+        "this_and_that_strategy",
+        "played_with_strategy",
+        "passport_fc_strategy",
+        "anyone_but_strategy",
     ):
         sections = spec.get("sections", [])
         if len(sections) >= 3 and sections[2].get("paragraphs"):

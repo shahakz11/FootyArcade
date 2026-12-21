@@ -1694,6 +1694,22 @@ GUIDE_ROUTES = {
         "en_path": "/guides/top-scorers-strategy/",
         "es_path": "/es/guias/estrategia-maximos-goleadores/",
     },
+    "this_and_that_strategy": {
+        "en_path": "/guides/this-and-that-strategy/",
+        "es_path": "/es/guias/estrategia-esto-y-aquello/",
+    },
+    "played_with_strategy": {
+        "en_path": "/guides/played-with-strategy/",
+        "es_path": "/es/guias/estrategia-jugo-con/",
+    },
+    "passport_fc_strategy": {
+        "en_path": "/guides/passport-fc-strategy/",
+        "es_path": "/es/guias/estrategia-pasaporte-fc/",
+    },
+    "anyone_but_strategy": {
+        "en_path": "/guides/anyone-but-strategy/",
+        "es_path": "/es/guias/estrategia-cualquiera-menos/",
+    },
     "daily_alternatives": {
         "en_path": "/guides/daily-football-trivia-alternatives/",
         "es_path": "/es/guias/alternativas-trivia-futbol-diaria/",
@@ -2252,21 +2268,22 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     if is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
         legal = (
-            '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
+            '<a href="/es/about.html">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>'
+            '<a href="/es/report-bug.html">Reportar Error</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a>'
+            '<a href="/es/contact.html">Contacto</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<a href="/es/privacy.html">Política de Privacidad</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
+            '<a href="/es/terms.html">Términos y Condiciones</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a>'
+            '<a href="/es/">Arcade Diario</a>'
         )
         hub_links = [
+            ("/es/ligas/", "Todas las Ligas"),
             ("/es/ligas/premier-league/", "Premier League"),
             ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
@@ -2287,26 +2304,31 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
             ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
             ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+            ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
+            ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
+            ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
+            ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
             ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
-            '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<a href="/about.html">About</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>'
+            '<a href="/report-bug.html">Report Bug</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>'
+            '<a href="/contact.html">Contact</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
+            '<a href="/privacy.html">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>'
+            '<a href="/terms.html">Terms &amp; Conditions</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Cookie Preferences</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a>'
+            '<a href="/">Daily Arcade</a>'
         )
         hub_links = [
+            ("/leagues/", "All Leagues"),
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
             ("/leagues/champions-league/", "Champions League Trivia"),
@@ -2327,16 +2349,18 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
             ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
             ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+            ("/guides/club-connect-strategy/", "Club Connect Strategy"),
+            ("/guides/player-chain-strategy/", "Player Chain Strategy"),
+            ("/guides/teammates-strategy/", "Teammates Strategy"),
+            ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
             ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in hub_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in hub_links
     )
     guide_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in guide_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in guide_links
     )
 
     extra_script_tags = ""
@@ -4990,6 +5014,41 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
                     </tbody>
                 </table>"""
 
+    competitor_table_section_html = ""
+    comp_spec = spec.get("competitor_table")
+    if comp_spec:
+        comp_th_cells = "\n".join(
+            f'                            <th scope="col" class="py-3 {"pr-4" if i == 0 else ("pl-4" if i == len(comp_spec["headers"]) - 1 else "px-4")}">{esc(h)}</th>'
+            for i, h in enumerate(comp_spec["headers"])
+        )
+        comp_rows_html = "\n".join(
+            f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(r[0])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(r[1])}</td>
+                            <td class="py-3 px-4 font-mono text-xs font-bold fa-accent-{accent_hue}">{esc(r[2])}</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">{esc(r[3])}</td>
+                        </tr>"""
+            for r in comp_spec["rows"]
+        )
+        comp_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+{comp_th_cells}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{comp_rows_html}
+                    </tbody>
+                </table>"""
+        competitor_table_section_html = f"""
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="{esc_attr(comp_spec["id"])}" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(comp_spec["h2"])}</h2>
+                <span class="font-mono text-xs uppercase tracking-wider fa-accent-{accent_hue}">{esc(comp_spec["pill"])}</span>
+            </div>
+{render_scrollable_table_wrapper(comp_table_html, comp_spec["id"])}
+        </section>"""
+
     tip_lbl = "CONSEJO CLAVE:" if is_es else "PRO TIP:"
     section_cards = []
     for sec in spec["sections"]:
@@ -5115,7 +5174,7 @@ def _render_structured_guide_page(spec, games, lang, date_modified=None, is_alte
                 <span class="font-mono text-xs uppercase tracking-wider fa-accent-{accent_hue}">{esc(spec["table_pill"])}</span>
             </div>
 {render_scrollable_table_wrapper(table_html, spec["table_id"])}
-        </section>
+        </section>{competitor_table_section_html}
 
         <section class="space-y-6">
 {sections_html}
@@ -5229,6 +5288,26 @@ def render_guides_index(games, lang, date_modified=None):
         GUIDE_ROUTES["top_scorers_strategy"]["es_path"]
         if is_es
         else GUIDE_ROUTES["top_scorers_strategy"]["en_path"]
+    )
+    this_and_that_path = (
+        GUIDE_ROUTES["this_and_that_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["this_and_that_strategy"]["en_path"]
+    )
+    played_with_path = (
+        GUIDE_ROUTES["played_with_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["played_with_strategy"]["en_path"]
+    )
+    passport_fc_path = (
+        GUIDE_ROUTES["passport_fc_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["passport_fc_strategy"]["en_path"]
+    )
+    anyone_but_path = (
+        GUIDE_ROUTES["anyone_but_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["anyone_but_strategy"]["en_path"]
     )
     alternatives_path = (
         GUIDE_ROUTES["daily_alternatives"]["es_path"]
@@ -5393,6 +5472,58 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Leer Estrategia",
                 "accent": "#39ff14",
                 "icon": "sports_soccer",
+            },
+            {
+                "href": this_and_that_path,
+                "url": f"{SITE_URL}{this_and_that_path}",
+                "badge": "ESTRATEGIA · CUADRÍCULA DE FÚTBOL",
+                "title": "Estrategia de Esto y Aquello",
+                "desc": (
+                    "Domina la cuadrícula de fútbol de doble criterio con 5 vidas, cruces de "
+                    "clubes y selecciones, pistas de posición y Revisar VAR."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#f97316",
+                "icon": "join_inner",
+            },
+            {
+                "href": played_with_path,
+                "url": f"{SITE_URL}{played_with_path}",
+                "badge": "ESTRATEGIA · ADIVINA EL JUGADOR",
+                "title": "Estrategia de Jugó Con",
+                "desc": (
+                    "Adivina el jugador misterioso a partir de 5 compañeros frecuentes "
+                    "(del 20.º al 1.º) cruzando épocas, clubes y selecciones con 5 vidas."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#00f0ff",
+                "icon": "group",
+            },
+            {
+                "href": passport_fc_path,
+                "url": f"{SITE_URL}{passport_fc_path}",
+                "badge": "ESTRATEGIA · PASAPORTE FC",
+                "title": "Estrategia de Pasaporte FC",
+                "desc": (
+                    "Supera los 4 niveles de nacionalidad FIFA hasta El Unicornio (1 jugador) "
+                    "usando reglas de pasaporte primario, pistas de posición y Revisar VAR."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#10b981",
+                "icon": "public",
+            },
+            {
+                "href": anyone_but_path,
+                "url": f"{SITE_URL}{anyone_but_path}",
+                "badge": "ESTRATEGIA · CUALQUIERA MENOS",
+                "title": "Estrategia de Cualquiera Menos",
+                "desc": (
+                    "Resuelve la trivia inversa de 3 tablas con 5 vidas evitando a la "
+                    "estrella excluida y usando combos multi-tabla y Revisar VAR."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#ef4444",
+                "icon": "person_off",
             },
             {
                 "href": alternatives_path,
@@ -5569,6 +5700,58 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Read Strategy",
                 "accent": "#39ff14",
                 "icon": "sports_soccer",
+            },
+            {
+                "href": this_and_that_path,
+                "url": f"{SITE_URL}{this_and_that_path}",
+                "badge": "STRATEGY · FOOTBALL GRID",
+                "title": "This & That Strategy Guide",
+                "desc": (
+                    "Master Playmaker's dual-criteria football grid with 5 lives, club and "
+                    "nation overlaps, position hints, and live Check VAR appeals."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#f97316",
+                "icon": "join_inner",
+            },
+            {
+                "href": played_with_path,
+                "url": f"{SITE_URL}{played_with_path}",
+                "badge": "STRATEGY · GUESS THE PLAYER",
+                "title": "Played With Strategy Guide",
+                "desc": (
+                    "Guess the mystery football player from 5 ranked teammates (20th to 1st) "
+                    "by cross-referencing shared club eras and international squads."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#00f0ff",
+                "icon": "group",
+            },
+            {
+                "href": passport_fc_path,
+                "url": f"{SITE_URL}{passport_fc_path}",
+                "badge": "STRATEGY · PASSPORT FC",
+                "title": "Passport FC Strategy Guide",
+                "desc": (
+                    "Climb all 4 FIFA nationality tiers to The Unicorn (1-player nation) "
+                    "using primary-passport rules, position hints, and Check VAR."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#10b981",
+                "icon": "public",
+            },
+            {
+                "href": anyone_but_path,
+                "url": f"{SITE_URL}{anyone_but_path}",
+                "badge": "STRATEGY · ANYONE BUT",
+                "title": "Anyone But Strategy Guide",
+                "desc": (
+                    "Clear all 3 inverse trivia tables with 5 lives by dodging the excluded "
+                    "superstar and spotting multi-table combo players with Check VAR."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#ef4444",
+                "icon": "person_off",
             },
             {
                 "href": alternatives_path,
@@ -5914,6 +6097,35 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         for item in league_items
     )
 
+    from scripts import build_league_mode_pages
+
+    league_mode_heading = (
+        "PAQUETES DEDICADOS POR LIGA Y MODO" if is_es else "DEDICATED LEAGUE × MODE PACKS"
+    )
+    league_mode_cards = []
+    for league_slug in build_league_mode_pages.FLAGSHIP_LEAGUES:
+        lmeta = build_league_mode_pages.LEAGUE_META[league_slug]
+        lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+        hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
+        mode_links_html = "\n".join(
+            f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
+            f"<span>{esc(m['name_es'] if is_es else m['name_en'])}</span>"
+            f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+            for m in build_league_mode_pages.PROMOTED_MODES
+        )
+        league_mode_cards.append(
+            f"""            <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="{hub_href}" class="font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{"4 MODOS" if is_es else "4 MODES"}</span>
+                </div>
+                <div class="grid grid-cols-1 gap-2">
+{mode_links_html}
+                </div>
+            </div>"""
+        )
+    league_mode_section_html = "\n".join(league_mode_cards)
+
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
@@ -5955,6 +6167,13 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
 
         <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 {league_cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(league_mode_heading)}</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+{league_mode_section_html}
+            </div>
         </section>
 
         <section class="space-y-4">
@@ -6164,6 +6383,10 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         "player_chain_strategy",
         "teammates_strategy",
         "top_scorers_strategy",
+        "this_and_that_strategy",
+        "played_with_strategy",
+        "passport_fc_strategy",
+        "anyone_but_strategy",
     ):
         written.append(
             write_manifest_page(
