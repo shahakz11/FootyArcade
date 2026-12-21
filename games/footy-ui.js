@@ -7906,9 +7906,12 @@
       })
       .join('');
 
+    const existingLeaguesEl = container.querySelector?.('.fa-suggestions-leagues');
+    const leaguesStripHtml = existingLeaguesEl ? existingLeaguesEl.outerHTML : '';
+
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
