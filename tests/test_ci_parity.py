@@ -1710,32 +1710,34 @@ jobs:
         self.assertNotIn("id-token: write", top_level_block)
         self.assertNotIn("attestations: write", top_level_block)
 
-        # Split out compile_and_stage and deploy job blocks
+        # Split out compile_and_stage, attest_site, and deploy job blocks
         compile_start = workflow_text.index("  compile_and_stage:")
-        compile_end = workflow_text.index("  verify_daily_puzzles:", compile_start)
-        compile_block = workflow_text[compile_start:compile_end]
+        attest_start = workflow_text.index("  attest_site:", compile_start)
+        compile_block = workflow_text[compile_start:attest_start]
+
+        attest_end = workflow_text.index("  verify_daily_puzzles:", attest_start)
+        attest_block = workflow_text[attest_start:attest_end]
 
         deploy_start = workflow_text.index("  deploy:")
         deploy_end = workflow_text.index("  proactive_ai_fact_check:", deploy_start)
         deploy_block = workflow_text[deploy_start:deploy_end]
 
-        other_workflow_text = workflow_text[:compile_start] + workflow_text[compile_end:]
+        other_workflow_text = workflow_text[:attest_start] + workflow_text[attest_end:]
         self.assertNotIn(
             "id-token: write",
             other_workflow_text,
-            "id-token: write must be scoped exclusively to compile_and_stage",
+            "id-token: write must be scoped exclusively to attest_site",
         )
         self.assertNotIn(
             "attestations: write",
             other_workflow_text,
-            "attestations: write must be scoped exclusively to compile_and_stage",
+            "attestations: write must be scoped exclusively to attest_site",
         )
 
-        # compile_and_stage: scoped permissions, SHA-256 output, and provenance attestation
-        self.assertRegex(
-            compile_block,
-            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+id-token:\s*write\s*\n\s+attestations:\s*write",
-        )
+        # compile_and_stage: inherits read-only permissions, outputs SHA-256, and does not attest
+        self.assertNotIn("id-token: write", compile_block)
+        self.assertNotIn("attestations: write", compile_block)
+        self.assertNotIn("actions/attest-build-provenance", compile_block)
         self.assertIn("outputs:", compile_block)
         self.assertRegex(
             compile_block,
@@ -1744,17 +1746,81 @@ jobs:
         self.assertIn("sha256sum /tmp/compiled-site.tar.gz", compile_block)
         self.assertIn("$GITHUB_OUTPUT", compile_block)
 
-        attest_match = re.search(
-            r"if:\s*github\.event_name\s*!=\s*'pull_request'\s*\n"
-            r"\s+uses:\s*actions/attest-build-provenance@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
+        # attest_site: non-PR isolated job with scoped OIDC/attestation write permissions,
+        # no checkout/npm ci, SHA-256 verification before provenance attestation
+        self.assertRegex(
+            attest_block,
+            r"needs:\s*(?:\[\s*compile_and_stage\s*\]|\n\s+-\s*compile_and_stage\b)",
+            "attest_site must depend on compile_and_stage",
+        )
+        self.assertRegex(
+            attest_block,
+            r"(?m)^\s+if:\s*github\.event_name\s*!=\s*'pull_request'\s*$",
+            "attest_site must be gated to non-PR events",
+        )
+        self.assertRegex(
+            attest_block,
+            r"permissions:\s*\n\s+contents:\s*read\s*\n\s+id-token:\s*write\s*\n\s+attestations:\s*write",
+            "attest_site must scope permissions to contents: read, id-token: write, and attestations: write",
+        )
+        self.assertNotIn(
+            "actions/checkout@",
+            attest_block,
+            "attest_site must not check out repository code",
+        )
+        self.assertNotIn(
+            "npm ci",
+            attest_block,
+            "attest_site must not run npm ci",
+        )
+        self.assertRegex(
+            attest_block,
+            r"uses:\s*actions/download-artifact@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
             r"\s+with:\s*\n"
-            r"\s+subject-path:\s*/tmp/compiled-site\.tar\.gz",
-            compile_block,
+            r"\s+name:\s*compiled-site\s*\n"
+            r"\s+path:\s*/tmp/compiled-site",
+            "attest_site must download compiled-site artifact with pinned actions/download-artifact",
+        )
+        self.assertIn(
+            "EXPECTED_SHA256: ${{ needs.compile_and_stage.outputs.compiled_site_sha256 }}",
+            attest_block,
+        )
+        self.assertIn('if [ -z "$EXPECTED_SHA256" ]', attest_block)
+
+        sha_check_cmd = (
+            "printf '%s  %s\\n' \"$EXPECTED_SHA256\" "
+            "/tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -"
+        )
+        self.assertIn(sha_check_cmd, attest_block)
+
+        attest_match = re.search(
+            r"uses:\s*actions/attest-build-provenance@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+\s*\n"
+            r"\s+with:\s*\n"
+            r"\s+subject-path:\s*/tmp/compiled-site/compiled-site\.tar\.gz",
+            attest_block,
         )
         self.assertIsNotNone(
             attest_match,
-            "compile_and_stage must attest /tmp/compiled-site.tar.gz with pinned "
-            "actions/attest-build-provenance guarded for non-PR events",
+            "attest_site must attest /tmp/compiled-site/compiled-site.tar.gz with pinned "
+            "actions/attest-build-provenance",
+        )
+        assert attest_match is not None
+        self.assertLess(
+            attest_block.index(sha_check_cmd),
+            attest_match.start(),
+            "attest_site must verify the SHA-256 digest before generating build provenance attestation",
+        )
+
+        # deploy: depends on attest_site and requires it to succeed before deploying
+        self.assertRegex(
+            deploy_block,
+            r"(?m)^\s+-\s*attest_site\s*$",
+            "deploy must include attest_site in needs",
+        )
+        self.assertIn(
+            "needs.attest_site.result == 'success'",
+            deploy_block,
+            "deploy must require needs.attest_site.result == 'success' in if",
         )
 
         # deploy: fail-fast SHA-256 verification before tar extraction
@@ -1764,10 +1830,6 @@ jobs:
         )
         self.assertIn('if [ -z "$EXPECTED_SHA256" ]', deploy_block)
 
-        sha_check_cmd = (
-            "printf '%s  %s\\n' \"$EXPECTED_SHA256\" "
-            "/tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -"
-        )
         tar_extract_cmd = "tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C ."
         self.assertIn(sha_check_cmd, deploy_block)
         self.assertIn(tar_extract_cmd, deploy_block)
@@ -1885,6 +1947,7 @@ jobs:
         )
         self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
 
+        total_checkouts = 0
         for workflow_path in workflow_files:
             parsed = _parse_workflow_write_permissions_and_checkouts(
                 workflow_path.read_text(encoding="utf-8")
@@ -1897,18 +1960,21 @@ jobs:
                 ),
             )
             for job_id, job_info in parsed["jobs"].items():
-                if not job_info["contents_write"]:
-                    continue
                 for line_no, persist_creds in job_info["checkouts"]:
+                    total_checkouts += 1
                     self.assertIs(
                         persist_creds,
                         False,
                         (
                             f".github/workflows/{workflow_path.name}:{line_no} in job {job_id!r} "
-                            "grants 'contents: write' and must set 'persist-credentials: false' "
-                            "on actions/checkout"
+                            "must set 'persist-credentials: false' on actions/checkout"
                         ),
                     )
+        self.assertGreater(
+            total_checkouts,
+            0,
+            "Expected at least one actions/checkout step across .github/workflows/",
+        )
 
     def test_workflow_write_permissions_and_checkout_parser_edge_cases(self):
         sample_workflow = """
