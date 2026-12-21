@@ -71,6 +71,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
+            tests/test_pwa_manifest_and_metadata.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
@@ -309,4 +310,5 @@ jobs:
             tests/test_passport_fc_initial_load.py \
             tests/test_league_mode_e2e.py \
             tests/test_offline_recovery_e2e.py \
+            tests/test_pwa_offline_and_installability_e2e.py \
             tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
