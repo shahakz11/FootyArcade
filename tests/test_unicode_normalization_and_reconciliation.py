@@ -116,6 +116,13 @@ class TestUnicodeNormalizationParity(unittest.TestCase):
         ("\ufeff\u200bLuka\u200f Modrić\u202a\u202e", "luka modric"),
         ("Pierre-Emerick Aubameyang", "pierre emerick aubameyang"),
         ("N'Golo Kanté", "n golo kante"),
+        ("Harry Kane", "harry kane"),
+        ("This & That", "this and that"),
+        ("Brighton & Hove Albion", "brighton and hove albion"),
+        ("A&B", "a and b"),
+        ("  O'Connor-Smith (Jr.)  ", "o connor smith jr"),
+        ("Jean-Pierre_Papin.Jr", "jean pierre papin jr"),
+        ("  Multiple   Spaces  ", "multiple spaces"),
     ]
 
     def test_python_and_js_normalize_str_exact_parity(self):
@@ -129,6 +136,19 @@ class TestUnicodeNormalizationParity(unittest.TestCase):
             self.assertEqual(alias_val, expected, f"alias_utils mismatch for {raw!r}")
             self.assertEqual(js_val, expected, f"JS FootyUI.normalizeStr mismatch for {raw!r}")
             self.assertEqual(py_val, js_val, f"Python/JS parity mismatch for {raw!r}")
+
+    def test_ascii_fast_path_and_edge_cases(self):
+        self.assertEqual(normalize_player_name(None), "")
+        self.assertEqual(normalize_player_name(""), "")
+        self.assertEqual(normalize_player_name(0), "")
+        self.assertEqual(normalize_player_name(12345), "12345")
+        self.assertEqual(normalize_player_name("This & That"), "this and that")
+        self.assertEqual(normalize_player_name("  A-B_C.D'E/F(G)  "), "a b c d e f g")
+        self.assertEqual(normalize_player_name("Ángel & Di María"), "angel and di maria")
+        self.assertEqual(normalize_player_name("Łukasz & Groß"), "lukasz and gross")
+        self.assertEqual(
+            normalize_player_name("\ufeff\u200bThis\u200e & That\u202e"), "this and that"
+        )
 
     def test_dedupe_canonical_names_prefers_accented_and_strips_invisible(self):
         self.assertEqual(

@@ -733,6 +733,71 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertTrue(any(n in champ_set for n in mol_nats))
         self.assertTrue(any(n not in champ_set for n in mol_nats))
 
+    def test_build_all_league_pack_files_hoists_catalog_index_lookups(self):
+        from unittest import mock
+
+        import fetch_daily
+
+        with (
+            mock.patch.object(
+                fetch_daily,
+                "_get_player_catalog_index",
+                wraps=fetch_daily._get_player_catalog_index,
+            ) as mock_player_idx,
+            mock.patch.object(
+                fetch_daily,
+                "_get_club_catalog_index",
+                wraps=fetch_daily._get_club_catalog_index,
+            ) as mock_club_idx,
+        ):
+            files = build_league_packs.build_all_league_pack_files(str(REPO_ROOT))
+
+        self.assertGreater(len(files), 0)
+        self.assertLessEqual(
+            mock_player_idx.call_count,
+            1,
+            f"Expected O(1) _get_player_catalog_index calls during build, got {mock_player_idx.call_count}",
+        )
+        self.assertLessEqual(
+            mock_club_idx.call_count,
+            1,
+            f"Expected O(1) _get_club_catalog_index calls during build, got {mock_club_idx.call_count}",
+        )
+
+    def test_resolve_catalog_helpers_accept_preloaded_indexes(self):
+        from unittest import mock
+
+        import fetch_daily
+
+        player_index = fetch_daily._get_player_catalog_index()
+        club_index = fetch_daily._get_club_catalog_index()
+
+        expected_pids = fetch_daily._resolve_catalog_player_ids("Lionel Messi", "Argentina")
+        expected_club = fetch_daily._resolve_catalog_club("Arsenal")
+
+        with (
+            mock.patch.object(
+                fetch_daily,
+                "_get_player_catalog_index",
+                side_effect=AssertionError("Should not reload player index when preloaded"),
+            ),
+            mock.patch.object(
+                fetch_daily,
+                "_get_club_catalog_index",
+                side_effect=AssertionError("Should not reload club index when preloaded"),
+            ),
+        ):
+            self.assertEqual(
+                fetch_daily._resolve_catalog_player_ids(
+                    "Lionel Messi", "Argentina", player_index=player_index
+                ),
+                expected_pids,
+            )
+            self.assertEqual(
+                fetch_daily._resolve_catalog_club("Arsenal", club_index=club_index),
+                expected_club,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
