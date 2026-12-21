@@ -112,9 +112,11 @@ def _ledger_key(date_str, game_id, lang="en"):
 
 def _detect_instagram_post_lang(caption=""):
     lower = (caption or "").lower()
+    if "/es/" in lower or "utm_content=es" in lower:
+        return "es"
+    if "playmaker.best/" in lower:
+        return "en"
     es_markers = (
-        "/es/",
-        "utm_content=es",
         "enlace en la bio",
         "¿quién",
         "¿quien",
@@ -123,7 +125,6 @@ def _detect_instagram_post_lang(caption=""):
         "adivina ",
         "#quizdefutbol",
         "#triviafutbol",
-        "#futbol",
     )
     if any(marker in lower for marker in es_markers):
         return "es"
