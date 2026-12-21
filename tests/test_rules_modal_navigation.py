@@ -11,7 +11,14 @@ Validates:
 import json
 import os
 import re
+import sys
 import unittest
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import fetch_daily
 
 HOW_TO_PLAY_BTN_RE = re.compile(
     r'<button\b[^>]*\bid="how-to-play-btn"[^>]*>(.*?)</button>',
@@ -59,7 +66,7 @@ class TestRulesModalNavigation(unittest.TestCase):
             self.assertTrue(os.path.exists(tmpl_path), f"Template {tmpl_file} must exist")
 
             with open(tmpl_path, "r", encoding="utf-8") as f:
-                content = f.read()
+                content = fetch_daily.expand_template_partials(f.read(), game)
 
             self._assert_how_to_play_button_has_icon(content, tmpl_file)
             self.assertIn(
