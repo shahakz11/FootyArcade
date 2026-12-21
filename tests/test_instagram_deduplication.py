@@ -618,5 +618,171 @@ class TestInstagramPollingAndCDNHardening(unittest.TestCase):
                 os.remove(tmp_img)
 
 
+class TestBilingualDeduplicationAndYouTubeLanguageMetadata(unittest.TestCase):
+    @patch("scripts.instagram_uploader._save_ledger")
+    @patch("scripts.instagram_uploader._load_ledger")
+    @patch("scripts.instagram_uploader.load_config")
+    @patch("urllib.request.urlopen")
+    def test_instagram_en_and_es_dedupe_isolation_same_day(
+        self, mock_urlopen, mock_load_config, mock_load_ledger, mock_save_ledger
+    ):
+        from scripts.instagram_uploader import mark_as_posted
+
+        ledger_state = {}
+        mock_load_ledger.side_effect = lambda: dict(ledger_state)
+        mock_save_ledger.side_effect = lambda d: ledger_state.update(d)
+        mock_load_config.return_value = {"access_token": "fake_token", "ig_user_id": "12345"}
+
+        # Graph API has only the English played_with Reel today
+        mock_api_data = {
+            "data": [
+                {
+                    "id": "ig_en_1",
+                    "timestamp": "2026-10-05T10:00:00+0000",
+                    "permalink": "https://www.instagram.com/reel/EnOnly/",
+                    "caption": "WHO AM I? #1 ⚽️🤔\nI played with these 5 teammates #playedwith_1",
+                }
+            ]
+        }
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(mock_api_data).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        # English is detected as already posted
+        posted_en, _ = is_already_posted(
+            "played_with", "2026-10-05", target_name="WHO AM I? #1", lang="en"
+        )
+        self.assertTrue(posted_en)
+
+        # Spanish on the same day is NOT blocked by the English upload
+        posted_es, _ = is_already_posted(
+            "played_with", "2026-10-05", target_name="¿QUIÉN SOY? #1", lang="es"
+        )
+        self.assertFalse(posted_es)
+
+        # Mark Spanish as posted -> ledger key gets _es suffix and blocks duplicate ES upload
+        mark_as_posted(
+            "played_with",
+            "2026-10-05",
+            "https://www.instagram.com/reel/EsPost/",
+            "ig_es_1",
+            lang="es",
+        )
+        self.assertIn("2026-10-05_played_with_es", ledger_state)
+
+        posted_es_again, es_url = is_already_posted(
+            "played_with", "2026-10-05", target_name="¿QUIÉN SOY? #1", lang="es"
+        )
+        self.assertTrue(posted_es_again)
+        self.assertEqual(es_url, "https://www.instagram.com/reel/EsPost/")
+
+    def test_youtube_en_and_es_dedupe_isolation_and_language_payload(self):
+        import os
+        import tempfile
+
+        yt_mod = TestYouTubeDeduplication._import_youtube_uploader()
+
+        # 1. Channel has English played_with uploaded today -> ES is allowed, EN is blocked
+        yt_en_only = MagicMock()
+        yt_en_only.channels.return_value.list.return_value.execute.return_value = {
+            "items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UU_TEST"}}}]
+        }
+        yt_en_only.playlistItems.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "snippet": {
+                        "publishedAt": "2026-10-05T10:00:00Z",
+                        "title": "WHO AM I? #1 | I played with Koke & Oblak #Shorts",
+                        "description": "WHO AM I? #1 playmaker.best/games/played_with.html #playedwith_1",
+                        "resourceId": {"videoId": "vid_en_1"},
+                    }
+                }
+            ]
+        }
+
+        en_up, _ = yt_mod.is_youtube_already_uploaded(
+            "played_with",
+            target_name="WHO AM I? #1",
+            date_str="2026-10-05",
+            youtube=yt_en_only,
+            lang="en",
+        )
+        self.assertTrue(en_up)
+
+        es_up, _ = yt_mod.is_youtube_already_uploaded(
+            "played_with",
+            target_name="¿QUIÉN SOY? #1",
+            date_str="2026-10-05",
+            youtube=yt_en_only,
+            lang="es",
+        )
+        self.assertFalse(es_up)
+
+        # 2. Channel also has Spanish played_with uploaded today -> ES is now blocked
+        yt_both = MagicMock()
+        yt_both.channels.return_value.list.return_value.execute.return_value = {
+            "items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UU_TEST"}}}]
+        }
+        yt_both.playlistItems.return_value.list.return_value.execute.return_value = {
+            "items": [
+                {
+                    "snippet": {
+                        "publishedAt": "2026-10-05T18:30:00Z",
+                        "title": "¿QUIÉN SOY? #1 | Jugué con Koke y Oblak #Shorts",
+                        "description": "¿QUIÉN SOY? #1 https://playmaker.best/es/games/played_with.html?utm_content=es #playedwith_1",
+                        "resourceId": {"videoId": "vid_es_1"},
+                    }
+                }
+            ]
+        }
+        es_dup, es_url = yt_mod.is_youtube_already_uploaded(
+            "played_with",
+            target_name="¿QUIÉN SOY? #1",
+            date_str="2026-10-05",
+            youtube=yt_both,
+            lang="es",
+        )
+        self.assertTrue(es_dup)
+        self.assertEqual(es_url, "https://youtube.com/shorts/vid_es_1")
+
+        # 3. upload_short with lang="es" sets defaultLanguage and defaultAudioLanguage to "es"
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f:
+            f.write(b"video")
+            tmp_video = f.name
+
+        try:
+            mock_yt = MagicMock()
+            mock_req = MagicMock()
+            mock_req.next_chunk.return_value = (None, {"id": "vid_es_new"})
+            mock_yt.videos.return_value.insert.return_value = mock_req
+
+            with (
+                patch.object(yt_mod, "get_authenticated_service", return_value=mock_yt),
+                patch.object(yt_mod, "get_channel_info", return_value=("Playmaker", "UC_123")),
+                patch.object(yt_mod, "MediaFileUpload", return_value=MagicMock()),
+            ):
+                yt_mod.upload_short(
+                    tmp_video,
+                    title="¿QUIÉN SOY? #1 #Shorts",
+                    lang="es",
+                )
+
+            sent_snippet = mock_yt.videos.return_value.insert.call_args.kwargs["body"]["snippet"]
+            self.assertEqual(sent_snippet["defaultLanguage"], "es")
+            self.assertEqual(sent_snippet["defaultAudioLanguage"], "es")
+        finally:
+            if os.path.exists(tmp_video):
+                os.remove(tmp_video)
+
+        # 4. build_default_metadata(..., lang="es") emits Spanish title/description with /es/ and utm_content=es
+        es_title, es_desc, es_tags = yt_mod.build_default_metadata(
+            "top_transfers", "Real Madrid", date_str="2026-10-05", lang="es"
+        )
+        self.assertIn("Real Madrid", es_title)
+        self.assertIn("/es/games/top_transfers.html", es_desc)
+        self.assertIn("utm_content=es", es_desc)
+        self.assertIn("fútbol", es_tags)
+
+
 if __name__ == "__main__":
     unittest.main()

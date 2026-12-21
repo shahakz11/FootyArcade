@@ -56,7 +56,7 @@ ENTITY_FREEZE_CONFIG = {
     },
     "top_transfers_nationality": {
         "entity_type": "nationality",
-        "min_days": 40,  # 25 unique even-slot nationalities (1 every ~2 days -> ~50d max)
+        "min_days": 40,  # 50 unique even-slot nationalities across parity-rotated cycles
     },
     "passport_fc": {
         "entity_type": "club",
@@ -75,6 +75,7 @@ ENTITY_FREEZE_CONFIG = {
 # Canonical club alias lookup for cross-CSV and fixture matching
 CLUB_CANONICAL_ALIASES = {
     "arsenal": ["arsenal fc", "the gunners"],
+    "as monaco": ["monaco", "as monaco fc", "association sportive de monaco"],
     "atletico madrid": [
         "atletico de madrid",
         "club atletico de madrid",
@@ -106,8 +107,10 @@ CLUB_CANONICAL_ALIASES = {
     "leipzig": ["rb leipzig", "rasenballsport leipzig"],
     "lille": ["losc lille", "lille osc"],
     "liverpool": ["liverpool fc", "the reds"],
+    "lyon": ["olympique lyon", "olympique lyonnais", "ol"],
     "manchester city": ["man city", "mancity"],
     "manchester united": ["man utd", "man united", "manchester utd"],
+    "marseille": ["olympique marseille", "olympique de marseille", "om"],
     "milan": ["ac milan", "acmilan"],
     "napoli": ["ssc napoli", "societa sportiva calcio napoli"],
     "paris saint germain": ["paris saint-germain", "psg", "paris sg", "paris saint germain fc"],

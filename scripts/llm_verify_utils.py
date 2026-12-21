@@ -350,6 +350,133 @@ def normalize_name(s):
     )
 
 
+def _normalize_pool_key(s):
+    """Normalizes a player name for alias/ID-safe pool matching (matches verify_daily_puzzles.normalize_str)."""
+    if not s or not isinstance(s, str):
+        return ""
+    return normalize_text(
+        s,
+        strip_invisible=True,
+        latin_map="icelandic_full",
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
+
+
+def _ensure_csv_field_size_limit():
+    """Raise CSV field size limit so large pool CSVs (e.g. player_chain) never fail to parse."""
+    try:
+        csv.field_size_limit(sys.maxsize)
+    except OverflowError:
+        csv.field_size_limit(2**31 - 1)
+
+
+def _player_record_rank(item, is_canonical_name=False):
+    """Ranks candidate catalog records on homonym collisions (prefers canonical Name, valid player_id, higher MarketValue)."""
+    if not isinstance(item, dict):
+        return (1 if is_canonical_name else 0, 0, -1.0)
+    has_pid = 1 if item.get("player_id") not in (None, "") else 0
+    raw_mv = item.get("MarketValue") or item.get("market_value") or 0
+    try:
+        mv_val = float(raw_mv)
+    except (TypeError, ValueError):
+        mv_val = 0.0
+    return (1 if is_canonical_name else 0, has_pid, mv_val)
+
+
+def build_player_catalog_lookup(catalog=None):
+    """
+    Normalizes a player catalog (None -> all_players.json, dict, or iterable of dicts/strings)
+    into a lookup mapping _normalize_pool_key(name/alias) -> player record.
+    """
+    if catalog is None:
+        raw_catalog = load_all_players_catalog(include_aliases=True, fallback_js=False)
+    else:
+        raw_catalog = catalog
+
+    lookup = {}
+    ranks = {}
+
+    def _register(raw_key, record, is_canonical_name=False):
+        norm_key = _normalize_pool_key(raw_key)
+        if not norm_key:
+            return
+        new_rank = _player_record_rank(record, is_canonical_name=is_canonical_name)
+        prev_rank = ranks.get(norm_key)
+        if prev_rank is None or new_rank > prev_rank:
+            lookup[norm_key] = record
+            ranks[norm_key] = new_rank
+
+    if isinstance(raw_catalog, dict):
+        for k, v in raw_catalog.items():
+            if isinstance(v, dict):
+                name = (v.get("Name") or "").strip()
+                if name:
+                    _register(name, v, is_canonical_name=True)
+                for alias in v.get("Aliases") or v.get("aliases") or []:
+                    if isinstance(alias, str) and alias.strip():
+                        _register(alias, v, is_canonical_name=False)
+                if isinstance(k, str) and k.strip():
+                    _register(
+                        k,
+                        v,
+                        is_canonical_name=(_normalize_pool_key(k) == _normalize_pool_key(name)),
+                    )
+            elif isinstance(v, str) and v.strip():
+                _register(k, v, is_canonical_name=False)
+                _register(v, v, is_canonical_name=True)
+    elif isinstance(raw_catalog, (list, set, tuple)):
+        for item in raw_catalog:
+            if isinstance(item, dict):
+                name = (item.get("Name") or "").strip()
+                if name:
+                    _register(name, item, is_canonical_name=True)
+                for alias in item.get("Aliases") or item.get("aliases") or []:
+                    if isinstance(alias, str) and alias.strip():
+                        _register(alias, item, is_canonical_name=False)
+            elif isinstance(item, str) and item.strip():
+                _register(item, item, is_canonical_name=True)
+
+    return lookup
+
+
+def expand_player_aliases(names, catalog_lookup):
+    """
+    Returns a set of normalized keys for all given names plus their canonical Name
+    and Aliases from catalog_lookup.
+    """
+    expanded = set()
+    if not names:
+        return expanded
+    lookup = catalog_lookup if isinstance(catalog_lookup, dict) else {}
+    for raw_name in names:
+        if not raw_name or not isinstance(raw_name, str):
+            continue
+        norm = _normalize_pool_key(raw_name)
+        if not norm:
+            continue
+        expanded.add(norm)
+        rec = lookup.get(norm)
+        if isinstance(rec, dict):
+            if rec.get("Name"):
+                cn = _normalize_pool_key(rec["Name"])
+                if cn:
+                    expanded.add(cn)
+            for alias in rec.get("Aliases") or rec.get("aliases") or []:
+                if isinstance(alias, str) and alias.strip():
+                    an = _normalize_pool_key(alias)
+                    if an:
+                        expanded.add(an)
+        elif isinstance(rec, str):
+            rn = _normalize_pool_key(rec)
+            if rn:
+                expanded.add(rn)
+    return expanded
+
+
 def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_js=True):
     """Loads all_players.json (with optional games/footy-players.js fallback) into a normalized dict."""
     if catalog_path:
@@ -410,51 +537,272 @@ def atomic_write_csv(csv_path, fieldnames, rows):
         raise
 
 
-def update_anyone_but_csv_pools(updates, csv_path="daily_anyone_but_games.csv", write_fn=None):
-    """Applies (puzzle_num, table_num, additions) updates to daily_anyone_but_games.csv."""
+def _resolve_catalog_entry(name, catalog_lookup):
+    """Looks up a player name or alias in catalog_lookup using both pool-key and legacy normalize_name."""
+    if not name or not isinstance(name, str) or not isinstance(catalog_lookup, dict):
+        return None
+    rec = catalog_lookup.get(_normalize_pool_key(name))
+    if rec is None:
+        rec = catalog_lookup.get(normalize_name(name))
+    return rec
+
+
+def update_pool_csv_rows(
+    csv_path,
+    updates,
+    pool_col,
+    key_col=None,
+    id_col=None,
+    count_col=None,
+    details_col=None,
+    max_pool_size=None,
+    catalog=None,
+    dry_run=False,
+    write_fn=None,
+):
+    """
+    Shared ID-safe pool CSV updater used across Player Chain, Passport FC, Anyone But,
+    and This & That. Reads the CSV once, appends deduplicated players (preserving existing
+    row player_ids and resolving newly added players via alias-aware catalog lookup),
+    synchronizes id_col, count_col, and optional details_col (including player_id),
+    and performs a single atomic CSV write.
+
+    `updates` entries are:
+    - `(puzzle_num, sub_num, new_players)` when `key_col` is provided
+    - `(puzzle_num, new_players)` when `key_col` is None
+
+    Returns `(updated: bool, added_by_key: dict)`.
+    """
     if not updates or not os.path.exists(csv_path):
-        return False
+        return False, {}
 
     updates_by_key = {}
-    for puzzle_num, table_num, additions in updates:
-        if additions:
-            updates_by_key.setdefault((int(puzzle_num), int(table_num)), []).extend(additions)
-    if not updates_by_key:
-        return False
+    for item in updates:
+        if key_col is not None:
+            puzzle_num, sub_num, new_players = item
+            if not new_players:
+                continue
+            key = (int(puzzle_num), int(sub_num))
+        else:
+            puzzle_num, new_players = item
+            if not new_players:
+                continue
+            key = int(puzzle_num)
+        updates_by_key.setdefault(key, []).extend(new_players)
 
-    from fetch_daily import _dedupe_canonical_names
+    if not updates_by_key:
+        return False, {}
+
+    _ensure_csv_field_size_limit()
+    catalog_lookup = build_player_catalog_lookup(catalog)
 
     rows = []
+    fieldnames = None
     updated = False
+    added_by_key = {}
+
     with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         for r in reader:
             try:
-                key = (int(r.get("game_day", 0)), int(r.get("table_number", 0)))
+                if key_col is not None:
+                    row_key = (int(r.get("game_day", 0)), int(r.get(key_col, 0)))
+                else:
+                    row_key = int(r.get("game_day", 0))
             except (TypeError, ValueError):
-                key = None
-            if key in updates_by_key:
-                combined = _dedupe_canonical_names(
-                    json.loads(r.get("answers", "[]")) + updates_by_key[key]
+                row_key = None
+
+            if row_key in updates_by_key:
+                try:
+                    cur_names = json.loads(r.get(pool_col, "[]") or "[]")
+                    if not isinstance(cur_names, list):
+                        cur_names = []
+                except Exception:
+                    cur_names = []
+
+                has_id_col = bool(id_col and fieldnames and id_col in fieldnames)
+                if has_id_col:
+                    try:
+                        cur_ids = json.loads(r.get(id_col, "[]") or "[]")
+                        if not isinstance(cur_ids, list):
+                            cur_ids = []
+                    except Exception:
+                        cur_ids = []
+                else:
+                    cur_ids = []
+
+                has_details_col = bool(details_col and fieldnames and details_col in fieldnames)
+                if has_details_col:
+                    try:
+                        cur_details = json.loads(r.get(details_col, "[]") or "[]")
+                        if not isinstance(cur_details, list):
+                            cur_details = []
+                    except Exception:
+                        cur_details = []
+                else:
+                    cur_details = []
+
+                # Map existing names -> their existing IDs (preserving homonym-specific IDs)
+                existing_name_to_id = {}
+                for idx, existing_name in enumerate(cur_names):
+                    if idx < len(cur_ids) and cur_ids[idx] not in (None, ""):
+                        ek = _normalize_pool_key(str(existing_name))
+                        if ek:
+                            existing_name_to_id.setdefault(ek, cur_ids[idx])
+
+                existing_norms = expand_player_aliases(cur_names, catalog_lookup)
+                slots = (
+                    max(0, int(max_pool_size) - len(cur_names))
+                    if max_pool_size is not None
+                    else None
                 )
-                r["answers"] = json.dumps(combined, ensure_ascii=False)
-                r["answer_count"] = str(len(combined))
-                updated = True
+
+                row_added = []
+                new_names = list(cur_names)
+                for raw_candidate in updates_by_key[row_key]:
+                    if slots is not None and slots <= 0:
+                        break
+                    if not raw_candidate or not isinstance(raw_candidate, str):
+                        continue
+                    cand_norm = _normalize_pool_key(raw_candidate)
+                    if not cand_norm or cand_norm in existing_norms:
+                        continue
+
+                    rec = _resolve_catalog_entry(raw_candidate, catalog_lookup)
+                    if isinstance(rec, dict) and rec.get("Name"):
+                        display_name = re.sub(r"\s*\(All\)$", "", str(rec["Name"])).strip()
+                    elif isinstance(rec, str) and rec.strip():
+                        display_name = re.sub(r"\s*\(All\)$", "", rec).strip()
+                    else:
+                        display_name = raw_candidate.strip()
+
+                    disp_norm = _normalize_pool_key(display_name)
+                    if not disp_norm or disp_norm in existing_norms:
+                        continue
+
+                    existing_norms.add(cand_norm)
+                    existing_norms.add(disp_norm)
+                    existing_norms.update(expand_player_aliases([display_name], catalog_lookup))
+
+                    new_names.append(display_name)
+                    row_added.append(display_name)
+                    if slots is not None:
+                        slots -= 1
+
+                    if has_details_col:
+                        p_entry = rec if isinstance(rec, dict) else {}
+                        detail = {
+                            "name": display_name,
+                            "nationality": p_entry.get("Nationality", ""),
+                            "position": p_entry.get("Position", ""),
+                            "market_value": p_entry.get("MarketValue", 0),
+                            "detail_a": r.get("statement_a", ""),
+                            "detail_b": r.get("statement_b", ""),
+                            "detail_a_es": r.get("statement_a_es", ""),
+                            "detail_b_es": r.get("statement_b_es", ""),
+                        }
+                        pid = p_entry.get("player_id")
+                        if pid not in (None, ""):
+                            detail["player_id"] = pid
+                        cur_details.append(detail)
+
+                if row_added:
+                    r[pool_col] = json.dumps(new_names, ensure_ascii=False)
+                    if count_col and fieldnames and count_col in fieldnames:
+                        r[count_col] = str(len(new_names))
+                    if has_id_col:
+                        synced_ids = []
+                        for idx, name in enumerate(new_names):
+                            if (
+                                idx < len(cur_ids)
+                                and idx < len(cur_names)
+                                and cur_ids[idx] not in (None, "")
+                            ):
+                                synced_ids.append(cur_ids[idx])
+                                continue
+                            nk = _normalize_pool_key(str(name))
+                            pid = existing_name_to_id.get(nk)
+                            if pid is None:
+                                rec = _resolve_catalog_entry(str(name), catalog_lookup)
+                                if isinstance(rec, dict):
+                                    pid = rec.get("player_id")
+                            synced_ids.append(pid)
+                        r[id_col] = json.dumps(synced_ids, ensure_ascii=False)
+                    if has_details_col:
+                        r[details_col] = json.dumps(cur_details, ensure_ascii=False)
+                    added_by_key[row_key] = row_added
+                    updated = True
+
             rows.append(r)
 
-    if updated:
+    if updated and not dry_run:
         (write_fn or atomic_write_csv)(csv_path, fieldnames, rows)
-        return True
-    return False
+
+    return updated, added_by_key
+
+
+def update_anyone_but_csv_pools(
+    updates, csv_path="daily_anyone_but_games.csv", write_fn=None, catalog=None, dry_run=False
+):
+    """Applies (puzzle_num, table_num, additions) updates to daily_anyone_but_games.csv with synced answer_player_ids."""
+    updated, _ = update_pool_csv_rows(
+        csv_path=csv_path,
+        updates=updates,
+        pool_col="answers",
+        key_col="table_number",
+        id_col="answer_player_ids",
+        count_col="answer_count",
+        catalog=catalog,
+        dry_run=dry_run,
+        write_fn=write_fn,
+    )
+    return updated
 
 
 def update_anyone_but_csv_pool(
-    puzzle_num, table_num, additions, csv_path="daily_anyone_but_games.csv", write_fn=None
+    puzzle_num,
+    table_num,
+    additions,
+    csv_path="daily_anyone_but_games.csv",
+    write_fn=None,
+    catalog=None,
+    dry_run=False,
 ):
-    """Updates a single Anyone But puzzle table in daily_anyone_but_games.csv."""
+    """Updates a single Anyone But puzzle table in daily_anyone_but_games.csv with synced answer_player_ids."""
     if not additions:
         return False
     return update_anyone_but_csv_pools(
-        [(puzzle_num, table_num, additions)], csv_path=csv_path, write_fn=write_fn
+        [(puzzle_num, table_num, additions)],
+        csv_path=csv_path,
+        write_fn=write_fn,
+        catalog=catalog,
+        dry_run=dry_run,
+    )
+
+
+def update_this_and_that_csv_pools(
+    updates,
+    csv_path="daily_this_and_that_games.csv",
+    catalog=None,
+    dry_run=False,
+    write_fn=None,
+):
+    """
+    Applies (puzzle_num, new_players) updates to daily_this_and_that_games.csv,
+    enforcing max_pool_size=9 and synchronizing valid_player_ids and answer_details[].player_id.
+    Returns (updated: bool, added_by_day: dict).
+    """
+    return update_pool_csv_rows(
+        csv_path=csv_path,
+        updates=updates,
+        pool_col="answer_names",
+        key_col=None,
+        id_col="valid_player_ids",
+        count_col="total_answers",
+        details_col="answer_details",
+        max_pool_size=9,
+        catalog=catalog,
+        dry_run=dry_run,
+        write_fn=write_fn,
     )
