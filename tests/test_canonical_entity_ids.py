@@ -1325,7 +1325,6 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
     def test_club_catalog_deduped_and_historical_careers_clean(self):
         from scripts.alias_utils import (
             canonicalize_club_key,
-            clean_cyrillic_homoglyphs,
             has_mixed_cyrillic_latin,
             is_placeholder_or_punctuation_club_name,
             make_entity_slug,
@@ -1336,7 +1335,7 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
         self.assertEqual(make_entity_slug("Заволжье Энгельс"), "zavolzhye-engels")
         self.assertEqual(make_entity_slug("СКД"), "skd")
         self.assertTrue(has_mixed_cyrillic_latin("A\u0441ademia Ural"))
-        self.assertEqual(clean_cyrillic_homoglyphs("A\u0441ademia Ural"), "Academia Ural")
+        self.assertEqual(transliterate_cyrillic_to_latin("A\u0441ademia Ural"), "Academia Ural")
         self.assertEqual(transliterate_cyrillic_to_latin("Спартак-Пересвет"), "Spartak-Peresvet")
         self.assertTrue(is_placeholder_or_punctuation_club_name("---"))
         self.assertTrue(is_placeholder_or_punctuation_club_name("Unknown"))

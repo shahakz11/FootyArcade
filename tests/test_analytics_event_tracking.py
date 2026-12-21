@@ -315,6 +315,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Value",
             "UTM Content",
             "UTM Term",
+            "Rarity Score",
+            "Rarity Tier",
+            "Rarest Pick",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -328,7 +331,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v7_events", gas_content)
+        self.assertIn("sheet_headers_v8_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -361,6 +364,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.value",
             "payload.utmContent",
             "payload.utmTerm",
+            "payload.rarity_score",
+            "payload.rarity_tier",
+            "payload.rarest_pick",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -991,9 +997,17 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as f:
             content = f.read()
 
-        clue_step_idx = content.find("const clueStep = revealedClues.length")
-        win_mutate_idx = content.find("revealedClues = [0, 1, 2, 3, 4]")
-        wrong_mutate_idx = content.find("revealedClues.push(nextClue)")
+        submit_guess_idx = content.find("async function submitGuess()")
+        self.assertNotEqual(
+            submit_guess_idx,
+            -1,
+            f"{engine_rel} missing async function submitGuess()",
+        )
+        submit_guess_body = content[submit_guess_idx:]
+
+        clue_step_idx = submit_guess_body.find("const clueStep = revealedClues.length")
+        win_mutate_idx = submit_guess_body.find("revealedClues = [0, 1, 2, 3, 4]")
+        wrong_mutate_idx = submit_guess_body.find("revealedClues.push(nextClue)")
         self.assertNotEqual(
             clue_step_idx,
             -1,

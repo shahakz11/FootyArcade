@@ -173,7 +173,7 @@ jobs:
       - name: Run Remotion composition unit tests
         run: |
           pip install -c requirements.txt numpy Pillow
-          python3 -m unittest tests/test_remotion_composition.py
+          python3 scripts/run_unittest.py --fail-on-skip tests/test_remotion_composition.py
 
   python-pipeline-tests:
     name: Python Pipeline Tests
@@ -205,7 +205,7 @@ jobs:
 
       - name: Run Python pipeline test suites
         run: |
-          python3 -m unittest \
+          python3 scripts/run_unittest.py --fail-on-skip \
             tests/test_alias_portal.py \
             tests/test_arcade_video_pipeline.py \
             tests/test_avatar_assets.py \

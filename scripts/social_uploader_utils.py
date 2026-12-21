@@ -85,3 +85,131 @@ def log_uploader_message(msg, log_file, log_dir=None):
             f.write(formatted + "\n")
     except Exception:
         pass
+
+
+def fit_youtube_title(title, max_len=100):
+    """Enforces YouTube's max title length while preserving the #Shorts suffix."""
+    clean_title = (title or "").strip()
+    if not clean_title:
+        return ""
+    shorts_suffix = " #Shorts"
+    if "#shorts" not in clean_title.lower():
+        if len(clean_title) + len(shorts_suffix) <= max_len:
+            return f"{clean_title}{shorts_suffix}"
+        max_base = max(0, max_len - len(f"...{shorts_suffix}"))
+        return f"{clean_title[:max_base].rstrip()}...{shorts_suffix}"
+    if len(clean_title) <= max_len:
+        return clean_title
+    base_title = re.sub(r"(?i)\s*#shorts\b", "", clean_title).strip()
+    max_base = max(0, max_len - len(f"...{shorts_suffix}"))
+    return f"{base_title[:max_base].rstrip()}...{shorts_suffix}"
+
+
+def merge_unique_tags(extra_tags, base_tags):
+    """Merges tag lists with case-insensitive deduplication, preserving order."""
+    merged = []
+    seen = set()
+    for tag in list(extra_tags or []) + list(base_tags or []):
+        clean = str(tag or "").lstrip("#").strip()
+        if not clean:
+            continue
+        key = clean.lower()
+        if key not in seen:
+            seen.add(key)
+            merged.append(clean)
+    return merged
+
+
+def append_unique_hashtags(text, hashtags):
+    """Appends hashtags not already present in text (case-insensitive deduplication)."""
+    if not text or not hashtags:
+        return text
+    existing_lower = {m.lower() for m in re.findall(r"#\w+", text)}
+    to_add = []
+    seen_new = set()
+    for raw_tag in hashtags:
+        clean = str(raw_tag or "").strip()
+        if not clean:
+            continue
+        normalized = clean if clean.startswith("#") else f"#{clean}"
+        key = normalized.lower()
+        if key not in existing_lower and key not in seen_new:
+            seen_new.add(key)
+            to_add.append(normalized)
+    if not to_add:
+        return text
+    trimmed = text.rstrip()
+    last_line = trimmed.splitlines()[-1].strip() if trimmed else ""
+    sep = " " if last_line.startswith("#") else "\n\n"
+    return f"{trimmed}{sep}{' '.join(to_add)}"
+
+
+def apply_matchday_metadata(
+    yt_title=None,
+    yt_desc=None,
+    yt_tags=None,
+    ig_caption=None,
+    tt_caption=None,
+    matchday_context=None,
+    is_matched=False,
+    lang="en",
+):
+    """Decorates custom social metadata with matchday hooks, descriptions, and deduplicated tags."""
+    result = {
+        "yt_title": yt_title,
+        "yt_desc": yt_desc,
+        "yt_tags": list(yt_tags) if yt_tags is not None else None,
+        "ig_caption": ig_caption,
+        "tt_caption": tt_caption,
+    }
+    if not is_matched or not matchday_context or not isinstance(matchday_context, dict):
+        return result
+
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    default_hook = "⚔️ ¡ESPECIAL DE JORNADA!" if norm_lang == "es" else "⚔️ MATCHDAY SPECIAL!"
+    hook = (matchday_context.get("hook") or default_hook).strip()
+    clash_name = (matchday_context.get("clash_name") or "").strip()
+    comp = (matchday_context.get("competition") or "").strip()
+    raw_hashtags = [t for t in (matchday_context.get("hashtags") or []) if str(t or "").strip()]
+
+    extra_tags = [str(t).lstrip("#").strip() for t in raw_hashtags]
+    for club in (matchday_context.get("home_club"), matchday_context.get("away_club")):
+        if club and str(club).strip():
+            extra_tags.append(str(club).strip())
+
+    if yt_title:
+        title_str = yt_title.strip()
+        if hook and not title_str.lower().startswith(hook.lower()):
+            title_str = f"{hook} {title_str}"
+        result["yt_title"] = fit_youtube_title(title_str, max_len=100)
+
+    if yt_desc is not None:
+        desc_str = yt_desc
+        if clash_name:
+            comp_part = f" ({comp})" if comp else ""
+            if norm_lang == "es":
+                banner = f"⚔️ Especial de Jornada: {clash_name}{comp_part}"
+            else:
+                banner = f"⚔️ Today's Matchday Special: {clash_name}{comp_part}"
+        else:
+            banner = hook
+        if banner and banner.lower() not in desc_str.lower():
+            desc_str = f"{banner}\n\n{desc_str}" if desc_str else banner
+        result["yt_desc"] = append_unique_hashtags(desc_str, raw_hashtags)
+
+    if yt_tags is not None:
+        result["yt_tags"] = merge_unique_tags(extra_tags, yt_tags)
+
+    if ig_caption is not None:
+        ig_str = ig_caption
+        if hook and not ig_str.lstrip().lower().startswith(hook.lower()):
+            ig_str = f"{hook}\n{ig_str}" if ig_str else hook
+        result["ig_caption"] = append_unique_hashtags(ig_str, raw_hashtags)
+
+    if tt_caption is not None:
+        tt_str = tt_caption
+        if hook and not tt_str.lstrip().lower().startswith(hook.lower()):
+            tt_str = f"{hook}\n{tt_str}" if tt_str else hook
+        result["tt_caption"] = append_unique_hashtags(tt_str, raw_hashtags)
+
+    return result
