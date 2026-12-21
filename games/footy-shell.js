@@ -3792,7 +3792,10 @@
   function isIOSDevice() {
     if (typeof navigator === 'undefined') return false;
     const ua = (navigator.userAgent || '').toLowerCase();
-    return /iphone|ipad|ipod/.test(ua) && !ua.includes('crios') && !ua.includes('fxios');
+    const isTouchMac = /macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+    return (
+      (/iphone|ipad|ipod/.test(ua) || isTouchMac) && !ua.includes('crios') && !ua.includes('fxios')
+    );
   }
 
   function isPWADismissedRecently() {
@@ -3817,24 +3820,19 @@
 
   function showIOSInstallSheet() {
     if ($id('fa-pwa-ios-modal')) return;
-    const shareIconHtml = faIconSvg(
-      ICON_IOS_SHARE,
-      16,
-      '',
-      'display:inline-block;vertical-align:middle;color:#39ff14;'
-    );
+    const shareIconHtml = faIconSvg(ICON_IOS_SHARE, 16, 'fa-pwa-ios-accent');
     const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
     overlay.innerHTML =
-      `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
-      `<div style="display:flex; align-items:center; gap:10px;">${faIconSvg(ICON_INSTALL_MOBILE, 24, '', 'color:#39ff14;flex-shrink:0;')}` +
-      `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
+      `<div class="fa-pwa-ios-sheet"><div class="fa-pwa-ios-header">` +
+      `<div class="fa-pwa-ios-brand">${faIconSvg(ICON_INSTALL_MOBILE, 24, 'fa-pwa-ios-accent')}` +
+      `<h3 id="fa-pwa-ios-title" class="fa-pwa-ios-title">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
       `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}">${faIconSvg(ICON_CLOSE, 18)}</button></div>` +
-      `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
+      `<p class="fa-pwa-ios-desc">${uiT('pwa_ios_desc', '')}</p>` +
       `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
-      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, '', 'display:inline-block;vertical-align:middle;color:#39ff14;')}</span></div>` +
-      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> ${faIconSvg(ICON_ADD_BOX, 16, 'fa-pwa-ios-accent')}</span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install fa-pwa-ios-done">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
     const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || $id('fa-pwa-ios-close');
@@ -3865,9 +3863,9 @@
     const wrap = $el('div');
     wrap.id = 'fa-pwa-banner-wrap';
     wrap.className = 'fa-pwa-banner-wrap';
-    const iconPath = '/assets/favicon.png';
+    const iconPath = '/assets/favicon-192.png';
     wrap.innerHTML =
-      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" />` +
       `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
       `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
       `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}">${faIconSvg(ICON_DOWNLOAD, 16)} ${uiT('pwa_install_btn', 'Install')}</button>` +
@@ -3877,14 +3875,26 @@
 
     const installBtn = $id('fa-pwa-btn-install');
     const closeBtn = $id('fa-pwa-btn-close');
+    let prompting = false;
     installBtn?.addEventListener('click', async () => {
+      if (prompting) return;
       trackEvent('pwa_install_click');
       if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        trackEvent('pwa_prompt_outcome', { outcome });
-        if (outcome === 'accepted') wrap.remove();
+        const promptEvent = deferredInstallPrompt;
         deferredInstallPrompt = null;
+        prompting = true;
+        try {
+          promptEvent.prompt();
+          const { outcome } = await promptEvent.userChoice;
+          trackEvent('pwa_prompt_outcome', { outcome });
+          if (outcome === 'accepted') {
+            wrap.remove();
+          } else {
+            dismissPWAPrompt();
+          }
+        } finally {
+          prompting = false;
+        }
       } else if (isIOSDevice()) {
         showIOSInstallSheet();
       } else {
@@ -3900,12 +3910,16 @@
 
     // Register Service Worker
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        const swUrl = '/sw.js';
-        navigator.serviceWorker.register(swUrl).catch((err) => {
+      const registerSW = () => {
+        navigator.serviceWorker.register('/sw.js').catch((err) => {
           console.debug('SW:', err);
         });
-      });
+      };
+      if (document.readyState === 'complete') {
+        registerSW();
+      } else {
+        window.addEventListener('load', registerSW, { once: true });
+      }
     }
 
     // Catch native install prompt
