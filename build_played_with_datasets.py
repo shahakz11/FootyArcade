@@ -316,38 +316,42 @@ def generate_puzzles(p_info, target_pids, teammate_matrix, teammate_shared_clubs
 
     # Build calendar sequence of mystery players
     calendar_players = []
-    i1, i2, i3, i4 = 0, 0, 0, 0
+    tier_pools = {"t1": t1, "t2": t2, "t3": t3, "t4": t4}
+    tier_indices = {"t1": 0, "t2": 0, "t3": 0, "t4": 0}
+    tier_order = ["t1", "t2", "t3", "t4"]
+    selected_pids = set()
+
+    def _pop_next(tier_key):
+        pool = tier_pools[tier_key]
+        idx = tier_indices[tier_key]
+        while idx < len(pool):
+            candidate = pool[idx]
+            idx += 1
+            if candidate["player_id"] not in selected_pids:
+                tier_indices[tier_key] = idx
+                return candidate
+        tier_indices[tier_key] = idx
+        return None
 
     # Weekly cycle: Day 1: Megastar, Day 2: World-class, Day 3: Elite, Day 4: World-class, Day 5: Megastar, Day 6: Great, Day 7: Elite
     pattern = ["t1", "t2", "t3", "t2", "t1", "t4", "t3"]
 
     for day in range(1, num_days + 1):
         slot = pattern[(day - 1) % len(pattern)]
-        cand = None
-        if slot == "t1" and i1 < len(t1):
-            cand = t1[i1]
-            i1 += 1
-        elif slot == "t2" and i2 < len(t2):
-            cand = t2[i2]
-            i2 += 1
-        elif slot == "t3" and i3 < len(t3):
-            cand = t3[i3]
-            i3 += 1
-        elif slot == "t4" and i4 < len(t4):
-            cand = t4[i4]
-            i4 += 1
+        cand = _pop_next(slot)
 
-        # Fallback to any available if slot ran out
+        # Fallback to any available tier if slot ran out
         if not cand:
-            for pool, idx_var in [(t1, i1), (t2, i2), (t3, i3), (t4, i4)]:
-                if idx_var < len(pool):
-                    cand = pool[idx_var]
+            for fallback_tier in tier_order:
+                cand = _pop_next(fallback_tier)
+                if cand:
                     break
 
         if not cand:
             # If all exhausted, cycle from start
             cand = candidates[(day - 1) % len(candidates)]
 
+        selected_pids.add(cand["player_id"])
         calendar_players.append((day, cand))
 
     # Build clue ladder for each daily puzzle
