@@ -109,6 +109,7 @@ color-scheme: light;
 --amber-border: rgba(3, 105, 161, 0.35);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 body {
 min-height: 100vh;
 display: flex;
@@ -266,6 +267,47 @@ background: var(--btn-secondary-hover);
 outline: 2px solid var(--accent);
 outline-offset: 2px;
 }
+.cached {
+margin-bottom: 1.25rem;
+text-align: left;
+}
+.cached-title {
+font-size: 0.75rem;
+font-weight: 800;
+letter-spacing: 0.08em;
+text-transform: uppercase;
+color: var(--accent);
+margin-bottom: 0.5rem;
+}
+.cached-list {
+display: flex;
+flex-direction: column;
+gap: 0.45rem;
+}
+.cached-link {
+display: flex;
+align-items: center;
+justify-content: space-between;
+min-height: 44px;
+padding: 0.6rem 0.9rem;
+border-radius: 0.65rem;
+background: var(--btn-secondary-bg);
+border: 1px solid var(--btn-secondary-border);
+color: var(--text);
+text-decoration: none;
+font-size: 0.9rem;
+font-weight: 700;
+}
+.cached-link:hover, .cached-link:focus-visible {
+background: var(--accent-soft);
+border-color: var(--accent-border);
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+}
+.cached-arrow {
+color: var(--accent);
+font-weight: 800;
+}
 .lang-row {
 margin-top: 1.25rem;
 font-size: 0.8125rem;
@@ -319,9 +361,13 @@ text-decoration: underline;
 <p>
 Este reto aún no está guardado para jugar sin internet. Comprueba tu conexión e inténtalo de nuevo, o vuelve al lobby de Playmaker.
 </p>
+<div id="cached-games" class="cached" hidden>
+<h2 class="cached-title">Juegos Guardados Sin Conexión</h2>
+<div id="cached-list" class="cached-list"></div>
+</div>
 <div class="actions">
 <button type="button" id="retry-btn" class="btn-primary">Reintentar</button>
-<a href="/es/" class="btn-secondary">Volver al Lobby del Arcade</a>
+<a href="/es/" id="lobby-btn" class="btn-secondary">Volver al Lobby del Arcade</a>
 </div>
 <div class="lang-row">
 Prefer English? <a href="/offline.html">View in English</a>
@@ -349,6 +395,53 @@ window.location.reload();
 window.addEventListener('online', function () {
 window.location.reload();
 });
+if (!window.caches) return;
+caches.keys().then(function (names) {
+var pm = names.filter(function (n) { return n.indexOf('playmaker-v') === 0; });
+pm.sort(function (a, b) { return (parseInt(b.slice(11), 10) || 0) - (parseInt(a.slice(11), 10) || 0); });
+if (!pm.length) return null;
+return caches.open(pm[0]);
+}).then(function (cache) {
+var lobbyBtn = document.getElementById('lobby-btn');
+if (!cache) {
+if (lobbyBtn) lobbyBtn.hidden = true;
+return;
+}
+return Promise.all([
+cache.keys(),
+cache.match('/games.json').then(function (r) { return r ? r.json() : null; }).catch(function () { return null; })
+]).then(function (res) {
+var reqs = res[0] || [], catalog = res[1] || [];
+var titles = {}, hasLobby = false, games = {};
+for (var i = 0; i < catalog.length; i++) {
+if (catalog[i] && catalog[i].id) titles[catalog[i].id] = catalog[i].name_es || catalog[i].name || '';
+}
+for (var j = 0; j < reqs.length; j++) {
+var p = new URL(reqs[j].url, location.origin).pathname;
+if (p === '/es/' || p === '/es' || p === '/es/index.html') hasLobby = true;
+var m = p.match(/^\/es\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/);
+if (m && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';
+}
+if (lobbyBtn && !hasLobby) lobbyBtn.hidden = true;
+var ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');
+if (!ids.length || !wrap || !list) return;
+for (var k = 0; k < ids.length; k++) {
+var id = ids[k], a = document.createElement('a');
+a.className = 'cached-link';
+a.href = games[id];
+var label = document.createElement('span');
+label.textContent = titles[id] || id.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+var arrow = document.createElement('span');
+arrow.className = 'cached-arrow';
+arrow.setAttribute('aria-hidden', 'true');
+arrow.textContent = '→';
+a.appendChild(label);
+a.appendChild(arrow);
+list.appendChild(a);
+}
+wrap.hidden = false;
+});
+}).catch(function () {});
 })();
 </script>
 </body>

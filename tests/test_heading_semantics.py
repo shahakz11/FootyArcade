@@ -104,7 +104,13 @@ class TestHeadingSemantics(unittest.TestCase):
         for fpath in paths:
             rel_path = os.path.relpath(fpath, ROOT_DIR)
             with open(fpath, "r", encoding="utf-8") as fh:
-                all_errors.extend(validate_no_icons_in_headings(fh.read(), label=rel_path))
+                content = fh.read()
+            if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
+                import fetch_daily
+
+                game_id = os.path.basename(rel_path).removesuffix("_template.html")
+                content = fetch_daily.expand_template_partials(content, {"id": game_id})
+            all_errors.extend(validate_no_icons_in_headings(content, label=rel_path))
 
         self.assertEqual(
             all_errors,
@@ -118,7 +124,13 @@ class TestHeadingSemantics(unittest.TestCase):
         for fpath in self._all_html_paths():
             rel_path = os.path.relpath(fpath, ROOT_DIR)
             with open(fpath, "r", encoding="utf-8") as fh:
-                all_errors.extend(validate_no_heading_skips(fh.read(), label=rel_path))
+                content = fh.read()
+            if rel_path.startswith("templates/") and rel_path.endswith("_template.html"):
+                import fetch_daily
+
+                game_id = os.path.basename(rel_path).removesuffix("_template.html")
+                content = fetch_daily.expand_template_partials(content, {"id": game_id})
+            all_errors.extend(validate_no_heading_skips(content, label=rel_path))
 
         self.assertEqual(
             all_errors,
