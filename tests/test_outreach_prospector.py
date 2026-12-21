@@ -646,6 +646,303 @@ class TestOutreachProspector(unittest.TestCase):
         mock_scan.assert_called_once_with("fotmob.com")
         mock_push.assert_called_once_with("fotmob.com", is_spanish=False)
 
+    def test_discovery_parses_itunes_podcast_payload_and_rss_fallback(self):
+        import outreach_discovery
+
+        payload = {
+            "results": [
+                {
+                    "collectionName": "Premier League Quiz Show",
+                    "collectionViewUrl": "https://podcasts.apple.com/us/podcast/id123",
+                    "feedUrl": "https://feeds.buzzsprout.com/12345.rss",
+                },
+                {
+                    "collectionName": "Direct Football Blogcast",
+                    "collectionViewUrl": "https://www.tacticalfooty.co.uk/podcast",
+                    "feedUrl": "https://www.tacticalfooty.co.uk/feed.xml",
+                },
+            ]
+        }
+        rss_xml = (
+            '<?xml version="1.0"?><rss><channel>'
+            "<title>Premier League Quiz Show</title>"
+            "<link>https://www.plquizshow.com/</link>"
+            "</channel></rss>"
+        )
+        candidates = outreach_discovery.parse_itunes_podcast_payload(
+            payload,
+            outreach_prospector.validate_and_normalize_domain,
+            rss_fetcher=lambda _url: rss_xml,
+        )
+        domains = [c["domain"] for c in candidates]
+        self.assertEqual(domains, ["plquizshow.com", "tacticalfooty.co.uk"])
+        self.assertTrue(all(c["source"] == "itunes_podcasts" for c in candidates))
+
+    def test_discovery_parses_wikidata_sparql_and_excludes_social_hosts(self):
+        import outreach_discovery
+
+        sparql_payload = {
+            "results": {
+                "bindings": [
+                    {
+                        "itemLabel": {"value": "Football Analytics Daily"},
+                        "website": {"value": "https://www.footballanalyticsdaily.com/"},
+                    },
+                    {
+                        "itemLabel": {"value": "Excluded Twitter"},
+                        "website": {"value": "https://twitter.com/football"},
+                    },
+                    {
+                        "itemLabel": {"value": "Known Parked"},
+                        "website": {"value": "https://mundomaldini.com"},
+                    },
+                ]
+            }
+        }
+        candidates = outreach_discovery.parse_wikidata_sparql_payload(
+            sparql_payload,
+            outreach_prospector.validate_and_normalize_domain,
+        )
+        self.assertEqual([c["domain"] for c in candidates], ["footballanalyticsdaily.com"])
+        self.assertEqual(candidates[0]["source"], "wikidata_sparql")
+
+    def test_discovery_extracts_bounded_outbound_links(self):
+        import outreach_discovery
+
+        html = """
+        <html><body>
+          <a href="https://twitter.com/footy">Social</a>
+          <a href="https://seedfooty.com/about">Same site</a>
+          <a href="https://footballtriviaworld.com/daily">Trivia</a>
+          <a href="https://futbolretro.es/archivo">Retro</a>
+          <a href="https://playmaker.best/">Self</a>
+        </body></html>
+        """
+        outbound = outreach_discovery.extract_outbound_domains_from_html(
+            html,
+            "seedfooty.com",
+            outreach_prospector.validate_and_normalize_domain,
+            max_links=5,
+        )
+        self.assertEqual(outbound, ["footballtriviaworld.com", "futbolretro.es"])
+
+    def test_relevance_scoring_distinguishes_football_vs_unrelated_sites(self):
+        import outreach_discovery
+
+        en_football = outreach_discovery.score_football_relevance(
+            "dailyfootyquiz.com",
+            "Daily Football Quiz & Premier League Trivia",
+            "<html><body>Guess the Champions League striker and starting XI lineup.</body></html>",
+            language="en",
+        )
+        self.assertTrue(en_football["is_relevant"])
+        self.assertGreaterEqual(en_football["score"], 3)
+
+        es_football = outreach_discovery.score_football_relevance(
+            "retosdefutbol.es",
+            "Retos de Fútbol y Fichajes de LaLiga",
+            "<html><body>Adivina goleadores, alineaciones y fantasy Biwenger.</body></html>",
+            language="es",
+        )
+        self.assertTrue(es_football["is_relevant"])
+        self.assertGreaterEqual(es_football["score"], 3)
+
+        unrelated = outreach_discovery.score_football_relevance(
+            "artisanbakery.example",
+            "Artisan Sourdough Bakery",
+            "<html><body>Fresh croissants, bread, and espresso every morning.</body></html>",
+            language="en",
+        )
+        self.assertFalse(unrelated["is_relevant"])
+        self.assertLess(unrelated["score"], outreach_discovery.MIN_FOOTBALL_RELEVANCE_SCORE)
+
+    def test_scan_rejects_blocked_prefixes_parked_html_and_suspect_mx(self):
+        # 1. Blocked prefixes rejected, clean partner inbox selected as primary_email
+        html = (
+            "<html><head><title>Footy Quiz Daily</title></head><body>"
+            "Premier League football trivia: support@footyquiz.example, "
+            "noreply@footyquiz.example, api@footyquiz.example, "
+            "partners@footyquiz.example</body></html>"
+        )
+        with (
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_url",
+                return_value=(html, "https://footyquiz.example"),
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res = outreach_prospector.scan_prospect_domain("footyquiz.example", language="en")
+
+        self.assertEqual(res["primary_email"], "partners@footyquiz.example")
+        self.assertEqual(res["verified_emails"], ["partners@footyquiz.example"])
+        self.assertIn("support@footyquiz.example", res["rejected_emails"])
+        self.assertIn("noreply@footyquiz.example", res["rejected_emails"])
+        self.assertIn("api@footyquiz.example", res["rejected_emails"])
+        self.assertTrue(res["mx_verified"])
+        self.assertFalse(res["parked"])
+
+        # 2. Parked HTML rejected completely
+        parked_html = (
+            "<html><head><title>Buy this domain</title></head>"
+            "<body>This domain is parked free, courtesy of sedoparking. "
+            "contact@parkedfooty.example</body></html>"
+        )
+        with (
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_url",
+                return_value=(parked_html, "https://parkedfooty.example"),
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            parked_res = outreach_prospector.scan_prospect_domain(
+                "parkedfooty.example", language="en"
+            )
+        self.assertTrue(parked_res["parked"])
+        self.assertEqual(parked_res["primary_email"], "")
+        self.assertFalse(parked_res["mx_verified"])
+
+        # 3. Suspect MX host rejected by verify_email_domain
+        suspect_doh = {
+            "Status": 0,
+            "Answer": [
+                {
+                    "name": "parked.example.",
+                    "type": 15,
+                    "TTL": 300,
+                    "data": "10 mail.sedoparking.com.",
+                }
+            ],
+        }
+        with mock.patch.object(outreach_prospector, "DNS_AVAILABLE", False):
+            with mock.patch("urllib.request.urlopen", return_value=FakeHTTPResponse(suspect_doh)):
+                self.assertFalse(outreach_prospector.verify_email_domain("info@parked.example"))
+
+    def test_push_verified_prospects_batch_auth_and_payload(self):
+        sample = [
+            {
+                "domain": "footyquiz.example",
+                "company": "Footy Quiz",
+                "email": "partners@footyquiz.example",
+                "mxVerified": True,
+                "parked": False,
+                "relevanceScore": 5,
+                "isSpanish": False,
+            }
+        ]
+        # Fails closed without env vars
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with mock.patch("urllib.request.urlopen") as mock_open:
+                self.assertIsNone(outreach_prospector.push_verified_prospects_batch(sample))
+                mock_open.assert_not_called()
+
+        captured = {}
+
+        def fake_urlopen(req, timeout=30):
+            captured["url"] = req.full_url
+            captured["body"] = json.loads(req.data.decode("utf-8"))
+            return FakeHTTPResponse({"status": "ok", "result": {"insertedReady": 1}})
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/test-deploy/exec",
+                "OUTREACH_API_TOKEN": "batch-secret-token",
+            },
+            clear=True,
+        ):
+            with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                resp = outreach_prospector.push_verified_prospects_batch(sample)
+
+        self.assertEqual(resp["status"], "ok")
+        self.assertEqual(captured["body"]["action"], "ingest_verified_prospects")
+        self.assertEqual(captured["body"]["token"], "batch-secret-token")
+        self.assertEqual(captured["body"]["prospects"], sample)
+
+    def test_cli_discover_dry_run_deduplicates_against_existing_csvs(self):
+        # Load an existing domain from outreach_english_leads.csv to verify dedup
+        existing_domains = outreach_prospector._load_dedupe_domains_from_csv(
+            [
+                str(REPO_ROOT / "outreach_english_leads.csv"),
+                str(REPO_ROOT / "outreach_spanish_leads.csv"),
+            ]
+        )
+        self.assertTrue(len(existing_domains) > 0)
+        known_domain = sorted(existing_domains)[0]
+
+        def fake_discover(lang, _norm, _fetch, **_kwargs):
+            if lang == "en":
+                return [
+                    {"domain": known_domain, "language": "en", "source": "curated_directory"},
+                    {
+                        "domain": "freshfootyquiz.example",
+                        "language": "en",
+                        "source": "itunes_podcasts",
+                    },
+                ]
+            return [
+                {
+                    "domain": "nuevofutboltrivia.example",
+                    "language": "es",
+                    "source": "wikidata_sparql",
+                },
+            ]
+
+        def fake_scan(domain, *, language="es", source="manual"):
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "parked": False,
+                "relevance_score": 5,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [f"https://{domain}/contact"],
+                "socials": {},
+            }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            json_out = os.path.join(tmpdir, "summary.json")
+            with (
+                mock.patch.object(
+                    outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+                ),
+                mock.patch.object(
+                    outreach_prospector, "scan_prospect_domain", side_effect=fake_scan
+                ),
+                mock.patch.object(
+                    outreach_prospector, "push_verified_prospects_batch"
+                ) as mock_push_batch,
+            ):
+                rc = outreach_prospector.main(
+                    [
+                        "--discover",
+                        "--lang",
+                        "both",
+                        "--max-prospects",
+                        "5",
+                        "--dry-run",
+                        "--push-verified",
+                        "--json-out",
+                        json_out,
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            mock_push_batch.assert_not_called()
+            summary = json.loads(pathlib.Path(json_out).read_text(encoding="utf-8"))
+            output_domains = {p["domain"] for p in summary["prospects"]}
+            self.assertEqual(
+                output_domains, {"freshfootyquiz.example", "nuevofutboltrivia.example"}
+            )
+            self.assertEqual(output_domains & existing_domains, set())
+            self.assertGreaterEqual(summary["skipped_duplicates"], 1)
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (
