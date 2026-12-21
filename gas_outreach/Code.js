@@ -10,11 +10,17 @@ const SPREADSHEET_ID = '1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q';
 const OUTREACH_API_TOKEN_PROPERTY = 'OUTREACH_API_TOKEN';
 const BATCH_SEND_CAP_PROPERTY = 'OUTREACH_BATCH_SEND_CAP';
 const QUOTA_RESERVE_PROPERTY = 'OUTREACH_QUOTA_RESERVE';
+const AUTO_RESUME_ENABLED_PROPERTY = 'OUTREACH_AUTO_RESUME_ENABLED';
+const AUTO_RESUME_BATCH_CAP_PROPERTY = 'OUTREACH_AUTO_RESUME_BATCH_CAP';
+const RESUME_TAB_PROPERTY = 'OUTREACH_RESUME_TAB';
+const RESUME_TRIGGER_HANDLER = 'resumeBatchSendOutreach';
 const DEFAULT_BATCH_SEND_CAP = 25;
 const DEFAULT_QUOTA_RESERVE = 15;
 const MIN_SEND_DELAY_MS = 1500;
 const MAX_SEND_DELAY_MS = 3000;
 const MAX_EXECUTION_MS = 270000;
+const TIME_LIMIT_RESUME_DELAY_MS = 2 * 60 * 1000;
+const BATCH_CAP_RESUME_DELAY_MS = 24 * 60 * 60 * 1000;
 const LOCK_WAIT_MS = 0;
 const STATUS_OPTIONS = [
   'PENDING_REVIEW',
@@ -29,6 +35,7 @@ const STATUS_OPTIONS = [
   'ERROR',
 ];
 const SUPPRESSED_SEND_STATUSES = ['SENT', 'REPLIED', 'BOUNCED', 'FALLBACK_SENT', 'UNSUBSCRIBED'];
+const REFRESHABLE_SETUP_STATUSES = ['READY', 'PENDING_REVIEW'];
 const BOUNCE_PROTECTED_STATUSES = ['UNSUBSCRIBED', 'FALLBACK_SENT', 'REPLIED', 'BOUNCED'];
 const GMAIL_SEARCH_PAGE_SIZE = 50;
 const GMAIL_SEARCH_MAX_THREADS = 500;
@@ -1740,7 +1747,85 @@ function onOpen() {
 }
 
 /**
- * Sets up a designated outreach sheet with leads & headers
+ * Flushes pending Google Sheets mutations immediately when SpreadsheetApp.flush is available.
+ */
+function safeSpreadsheetFlush() {
+  if (typeof SpreadsheetApp !== 'undefined' && typeof SpreadsheetApp.flush === 'function') {
+    SpreadsheetApp.flush();
+  }
+}
+
+/**
+ * Displays a Sheets modal alert when running in an interactive UI context;
+ * gracefully no-ops in trigger, headless, or Web App executions.
+ */
+function showUiAlertIfAvailable(title, message) {
+  try {
+    if (typeof SpreadsheetApp === 'undefined' || typeof SpreadsheetApp.getUi !== 'function') {
+      return false;
+    }
+    const ui = SpreadsheetApp.getUi();
+    if (!ui || typeof ui.alert !== 'function') {
+      return false;
+    }
+    if (ui.ButtonSet && ui.ButtonSet.OK !== undefined) {
+      ui.alert(title, message, ui.ButtonSet.OK);
+    } else {
+      ui.alert(title, message);
+    }
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+/**
+ * Builds a deterministic identity key for matching leads during idempotent sheet sync:
+ * 1. Normalized lowercase recipient email (when present)
+ * 2. Normalized domain extracted from fallback URL (when email is blank)
+ * 3. Normalized lowercase company name (final fallback)
+ */
+function getLeadIdentityKey(email, fallbackUrl, company) {
+  const cleanEmail = String(email || '')
+    .replace(/^'/, '')
+    .trim()
+    .toLowerCase();
+  if (cleanEmail) {
+    return 'email:' + cleanEmail;
+  }
+
+  const rawUrl = String(fallbackUrl || '')
+    .replace(/^'/, '')
+    .trim();
+  if (rawUrl) {
+    const urlMatch = rawUrl.match(/https?:\/\/([^/\s?#)>"']+)/i);
+    if (urlMatch && urlMatch[1]) {
+      let host = urlMatch[1].replace(/[,.;:!]+$/, '');
+      const atIdx = host.lastIndexOf('@');
+      if (atIdx >= 0) host = host.slice(atIdx + 1);
+      const colonIdx = host.indexOf(':');
+      if (colonIdx >= 0) host = host.slice(0, colonIdx);
+      const normalizedHost = normalizeHostForComparison(host);
+      if (normalizedHost) {
+        return 'domain:' + normalizedHost;
+      }
+    }
+  }
+
+  const cleanCompany = String(company || '')
+    .replace(/^'/, '')
+    .trim()
+    .toLowerCase();
+  return 'company:' + cleanCompany;
+}
+
+/**
+ * Idempotently sets up or synchronizes a designated outreach sheet with leads & headers.
+ * - Appends all missing leads in a single batched setValues() call.
+ * - Refreshes Category, Fallback Channel, Fallback URL / Handle, Subject, and Email Body
+ *   ONLY on rows whose status is READY or PENDING_REVIEW.
+ * - Preserves all columns on terminal/non-refreshable rows (SENT, BOUNCED, UNSUBSCRIBED,
+ *   FALLBACK_SENT, SKIP, NEEDS_FALLBACK, ERROR).
  */
 function setupSheetTab(tabName, leads) {
   const ss = getTargetSpreadsheet();
@@ -1750,27 +1835,89 @@ function setupSheetTab(tabName, leads) {
     sheet = ss.insertSheet(tabName);
   }
 
-  const existingRows = sheet.getLastRow();
-  if (existingRows <= 1) {
-    sheet.clear();
-    sheet.appendRow(HEADERS);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  }
 
-    leads.forEach((lead) => {
-      sheet.appendRow(
-        sanitizeRow([
-          'READY',
-          lead.company,
-          lead.category,
-          lead.email,
-          lead.fallbackChannel,
-          lead.fallbackUrl,
-          lead.subject,
-          lead.body,
-          '',
-          '',
-        ])
-      );
-    });
+  const existingData = sheet.getDataRange().getValues();
+  const existingByKey = new Map();
+  for (let r = 1; r < existingData.length; r++) {
+    const row = existingData[r];
+    const key = getLeadIdentityKey(row[3], row[5], row[1]);
+    if (key && !existingByKey.has(key)) {
+      existingByKey.set(key, { rowIndex: r + 1, row: row });
+    }
+  }
+
+  const rowsToAppend = [];
+  let added = 0;
+  let updated = 0;
+  let preserved = 0;
+
+  for (let i = 0; i < leads.length; i++) {
+    const lead = leads[i];
+    const key = getLeadIdentityKey(lead.email, lead.fallbackUrl, lead.company);
+    const existing = existingByKey.get(key);
+
+    if (!existing) {
+      const sanitizedNewRow = sanitizeRow([
+        'READY',
+        lead.company || '',
+        lead.category || '',
+        lead.email || '',
+        lead.fallbackChannel || '',
+        lead.fallbackUrl || '',
+        lead.subject || '',
+        lead.body || '',
+        '',
+        '',
+      ]);
+      rowsToAppend.push(sanitizedNewRow);
+      existingByKey.set(key, { rowIndex: -1, row: sanitizedNewRow });
+      added++;
+      continue;
+    }
+
+    const currentStatus = String(existing.row[0] || '')
+      .trim()
+      .toUpperCase();
+    if (REFRESHABLE_SETUP_STATUSES.indexOf(currentStatus) === -1) {
+      preserved++;
+      continue;
+    }
+
+    const nextCategory = sanitizeCellValue(lead.category || '');
+    const nextFallbackChannel = sanitizeCellValue(lead.fallbackChannel || '');
+    const nextFallbackUrl = sanitizeCellValue(lead.fallbackUrl || '');
+    const nextSubject = sanitizeCellValue(lead.subject || '');
+    const nextBody = sanitizeCellValue(lead.body || '');
+
+    const hasChanges =
+      String(existing.row[2] || '') !== String(nextCategory) ||
+      String(existing.row[4] || '') !== String(nextFallbackChannel) ||
+      String(existing.row[5] || '') !== String(nextFallbackUrl) ||
+      String(existing.row[6] || '') !== String(nextSubject) ||
+      String(existing.row[7] || '') !== String(nextBody);
+
+    if (hasChanges && existing.rowIndex > 1) {
+      sheet.getRange(existing.rowIndex, 3).setValue(nextCategory);
+      sheet
+        .getRange(existing.rowIndex, 5, 1, 4)
+        .setValues([[nextFallbackChannel, nextFallbackUrl, nextSubject, nextBody]]);
+      existing.row[2] = nextCategory;
+      existing.row[4] = nextFallbackChannel;
+      existing.row[5] = nextFallbackUrl;
+      existing.row[6] = nextSubject;
+      existing.row[7] = nextBody;
+      updated++;
+    } else {
+      preserved++;
+    }
+  }
+
+  if (rowsToAppend.length > 0) {
+    const startRow = Math.max(sheet.getLastRow(), 1) + 1;
+    sheet.getRange(startRow, 1, rowsToAppend.length, HEADERS.length).setValues(rowsToAppend);
   }
 
   // Format header row
@@ -1800,8 +1947,41 @@ function setupSheetTab(tabName, leads) {
   sheet.setColumnWidth(9, 170); // Timestamp
   sheet.setColumnWidth(10, 250); // Notes / Log
 
-  Logger.log('Tab ' + tabName + ' configured with ' + leads.length + ' leads.');
-  return 'Setup completed for ' + tabName;
+  safeSpreadsheetFlush();
+
+  const summaryLine =
+    'Tab ' +
+    tabName +
+    ' synced: added=' +
+    added +
+    ', updated=' +
+    updated +
+    ', preserved=' +
+    preserved +
+    ' (total leads=' +
+    leads.length +
+    ').';
+  Logger.log(summaryLine);
+
+  showUiAlertIfAvailable(
+    'Sync Complete — ' + tabName,
+    'Added: ' +
+      added +
+      '\nUpdated (READY/PENDING_REVIEW): ' +
+      updated +
+      '\nPreserved: ' +
+      preserved +
+      '\nTotal leads in catalog: ' +
+      leads.length
+  );
+
+  return {
+    tabName: tabName,
+    totalLeads: leads.length,
+    added: added,
+    updated: updated,
+    preserved: preserved,
+  };
 }
 
 function setupSpanishOutreachTab() {
@@ -2136,20 +2316,162 @@ function buildSuppressedRecipientsMap(ss) {
 }
 
 /**
- * Sends pending emails for the currently selected active tab (or Spanish by default)
- * with concurrency locking, Gmail quota reserve checks, per-run send cap,
- * cross-tab/same-run deduplication, jittered pacing, and execution-time budgeting.
+ * Reads a boolean configuration value from Script Properties with a fallback default.
  */
-function batchSendActiveTabOutreach() {
+function getConfiguredBoolProperty(propertyName, defaultValue) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props ? props.getProperty(propertyName) : null;
+    if (raw === null || raw === undefined || String(raw).trim() === '') {
+      return defaultValue;
+    }
+    const normalized = String(raw).trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
+      return true;
+    }
+    if (normalized === 'false' || normalized === '0' || normalized === 'no') {
+      return false;
+    }
+    return defaultValue;
+  } catch (err) {
+    return defaultValue;
+  }
+}
+
+/**
+ * Deletes any existing ScriptApp triggers registered for handlerName so triggers never accumulate.
+ */
+function clearPendingResumeTriggers(handlerName) {
+  if (typeof ScriptApp === 'undefined' || typeof ScriptApp.getProjectTriggers !== 'function') {
+    return 0;
+  }
+  let deleted = 0;
+  const triggers = ScriptApp.getProjectTriggers() || [];
+  for (let i = 0; i < triggers.length; i++) {
+    const trigger = triggers[i];
+    if (
+      trigger &&
+      typeof trigger.getHandlerFunction === 'function' &&
+      trigger.getHandlerFunction() === handlerName
+    ) {
+      ScriptApp.deleteTrigger(trigger);
+      deleted++;
+    }
+  }
+  return deleted;
+}
+
+/**
+ * Schedules a deduplicated one-shot ScriptApp trigger to resume batch sending after
+ * an early halt (time_limit or optional batch_cap), or clears pending triggers on completion.
+ */
+function scheduleResumeTrigger(tabName, stoppedReason) {
+  if (stoppedReason === 'completed') {
+    try {
+      clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
+      const props = PropertiesService.getScriptProperties();
+      if (props && typeof props.deleteProperty === 'function') {
+        props.deleteProperty(RESUME_TAB_PROPERTY);
+      }
+    } catch (err) {
+      Logger.log('Warning: could not clean up resume triggers: ' + err);
+    }
+    return { scheduled: false, reason: 'completed' };
+  }
+
+  let delayMs;
+  if (stoppedReason === 'time_limit') {
+    if (!getConfiguredBoolProperty(AUTO_RESUME_ENABLED_PROPERTY, true)) {
+      return { scheduled: false, reason: 'disabled' };
+    }
+    delayMs = TIME_LIMIT_RESUME_DELAY_MS;
+  } else if (stoppedReason === 'batch_cap') {
+    if (!getConfiguredBoolProperty(AUTO_RESUME_BATCH_CAP_PROPERTY, false)) {
+      return { scheduled: false, reason: 'disabled' };
+    }
+    delayMs = BATCH_CAP_RESUME_DELAY_MS;
+  } else {
+    return { scheduled: false, reason: 'not_resumable' };
+  }
+
+  if (typeof ScriptApp === 'undefined' || typeof ScriptApp.newTrigger !== 'function') {
+    return { scheduled: false, reason: 'scriptapp_unavailable' };
+  }
+
+  try {
+    clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
+
+    const props = PropertiesService.getScriptProperties();
+    if (props && typeof props.setProperty === 'function') {
+      props.setProperty(RESUME_TAB_PROPERTY, tabName);
+    }
+
+    ScriptApp.newTrigger(RESUME_TRIGGER_HANDLER).timeBased().after(delayMs).create();
+    Logger.log(
+      'Scheduled auto-resume trigger ' +
+        RESUME_TRIGGER_HANDLER +
+        ' for ' +
+        tabName +
+        ' in ' +
+        Math.round(delayMs / 1000) +
+        's (reason=' +
+        stoppedReason +
+        ').'
+    );
+    return {
+      scheduled: true,
+      handler: RESUME_TRIGGER_HANDLER,
+      delayMs: delayMs,
+      tabName: tabName,
+      reason: stoppedReason,
+    };
+  } catch (err) {
+    Logger.log('Warning: could not schedule auto-resume trigger: ' + err);
+    return { scheduled: false, reason: 'error', error: err.message || String(err) };
+  }
+}
+
+/**
+ * Trigger handler invoked by one-shot ScriptApp auto-resume triggers.
+ */
+function resumeBatchSendOutreach() {
+  let targetTabName;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    targetTabName = props ? String(props.getProperty(RESUME_TAB_PROPERTY) || '').trim() : '';
+  } catch (err) {
+    targetTabName = '';
+  }
+  try {
+    clearPendingResumeTriggers(RESUME_TRIGGER_HANDLER);
+  } catch (err) {
+    Logger.log('Warning: could not clear fired resume trigger: ' + err);
+  }
+  return batchSendActiveTabOutreach(targetTabName || undefined);
+}
+
+/**
+ * Sends pending emails for the currently selected active tab (or targetTabName / Spanish by default)
+ * with concurrency locking, Gmail quota reserve checks, per-run send cap,
+ * blank subject/body guards, immediate SpreadsheetApp.flush() durability,
+ * cross-tab/same-run deduplication, jittered pacing, execution-time budgeting,
+ * operator UI alerts, and deduplicated ScriptApp auto-resume triggers.
+ */
+function batchSendActiveTabOutreach(targetTabName) {
   const lock = LockService.getScriptLock();
   if (!lock || !lock.tryLock(LOCK_WAIT_MS)) {
     Logger.log('Batch send skipped: another send run is already active (script lock unavailable).');
+    showUiAlertIfAvailable(
+      'Outreach Batch Skipped',
+      'Another outreach send run is already active. Wait for it to finish before starting a new batch.'
+    );
     return {
       sent: 0,
       skipped: 0,
       errors: 0,
       stoppedReason: 'locked',
       remainingQuota: null,
+      resumeScheduled: false,
     };
   }
 
@@ -2157,7 +2479,13 @@ function batchSendActiveTabOutreach() {
 
   try {
     const ss = getTargetSpreadsheet();
-    let sheet = ss.getActiveSheet();
+    let sheet = null;
+    if (targetTabName === OUTREACH_TAB_ES || targetTabName === OUTREACH_TAB_EN) {
+      sheet = ss.getSheetByName(targetTabName);
+    }
+    if (!sheet) {
+      sheet = ss.getActiveSheet();
+    }
 
     if (!sheet || (sheet.getName() !== OUTREACH_TAB_ES && sheet.getName() !== OUTREACH_TAB_EN)) {
       sheet = ss.getSheetByName(OUTREACH_TAB_ES);
@@ -2185,23 +2513,39 @@ function batchSendActiveTabOutreach() {
           quotaReserve +
           ').'
       );
+      showUiAlertIfAvailable(
+        'Outreach Batch Stopped — ' + sheet.getName(),
+        'Remaining Gmail quota (' +
+          remainingQuota +
+          ') is at or below the reserve (' +
+          quotaReserve +
+          '). No emails were sent.'
+      );
       return {
         sent: 0,
         skipped: 0,
         errors: 0,
         stoppedReason: 'quota_reserve',
         remainingQuota: remainingQuota,
+        resumeScheduled: false,
       };
     }
 
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) {
+      scheduleResumeTrigger(sheet.getName(), 'completed');
+      showUiAlertIfAvailable(
+        'Outreach Batch Complete — ' + sheet.getName(),
+        'Sent: 0\nSkipped: 0\nErrors: 0\nStopped: completed\nRemaining Gmail quota: ' +
+          remainingQuota
+      );
       return {
         sent: 0,
         skipped: 0,
         errors: 0,
         stoppedReason: 'completed',
         remainingQuota: remainingQuota,
+        resumeScheduled: false,
       };
     }
 
@@ -2219,8 +2563,8 @@ function batchSendActiveTabOutreach() {
         .toUpperCase();
       const company = row[1];
       const recipient = String(row[3] || '').trim();
-      const subject = row[6];
-      const body = row[7];
+      const subject = String(row[6] || '').trim();
+      const body = String(row[7] || '').trim();
       const rowIndex = i + 1;
 
       if (status !== 'READY' || !recipient || !recipient.includes('@')) {
@@ -2247,8 +2591,22 @@ function batchSendActiveTabOutreach() {
           matchInfo.tab;
         sheet.getRange(rowIndex, 1).setValue('SKIP');
         sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(dedupeNote));
+        safeSpreadsheetFlush();
         skippedCount++;
         Logger.log('Skipped duplicate email: ' + recipient + ' (' + dedupeNote + ')');
+        continue;
+      }
+
+      if (!subject || !body) {
+        const missingFields =
+          !subject && !body ? 'subject and body' : !subject ? 'subject' : 'body';
+        errorCount++;
+        sheet.getRange(rowIndex, 1).setValue('ERROR');
+        sheet
+          .getRange(rowIndex, 10)
+          .setValue(sanitizeCellValue('Blocked send: blank email ' + missingFields));
+        safeSpreadsheetFlush();
+        Logger.log('Blocked email to ' + recipient + ': blank ' + missingFields);
         continue;
       }
 
@@ -2266,6 +2624,7 @@ function batchSendActiveTabOutreach() {
         sheet.getRange(rowIndex, 1).setValue('SENT');
         sheet.getRange(rowIndex, 9).setValue(new Date().toISOString());
         sheet.getRange(rowIndex, 10).setValue('Successfully dispatched via Gmail');
+        safeSpreadsheetFlush();
         sentCount++;
         suppressedRecipients.set(normalizedRecipient, { status: 'SENT', tab: 'current run' });
         Logger.log('Sent email to: ' + recipient + ' (' + company + ')');
@@ -2277,11 +2636,14 @@ function batchSendActiveTabOutreach() {
         errorCount++;
         sheet.getRange(rowIndex, 1).setValue('ERROR');
         sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(err.message || String(err)));
+        safeSpreadsheetFlush();
         Logger.log('Error sending to ' + recipient + ': ' + err);
       }
     }
 
     remainingQuota = MailApp.getRemainingDailyQuota();
+    const resumeInfo = scheduleResumeTrigger(sheet.getName(), stoppedReason);
+    const resumeScheduled = Boolean(resumeInfo && resumeInfo.scheduled);
 
     Logger.log(
       'Batch complete on ' +
@@ -2295,14 +2657,39 @@ function batchSendActiveTabOutreach() {
         ', StoppedReason: ' +
         stoppedReason +
         ', RemainingQuota: ' +
-        remainingQuota
+        remainingQuota +
+        ', ResumeScheduled: ' +
+        resumeScheduled
     );
+
+    let alertSummary =
+      'Sent: ' +
+      sentCount +
+      '\nSkipped: ' +
+      skippedCount +
+      '\nErrors: ' +
+      errorCount +
+      '\nStopped: ' +
+      stoppedReason +
+      '\nRemaining Gmail quota: ' +
+      remainingQuota;
+    if (resumeScheduled) {
+      alertSummary +=
+        '\nAuto-resume scheduled in ' +
+        Math.round(resumeInfo.delayMs / 60000) +
+        ' min via ' +
+        resumeInfo.handler +
+        '.';
+    }
+    showUiAlertIfAvailable('Outreach Batch Summary — ' + sheet.getName(), alertSummary);
+
     return {
       sent: sentCount,
       skipped: skippedCount,
       errors: errorCount,
       stoppedReason: stoppedReason,
       remainingQuota: remainingQuota,
+      resumeScheduled: resumeScheduled,
     };
   } finally {
     lock.releaseLock();
