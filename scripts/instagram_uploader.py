@@ -99,10 +99,42 @@ def check_connection(silent=False):
         raise RuntimeError(f"Could not connect to Instagram: {e}")
 
 
+def _normalize_lang(lang="en"):
+    return "es" if (lang or "en").strip().lower() == "es" else "en"
+
+
+def _ledger_key(date_str, game_id, lang="en"):
+    norm_lang = _normalize_lang(lang)
+    if norm_lang == "en":
+        return f"{date_str}_{game_id}"
+    return f"{date_str}_{game_id}_{norm_lang}"
+
+
+def _detect_instagram_post_lang(caption=""):
+    lower = (caption or "").lower()
+    es_markers = (
+        "/es/",
+        "utm_content=es",
+        "enlace en la bio",
+        "¿quién",
+        "¿quien",
+        "¿puedes",
+        "¿adivinas",
+        "adivina ",
+        "#quizdefutbol",
+        "#triviafutbol",
+        "#futbol",
+    )
+    if any(marker in lower for marker in es_markers):
+        return "es"
+    return "en"
+
+
 def build_instagram_caption(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
 ):
     """Generates an engaging, high-converting caption with hashtags for Instagram Reels, gating matchday context on relevance."""
+    norm_lang = _normalize_lang(lang)
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
 
@@ -112,6 +144,55 @@ def build_instagram_caption(
         is_matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
     except Exception:
         is_matched = bool(matchday_context)
+
+    mode_count = get_active_mode_count()
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign=f"{game_id}_daily",
+        game_id=game_id,
+        lang=norm_lang,
+        content="es" if norm_lang == "es" else None,
+    )
+
+    if norm_lang == "es":
+        game_hooks_es = {
+            "top_transfers": f"¿Adivinas el fichaje #1 récord de {target_name or 'este club'}? ¡Solo el 1% lo sabe! ⚽",
+            "transfer_destination": f"¡Adivina la carrera de {target_name or 'esta estrella'} al revés! ¿Cuál fue su club de cantera? ⚽",
+            "career_flight": f"¡Siguiendo toda la ruta de vuelos de la carrera de {target_name or 'esta estrella'} por el mundo! ✈️🌍",
+            "player_chain": "¿Puedes completar esta cadena de compañeros? ⚽",
+            "club_connect": "¿A qué equipo ficharon todos estos jugadores? ⚽",
+            "top_scorers": f"¿Quién marcó más goles en {target_name or 'esta temporada'}? ⚽",
+            "passport_fc": f"¿Puedes completar el pasaporte de clubes de {target_name or 'hoy'}? ✈️",
+            "linem_up": f"⚔️ {target_name or 'Partido Icónico'} — ¿Quién fue MEJOR en su prime? ¡8 duelos titulares!",
+            "played_with": "¿Quién soy? Adivina al futbolista con 5 compañeros ⚽",
+            "this_and_that": "¿Adivinas qué jugador jugó en AMBOS clubes? ⚽",
+        }
+        base_hook = game_hooks_es.get(game_id, "¡Quiz diario de fútbol! ¿Cuántos aciertas? ⚽")
+
+        hook_line = base_hook
+        matchday_tags_str = ""
+        if is_matched and matchday_context:
+            hook_badge = matchday_context.get("hook", "⚔️ ¡ESPECIAL DE JORNADA!")
+            hook_line = f"{hook_badge}\n{base_hook}"
+            raw_tags = matchday_context.get("hashtags", [])
+            if raw_tags:
+                matchday_tags_str = " ".join(raw_tags) + " "
+
+        comment_cta_es = {
+            "top_transfers": "👇 ¡DEJA TU RESPUESTA PARA EL NÚMERO UNO EN LOS COMENTARIOS! (Sin Google 😉)",
+            "transfer_destination": "👇 ¡COMENTA EL CLUB MISTERIOSO ANTES DE QUE SE REPITA!",
+            "career_flight": "👇 ¡CALIFICA SU CARRERA DEL 1 AL 10 EN LOS COMENTARIOS!",
+            "linem_up": "👇 SI NO ESTÁS DE ACUERDO CON ALGUNA ELECCIÓN, ¡COMENTA ABAJO!",
+        }.get(game_id, "👇 ¡DEJA TU RESPUESTA EN LOS COMENTARIOS ANTES DE QUE SE REPITA!")
+
+        return (
+            f"{hook_line}\n\n"
+            f"{comment_cta_es}\n\n"
+            f"🎮 Respuesta completa y {mode_count} juegos diarios gratis en: {play_url} (enlace en la bio)\n\n"
+            f"{matchday_tags_str}#reels #futbol #fútbol #quizdefutbol #triviafutbol #laliga #realmadrid "
+            f"#championsleague #playmaker #futbolistas"
+        )
 
     game_hooks = {
         "top_transfers": f"Can you guess {target_name or 'the club'}'s #1 record signing? Only 1% know! ⚽",
@@ -141,14 +222,6 @@ def build_instagram_caption(
         "linem_up": "👇 IF YOU DISAGREE WITH ANY OF MARCO'S PICKS, DROP A COMMENT BELOW!",
     }.get(game_id, "👇 DROP YOUR ANSWER IN THE COMMENTS BEFORE IT LOOPS!")
 
-    mode_count = get_active_mode_count()
-    play_url = build_utm_url(
-        source="instagram",
-        medium="reels",
-        campaign=f"{game_id}_daily",
-        game_id=game_id,
-    )
-
     caption = (
         f"{hook_line}\n\n"
         f"{comment_cta}\n\n"
@@ -170,15 +243,16 @@ def _save_ledger(ledger):
     save_json_file(LEDGER_FILE, ledger, parent_dir=PRIVATE_DIR)
 
 
-def is_already_posted(game_id, date_str, target_name=""):
+def is_already_posted(game_id, date_str, target_name="", lang="en"):
     """
-    Checks if a reel for game_id was already posted on date_str.
+    Checks if a reel for game_id (in the given language) was already posted on date_str.
     Checks both the local ledger and live Instagram Graph API.
     Returns (already_posted: bool, permalink_or_reason: str).
     """
+    norm_lang = _normalize_lang(lang)
     # 1. Check local ledger
     ledger = _load_ledger()
-    key = f"{date_str}_{game_id}"
+    key = _ledger_key(date_str, game_id, norm_lang)
     if key in ledger:
         return True, ledger[key].get("permalink", "In Local Ledger")
 
@@ -201,13 +275,43 @@ def is_already_posted(game_id, date_str, target_name=""):
             data = json.loads(resp.read().decode("utf-8"))
 
             game_patterns = {
-                "top_transfers": ["record transfers", "top transfers"],
-                "transfer_destination": ["career path backwards", "transfer destination"],
-                "career_flight": ["career flight", "flight path", "career journey", "flight map"],
-                "player_chain": ["player chain", "teammate chain"],
-                "club_connect": ["club connect", "which team all of these players transferred to"],
-                "top_scorers": ["scored the most goals", "top scorers"],
-                "passport_fc": ["passport fc", "club passport"],
+                "top_transfers": [
+                    "record transfers",
+                    "top transfers",
+                    "fichaje #1",
+                    "fichajes récord",
+                ],
+                "transfer_destination": [
+                    "career path backwards",
+                    "transfer destination",
+                    "carrera de",
+                ],
+                "career_flight": [
+                    "career flight",
+                    "flight path",
+                    "career journey",
+                    "flight map",
+                    "ruta de vuelos",
+                    "mapa de vuelos",
+                ],
+                "player_chain": [
+                    "player chain",
+                    "teammate chain",
+                    "cadena de compañeros",
+                    "cadena de jugadores",
+                ],
+                "club_connect": [
+                    "club connect",
+                    "which team all of these players transferred to",
+                    "a qué equipo ficharon",
+                ],
+                "top_scorers": ["scored the most goals", "top scorers", "marcó más goles"],
+                "passport_fc": [
+                    "passport fc",
+                    "club passport",
+                    "pasaporte fc",
+                    "pasaporte de clubes",
+                ],
                 "h2h_carousel": [
                     "prime vs prime",
                     "who had the better career",
@@ -219,14 +323,27 @@ def is_already_posted(game_id, date_str, target_name=""):
                     "i played with",
                     "guess this footballer from 5 teammates",
                     "#playedwith",
+                    "¿quién soy?",
+                    "jugué con",
+                    "jugó con",
+                    "#jugocon",
                 ],
-                "this_and_that": ["this & that", "this and that", "who match both", "#thisandthat"],
+                "this_and_that": [
+                    "this & that",
+                    "this and that",
+                    "who match both",
+                    "#thisandthat",
+                    "esto y aquello",
+                    "jugó en ambos",
+                    "#estoyaquello",
+                ],
                 "linem_up": [
                     "line'm up",
                     "lin'em up",
                     "linem up",
                     "who was better in their prime",
                     "#linemup",
+                    "¿quién fue mejor en su prime",
                 ],
             }
             patterns = game_patterns.get(game_id, [])
@@ -237,6 +354,10 @@ def is_already_posted(game_id, date_str, target_name=""):
                 permalink = item.get(
                     "permalink", f"https://www.instagram.com/reel/{item.get('id')}/"
                 )
+
+                # Scope deduplication by language so EN and ES posts on the same day never block each other
+                if _detect_instagram_post_lang(caption) != norm_lang:
+                    continue
 
                 # Check if published on the given date
                 if pub_date == date_str:
@@ -253,12 +374,14 @@ def is_already_posted(game_id, date_str, target_name=""):
                             target_matches = True
 
                         if target_matches:
-                            mark_as_posted(game_id, date_str, permalink, item.get("id"))
+                            mark_as_posted(
+                                game_id, date_str, permalink, item.get("id"), lang=norm_lang
+                            )
                             return True, permalink
 
                     # Fall back to game-specific patterns when target_name is absent or did not match
                     if any(p in caption for p in patterns):
-                        mark_as_posted(game_id, date_str, permalink, item.get("id"))
+                        mark_as_posted(game_id, date_str, permalink, item.get("id"), lang=norm_lang)
                         return True, permalink
     except Exception as e:
         log_message(f"⚠️ Instagram live deduplication check warning: {e}")
@@ -266,12 +389,14 @@ def is_already_posted(game_id, date_str, target_name=""):
     return False, ""
 
 
-def mark_as_posted(game_id, date_str, permalink, ig_media_id):
+def mark_as_posted(game_id, date_str, permalink, ig_media_id, lang="en"):
+    norm_lang = _normalize_lang(lang)
     ledger = _load_ledger()
-    key = f"{date_str}_{game_id}"
+    key = _ledger_key(date_str, game_id, norm_lang)
     ledger[key] = {
         "game_id": game_id,
         "date": date_str,
+        "lang": norm_lang,
         "permalink": permalink,
         "ig_media_id": ig_media_id,
         "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
@@ -514,17 +639,23 @@ def _save_queue(queue):
     save_json_file(QUEUE_FILE, queue, parent_dir=PRIVATE_DIR)
 
 
-def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target_name=""):
+def queue_reel(
+    video_path, caption, scheduled_utc_iso, game_id, date_str, target_name="", lang="en"
+):
     """Adds a reel to the local queue for delayed publishing."""
+    norm_lang = _normalize_lang(lang)
     queue = _load_queue()
     # Check if this exact item is already queued
     for item in queue:
         if (
             item.get("game_id") == game_id
             and item.get("date_str") == date_str
+            and _normalize_lang(item.get("lang", "en")) == norm_lang
             and item.get("status") == "pending"
         ):
-            log_message(f"ℹ️ [Instagram Queue] {game_id} for {date_str} already in queue.")
+            log_message(
+                f"ℹ️ [Instagram Queue] {game_id} ({norm_lang}) for {date_str} already in queue."
+            )
             return
 
     queue.append(
@@ -534,6 +665,7 @@ def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target
             "scheduled_utc": scheduled_utc_iso,
             "game_id": game_id,
             "date_str": date_str,
+            "lang": norm_lang,
             "target_name": target_name,
             "status": "pending",
             "retries": 0,
@@ -541,7 +673,7 @@ def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target
         }
     )
     _save_queue(queue)
-    log_message(f"📅 [Instagram Queue] Scheduled {game_id} for {scheduled_utc_iso}")
+    log_message(f"📅 [Instagram Queue] Scheduled {game_id} ({norm_lang}) for {scheduled_utc_iso}")
 
 
 def get_queue_status():
@@ -583,12 +715,13 @@ def process_queue(force_all=False):
             continue
 
         # Deduplication check
+        item_lang = _normalize_lang(item.get("lang", "en"))
         already_done, existing_link = is_already_posted(
-            game_id, date_str, target_name=item.get("target_name", "")
+            game_id, date_str, target_name=item.get("target_name", ""), lang=item_lang
         )
         if already_done:
             log_message(
-                f"ℹ️ [Instagram Queue] {game_id} ({date_str}) is already recorded in ledger or posted online ({existing_link}). Skipping."
+                f"ℹ️ [Instagram Queue] {game_id} ({date_str}, {item_lang}) is already recorded in ledger or posted online ({existing_link}). Skipping."
             )
             item["status"] = "already_posted"
             processed_results.append({"game_id": game_id, "status": "Already Posted"})
@@ -596,7 +729,7 @@ def process_queue(force_all=False):
 
         try:
             ig_id, permalink = upload_reel_now(video_path=video_path, caption=item.get("caption"))
-            mark_as_posted(game_id, date_str, permalink, ig_id)
+            mark_as_posted(game_id, date_str, permalink, ig_id, lang=item_lang)
             item["status"] = "published"
             item["permalink"] = permalink
             processed_results.append(

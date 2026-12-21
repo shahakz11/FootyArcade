@@ -284,5 +284,100 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             self.assertIn(f">{game['icon']}<", es_html, f"es/marketing.html missing icon for {gid}")
 
 
+class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
+    def test_spanish_youtube_reply_templates_and_format_comment_reply(self):
+        mode_count = social_config.get_active_mode_count()
+        for is_played_with in (False, True):
+            game_id = "played_with" if is_played_with else "player_chain"
+            templates = social_config.get_comment_reply_templates(
+                platform="youtube",
+                is_played_with=is_played_with,
+                game_id=game_id,
+                lang="es",
+            )
+            self.assertEqual(len(templates), 5)
+            has_mode_count = False
+            for tmpl in templates:
+                rendered = tmpl.format(player="Luka Modrić")
+                self.assertNotIn("enlace en la bio", rendered.lower())
+                self.assertNotIn("link in bio", rendered.lower())
+                if str(mode_count) in rendered:
+                    has_mode_count = True
+                urls = URL_RE.findall(rendered)
+                self.assertTrue(urls, f"Spanish YouTube reply missing direct URL: {rendered}")
+                qs = _assert_valid_utm_url(
+                    self,
+                    urls[0],
+                    expected_source="youtube",
+                    expected_medium="comment_reply",
+                    expected_path=f"/es/games/{game_id}.html",
+                )
+                self.assertEqual(qs.get("utm_content"), ["es"])
+            self.assertTrue(has_mode_count)
+
+        formatted = social_config.format_comment_reply(
+            "Luka Modrić",
+            platform="youtube",
+            is_played_with=True,
+            game_id="played_with",
+            lang="es",
+        )
+        self.assertIn("/es/games/played_with.html", formatted)
+        self.assertIn("utm_content=es", formatted)
+
+    def test_spanish_instagram_reply_templates_use_es_path_and_bio_cta(self):
+        for is_played_with in (False, True):
+            templates = social_config.get_comment_reply_templates(
+                platform="instagram",
+                is_played_with=is_played_with,
+                game_id="played_with" if is_played_with else "player_chain",
+                lang="es",
+            )
+            self.assertEqual(len(templates), 5)
+            joined = "\n".join(templates)
+            self.assertIn("playmaker.best/es/", joined)
+            self.assertIn("enlace en la bio", joined.lower())
+
+        formatted = social_config.format_comment_reply(
+            "Luka Modrić",
+            platform="instagram",
+            is_played_with=False,
+            game_id="player_chain",
+            lang="es",
+        )
+        self.assertIn("playmaker.best/es/", formatted)
+
+    def test_spanish_instagram_and_tiktok_captions_emit_es_utm(self):
+        mode_count = social_config.get_active_mode_count()
+        ig_es = instagram_uploader.build_instagram_caption(
+            "top_transfers", "Real Madrid", lang="es"
+        )
+        self.assertIn(f"{mode_count} juegos diarios gratis", ig_es)
+        ig_urls = URL_RE.findall(ig_es)
+        self.assertTrue(ig_urls)
+        qs_ig = _assert_valid_utm_url(
+            self,
+            ig_urls[0],
+            expected_source="instagram",
+            expected_medium="reels",
+            expected_path="/es/games/top_transfers.html",
+        )
+        self.assertEqual(qs_ig.get("utm_content"), ["es"])
+
+        tt_es = tiktok_uploader.build_tiktok_caption("top_transfers", "Real Madrid", lang="es")
+        self.assertNotIn("enlace en la bio", tt_es.lower())
+        self.assertIn("#futbol", tt_es)
+        tt_urls = URL_RE.findall(tt_es)
+        self.assertTrue(tt_urls)
+        qs_tt = _assert_valid_utm_url(
+            self,
+            tt_urls[0],
+            expected_source="tiktok",
+            expected_medium="video",
+            expected_path="/es/games/top_transfers.html",
+        )
+        self.assertEqual(qs_tt.get("utm_content"), ["es"])
+
+
 if __name__ == "__main__":
     unittest.main()
