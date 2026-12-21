@@ -182,8 +182,11 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
 
         try:
             with sync_playwright() as p:
+                from tests._playwright_e2e_helpers import install_external_route_blocker
+
                 browser = p.chromium.launch(headless=True)
                 context = browser.new_context(viewport={"width": 1280, "height": 800})
+                install_external_route_blocker(context)
                 context.add_init_script(
                     """
                     localStorage.setItem('playmaker_cookie_consent', 'granted');
