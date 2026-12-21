@@ -855,6 +855,299 @@ async function runTests() {
     console.log('✓ 14. Bilingual card format cues and unknown-category fallback verified');
   }
 
+  // 15. data-sort-rank (1-based) on rendered cards and lobby_game_click sort_rank + filter context
+  {
+    const env = createLobbySandbox({ lang: 'en', withFilterBar: true });
+    const trackedEvents = [];
+    env.sandbox.FootyUI.trackEvent = (name, params) => {
+      trackedEvents.push({ name, params });
+    };
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await res.refreshPromise;
+
+    assert.strictEqual(env.grid.children.length, liveCount);
+    env.grid.children.forEach((card, idx) => {
+      assert.strictEqual(
+        card.getAttribute('data-sort-rank'),
+        String(idx + 1),
+        `Card #${idx + 1} must have 1-based data-sort-rank`
+      );
+    });
+
+    // Filter to connections, then click the 2nd rendered card
+    env.grid.children = [];
+    const connBtn = makeEl('button');
+    connBtn.setAttribute('data-category', 'connections');
+    env.filterBar.dispatchClick(connBtn);
+
+    assert.ok(env.grid.children.length >= 2, 'Connections filter must render at least 2 cards');
+    assert.strictEqual(env.grid.children[0].getAttribute('data-sort-rank'), '1');
+    assert.strictEqual(env.grid.children[1].getAttribute('data-sort-rank'), '2');
+
+    const secondCard = env.grid.children[1];
+    env.grid.dispatchClick(secondCard);
+
+    const clickEv = trackedEvents.find((e) => e.name === 'lobby_game_click');
+    assert.ok(clickEv, 'Clicking a lobby card must emit lobby_game_click');
+    assert.strictEqual(clickEv.params.to_game, secondCard.getAttribute('data-game-id'));
+    assert.strictEqual(clickEv.params.card_status, 'unplayed');
+    assert.strictEqual(clickEv.params.sort_rank, 2);
+    assert.strictEqual(clickEv.params.locale, 'en');
+    assert.ok(
+      clickEv.params.extraDetails.includes('category: connections') &&
+        clickEv.params.extraDetails.includes('unplayed_only: false'),
+      `lobby_game_click extraDetails must include active filter context, got: ${clickEv.params.extraDetails}`
+    );
+    console.log(
+      '✓ 15. Playable cards set 1-based data-sort-rank and lobby_game_click emits sort_rank + active filter context'
+    );
+  }
+
+  // 16. lobby_filter_change emitted on category click, unplayed toggle, and empty-state reset
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const connGames = GAMES_JSON.filter((g) => g.category === 'connections');
+    const initialStore = {};
+    for (const g of connGames) {
+      initialStore[`footy_v2_${g.id}`] = JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: { 10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today } },
+      });
+    }
+
+    const env = createLobbySandbox({ lang: 'es', withFilterBar: true, initialStore });
+    const trackedEvents = [];
+    env.sandbox.FootyUI.trackEvent = (name, params) => {
+      trackedEvents.push({ name, params });
+    };
+    const res = env.sandbox.FootyLobby.loadGames({ lang: 'es', gamesJsonUrl: '../games.json' });
+    await res.refreshPromise;
+
+    // 16a. Category chip click
+    env.grid.children = [];
+    const connBtn = makeEl('button');
+    connBtn.setAttribute('data-category', 'connections');
+    env.filterBar.dispatchClick(connBtn);
+
+    // Clicking the already-active category should NOT emit a duplicate event
+    env.filterBar.dispatchClick(connBtn);
+
+    // 16b. Unplayed-only toggle -> 0 matches
+    env.grid.children = [];
+    const toggleBtn = makeEl('button');
+    toggleBtn.setAttribute('data-filter-unplayed', 'true');
+    env.filterBar.dispatchClick(toggleBtn);
+
+    // 16c. Empty-state reset button -> restores all cards
+    env.grid.children = [];
+    const resetBtn = makeEl('button');
+    resetBtn.setAttribute('data-filter-reset', 'true');
+    env.grid.dispatchClick(resetBtn);
+
+    const filterEvents = trackedEvents.filter((e) => e.name === 'lobby_filter_change');
+    assert.strictEqual(
+      filterEvents.length,
+      3,
+      `Expected 3 lobby_filter_change events (category, unplayed_only, reset), got ${filterEvents.length}`
+    );
+
+    assert.strictEqual(filterEvents[0].params.setting, 'category');
+    assert.strictEqual(filterEvents[0].params.value, 'connections');
+    assert.strictEqual(filterEvents[0].params.locale, 'es');
+    assert.strictEqual(filterEvents[0].params.daily_completed, connGames.length);
+    assert.ok(
+      filterEvents[0].params.extraDetails.includes(`shown: ${connGames.length}/${liveCount}`),
+      `Category filter extraDetails must include shown count, got: ${filterEvents[0].params.extraDetails}`
+    );
+
+    assert.strictEqual(filterEvents[1].params.setting, 'unplayed_only');
+    assert.strictEqual(filterEvents[1].params.value, 'true');
+    assert.strictEqual(filterEvents[1].params.locale, 'es');
+    assert.strictEqual(filterEvents[1].params.daily_completed, connGames.length);
+    assert.ok(
+      filterEvents[1].params.extraDetails.includes(`shown: 0/${liveCount}`),
+      `Unplayed filter extraDetails must include shown: 0/${liveCount}, got: ${filterEvents[1].params.extraDetails}`
+    );
+
+    assert.strictEqual(filterEvents[2].params.setting, 'reset');
+    assert.strictEqual(filterEvents[2].params.value, 'all');
+    assert.strictEqual(filterEvents[2].params.locale, 'es');
+    assert.strictEqual(filterEvents[2].params.daily_completed, connGames.length);
+    assert.ok(
+      filterEvents[2].params.extraDetails.includes(`shown: ${liveCount}/${liveCount}`),
+      `Reset filter extraDetails must include shown: ${liveCount}/${liveCount}, got: ${filterEvents[2].params.extraDetails}`
+    );
+    console.log(
+      '✓ 16. lobby_filter_change emits setting, value, locale, daily_completed, and shown counts on category, toggle, and reset'
+    );
+  }
+
+  // 17. daily_scorecard_share emits share_surface, shareChannel, shareUrl, streak (no arcade_streak), and logs AbortError
+  {
+    const env = createLobbySandbox({ lang: 'en' });
+    const trackedEvents = [];
+    env.sandbox.FootyUI.trackEvent = (name, params) => {
+      trackedEvents.push({ name, params });
+    };
+    const snapshot = { completed: 4, total: liveCount, games: [] };
+
+    // 17a. Native web share success
+    env.sandbox.navigator.share = async () => {};
+    await env.sandbox.FootyLobby.shareDailyScorecard({
+      snapshot,
+      arcadeStreak: 5,
+      lang: 'en',
+      dateStr: '2026-12-21',
+    });
+
+    // 17b. Native web share AbortError cancellation
+    env.sandbox.navigator.share = async () => {
+      const err = new Error('Cancelled');
+      err.name = 'AbortError';
+      throw err;
+    };
+    const cancelRes = await env.sandbox.FootyLobby.shareDailyScorecard({
+      snapshot,
+      arcadeStreak: 5,
+      lang: 'en',
+      dateStr: '2026-12-21',
+    });
+    assert.strictEqual(cancelRes.method, 'cancelled');
+
+    // 17c. Clipboard fallback
+    delete env.sandbox.navigator.share;
+    env.sandbox.navigator.clipboard = { writeText: async () => {} };
+    await env.sandbox.FootyLobby.shareDailyScorecard({
+      snapshot,
+      arcadeStreak: 5,
+      lang: 'es',
+      dateStr: '2026-12-21',
+    });
+
+    const shareEvents = trackedEvents.filter((e) => e.name === 'daily_scorecard_share');
+    assert.strictEqual(shareEvents.length, 3, 'Expected 3 daily_scorecard_share events');
+
+    for (const ev of shareEvents) {
+      assert.strictEqual(
+        Object.prototype.hasOwnProperty.call(ev.params, 'arcade_streak'),
+        false,
+        'daily_scorecard_share must not emit stripped arcade_streak key'
+      );
+      assert.strictEqual(ev.params.share_surface, 'lobby_daily_scorecard');
+      assert.strictEqual(ev.params.daily_completed, 4);
+      assert.strictEqual(ev.params.streak, 5);
+    }
+
+    assert.strictEqual(shareEvents[0].params.method, 'web_share');
+    assert.strictEqual(shareEvents[0].params.shareChannel, 'web_share');
+    assert.strictEqual(
+      shareEvents[0].params.shareUrl,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
+
+    assert.strictEqual(shareEvents[1].params.method, 'native_share_cancelled');
+    assert.strictEqual(shareEvents[1].params.shareChannel, 'web_share');
+    assert.strictEqual(
+      shareEvents[1].params.shareUrl,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
+
+    assert.strictEqual(shareEvents[2].params.method, 'clipboard');
+    assert.strictEqual(shareEvents[2].params.shareChannel, 'clipboard');
+    assert.strictEqual(shareEvents[2].params.locale, 'es');
+    assert.strictEqual(
+      shareEvents[2].params.shareUrl,
+      'https://playmaker.best/es/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
+    console.log(
+      '✓ 17. daily_scorecard_share includes share_surface, shareChannel, shareUrl, streak (no arcade_streak), and tracks AbortError'
+    );
+  }
+
+  // 18. calculateArcadeStreak and calculateGlobalStats ignore footy_v2_*_league_* keys without preloadedStats
+  {
+    const today = '2026-12-21';
+    const yesterday = '2026-12-20';
+    const twoDaysAgo = '2026-12-19';
+    const initialStore = {
+      // Daily record: only played today (1-day streak, 2 played, 1 win, bestStreak 1)
+      footy_v2_top_transfers: JSON.stringify({
+        played: 2,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: {
+          10: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        },
+      }),
+      // League Mode records: must be ignored during fallback localStorage scan
+      footy_v2_top_transfers_league_premier_league: JSON.stringify({
+        played: 25,
+        won: 20,
+        streak: 12,
+        bestStreak: 15,
+        lastPlayedDate: today,
+        lastPuzzleNum: 5,
+        history: {
+          3: { won: true, outcome: 'win', score: 10, maxScore: 10, date: twoDaysAgo },
+          4: { won: true, outcome: 'win', score: 10, maxScore: 10, date: yesterday },
+          5: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        },
+      }),
+      footy_v2_linem_up_league_la_liga: JSON.stringify({
+        played: 10,
+        won: 9,
+        streak: 4,
+        bestStreak: 8,
+        lastPlayedDate: yesterday,
+        lastPuzzleNum: 2,
+        history: {
+          2: { won: true, outcome: 'win', score: 11, maxScore: 11, date: yesterday },
+        },
+      }),
+      footy_v2_top_transfers_inprogress: JSON.stringify({
+        puzzleNum: 11,
+        date: today,
+        state: { lives: 3 },
+      }),
+    };
+
+    const env = createLobbySandbox({ lang: 'en', initialStore });
+    const streak = env.sandbox.FootyLobby.calculateArcadeStreak(null, today);
+    assert.strictEqual(
+      streak,
+      1,
+      `calculateArcadeStreak() without preloadedStats must ignore _league_ keys (expected 1, got ${streak})`
+    );
+
+    env.sandbox.FootyLobby.calculateGlobalStats();
+    assert.strictEqual(
+      env.globalPlayed.textContent,
+      2,
+      `calculateGlobalStats() without preloadedStats must ignore _league_ played count (got ${env.globalPlayed.textContent})`
+    );
+    assert.strictEqual(
+      env.globalWins.textContent,
+      1,
+      `calculateGlobalStats() without preloadedStats must ignore _league_ win count (got ${env.globalWins.textContent})`
+    );
+    assert.strictEqual(
+      env.globalStreak.textContent,
+      1,
+      `calculateGlobalStats() without preloadedStats must ignore _league_ bestStreak (got ${env.globalStreak.textContent})`
+    );
+    console.log(
+      '✓ 18. calculateArcadeStreak() and calculateGlobalStats() ignore footy_v2_*_league_* keys without preloadedStats'
+    );
+  }
+
   console.log('\n✅ ALL LOBBY INLINE CATALOG, BACKGROUND REFRESH & CACHE TESTS PASSED!');
 }
 
