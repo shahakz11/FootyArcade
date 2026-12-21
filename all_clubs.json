@@ -184,7 +184,8 @@
     "aliases": [
       "Nott'm Forest",
       "Nottm Forest",
-      "Nottingham"
+      "Nottingham",
+      "Forest"
     ],
     "market_value": 555125000
   },
@@ -297,7 +298,8 @@
     "club_id": 24,
     "name": "Eintracht Frankfurt",
     "aliases": [
-      "Frankfurt"
+      "Frankfurt",
+      "E. Frankfurt"
     ],
     "market_value": 423435000
   },
@@ -4531,11 +4533,6 @@
     "club_id": "custom:club:jablonec",
     "name": "Jablonec",
     "market_value": 1676500
-  },
-  {
-    "club_id": "custom:club:e-frankfurt",
-    "name": "E. Frankfurt",
-    "market_value": 1675000
   },
   {
     "club_id": "custom:club:sh-port",
@@ -68669,11 +68666,6 @@
   {
     "club_id": "custom:club:foreholte",
     "name": "Foreholte",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:forest",
-    "name": "Forest",
     "market_value": 0
   },
   {

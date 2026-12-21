@@ -631,7 +631,7 @@ Seko Fofana,182893,Lens,Al-Nassr,25000000.0,2023-07-18,63,Al-Nassr
 Wesley,1007378,Corinthians,Al-Nassr,18000000.0,2024-08-30,63,Al-Nassr
 Neymar,68290,Barcelona,Paris Saint-Germain,222000000.0,2017-08-03,64,Paris Saint-Germain
 Kylian Mbappé,342229,AS Monaco,Paris Saint-Germain,180000000.0,2018-07-01,64,Paris Saint-Germain
-Randal Kolo Muani,487969,E. Frankfurt,Paris Saint-Germain,95000000.0,2023-09-01,64,Paris Saint-Germain
+Randal Kolo Muani,487969,Eintracht Frankfurt,Paris Saint-Germain,95000000.0,2023-09-01,64,Paris Saint-Germain
 Khvicha Kvaratskhelia,502670,Napoli,Paris Saint-Germain,80000000.0,2025-01-17,64,Paris Saint-Germain
 Achraf Hakimi,398073,Inter,Paris Saint-Germain,68000000.0,2021-07-06,64,Paris Saint-Germain
 João Neves,670681,Benfica,Paris Saint-Germain,65920000.0,2024-08-05,64,Paris Saint-Germain
@@ -753,7 +753,7 @@ Fernando Gorriarán,310744,Santos Laguna,Tigres UANL,12200000.0,2023-01-01,76,Ti
 Nicolás Ibáñez,267753,Pachuca,Tigres UANL,10100000.0,2023-01-18,76,Tigres UANL
 Nicolás López,185593,Internacional,Tigres UANL,9140000.0,2020-01-01,76,Tigres UANL
 Jürgen Damm,221735,Pachuca,Tigres UANL,8850000.0,2015-07-01,76,Tigres UANL
-Carlos Salcedo,256866,E. Frankfurt,Tigres UANL,8800000.0,2019-01-22,76,Tigres UANL
+Carlos Salcedo,256866,Eintracht Frankfurt,Tigres UANL,8800000.0,2019-01-22,76,Tigres UANL
 Guido Pizarro,105899,Sevilla,Tigres UANL,8700000.0,2018-07-01,76,Tigres UANL
 Andy Delort,122797,SM Caen,Tigres UANL,8000000.0,2016-09-02,76,Tigres UANL
 Ángel Correa,266807,Atletico Madrid,Tigres UANL,8000000.0,2025-07-09,76,Tigres UANL
@@ -861,7 +861,7 @@ Moteb Al-Harbi,869509,Al-Shabab,Al-Hilal,28950000.0,2024-09-01,86,Al-Hilal
 João Cancelo,182712,Manchester City,Al-Hilal,25000000.0,2024-08-27,86,Al-Hilal
 Alexander Isak,349066,Newcastle United,Liverpool,145000000.0,2025-09-01,87,Liverpool
 Florian Wirtz,598577,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,87,Liverpool
-Hugo Ekitiké,709726,E. Frankfurt,Liverpool,95000000.0,2025-07-23,87,Liverpool
+Hugo Ekitiké,709726,Eintracht Frankfurt,Liverpool,95000000.0,2025-07-23,87,Liverpool
 Darwin Núñez,546543,Benfica,Liverpool,85000000.0,2022-07-01,87,Liverpool
 Virgil van Dijk,139208,Southampton,Liverpool,84650000.0,2018-01-01,87,Liverpool
 Alisson,105470,Roma,Liverpool,72500000.0,2018-07-19,87,Liverpool
@@ -1183,7 +1183,7 @@ Andy Cole,3238,Manchester United,Blackburn,12200000.0,2002-01-01,119,Blackburn
 Corrado Grabbi,3704,Ternana,Blackburn,11360000.0,2001-07-01,119,Blackburn
 Jordan Rhodes,48950,Huddersfield,Blackburn,10100000.0,2012-08-31,119,Blackburn
 Barry Ferguson,10251,Rangers,Blackburn,9750000.0,2003-08-29,119,Blackburn
-Ben Brereton Díaz,426192,Forest,Blackburn,8300000.0,2019-01-04,119,Blackburn
+Ben Brereton Díaz,426192,Nottingham Forest,Blackburn,8300000.0,2019-01-04,119,Blackburn
 Christian Dailly,3799,Derby,Blackburn,7950000.0,1998-08-21,119,Blackburn
 Chris Sutton,7453,Norwich City,Blackburn,7500000.0,1994-07-13,119,Blackburn
 Craig Bellamy,3297,Newcastle United,Blackburn,7500000.0,2005-07-08,119,Blackburn
@@ -1200,7 +1200,7 @@ Robbie Brady,128229,Hull City,Norwich City,9900000.0,2015-07-29,120,Norwich City
 Josh Sargent,393325,Werder Bremen,Norwich City,9500000.0,2021-08-09,120,Norwich City
 Alex Pritchard,200777,Tottenham,Norwich City,9400000.0,2016-08-04,120,Norwich City
 Shoya Nakajima,188911,Portimonense,Al-Duhail SC,35000000.0,2019-02-03,121,Al-Duhail SC
-Tuta,546213,E. Frankfurt,Al-Duhail SC,15000000.0,2025-08-04,121,Al-Duhail SC
+Tuta,546213,Eintracht Frankfurt,Al-Duhail SC,15000000.0,2025-08-04,121,Al-Duhail SC
 Toby Alderweireld,42710,Tottenham,Al-Duhail SC,13000000.0,2021-07-27,121,Al-Duhail SC
 Luis Alberto,128220,Lazio,Al-Duhail SC,10500000.0,2024-07-01,121,Al-Duhail SC
 Krzysztof Piatek,327757,Basaksehir,Al-Duhail SC,10000000.0,2025-07-01,121,Al-Duhail SC
@@ -1219,16 +1219,16 @@ Leonardo Bittencourt,93844,Hoffenheim,Werder Bremen,7000000.0,2020-07-15,122,Wer
 Niclas Füllkrug,75489,Hannover 96,Werder Bremen,6500000.0,2019-07-01,122,Werder Bremen
 Marko Arnautovic,41384,FC Twente,Werder Bremen,6200000.0,2010-07-01,122,Werder Bremen
 Diego,4248,Porto,Werder Bremen,6000000.0,2006-07-01,122,Werder Bremen
-Hugo Ekitiké,709726,Paris Saint-Germain,E. Frankfurt,31500000.0,2024-07-01,123,E. Frankfurt
-Elye Wahi,659542,Marseille,E. Frankfurt,26000000.0,2025-01-24,123,E. Frankfurt
-Luka Jović,257462,Benfica,E. Frankfurt,22340000.0,2019-07-01,123,E. Frankfurt
-Jonathan Burkardt,333647,1.FSV Mainz 05,E. Frankfurt,21000000.0,2025-07-04,123,E. Frankfurt
-Ritsu Doan,358504,Freiburg,E. Frankfurt,21000000.0,2025-08-07,123,E. Frankfurt
-Djibril Sow,212723,Young Boys,E. Frankfurt,14000000.0,2019-07-01,123,E. Frankfurt
-Willian Pacho,661171,Royal Antwerp,E. Frankfurt,13650000.0,2023-07-01,123,E. Frankfurt
-Arthur Theate,368891,Stade Rennais,E. Frankfurt,13000000.0,2025-02-02,123,E. Frankfurt
-Sébastien Haller,181375,Utrecht,E. Frankfurt,12000000.0,2017-07-01,123,E. Frankfurt
-Can Uzun,816585,1.FC Nuremberg,E. Frankfurt,11000000.0,2024-07-02,123,E. Frankfurt
+Hugo Ekitiké,709726,Paris Saint-Germain,Eintracht Frankfurt,31500000.0,2024-07-01,123,Eintracht Frankfurt
+Elye Wahi,659542,Marseille,Eintracht Frankfurt,26000000.0,2025-01-24,123,Eintracht Frankfurt
+Luka Jović,257462,Benfica,Eintracht Frankfurt,22340000.0,2019-07-01,123,Eintracht Frankfurt
+Jonathan Burkardt,333647,1.FSV Mainz 05,Eintracht Frankfurt,21000000.0,2025-07-04,123,Eintracht Frankfurt
+Ritsu Doan,358504,Freiburg,Eintracht Frankfurt,21000000.0,2025-08-07,123,Eintracht Frankfurt
+Djibril Sow,212723,Young Boys,Eintracht Frankfurt,14000000.0,2019-07-01,123,Eintracht Frankfurt
+Willian Pacho,661171,Royal Antwerp,Eintracht Frankfurt,13650000.0,2023-07-01,123,Eintracht Frankfurt
+Arthur Theate,368891,Stade Rennais,Eintracht Frankfurt,13000000.0,2025-02-02,123,Eintracht Frankfurt
+Sébastien Haller,181375,Utrecht,Eintracht Frankfurt,12000000.0,2017-07-01,123,Eintracht Frankfurt
+Can Uzun,816585,1.FC Nuremberg,Eintracht Frankfurt,11000000.0,2024-07-02,123,Eintracht Frankfurt
 Marc Cucurella,284857,Barcelona,Getafe,11800000.0,2020-07-01,124,Getafe
 Borja Mayoral,298976,Real Madrid,Getafe,10000000.0,2022-08-01,124,Getafe
 Nemanja Maksimovic,273152,Valencia,Getafe,10000000.0,2018-07-16,124,Getafe
@@ -1319,16 +1319,16 @@ Sofyan Amrabat,287579,Fiorentina,Fenerbahçe,12000000.0,2025-07-01,132,Fenerbah�
 Diego Carlos,329145,Aston Villa,Fenerbahçe,11470000.0,2025-01-23,132,Fenerbahçe
 Ederson,238223,Manchester City,Fenerbahçe,11000000.0,2025-09-02,132,Fenerbahçe
 Raúl Meireles,13168,Chelsea,Fenerbahçe,10000000.0,2012-09-03,132,Fenerbahçe
-Omari Hutchinson,741238,Ipswich Town,Forest,43400000.0,2025-08-16,133,Forest
-Dan Ndoye,365108,Bologna,Forest,42000000.0,2025-07-31,133,Forest
-Elliot Anderson,567576,Newcastle United,Forest,41200000.0,2024-07-01,133,Forest
-Ibrahim Sangaré,375885,PSV Eindhoven,Forest,35000000.0,2023-09-01,133,Forest
-Dilane Bakwa,540664,R. Strasbourg,Forest,35000000.0,2025-09-01,133,Forest
-Arnaud Kalimuendo,585959,Stade Rennais,Forest,30000000.0,2025-08-18,133,Forest
-Morgan Gibbs-White,429014,Wolves,Forest,29500000.0,2022-08-19,133,Forest
-James McAtee,583199,Manchester City,Forest,25500000.0,2025-08-16,133,Forest
-Anthony Elanga,583189,Manchester United,Forest,22930000.0,2023-07-25,133,Forest
-Taiwo Awoniyi,295313,Union Berlin,Forest,20500000.0,2022-07-01,133,Forest
+Omari Hutchinson,741238,Ipswich Town,Nottingham Forest,43400000.0,2025-08-16,133,Nottingham Forest
+Dan Ndoye,365108,Bologna,Nottingham Forest,42000000.0,2025-07-31,133,Nottingham Forest
+Elliot Anderson,567576,Newcastle United,Nottingham Forest,41200000.0,2024-07-01,133,Nottingham Forest
+Ibrahim Sangaré,375885,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,133,Nottingham Forest
+Dilane Bakwa,540664,R. Strasbourg,Nottingham Forest,35000000.0,2025-09-01,133,Nottingham Forest
+Arnaud Kalimuendo,585959,Stade Rennais,Nottingham Forest,30000000.0,2025-08-18,133,Nottingham Forest
+Morgan Gibbs-White,429014,Wolves,Nottingham Forest,29500000.0,2022-08-19,133,Nottingham Forest
+James McAtee,583199,Manchester City,Nottingham Forest,25500000.0,2025-08-16,133,Nottingham Forest
+Anthony Elanga,583189,Manchester United,Nottingham Forest,22930000.0,2023-07-25,133,Nottingham Forest
+Taiwo Awoniyi,295313,Union Berlin,Nottingham Forest,20500000.0,2022-07-01,133,Nottingham Forest
 Jackson Martínez,74418,Atletico Madrid,GZ Evergrande,42000000.0,2016-02-03,134,GZ Evergrande
 Paulinho,57229,Barcelona,GZ Evergrande,42000000.0,2019-01-01,134,GZ Evergrande
 Talisca,258626,Benfica,GZ Evergrande,19200000.0,2019-01-01,134,GZ Evergrande
@@ -2072,7 +2072,7 @@ Imrân Louza,635336,FC Nantes,Watford,10000000.0,2021-07-01,207,Watford
 Jack Grealish,203460,Aston Villa,Manchester City,117500000.0,2021-08-05,208,Manchester City
 Josko Gvardiol,475959,Leipzig,Manchester City,90000000.0,2023-08-05,208,Manchester City
 Kevin De Bruyne,88755,Wolfsburg,Manchester City,76000000.0,2015-08-30,208,Manchester City
-Omar Marmoush,445939,E. Frankfurt,Manchester City,75000000.0,2025-01-23,208,Manchester City
+Omar Marmoush,445939,Eintracht Frankfurt,Manchester City,75000000.0,2025-01-23,208,Manchester City
 Antoine Semenyo,583255,Bournemouth,Manchester City,72000000.0,2026-01-09,208,Manchester City
 Rúben Dias,258004,Benfica,Manchester City,71600000.0,2020-09-29,208,Manchester City
 Rodri,357565,Atletico Madrid,Manchester City,70000000.0,2019-07-04,208,Manchester City
@@ -2103,7 +2103,7 @@ Fernando Gorriarán,310744,Santos Laguna,Tigres UANL,12200000.0,2023-01-01,211,T
 Nicolás Ibáñez,267753,Pachuca,Tigres UANL,10100000.0,2023-01-18,211,Tigres UANL
 Nicolás López,185593,Internacional,Tigres UANL,9140000.0,2020-01-01,211,Tigres UANL
 Jürgen Damm,221735,Pachuca,Tigres UANL,8850000.0,2015-07-01,211,Tigres UANL
-Carlos Salcedo,256866,E. Frankfurt,Tigres UANL,8800000.0,2019-01-22,211,Tigres UANL
+Carlos Salcedo,256866,Eintracht Frankfurt,Tigres UANL,8800000.0,2019-01-22,211,Tigres UANL
 Guido Pizarro,105899,Sevilla,Tigres UANL,8700000.0,2018-07-01,211,Tigres UANL
 Andy Delort,122797,SM Caen,Tigres UANL,8000000.0,2016-09-02,211,Tigres UANL
 Ángel Correa,266807,Atletico Madrid,Tigres UANL,8000000.0,2025-07-09,211,Tigres UANL
@@ -2211,7 +2211,7 @@ Moteb Al-Harbi,869509,Al-Shabab,Al-Hilal,28950000.0,2024-09-01,221,Al-Hilal
 João Cancelo,182712,Manchester City,Al-Hilal,25000000.0,2024-08-27,221,Al-Hilal
 Alexander Isak,349066,Newcastle United,Liverpool,145000000.0,2025-09-01,222,Liverpool
 Florian Wirtz,598577,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,222,Liverpool
-Hugo Ekitiké,709726,E. Frankfurt,Liverpool,95000000.0,2025-07-23,222,Liverpool
+Hugo Ekitiké,709726,Eintracht Frankfurt,Liverpool,95000000.0,2025-07-23,222,Liverpool
 Darwin Núñez,546543,Benfica,Liverpool,85000000.0,2022-07-01,222,Liverpool
 Virgil van Dijk,139208,Southampton,Liverpool,84650000.0,2018-01-01,222,Liverpool
 Alisson,105470,Roma,Liverpool,72500000.0,2018-07-19,222,Liverpool
@@ -2569,16 +2569,16 @@ Leonardo Bittencourt,93844,Hoffenheim,Werder Bremen,7000000.0,2020-07-15,257,Wer
 Niclas Füllkrug,75489,Hannover 96,Werder Bremen,6500000.0,2019-07-01,257,Werder Bremen
 Marko Arnautovic,41384,FC Twente,Werder Bremen,6200000.0,2010-07-01,257,Werder Bremen
 Diego,4248,Porto,Werder Bremen,6000000.0,2006-07-01,257,Werder Bremen
-Hugo Ekitiké,709726,Paris Saint-Germain,E. Frankfurt,31500000.0,2024-07-01,258,E. Frankfurt
-Elye Wahi,659542,Marseille,E. Frankfurt,26000000.0,2025-01-24,258,E. Frankfurt
-Luka Jović,257462,Benfica,E. Frankfurt,22340000.0,2019-07-01,258,E. Frankfurt
-Jonathan Burkardt,333647,1.FSV Mainz 05,E. Frankfurt,21000000.0,2025-07-04,258,E. Frankfurt
-Ritsu Doan,358504,Freiburg,E. Frankfurt,21000000.0,2025-08-07,258,E. Frankfurt
-Djibril Sow,212723,Young Boys,E. Frankfurt,14000000.0,2019-07-01,258,E. Frankfurt
-Willian Pacho,661171,Royal Antwerp,E. Frankfurt,13650000.0,2023-07-01,258,E. Frankfurt
-Arthur Theate,368891,Stade Rennais,E. Frankfurt,13000000.0,2025-02-02,258,E. Frankfurt
-Sébastien Haller,181375,Utrecht,E. Frankfurt,12000000.0,2017-07-01,258,E. Frankfurt
-Can Uzun,816585,1.FC Nuremberg,E. Frankfurt,11000000.0,2024-07-02,258,E. Frankfurt
+Hugo Ekitiké,709726,Paris Saint-Germain,Eintracht Frankfurt,31500000.0,2024-07-01,258,Eintracht Frankfurt
+Elye Wahi,659542,Marseille,Eintracht Frankfurt,26000000.0,2025-01-24,258,Eintracht Frankfurt
+Luka Jović,257462,Benfica,Eintracht Frankfurt,22340000.0,2019-07-01,258,Eintracht Frankfurt
+Jonathan Burkardt,333647,1.FSV Mainz 05,Eintracht Frankfurt,21000000.0,2025-07-04,258,Eintracht Frankfurt
+Ritsu Doan,358504,Freiburg,Eintracht Frankfurt,21000000.0,2025-08-07,258,Eintracht Frankfurt
+Djibril Sow,212723,Young Boys,Eintracht Frankfurt,14000000.0,2019-07-01,258,Eintracht Frankfurt
+Willian Pacho,661171,Royal Antwerp,Eintracht Frankfurt,13650000.0,2023-07-01,258,Eintracht Frankfurt
+Arthur Theate,368891,Stade Rennais,Eintracht Frankfurt,13000000.0,2025-02-02,258,Eintracht Frankfurt
+Sébastien Haller,181375,Utrecht,Eintracht Frankfurt,12000000.0,2017-07-01,258,Eintracht Frankfurt
+Can Uzun,816585,1.FC Nuremberg,Eintracht Frankfurt,11000000.0,2024-07-02,258,Eintracht Frankfurt
 Marc Cucurella,284857,Barcelona,Getafe,11800000.0,2020-07-01,259,Getafe
 Borja Mayoral,298976,Real Madrid,Getafe,10000000.0,2022-08-01,259,Getafe
 Nemanja Maksimovic,273152,Valencia,Getafe,10000000.0,2018-07-16,259,Getafe
@@ -2669,16 +2669,16 @@ Dani Güiza,8186,RCD Mallorca,Fenerbahçe,14000000.0,2008-07-08,267,Fenerbahçe
 Emmanuel Emenike,120630,Spartak Moscow,Fenerbahçe,13000000.0,2013-08-07,267,Fenerbahçe
 Sofyan Amrabat,287579,Fiorentina,Fenerbahçe,12000000.0,2025-07-01,267,Fenerbahçe
 Diego Carlos,329145,Aston Villa,Fenerbahçe,11470000.0,2025-01-23,267,Fenerbahçe
-Omari Hutchinson,741238,Ipswich Town,Forest,43400000.0,2025-08-16,268,Forest
-Dan Ndoye,365108,Bologna,Forest,42000000.0,2025-07-31,268,Forest
-Elliot Anderson,567576,Newcastle United,Forest,41200000.0,2024-07-01,268,Forest
-Ibrahim Sangaré,375885,PSV Eindhoven,Forest,35000000.0,2023-09-01,268,Forest
-Dilane Bakwa,540664,R. Strasbourg,Forest,35000000.0,2025-09-01,268,Forest
-Arnaud Kalimuendo,585959,Stade Rennais,Forest,30000000.0,2025-08-18,268,Forest
-Morgan Gibbs-White,429014,Wolves,Forest,29500000.0,2022-08-19,268,Forest
-James McAtee,583199,Manchester City,Forest,25500000.0,2025-08-16,268,Forest
-Anthony Elanga,583189,Manchester United,Forest,22930000.0,2023-07-25,268,Forest
-Taiwo Awoniyi,295313,Union Berlin,Forest,20500000.0,2022-07-01,268,Forest
+Omari Hutchinson,741238,Ipswich Town,Nottingham Forest,43400000.0,2025-08-16,268,Nottingham Forest
+Dan Ndoye,365108,Bologna,Nottingham Forest,42000000.0,2025-07-31,268,Nottingham Forest
+Elliot Anderson,567576,Newcastle United,Nottingham Forest,41200000.0,2024-07-01,268,Nottingham Forest
+Ibrahim Sangaré,375885,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,268,Nottingham Forest
+Dilane Bakwa,540664,R. Strasbourg,Nottingham Forest,35000000.0,2025-09-01,268,Nottingham Forest
+Arnaud Kalimuendo,585959,Stade Rennais,Nottingham Forest,30000000.0,2025-08-18,268,Nottingham Forest
+Morgan Gibbs-White,429014,Wolves,Nottingham Forest,29500000.0,2022-08-19,268,Nottingham Forest
+James McAtee,583199,Manchester City,Nottingham Forest,25500000.0,2025-08-16,268,Nottingham Forest
+Anthony Elanga,583189,Manchester United,Nottingham Forest,22930000.0,2023-07-25,268,Nottingham Forest
+Taiwo Awoniyi,295313,Union Berlin,Nottingham Forest,20500000.0,2022-07-01,268,Nottingham Forest
 Jackson Martínez,74418,Atletico Madrid,GZ Evergrande,42000000.0,2016-02-03,269,GZ Evergrande
 Paulinho,57229,Barcelona,GZ Evergrande,42000000.0,2019-01-01,269,GZ Evergrande
 Talisca,258626,Benfica,GZ Evergrande,19200000.0,2019-01-01,269,GZ Evergrande
@@ -2734,7 +2734,7 @@ Dominic Solanke,258889,Bournemouth,Tottenham,64300000.0,2024-08-10,274,Tottenham
 Mohammed Kudus,543499,West Ham United,Tottenham,63800000.0,2025-07-10,274,Tottenham
 Tanguy Ndombélé,450936,Lyon,Tottenham,62000000.0,2019-07-02,274,Tottenham
 Richarlison,378710,Everton,Tottenham,58000000.0,2022-07-01,274,Tottenham
-Brennan Johnson,470607,Forest,Tottenham,55000000.0,2023-09-01,274,Tottenham
+Brennan Johnson,470607,Nottingham Forest,Tottenham,55000000.0,2023-09-01,274,Tottenham
 Cristian Romero,355915,Atalanta BC,Tottenham,53800000.0,2022-08-30,274,Tottenham
 James Maddison,294057,Leicester City,Tottenham,46300000.0,2023-07-01,274,Tottenham
 Davinson Sánchez,341429,Ajax,Tottenham,42000000.0,2017-08-23,274,Tottenham
@@ -2817,7 +2817,7 @@ Aurélien Tchouaméni,413112,AS Monaco,Real Madrid,80000000.0,2022-07-01,282,Rea
 Zinedine Zidane,custom:player:zinedine-zidane-france-midfield,Juventus,Real Madrid,77500000.0,2001-07-09,282,Real Madrid
 James Rodríguez,88103,AS Monaco,Real Madrid,75000000.0,2014-07-22,282,Real Madrid
 Kaká,3366,Milan,Real Madrid,67000000.0,2009-07-01,282,Real Madrid
-Luka Jović,257462,E. Frankfurt,Real Madrid,63000000.0,2019-07-02,282,Real Madrid
+Luka Jović,257462,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,282,Real Madrid
 Dean Huijsen,890290,Bournemouth,Real Madrid,62500000.0,2025-06-01,282,Real Madrid
 Declan Rice,357662,West Ham United,Arsenal,116600000.0,2023-07-15,283,Arsenal
 Nicolas Pépé,343052,Lille,Arsenal,80000000.0,2019-08-01,283,Arsenal
@@ -2829,12 +2829,12 @@ Pierre-Emerick Aubameyang,58864,Borussia Dortmund,Arsenal,63750000.0,2018-01-31,
 Ben White,335721,Brighton,Arsenal,58500000.0,2021-07-30,283,Arsenal
 Noni Madueke,503987,Chelsea,Arsenal,56000000.0,2025-07-18,283,Arsenal
 Alexandre Lacazette,93720,Lyon,Arsenal,53000000.0,2017-07-05,283,Arsenal
-Moussa Niakhaté,291200,Forest,Lyon,31900000.0,2024-07-04,284,Lyon
+Moussa Niakhaté,291200,Nottingham Forest,Lyon,31900000.0,2024-07-04,284,Lyon
 Ernest Nuamah,955070,RWDM,Lyon,28500000.0,2024-07-07,284,Lyon
 Jeff Reine-Adélaïde,326300,Angers SCO,Lyon,25000000.0,2019-08-14,284,Lyon
 Joachim Andersen,260827,Sampdoria,Lyon,24000000.0,2019-07-12,284,Lyon
 Lisandro López,27661,Porto,Lyon,24000000.0,2009-07-07,284,Lyon
-Orel Mangala,289592,Forest,Lyon,23400000.0,2024-07-02,284,Lyon
+Orel Mangala,289592,Nottingham Forest,Lyon,23400000.0,2024-07-02,284,Lyon
 Lucas Paquetá,444523,Milan,Lyon,23000000.0,2020-09-30,284,Lyon
 Thiago Mendes,135617,Lille,Lyon,22000000.0,2019-07-03,284,Lyon
 Yoann Gourcuff,18912,G. Bordeaux,Lyon,22000000.0,2010-08-25,284,Lyon
@@ -2920,7 +2920,7 @@ Assane Diao,1061282,Real Betis,Como 1907,12000000.0,2025-01-07,292,Como 1907
 Adrian Lahdo,1231993,Hammarby,Como 1907,11940000.0,2026-02-02,292,Como 1907
 Alberto Dossena,385394,Cagliari,Como 1907,9340000.0,2024-07-01,292,Como 1907
 Thiago Almada,576028,Atlanta,Botafogo,24150000.0,2024-07-10,293,Botafogo
-Danilo,808509,Forest,Botafogo,23000000.0,2025-07-18,293,Botafogo
+Danilo,808509,Nottingham Forest,Botafogo,23000000.0,2025-07-18,293,Botafogo
 Luiz Henrique,800175,Real Betis,Botafogo,16000000.0,2024-02-01,293,Botafogo
 Santiago Rodríguez,465819,New York City,Botafogo,14300000.0,2025-02-22,293,Botafogo
 Arthur Cabral,390638,Benfica,Botafogo,12000000.0,2025-06-08,293,Botafogo
@@ -3422,7 +3422,7 @@ Imrân Louza,635336,FC Nantes,Watford,10000000.0,2021-07-01,342,Watford
 Jack Grealish,203460,Aston Villa,Manchester City,117500000.0,2021-08-05,343,Manchester City
 Josko Gvardiol,475959,Leipzig,Manchester City,90000000.0,2023-08-05,343,Manchester City
 Kevin De Bruyne,88755,Wolfsburg,Manchester City,76000000.0,2015-08-30,343,Manchester City
-Omar Marmoush,445939,E. Frankfurt,Manchester City,75000000.0,2025-01-23,343,Manchester City
+Omar Marmoush,445939,Eintracht Frankfurt,Manchester City,75000000.0,2025-01-23,343,Manchester City
 Antoine Semenyo,583255,Bournemouth,Manchester City,72000000.0,2026-01-09,343,Manchester City
 Rúben Dias,258004,Benfica,Manchester City,71600000.0,2020-09-29,343,Manchester City
 Rodri,357565,Atletico Madrid,Manchester City,70000000.0,2019-07-04,343,Manchester City
@@ -3453,7 +3453,7 @@ Fernando Gorriarán,310744,Santos Laguna,Tigres UANL,12200000.0,2023-01-01,346,T
 Nicolás Ibáñez,267753,Pachuca,Tigres UANL,10100000.0,2023-01-18,346,Tigres UANL
 Nicolás López,185593,Internacional,Tigres UANL,9140000.0,2020-01-01,346,Tigres UANL
 Jürgen Damm,221735,Pachuca,Tigres UANL,8850000.0,2015-07-01,346,Tigres UANL
-Carlos Salcedo,256866,E. Frankfurt,Tigres UANL,8800000.0,2019-01-22,346,Tigres UANL
+Carlos Salcedo,256866,Eintracht Frankfurt,Tigres UANL,8800000.0,2019-01-22,346,Tigres UANL
 Guido Pizarro,105899,Sevilla,Tigres UANL,8700000.0,2018-07-01,346,Tigres UANL
 Andy Delort,122797,SM Caen,Tigres UANL,8000000.0,2016-09-02,346,Tigres UANL
 Ángel Correa,266807,Atletico Madrid,Tigres UANL,8000000.0,2025-07-09,346,Tigres UANL
@@ -3561,7 +3561,7 @@ Moteb Al-Harbi,869509,Al-Shabab,Al-Hilal,28950000.0,2024-09-01,356,Al-Hilal
 João Cancelo,182712,Manchester City,Al-Hilal,25000000.0,2024-08-27,356,Al-Hilal
 Alexander Isak,349066,Newcastle United,Liverpool,145000000.0,2025-09-01,357,Liverpool
 Florian Wirtz,598577,Bayer Leverkusen,Liverpool,125000000.0,2025-07-01,357,Liverpool
-Hugo Ekitiké,709726,E. Frankfurt,Liverpool,95000000.0,2025-07-23,357,Liverpool
+Hugo Ekitiké,709726,Eintracht Frankfurt,Liverpool,95000000.0,2025-07-23,357,Liverpool
 Darwin Núñez,546543,Benfica,Liverpool,85000000.0,2022-07-01,357,Liverpool
 Virgil van Dijk,139208,Southampton,Liverpool,84650000.0,2018-01-01,357,Liverpool
 Alisson,105470,Roma,Liverpool,72500000.0,2018-07-19,357,Liverpool
