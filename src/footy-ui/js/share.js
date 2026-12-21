@@ -302,13 +302,16 @@ export function buildShareText(opts, source) {
     case 'club_connect': {
       titleLine = titleFor('Club Connect', 'Conexión de Clubes');
       subLine = isEs ? '🔍 Conexión de Club Misterioso' : '🔍 Mystery Club Connection';
+      const isSurrender = !won && (opts.outcomeReason === 'give_up' || lives > 0);
       statusLine = won
         ? (isEs
             ? `✨ ¡CONECTADO EN ${score} PISTA${score > 1 ? 'S' : ''}!`
             : `✨ CONNECTED IN ${score} REVEAL${score > 1 ? 'S' : ''}!`) + livesTag
-        : isEs
-          ? '❌ Conexión Fallida · 💔 Sin vidas'
-          : '❌ Connection Missed · 💔 Out of lives';
+        : isSurrender
+          ? (isEs ? '🏳️ Rendición' : '🏳️ Gave up') + livesTag
+          : isEs
+            ? '❌ Conexión Fallida · 💔 Sin vidas'
+            : '❌ Connection Missed · 💔 Out of lives';
       break;
     }
     case 'player_chain': {

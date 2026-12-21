@@ -266,6 +266,9 @@
       mol_win_msg: 'You conquered the {total}-round chain with {lives} lives left!',
       mol_partial_msg: 'You completed all {total} rounds with {score}/{total} right!',
       mol_loss_msg: 'Out of lives on Round {round}! Final score: {score}/{total}.',
+      mol_surrender_title: 'GAVE UP',
+      mol_surrender_msg: 'You ended the run early. Final score: {score}/{total}.',
+      mol_surrender_zero_msg: 'You gave up before making a guess. Final score: 0/{total}.',
       mol_breakdown_title: 'ROUND BREAKDOWN',
       mol_stat_club_goals: 'Club Goals',
       mol_stat_club_appearances: 'Club Appearances',
@@ -288,10 +291,13 @@
       passport_modal_win_title: 'LADDER CONQUERED!',
       passport_modal_partial_title: 'LADDER SURVIVED!',
       passport_modal_loss_title: 'OUT OF LIVES!',
+      passport_modal_surrender_title: 'GAVE UP',
       passport_modal_win_msg: 'Outstanding! You mastered the nationality ladder for {club}.',
       passport_modal_partial_msg:
         'Ladder survived! You completed {score} of {total} passport steps for {club}.',
       passport_modal_loss_msg: 'Tough break! You completed {score} of {total} steps for {club}.',
+      passport_modal_surrender_msg:
+        'You ended the ladder early with {score} of {total} steps for {club}.',
 
       // Cookie Consent & Privacy
       cookie_consent_title: 'COOKIE PREFERENCES',
@@ -467,6 +473,7 @@
       cc_win_final_msg: 'Clutch! You connected all players to {club} on the final reveal!',
       cc_win_reveals_msg: 'Brilliant! You connected all players to {club} after {score} reveals!',
       cc_loss_msg: "Today's mystery club was {club}. Better luck tomorrow!",
+      cc_loss_msg_league: 'The mystery club was {club}. Ready for the next puzzle!',
 
       pc_give_up_msg:
         'Are you sure you want to give up? The mystery player and full chain will be revealed.',
@@ -499,6 +506,8 @@
         'You navigated the teammate chain to {player}! Solved {score} of {total} links.',
       pc_loss_modal_msg:
         "Tough luck! Today's mystery player was {player}. Review the full chain below!",
+      pc_loss_modal_msg_league:
+        'Tough luck! The mystery player was {player}. Review the full chain below!',
 
       pf_give_up_msg: 'Are you sure you want to give up? The full ladder answers will be revealed.',
       pf_stamp_upper: 'STAMP #{num}',
@@ -551,6 +560,7 @@
       pw_magnificent_title: 'MAGNIFICENT!',
       pw_deduced_in_clues: 'You deduced {player} in {count} clue(s)!',
       pw_loss_tomorrow: 'The mystery player was {player}. Better luck tomorrow!',
+      pw_loss_league: 'The mystery player was {player}. Ready for the next puzzle!',
       pw_deduced_restore: 'You deduced {player}!',
       pw_loss_restore: 'The mystery player was {player}.',
 
@@ -821,6 +831,10 @@
       mol_win_msg: '¡Completaste la cadena de {total} rondas con {lives} vidas restantes!',
       mol_partial_msg: '¡Completaste las {total} rondas con {score}/{total} aciertos!',
       mol_loss_msg: '¡Sin vidas en la Ronda {round}! Puntuación final: {score}/{total}.',
+      mol_surrender_title: 'TE RENDISTE',
+      mol_surrender_msg:
+        'Terminaste la partida antes de tiempo. Puntuación final: {score}/{total}.',
+      mol_surrender_zero_msg: 'Te rendiste antes de hacer un intento. Puntuación final: 0/{total}.',
       mol_breakdown_title: 'RESUMEN POR RONDA',
       mol_stat_club_goals: 'Goles en Clubes',
       mol_stat_club_appearances: 'Partidos en Clubes',
@@ -843,10 +857,13 @@
       passport_modal_win_title: '¡ESCALERA CONQUISTADA!',
       passport_modal_partial_title: '¡ESCALERA SUPERADA!',
       passport_modal_loss_title: '¡SIN VIDAS!',
+      passport_modal_surrender_title: 'TE RENDISTE',
       passport_modal_win_msg: '¡Impresionante! Dominaste la escalera de nacionalidades de {club}.',
       passport_modal_partial_msg:
         '¡Escalera superada! Completaste {score} de {total} sellos del pasaporte de {club}.',
       passport_modal_loss_msg: '¡Lástima! Completaste {score} de {total} pasos para {club}.',
+      passport_modal_surrender_msg:
+        'Terminaste la escalera antes de tiempo con {score} de {total} pasos para {club}.',
 
       // Cookie Consent & Privacy
       cookie_consent_title: 'PREFERENCIAS DE COOKIES',
@@ -1028,6 +1045,7 @@
       cc_win_reveals_msg:
         '¡Excelente! Conectaste a todos los jugadores con el {club} tras {score} pistas.',
       cc_loss_msg: 'El club misterioso de hoy era el {club}. ¡Mejor suerte mañana!',
+      cc_loss_msg_league: 'El club misterioso era el {club}. ¡Listo para el siguiente puzzle!',
 
       pc_give_up_msg:
         '¿Estás seguro de que quieres rendirte? Se revelará el jugador misterioso y la cadena completa.',
@@ -1061,6 +1079,8 @@
         '¡Superaste la cadena de compañeros hasta {player}! Acertaste {score} de {total} enlaces.',
       pc_loss_modal_msg:
         '¡Mala suerte! El jugador misterioso de hoy era {player}. ¡Revisa la cadena completa abajo!',
+      pc_loss_modal_msg_league:
+        '¡Mala suerte! El jugador misterioso era {player}. ¡Revisa la cadena completa abajo!',
 
       pf_give_up_msg:
         '¿Estás seguro de que quieres rendirte? Se revelarán todas las respuestas del pasaporte.',
@@ -1115,6 +1135,7 @@
       pw_magnificent_title: '¡MAGNÍFICO!',
       pw_deduced_in_clues: '¡Dedujiste a {player} en {count} pista(s)!',
       pw_loss_tomorrow: 'El jugador misterioso era {player}. ¡Mejor suerte mañana!',
+      pw_loss_league: 'El jugador misterioso era {player}. ¡Listo para el siguiente puzzle!',
       pw_deduced_restore: '¡Dedujiste a {player}!',
       pw_loss_restore: 'El jugador misterioso era {player}.',
 

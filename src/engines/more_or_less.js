@@ -125,6 +125,8 @@ FootyUI.bootGamePermalink(
         const restoredLives = rec.lives ?? rec.livesLeft;
         if (typeof restoredLives === 'number') {
           livesCtrl.set(restoredLives, { silent: true });
+        } else if (rec.outcome === 'loss' || (!rec.won && rec.outcome !== 'partial')) {
+          livesCtrl.set(0, { silent: true });
         }
       },
     });
@@ -184,7 +186,7 @@ FootyUI.bootGamePermalink(
               maxScore: totalRounds,
             });
           }
-          finishGame(false);
+          finishGame(false, 'give_up');
         },
       });
 
@@ -501,7 +503,7 @@ FootyUI.bootGamePermalink(
         const delayMs = prefersReducedMotion() ? 150 : 900;
         setTimeout(() => {
           isRevealing = false;
-          finishGame(!outOfLives);
+          finishGame(!outOfLives, outOfLives ? 'out_of_lives' : null);
         }, delayMs);
       } else {
         currentRoundIdx += 1;
@@ -514,7 +516,7 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    function finishGame(survived) {
+    function finishGame(survived, reason = null) {
       gameOver = true;
       pendingFocusButtonId = null;
       const score = getScore();
@@ -522,6 +524,8 @@ FootyUI.bootGamePermalink(
       const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
       const won = outcome === 'win';
       const isPartial = outcome === 'partial';
+      const outcomeReason =
+        outcome === 'loss' ? reason || (livesLeft > 0 ? 'give_up' : 'out_of_lives') : null;
 
       const payload = {
         score,
@@ -531,12 +535,14 @@ FootyUI.bootGamePermalink(
         won,
         isPartial,
         outcome,
+        ...(outcomeReason ? { outcomeReason } : {}),
         rounds: roundResults,
       };
 
       storage.recordResult(puzzleNum, won, score, totalRounds, isBackInTime, outcome, {
         lives: livesLeft,
         livesLeft,
+        ...(outcomeReason ? { outcomeReason } : {}),
         rounds: roundResults,
       });
       savedResult = payload;
@@ -587,12 +593,17 @@ FootyUI.bootGamePermalink(
         (lives <= 0 ? 'loss' : score === totalRounds ? 'win' : 'partial');
       const won = outcome === 'win';
       const isPartial = outcome === 'partial';
+      const outcomeReason =
+        outcome === 'loss'
+          ? (savedResult && savedResult.outcomeReason) || (lives > 0 ? 'give_up' : 'out_of_lives')
+          : null;
       const opts = {
         gameId: GAME_ID,
         puzzleNum,
         won,
         isPartial,
         outcome,
+        ...(outcomeReason ? { outcomeReason } : {}),
         score,
         maxScore: totalRounds,
         lives,
@@ -606,13 +617,15 @@ FootyUI.bootGamePermalink(
 
     function showEndModal(reopen) {
       const shareOpts = buildShareOpts();
-      const { score, lives: livesLeft, outcome } = shareOpts;
+      const { score, lives: livesLeft, outcome, outcomeReason } = shareOpts;
+      const isSurrender = outcome === 'loss' && (outcomeReason === 'give_up' || livesLeft > 0);
       const stats = storage.getStats();
 
       const bestEl = document.getElementById('modal-best');
       if (bestEl) bestEl.textContent = String(stats.bestStreak || 0);
       renderBreakdown('modal-breakdown-list');
 
+      const lossRound = Math.max(1, roundResults.length);
       const msg =
         outcome === 'win'
           ? tr(
@@ -626,11 +639,23 @@ FootyUI.bootGamePermalink(
                 { total: totalRounds, score },
                 `You completed all ${totalRounds} rounds with ${score}/${totalRounds} right!`
               )
-            : tr(
-                'mol_loss_msg',
-                { round: roundResults.length, score, total: totalRounds },
-                `Out of lives on Round ${roundResults.length}! Final score: ${score}/${totalRounds}.`
-              );
+            : isSurrender
+              ? roundResults.length === 0
+                ? tr(
+                    'mol_surrender_zero_msg',
+                    { total: totalRounds },
+                    `You gave up before making a guess. Final score: 0/${totalRounds}.`
+                  )
+                : tr(
+                    'mol_surrender_msg',
+                    { score, total: totalRounds },
+                    `You ended the run early. Final score: ${score}/${totalRounds}.`
+                  )
+              : tr(
+                  'mol_loss_msg',
+                  { round: lossRound, score, total: totalRounds },
+                  `Out of lives on Round ${lossRound}! Final score: ${score}/${totalRounds}.`
+                );
 
       const backInTimeLinks = isBackInTime
         ? []
@@ -643,7 +668,9 @@ FootyUI.bootGamePermalink(
             ? tr('outcome_perfect_title', null, 'MASTERMIND!')
             : outcome === 'partial'
               ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
-              : tr('outcome_loss_title', null, 'GAME OVER'),
+              : isSurrender
+                ? tr('mol_surrender_title', null, 'GAVE UP')
+                : tr('outcome_loss_title', null, 'GAME OVER'),
         message: msg,
         streak: stats.streak || 0,
         isBackInTime,
