@@ -1,9 +1,8 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
-import { $id, $el, isSpanishLocale, escapeStatsHtml } from './core.js';
+import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
 import { FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { trackEvent } from './analytics.js';
-import { isPendingLeagueLoad } from './challenge.js';
 
 // ── Centralized Onboarding Controller & Visual Rules Registry ──
 const biPick = (v, es) => {
