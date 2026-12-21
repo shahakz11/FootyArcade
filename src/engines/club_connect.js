@@ -64,44 +64,18 @@ FootyUI.bootGamePermalink(
     let revealedCount = 0; // how many player cards are currently face-up
     let guessCount = 0; // total guesses made (revealed cards = guessCount for wrong + 1 initial)
     let gameOver = false;
-    let pendingLossTimer = null;
-    let suppressAutoDead = false;
     const totalPlayers = 5;
-
-    function clearPendingLoss() {
-      if (pendingLossTimer) {
-        clearTimeout(pendingLossTimer);
-        pendingLossTimer = null;
-      }
-    }
-
-    function canOfferVarForGuess(guessName) {
-      const state =
-        typeof FootyUI.getVarState === 'function' ? FootyUI.getVarState() : FootyUI.varState;
-      if (!guessName || !state) return false;
-      const norm = FootyUI.normalizeStr(guessName);
-      return (
-        state.tokens > 0 &&
-        state.successfulUses < state.maxSuccess &&
-        !state.checkedPlayers.has(norm)
-      );
-    }
-
-    function schedulePendingLoss(delayMs = 5800) {
-      clearPendingLoss();
-      pendingLossTimer = setTimeout(() => {
-        pendingLossTimer = null;
-        if (gameOver || !livesCtrl || !livesCtrl.isDead()) return;
-        if (document.querySelector('.fa-var-modal-backdrop')) {
-          schedulePendingLoss(1000);
-          return;
-        }
-        endGame(false);
-      }, delayMs);
-    }
 
     // ── FootyUI components ────────────────────────────────────
     let storage, wrongGuesses, livesCtrl, dropdown, modal;
+    const varLifecycle =
+      typeof FootyUI !== 'undefined' && typeof FootyUI.createVarLifecycleController === 'function'
+        ? FootyUI.createVarLifecycleController({
+            isGameOver: () => gameOver,
+            getLivesCtrl: () => livesCtrl,
+            onEndGame: () => endGame(false),
+          })
+        : null;
 
     const persistence = FootyEngineKit.createPersistenceLifecycle({
       storage: () => storage,
@@ -171,7 +145,9 @@ FootyUI.bootGamePermalink(
           initial: INITIAL_LIVES,
           isGameOver: () => gameOver,
           onDead: () => {
-            if (!suppressAutoDead && !gameOver) endGame(false);
+            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
+              endGame(false);
+            }
           },
         },
         modal: {
@@ -521,30 +497,34 @@ FootyUI.bootGamePermalink(
           .map((p) => (p && p.player_name ? String(p.player_name).trim() : ''))
           .filter(Boolean);
         const revealedPlayers = allPuzzlePlayers.slice(0, cardsAtGuess);
-        const isFinalLife = livesCtrl.get() <= 1;
-        const varAvailableOnFinalLife = isFinalLife && canOfferVarForGuess(guessedName);
-
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
         wrongGuesses.add(guessedName);
-        suppressAutoDead = varAvailableOnFinalLife;
-        livesCtrl.lose();
-        suppressAutoDead = false;
 
         FootyUI.trackGuess({
           guess: guessedName,
           isCorrect: false,
           step: cardsAtGuess,
           target: activeGameData.club,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: cardsAtGuess,
           maxScore: totalPlayers,
         });
+
+        if (varLifecycle) {
+          varLifecycle.handleLifeLoss({
+            livesCtrl,
+            guessName: guessedName,
+            onEndGame: () => endGame(false),
+            delayMs: 5800,
+          });
+        } else {
+          livesCtrl.lose();
+        }
 
         if (!livesCtrl.isDead()) {
           // Reveal the next player card
           revealCard(revealedCount);
           saveCurrentProgress();
-        } else if (varAvailableOnFinalLife) {
-          schedulePendingLoss(5800);
         }
 
         FootyUI.showFeedback({
@@ -562,8 +542,8 @@ FootyUI.bootGamePermalink(
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(guessedName, cardsAtGuess, res),
           onVarRejected: () => {
-            if (!gameOver && livesCtrl && livesCtrl.isDead()) {
-              schedulePendingLoss(1000);
+            if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {
+              varLifecycle.schedulePendingLoss(1000);
             }
           },
         });
@@ -571,26 +551,41 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(guessedName, cardsAtGuess, res) {
-      if (gameOver || !res || typeof res !== 'object' || res.accepted === false) return false;
-      clearPendingLoss();
-      const alreadyAccepted = acceptedClubOverrides.some((c) =>
-        FootyUI.isClubMatch
-          ? FootyUI.isClubMatch(c, guessedName)
-          : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(guessedName)
-      );
-      if (!alreadyAccepted) acceptedClubOverrides.push(guessedName);
-      livesCtrl.add(1, 'var');
-      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(guessedName);
+      const applyApproval = () => {
+        if (!res || typeof res !== 'object' || res.accepted === false) return false;
+        const alreadyAccepted = acceptedClubOverrides.some((c) =>
+          FootyUI.isClubMatch
+            ? FootyUI.isClubMatch(c, guessedName)
+            : FootyUI.normalizeStr(c) === FootyUI.normalizeStr(guessedName)
+        );
+        if (!alreadyAccepted) acceptedClubOverrides.push(guessedName);
+        livesCtrl.add(1, 'var');
+        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+          wrongGuesses.delete(guessedName);
+        }
+        revealedCount = Math.max(1, Math.min(revealedCount, cardsAtGuess));
+        endGame(true);
+        return true;
+      };
+
+      if (
+        typeof varLifecycle !== 'undefined' &&
+        varLifecycle &&
+        typeof varLifecycle.guardApproval === 'function'
+      ) {
+        return varLifecycle.guardApproval({
+          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
+          res,
+          onApprove: applyApproval,
+        });
       }
-      revealedCount = Math.max(1, Math.min(revealedCount, cardsAtGuess));
-      endGame(true);
-      return true;
+      if (typeof gameOver !== 'undefined' && gameOver) return false;
+      return applyApproval();
     }
 
     // ─────────────────────────────────────────────────────────
     function endGame(won) {
-      clearPendingLoss();
+      if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
 
       // Reveal all remaining cards

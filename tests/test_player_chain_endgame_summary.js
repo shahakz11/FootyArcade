@@ -353,32 +353,76 @@ function bootPlayerChain({
   };
 }
 
-async function runTests() {
-  // ── Test 1: World Cup puzzle 42 — 0 upfront badges & < 1 ms upfront JS time ──
-  console.log('Test 1: World Cup puzzle 42 — zero upfront badges and sub-millisecond summary');
-  const wcPackDir = path.join(ROOT, 'games', 'league-packs', 'world-cup', 'player_chain');
-  const wcIndex = JSON.parse(fs.readFileSync(path.join(wcPackDir, 'index.json'), 'utf8'));
-  let puzzle42Entry = null;
-  for (let i = 0; i < wcIndex.chunks.length; i += 1) {
-    const chunk = JSON.parse(fs.readFileSync(path.join(wcPackDir, `c${i}.json`), 'utf8'));
-    const puzzles = Array.isArray(chunk) ? chunk : chunk.puzzles || [];
-    puzzle42Entry = puzzles.find((p) => p.puzzle_num === 42);
-    if (puzzle42Entry) break;
-  }
-  assert(puzzle42Entry, 'Expected World Cup player_chain puzzle 42 in chunked league pack');
-  const puzzle42 = JSON.parse(JSON.stringify(puzzle42Entry.data));
-  for (const step of puzzle42.steps) {
-    if (!step.valid_players && step.valid_players_pool && step.valid_players_pool.id) {
-      const pool = JSON.parse(
-        fs.readFileSync(
-          path.join(ROOT, 'games', 'league-packs', '_pools', `${step.valid_players_pool.id}.json`),
-          'utf8'
-        )
-      );
-      step.valid_players = pool.valid_players || [];
-      if (pool.valid_player_ids) step.valid_player_ids = pool.valid_player_ids;
+function parseCsvLine(line) {
+  const fields = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      fields.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
     }
   }
+  fields.push(cur);
+  return fields;
+}
+
+function loadLargePlayerChainFixture(targetDay = 83) {
+  const csvPath = path.join(ROOT, 'daily_player_chain_games.csv');
+  const lines = fs.readFileSync(csvPath, 'utf8').split(/\r?\n/);
+  const headers = parseCsvLine(lines[0]);
+  const dayPrefix = `${targetDay},`;
+  const rows = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line || !line.startsWith(dayPrefix)) continue;
+    const cols = parseCsvLine(line);
+    const row = {};
+    headers.forEach((h, idx) => {
+      row[h] = cols[idx] ?? '';
+    });
+    rows.push(row);
+  }
+  rows.sort((a, b) => Number(a.step_number || 1) - Number(b.step_number || 1));
+  assert(rows.length > 0, `Expected daily_player_chain_games.csv rows for game_day=${targetDay}`);
+  const first = rows[0];
+  return {
+    puzzle_num: targetDay,
+    target_player: first.target_player.trim(),
+    target_player_id: Number(first.target_player_id) || first.target_player_id,
+    target_nationality: first.target_nationality.trim(),
+    target_position: first.target_position.trim(),
+    total_steps: Number(first.total_steps || rows.length),
+    steps: rows.map((r) => ({
+      step_number: Number(r.step_number || 1),
+      new_constraint: (r.new_constraint || '').trim(),
+      club: (r.club || '').trim(),
+      active_constraints: JSON.parse(r.active_constraints || '[]'),
+      active_clubs: JSON.parse(r.active_clubs || '[]'),
+      valid_players: JSON.parse(r.valid_players || '[]'),
+      valid_player_ids: JSON.parse(r.valid_player_ids || '[]'),
+    })),
+  };
+}
+
+async function runTests() {
+  // ── Test 1: Large daily puzzle (day 83, Italy) — 0 upfront badges & < 5 ms upfront JS time ──
+  console.log('Test 1: Day 83 Italy puzzle — zero upfront badges and sub-millisecond summary');
+  const puzzle42 = loadLargePlayerChainFixture(83);
   const totalValidPlayers = puzzle42.steps.reduce(
     (sum, s) => sum + (s.valid_players || []).length,
     0

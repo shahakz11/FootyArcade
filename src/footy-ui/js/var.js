@@ -18,7 +18,13 @@ import { normalizeStr } from './normalization.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
-import { getActiveGameMetadata, getVisitorId, getSessionId, trackEvent } from './analytics.js';
+import {
+  getActiveGameMetadata,
+  getVisitorId,
+  getSessionId,
+  trackEvent,
+  withEventHold,
+} from './analytics.js';
 import { openFeedback } from './feedback.js';
 
 // ── VAR System State ──────────────────────────────────────────
@@ -31,16 +37,9 @@ export const varState = {
 
 const activeWrongGuessesInstances = new Set();
 
-const ephemeralVarToken = (() => {
-  const c = typeof crypto !== 'undefined' && crypto;
-  if (c && c.randomUUID) return c.randomUUID();
-  if (c && c.getRandomValues) {
-    return Array.from(c.getRandomValues(new Uint8Array(16)), (b) =>
-      b.toString(16).padStart(2, '0')
-    ).join('');
-  }
-  return (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
-})();
+const ephemeralVarToken =
+  (typeof crypto !== 'undefined' && crypto.randomUUID?.()) ||
+  (Math.random().toString(16).slice(2) + Date.now().toString(16)).slice(0, 32);
 
 function canAppealGuessWithVar(normGuess) {
   if (!normGuess) return false;
@@ -49,6 +48,88 @@ function canAppealGuessWithVar(normGuess) {
     varState.successfulUses < varState.maxSuccess &&
     !varState.checkedPlayers.has(normGuess)
   );
+}
+
+export function createVarLifecycleController(cfg = {}) {
+  const isFn = (v) => typeof v === 'function';
+  const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
+  const defMs = toMs(cfg.defaultDelayMs, 5800);
+  let timer = null;
+  let suppress = false;
+  let lastLc = null;
+  let lastEnd = null;
+  const isOver = (o) => {
+    const f = o !== undefined ? o : cfg.isGameOver;
+    return !!(isFn(f) ? f() : f);
+  };
+  const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
+  const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
+  const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+  const clearPendingLoss = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  const schedulePendingLoss = (ms = defMs, ov = {}) => {
+    clearPendingLoss();
+    timer = setTimeout(
+      () => {
+        timer = null;
+        if (isOver(ov.isGameOver)) return;
+        if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+        if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+          schedulePendingLoss(1000, ov);
+          return;
+        }
+        getEnd(ov.onEndGame)?.();
+      },
+      toMs(ms, defMs)
+    );
+  };
+  const handleLifeLoss = ({
+    livesCtrl,
+    guessName,
+    onEndGame,
+    delayMs = defMs,
+    amount = 1,
+  } = {}) => {
+    const lc = getLc(livesCtrl);
+    if (lc) lastLc = lc;
+    if (isFn(onEndGame)) lastEnd = onEndGame;
+    if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
+    const isFinalLife = lc.get ? lc.get() <= amount : false;
+    const varAvailable = isFinalLife && canOfferVar(guessName);
+    suppress = varAvailable;
+    try {
+      lc.lose(amount);
+    } finally {
+      suppress = false;
+    }
+    const isDead = !!lc.isDead?.();
+    if (isDead && varAvailable) schedulePendingLoss(delayMs, { livesCtrl: lc, onEndGame });
+    return { isFinalLife, varAvailable, isDead };
+  };
+  const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
+    if (isOver(isGameOver)) return false;
+    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) {
+      return false;
+    }
+    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+      return false;
+    const out = isFn(onApprove) ? onApprove(res) : true;
+    if (out === false) return false;
+    clearPendingLoss();
+    return out === undefined ? true : !!out;
+  };
+  return {
+    canOfferVar,
+    handleLifeLoss,
+    schedulePendingLoss,
+    clearPendingLoss,
+    guardApproval,
+    isAutoDeadSuppressed: () => suppress,
+  };
 }
 
 function refreshAllWrongGuessVarButtons() {
@@ -174,31 +255,26 @@ export function showFeedback(opts) {
 
   dismissTimer = setTimeout(dismiss, dismissDelay);
 
+  const bindAction = (sel, fn) => {
+    const btn = card.querySelector(sel);
+    btn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearTimeout(dismissTimer);
+      backdrop.remove();
+      fn(btn);
+    });
+  };
   if (canShowVar) {
-    const varBtn = card.querySelector('#fa-feedback-var-btn');
-    if (varBtn) {
-      varBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearTimeout(dismissTimer);
-        backdrop.remove();
-        startVarReview(opts);
-      });
-    }
+    bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
   } else if (canShowReportIssue) {
-    const reportBtn = card.querySelector('#fa-feedback-report-btn');
-    if (reportBtn) {
-      reportBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearTimeout(dismissTimer);
-        backdrop.remove();
-        openFeedback({
-          category: 'Wrong / Missing Answer',
-          guess: opts.guess || '',
-          gameId,
-          triggerEl: reportBtn,
-        });
-      });
-    }
+    bindAction('#fa-feedback-report-btn', (triggerEl) =>
+      openFeedback({
+        category: 'Wrong / Missing Answer',
+        guess: opts.guess || '',
+        gameId,
+        triggerEl,
+      })
+    );
   }
 }
 
@@ -243,17 +319,19 @@ export function startVarReview(opts) {
   const modalCard = $el('div');
   modalCard.className = 'fa-var-modal-card';
   const varT = uiT;
+  const M7 = "font-family:'Space Grotesk',monospace;font-weight:700;text-transform:uppercase;";
+  const FX = 'display:flex;align-items:center;';
 
   modalCard.innerHTML =
-    `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
-    `<div style="display:flex;align-items:center;gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
-    `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', '')}</span></div>` +
+    `<div style="${FX}justify-content:space-between;margin-bottom:12px;">` +
+    `<div style="${FX}gap:8px;">${faIconSvg(ICON_LIVE_TV, 20, '', 'color:#39ff14;')}` +
+    `<span style="${M7}font-size:0.75rem;color:#39ff14;letter-spacing:0.08em;">${varT('var_official_review', '')}</span></div>` +
     `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
     `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
     `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
     `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
     `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
-    `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
+    `<div id="var-gif-spinner" style="${FX}flex-direction:column;gap:8px;color:#666;">${faIconSvg(ICON_ROTATE_RIGHT, 28, 'animate-spin', 'color:#39ff14;')}` +
     `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
     `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
     `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
@@ -345,38 +423,25 @@ export function startVarReview(opts) {
     context: opts.context || '',
     url: window.location.href,
   };
+  const cleanStr = (v) => (v != null ? String(v).trim() : '');
+  const cleanArr = (a) => (Array.isArray(a) ? a.map(cleanStr).filter(Boolean) : []);
   if (opts.step_number != null && opts.step_number !== '') {
     payload.step_number = parseInt(opts.step_number, 10) || 0;
   }
-  if (opts.player_id != null && String(opts.player_id).trim() !== '') {
-    payload.player_id = String(opts.player_id).trim();
-  }
-  if (Array.isArray(opts.players) && opts.players.length > 0) {
-    const cleanPlayers = opts.players
-      .map((p) => (p != null ? String(p).trim() : ''))
-      .filter(Boolean);
-    if (cleanPlayers.length > 0) {
-      payload.players = cleanPlayers;
-    }
-  }
+  const pid = cleanStr(opts.player_id);
+  if (pid) payload.player_id = pid;
+  const pls = cleanArr(opts.players);
+  if (pls.length) payload.players = pls;
   if (opts.revealedCount != null && opts.revealedCount !== '') {
-    const parsedRevealed = parseInt(opts.revealedCount, 10);
-    if (Number.isFinite(parsedRevealed) && parsedRevealed > 0) {
-      payload.revealedCount = parsedRevealed;
-    }
+    const n = parseInt(opts.revealedCount, 10);
+    if (n > 0) payload.revealedCount = n;
   }
-  if (Array.isArray(opts.clubs) && opts.clubs.length > 0) {
-    const cleanClubs = opts.clubs.map((c) => (c != null ? String(c).trim() : '')).filter(Boolean);
-    if (cleanClubs.length > 0) {
-      payload.clubs = cleanClubs;
-    }
-  }
-  if (opts.destination_club != null && String(opts.destination_club).trim() !== '') {
-    payload.destination_club = String(opts.destination_club).trim();
-  }
-  if (opts.transfer_year != null && String(opts.transfer_year).trim() !== '') {
-    payload.transfer_year = String(opts.transfer_year).trim();
-  }
+  const clbs = cleanArr(opts.clubs);
+  if (clbs.length) payload.clubs = clbs;
+  const dest = cleanStr(opts.destination_club);
+  if (dest) payload.destination_club = dest;
+  const yr = cleanStr(opts.transfer_year);
+  if (yr) payload.transfer_year = yr;
   if (hasConsent) {
     payload.visitorId = getVisitorId();
     payload.sessionId = getSessionId();
@@ -409,13 +474,17 @@ export function startVarReview(opts) {
       let data;
       try {
         data = JSON.parse(text);
+        if (!data || typeof data !== 'object') throw 0;
       } catch (jsonErr) {
         console.warn('VAR:', text);
-        data = {
-          accepted: false,
-          isError: true,
-          reason: varT('var_invalid_response', 'VAR error.'),
-        };
+        return renderDecision(
+          {
+            accepted: false,
+            isError: true,
+            reason: varT('var_invalid_response', 'VAR error.'),
+          },
+          'error: invalid_json'
+        );
       }
       renderDecision(data);
     })
@@ -462,7 +531,7 @@ export function startVarReview(opts) {
         `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
       );
       if (icon) {
-        const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
+        const row = mk('div', `${FX}gap:6px;margin-bottom:6px;`);
         row.innerHTML = faIconSvg(icon, 16, 'shrink-0', `color:${color}`);
         row.appendChild(
           mk(
@@ -476,7 +545,7 @@ export function startVarReview(opts) {
         box.appendChild(
           mk(
             'div',
-            `font-family:'Space Grotesk',monospace;color:${color};font-weight:700;font-size:0.75rem;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;`,
+            `${M7}color:${color};font-size:0.75rem;letter-spacing:0.05em;margin-bottom:6px;`,
             heading
           )
         );
@@ -490,39 +559,45 @@ export function startVarReview(opts) {
       );
       if (note) {
         box.appendChild(
-          mk(
-            'div',
-            "font-family:'Space Grotesk',monospace;font-size:0.68rem;font-weight:700;color:#39ff14;letter-spacing:0.05em;text-transform:uppercase;",
-            note
-          )
+          mk('div', `${M7}font-size:0.68rem;color:#39ff14;letter-spacing:0.05em;`, note)
         );
       }
       statusTextEl.appendChild(box);
     };
 
-    let clientAccepted = Boolean(result.accepted);
+    const isTechnicalError = Boolean(result.isError || result.rateLimited === true);
+    let clientAccepted = Boolean(result.accepted) && !isTechnicalError;
     let rejectedByClient = false;
-    if (clientAccepted && typeof opts.onVarAccepted === 'function') {
-      const callbackOutcome = opts.onVarAccepted(result);
-      if (callbackOutcome === false) {
-        clientAccepted = false;
-        rejectedByClient = true;
-      }
-    }
-
-    if (!hasTrackedVarDecision) {
+    const emitOutcome = () => {
+      if (hasTrackedVarDecision) return;
       hasTrackedVarDecision = true;
-      const decisionDetails =
+      const r = result.reason || '';
+      const extraDetails =
         overrideExtraDetails ||
-        `accepted: ${clientAccepted} | reason: ${result.reason || ''} | stat: ${result.stat || ''}` +
-          (rejectedByClient
-            ? ` | client_rejected: true | server_accepted: ${result.accepted}`
-            : '');
-      trackEvent('var_decision', {
-        ...baseTrack,
-        isCorrect: clientAccepted,
-        extraDetails: decisionDetails,
-      });
+        (isTechnicalError
+          ? result.rateLimited === true
+            ? `error: rate_limited | scope: ${result.rateLimitScope || 'window'} | reason: ${r}`
+            : `error: ${r || 'var_error'}`
+          : `accepted: ${clientAccepted} | reason: ${r} | stat: ${result.stat || ''}` +
+            (rejectedByClient
+              ? ` | client_rejected: true | server_accepted: ${result.accepted}`
+              : ''));
+      if (isTechnicalError) {
+        trackEvent('var_error', { ...baseTrack, extraDetails });
+      } else {
+        trackEvent('var_decision', { ...baseTrack, isCorrect: clientAccepted, extraDetails });
+      }
+    };
+    if (clientAccepted && typeof opts.onVarAccepted === 'function') {
+      withEventHold(() => {
+        const callbackOutcome = opts.onVarAccepted(result);
+        if (callbackOutcome === false) {
+          clientAccepted = false;
+          rejectedByClient = true;
+        }
+      }, emitOutcome);
+    } else {
+      emitOutcome();
     }
 
     if (clientAccepted) {
@@ -571,7 +646,7 @@ export function startVarReview(opts) {
         varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
         'polite'
       );
-    } else if ((result.isError || result.rateLimited === true) && !rejectedByClient) {
+    } else if (isTechnicalError) {
       const isRateLimited = result.rateLimited === true;
       const isDailyLimit = isRateLimited && result.rateLimitScope === 'daily';
       modalCard.classList.add('var-error');
@@ -591,8 +666,8 @@ export function startVarReview(opts) {
       if (monitorEl) {
         monitorEl.innerHTML =
           `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
-          `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
-          `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
+          `<div style="${FX}flex-direction:column;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);${FX}justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
+          `<span style="${M7}font-size:0.65rem;letter-spacing:0.12em;color:#737373;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
       }
       const errorHeading = isRateLimited
         ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
@@ -744,11 +819,8 @@ export function FootyWrongGuesses(sectionId, containerId) {
     if (!item) return null;
     if (typeof item === 'object') {
       const label = String(item.Name || item.name || item.player_name || '').trim();
-      const rawId = item.player_id !== undefined ? item.player_id : item.id;
-      const id =
-        rawId !== null && rawId !== undefined && String(rawId).trim() !== ''
-          ? String(rawId).trim()
-          : null;
+      const rawId = item.player_id ?? item.id;
+      const id = (rawId != null && String(rawId).trim()) || null;
       const norm = label ? normalizeStr(label) : '';
       if (!norm && !id) return null;
       return { id, label: label || id, norm, key: id ? `id:${id}` : norm };

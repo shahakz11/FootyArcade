@@ -10,6 +10,7 @@ across all 62 bilingual English and Spanish pages:
   - Synchronized datePublished / dateModified helpers matching sitemap.xml
 """
 
+import hashlib
 import json
 import os
 import re
@@ -24,6 +25,62 @@ SOCIAL_SHARE_URL = f"{SITE_URL}/assets/social_share.png"
 ORG_ID = f"{SITE_URL}/#organization"
 WEBSITE_ID = f"{SITE_URL}/#website"
 DATE_PUBLISHED = "2026-06-01"
+FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
+LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
+
+# All 44 non-daily canonical routes tracked via content-hash manifest
+NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
+    # 14 League & Competition Hubs (7 EN + 7 ES)
+    "leagues/premier-league/index.html",
+    "leagues/la-liga/index.html",
+    "leagues/champions-league/index.html",
+    "leagues/serie-a/index.html",
+    "leagues/bundesliga/index.html",
+    "leagues/ligue-1/index.html",
+    "leagues/world-cup/index.html",
+    "es/ligas/premier-league/index.html",
+    "es/ligas/la-liga/index.html",
+    "es/ligas/champions-league/index.html",
+    "es/ligas/serie-a/index.html",
+    "es/ligas/bundesliga/index.html",
+    "es/ligas/ligue-1/index.html",
+    "es/ligas/mundial/index.html",
+    # 18 Evergreen Guides (9 EN + 9 ES)
+    "guides/index.html",
+    "guides/football-wordle-games/index.html",
+    "guides/how-to-play/index.html",
+    "guides/transfer-trivia-fact-check/index.html",
+    "guides/more-or-less-strategy/index.html",
+    "guides/transfer-destination-strategy/index.html",
+    "guides/linem-up-strategy/index.html",
+    "guides/top-transfers-strategy/index.html",
+    "guides/daily-football-trivia-alternatives/index.html",
+    "es/guias/index.html",
+    "es/guias/juegos-wordle-futbol/index.html",
+    "es/guias/como-jugar/index.html",
+    "es/guias/verificacion-datos-fichajes/index.html",
+    "es/guias/estrategia-mas-o-menos/index.html",
+    "es/guias/estrategia-destino-de-fichaje/index.html",
+    "es/guias/estrategia-once-inicial/index.html",
+    "es/guias/estrategia-top-fichajes/index.html",
+    "es/guias/alternativas-trivia-futbol-diaria/index.html",
+    # 2 Trivia Hubs (EN + ES)
+    "trivia/index.html",
+    "es/trivia/index.html",
+    # 10 Trust & Legal Pages (5 EN + 5 ES)
+    "about.html",
+    "es/about.html",
+    "contact.html",
+    "es/contact.html",
+    "report-bug.html",
+    "es/report-bug.html",
+    "privacy.html",
+    "es/privacy.html",
+    "terms.html",
+    "es/terms.html",
+)
+
+NON_DAILY_MANIFEST_ROUTE_SET: frozenset[str] = frozenset(NON_DAILY_MANIFEST_ROUTES)
 
 SOCIAL_SAME_AS = [
     "https://www.instagram.com/playmaker.best1",
@@ -40,6 +97,213 @@ ORG_CONTACT_POINT = {
 }
 
 _CACHED_GAMES = None
+_CACHED_FRESHNESS_CONFIG = None
+
+_DEFAULT_FRESHNESS_CONFIG = {
+    "version": 1,
+    "daily_puzzle_cadence": {
+        "reset_time_utc": "00:00 UTC",
+        "archive_days": 7,
+        "en": "Daily puzzles reset at 00:00 UTC",
+        "es": "Nuevos retos diarios a las 00:00 UTC",
+    },
+    "editorial_review": {
+        "iso_date": "2026-12",
+        "en": "December 2026",
+        "es": "diciembre de 2026",
+    },
+    "dataset_cutoff": {
+        "default": {
+            "iso_date": "2026-06",
+            "en": "June 2026",
+            "es": "junio de 2026",
+        },
+        "mode_overrides": {
+            "more_or_less": {
+                "iso_date": "2025-09",
+                "en": "September 2025",
+                "es": "septiembre de 2025",
+            }
+        },
+    },
+}
+
+
+def load_freshness_config(root_dir=None):
+    """Loads data/freshness_config.json with a safe default fallback."""
+    global _CACHED_FRESHNESS_CONFIG
+    base_dir = root_dir or ROOT_DIR
+    use_cache = root_dir is None or os.path.abspath(base_dir) == os.path.abspath(ROOT_DIR)
+    if use_cache and _CACHED_FRESHNESS_CONFIG is not None:
+        return _CACHED_FRESHNESS_CONFIG
+    cfg_path = os.path.join(base_dir, FRESHNESS_CONFIG_REL_PATH)
+    if os.path.exists(cfg_path):
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    else:
+        data = _DEFAULT_FRESHNESS_CONFIG
+    if use_cache:
+        _CACHED_FRESHNESS_CONFIG = data
+    return data
+
+
+def get_dataset_cutoff(lang="en", game_id=None, root_dir=None):
+    """Returns the verified Transfermarkt dataset cutoff string for the requested language and optional mode."""
+    cfg = load_freshness_config(root_dir=root_dir)
+    cutoff_cfg = cfg.get("dataset_cutoff", {})
+    overrides = cutoff_cfg.get("mode_overrides", {})
+    key = "es" if lang == "es" else "en"
+    if game_id and game_id in overrides:
+        val = overrides[game_id].get(key)
+        if val:
+            return val
+    default_entry = cutoff_cfg.get("default", {})
+    return default_entry.get(key, "junio de 2026" if lang == "es" else "June 2026")
+
+
+def get_editorial_review_date(lang="en", root_dir=None):
+    """Returns the editorial review date label (e.g. 'December 2026' / 'diciembre de 2026')."""
+    cfg = load_freshness_config(root_dir=root_dir)
+    review_cfg = cfg.get("editorial_review", {})
+    key = "es" if lang == "es" else "en"
+    return review_cfg.get(key, "diciembre de 2026" if lang == "es" else "December 2026")
+
+
+def get_daily_cadence_time(root_dir=None):
+    """Returns the daily puzzle reset cadence string (e.g. '00:00 UTC')."""
+    cfg = load_freshness_config(root_dir=root_dir)
+    return cfg.get("daily_puzzle_cadence", {}).get("reset_time_utc", "00:00 UTC")
+
+
+def normalize_manifest_route(rel_path):
+    """Normalizes a relative route path to forward-slash file key (e.g. 'leagues/la-liga/index.html')."""
+    cleaned = str(rel_path).replace("\\", "/").lstrip("/")
+    if not cleaned or cleaned.endswith("/"):
+        return f"{cleaned}index.html"
+    return cleaned
+
+
+def normalize_html_for_lastmod_hash(html_text):
+    """
+    Strips volatile metadata from HTML before computing a content hash so cosmetic
+    build metadata or cache-busting query params never inflate lastmod dates:
+      - JSON-LD dateModified values
+      - ISO-8601 build timestamps
+      - Asset version query parameters (e.g. ?v=19)
+    """
+    normalized = html_text.replace("\r\n", "\n").replace("\r", "\n")
+    # Strip JSON-LD dateModified values
+    normalized = re.sub(
+        r'("dateModified"\s*:\s*")\d{4}-\d{2}-\d{2}(")',
+        r"\1\2",
+        normalized,
+    )
+    # Strip volatile ISO-8601 timestamps (e.g. 2026-12-21T00:00:00Z)
+    normalized = re.sub(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+        "",
+        normalized,
+    )
+    # Strip cache-busting asset query parameters (?v=19, &v=19)
+    normalized = re.sub(r"([?&])v=\d+", "", normalized)
+    return normalized
+
+
+def compute_normalized_content_hash(html_text):
+    """Computes the SHA-256 hex digest of normalized HTML content."""
+    normalized = normalize_html_for_lastmod_hash(html_text)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def load_lastmod_manifest(root_dir=None):
+    """Loads data/lastmod_manifest.json, returning a valid dict structure."""
+    base_dir = root_dir or ROOT_DIR
+    manifest_path = os.path.join(base_dir, LASTMOD_MANIFEST_REL_PATH)
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("routes"), dict):
+            return data
+    return {"version": 1, "routes": {}}
+
+
+def save_lastmod_manifest(manifest, root_dir=None):
+    """Deterministically writes data/lastmod_manifest.json with sorted route keys."""
+    base_dir = root_dir or ROOT_DIR
+    manifest_path = os.path.join(base_dir, LASTMOD_MANIFEST_REL_PATH)
+    os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+    ordered = {
+        "version": manifest.get("version", 1),
+        "routes": {k: manifest["routes"][k] for k in sorted(manifest.get("routes", {}).keys())},
+    }
+    serialized = json.dumps(ordered, indent=2, ensure_ascii=False) + "\n"
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            if f.read() == serialized:
+                return manifest_path
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        f.write(serialized)
+    return manifest_path
+
+
+def get_manifest_lastmod(rel_path, root_dir=None, fallback_date=None):
+    """Reads the stored YYYY-MM-DD lastmod for a route from data/lastmod_manifest.json."""
+    route_key = normalize_manifest_route(rel_path)
+    manifest = load_lastmod_manifest(root_dir=root_dir)
+    entry = manifest.get("routes", {}).get(route_key)
+    if isinstance(entry, dict):
+        lastmod = str(entry.get("lastmod", "")).strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod):
+            return lastmod
+    if fallback_date is not None:
+        return resolve_date_modified(fallback_date)
+    return get_stable_file_lastmod(route_key, root_dir=root_dir)
+
+
+def resolve_manifest_lastmod(
+    rel_path,
+    html_content=None,
+    build_date=None,
+    root_dir=None,
+    update_manifest=True,
+):
+    """
+    Resolves the stable YYYY-MM-DD lastmod for a non-daily canonical route using its
+    normalized SHA-256 content hash stored in data/lastmod_manifest.json.
+    - If html_content matches the stored hash, returns the existing stored lastmod unchanged.
+    - If html_content differs (or route is new), updates lastmod to build_date (or UTC today)
+      and persists the updated manifest when update_manifest=True.
+    """
+    base_dir = root_dir or ROOT_DIR
+    route_key = normalize_manifest_route(rel_path)
+    manifest = load_lastmod_manifest(root_dir=base_dir)
+    routes = manifest.setdefault("routes", {})
+    existing = routes.get(route_key)
+
+    if html_content is None:
+        abs_path = os.path.join(base_dir, *route_key.split("/"))
+        if os.path.exists(abs_path):
+            with open(abs_path, "r", encoding="utf-8") as f:
+                html_content = f.read()
+        else:
+            return get_manifest_lastmod(route_key, root_dir=base_dir, fallback_date=build_date)
+
+    content_hash = compute_normalized_content_hash(html_content)
+    if (
+        isinstance(existing, dict)
+        and existing.get("sha256") == content_hash
+        and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(existing.get("lastmod", "")))
+    ):
+        return existing["lastmod"]
+
+    new_lastmod = resolve_date_modified(build_date)
+    routes[route_key] = {
+        "sha256": content_hash,
+        "lastmod": new_lastmod,
+    }
+    if update_manifest:
+        save_lastmod_manifest(manifest, root_dir=base_dir)
+    return new_lastmod
 
 
 def _load_default_games():
@@ -69,12 +333,20 @@ def resolve_date_modified(build_date=None):
 
 
 def get_stable_file_lastmod(rel_path, root_dir=None):
-    """Returns a stable YYYY-MM-DD modification date for a utility/trust page (git commit date or file mtime)."""
+    """Returns a stable YYYY-MM-DD modification date for a utility/trust page (manifest, git commit date, or file mtime)."""
     base_dir = root_dir or ROOT_DIR
-    abs_path = os.path.join(base_dir, *rel_path.split("/"))
+    route_key = normalize_manifest_route(rel_path)
+    manifest = load_lastmod_manifest(root_dir=base_dir)
+    entry = manifest.get("routes", {}).get(route_key)
+    if isinstance(entry, dict) and re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}", str(entry.get("lastmod", ""))
+    ):
+        return entry["lastmod"]
+
+    abs_path = os.path.join(base_dir, *route_key.split("/"))
     try:
         res = subprocess.run(
-            ["git", "log", "-1", "--format=%cs", "--", rel_path],
+            ["git", "log", "-1", "--format=%cs", "--", route_key],
             cwd=base_dir,
             capture_output=True,
             text=True,
@@ -92,24 +364,23 @@ def get_stable_file_lastmod(rel_path, root_dir=None):
     return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
-def build_org_description(games=None, lang="en"):
-    """Builds the localized Organization.description reflecting live mode count and Transfermarkt freshness."""
+def build_org_description(games=None, lang="en", root_dir=None):
+    """Builds the localized Organization.description separating daily 00:00 UTC puzzle updates from Transfermarkt dataset cutoffs."""
     live_games = _get_live_games(games)
     mode_count = len(live_games)
+    cadence = get_daily_cadence_time(root_dir=root_dir)
+    cutoff = get_dataset_cutoff(lang=lang, root_dir=root_dir)
+    mol_cutoff = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
     if lang == "es":
-        freshness_es = (
-            live_games[0].get("freshnessDate_es", "junio de 2026")
-            if live_games
-            else "junio de 2026"
-        )
         return (
             f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
-            f"en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a {freshness_es}."
+            f"en navegador en español e inglés; nuevos retos diarios a las {cadence}, basado en registros "
+            f"verificados de Transfermarkt hasta {cutoff} ({mol_cutoff} para Más o Menos)."
         )
-    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
     return (
         f"Independent free daily football trivia arcade with {mode_count} browser game modes "
-        f"in English and Spanish, grounded in verified Transfermarkt records updated to {freshness_en}."
+        f"in English and Spanish; fresh daily puzzles reset at {cadence}, grounded in verified "
+        f"Transfermarkt records through {cutoff} ({mol_cutoff} for More or Less)."
     )
 
 
