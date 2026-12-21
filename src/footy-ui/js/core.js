@@ -392,6 +392,15 @@ export function applyDisplayPrefs(prefs) {
         root.classList.add('dark');
       }
     }
+    if (typeof document.querySelector === 'function') {
+      let meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta && document.head && typeof document.createElement === 'function') {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        document.head.appendChild(meta);
+      }
+      meta?.setAttribute?.('content', normalized.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+    }
   }
 
   return normalized;

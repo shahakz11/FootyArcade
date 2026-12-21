@@ -292,6 +292,15 @@ class TestStageHostingDist(unittest.TestCase):
                         ),
                         encoding="utf-8",
                     )
+                elif fname.endswith(".html"):
+                    (fake_root / fname).write_text(
+                        "<!DOCTYPE html><html><head>"
+                        '<link rel="manifest" href="manifest.json"/>'
+                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
+                        "</head><body>ok</body></html>",
+                        encoding="utf-8",
+                    )
                 else:
                     (fake_root / fname).write_text("ok", encoding="utf-8")
 
@@ -310,7 +319,14 @@ class TestStageHostingDist(unittest.TestCase):
                     non_web_asset_dir.mkdir()
                     (non_web_asset_dir / "raw.mp4").write_bytes(b"mp4")
                 else:
-                    (d / "sample.html").write_text("ok", encoding="utf-8")
+                    (d / "sample.html").write_text(
+                        "<!DOCTYPE html><html><head>"
+                        '<link rel="manifest" href="../manifest.json"/>'
+                        '<meta name="theme-color" content="#0e0e0e"/>'
+                        '<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>'
+                        "</head><body>ok</body></html>",
+                        encoding="utf-8",
+                    )
                 (d / ".DS_Store").write_text("ignore-me", encoding="utf-8")
 
             # Add a brand-new internal directory and scratch file at repo root
@@ -593,6 +609,83 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertTrue(
                 any("Missing required league packs directory" in err for err in errors),
                 f"Expected missing league-packs directory error, got: {errors}",
+            )
+
+    def test_verify_html_pwa_metadata_rejects_missing_tags_and_broken_manifest(self):
+        """Verification fails if any staged HTML omits manifest, theme-color, apple-touch-icon, or uses a broken manifest href."""
+        import re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            errors, stats = verify_staged_dist(dist_dir)
+            self.assertEqual(errors, [], f"Expected clean staged dist, got: {errors}")
+            self.assertGreaterEqual(stats["html_pwa_checked"], 250)
+
+            target_html = dist_dir / "about.html"
+            original = target_html.read_text(encoding="utf-8")
+
+            # 1. Missing <meta name="theme-color">
+            target_html.write_text(
+                re.sub(r'<meta\b[^>]*name=["\']theme-color["\'][^>]*>', "", original, flags=re.I),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    'missing <meta name="theme-color">' in err and "about.html" in err
+                    for err in errors
+                ),
+                f"Expected missing theme-color error, got: {errors}",
+            )
+
+            # 2. Missing <link rel="manifest">
+            target_html.write_text(
+                re.sub(r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', "", original, flags=re.I),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    'missing <link rel="manifest">' in err and "about.html" in err for err in errors
+                ),
+                f"Expected missing manifest error, got: {errors}",
+            )
+
+            # 3. Broken manifest href
+            target_html.write_text(
+                re.sub(
+                    r'(<link\b[^>]*rel=["\']manifest["\'][^>]*href=["\'])[^"\']+(["\'])',
+                    r"\1nonexistent-manifest.json\2",
+                    original,
+                    flags=re.I,
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    "does not resolve to a staged manifest.json" in err and "about.html" in err
+                    for err in errors
+                ),
+                f"Expected broken manifest href error, got: {errors}",
+            )
+
+            # 4. Missing <link rel="apple-touch-icon">
+            target_html.write_text(
+                re.sub(
+                    r'<link\b[^>]*rel=["\']apple-touch-icon["\'][^>]*>', "", original, flags=re.I
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any(
+                    'missing <link rel="apple-touch-icon">' in err and "about.html" in err
+                    for err in errors
+                ),
+                f"Expected missing apple-touch-icon error, got: {errors}",
             )
 
     def test_verify_answers_hubs_rejects_broken_internal_links_and_live_spoilers(self):

@@ -38,6 +38,18 @@ window.gtag = gtag;
       }
     }
   }
+  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    var tc = theme === 'light' ? '#f6f7f9' : '#0e0e0e';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta && document.head && typeof document.createElement === 'function') {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    if (meta && typeof meta.setAttribute === 'function') {
+      meta.setAttribute('content', tc);
+    }
+  }
 })();
 
 (function initFootyConsent() {
