@@ -994,6 +994,10 @@ class TestGeoParity(unittest.TestCase):
             for lang, rel in targets:
                 with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                     html = f.read()
+                if rel.startswith("templates/"):
+                    import fetch_daily
+
+                    html = fetch_daily.expand_template_partials(html, g)
                 art_m = re.search(
                     r"<article\b[^>]*>([\s\S]*?)</article>", html, flags=re.IGNORECASE
                 )
@@ -1329,8 +1333,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            118,
-            f"Expected 118 canonical sitemap URLs, found {len(url_entries)}",
+            120,
+            f"Expected 120 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1481,8 +1485,8 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertEqual(
             collection_page_count,
-            34,
-            f"Expected 34 CollectionPage hubs across sitemap, found {collection_page_count}",
+            36,
+            f"Expected 36 CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,

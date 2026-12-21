@@ -1034,6 +1034,108 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       c2.topRow.children.some((ch) => ch.className === 'fa-lm-badge-group'),
       'Completed pack must receive COMPLETED badge'
     );
+    const badgeGroup = c2.topRow.children.find((ch) => ch.className === 'fa-lm-badge-group');
+    const doneBadge = badgeGroup && badgeGroup.children[0];
+    assert.ok(doneBadge, 'Completed badge element must be created');
+    assert.strictEqual(
+      doneBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-cyan',
+      'Completed badge must use semantic .fa-accent-badge-<hue> class'
+    );
+    assert.strictEqual(
+      doneBadge.style.color,
+      undefined,
+      'No inline CSSOM color on completed badge'
+    );
+    assert.strictEqual(
+      doneBadge.style.background,
+      undefined,
+      'No inline CSSOM background on completed badge'
+    );
+    assert.strictEqual(
+      doneBadge.style.borderColor,
+      undefined,
+      'No inline CSSOM borderColor on completed badge'
+    );
+
+    const c1Prog = c1.card.children.find((ch) => ch.className === 'fa-lm-card-progress');
+    assert.ok(c1Prog, 'In-progress card must render progress row');
+    assert.ok(
+      c1Prog.innerHTML.includes('--fa-lm-fill:var(--fa-accent-amber)'),
+      'In-progress card fill must use --fa-lm-fill semantic token'
+    );
+    assert.ok(
+      c1Prog.innerHTML.includes('class="fa-lm-card-count fa-accent-amber"'),
+      'In-progress card count must use semantic .fa-accent-<hue> class'
+    );
+    assert.ok(
+      !c1Prog.innerHTML.includes('background:#') && !c1Prog.innerHTML.includes('color:#'),
+      'Card progress HTML must not inject raw hex inline styles'
+    );
+
+    const c3Prog = c3.card.children.find((ch) => ch.className === 'fa-lm-card-progress');
+    assert.ok(c3Prog, 'Zero-solved card must render progress row');
+    assert.ok(
+      c3Prog.innerHTML.includes('--fa-lm-fill:var(--fa-accent-teal)'),
+      'Zero-solved card fill must resolve #06b6d4 to teal token'
+    );
+    assert.ok(
+      c3Prog.innerHTML.includes('class="fa-lm-card-count"') &&
+        !c3Prog.innerHTML.includes('fa-lm-card-count fa-accent-'),
+      'Zero-solved card count must omit accent class so it uses --fa-text-muted'
+    );
+
+    // Unknown hex falls back cleanly to green; existing .fa-accent-* class takes precedence
+    const cUnknown = makeHubCard('unknown_mode', 'UNKNOWN MODE', 1, '#123456');
+    const cClassAccent = makeHubCard('class_mode', 'CLASS MODE', 1, '#123456');
+    cClassAccent.card.className = 'group fa-accent-rose';
+    store['footy_v2_unknown_mode_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      history: { 1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' } },
+    });
+    store['footy_v2_class_mode_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      history: { 1: { won: true, score: 10, maxScore: 10, date: '2026-12-19' } },
+    });
+    sandbox.document.querySelectorAll = (sel) => {
+      if (sel.includes('data-league-slug')) return [cUnknown.card, cClassAccent.card];
+      return [];
+    };
+    sandbox.FootyLeagueMode.hydrateLeagueHub();
+    const unknownBadge = cUnknown.topRow.children.find((ch) => ch.className === 'fa-lm-badge-group')
+      .children[0];
+    assert.strictEqual(
+      unknownBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-green',
+      'Unknown hex accent must fall back to green'
+    );
+    const classBadge = cClassAccent.topRow.children.find(
+      (ch) => ch.className === 'fa-lm-badge-group'
+    ).children[0];
+    assert.strictEqual(
+      classBadge.className,
+      'fa-lm-completed-badge fa-accent-badge-rose',
+      'Existing .fa-accent-* class must resolve semantic hue'
+    );
+
+    const injectedStyle = sandbox.document.getElementById('fa-league-mode-styles');
+    assert.ok(injectedStyle && injectedStyle.textContent, 'Injected styles must be present');
+    assert.ok(
+      injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-stats-bar-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
+        injectedStyle.textContent.includes('var(--fa-error-banner-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-cta-start)') &&
+        injectedStyle.textContent.includes('border-color:currentColor'),
+      'Injected styles must use semantic --fa-* tokens and currentColor badge borders'
+    );
+    assert.ok(
+      !injectedStyle.textContent.includes('#39ff14') &&
+        !injectedStyle.textContent.includes('rgba(255,255,255,.1)'),
+      'Injected styles must not contain hardcoded #39ff14 or dark-only track rgba'
+    );
     assert.strictEqual(c3.ctaSpan.textContent, 'START PACK');
   }
 
@@ -2858,6 +2960,258 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       assert.strictEqual(navEvt.league_id, 'premier-league');
       assert.strictEqual(navEvt.to_game, 'top_scorers');
     }
+  }
+
+  // 31. Head route prefetcher allowlist parity & wrappedBootGamePermalink handoff (no duplicate fetches)
+  {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+    const { sandbox: paritySb } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '',
+    });
+    const leagueModes = paritySb.FootyLeagueMode.LEAGUE_MODES;
+    const allSlugs = Object.keys(leagueModes);
+    const allGameIds = Array.from(new Set(allSlugs.flatMap((slug) => leagueModes[slug])));
+    for (const slug of allSlugs) {
+      for (const gid of allGameIds) {
+        const expectedSupported = leagueModes[slug].includes(gid);
+        const fetched = [];
+        const { sandbox: sb } = createSandbox({
+          pathname: `/games/${gid}.html`,
+          search: `?league=${slug}`,
+          fetchImpl: async (url) => {
+            fetched.push(url);
+            return { ok: false, status: 404 };
+          },
+        });
+        vm.runInContext(PREFETCH_CODE, sb);
+        if (expectedSupported) {
+          assert.ok(
+            sb.__faRoutePrefetch && sb.__faRoutePrefetch.type === 'league',
+            `Prefetcher must support ${slug}/${gid}`
+          );
+          assert.strictEqual(fetched.length, 1);
+        } else {
+          assert.strictEqual(
+            sb.__faRoutePrefetch,
+            undefined,
+            `Prefetcher must reject unsupported ${slug}/${gid}`
+          );
+          assert.strictEqual(fetched.length, 0);
+        }
+      }
+    }
+
+    // Full handoff: manifest + chunk + pool fetched in head, zero duplicate fetches in wrappedBootGamePermalink
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'player_chain',
+      count: 1,
+      pools: { pc_testpool: 'poolhash1' },
+      puzzle_pools: ['pc_testpool'],
+      puzzles: [
+        {
+          id: 'pl-pc-1',
+          puzzle_num: 1,
+          data: {
+            target_player: 'Wayne Rooney',
+            steps: [{ step_number: 1, valid_players_pool: { id: 'pc_testpool', v: 'poolhash1' } }],
+          },
+        },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack, {
+      pools: {
+        pc_testpool: {
+          valid_players: ['Wayne Rooney', 'Alan Shearer'],
+          valid_player_ids: ['3332', '3110'],
+        },
+      },
+    });
+    const fetchLog = [];
+    const { sandbox } = createSandbox({
+      pathname: '/games/player_chain.html',
+      search: '?league=premier-league',
+      fetchImpl: async (url) => {
+        fetchLog.push(url);
+        return responder(url);
+      },
+    });
+    // Provide link[href*="footy-ui.min.css?v=19"] matching FootyCatalog version
+    const origQS = sandbox.document.querySelector;
+    sandbox.document.querySelector = (sel) => {
+      if (String(sel).includes('footy-ui.min.css')) {
+        return { getAttribute: () => '../games/footy-ui.min.css?v=19' };
+      }
+      return origQS ? origQS.call(sandbox.document, sel) : null;
+    };
+    sandbox.document.scripts = [
+      {
+        getAttribute: (a) => (a === 'src' ? '../games/footy-ui.min.js?v=19' : null),
+        src: '../games/footy-ui.min.js?v=19',
+      },
+    ];
+
+    vm.runInContext(PREFETCH_CODE, sandbox);
+    assert.ok(sandbox.__faRoutePrefetch && sandbox.__faRoutePrefetch.type === 'league');
+    // Allow manifest -> chunk+pool microtask chain to fire
+    await sandbox.__faRoutePrefetch.manifestPromise;
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(
+      fetchLog.length,
+      3,
+      'Head prefetcher should fetch index.json, chunk c0.json, and pool JSON'
+    );
+
+    let booted = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: {}, embeddedPuzzleNum: 1 },
+      (cfg) => {
+        booted = cfg;
+      }
+    );
+    assert.strictEqual(
+      fetchLog.length,
+      3,
+      'wrappedBootGamePermalink must consume prefetched manifest/chunk/pool with zero duplicate fetches'
+    );
+    assert.strictEqual(
+      sandbox.__faRoutePrefetch,
+      null,
+      'Consumed window.__faRoutePrefetch must be cleared'
+    );
+    assert.strictEqual(booted.gameData.target_player, 'Wayne Rooney');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(booted.gameData.steps[0].valid_players)), [
+      'Wayne Rooney',
+      'Alan Shearer',
+    ]);
+  }
+
+  // 32. _bootFootyUI skips initChallenge & autoInitSuggestions on pending league load and invokes them on fallback
+  {
+    const docListeners = {};
+    const store = {};
+    const suggestionsEl = makeElement('div');
+    suggestionsEl.id = 'fa-game-suggestions';
+    suggestionsEl.setAttribute('data-current-game', 'player_chain');
+    const bodyEl = makeElement('body');
+    bodyEl.appendChild(suggestionsEl);
+
+    const sb = {
+      console,
+      URLSearchParams,
+      URL,
+      setTimeout,
+      clearTimeout,
+      navigator: { userAgent: 'Mozilla/5.0' },
+      location: {
+        pathname: '/games/player_chain.html',
+        search: '?league=premier-league',
+        hash: '',
+        href: 'https://playmaker.best/games/player_chain.html?league=premier-league',
+        hostname: 'playmaker.best',
+      },
+      history: { state: null, replaceState() {} },
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => {
+          store[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete store[k];
+        },
+      },
+      sessionStorage: {
+        getItem: () => null,
+        setItem() {},
+        removeItem() {},
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      document: {
+        readyState: 'loading',
+        title: 'Player Chain | Playmaker',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        head: makeElement('head'),
+        body: bodyEl,
+        scripts: [],
+        addEventListener(ev, fn) {
+          if (!docListeners[ev]) docListeners[ev] = [];
+          docListeners[ev].push(fn);
+        },
+        getElementById(id) {
+          if (id === 'fa-game-suggestions') return suggestionsEl;
+          if (String(id).startsWith('fa-feedback')) return makeElement('form');
+          return null;
+        },
+        querySelector() {
+          return null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+        createElement: makeElement,
+      },
+    };
+    sb.window = sb;
+    vm.createContext(sb);
+    vm.runInContext(STORAGE_CODE, sb);
+    vm.runInContext(PERMALINK_CODE, sb);
+    vm.runInContext(LEAGUE_MODE_CODE, sb);
+
+    let challengeCalls = 0;
+    let suggestionsCalls = 0;
+    const origInitChallenge = sb.FootyUI.initChallenge;
+    const origInitSuggestions = sb.FootyUI.initGameSuggestions;
+    sb.FootyUI.initChallenge = (...args) => {
+      challengeCalls++;
+      return origInitChallenge.apply(sb.FootyUI, args);
+    };
+    sb.FootyUI.initGameSuggestions = (...args) => {
+      suggestionsCalls++;
+      return origInitSuggestions.apply(sb.FootyUI, args);
+    };
+
+    // Fire DOMContentLoaded while league load is pending -> _bootFootyUI must skip daily challenge & suggestions
+    sb.document.readyState = 'interactive';
+    (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+    assert.strictEqual(
+      suggestionsEl.innerHTML,
+      '',
+      '_bootFootyUI must skip autoInitSuggestions while league load is pending'
+    );
+    assert.strictEqual(
+      challengeCalls,
+      0,
+      '_bootFootyUI must skip initChallenge while league load is pending'
+    );
+
+    // Fallback to daily when fetch is unavailable -> must invoke initChallenge and initGameSuggestions
+    let dailyStarted = false;
+    sb.FootyUI.bootGamePermalink(
+      { gameId: 'player_chain', embeddedData: { target_player: 'Daily' }, embeddedPuzzleNum: 1 },
+      () => {
+        dailyStarted = true;
+      }
+    );
+    assert.strictEqual(dailyStarted, true);
+    assert.strictEqual(
+      challengeCalls,
+      1,
+      'fallbackToDaily must invoke FootyUI.initChallenge when league pack falls back to daily'
+    );
+    assert.strictEqual(
+      suggestionsCalls,
+      1,
+      'fallbackToDaily must invoke FootyUI.initGameSuggestions when league pack falls back to daily'
+    );
   }
 
   console.log('✓ All league mode runtime tests passed');

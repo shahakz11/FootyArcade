@@ -434,6 +434,77 @@ async function run() {
     );
   });
 
+  await test('bootGamePermalink consumes matching window.__faRoutePrefetch without duplicate fetches', async () => {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+    const fetchedUrls = [];
+    const env = createSandbox({ pathname: '/games/club_connect_p10.html' });
+    env.sandbox.fetch = async (url) => {
+      fetchedUrls.push(url);
+      return {
+        ok: true,
+        json: async () => ({ puzzleId: 1010, data: { grid: 'prefetched-p10' } }),
+      };
+    };
+
+    // Execute head route prefetcher
+    vm.runInContext(PREFETCH_CODE, env.sandbox);
+    assert.ok(env.sandbox.__faRoutePrefetch, 'Prefetcher must populate window.__faRoutePrefetch');
+    assert.strictEqual(env.sandbox.__faRoutePrefetch.type, 'permalink');
+    assert.strictEqual(fetchedUrls.length, 1);
+
+    let launched = null;
+    await env.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      (cfg) => {
+        launched = cfg;
+      }
+    );
+
+    assert.strictEqual(fetchedUrls.length, 1, 'bootGamePermalink must not issue a duplicate fetch');
+    assert.strictEqual(
+      env.sandbox.__faRoutePrefetch,
+      null,
+      'Consumed prefetch entry must be cleared after handoff'
+    );
+    assert.deepStrictEqual(launched.gameData, { grid: 'prefetched-p10' });
+    assert.strictEqual(launched.puzzleId, 1010);
+    assert.strictEqual(launched.puzzleNum, 10);
+
+    // Mismatched URL or custom opts.fetchFn must fall back to fetchFn
+    const customFetched = [];
+    env.sandbox.__faRoutePrefetch = {
+      type: 'permalink',
+      url: '../games/puzzles/club_connect/p99.json',
+      jsonPromise: Promise.resolve({ data: { grid: 'wrong' } }),
+    };
+    let launched2 = null;
+    await env.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+        fetchFn: async (url) => {
+          customFetched.push(url);
+          return { ok: true, json: async () => ({ data: { grid: 'custom-p10' } }) };
+        },
+      },
+      (cfg) => {
+        launched2 = cfg;
+      }
+    );
+    assert.strictEqual(customFetched.length, 1);
+    assert.deepStrictEqual(launched2.gameData, { grid: 'custom-p10' });
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

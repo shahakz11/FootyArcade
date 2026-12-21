@@ -581,11 +581,12 @@ async function runTests() {
       `${bundle}: iOS modal must not use inline style attributes`
     );
     for (const cls of [
-      'fa-pwa-ios-header',
+      'fa-pwa-ios-head',
       'fa-pwa-ios-brand',
       'fa-pwa-ios-title',
       'fa-pwa-ios-desc',
-      'fa-pwa-ios-accent',
+      'fa-pwa-ios-ico',
+      'fa-pwa-ios-ico-inline',
       'fa-pwa-ios-done',
     ]) {
       assert.ok(modal.innerHTML.includes(cls), `${bundle}: iOS modal should include class ${cls}`);
@@ -594,11 +595,12 @@ async function runTests() {
 
   const css = fs.readFileSync(path.join(ROOT, 'games/footy-ui.css'), 'utf8');
   for (const selector of [
-    '.fa-pwa-ios-header',
+    '.fa-pwa-ios-head',
     '.fa-pwa-ios-brand',
     '.fa-pwa-ios-title',
     '.fa-pwa-ios-desc',
-    '.fa-pwa-ios-accent',
+    '.fa-pwa-ios-ico',
+    '.fa-pwa-ios-ico-inline',
     '.fa-pwa-ios-done',
   ]) {
     assert.ok(css.includes(selector), `games/footy-ui.css must define ${selector}`);

@@ -24,17 +24,50 @@ const PRECACHE_ASSETS = [
   './games/footy-ui.min.js?v=19',
   './games/footy-lobby.min.js?v=19',
 ];
+const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
+
+function getCanonicalHtmlPathname(pathname) {
+  return pathname.replace(/^(\/(?:es\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
+}
+
+function trackCacheWrite(event, promise) {
+  if (typeof event.waitUntil === 'function') {
+    event.waitUntil(promise.catch(() => {}));
+  }
+  return promise;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => {
-        return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-          console.warn('[SW] Pre-caching partial failure:', err);
+    caches.open(CACHE_NAME).then((cache) => {
+      return Promise.allSettled(
+        PRECACHE_ASSETS.map((asset) =>
+          fetch(asset).then((response) => {
+            if (!response || response.status !== 200) {
+              throw new Error(
+                `Failed to precache ${asset}: HTTP ${response ? response.status : 'no response'}`
+              );
+            }
+            return cache.put(asset, response);
+          })
+        )
+      ).then((results) => {
+        const criticalFailures = [];
+        results.forEach((result, index) => {
+          if (result.status === 'rejected') {
+            const asset = PRECACHE_ASSETS[index];
+            console.warn(`[SW] Pre-cache failed for ${asset}:`, result.reason);
+            if (CRITICAL_PRECACHE_ASSETS.has(asset)) {
+              criticalFailures.push(asset);
+            }
+          }
         });
-      })
-      .then(() => self.skipWaiting())
+        if (criticalFailures.length > 0) {
+          throw new Error(`[SW] Critical precache assets failed: ${criticalFailures.join(', ')}`);
+        }
+        return self.skipWaiting();
+      });
+    })
   );
 });
 
@@ -77,7 +110,7 @@ self.addEventListener('fetch', (event) => {
                 networkResponse &&
                 (networkResponse.status === 200 || networkResponse.type === 'opaque')
               ) {
-                cache.put(request, networkResponse.clone());
+                trackCacheWrite(event, cache.put(request, networkResponse.clone()));
               }
               return networkResponse;
             })
@@ -120,7 +153,7 @@ self.addEventListener('fetch', (event) => {
                 networkResponse &&
                 (networkResponse.status === 200 || networkResponse.type === 'opaque')
               ) {
-                cache.put(request, networkResponse.clone());
+                trackCacheWrite(event, cache.put(request, networkResponse.clone()));
               }
               return networkResponse;
             })
@@ -159,33 +192,45 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.html');
 
   if (isNavigation) {
+    const canonicalHtmlKey = url.origin + getCanonicalHtmlPathname(url.pathname);
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.status === 200) {
             const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            trackCacheWrite(
+              event,
+              caches.open(CACHE_NAME).then((cache) => cache.put(canonicalHtmlKey, responseClone))
+            );
           }
           return response;
         })
         .catch(() => {
-          return caches.match(request).then((cached) => {
-            if (cached) {
-              return cached;
-            }
-            const isEsRoute = url.pathname === '/es' || url.pathname.startsWith('/es/');
-            const offlineFallbackUrl = isEsRoute ? './es/offline.html' : './offline.html';
-            return caches.match(offlineFallbackUrl).then((fallback) => {
-              if (fallback) {
-                return fallback;
+          return caches
+            .match(request)
+            .then((exactCached) => {
+              if (exactCached) {
+                return exactCached;
               }
-              return new Response('Offline', {
-                status: 503,
-                statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              return caches.match(canonicalHtmlKey);
+            })
+            .then((cached) => {
+              if (cached) {
+                return cached;
+              }
+              const isEsRoute = url.pathname === '/es' || url.pathname.startsWith('/es/');
+              const offlineFallbackUrl = isEsRoute ? './es/offline.html' : './offline.html';
+              return caches.match(offlineFallbackUrl).then((fallback) => {
+                if (fallback) {
+                  return fallback;
+                }
+                return new Response('Offline', {
+                  status: 503,
+                  statusText: 'Service Unavailable',
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                });
               });
             });
-          });
         })
     );
     return;
@@ -202,7 +247,7 @@ self.addEventListener('fetch', (event) => {
           const networkFetch = fetch(request)
             .then((networkResponse) => {
               if (networkResponse && networkResponse.status === 200) {
-                cache.put(canonicalCatalogKey, networkResponse.clone());
+                trackCacheWrite(event, cache.put(canonicalCatalogKey, networkResponse.clone()));
               }
               return networkResponse;
             })
@@ -250,7 +295,10 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.status === 200) {
             const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(canonicalDataKey, responseClone));
+            trackCacheWrite(
+              event,
+              caches.open(CACHE_NAME).then((cache) => cache.put(canonicalDataKey, responseClone))
+            );
           }
           return response;
         })
@@ -316,7 +364,10 @@ self.addEventListener('fetch', (event) => {
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            trackCacheWrite(
+              event,
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone))
+            );
           }
           return networkResponse;
         })

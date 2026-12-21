@@ -108,6 +108,7 @@ def load_game_cycle_days(games_json_path=None, games=None):
 
 
 TEMPLATES_DIR = "templates"
+PARTIALS_DIR = os.path.join(TEMPLATES_DIR, "partials")
 OUTPUT_DIR = "games"
 CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
@@ -140,6 +141,39 @@ def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
         flags=re.IGNORECASE | re.DOTALL,
     )
     return pattern.sub(lambda _m: inline_tag, html_text, count=1)
+
+
+def load_inline_route_prefetch_code(root_dir=ROOT_DIR):
+    """Reads games/footy-route-prefetch.min.js and defensively escapes closing script tags."""
+    min_path = os.path.join(root_dir, "games", "footy-route-prefetch.min.js")
+    with open(min_path, "r", encoding="utf-8") as f:
+        code = f.read().strip()
+    return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
+
+
+def render_inline_route_prefetch_tag(root_dir=ROOT_DIR):
+    """Returns the marked inline <script data-footy-route-prefetch> tag."""
+    return f"<script data-footy-route-prefetch>{load_inline_route_prefetch_code(root_dir)}</script>"
+
+
+def inject_inline_route_prefetch(html_text, root_dir=ROOT_DIR):
+    """Replaces existing inline route-prefetch script tag or inserts it in <head> after footy-ui.min.css."""
+    inline_tag = render_inline_route_prefetch_tag(root_dir)
+    existing_re = re.compile(
+        r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>.*?</script>",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if existing_re.search(html_text):
+        return existing_re.sub(lambda _m: inline_tag, html_text, count=1)
+    css_re = re.compile(
+        r'(<link\b[^>]*href=["\'][^"\']*footy-ui\.min\.css(?:\?v=[^"\']*)?["\'][^>]*/?>)',
+        flags=re.IGNORECASE,
+    )
+    if css_re.search(html_text):
+        return css_re.sub(lambda m: f"{m.group(1)}\n    {inline_tag}", html_text, count=1)
+    return re.sub(
+        r"</head>", lambda _m: f"    {inline_tag}\n</head>", html_text, count=1, flags=re.IGNORECASE
+    )
 
 
 def compact_compiled_game_html(html_text):
@@ -274,6 +308,22 @@ def _escape_attr_value(value, quote='"'):
     if quote == '"':
         return escaped.replace('"', "&quot;")
     return escaped.replace("'", "&#x27;")
+
+
+def _remove_meta_tag(head_html, attr_name, attr_val):
+    """Removes any existing <meta attr_name="attr_val" ...> tag from head_html."""
+
+    def _strip_match(match):
+        tag = match.group(0)
+        if re.search(
+            rf'\b{re.escape(attr_name)}\s*=\s*(["\']){re.escape(attr_val)}\1',
+            tag,
+            flags=re.IGNORECASE,
+        ):
+            return ""
+        return tag
+
+    return re.sub(r"[ \t]*<meta\b[^>]*>[ \t]*\r?\n?", _strip_match, head_html, flags=re.IGNORECASE)
 
 
 def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_after_pattern=None):
@@ -454,6 +504,8 @@ def render_head_metadata_and_jsonld(
                 entry["keywords"],
                 insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']description["\'][^>]*>',
             )
+        elif lang == "es":
+            head_html = _remove_meta_tag(head_html, "name", "keywords")
         head_html = _set_or_insert_meta_tag(
             head_html,
             "property",
@@ -1572,6 +1624,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (">FINAL SCORE<", ">PUNTUACIÓN FINAL<"),
         (">Portrait Unavailable<", ">Retrato No Disponible<"),
         # More or Less specific static template strings
+        ('alt="Anchor player portrait"', 'alt="Retrato del jugador base"'),
+        ('alt="Challenger player portrait"', 'alt="Retrato del jugador retador"'),
         (">ANCHOR<", ">BASE<"),
         (">CHALLENGER<", ">RETADOR<"),
         (">MORE<", ">MÁS<"),
@@ -3716,6 +3770,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     content_hub_pairs = [
+        ("leagues/", "es/ligas/", "weekly", "0.85"),
         ("leagues/premier-league/", "es/ligas/premier-league/", "weekly", "0.85"),
         ("leagues/la-liga/", "es/ligas/la-liga/", "weekly", "0.85"),
         ("leagues/champions-league/", "es/ligas/champions-league/", "weekly", "0.85"),
@@ -4016,6 +4071,118 @@ def _escape_inline_script_json(raw_json: str) -> str:
     )
 
 
+_PARTIAL_HEADER_RE = re.compile(r"<!--\s*PARTIAL:game_header\s*-->")
+_PARTIAL_FOOTER_RE = re.compile(r"<!--\s*PARTIAL:game_footer\s*-->")
+_PARTIAL_HTP_RE = re.compile(
+    r"<!--\s*PARTIAL:how_to_play_modal\s*-->(.*?)<!--\s*/PARTIAL:how_to_play_modal\s*-->",
+    re.DOTALL,
+)
+_PARTIAL_RESULT_BLOCK_RE = re.compile(
+    r"<!--\s*PARTIAL:result_modal(?P<attrs>[^>]*?)-->(?P<body>.*?)<!--\s*/PARTIAL:result_modal\s*-->",
+    re.DOTALL,
+)
+_PARTIAL_ATTR_RE = re.compile(r'([a-zA-Z_][a-zA-Z0-9_-]*)\s*=\s*"([^"]*)"')
+_SLOT_RE = re.compile(
+    r"<!--\s*SLOT:(?P<name>[a-zA-Z0-9_]+)\s*-->(?P<content>.*?)<!--\s*/SLOT:(?P=name)\s*-->",
+    re.DOTALL,
+)
+_UNRESOLVED_PARTIAL_TOKEN_RE = re.compile(r"<!--\s*/?(?:PARTIAL|SLOT):[^>]*-->|\{\{[A-Z0-9_]+\}\}")
+
+
+def _resolve_partials_dir(partials_dir=None):
+    if partials_dir is not None:
+        return partials_dir
+    if os.path.isabs(PARTIALS_DIR):
+        return PARTIALS_DIR
+    return os.path.join(ROOT_DIR, PARTIALS_DIR)
+
+
+def _load_partial_file(partial_name, resolved_partials_dir):
+    path = os.path.join(resolved_partials_dir, f"{partial_name}.html")
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"Template partial not found: {path}")
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read().rstrip("\n")
+
+
+def expand_template_partials(html, game_cfg, partials_dir=None):
+    """Expand build-time HTML partials and game-specific slots using Python stdlib only."""
+    resolved_partials_dir = _resolve_partials_dir(partials_dir)
+    expanded = html
+
+    if _PARTIAL_HEADER_RE.search(expanded):
+        game_slug = (game_cfg or {}).get("id")
+        if not game_slug or not isinstance(game_slug, str):
+            raise ValueError("game_cfg['id'] is required to expand PARTIAL:game_header")
+        header_tpl = _load_partial_file("game_header", resolved_partials_dir)
+        header_html = header_tpl.replace("{{GAME_SLUG}}", game_slug)
+        expanded = _PARTIAL_HEADER_RE.sub(lambda _m: header_html, expanded)
+
+    if _PARTIAL_FOOTER_RE.search(expanded):
+        footer_html = _load_partial_file("game_footer", resolved_partials_dir)
+        expanded = _PARTIAL_FOOTER_RE.sub(lambda _m: footer_html, expanded)
+
+    if _PARTIAL_HTP_RE.search(expanded):
+        htp_tpl = _load_partial_file("how_to_play_modal", resolved_partials_dir)
+
+        def _replace_htp(match):
+            body = match.group(1).strip("\n")
+            if not body.strip():
+                raise ValueError("PARTIAL:how_to_play_modal requires a non-empty rules body")
+            return htp_tpl.replace("{{HOW_TO_PLAY_BODY}}", body)
+
+        expanded = _PARTIAL_HTP_RE.sub(_replace_htp, expanded)
+
+    if _PARTIAL_RESULT_BLOCK_RE.search(expanded):
+        result_tpl = _load_partial_file("result_modal", resolved_partials_dir)
+
+        def _replace_result(match):
+            attrs = dict(_PARTIAL_ATTR_RE.findall(match.group("attrs") or ""))
+            title = attrs.get("title", "").strip()
+            score_label = attrs.get("score_label", "").strip()
+            score_id = attrs.get("score_id", "modal-score").strip() or "modal-score"
+            score_initial = attrs.get("score_initial", "0/0").strip() or "0/0"
+
+            if not title:
+                raise ValueError("PARTIAL:result_modal requires a non-empty 'title' attribute")
+            if not score_label:
+                raise ValueError(
+                    "PARTIAL:result_modal requires a non-empty 'score_label' attribute"
+                )
+
+            body = match.group("body") or ""
+            slots = {}
+            for slot_m in _SLOT_RE.finditer(body):
+                slot_name = slot_m.group("name")
+                if slot_name not in ("extra", "post_stats"):
+                    raise ValueError(f"Unsupported SLOT:{slot_name} inside PARTIAL:result_modal")
+                slots[slot_name] = slot_m.group("content").strip("\n")
+
+            extra_html = f"\n{slots['extra']}\n" if slots.get("extra", "").strip() else ""
+            post_stats_html = (
+                f"\n{slots['post_stats']}\n" if slots.get("post_stats", "").strip() else ""
+            )
+
+            return (
+                result_tpl.replace("{{RESULT_MODAL_TITLE}}", title)
+                .replace("{{RESULT_MODAL_SCORE_LABEL}}", score_label)
+                .replace("{{RESULT_MODAL_SCORE_ID}}", score_id)
+                .replace("{{RESULT_MODAL_SCORE_INITIAL}}", score_initial)
+                .replace("{{RESULT_MODAL_EXTRA}}", extra_html)
+                .replace("{{RESULT_MODAL_POST_STATS}}", post_stats_html)
+            )
+
+        expanded = _PARTIAL_RESULT_BLOCK_RE.sub(_replace_result, expanded)
+
+    leftovers = _UNRESOLVED_PARTIAL_TOKEN_RE.findall(expanded)
+    if leftovers:
+        raise ValueError(
+            f"Unresolved template partial/placeholder token(s): {', '.join(leftovers)}"
+        )
+
+    return expanded
+
+
 def compile_game(
     game_cfg,
     puzzle_num,
@@ -4058,6 +4225,8 @@ def compile_game(
 
     with open(template_path, "r", encoding="utf-8") as f:
         html = f.read()
+
+    html = expand_template_partials(html, game_cfg)
 
     # Strip any previously injected data
     for pattern in STRIP_PATTERNS.get(game_id, []):
@@ -4133,9 +4302,10 @@ def compile_game(
             is_back_in_time=is_archive_page,
         )
 
-        # Normalize shared asset query string versions and inline consent init across EN and ES compiled pages
+        # Normalize shared asset query string versions and inline consent/prefetch snippets across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
         en_html = inject_inline_consent_init(en_html, ROOT_DIR)
+        en_html = inject_inline_route_prefetch(en_html, ROOT_DIR)
 
         # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
         if is_archive_page:
@@ -4159,6 +4329,7 @@ def compile_game(
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
+        es_html = inject_inline_route_prefetch(es_html, ROOT_DIR)
         if is_archive_page:
             es_html = re.sub(
                 r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',

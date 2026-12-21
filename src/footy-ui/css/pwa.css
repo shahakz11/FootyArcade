@@ -177,6 +177,43 @@
   color: var(--fa-text-strong);
   margin-bottom: max(16px, env(safe-area-inset-bottom, 16px));
 }
+.fa-pwa-ios-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.fa-pwa-ios-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fa-pwa-ios-title {
+  font-family: var(--fa-font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0;
+}
+.fa-pwa-ios-desc {
+  font-size: 0.85rem;
+  color: var(--fa-text-muted);
+  margin-bottom: 16px;
+}
+.fa-pwa-ios-ico {
+  color: var(--fa-correct-hex);
+  flex-shrink: 0;
+}
+.fa-pwa-ios-ico-inline {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--fa-correct-hex);
+}
+.fa-pwa-ios-done {
+  width: 100%;
+  justify-content: center;
+  margin-top: 16px;
+  padding: 12px;
+}
 
 .fa-pwa-ios-step {
   display: flex;
@@ -202,44 +239,4 @@
   justify-content: center;
   font-size: 0.75rem;
   flex-shrink: 0;
-}
-
-.fa-pwa-ios-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.fa-pwa-ios-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.fa-pwa-ios-title {
-  font-family: var(--fa-font-display);
-  font-size: 1.1rem;
-  font-weight: 700;
-  margin: 0;
-}
-
-.fa-pwa-ios-desc {
-  font-size: 0.85rem;
-  color: var(--fa-text-muted);
-  margin-bottom: 16px;
-}
-
-.fa-pwa-ios-accent {
-  display: inline-block;
-  vertical-align: middle;
-  color: var(--fa-correct-hex);
-  flex-shrink: 0;
-}
-
-.fa-pwa-ios-done {
-  width: 100%;
-  justify-content: center;
-  margin-top: 16px;
-  padding: 12px;
 }
