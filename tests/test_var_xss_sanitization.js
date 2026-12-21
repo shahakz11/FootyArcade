@@ -429,6 +429,51 @@ async function runTests() {
     );
   }
 
+  // 5. validateVarPayload accepts contexts up to 600 characters and rejects contexts over 600 characters
+  {
+    const { sandbox } = loadGasSandbox({});
+    assert.strictEqual(
+      sandbox.VAR_MAX_CONTEXT_LENGTH,
+      600,
+      'VAR_MAX_CONTEXT_LENGTH must be aligned to 600 characters'
+    );
+    assert.strictEqual(
+      sandbox.validateVarPayload({
+        gameId: 'anyone_but',
+        guess: 'Neymar',
+        context: 'a'.repeat(500),
+      }),
+      null,
+      'validateVarPayload must accept 500-character contexts'
+    );
+    assert.strictEqual(
+      sandbox.validateVarPayload({
+        gameId: 'anyone_but',
+        guess: 'Neymar',
+        context: 'a'.repeat(600),
+      }),
+      null,
+      'validateVarPayload must accept 600-character contexts'
+    );
+    assert.strictEqual(
+      sandbox.validateVarPayload({
+        gameId: 'anyone_but',
+        guess: 'Neymar',
+        context: 'a'.repeat(601),
+      }),
+      'Context exceeds maximum length of 600 characters',
+      'validateVarPayload must reject contexts over 600 characters'
+    );
+    assert.strictEqual(
+      sandbox.sanitizeVarText('a'.repeat(600), sandbox.VAR_MAX_CONTEXT_LENGTH).length,
+      600,
+      'sanitizeVarText must preserve 600-character contexts when using VAR_MAX_CONTEXT_LENGTH'
+    );
+    console.log(
+      '  ✓ validateVarPayload accepts contexts up to 600 characters and rejects contexts over 600 characters'
+    );
+  }
+
   console.log('\n✅ All VAR XSS sanitization tests passed!');
 }
 

@@ -31,30 +31,19 @@ export function clearAttributionStorage() {
   } catch (e) {}
 }
 
+const PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
+
 export function resolveReferrerSource() {
   if (typeof document === 'undefined' || !document.referrer) return '';
   const ref = document.referrer.toLowerCase();
-  const currentHost = ((window.location && window.location.hostname) || '').toLowerCase();
-
-  let isInternal = false;
+  const currentHost = (window.location?.hostname || '').toLowerCase();
   let refHost = '';
   try {
-    const refUrl = new URL(document.referrer);
-    refHost = refUrl.hostname.toLowerCase();
-    if (
-      refHost === currentHost ||
-      refHost === 'playmaker.best' ||
-      refHost === 'www.playmaker.best'
-    ) {
-      isInternal = true;
-    }
+    refHost = new URL(document.referrer).hostname.toLowerCase();
+    if (refHost === currentHost || PROD_HOST_RE.test(refHost)) return '';
   } catch (e) {
-    if (currentHost && window.location && ref.startsWith(window.location.origin)) {
-      isInternal = true;
-    }
+    if (currentHost && ref.startsWith(window.location.origin)) return '';
   }
-
-  if (isInternal) return '';
 
   for (const entry of 'google:google.|instagram:instagram.com,instagr.am|tiktok:tiktok.com|youtube:youtube.com,youtu.be|twitter:twitter.com,t.co,x.com|facebook:facebook.com,fb.com,fb.me|threads:threads.net|whatsapp:whatsapp,wa.me|reddit:reddit.com,redd.it|linkedin:linkedin.com,lnkd.in|telegram:telegram.org,t.me|discord:discord.com,discord.gg|bing:bing.com|yahoo:yahoo.co|duckduckgo:duckduckgo.com|pinterest:pinterest.com,pin.it'.split(
     '|'
@@ -63,7 +52,7 @@ export function resolveReferrerSource() {
     if (pats.split(',').some((p) => refHost.includes(p) || ref.includes(p))) return src;
   }
 
-  return refHost ? refHost.replace(/^www\./, '') : '';
+  return refHost.replace(/^www\./, '');
 }
 
 const emptyAttr = () => ({
@@ -80,22 +69,18 @@ const emptyAttr = () => ({
  * Never writes storage when consent is explicitly denied.
  */
 export function getAttributionContext() {
-  if (typeof window === 'undefined' || !window.location) {
-    return emptyAttr();
-  }
-  if (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied') {
+  if (
+    typeof window === 'undefined' ||
+    !window.location ||
+    (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied')
+  ) {
     return emptyAttr();
   }
   try {
     const params = new URLSearchParams(window.location.search);
     const g = (k) => params.get(k);
-    const rawSource = g('utm_source') || g('ref') || g('source') || g('referrer');
-    const rawMedium = g('utm_medium');
-    const rawCampaign = g('utm_campaign');
-    const rawContent = g('utm_content');
-    const rawTerm = g('utm_term');
-
-    let explicitUrlSource = rawSource?.trim().toLowerCase() || '';
+    let explicitUrlSource =
+      (g('utm_source') || g('ref') || g('source') || g('referrer'))?.trim().toLowerCase() || '';
     if (!explicitUrlSource) {
       const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
         .split(',')
@@ -106,19 +91,17 @@ export function getAttributionContext() {
 
     const prevStoredSource = readAttributionStorage('fa_url_source');
     const refSource = resolveReferrerSource();
-    let hasChallengeFallback = false;
-    if (!explicitUrlSource && !prevStoredSource && !refSource) {
-      const hashC = new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c');
-      if (
-        typeof hashC === 'string' &&
-        hashC.length > 0 &&
-        hashC.length <= 200 &&
-        hashC.length % 4 !== 1 &&
-        /^[A-Za-z0-9_-]+$/.test(hashC)
-      ) {
-        hasChallengeFallback = true;
-      }
-    }
+    const hashC =
+      !explicitUrlSource && !prevStoredSource && !refSource
+        ? new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c')
+        : '';
+    const hasChallengeFallback = Boolean(
+      typeof hashC === 'string' &&
+      hashC.length > 0 &&
+      hashC.length <= 200 &&
+      hashC.length % 4 !== 1 &&
+      /^[A-Za-z0-9_-]+$/.test(hashC)
+    );
     const urlSource =
       explicitUrlSource ||
       prevStoredSource ||
@@ -129,9 +112,8 @@ export function getAttributionContext() {
     const sourceChanged = Boolean(
       explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
     );
-
     const syncUtm = (raw, key) => {
-      if (raw && raw.trim()) {
+      if (raw?.trim()) {
         const val = raw.trim().toLowerCase();
         writeAttributionStorage(key, val);
         return val;
@@ -144,15 +126,15 @@ export function getAttributionContext() {
     };
 
     const resolvedMedium =
-      rawMedium ||
+      g('utm_medium') ||
       (hasChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
 
     return {
       urlSource,
       utmMedium: syncUtm(resolvedMedium, 'fa_utm_medium'),
-      utmCampaign: syncUtm(rawCampaign, 'fa_utm_campaign'),
-      utmContent: syncUtm(rawContent, 'fa_utm_content'),
-      utmTerm: syncUtm(rawTerm, 'fa_utm_term'),
+      utmCampaign: syncUtm(g('utm_campaign'), 'fa_utm_campaign'),
+      utmContent: syncUtm(g('utm_content'), 'fa_utm_content'),
+      utmTerm: syncUtm(g('utm_term'), 'fa_utm_term'),
     };
   } catch (e) {
     return emptyAttr();
@@ -203,21 +185,14 @@ export function getSessionId() {
 }
 
 // ── Feedback System ──────────────────────────────────────
-const ROUTE_PREFIX_MAP = [
-  ['guides', ['guides', 'guias']],
-  ['leagues', ['leagues', 'ligas']],
-  ['answers', ['answers', 'respuestas']],
-  ['trivia', ['trivia']],
-];
-const STANDALONE_ROUTES = {
-  contact: 'contact',
-  'report-bug': 'report_bug',
-  about: 'about',
-  privacy: 'privacy',
-  terms: 'terms',
-  marketing: 'marketing',
-  404: '404',
-};
+const ROUTE_PREFIX_MAP =
+  'guides:guides,guias|leagues:leagues,ligas|answers:answers,respuestas|trivia:trivia'
+    .split('|')
+    .map((e) => {
+      const [r, s] = e.split(':');
+      return [r, s.split(',')];
+    });
+const SIMPLE_STANDALONE_ROUTES = new Set('contact,about,privacy,terms,marketing,404'.split(','));
 
 export function classifyNonGameRoute(pathname) {
   if (!pathname || typeof pathname !== 'string') return 'lobby';
@@ -233,7 +208,7 @@ export function classifyNonGameRoute(pathname) {
   }
 
   const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
-  return STANDALONE_ROUTES[key] || 'lobby';
+  return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
 }
 
 const getPathname = () =>
@@ -270,11 +245,8 @@ export function getActiveGameMetadata() {
   let leagueId = '';
   if (gameIdMatch) {
     if (!/_(?:p|d)\d+\.html$/i.test(path)) {
-      const search =
-        typeof window !== 'undefined' && typeof window.location?.search === 'string'
-          ? window.location.search
-          : '';
-      if (search.includes('league=')) {
+      const search = (typeof window !== 'undefined' && window.location?.search) || '';
+      if (typeof search === 'string' && search.includes('league=')) {
         try {
           leagueId = normalizeLeagueId(new URLSearchParams(search).get('league'));
         } catch (_) {}
@@ -292,45 +264,44 @@ export function getActiveGameMetadata() {
     if (hubMatch) leagueId = normalizeLeagueId(hubMatch[1]);
   }
 
-  let puzzleNum = 0;
-  let puzzleId = 0;
-  const permMatch = path.match(/_p(\d+)\.html$/);
-  if (permMatch) {
-    puzzleNum = parseInt(permMatch[1], 10);
-  }
+  let puzzleNum = parseInt(path.match(/_p(\d+)\.html$/)?.[1] || '0', 10);
   const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
   if (numMatch) puzzleNum = parseInt(numMatch[1], 10);
+  let puzzleId = 0;
   if (typeof window !== 'undefined') {
     puzzleNum =
       window.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
     puzzleId = window.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
   }
-  if (!puzzleId) {
-    puzzleId = puzzleNum;
-  }
+  puzzleId ||= puzzleNum;
   const al = typeof window !== 'undefined' && window.FootyLeagueMode?.active;
   const leagueSlug =
     al?.slug && (!al.gameId || al.gameId === gameId) ? String(al.slug).trim().toLowerCase() : '';
-  const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
-  return { gameId, isBackInTime, locale, puzzleNum, puzzleId, league_id: leagueId, leagueSlug };
+  return {
+    gameId,
+    isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
+    locale,
+    puzzleNum,
+    puzzleId,
+    league_id: leagueId,
+    leagueSlug,
+  };
 }
 
 export function getActiveLocale(params = {}) {
-  if (params && typeof params.locale === 'string' && params.locale.trim()) {
-    return params.locale.trim().toLowerCase();
-  }
+  const norm = (v) =>
+    String(v || '')
+      .trim()
+      .toLowerCase();
+  if (typeof params?.locale === 'string' && norm(params.locale)) return norm(params.locale);
   try {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-      const lang = FootyI18n.getLang();
-      if (lang) return String(lang).trim().toLowerCase();
-    }
+    const lang = typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.();
+    if (lang) return norm(lang);
   } catch (_) {}
   const p = getPathname();
   if (p === '/es' || p.startsWith('/es/')) return 'es';
-  const docLang =
-    typeof document !== 'undefined' ? String(document.documentElement?.lang || '').trim() : '';
-  if (docLang) return docLang.toLowerCase().slice(0, 2);
-  return 'en';
+  const docLang = typeof document !== 'undefined' ? norm(document.documentElement?.lang) : '';
+  return docLang ? docLang.slice(0, 2) : 'en';
 }
 
 const GAME_START_TRIGGER_EVENTS = new Set([
@@ -418,31 +389,18 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   params = params && typeof params === 'object' ? params : {};
 
   if (typeof window !== 'undefined' && window.location) {
-    const host = window.location.hostname;
-    const path = window.location.pathname;
-
-    // Only track production events from the official domain
-    if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
+    const { hostname: host, pathname: path } = window.location;
+    if (!PROD_HOST_RE.test(host) || path.includes('/templates/') || path.endsWith('_template.html'))
       return;
-    }
-
-    // Never track template files or invalid paths
-    if (path.includes('/templates/') || path.endsWith('_template.html')) {
-      return;
-    }
   }
 
   if (eventName === 'page_view') {
-    if (runtimeState.hasTrackedPageView) {
-      return;
-    }
+    if (runtimeState.hasTrackedPageView) return;
     runtimeState.hasTrackedPageView = true;
   }
 
   if (eventName === 'game_start') {
-    if (runtimeState.hasTrackedGameStart) {
-      return;
-    }
+    if (runtimeState.hasTrackedGameStart) return;
     runtimeState.hasTrackedGameStart = true;
     detachGameStartListeners();
   } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
@@ -878,56 +836,38 @@ function resolveHeaderArchiveDaysAgo(control, direction) {
   }
 
   const dCurrentMatch = getPathname().match(/_d(\d+)\.html$/i);
-  let currentOffset = 0;
-  if (dCurrentMatch) {
-    currentOffset = parseInt(dCurrentMatch[1], 10);
-  } else if (
-    typeof window !== 'undefined' &&
-    window.DAY_OFFSET != null &&
-    window.DAY_OFFSET !== ''
-  ) {
-    const parsedOffset = Number(window.DAY_OFFSET);
-    if (Number.isFinite(parsedOffset) && parsedOffset >= 0) currentOffset = parsedOffset;
-  }
+  const rawOffset = typeof window !== 'undefined' ? window.DAY_OFFSET : null;
+  const parsedOffset = rawOffset != null && rawOffset !== '' ? Number(rawOffset) : NaN;
+  const currentOffset = dCurrentMatch
+    ? parseInt(dCurrentMatch[1], 10)
+    : Number.isFinite(parsedOffset) && parsedOffset >= 0
+      ? parsedOffset
+      : 0;
   return direction === 'prev' ? currentOffset + 1 : Math.max(0, currentOffset - 1);
 }
 
 function findClosestControl(target, selector) {
   if (!target) return null;
-  if (typeof target.closest === 'function') {
-    return target.closest(selector);
-  }
-  let node = target;
-  let guard = 0;
-  while (node && guard < 12) {
+  if (typeof target.closest === 'function') return target.closest(selector);
+  const up = (n) => n.parentNode || n.parentElement;
+  for (let node = target, g = 0; node && g < 12; node = up(node), g++) {
     const tag = String(node.tagName || '').toUpperCase();
     if (selector === HEADER_ARCHIVE_NAV_SELECTOR) {
       if (
         (tag === 'A' || tag === 'BUTTON') &&
         (HEADER_PREV_IDS.has(node.id) || HEADER_NEXT_IDS.has(node.id))
-      ) {
+      )
         return node;
-      }
     } else if (tag === 'A') {
-      if (selector === 'a[href]') {
-        const href =
-          typeof node.getAttribute === 'function' ? node.getAttribute('href') : node.href;
-        return href ? node : null;
-      }
+      if (selector === 'a[href]') return (node.getAttribute?.('href') ?? node.href) ? node : null;
       if (selector === '#lang-switcher a') {
-        let parent = node.parentNode || node.parentElement;
-        let pGuard = 0;
-        while (parent && pGuard < 6) {
-          if (parent.id === 'lang-switcher') return node;
-          parent = parent.parentNode || parent.parentElement;
-          pGuard += 1;
+        for (let p = up(node), pg = 0; p && pg < 6; p = up(p), pg++) {
+          if (p.id === 'lang-switcher') return node;
         }
         return null;
       }
       return node;
     }
-    node = node.parentNode || node.parentElement;
-    guard += 1;
   }
   return null;
 }
@@ -962,10 +902,7 @@ export function initDelegatedAnalyticsTracking() {
       if (!target) return;
 
       const langLink = findClosestControl(target, '#lang-switcher a');
-      if (langLink) {
-        handleLanguageSwitcherClick(langLink, event);
-        return;
-      }
+      if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
       const meta = getActiveGameMetadata();
       const gId = meta.gameId;
@@ -974,25 +911,23 @@ export function initDelegatedAnalyticsTracking() {
         const href = String(anchor.getAttribute?.('href') || anchor.href || '').trim();
         const social = resolveSocialPlatform(href);
         if (social) {
-          trackEvent('outbound_social_click', {
+          return trackEvent('outbound_social_click', {
             from_game: gId,
             target: social,
             method: 'outbound_social',
             extraDetails: `surface: ${gId} | platform: ${social}`,
           });
-          return;
         }
 
         if (gId === 'answers') {
           const m = href.match(ARCHIVE_HREF_RE);
           if (!m) return;
           const n = parseInt(m[3], 10);
-          trackEvent('archive_replay_click', {
+          return trackEvent('archive_replay_click', {
             game_id: m[1],
             extraDetails: 'surface: answers_hub',
             ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
           });
-          return;
         }
 
         if (gId === 'leagues') {
@@ -1001,14 +936,13 @@ export function initDelegatedAnalyticsTracking() {
           );
           if (!m) return;
           const lg = normalizeLeagueId(m[2]) || meta.league_id;
-          trackEvent('league_hub_game_click', {
+          return trackEvent('league_hub_game_click', {
             from_game: 'leagues',
             to_game: m[1],
             league_id: lg,
             useBeacon: true,
             extraDetails: `surface: league_hub | league: ${lg}`,
           });
-          return;
         }
 
         if (
@@ -1017,26 +951,24 @@ export function initDelegatedAnalyticsTracking() {
         ) {
           const asset = href.split(/[?#]/)[0].split('/').pop() || '';
           if (asset) {
-            trackEvent('press_kit_download', {
+            return trackEvent('press_kit_download', {
               from_game: 'marketing',
               target: asset,
               method: 'download',
               extraDetails: `surface: marketing_press_kit | asset: ${asset}`,
             });
-            return;
           }
         }
 
         if (CONTENT_CTA_ROUTES.has(gId)) {
           const m = href.match(GAME_HREF_RE);
           if (m && !/_(?:d|p)\d+$/i.test(m[1])) {
-            trackEvent('content_cta_click', {
+            return trackEvent('content_cta_click', {
               from_game: gId,
               to_game: m[1],
               target: m[1],
               extraDetails: `surface: ${gId}_cta`,
             });
-            return;
           }
         }
       }

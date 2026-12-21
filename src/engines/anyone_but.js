@@ -912,6 +912,12 @@ FootyUI.bootGamePermalink(
         const criteriaContext = (activeGameData.tables || [])
           .map((t, idx) => `Table ${idx + 1}: ${t.label}`)
           .join(' | ');
+        const varPuzzleId =
+          typeof PUZZLE_ID !== 'undefined'
+            ? PUZZLE_ID
+            : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
+              ? activeGameData.puzzle_id || activeGameData.puzzle_num
+              : puzzleNum;
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -922,8 +928,9 @@ FootyUI.bootGamePermalink(
           guess: canonicalName,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
+          puzzleId: varPuzzleId,
           theme: `Excluded: ${activeGameData.excluded_player}`,
-          context: `Anyone But puzzle with 3 distinct criteria tables: [${criteriaContext}]. Excluded star: ${activeGameData.excluded_player}. Guess: ${canonicalName}. YOU MUST VERIFY which specific table (1, 2, or 3) this player qualifies for. In your JSON response, return "table_number": (1, 2, or 3) and "table_numbers": [1, 2, or 3], and in "reason" explicitly state "Qualifies for Table X: ...".`,
+          context: `Tables: ${criteriaContext}. Excluded: ${activeGameData.excluded_player}.`,
           canVar: true,
           onVarAccepted: (res) => handleVarApproved(canonicalName, res),
         });

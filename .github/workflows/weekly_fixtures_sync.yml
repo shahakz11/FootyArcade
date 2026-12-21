@@ -50,7 +50,7 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Sync fixtures from Football-Data.org API (fail-safe)
+      - name: Sync fixtures from Football-Data.org API
         env:
           FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
           INPUT_REFRESH: ${{ github.event.inputs.refresh }}
@@ -63,10 +63,10 @@ jobs:
           fi
 
           if [ -z "$FOOTBALL_DATA_API_KEY" ]; then
-            echo "⚠️ FOOTBALL_DATA_API_KEY secret is not configured; skipping live API refresh to avoid corrupting committed JSON."
+            echo "::warning::FOOTBALL_DATA_API_KEY secret is not configured; strict sync will fail if cached competitions are stale."
           fi
 
-          CMD=(python3 scripts/sync_fixtures_calendar.py --sync-api --ttl-hours "$TTL_HOURS")
+          CMD=(python3 scripts/sync_fixtures_calendar.py --sync-api --strict-sync --ttl-hours "$TTL_HOURS")
           if [ "$INPUT_REFRESH" = "true" ]; then
             CMD+=(--refresh)
           fi
@@ -116,8 +116,16 @@ jobs:
       - name: Commit and open pull request when data files changed
         if: steps.changes.outputs.has_changes == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
+            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
+          else
+            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
+            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks (ci.yml, deploy.yml, and lint.yml) will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
+          fi
+
           BRANCH="chore/weekly-fixtures-sync"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -129,10 +137,16 @@ jobs:
             data/puzzle_schedule_ledger.json
           git commit -m "chore(fixtures): weekly fixture calendar and schedule ledger sync"
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          REMOTE_SHA="$(
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
+          )"
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
           GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git push --force-with-lease origin "$BRANCH"
+            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
 
           EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then

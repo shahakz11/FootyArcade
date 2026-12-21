@@ -29,12 +29,15 @@ from scripts.alias_utils import (
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
     filter_hidden_players,
+    is_womens_club_name,
     is_youth_or_reserve_club_name,
     normalize_search_text,
+    validate_aliases_config,
 )
 from scripts.alias_portal import (
     app,
     CSRF_TOKEN,
+    VERIFY_DAILY_PUZZLES_FLAGS,
     YouthClubAliasError,
     _sanitize_groups,
     reset_sync_status,
@@ -678,7 +681,14 @@ class TestAliasPortal(unittest.TestCase):
             self.assertEqual(mock_run.call_args_list[0].args[0][1:], ["fetch_daily.py"])
             self.assertEqual(
                 mock_run.call_args_list[1].args[0][1:],
-                ["scripts/verify_daily_puzzles.py", "--no-ai"],
+                [
+                    "scripts/verify_daily_puzzles.py",
+                    "--no-ai-guard",
+                    "--audit-master-entities",
+                    "--no-fix",
+                    "--no-report-sheet",
+                    "--dry-run",
+                ],
             )
 
     def test_compile_game_escapes_inline_script_json(self):
@@ -982,7 +992,7 @@ class TestAliasPortal(unittest.TestCase):
         init_status = json.loads(status_res.data)["sync_status"]
         self.assertEqual(init_status["state"], "idle")
 
-        # 1. Both fetch_daily.py and verify_daily_puzzles.py --no-ai succeed
+        # 1. Both fetch_daily.py and CI-aligned verify_daily_puzzles.py succeed
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.side_effect = [
                 MagicMock(returncode=0, stdout="fetch ok", stderr=""),
@@ -990,11 +1000,24 @@ class TestAliasPortal(unittest.TestCase):
             ]
             res = self.client.post("/api/sync-games", json={}, headers=self._post_headers())
             self.assertEqual(res.status_code, 200)
+            self.assertEqual(
+                mock_run.call_args_list[1].args[0][1:],
+                ["scripts/verify_daily_puzzles.py", *VERIFY_DAILY_PUZZLES_FLAGS],
+            )
             body = json.loads(res.data)
             self.assertEqual(body["status"], "success")
             self.assertEqual(body["sync_status"]["state"], "passed")
             self.assertEqual(body["sync_status"]["fetch_daily"]["status"], "passed")
             self.assertEqual(body["sync_status"]["verify_daily_puzzles"]["status"], "passed")
+            self.assertIn(
+                "--audit-master-entities", body["sync_status"]["verify_daily_puzzles"]["summary"]
+            )
+            self.assertIn("--dry-run", body["sync_status"]["verify_daily_puzzles"]["summary"])
+            self.assertIn("--no-fix", body["sync_status"]["verify_daily_puzzles"]["summary"])
+            self.assertIn(
+                "--no-report-sheet", body["sync_status"]["verify_daily_puzzles"]["summary"]
+            )
+            self.assertIn("--no-ai-guard", body["sync_status"]["verify_daily_puzzles"]["summary"])
 
         live = json.loads(self.client.get("/api/sync-status").data)["sync_status"]
         self.assertEqual(live["state"], "passed")
@@ -1032,6 +1055,228 @@ class TestAliasPortal(unittest.TestCase):
             mock_run.assert_not_called()
 
         reset_sync_status()
+
+    def test_is_womens_club_name_flags_womens_squads_and_allows_senior_clubs(self):
+        womens_squads = [
+            "Chelsea Women",
+            "Arsenal Women's",
+            "Arsenal WFC",
+            "Chelsea W.F.C.",
+            "Arsenal Ladies",
+            "FC Barcelona Femení",
+            "Barcelona Femeni",
+            "Real Madrid Femenino",
+            "Paris Saint-Germain Féminines",
+            "PSG Feminines",
+            "Olympique Lyonnais Féminin",
+            "FC Bayern Frauen",
+            "VfL Wolfsburg (Women)",
+        ]
+        for name in womens_squads:
+            self.assertTrue(
+                is_womens_club_name(name),
+                f"Expected women's team name to be flagged: {name!r}",
+            )
+
+        senior_clubs = [
+            "Athletic Club",
+            "Atlético Madrid",
+            "Barcelona",
+            "Real Madrid",
+            "Chelsea",
+            "Arsenal",
+            "Bayern Munich",
+            "Willem II",
+            "Shakhtar D.",
+        ]
+        for club in senior_clubs:
+            self.assertFalse(
+                is_womens_club_name(club),
+                f"Senior club must NOT be flagged as women's squad: {club!r}",
+            )
+
+    def test_validate_aliases_config_handles_missing_all_clubs_and_allowlist(self):
+        cfg = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {
+                        "display_name": "Athletic Club",
+                        "aliases": ["Athletic Bilbao", "Willem II"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Lionel Messi",
+                        "aliases": ["Leo Messi"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden": [],
+            },
+        }
+        # Without all_clubs, numeric collision check is skipped and allowlisted senior clubs pass
+        self.assertEqual(validate_aliases_config(cfg, all_clubs=None), [])
+        self.assertEqual(validate_aliases_config(cfg, all_clubs=[]), [])
+
+        # With all_clubs containing distinct numeric clubs, Willem II collides with Athletic Club
+        mock_clubs = [
+            {"club_id": 621, "name": "Athletic Club"},
+            {"club_id": 403, "name": "Willem II"},
+        ]
+        violations = validate_aliases_config(cfg, all_clubs=mock_clubs)
+        self.assertEqual(len(violations), 1)
+        self.assertEqual(violations[0]["code"], "club_numeric_collision")
+        self.assertEqual(violations[0]["alias"], "Willem II")
+
+    def test_api_save_config_rejects_womens_club_aliases_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["clubs"]["groups"].append(
+            {
+                "display_name": "Test Womens Rejection FC",
+                "aliases": [
+                    "Chelsea Women",
+                    "Arsenal WFC",
+                    "FC Barcelona Femení",
+                    "Real Madrid Femenino",
+                    "PSG Féminines",
+                    "FC Bayern Frauen",
+                    "Arsenal Ladies",
+                ],
+                "hidden": False,
+            }
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        for expected in (
+            "Chelsea Women",
+            "Arsenal WFC",
+            "FC Barcelona Femení",
+            "Real Madrid Femenino",
+            "PSG Féminines",
+            "FC Bayern Frauen",
+            "Arsenal Ladies",
+        ):
+            self.assertIn(expected, body["rejected_aliases"])
+        self.assertTrue(any(v["code"] == "womens_club" for v in body["violations"]))
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+    def test_api_save_config_rejects_cross_group_club_alias_conflict_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["clubs"]["groups"].extend(
+            [
+                {
+                    "display_name": "Alpha Test Club",
+                    "aliases": ["Shared Alias FC"],
+                    "hidden": False,
+                },
+                {
+                    "display_name": "Beta Test Club",
+                    "aliases": ["shared-alias fc"],
+                    "hidden": False,
+                },
+            ]
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertTrue(any(v["code"] == "club_alias_conflict" for v in body["violations"]))
+        self.assertIn("shared alias fc", body["message"])
+        self.assertTrue(len(body["rejected_aliases"]) >= 1)
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+    def test_api_save_config_rejects_distinct_numeric_club_collision_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["clubs"]["groups"].append(
+            {
+                "display_name": "Synthetic Colliding Club",
+                "aliases": ["Real Madrid"],
+                "hidden": False,
+            }
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertIn("Real Madrid", body["rejected_aliases"])
+        self.assertTrue(any(v["code"] == "club_numeric_collision" for v in body["violations"]))
+        self.assertIn("distinct numeric club", body["message"])
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+    def test_api_save_config_rejects_orphaned_all_player_group_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["players"]["groups"].append(
+            {
+                "display_name": "Test Homonym (All)",
+                "aliases": ["Test Homonym"],
+                "hidden": False,
+            }
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertIn("Test Homonym (All)", body["rejected_aliases"])
+        self.assertTrue(any(v["code"] == "orphaned_all_player_group" for v in body["violations"]))
+        self.assertIn("orphaned '(all)'", body["message"].lower())
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
+
+    def test_api_save_config_rejects_cross_group_player_alias_conflict_with_400(self):
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            before_content = f.read()
+
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        curr_cfg["players"]["groups"].extend(
+            [
+                {
+                    "display_name": "Test Player Alpha",
+                    "aliases": ["Ángel Testinho"],
+                    "hidden": False,
+                },
+                {
+                    "display_name": "Test Player Beta",
+                    "aliases": ["Angel Testinho"],
+                    "hidden": False,
+                },
+            ]
+        )
+        res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
+        self.assertEqual(res.status_code, 400)
+        body = json.loads(res.data)
+        self.assertEqual(body["status"], "error")
+        self.assertTrue(any(v["code"] == "player_alias_conflict" for v in body["violations"]))
+        self.assertIn("angel testinho", body["message"])
+        self.assertTrue(len(body["rejected_aliases"]) >= 1)
+
+        with open(self.cfg_path, "r", encoding="utf-8") as f:
+            self.assertEqual(f.read(), before_content)
 
 
 if __name__ == "__main__":

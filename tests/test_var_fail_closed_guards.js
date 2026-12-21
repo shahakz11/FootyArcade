@@ -201,25 +201,30 @@ function assertRejectedCleanly(label, result) {
   }
 }
 
-function normalizeStr(s) {
-  return String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function loadClientNormalization() {
+  const normSrc = fs
+    .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'normalization.js'), 'utf8')
+    .replace(/^export\s+/gm, '');
+  const clientSandbox = {};
+  vm.createContext(clientSandbox);
+  vm.runInContext(
+    `${normSrc}
+this.normalizeStr = normalizeStr;
+this.stripClubAffixes = stripClubAffixes;
+this.canonicalClub = canonicalClub;
+this.isClubMatch = isClubMatch;
+this.evidenceMentionsClub = evidenceMentionsClub;`,
+    clientSandbox,
+    { filename: 'src/footy-ui/js/normalization.js' }
+  );
+  return clientSandbox;
 }
 
-function stripClubAffixes(s) {
-  return normalizeStr(s || '')
-    .replace(
-      /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-      ' '
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+const CLIENT_NORM = loadClientNormalization();
+const normalizeStr = CLIENT_NORM.normalizeStr;
+const stripClubAffixes = CLIENT_NORM.stripClubAffixes;
+const isClubMatch = CLIENT_NORM.isClubMatch;
+const evidenceMentionsClub = CLIENT_NORM.evidenceMentionsClub;
 
 function extractFunctionFromSource(filePath, fnName) {
   const code = fs.readFileSync(path.join(REPO_ROOT, filePath), 'utf8');
@@ -252,6 +257,8 @@ function extractTop10Config(engineRelPath) {
     FootyUI: {
       normalizeStr,
       stripClubAffixes,
+      isClubMatch,
+      evidenceMentionsClub,
       formatFee: (v) => `€${(Number(v) / 1e6).toFixed(1)}M`,
       FootyCatalog: { findCached: () => null },
       bootGamePermalink: (_opts, bootFn) => {
@@ -840,7 +847,12 @@ function testClientFourNonTop10Engines() {
       stepRecords: [],
       livesCtrl: { add: () => addCalls++ },
       wrongGuesses: { delete: () => {} },
-      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
+      FootyUI: {
+        normalizeStr,
+        stripClubAffixes,
+        isClubMatch,
+        toast: () => {},
+      },
       FootyI18n: { t: () => '' },
       renderLadderUI: () => {},
       updateActiveStepPanel: () => {},
@@ -881,7 +893,12 @@ function testClientFourNonTop10Engines() {
       livesCtrl: { add: () => addCalls++ },
       wrongGuesses: { delete: () => {} },
       document: { getElementById: () => null, querySelectorAll: () => [] },
-      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
+      FootyUI: {
+        normalizeStr,
+        stripClubAffixes,
+        evidenceMentionsClub,
+        toast: () => {},
+      },
       FootyI18n: { t: () => '' },
       saveSessionProgress: () => {},
       renderChainUI: () => {},
@@ -951,15 +968,35 @@ function testClientFourNonTop10Engines() {
       false,
       'this_and_that must reject generic default reason'
     );
+    assert.strictEqual(
+      ctx.handleVarApproved('Missing Statement B', {
+        reason: 'Played for Real Madrid from 2001 to 2006.',
+        statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+        statement_b_evidence: '',
+      }),
+      false,
+      'this_and_that must reject missing statement_b_evidence'
+    );
+    assert.strictEqual(
+      ctx.handleVarApproved('Short Statement A', {
+        reason: 'Played for Real Madrid and won the World Cup.',
+        statement_a_evidence: 'Madrid',
+        statement_b_evidence: 'Won 1998 World Cup with France.',
+      }),
+      false,
+      'this_and_that must reject short (< 8 chars) statement_a_evidence'
+    );
     assert.strictEqual(addCalls, 0);
     assert.strictEqual(ctx.score, 0);
 
     assert.strictEqual(
       ctx.handleVarApproved('Zinedine Zidane', {
         reason: 'Played for Real Madrid (2001-2006) and won the 1998 World Cup with France.',
+        statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+        statement_b_evidence: 'Won the 1998 FIFA World Cup with France.',
       }),
       true,
-      'this_and_that must accept concrete factual evidence'
+      'this_and_that must accept concrete factual evidence for both statements'
     );
     assert.strictEqual(addCalls, 1);
     assert.strictEqual(ctx.score, 1);
@@ -1208,7 +1245,66 @@ function testClubConnectAndTransferDestinationGuards() {
     );
   }
 
-  // 5. club_connect: valid all-5-player match passes and stages Pending
+  // 5. club_connect: missing or incomplete verified_players fails closed; valid all-5-player match passes and stages Pending
+  assertRejectedCleanly(
+    'club_connect missing verified_players fails closed',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 250,
+        theme: 'Club Connect',
+        guess: 'Genoa',
+        players: fivePlayers,
+        revealedCount: 2,
+        context: 'Revealed hint players (2/5): Andrea Pinamonti, Stefano Sturaro.',
+      },
+      {
+        accepted: true,
+        club: 'Genoa CFC',
+        reason: 'All 5 players signed for Genoa.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'club_connect incomplete verified_players (< 5) fails closed',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 251,
+        theme: 'Club Connect',
+        guess: 'Genoa',
+        players: fivePlayers,
+        revealedCount: 2,
+        context: 'Revealed hint players (2/5): Andrea Pinamonti, Stefano Sturaro.',
+      },
+      {
+        accepted: true,
+        club: 'Genoa CFC',
+        verified_players: fivePlayers.slice(0, 4),
+        reason: 'All 5 players signed for Genoa.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'club_connect verified_players missing a required player fails closed',
+    invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 252,
+        theme: 'Club Connect',
+        guess: 'Genoa',
+        players: fivePlayers,
+        revealedCount: 2,
+        context: 'Revealed hint players (2/5): Andrea Pinamonti, Stefano Sturaro.',
+      },
+      {
+        accepted: true,
+        club: 'Genoa CFC',
+        verified_players: [...fivePlayers.slice(0, 4), 'Wrong Player'],
+        reason: 'All 5 players signed for Genoa.',
+      }
+    )
+  );
   {
     const { response, sheets } = invokeVarCheck(
       {
@@ -1223,6 +1319,7 @@ function testClubConnectAndTransferDestinationGuards() {
       {
         accepted: true,
         club: 'Genoa CFC',
+        verified_players: fivePlayers,
         reason: 'All 5 players signed for Genoa.',
       }
     );
@@ -1416,17 +1513,440 @@ function testPlayerChainStructuredAndFallbackParsing() {
   );
 }
 
+function testNationalityModeAndThisAndThatStructuredGuards() {
+  // 1. Server top_transfers Nationality Mode: missing or mismatched nationality fails closed
+  assertRejectedCleanly(
+    'server top_transfers nationality mode missing nationality',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 61,
+        theme: 'Brazil',
+        guess: 'Neymar',
+        context:
+          'Top transfers for Brazil players (nationality mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Neymar transferred from Barcelona to PSG for €222M.',
+        stat: '€222.0M Transfer',
+        fee_amount: 222000000,
+        year: '2017',
+        from_club: 'Barcelona',
+        to_club: 'PSG',
+        nationality: '',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'server top_transfers nationality mode mismatched nationality',
+    invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 62,
+        theme: 'Brazil',
+        guess: 'Kylian Mbappe',
+        context:
+          'Top transfers for Brazil players (nationality mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Kylian Mbappe transferred from Monaco to PSG for €180M.',
+        stat: '€180.0M Transfer',
+        fee_amount: 180000000,
+        year: '2018',
+        from_club: 'AS Monaco',
+        to_club: 'PSG',
+        nationality: 'France',
+      }
+    )
+  );
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 63,
+        theme: 'Brazil',
+        guess: 'Neymar',
+        context:
+          'Top transfers for Brazil players (nationality mode). 10th-place cutoff fee is €40.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Neymar transferred from Barcelona to PSG for €222M.',
+        stat: '€222.0M Transfer',
+        fee_amount: 222000000,
+        year: '2017',
+        from_club: 'Barcelona',
+        to_club: 'PSG',
+        nationality: 'Brazilian',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Valid top_transfers nationality mode appeal should pass'
+    );
+  }
+
+  // 2. Client top_transfers Nationality Mode: missing or mismatched nationality fails closed
+  const ttConfig = extractTop10Config('src/engines/top_transfers.js');
+  const natGame = {
+    name: 'Brazil',
+    mode: 'nationality',
+    transfers: [{ player_name: 'Cut', transfer_fee: '40000000' }],
+  };
+  assert.strictEqual(
+    ttConfig.parseVarApproval(
+      'Neymar',
+      { fee_amount: 222000000, from_club: 'Barcelona', to_club: 'PSG', nationality: '' },
+      natGame
+    ),
+    null,
+    'client top_transfers nationality mode must reject missing nationality'
+  );
+  assert.strictEqual(
+    ttConfig.parseVarApproval(
+      'Kylian Mbappe',
+      { fee_amount: 180000000, from_club: 'Monaco', to_club: 'PSG', nationality: 'France' },
+      natGame
+    ),
+    null,
+    'client top_transfers nationality mode must reject mismatched nationality'
+  );
+  const natOk = ttConfig.parseVarApproval(
+    'Neymar',
+    {
+      fee_amount: 222000000,
+      year: '2017',
+      from_club: 'Barcelona',
+      to_club: 'PSG',
+      nationality: 'Brazilian',
+    },
+    natGame
+  );
+  assert(
+    natOk && natOk.sortValue === 222000000,
+    'client top_transfers nationality mode should pass'
+  );
+
+  // 3. Server this_and_that: missing or short statement_a_evidence / statement_b_evidence fails closed
+  assertRejectedCleanly(
+    'server this_and_that missing statement_a_evidence',
+    invokeVarCheck(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 64,
+        theme: 'Played for Real Madrid & Won World Cup',
+        guess: 'Zinedine Zidane',
+        context:
+          'This & That intersection challenge. Statement A: "Played for Real Madrid", Statement B: "Won World Cup".',
+      },
+      {
+        accepted: true,
+        reason: 'Played for Real Madrid (2001-2006) and won the 1998 World Cup with France.',
+        statement_a_evidence: '',
+        statement_b_evidence: 'Won the 1998 FIFA World Cup with France.',
+      }
+    )
+  );
+  assertRejectedCleanly(
+    'server this_and_that missing statement_b_evidence',
+    invokeVarCheck(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 65,
+        theme: 'Played for Real Madrid & Won World Cup',
+        guess: 'Zinedine Zidane',
+        context:
+          'This & That intersection challenge. Statement A: "Played for Real Madrid", Statement B: "Won World Cup".',
+      },
+      {
+        accepted: true,
+        reason: 'Played for Real Madrid (2001-2006) and won the 1998 World Cup with France.',
+        statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+        statement_b_evidence: '1998',
+      }
+    )
+  );
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'this_and_that',
+        puzzleNum: 66,
+        theme: 'Played for Real Madrid & Won World Cup',
+        guess: 'Zinedine Zidane',
+        context:
+          'This & That intersection challenge. Statement A: "Played for Real Madrid", Statement B: "Won World Cup".',
+      },
+      {
+        accepted: true,
+        reason: 'Played for Real Madrid (2001-2006) and won the 1998 World Cup with France.',
+        statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+        statement_b_evidence: 'Won the 1998 FIFA World Cup with France.',
+      }
+    );
+    assert.strictEqual(response.accepted, true, 'Valid this_and_that appeal should pass');
+    assert.strictEqual(response.statement_a_evidence, 'Played for Real Madrid from 2001 to 2006.');
+    assert.strictEqual(response.statement_b_evidence, 'Won the 1998 FIFA World Cup with France.');
+  }
+
+  // Verify this_and_that.js no longer instructs Gemini to set verified=true
+  const tatSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src', 'engines', 'this_and_that.js'),
+    'utf8'
+  );
+  assert(
+    !tatSrc.includes('verified=true'),
+    'src/engines/this_and_that.js must not contain conflicting verified=true prompt instruction'
+  );
+
+  console.log(
+    '  ✓ top_transfers Nationality Mode and this_and_that structured evidence guards fail closed on server and client'
+  );
+}
+
+function testRivalClubRejectionAndAliasMatching() {
+  const { sandbox } = loadGasSandbox({});
+
+  const rivalPairs = [
+    ['AC Milan', 'Inter Milan'],
+    ['Inter Miami', 'Inter'],
+    ['Club Brugge', 'Cercle Brugge'],
+    ['FC Barcelona', 'Barcelona SC'],
+    ['Arsenal', 'Arsenal de Sarandi'],
+    ['Liverpool', 'Liverpool Montevideo'],
+  ];
+
+  for (const [clubA, clubB] of rivalPairs) {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(clubA, clubB),
+      false,
+      `GAS clubMatchesTheme_ must reject rival/homonym pair: "${clubA}" vs "${clubB}"`
+    );
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(clubB, clubA),
+      false,
+      `GAS clubMatchesTheme_ must reject rival/homonym pair: "${clubB}" vs "${clubA}"`
+    );
+    assert.strictEqual(
+      isClubMatch(clubA, clubB),
+      false,
+      `FootyUI.isClubMatch must reject rival/homonym pair: "${clubA}" vs "${clubB}"`
+    );
+    assert.strictEqual(
+      isClubMatch(clubB, clubA),
+      false,
+      `FootyUI.isClubMatch must reject rival/homonym pair: "${clubB}" vs "${clubA}"`
+    );
+  }
+
+  const officialAliasPairs = [
+    ['Inter', 'Inter Milan'],
+    ['Internazionale', 'Inter Milan'],
+    ['FC Internazionale Milano', 'Inter'],
+    ['Man Utd', 'Manchester United'],
+    ['PSG', 'Paris Saint-Germain'],
+    ['Spurs', 'Tottenham Hotspur'],
+    ['Arsenal', 'Arsenal FC'],
+    ['FC Barcelona', 'Barca'],
+    ['Club Brugge', 'Bruges'],
+  ];
+
+  for (const [aliasA, aliasB] of officialAliasPairs) {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(aliasA, aliasB),
+      true,
+      `GAS clubMatchesTheme_ must accept official alias pair: "${aliasA}" <-> "${aliasB}"`
+    );
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(aliasB, aliasA),
+      true,
+      `GAS clubMatchesTheme_ must accept official alias pair: "${aliasB}" <-> "${aliasA}"`
+    );
+    assert.strictEqual(
+      isClubMatch(aliasA, aliasB),
+      true,
+      `FootyUI.isClubMatch must accept official alias pair: "${aliasA}" <-> "${aliasB}"`
+    );
+    assert.strictEqual(
+      isClubMatch(aliasB, aliasA),
+      true,
+      `FootyUI.isClubMatch must accept official alias pair: "${aliasB}" <-> "${aliasA}"`
+    );
+  }
+  assert.strictEqual(
+    sandbox.clubMatchesTheme_('Genoa CFC', 'Genoa'),
+    true,
+    'GAS clubMatchesTheme_ must accept Genoa CFC <-> Genoa'
+  );
+
+  // Verify client top_transfers rejects rival club substitution (AC Milan vs Inter Milan)
+  const ttConfig = extractTop10Config('src/engines/top_transfers.js');
+  const acMilanGame = {
+    name: 'AC Milan',
+    mode: 'club',
+    transfers: [{ player_name: 'Cut', transfer_fee: '20000000' }],
+  };
+  assert.strictEqual(
+    ttConfig.parseVarApproval(
+      'Romelu Lukaku',
+      { fee_amount: 74000000, from_club: 'Manchester United', to_club: 'Inter Milan' },
+      acMilanGame
+    ),
+    null,
+    'client top_transfers must reject Inter Milan for AC Milan club mode'
+  );
+
+  console.log(
+    '  ✓ clubMatchesTheme_ and FootyUI.isClubMatch reject all 6 rival/homonym pairs and accept official aliases'
+  );
+}
+
+function testClubConnectAntiSpoilerSurnameRedaction() {
+  const playersWithMbappe = [
+    'Achraf Hakimi',
+    'Kylian Mbappé',
+    'Marco Verratti',
+    'Frenkie de Jong',
+    'Virgil van Dijk',
+  ];
+
+  // Surname-only leak ("Mbappe") for hidden "Kylian Mbappé" must be redacted
+  {
+    const res = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 71,
+        theme: 'Club Connect',
+        guess: 'Arsenal',
+        players: playersWithMbappe,
+        revealedCount: 1,
+        context: 'Revealed hint players (1/5): Achraf Hakimi.',
+      },
+      {
+        accepted: false,
+        club: '',
+        reason: 'Mbappe never played for Arsenal.',
+      }
+    );
+    assertRejectedCleanly('club_connect surname-only leak redaction', res);
+    assert(
+      !res.response.reason.toLowerCase().includes('mbappe'),
+      `Expected surname-only leak "Mbappe" to be redacted, got: ${res.response.reason}`
+    );
+  }
+
+  // Common particles ("de", "van") should not falsely trigger redaction
+  {
+    const res = invokeVarCheck(
+      {
+        gameId: 'club_connect',
+        puzzleNum: 72,
+        theme: 'Club Connect',
+        guess: 'Real Madrid',
+        players: playersWithMbappe,
+        revealedCount: 1,
+        context: 'Revealed hint players (1/5): Achraf Hakimi.',
+      },
+      {
+        accepted: false,
+        club: '',
+        reason: 'Not all players represented Real Madrid de Espana in senior football.',
+      }
+    );
+    assertRejectedCleanly('club_connect particle non-spoiler preserved', res);
+    assert.strictEqual(
+      res.response.reason,
+      'Not all players represented Real Madrid de Espana in senior football.'
+    );
+  }
+
+  console.log(
+    '  ✓ Club Connect anti-spoiler redaction catches surname-only leaks while ignoring common particles'
+  );
+}
+
+function testAbbreviatedClubsServerClientParity() {
+  const { sandbox } = loadGasSandbox({});
+
+  const abbreviatedClubs = [
+    ['Atl. Madrileño', 'Played for Atlético Madrileño in 2021.'],
+    ['Atl. Nacional', 'Won Copa Libertadores with Atlético Nacional.'],
+    ['C. Rizespor', 'Transferred to Çaykur Rizespor in 2022.'],
+    ['E. Frankfurt', 'Scored 20 goals for Eintracht Frankfurt.'],
+    ['F. Düsseldorf', 'Loaned to Fortuna Düsseldorf in 2019.'],
+    ['G. Bordeaux', 'Started career at Girondins de Bordeaux.'],
+    ['Indep. Santa Fe', 'Played for Independiente Santa Fe in Colombia.'],
+    ['Ph. Union Acad', 'Graduated from Philadelphia Union Academy.'],
+    ['Vit. Guimarães', 'Signed for Vitória Guimarães in 2020.'],
+  ];
+
+  for (const [abbrevClub, fullEvidence] of abbreviatedClubs) {
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(fullEvidence, abbrevClub),
+      true,
+      `GAS evidenceMentionsClub_ must match "${abbrevClub}" against "${fullEvidence}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(fullEvidence, abbrevClub),
+      true,
+      `FootyUI.evidenceMentionsClub must match "${abbrevClub}" against "${fullEvidence}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_('Played only for Real Madrid and Chelsea.', abbrevClub),
+      false,
+      `GAS evidenceMentionsClub_ must reject unrelated evidence for "${abbrevClub}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub('Played only for Real Madrid and Chelsea.', abbrevClub),
+      false,
+      `FootyUI.evidenceMentionsClub must reject unrelated evidence for "${abbrevClub}"`
+    );
+  }
+
+  // Verify player_chain.js handleVarApproved accepts abbreviated clubs with full-name evidence
+  const handleSrc = extractFunctionFromSource('src/engines/player_chain.js', 'handleVarApproved');
+  let addCalls = 0;
+  const ctx = {
+    activeGameData: {
+      steps: [{ step_number: 1, active_clubs: ['E. Frankfurt', 'Vit. Guimarães', 'G. Bordeaux'] }],
+    },
+    activeStepIndex: 0,
+    guessedPlayers: [],
+    stepRecords: [],
+    livesCtrl: { add: () => addCalls++ },
+    wrongGuesses: { delete: () => {} },
+    document: { getElementById: () => null, querySelectorAll: () => [] },
+    FootyUI: { normalizeStr, stripClubAffixes, evidenceMentionsClub, toast: () => {} },
+    FootyI18n: { t: () => '' },
+    saveSessionProgress: () => {},
+    renderChainUI: () => {},
+    updateActiveStepPanel: () => {},
+    saveCurrentProgress: () => {},
+    endGame: () => {},
+  };
+  vm.createContext(ctx);
+  vm.runInContext(handleSrc, ctx);
+
+  assert.strictEqual(
+    ctx.handleVarApproved('Abbrev Test Player', {
+      club: 'Eintracht Frankfurt',
+      reason: 'Played for Eintracht Frankfurt, Vitória Guimarães, and Girondins de Bordeaux.',
+    }),
+    true,
+    'player_chain.js must accept server-approved abbreviated clubs'
+  );
+  assert.strictEqual(addCalls, 1);
+
+  console.log(
+    '  ✓ FootyUI.evidenceMentionsClub and GAS evidenceMentionsClub_ agree on all 9 abbreviated clubs from daily_player_chain_games.csv'
+  );
+}
+
 function testNormalizeVarTextLatinFoldingParity() {
   const { sandbox } = loadGasSandbox({});
-  const normSrc = fs
-    .readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'normalization.js'), 'utf8')
-    .replace(/^export\s+/gm, '');
-  const clientSandbox = {};
-  vm.createContext(clientSandbox);
-  vm.runInContext(`${normSrc}\nthis.normalizeStr = normalizeStr;`, clientSandbox, {
-    filename: 'src/footy-ui/js/normalization.js',
-  });
-  const clientNormalize = clientSandbox.normalizeStr;
+  const clientNormalize = normalizeStr;
 
   const samples = [
     'Martin Ødegaard',
@@ -1467,6 +1987,10 @@ function runAll() {
   testClubModesVarAndPolicyAlignment();
   testClubConnectAndTransferDestinationGuards();
   testPlayerChainStructuredAndFallbackParsing();
+  testNationalityModeAndThisAndThatStructuredGuards();
+  testRivalClubRejectionAndAliasMatching();
+  testClubConnectAntiSpoilerSurnameRedaction();
+  testAbbreviatedClubsServerClientParity();
   testNormalizeVarTextLatinFoldingParity();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }

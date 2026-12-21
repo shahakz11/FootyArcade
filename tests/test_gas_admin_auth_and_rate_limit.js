@@ -513,7 +513,7 @@ function runTests() {
       { type: 'var_check', gameId: 'top_transfers', guess: '   ' },
       { type: 'var_check', gameId: 'top_transfers', guess: 'A'.repeat(101) },
       { type: 'var_check', gameId: 'top_transfers', guess: 'Messi', theme: 'T'.repeat(201) },
-      { type: 'var_check', gameId: 'top_transfers', guess: 'Messi', context: 'C'.repeat(501) },
+      { type: 'var_check', gameId: 'top_transfers', guess: 'Messi', context: 'C'.repeat(601) },
     ];
 
     for (const payload of badCases) {
