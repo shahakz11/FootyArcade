@@ -360,7 +360,7 @@
 
         // Last cell: Actions & outcome
         const actionsTd = document.createElement('td');
-        actionsTd.className = 'py-3 px-3 text-center';
+        actionsTd.className = 'py-2 px-1.5 sm:py-3 sm:px-3 text-center';
 
         const actionsDiv = document.createElement('div');
         actionsDiv.id = `row-actions-${i}`;
@@ -369,17 +369,22 @@
           actionsDiv.style.display = 'none';
         }
 
+        const hintBtnBaseClass =
+          'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors';
+        const hintBtnActiveClass = `${hintBtnBaseClass} bg-accent/10 border-accent/30 text-accent hover:bg-accent/20 hover:border-accent/50`;
+        const hintBtnUsedClass = `${hintBtnBaseClass} bg-correct/10 border-correct/20 text-correct/50 cursor-default`;
+
         const hintBtn = document.createElement('button');
         hintBtn.type = 'button';
         hintBtn.id = `hint-btn-${i}`;
-        hintBtn.className = 'text-accent hover:text-correct transition-colors';
+        hintBtn.className = hasHints ? hintBtnUsedClass : hintBtnActiveClass;
         hintBtn.title = hintAria;
         hintBtn.setAttribute('aria-label', hintAria);
         if (hasHints) hintBtn.disabled = true;
         hintBtn.addEventListener('click', () => revealHint(i));
         const hintIcon = document.createElement('span');
         hintIcon.className = hasHints
-          ? 'material-symbols-outlined text-lg text-correct/40'
+          ? 'material-symbols-outlined text-lg text-correct/50'
           : 'material-symbols-outlined text-lg';
         hintIcon.setAttribute('aria-hidden', 'true');
         hintIcon.textContent = hasHints ? 'check_circle' : 'lightbulb';
@@ -388,7 +393,8 @@
         const revealBtn = document.createElement('button');
         revealBtn.type = 'button';
         revealBtn.id = `reveal-btn-${i}`;
-        revealBtn.className = 'text-accent hover:text-correct transition-colors';
+        revealBtn.className =
+          'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 text-on-surface-variant hover:bg-white/10 hover:text-white hover:border-white/25 transition-colors';
         revealBtn.title = revealAria;
         revealBtn.setAttribute('aria-label', revealAria);
         revealBtn.addEventListener('click', () => revealPlayerRow(i));
@@ -434,8 +440,10 @@
       const disableHintBtn = () => {
         if (btn) {
           btn.disabled = true;
+          btn.className =
+            'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors bg-correct/10 border-correct/20 text-correct/50 cursor-default';
           btn.innerHTML =
-            '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
+            '<span class="material-symbols-outlined text-lg text-correct/50" aria-hidden="true">check_circle</span>';
         }
       };
       if (
