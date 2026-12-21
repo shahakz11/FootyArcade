@@ -80,8 +80,16 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
+from types import MappingProxyType
+
 from scripts.player_catalog_cache import (
+    build_verifier_player_indexes,
+    evict_json_cache_path,
     load_cached_derived_stat_view,
+    load_cached_player_resolver,
+    load_cached_shard_player_ids,
+    load_cached_verifier_club_indexes,
+    load_cached_verifier_player_indexes,
     load_career_db_cached,
     load_json_cached,
     load_raw_all_players,
@@ -347,6 +355,57 @@ def _build_primary_club_catalog_index(all_clubs):
             if ckey and ckey not in primary_by_canon:
                 primary_by_canon[ckey] = entry
     return primary_by_name, primary_by_canon
+
+
+def _matches_cached_sequence(candidate, cached):
+    """Returns True only when `candidate` matches the exact in-memory items of `cached`."""
+    if candidate is cached:
+        return True
+    if not isinstance(candidate, (list, tuple)) or not isinstance(cached, (list, tuple)):
+        return False
+    if len(candidate) != len(cached):
+        return False
+    return all(a is b for a, b in zip(candidate, cached))
+
+
+def _build_verifier_club_index_bundle(all_clubs):
+    """Builds a read-only club lookup bundle for PuzzleVerifier."""
+    primary_by_name, primary_by_canon = _build_primary_club_catalog_index(all_clubs)
+    club_primary_names = set()
+    selectable_club_norms = set()
+    selectable_club_canons = set()
+    for c in all_clubs:
+        if isinstance(c, dict):
+            cname = c.get("name", "")
+            stripped = (cname or "").strip()
+            if stripped:
+                club_primary_names.add(stripped)
+        elif isinstance(c, str):
+            cname = c
+        else:
+            cname = ""
+        if not cname:
+            continue
+        norm = footy_normalize_club_str(cname)
+        if norm:
+            selectable_club_norms.add(norm)
+            canon = footy_canonical_club(norm)
+            if canon:
+                selectable_club_canons.add(canon)
+
+    return MappingProxyType(
+        {
+            "primary_clubs_by_name": MappingProxyType(primary_by_name),
+            "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+            "club_primary_names": frozenset(club_primary_names),
+            "_selectable_club_norms": frozenset(selectable_club_norms),
+            "_selectable_club_canons": frozenset(selectable_club_canons),
+        }
+    )
+
+
+def _build_verifier_club_index_bundle_from_path(clubs_path):
+    return _build_verifier_club_index_bundle(load_json_cached(clubs_path))
 
 
 def _python_is_club_match(guess_obj, target_obj):
@@ -1187,69 +1246,63 @@ class PuzzleVerifier:
         self.strict_league_data = strict_league_data
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
         self._shard_player_ids = None
-        self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(
-            self.all_clubs
+
+        clubs_path = os.path.abspath("all_clubs.json") if os.path.exists("all_clubs.json") else None
+        if clubs_path is not None and _matches_cached_sequence(
+            self.all_clubs, load_json_cached(clubs_path)
+        ):
+            club_indexes = load_cached_verifier_club_indexes(
+                clubs_path, builder=_build_verifier_club_index_bundle_from_path
+            )
+        else:
+            club_indexes = _build_verifier_club_index_bundle(self.all_clubs)
+
+        players_path = (
+            os.path.abspath("all_players.json") if os.path.exists("all_players.json") else None
         )
-        self.player_ids_in_all = set()
-        self._player_ids = set()
-        self.players_by_id = {}
-        self.nationality_set = set()
-        self._player_nationalities_by_norm = {}
-        self.player_exact_names = set()
-        self.player_exact_nationalities = {}
-        nat_norm_cache = {}
-        for p in self.all_players:
-            if not isinstance(p, dict):
-                continue
-            raw_pid = p.get("player_id")
-            if raw_pid is not None:
-                pid_str = str(raw_pid)
-                self.player_ids_in_all.add(pid_str)
-                pid_stripped = pid_str.strip()
-                if pid_stripped:
-                    self._player_ids.add(pid_stripped)
-                    self.players_by_id[pid_stripped] = p
-            raw_name = p.get("Name") or ""
-            pname = raw_name.strip()
-            if pname:
-                self.player_exact_names.add(pname)
-            raw_nat = p.get("Nationality")
-            if raw_nat:
-                norm_nat = nat_norm_cache.get(raw_nat)
-                if norm_nat is None:
-                    norm_nat = normalize_str(raw_nat)
-                    nat_norm_cache[raw_nat] = norm_nat
-                self.nationality_set.add(norm_nat)
-            p_nat = (raw_nat or "").strip()
-            if p_nat:
-                canon_nat = normalize_nationality(p_nat)
-                p_name_norm = normalize_str(raw_name)
-                if p_name_norm:
-                    self._player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
-                for alias in p.get("Aliases") or p.get("aliases") or []:
-                    alias_norm = normalize_str(alias)
-                    if alias_norm:
-                        self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(
-                            canon_nat
-                        )
-                if pname and canon_nat:
-                    self.player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
+        if players_path is not None and _matches_cached_sequence(
+            self.all_players, load_raw_all_players(players_path)
+        ):
+            player_indexes = load_cached_verifier_player_indexes(players_path)
+            self._cached_players_path = players_path
+        else:
+            player_indexes = build_verifier_player_indexes(self.all_players)
+            self._cached_players_path = None
+
+        self.primary_clubs_by_name = club_indexes["primary_clubs_by_name"]
+        self.primary_clubs_by_canon = club_indexes["primary_clubs_by_canon"]
+        self.club_primary_names = club_indexes["club_primary_names"]
+
+        self.player_ids_in_all = player_indexes["player_ids_in_all"]
+        self._player_ids = player_indexes["_player_ids"]
+        self.players_by_id = player_indexes["players_by_id"]
+        self.nationality_set = player_indexes["nationality_set"]
+        self._player_nationalities_by_norm = player_indexes["_player_nationalities_by_norm"]
+        self.player_exact_names = player_indexes["player_exact_names"]
+        self.player_exact_nationalities = player_indexes["player_exact_nationalities"]
+
         self._played_with_pair_clubs = None
         self._played_with_pair_counts = None
         self.canonical_nationalities = get_canonical_nationalities()
-        self.club_primary_names = {
-            (c.get("name") or "").strip()
-            for c in self.all_clubs
-            if isinstance(c, dict) and (c.get("name") or "").strip()
-        }
         self.issues = []
         self.fixes = []
         self.ai_checks = []
         self.skipped_league_checks = []
         self._tat_engine = None
-        self._selectable_club_norms = set()
-        self._selectable_club_canons = set()
-        self._rebuild_selectable_club_index()
+        self._player_resolver_cache = None
+        self._player_resolver_list_ref = None
+        self._player_resolver_len = None
+
+        if self.fix_mode and not self.dry_run:
+            self.all_clubs = list(self.all_clubs)
+            self.all_players = list(self.all_players)
+            self.club_set = set(self.club_set)
+            self.player_set = set(self.player_set)
+            self._selectable_club_norms = set(club_indexes["_selectable_club_norms"])
+            self._selectable_club_canons = set(club_indexes["_selectable_club_canons"])
+        else:
+            self._selectable_club_norms = club_indexes["_selectable_club_norms"]
+            self._selectable_club_canons = club_indexes["_selectable_club_canons"]
 
     def _rebuild_selectable_club_index(self):
         """Precompute normalized and FootyUI.canonicalClub keys for selectable club names in all_clubs.json."""
@@ -1410,41 +1463,8 @@ class PuzzleVerifier:
         """Lazily load all unpacked player_ids from exported games/catalog/players/*.json shards."""
         if self._shard_player_ids is not None:
             return self._shard_player_ids
-        from scripts.alias_utils import make_custom_player_id
-
         shard_dir = os.path.join(PROJECT_ROOT, "games", "catalog", "players")
-        ids = set()
-        if os.path.isdir(shard_dir):
-            for fname in os.listdir(shard_dir):
-                if not fname.endswith(".json") or fname.startswith("_"):
-                    continue
-                fpath = os.path.join(shard_dir, fname)
-                try:
-                    with open(fpath, "r", encoding="utf-8") as f:
-                        rows = json.load(f)
-                except Exception:
-                    continue
-                if not isinstance(rows, list):
-                    continue
-                for row in rows:
-                    if not isinstance(row, list) or len(row) < 4:
-                        continue
-                    has_explicit = (
-                        len(row) > 4
-                        and not isinstance(row[4], list)
-                        and row[4] is not None
-                        and row[4] != ""
-                    )
-                    if has_explicit:
-                        pid = (
-                            make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
-                            if row[4] == "p"
-                            else row[4]
-                        )
-                    else:
-                        pid = make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
-                    ids.add(str(pid))
-        self._shard_player_ids = ids
+        self._shard_player_ids = load_cached_shard_player_ids(shard_dir)
         return self._shard_player_ids
 
     def _get_legend_crosswalk(self):
@@ -3376,13 +3396,35 @@ class PuzzleVerifier:
         return question, summary_str, {"type": "passport_fc", "club": club, "steps": step_combos}
 
     def _get_player_resolver(self):
-        if not hasattr(self, "_player_resolver_cache") or self._player_resolver_cache is None:
+        current_len = len(self.all_players) if isinstance(self.all_players, (list, tuple)) else None
+        if (
+            getattr(self, "_player_resolver_cache", None) is not None
+            and self.all_players is getattr(self, "_player_resolver_list_ref", None)
+            and current_len == getattr(self, "_player_resolver_len", None)
+        ):
+            return self._player_resolver_cache
+
+        cached_path = getattr(self, "_cached_players_path", None)
+        if cached_path and os.path.exists(cached_path):
+            candidate_path = cached_path
+        elif os.path.exists("all_players.json"):
+            candidate_path = os.path.abspath("all_players.json")
+        else:
+            candidate_path = None
+
+        if candidate_path is not None and _matches_cached_sequence(
+            self.all_players, load_raw_all_players(candidate_path)
+        ):
+            resolver = load_cached_player_resolver(path=candidate_path, root_dir=PROJECT_ROOT)
+        else:
             from scripts.alias_utils import CanonicalPlayerResolver
 
-            self._player_resolver_cache = CanonicalPlayerResolver(
-                all_players=self.all_players, root_dir=PROJECT_ROOT
-            )
-        return self._player_resolver_cache
+            resolver = CanonicalPlayerResolver(all_players=self.all_players, root_dir=PROJECT_ROOT)
+
+        self._player_resolver_cache = resolver
+        self._player_resolver_list_ref = self.all_players
+        self._player_resolver_len = current_len
+        return resolver
 
     def audit_anyone_but(self, puzzle_num):
         game_data, _ = load_anyone_but(puzzle_num)
@@ -5238,6 +5280,7 @@ class PuzzleVerifier:
         if any(f["action"] == "add_club" for f in self.fixes):
             with open("all_clubs.json", "w", encoding="utf-8") as f:
                 json.dump(self.all_clubs, f, indent=2, ensure_ascii=False)
+            evict_json_cache_path("all_clubs.json")
             print(
                 f"  [Auto-Sync] Updated all_clubs.json (+{sum(1 for f in self.fixes if f['action'] == 'add_club')} clubs)"
             )
@@ -5245,6 +5288,7 @@ class PuzzleVerifier:
         if any(f["action"] == "add_player" for f in self.fixes):
             with open("all_players.json", "w", encoding="utf-8") as f:
                 json.dump(self.all_players, f, indent=2, ensure_ascii=False)
+            evict_json_cache_path("all_players.json")
             print("  [Auto-Sync] Updated all_players.json with verified players")
 
         return applied_count

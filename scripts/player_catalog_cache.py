@@ -19,6 +19,10 @@ Exposes:
   - load_json_cached(path)
   - evict_json_cache_path(path)
   - load_cached_derived_stat_view(view_name, path, builder)
+  - load_cached_verifier_club_indexes(path, builder=None)
+  - load_cached_verifier_player_indexes(path=None, builder=None)
+  - load_cached_player_resolver(path=None, alias_config=None, root_dir=None)
+  - load_cached_shard_player_ids(shard_dir=None)
   - get_player_catalog_cache_key(path=None, alias_config=None, root_dir=None)
   - clear_player_catalog_cache()
 """
@@ -27,24 +31,33 @@ import json
 import os
 import pickle
 import re
+from types import MappingProxyType
 
 try:
     from scripts.alias_utils import (
+        CanonicalPlayerResolver,
+        canonicalize_club_key,
         canonicalize_country,
         filter_and_canonicalize_players,
         get_config_path,
         load_aliases_config,
+        make_custom_player_id,
         normalize_entity_id,
         normalize_search_text,
+        normalize_text,
     )
 except ImportError:
     from alias_utils import (
+        CanonicalPlayerResolver,
+        canonicalize_club_key,
         canonicalize_country,
         filter_and_canonicalize_players,
         get_config_path,
         load_aliases_config,
+        make_custom_player_id,
         normalize_entity_id,
         normalize_search_text,
+        normalize_text,
     )
 
 try:
@@ -55,6 +68,7 @@ except ImportError:
 _DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 _DEFAULT_ALL_PLAYERS_PATH = os.path.join(_DEFAULT_ROOT_DIR, "all_players.json")
 _DEFAULT_CAREER_DB_PATH = os.path.join(_DEFAULT_ROOT_DIR, ".player_career_db.pkl")
+_DEFAULT_SHARD_DIR = os.path.join(_DEFAULT_ROOT_DIR, "games", "catalog", "players")
 
 _MISSING = object()
 _INVISIBLE_MARKS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
@@ -69,6 +83,8 @@ _TRAILING_WORD_ALL_RE = re.compile(r"\s+all$", re.IGNORECASE)
 #   _CAREER_DB_CACHE: (abs_path, mtime_ns, size) -> unpickled .player_career_db.pkl payload
 #   _JSON_CACHE: (abs_path, mtime_ns, size) -> parsed JSON payload
 #   _DERIVED_STAT_CACHE: view_name -> {(abs_path, mtime_ns, size): derived_value}
+#   _PLAYER_RESOLVER_CACHE: (abs_path, mtime_ns, size, alias_config_key, abs_root_dir) -> CanonicalPlayerResolver
+#   _SHARD_PLAYER_IDS_CACHE: (abs_shard_dir, sorted_file_stat_signature) -> frozenset of player_id strings
 _RAW_CACHE = {}
 _CANONICAL_CACHE = {}
 _SORTED_CANONICAL_CACHE = {}
@@ -76,6 +92,8 @@ _CANONICAL_INDEX_CACHE = {}
 _CAREER_DB_CACHE = {}
 _JSON_CACHE = {}
 _DERIVED_STAT_CACHE = {}
+_PLAYER_RESOLVER_CACHE = {}
+_SHARD_PLAYER_IDS_CACHE = {}
 
 
 def _resolve_players_path(path=None):
@@ -169,9 +187,14 @@ def load_json_cached(path):
 
 
 def evict_json_cache_path(path):
-    """Evicts any cached JSON entries for `path` (useful immediately after atomic writes)."""
+    """Evicts any cached JSON and derived entries for `path` (useful immediately after atomic writes)."""
     abs_path = os.path.abspath(path)
     _evict_stale_path_entries(_JSON_CACHE, abs_path, None)
+    _evict_stale_path_entries(_RAW_CACHE, abs_path, None)
+    _evict_stale_path_entries(_CANONICAL_CACHE, abs_path, None)
+    _evict_stale_path_entries(_SORTED_CANONICAL_CACHE, abs_path, None)
+    _evict_stale_path_entries(_CANONICAL_INDEX_CACHE, abs_path, None)
+    _evict_stale_path_entries(_PLAYER_RESOLVER_CACHE, abs_path, None)
     for view_cache in _DERIVED_STAT_CACHE.values():
         _evict_stale_path_entries(view_cache, abs_path, None)
 
@@ -410,6 +433,248 @@ def load_canonical_player_indexes(path=None, alias_config=None, root_dir=None):
     return indexes
 
 
+def _normalize_verifier_str(s):
+    if not s or not isinstance(s, str):
+        return ""
+    return normalize_text(
+        s,
+        strip_invisible=True,
+        latin_map="icelandic_full",
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
+
+
+def build_verifier_player_indexes(all_players):
+    """Builds a read-only player lookup bundle for PuzzleVerifier from a player sequence."""
+    player_ids_in_all = set()
+    player_ids = set()
+    players_by_id = {}
+    nationality_set = set()
+    player_nationalities_by_norm = {}
+    player_exact_names = set()
+    player_exact_nationalities = {}
+    nat_norm_cache = {}
+    canon_nat_cache = {}
+
+    for p in all_players:
+        if not isinstance(p, dict):
+            continue
+        raw_pid = p.get("player_id")
+        if raw_pid is not None:
+            pid_str = str(raw_pid)
+            player_ids_in_all.add(pid_str)
+            pid_stripped = pid_str.strip()
+            if pid_stripped:
+                player_ids.add(pid_stripped)
+                players_by_id[pid_stripped] = p
+        raw_name = p.get("Name") or ""
+        pname = raw_name.strip()
+        if pname:
+            player_exact_names.add(pname)
+        raw_nat = p.get("Nationality")
+        if raw_nat:
+            norm_nat = nat_norm_cache.get(raw_nat)
+            if norm_nat is None:
+                norm_nat = _normalize_verifier_str(raw_nat)
+                nat_norm_cache[raw_nat] = norm_nat
+            nationality_set.add(norm_nat)
+        p_nat = (raw_nat or "").strip()
+        if p_nat:
+            canon_nat = canon_nat_cache.get(p_nat)
+            if canon_nat is None:
+                canon_nat = normalize_nationality(p_nat)
+                canon_nat_cache[p_nat] = canon_nat
+            p_name_norm = _normalize_verifier_str(raw_name)
+            if p_name_norm:
+                player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
+            for alias in p.get("Aliases") or p.get("aliases") or []:
+                alias_norm = _normalize_verifier_str(alias)
+                if alias_norm:
+                    player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
+            if pname and canon_nat:
+                player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
+
+    return MappingProxyType(
+        {
+            "player_ids_in_all": frozenset(player_ids_in_all),
+            "_player_ids": frozenset(player_ids),
+            "players_by_id": MappingProxyType(players_by_id),
+            "nationality_set": frozenset(nationality_set),
+            "_player_nationalities_by_norm": MappingProxyType(
+                {k: frozenset(v) for k, v in player_nationalities_by_norm.items()}
+            ),
+            "player_exact_names": frozenset(player_exact_names),
+            "player_exact_nationalities": MappingProxyType(
+                {k: frozenset(v) for k, v in player_exact_nationalities.items()}
+            ),
+        }
+    )
+
+
+def _default_verifier_club_index_builder(clubs_path):
+    all_clubs = load_json_cached(clubs_path)
+    primary_by_name = {}
+    primary_by_canon = {}
+    club_primary_names = set()
+    for c in all_clubs:
+        if isinstance(c, dict) and c.get("name"):
+            name = c["name"].strip()
+            if name:
+                club_primary_names.add(name)
+            cid = normalize_entity_id(
+                c.get("club_id") if c.get("club_id") is not None else c.get("id")
+            )
+            entry = MappingProxyType(
+                {
+                    "name": name,
+                    "club_id": cid,
+                    "aliases": tuple(c.get("aliases") or ()),
+                }
+            )
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+        elif isinstance(c, str) and c.strip():
+            name = c.strip()
+            entry = MappingProxyType({"name": name, "club_id": None, "aliases": ()})
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+    return MappingProxyType(
+        {
+            "primary_clubs_by_name": MappingProxyType(primary_by_name),
+            "primary_clubs_by_canon": MappingProxyType(primary_by_canon),
+            "club_primary_names": frozenset(club_primary_names),
+            "_selectable_club_norms": frozenset(),
+            "_selectable_club_canons": frozenset(),
+        }
+    )
+
+
+def load_cached_verifier_club_indexes(path, builder=None):
+    """
+    Caches a read-only PuzzleVerifier club index bundle for `path` keyed by
+    `(abspath, mtime_ns, size)`.
+    """
+    build_fn = builder if builder is not None else _default_verifier_club_index_builder
+    return load_cached_derived_stat_view("verifier_club_indexes", path, build_fn)
+
+
+def load_cached_verifier_player_indexes(path=None, builder=None):
+    """
+    Caches a read-only PuzzleVerifier player index bundle for `path` keyed by
+    `(abspath, mtime_ns, size)`.
+    """
+    abs_path = _resolve_players_path(path)
+    build_fn = (
+        builder
+        if builder is not None
+        else (lambda p: build_verifier_player_indexes(load_raw_all_players(p)))
+    )
+    return load_cached_derived_stat_view("verifier_player_indexes", abs_path, build_fn)
+
+
+def load_cached_player_resolver(path=None, alias_config=None, root_dir=None):
+    """
+    Builds and caches a shared read-only `CanonicalPlayerResolver` keyed by
+    `(abs_players_path, mtime_ns, size, alias_config_key, abs_root_dir)`.
+    """
+    abs_path = _resolve_players_path(path)
+    abs_root = os.path.abspath(root_dir) if root_dir is not None else _DEFAULT_ROOT_DIR
+    catalog_key = get_player_catalog_cache_key(
+        path=abs_path,
+        alias_config=alias_config,
+        root_dir=abs_root,
+    )
+    key = (*catalog_key, abs_root)
+    cached = _PLAYER_RESOLVER_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    raw_players = load_raw_all_players(abs_path)
+    cfg = alias_config if alias_config is not None else load_aliases_config(abs_root)
+    resolver = CanonicalPlayerResolver(
+        all_players=raw_players,
+        aliases_config=cfg,
+        root_dir=abs_root,
+    )
+    _evict_stale_path_entries(_PLAYER_RESOLVER_CACHE, abs_path, key)
+    _PLAYER_RESOLVER_CACHE[key] = resolver
+    return resolver
+
+
+def load_cached_shard_player_ids(shard_dir=None):
+    """
+    Loads and caches the `frozenset` of unpacked player_id strings from
+    `games/catalog/players/*.json`, keyed by `(abs_shard_dir, sorted_file_stat_signature)`
+    computed in a single `os.scandir` pass.
+    """
+    abs_dir = os.path.abspath(shard_dir) if shard_dir is not None else _DEFAULT_SHARD_DIR
+    if not os.path.isdir(abs_dir):
+        _evict_stale_path_entries(_SHARD_PLAYER_IDS_CACHE, abs_dir, None)
+        return frozenset()
+
+    entries = []
+    with os.scandir(abs_dir) as it:
+        for entry in it:
+            fname = entry.name
+            if not fname.endswith(".json") or fname.startswith("_"):
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+            except OSError:
+                continue
+            entries.append((fname, st.st_mtime_ns, st.st_size))
+    entries.sort()
+
+    key = (abs_dir, tuple(entries))
+    cached = _SHARD_PLAYER_IDS_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    ids = set()
+    for fname, _mtime_ns, _size in entries:
+        fpath = os.path.join(abs_dir, fname)
+        try:
+            with open(fpath, "r", encoding="utf-8") as f:
+                rows = json.load(f)
+        except Exception:
+            continue
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 4:
+                continue
+            has_explicit = (
+                len(row) > 4
+                and not isinstance(row[4], list)
+                and row[4] is not None
+                and row[4] != ""
+            )
+            if has_explicit:
+                pid = (
+                    make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
+                    if row[4] == "p"
+                    else row[4]
+                )
+            else:
+                pid = make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
+            ids.add(str(pid))
+
+    result = frozenset(ids)
+    _evict_stale_path_entries(_SHARD_PLAYER_IDS_CACHE, abs_dir, key)
+    _SHARD_PLAYER_IDS_CACHE[key] = result
+    return result
+
+
 def clear_player_catalog_cache():
     """Clears all cached player catalog, career DB, JSON registry, and derived index entries."""
     _RAW_CACHE.clear()
@@ -419,3 +684,5 @@ def clear_player_catalog_cache():
     _CAREER_DB_CACHE.clear()
     _JSON_CACHE.clear()
     _DERIVED_STAT_CACHE.clear()
+    _PLAYER_RESOLVER_CACHE.clear()
+    _SHARD_PLAYER_IDS_CACHE.clear()
