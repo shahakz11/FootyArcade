@@ -1,0 +1,319 @@
+'use strict';
+
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const zlib = require('node:zlib');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const EN_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.js'), 'utf8');
+const ES_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
+const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.min.js'), 'utf8');
+
+function loadI18n(code, pathname = '/', hreflangMap = {}) {
+  const storage = {};
+  const sandbox = {
+    URL,
+    localStorage: {
+      getItem: (k) => (k in storage ? storage[k] : null),
+      setItem: (k, v) => {
+        storage[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete storage[k];
+      },
+    },
+    location: {
+      pathname,
+      search: '',
+      hash: '',
+      origin: 'https://playmaker.best',
+      href: 'https://playmaker.best' + pathname,
+    },
+    document: {
+      readyState: 'complete',
+      addEventListener() {},
+      querySelector(sel) {
+        const m = sel.match(/hreflang="([^"]+)"/);
+        if (m && hreflangMap[m[1]]) {
+          return { getAttribute: () => hreflangMap[m[1]] };
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+  return { i18n: sandbox.window.FootyI18n, sandbox, storage };
+}
+
+// 1. Public API contract parity on both locale bundles
+{
+  const srcApi = Object.keys(loadI18n(SRC_CODE, '/').i18n).sort();
+  const enApi = Object.keys(loadI18n(EN_CODE, '/').i18n).sort();
+  const esApi = Object.keys(loadI18n(ES_CODE, '/es/').i18n).sort();
+  assert.deepStrictEqual(enApi, srcApi, 'EN bundle must preserve full window.FootyI18n API');
+  assert.deepStrictEqual(esApi, srcApi, 'ES bundle must preserve full window.FootyI18n API');
+}
+
+// 2. Full EN translation parity across all keys
+{
+  const { i18n: srcEn } = loadI18n(SRC_CODE, '/games/top_transfers.html');
+  const { i18n: minEn } = loadI18n(EN_CODE, '/games/top_transfers.html');
+  const enKeys = Object.keys(srcEn.TRANSLATIONS.en);
+  assert.ok(enKeys.length >= 489, `Expected >= 489 EN keys, got ${enKeys.length}`);
+  assert.strictEqual(Object.keys(minEn.TRANSLATIONS.en).length, enKeys.length);
+  assert.strictEqual(
+    Object.keys(minEn.TRANSLATIONS.es).length,
+    0,
+    'EN bundle TRANSLATIONS.es must be empty'
+  );
+
+  for (const key of enKeys) {
+    assert.strictEqual(minEn.t(key), srcEn.t(key), `EN bundle mismatch for key "${key}"`);
+  }
+  assert.strictEqual(
+    minEn.t('rarity_share_line', { score: 42, tier: 'Unicorn' }),
+    srcEn.t('rarity_share_line', { score: 42, tier: 'Unicorn' })
+  );
+}
+
+// 3. Full ES translation parity across all keys and Spanish entity translators
+{
+  const { i18n: srcEs } = loadI18n(SRC_CODE, '/es/games/top_transfers.html');
+  const { i18n: minEs } = loadI18n(ES_CODE, '/es/games/top_transfers.html');
+  const esKeys = Object.keys(srcEs.TRANSLATIONS.es);
+  assert.ok(esKeys.length >= 489, `Expected >= 489 ES keys, got ${esKeys.length}`);
+  assert.strictEqual(Object.keys(minEs.TRANSLATIONS.es).length, esKeys.length);
+  assert.strictEqual(
+    Object.keys(minEs.TRANSLATIONS.en).length,
+    0,
+    'ES bundle TRANSLATIONS.en must be empty'
+  );
+
+  for (const key of esKeys) {
+    assert.strictEqual(minEs.t(key), srcEs.t(key), `ES bundle mismatch for key "${key}"`);
+  }
+
+  for (const zone of ['GK', 'DEF', 'MID', 'FWD', 'gk', '']) {
+    assert.strictEqual(minEs.translateZone(zone), srcEs.translateZone(zone));
+  }
+  for (const pos of ['Forward', 'Centre-Back', 'Attacking Midfield', 'Goalkeeper', 'Unknown', '']) {
+    assert.strictEqual(minEs.translatePosition(pos), srcEs.translatePosition(pos));
+  }
+  for (const nat of [
+    'Germany',
+    'Spain',
+    'Ivory Coast',
+    'USA',
+    'South Korea',
+    'Brazil',
+    'Unknown',
+    '',
+  ]) {
+    assert.strictEqual(minEs.translateNationality(nat), srcEs.translateNationality(nat));
+    assert.strictEqual(minEs.translateDemonym(nat), srcEs.translateDemonym(nat));
+  }
+  for (const round of [
+    'Group Stage',
+    'Round of 16 1st leg',
+    'Quarter-Finals 2nd leg',
+    'Semi-Final',
+    'Final',
+    '3. Matchday',
+    'Group B',
+    '',
+  ]) {
+    assert.strictEqual(minEs.translateMatchRound(round), srcEs.translateMatchRound(round));
+  }
+  for (const form of ['4-2-3-1 double 6', '4-4-2 diamond', '4-3-3 attacking', '3-5-2 flat', '']) {
+    assert.strictEqual(minEs.translateFormation(form), srcEs.translateFormation(form));
+  }
+}
+
+// 4. Counterpart URL, switchLanguage, and renderLanguageSwitcher parity on both bundles
+{
+  const paths = [
+    '/',
+    '/games/top_transfers.html',
+    '/leagues/premier-league/',
+    '/leagues/world-cup/',
+    '/guides/football-wordle-games/',
+    '/es/',
+    '/es/games/top_transfers.html',
+    '/es/ligas/premier-league/',
+    '/es/ligas/mundial/',
+    '/es/guias/juegos-wordle-futbol/',
+  ];
+  for (const p of paths) {
+    const isEs = p === '/es' || p.startsWith('/es/');
+    const src = loadI18n(SRC_CODE, p);
+    const min = loadI18n(isEs ? ES_CODE : EN_CODE, p);
+    assert.strictEqual(min.i18n.getCounterpartUrl('en'), src.i18n.getCounterpartUrl('en'));
+    assert.strictEqual(min.i18n.getCounterpartUrl('es'), src.i18n.getCounterpartUrl('es'));
+    assert.strictEqual(min.i18n.renderLanguageSwitcher(), src.i18n.renderLanguageSwitcher());
+
+    const target = isEs ? 'en' : 'es';
+    min.i18n.switchLanguage(target);
+    src.i18n.switchLanguage(target);
+    assert.strictEqual(min.storage.playmaker_lang, target);
+    assert.strictEqual(min.sandbox.location.href, src.sandbox.location.href);
+  }
+}
+
+// 5. modal.js national-team detection works identically with EN bundle
+{
+  const { i18n: srcEn } = loadI18n(SRC_CODE, '/games/top_transfers.html');
+  const { i18n: minEn } = loadI18n(EN_CODE, '/games/top_transfers.html');
+  assert.deepStrictEqual(
+    Object.keys(minEn.NATIONALITIES_ES).sort(),
+    Object.keys(srcEn.NATIONALITIES_ES).sort(),
+    'EN bundle NATIONALITIES_ES must retain exact English country-name keys for modal.js'
+  );
+  // Ensure no Spanish nationality values leaked into EN NATIONALITIES_ES
+  for (const [k, v] of Object.entries(minEn.NATIONALITIES_ES)) {
+    assert.strictEqual(
+      v,
+      k,
+      `EN bundle NATIONALITIES_ES["${k}"] must not hold Spanish value "${v}"`
+    );
+  }
+
+  // Execute real FootyUI.FootyModal celebration GIF query path against EN bundle
+  const fetchedQueries = [];
+  const makeEl = () => ({
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    style: {},
+    setAttribute() {},
+    getAttribute: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    appendChild() {},
+    focus() {},
+    textContent: '',
+    innerHTML: '',
+  });
+  const modalSandbox = {
+    console,
+    URL,
+    URLSearchParams,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: { language: 'en-US', userAgent: 'node-test' },
+    location: {
+      hostname: 'playmaker.best',
+      pathname: '/games/top_transfers.html',
+      search: '',
+      hash: '',
+      origin: 'https://playmaker.best',
+      href: 'https://playmaker.best/games/top_transfers.html',
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {},
+    fetch: async (url) => {
+      fetchedQueries.push(String(url));
+      return { ok: true, status: 200, json: async () => ({ data: [] }) };
+    },
+    document: {
+      readyState: 'loading',
+      documentElement: { lang: 'en', style: { setProperty() {} } },
+      head: { appendChild() {} },
+      body: makeEl(),
+      getElementById: () => makeEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeEl(),
+      addEventListener() {},
+    },
+  };
+  modalSandbox.window = modalSandbox;
+  modalSandbox.self = modalSandbox;
+  modalSandbox.globalThis = modalSandbox;
+  vm.createContext(modalSandbox);
+  vm.runInContext(EN_CODE, modalSandbox);
+  vm.runInContext(UI_CODE, modalSandbox);
+
+  const modal = new modalSandbox.window.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    gifId: 'modal-gif',
+    gifContainerId: 'modal-gif-container',
+  });
+  modal.show({ won: true, targetName: 'Brazil', track: false });
+  assert.ok(
+    fetchedQueries.some((u) => decodeURIComponent(u).includes('Brazil football team')),
+    `Expected national-team celebration query for Brazil, got: ${JSON.stringify(fetchedQueries)}`
+  );
+}
+
+// 6. Negative leakage checks: no opposite-locale strings or Spanish-only lookup maps
+{
+  const { i18n: minEn } = loadI18n(EN_CODE, '/');
+  assert.strictEqual(Object.keys(minEn.POSITIONS_ES).length, 0);
+  assert.strictEqual(Object.keys(minEn.DEMONYMS_ES).length, 0);
+  assert.strictEqual(Object.keys(minEn.ZONES_ES).length, 0);
+
+  const forbiddenInEn = [
+    'Puntuación de Rareza',
+    'Elección más rara',
+    'Centrocampista',
+    'Defensa Central',
+    'Alemania',
+    'Países Bajos',
+    'Costa de Marfil',
+    'estadounidense',
+    'Fase de Grupos',
+    'Octavos de Final',
+    'doble pivote',
+  ];
+  for (const s of forbiddenInEn) {
+    assert.strictEqual(
+      EN_CODE.includes(s),
+      false,
+      `Spanish-only string "${s}" must not appear in games/footy-i18n.en.min.js`
+    );
+  }
+
+  const forbiddenInEs = [
+    'Rarity Score',
+    'Rarest pick',
+    'Lower is rarer',
+    "Today's Challenge",
+    'Back to Arcade',
+    'Cookie Preferences',
+  ];
+  for (const s of forbiddenInEs) {
+    assert.strictEqual(
+      ES_CODE.includes(s),
+      false,
+      `English-only string "${s}" must not appear in games/footy-i18n.es.min.js`
+    );
+  }
+}
+
+// 7. Payload size reduction checks vs combined baseline (41,693 B raw / 17,375 B gz9)
+{
+  const enRaw = Buffer.byteLength(EN_CODE, 'utf8');
+  const esRaw = Buffer.byteLength(ES_CODE, 'utf8');
+  const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
+  const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
+
+  assert.ok(enRaw < 26000, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 31000, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(enGz9 < 11500, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 13500, `ES bundle gz9 size too large: ${esGz9} B`);
+  console.log(
+    `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
+  );
+}

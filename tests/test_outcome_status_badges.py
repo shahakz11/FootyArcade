@@ -200,7 +200,11 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                     )
                 css_m = re.search(r"footy-ui\.min\.css\?v=(\d+)", html)
                 js_m = re.search(r"footy-ui\.min\.js\?v=(\d+)", html)
-                i18n_m = re.search(r"footy-i18n\.min\.js\?v=(\d+)", html)
+                is_es_path = os.path.relpath(fpath, ROOT_DIR).replace(os.sep, "/").startswith("es/")
+                expected_i18n_file = (
+                    "footy-i18n.es.min.js" if is_es_path else "footy-i18n.en.min.js"
+                )
+                i18n_m = re.search(rf"{re.escape(expected_i18n_file)}\?v=(\d+)", html)
                 self.assertTrue(
                     css_m and int(css_m.group(1)) >= 10,
                     f"{fpath} missing bumped footy-ui.min.css?v>=10",
@@ -210,7 +214,7 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                 )
                 self.assertTrue(
                     i18n_m and int(i18n_m.group(1)) >= 8,
-                    f"{fpath} missing bumped footy-i18n.min.js?v>=8",
+                    f"{fpath} missing bumped {expected_i18n_file}?v>=8",
                 )
 
 

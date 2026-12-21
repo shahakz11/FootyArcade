@@ -16,6 +16,7 @@ exclude: |
     games/catalog/|
     data/|
     supabase/|
+    games/footy-ui\.css$|
     .*\.min\.(js|css)$|
     package-lock\.json$|
     video_engine/package-lock\.json$|
@@ -35,9 +36,9 @@ repos:
       - id: check-ast
       - id: check-merge-conflict
       - id: trailing-whitespace
-        files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
+        files: \.(py|js|mjs|cjs|ts|tsx|css|sh|command|yml|yaml|toml)$
       - id: end-of-file-fixer
-        files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
+        files: \.(py|js|mjs|cjs|ts|tsx|css|sh|command|yml|yaml|toml)$
 
   - repo: https://github.com/rhysd/actionlint
     rev: v1.7.12
@@ -51,6 +52,12 @@ repos:
       - id: ruff-format
         args: [--check]
 
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        files: \.(sh|command)$
+
   - repo: local
     hooks:
       - id: eslint
@@ -62,7 +69,12 @@ repos:
         name: prettier
         entry: npx prettier --check
         language: system
-        types_or: [javascript, jsx, ts, tsx]
+        types_or: [javascript, jsx, ts, tsx, css]
+      - id: bash-syntax
+        name: bash syntax check (bash -n)
+        entry: bash -n
+        language: system
+        files: \.(sh|command)$
       - id: video-engine-typecheck
         name: video_engine typecheck (tsc --noEmit)
         entry: npm --prefix video_engine run typecheck

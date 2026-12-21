@@ -300,7 +300,7 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
                     self.assertEqual(
                         len(ids),
                         len(items),
-                        f"{filename}:{row_idx} {id_col} length {len(ids)} != {list_col} length {len(items)}",
+                        f"{filename}:{row_idx} len({id_col})={len(ids)} != len({list_col})={len(items)}",
                     )
                 seen = {}
                 for idx, name in enumerate(items):
@@ -320,17 +320,20 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
                         f"{filename}:{row_idx} duplicate pair: {seen.get(key)!r} vs {name!r} (key={key!r})",
                     )
                     seen[key] = name
+                expected_count = len(seen)
                 if count_col:
                     self.assertEqual(
                         int(r[count_col]),
-                        len(seen),
-                        f"{filename}:{row_idx} {count_col}={r[count_col]} != {len(seen)}",
+                        expected_count,
+                        f"{filename}:{row_idx} {count_col}={r[count_col]} != {expected_count}",
                     )
 
     def test_zero_duplicates_across_all_daily_csvs(self):
         self._audit_csv("daily_player_chain_games.csv", "valid_players", id_col="valid_player_ids")
         self._audit_csv("daily_anyone_but_games.csv", "answers", "answer_count")
-        self._audit_csv("daily_passport_fc_games.csv", "valid_players", "pool_size")
+        self._audit_csv(
+            "daily_passport_fc_games.csv", "valid_players", "pool_size", id_col="valid_player_ids"
+        )
         self._audit_csv("daily_this_and_that_games.csv", "answer_names", "total_answers")
 
     def test_passport_fc_day_121_galatasaray_turkey(self):

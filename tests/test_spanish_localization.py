@@ -108,7 +108,8 @@ class TestSpanishLocalization(unittest.TestCase):
         }
         excluded_files = {
             "games/footy-i18n.js",
-            "games/footy-i18n.min.js",
+            "games/footy-i18n.en.min.js",
+            "games/footy-i18n.es.min.js",
         }
         scanned_extensions = {
             ".js",
@@ -173,7 +174,8 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("TRIVIA DE FÚTBOL", content)
         self.assertIn("SELECCIONA UN RETO", content)
         self.assertIn("TABLA DE POSICIONES", content)
-        self.assertIn("footy-i18n.min.js", content)
+        self.assertIn("footy-i18n.es.min.js", content)
+        self.assertNotIn("footy-i18n.en.min.js", content)
         self.assertIn("footy-shell.min.js", content)
 
     def test_english_hub_hreflang_tags(self):
@@ -230,8 +232,11 @@ class TestSpanishLocalization(unittest.TestCase):
             # Verify relative asset depth in Spanish file (../../)
             self.assertIn('href="../../assets/', es_content)
             self.assertIn('src="../../assets/', es_content)
+            self.assertIn('src="../games/footy-i18n.en.min.js', en_content)
+            self.assertNotIn("footy-i18n.es.min.js", en_content)
             self.assertIn('href="../../games/footy-ui.min.css', es_content)
-            self.assertIn('src="../../games/footy-i18n.min.js', es_content)
+            self.assertIn('src="../../games/footy-i18n.es.min.js', es_content)
+            self.assertNotIn("footy-i18n.en.min.js", es_content)
             self.assertIn('src="../../games/footy-ui.min.js', es_content)
 
             # Verify language switcher element

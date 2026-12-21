@@ -1332,7 +1332,9 @@ class TestGeoParity(unittest.TestCase):
             for u in tree.getroot().findall("sm:url", ns)
         ]
         self.assertEqual(
-            len(url_entries), 104, f"Expected 104 canonical sitemap URLs, found {len(url_entries)}"
+            len(url_entries),
+            118,
+            f"Expected 118 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1483,8 +1485,8 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertEqual(
             collection_page_count,
-            20,
-            f"Expected 20 CollectionPage hubs across sitemap, found {collection_page_count}",
+            34,
+            f"Expected 34 CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,
@@ -1676,6 +1678,85 @@ class TestGeoParity(unittest.TestCase):
                 expected_desc,
                 f"{rel} Organization.description out of sync with freshness_config.json",
             )
+
+    def test_all_templates_have_empty_jsonld_markers(self):
+        """Verify all 12 templates/*_template.html contain empty GEO:JSONLD markers with zero static JSON-LD scripts."""
+        self.assertEqual(len(self.live_games), 12, "Expected 12 live games")
+        for g in self.live_games:
+            gid = g["id"]
+            rel = f"templates/{gid}_template.html"
+            fpath = os.path.join(ROOT_DIR, rel)
+            self.assertTrue(os.path.exists(fpath), f"Missing template: {rel}")
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            start_marker = "<!-- GEO:JSONLD_START -->"
+            end_marker = "<!-- GEO:JSONLD_END -->"
+            start_idx = content.find(start_marker)
+            end_idx = content.find(end_marker)
+            self.assertNotEqual(start_idx, -1, f"{rel} missing {start_marker}")
+            self.assertNotEqual(end_idx, -1, f"{rel} missing {end_marker}")
+            self.assertLess(start_idx, end_idx, f"{rel} {start_marker} must precede {end_marker}")
+
+            between = content[start_idx + len(start_marker) : end_idx]
+            self.assertNotIn(
+                'type="application/ld+json"',
+                between,
+                f"{rel} must not contain static JSON-LD between GEO:JSONLD markers",
+            )
+            self.assertEqual(
+                between.strip(),
+                "",
+                f"{rel} GEO:JSONLD marker pair must be empty, found: {between!r}",
+            )
+            self.assertEqual(
+                len(_extract_jsonld(content)),
+                0,
+                f'{rel} must contain zero <script type="application/ld+json"> blocks',
+            )
+
+    def test_sync_game_template_clears_jsonld_and_requires_markers(self):
+        """Verify sync_game_template clears content between GEO:JSONLD markers and raises ValueError when markers are missing."""
+        import tempfile
+
+        game_cfg = self.live_games[0]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            valid_tpl = os.path.join(tmpdir, "valid_template.html")
+            with open(valid_tpl, "w", encoding="utf-8") as f:
+                f.write(
+                    "<head>\n"
+                    "    <!-- GEO:JSONLD_START -->\n"
+                    '    <script type="application/ld+json">{"@type": "VideoGame"}</script>\n'
+                    "<!-- GEO:JSONLD_END -->\n"
+                    "</head>\n"
+                    "<body>\n"
+                    "<!-- GEO:ARTICLE_START -->\nold\n<!-- GEO:ARTICLE_END -->\n"
+                    "<!-- GEO:HOWTO_FAQ_START -->\nold\n<!-- GEO:HOWTO_FAQ_END -->\n"
+                    "</body>\n"
+                )
+
+            build_geo_surfaces.sync_game_template(
+                game_cfg, valid_tpl, games=self.games, root_dir=ROOT_DIR
+            )
+            with open(valid_tpl, "r", encoding="utf-8") as f:
+                synced = f.read()
+            self.assertIn("<!-- GEO:JSONLD_START -->\n<!-- GEO:JSONLD_END -->", synced)
+            self.assertEqual(len(_extract_jsonld(synced)), 0)
+
+            missing_markers_tpl = os.path.join(tmpdir, "missing_markers_template.html")
+            with open(missing_markers_tpl, "w", encoding="utf-8") as f:
+                f.write(
+                    "<head></head>\n"
+                    "<body>\n"
+                    "<!-- GEO:ARTICLE_START -->\nold\n<!-- GEO:ARTICLE_END -->\n"
+                    "<!-- GEO:HOWTO_FAQ_START -->\nold\n<!-- GEO:HOWTO_FAQ_END -->\n"
+                    "</body>\n"
+                )
+
+            with self.assertRaises(ValueError):
+                build_geo_surfaces.sync_game_template(
+                    game_cfg, missing_markers_tpl, games=self.games, root_dir=ROOT_DIR
+                )
 
 
 if __name__ == "__main__":

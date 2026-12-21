@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime, UTC
+from datetime import UTC, datetime, timedelta
 
 try:
     from PIL import Image as _PILImage
@@ -718,13 +718,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/terms.html",
             "https://playmaker.best/es/terms.html",
         ]
+        dated_dirs = sorted(
+            d
+            for d in os.listdir(os.path.join(self.root_dir, "answers"))
+            if re.match(r"^\d{4}-\d{2}-\d{2}$", d)
+            and os.path.isdir(os.path.join(self.root_dir, "answers", d))
+        )
+        self.assertEqual(len(dated_dirs), 7, f"Expected 7 dated archive dirs, got {dated_dirs}")
+        en_dated_urls = [f"https://playmaker.best/answers/{d}/" for d in dated_dirs]
+        es_dated_urls = [f"https://playmaker.best/es/respuestas/{d}/" for d in dated_dirs]
+
         expected_pages = (
             ["https://playmaker.best/"]
             + en_game_urls
             + en_content_hub_urls
+            + en_dated_urls
             + ["https://playmaker.best/es/"]
             + es_game_urls
             + es_content_hub_urls
+            + es_dated_urls
             + utility_urls
         )
 
@@ -1077,8 +1089,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
             len(url_nodes),
-            104,
-            f"Expected 104 canonical URLs in sitemap.xml, found {len(url_nodes)}",
+            118,
+            f"Expected 118 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1511,7 +1523,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 104)
+        self.assertEqual(len(url_nodes), 118)
 
         locs = []
         for node in url_nodes:
@@ -1973,8 +1985,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
 
         # Simulate a future daily build in an isolated temp workspace using the committed manifest:
-        # 28 daily routes must advance to future_date, while all 76 non-daily routes remain unchanged,
-        # and editing substantive body copy on a non-daily route advances its manifest lastmod.
+        # 42 daily routes (28 core + 14 rolling dated answer archives) must advance to future_date,
+        # while all 76 non-daily routes remain unchanged, and editing substantive body copy on a
+        # non-daily route advances its manifest lastmod.
         future_date = "2027-01-15"
         with tempfile.TemporaryDirectory() as tmpdir:
             jsonld_graph.save_lastmod_manifest(manifest, root_dir=tmpdir)
@@ -1987,15 +2000,24 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 104)
+            self.assertEqual(len(future_locs), 118)
 
+            future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
+            future_dated_urls = {
+                f"https://playmaker.best/answers/{(future_base_dt - timedelta(days=d)).isoformat()}/"
+                for d in range(1, 8)
+            } | {
+                f"https://playmaker.best/es/respuestas/{(future_base_dt - timedelta(days=d)).isoformat()}/"
+                for d in range(1, 8)
+            }
             daily_urls = (
                 {"https://playmaker.best/", "https://playmaker.best/es/"}
                 | {f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs}
                 | {f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs}
                 | {"https://playmaker.best/answers/", "https://playmaker.best/es/respuestas/"}
+                | future_dated_urls
             )
-            self.assertEqual(len(daily_urls), 28)
+            self.assertEqual(len(daily_urls), 42)
             for loc, lm in future_locs.items():
                 if loc in daily_urls:
                     self.assertEqual(
@@ -2027,14 +2049,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
-        """Verify all 104 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
+        """Verify all 118 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
         tree = ET.parse(self.sitemap_xml_path)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 104, f"Expected 104 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 118, f"Expected 118 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024
