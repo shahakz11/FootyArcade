@@ -1956,6 +1956,75 @@ class TestPuzzleVerifier(unittest.TestCase):
                 messages,
             )
 
+    def test_player_chain_flags_homonym_valid_player_id_monotonicity_drop(self):
+        """Step 2 introducing a homonym player_id omitted from Step 1 must fail verification."""
+        homonym_drop_pc = {
+            "target_player": "Martin Ødegaard",
+            "target_player_id": 316264,
+            "target_nationality": "Norway",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Norway",
+                    "active_clubs": ["Norway"],
+                    "valid_players": ["Marcus Pedersen", "Martin Ødegaard"],
+                    # Drops Marcus Pedersen (41609), keeping only homonym 583404
+                    "valid_player_ids": [583404, 316264],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Strømsgodset",
+                    "active_clubs": ["Norway", "Strømsgodset"],
+                    # Same display name "Marcus Pedersen", but different player_id 41609
+                    "valid_players": ["Marcus Pedersen", "Martin Ødegaard"],
+                    "valid_player_ids": [41609, 316264],
+                },
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_player_chain",
+            return_value=(homonym_drop_pc, {}),
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_player_chain(998)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("valid_player_ids subset monotonicity" in m and "41609" in m for m in messages),
+                messages,
+            )
+
+    def test_player_chain_passes_when_homonym_valid_player_ids_are_retained(self):
+        """Retaining both homonym player_ids in Step 1 satisfies valid_player_ids monotonicity."""
+        homonym_ok_pc = {
+            "target_player": "Martin Ødegaard",
+            "target_player_id": 316264,
+            "target_nationality": "Norway",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Norway",
+                    "active_clubs": ["Norway"],
+                    "valid_players": ["Marcus Pedersen", "Marcus Pedersen", "Martin Ødegaard"],
+                    "valid_player_ids": [41609, 583404, 316264],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Strømsgodset",
+                    "active_clubs": ["Norway", "Strømsgodset"],
+                    "valid_players": ["Marcus Pedersen", "Martin Ødegaard"],
+                    "valid_player_ids": [41609, 316264],
+                },
+            ],
+        }
+        with patch(
+            "scripts.verify_daily_puzzles.load_player_chain",
+            return_value=(homonym_ok_pc, {}),
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_player_chain(997)
+            errors = [i for i in v.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], errors)
+
     def test_passport_fc_flags_wrong_player_nationality_against_catalog(self):
         bad_pfc = {
             "club": "Barcelona",

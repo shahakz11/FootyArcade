@@ -303,37 +303,24 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
                         f"{filename}:{row_idx} len({id_col})={len(ids)} != len({list_col})={len(items)}",
                     )
                 seen = {}
-                seen_ids = set()
                 for idx, name in enumerate(items):
                     self.assertFalse(
                         INVISIBLE_CHARS_RE.search(name),
                         f"{filename}:{row_idx} contains invisible char in {name!r}",
                     )
-                    key = normalize_player_name(name)
-                    if ids is not None:
-                        pid = str(ids[idx])
-                        self.assertNotIn(
-                            pid,
-                            seen_ids,
-                            f"{filename}:{row_idx} duplicate entity ID: {pid!r} ({name!r})",
-                        )
-                        seen_ids.add(pid)
-                        if key in seen:
-                            self.assertEqual(
-                                seen[key],
-                                name,
-                                f"{filename}:{row_idx} Unicode spelling variant pair: {seen[key]!r} vs {name!r}",
-                            )
-                        else:
-                            seen[key] = name
+                    pid = ids[idx] if ids is not None else None
+                    pid_key = str(pid).strip() if pid is not None else ""
+                    if ids is not None and pid_key:
+                        key = ("id", pid_key)
                     else:
-                        self.assertNotIn(
-                            key,
-                            seen,
-                            f"{filename}:{row_idx} duplicate pair: {seen.get(key)!r} vs {name!r}",
-                        )
-                        seen[key] = name
-                expected_count = len(seen_ids) if ids is not None else len(seen)
+                        key = ("name", normalize_player_name(name))
+                    self.assertNotIn(
+                        key,
+                        seen,
+                        f"{filename}:{row_idx} duplicate pair: {seen.get(key)!r} vs {name!r} (key={key!r})",
+                    )
+                    seen[key] = name
+                expected_count = len(seen)
                 if count_col:
                     self.assertEqual(
                         int(r[count_col]),
@@ -342,7 +329,7 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
                     )
 
     def test_zero_duplicates_across_all_daily_csvs(self):
-        self._audit_csv("daily_player_chain_games.csv", "valid_players")
+        self._audit_csv("daily_player_chain_games.csv", "valid_players", id_col="valid_player_ids")
         self._audit_csv("daily_anyone_but_games.csv", "answers", "answer_count")
         self._audit_csv(
             "daily_passport_fc_games.csv", "valid_players", "pool_size", id_col="valid_player_ids"

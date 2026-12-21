@@ -1213,6 +1213,10 @@
     'transfer-destination-strategy;estrategia-destino-de-fichaje\n' +
     'linem-up-strategy;estrategia-once-inicial\n' +
     'top-transfers-strategy;estrategia-top-fichajes\n' +
+    'club-connect-strategy;estrategia-conexion-de-clubes\n' +
+    'player-chain-strategy;estrategia-cadena-de-jugadores\n' +
+    'teammates-strategy;estrategia-companeros\n' +
+    'top-scorers-strategy;estrategia-maximos-goleadores\n' +
     'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
   )
     .split('\n')
@@ -1220,6 +1224,17 @@
       const [e, s] = r.split(';');
       COUNTERPART_ROUTES_EN_TO_ES['/guides/' + e + '/'] = '/es/guias/' + s + '/';
     });
+  ['premier-league', 'la-liga', 'champions-league'].forEach((league) => {
+    [
+      ['club-connect', 'conexion-de-clubes'],
+      ['top-transfers', 'top-fichajes'],
+      ['top-scorers', 'maximos-goleadores'],
+      ['linem-up', 'once-inicial'],
+    ].forEach(([enMode, esMode]) => {
+      COUNTERPART_ROUTES_EN_TO_ES['/leagues/' + league + '/' + enMode + '/'] =
+        '/es/ligas/' + league + '/' + esMode + '/';
+    });
+  });
 
   const COUNTERPART_ROUTES_ES_TO_EN = Object.fromEntries(
     Object.entries(COUNTERPART_ROUTES_EN_TO_ES).map(([enPath, esPath]) => [esPath, enPath])

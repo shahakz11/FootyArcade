@@ -51,6 +51,9 @@ from scripts.jsonld_graph import get_manifest_lastmod, get_stable_file_lastmod
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
+    normalize_player_name,
+    prefer_canonical_display_name,
+    strip_invisible_chars,
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
@@ -3131,15 +3134,24 @@ def _dedupe_canonical_names_with_ids(names, ids):
         return [], []
     if not isinstance(ids, list) or len(ids) != len(names):
         return _dedupe_canonical_names(names), []
-    deduped_names = _dedupe_canonical_names(names)
-    if len(deduped_names) == len(names):
-        return deduped_names, [normalize_entity_id(pid) for pid in ids]
-    id_by_norm = {}
+    seen = {}
     for raw_name, raw_id in zip(names, ids):
-        norm_k = normalize_search_text(str(raw_name or ""))
-        if norm_k and norm_k not in id_by_norm:
-            id_by_norm[norm_k] = normalize_entity_id(raw_id)
-    aligned_ids = [id_by_norm.get(normalize_search_text(str(n or ""))) for n in deduped_names]
+        if not raw_name or not isinstance(raw_name, str):
+            continue
+        clean = strip_invisible_chars(raw_name)
+        if not clean:
+            continue
+        norm_k = normalize_player_name(clean)
+        if not norm_k:
+            continue
+        pid = normalize_entity_id(raw_id)
+        key = ("id", str(pid)) if pid is not None else ("name", norm_k)
+        if key not in seen:
+            seen[key] = [clean, pid]
+        else:
+            seen[key][0] = prefer_canonical_display_name(seen[key][0], clean)
+    deduped_names = [entry[0] for entry in seen.values()]
+    aligned_ids = [entry[1] for entry in seen.values()]
     return deduped_names, aligned_ids
 
 
@@ -3726,9 +3738,105 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "0.85",
         ),
         (
+            "guides/club-connect-strategy/",
+            "es/guias/estrategia-conexion-de-clubes/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/player-chain-strategy/",
+            "es/guias/estrategia-cadena-de-jugadores/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/teammates-strategy/",
+            "es/guias/estrategia-companeros/",
+            "monthly",
+            "0.85",
+        ),
+        (
+            "guides/top-scorers-strategy/",
+            "es/guias/estrategia-maximos-goleadores/",
+            "monthly",
+            "0.85",
+        ),
+        (
             "guides/daily-football-trivia-alternatives/",
             "es/guias/alternativas-trivia-futbol-diaria/",
             "monthly",
+            "0.85",
+        ),
+        (
+            "leagues/premier-league/club-connect/",
+            "es/ligas/premier-league/conexion-de-clubes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/premier-league/top-transfers/",
+            "es/ligas/premier-league/top-fichajes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/premier-league/top-scorers/",
+            "es/ligas/premier-league/maximos-goleadores/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/premier-league/linem-up/",
+            "es/ligas/premier-league/once-inicial/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/la-liga/club-connect/",
+            "es/ligas/la-liga/conexion-de-clubes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/la-liga/top-transfers/",
+            "es/ligas/la-liga/top-fichajes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/la-liga/top-scorers/",
+            "es/ligas/la-liga/maximos-goleadores/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/la-liga/linem-up/",
+            "es/ligas/la-liga/once-inicial/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/champions-league/club-connect/",
+            "es/ligas/champions-league/conexion-de-clubes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/champions-league/top-transfers/",
+            "es/ligas/champions-league/top-fichajes/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/champions-league/top-scorers/",
+            "es/ligas/champions-league/maximos-goleadores/",
+            "weekly",
+            "0.85",
+        ),
+        (
+            "leagues/champions-league/linem-up/",
+            "es/ligas/champions-league/once-inicial/",
+            "weekly",
             "0.85",
         ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),

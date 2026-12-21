@@ -540,7 +540,8 @@ def backfill_player_chain_csv_player_ids(
         )
         target_norm = normalize_search_text(target_name)
 
-        # Resolve each step's valid_players -> valid_player_ids (aligned 1:1)
+        # Populate each step's parallel (valid_players, valid_player_ids) preserving all qualifying homonym IDs
+        prev_step_pids = None
         for r in day_rows:
             active_clubs = json.loads(r.get("active_clubs", "[]"))
             valid_players = json.loads(r.get("valid_players", "[]"))
@@ -552,20 +553,71 @@ def backfill_player_chain_csv_player_ids(
                     inter &= resolver.club_to_entities[c]
                 step_inter = inter
 
-            valid_pids = []
+            inter_by_norm = defaultdict(list)
+            if step_inter:
+                for eid in step_inter:
+                    neid = normalize_entity_id(eid)
+                    if neid is None:
+                        continue
+                    info = resolver.by_id.get(str(neid))
+                    if not info:
+                        continue
+                    inter_by_norm[info["norm_name"]].append(info)
+                    raw_en = resolver.entity_name.get(eid, "")
+                    en_norm = normalize_search_text(raw_en)
+                    if en_norm and en_norm != info["norm_name"]:
+                        inter_by_norm[en_norm].append(info)
+
+            pairs_by_pid = {}
+            seen_vp_norms = set()
             for vp in valid_players:
-                if normalize_search_text(vp) == target_norm:
-                    valid_pids.append(target_pid)
-                else:
+                vp_norm = normalize_search_text(vp)
+                if not vp_norm or vp_norm in seen_vp_norms:
+                    continue
+                seen_vp_norms.add(vp_norm)
+                matched = inter_by_norm.get(vp_norm, [])
+                if matched:
+                    for info in matched:
+                        pk = info["pid_key"]
+                        if pk not in pairs_by_pid:
+                            pairs_by_pid[pk] = (info["name"], info["player_id"])
+                if vp_norm == target_norm:
+                    pairs_by_pid[str(target_pid)] = (target_name, target_pid)
+                elif not matched:
+                    pref_eids = step_inter if step_inter else prev_step_pids
+                    if prev_step_pids is not None:
+                        pref_eids = prev_step_pids
                     vpid = resolver.resolve(
                         vp,
                         clubs=active_clubs,
-                        preferred_entity_ids=step_inter,
+                        preferred_entity_ids=pref_eids,
                     )
-                    valid_pids.append(vpid)
+                    pk = str(vpid)
+                    if pk not in pairs_by_pid:
+                        info = resolver.by_id.get(pk)
+                        disp = info["name"] if info else vp
+                        pairs_by_pid[pk] = (disp, vpid)
 
-            r["target_player_id"] = str(target_pid)
-            r["valid_player_ids"] = json.dumps(valid_pids, ensure_ascii=False)
+            target_pk = str(target_pid)
+            pairs_by_pid[target_pk] = (target_name, target_pid)
+
+            if prev_step_pids is not None:
+                pairs_by_pid = {
+                    pk: pair
+                    for pk, pair in pairs_by_pid.items()
+                    if pk in prev_step_pids or pk == target_pk
+                }
+                if target_pk not in pairs_by_pid:
+                    pairs_by_pid[target_pk] = (target_name, target_pid)
+
+            sorted_pairs = sorted(pairs_by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
+            new_valid_players = [pair[0] for pair in sorted_pairs]
+            new_valid_pids = [pair[1] for pair in sorted_pairs]
+            prev_step_pids = set(pairs_by_pid.keys())
+
+            r["target_player_id"] = target_pk
+            r["valid_players"] = json.dumps(new_valid_players, ensure_ascii=False)
+            r["valid_player_ids"] = json.dumps(new_valid_pids, ensure_ascii=False)
             updated += 1
 
     with open(csv_path, "w", encoding="utf-8", newline="") as f:

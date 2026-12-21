@@ -47,6 +47,16 @@ from narration_tts import (
     generate_narration_audio_track_from_cues,
     pre_synthesize_voice_script,
 )
+from scripts.brand_tokens import (
+    DEEP_CHARCOAL_RGB,
+    PITCH_BLACK_RGB,
+    PITCH_NEON_RGB,
+    SAFE_BOTTOM,
+    SAFE_RIGHT,
+    SAFE_TOP,
+    TEXT_CRISP_RGB,
+    rgba,
+)
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
     FFMPEG_EXE,
@@ -136,44 +146,47 @@ def format_market_value(value_eur: Any) -> str:
 
 
 def create_fallback_background(width: int = WIDTH, height: int = HEIGHT) -> Image.Image:
-    """Generates a sleek dark stadium gradient background when no B-roll clip is available."""
+    """Generates a sleek Pitch Black -> Deep Charcoal stadium gradient background."""
     y_grad = np.linspace(0, 1, height, dtype=np.float32)[:, None]
-    r = (10 + 14 * (1 - y_grad)).astype(np.uint8)
-    g = (18 + 26 * (1 - y_grad)).astype(np.uint8)
-    b = (32 + 40 * (1 - y_grad)).astype(np.uint8)
+    r = (14 + 5 * (1 - y_grad)).astype(np.uint8)
+    g = (14 + 8 * (1 - y_grad)).astype(np.uint8)
+    b = (14 + 5 * (1 - y_grad)).astype(np.uint8)
     arr = np.repeat(np.stack([r, g, b], axis=-1), width, axis=1)
     return Image.fromarray(arr, mode="RGB").convert("RGBA")
 
 
 def create_placeholder_portrait(player_name: str = "", size: int = 440) -> Image.Image:
     """Creates a clean stylized placeholder portrait with initials when offline/unavailable."""
-    img = Image.new("RGBA", (size, size), (24, 34, 54, 255))
+    img = Image.new("RGBA", (size, size), rgba(DEEP_CHARCOAL_RGB, 255))
     draw = ImageDraw.Draw(img)
 
     # Subtle radial-like concentric rings
     cx, cy = size // 2, size // 2
     draw.ellipse(
-        (16, 16, size - 16, size - 16), fill=(32, 46, 72, 255), outline=(72, 102, 148, 200), width=4
+        (16, 16, size - 16, size - 16),
+        fill=(26, 26, 26, 255),
+        outline=rgba(PITCH_NEON_RGB, 190),
+        width=4,
     )
 
     # Silhouette head + shoulders
     head_r = int(size * 0.16)
     draw.ellipse(
         (cx - head_r, cy - int(size * 0.22), cx + head_r, cy - int(size * 0.22) + head_r * 2),
-        fill=(85, 110, 145, 220),
+        fill=(62, 62, 62, 220),
     )
     sh_w, sh_h = int(size * 0.56), int(size * 0.34)
     draw.pieslice(
         (cx - sh_w // 2, cy + int(size * 0.08), cx + sh_w // 2, cy + int(size * 0.08) + sh_h * 2),
         180,
         360,
-        fill=(85, 110, 145, 220),
+        fill=(62, 62, 62, 220),
     )
 
     # Optional initials badge
     parts = [p for p in str(player_name or "").strip().split() if p]
     initials = "".join(p[0].upper() for p in parts[:2]) if parts else "?"
-    font = get_font(int(size * 0.22), bold=True)
+    font = get_font(int(size * 0.22), bold=True, role="headline")
     draw_text_with_outline_and_shadow(
         draw,
         (cx, cy + int(size * 0.02)),
@@ -542,7 +555,7 @@ _DIM_OVERLAY: Image.Image | None = None
 def _get_dim_overlay() -> Image.Image:
     global _DIM_OVERLAY
     if _DIM_OVERLAY is None:
-        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), (8, 12, 22, 145))
+        _DIM_OVERLAY = Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 145))
     return _DIM_OVERLAY
 
 
@@ -560,10 +573,10 @@ def _get_cached_circular_portrait(
     if render_cache is not None and resized_key in render_cache:
         resized = render_cache[resized_key]
     else:
-        resized = portrait_img.resize((420, 420), Image.Resampling.LANCZOS)
+        resized = portrait_img.resize((320, 320), Image.Resampling.LANCZOS)
         if render_cache is not None:
             render_cache[resized_key] = resized
-    circ_portrait = _apply_circular_mask(resized, border_col, border_width=10)
+    circ_portrait = _apply_circular_mask(resized, border_col, border_width=8)
     if render_cache is not None:
         render_cache[cache_key] = circ_portrait
     return circ_portrait
@@ -581,7 +594,7 @@ def _build_teammates_static_overlay(
     circ_portrait: Image.Image | None,
     lang: str = "en",
 ) -> Image.Image:
-    """Builds the static RGBA UI overlay (cards, portrait, typography) for a given phase."""
+    """Builds the static RGBA UI overlay (cards, portrait, typography) inside 1080x1920 safe zones."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     show_clue = phase != "intro"
     show_countdown = phase == "countdown"
@@ -590,68 +603,75 @@ def _build_teammates_static_overlay(
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw_ol = ImageDraw.Draw(overlay)
 
-    # Top Hook Card (always visible)
+    # Horizontal bounds for lower cards (strictly left of right rail x <= 920)
+    lower_x0 = 60
+    lower_x1 = SAFE_RIGHT - 12  # 908 <= 920
+    lower_cx = (lower_x0 + lower_x1) // 2  # 484
+
+    # Top Hook Card (strictly below SAFE_TOP = 240)
     draw_ol.rounded_rectangle(
-        (70, 110, WIDTH - 70, 325),
-        radius=28,
-        fill=(14, 22, 38, 215),
-        outline=(255, 213, 79, 220),
+        (60, SAFE_TOP + 8, WIDTH - 60, SAFE_TOP + 178),
+        radius=26,
+        fill=rgba(DEEP_CHARCOAL_RGB, 232),
+        outline=rgba(PITCH_NEON_RGB, 225),
         width=4,
     )
 
     # Difficulty Pill
     draw_ol.rounded_rectangle(
-        (240, 360, WIDTH - 240, 430),
-        radius=24,
-        fill=(18, 28, 46, 220),
+        (220, SAFE_TOP + 194, WIDTH - 220, SAFE_TOP + 256),
+        radius=22,
+        fill=rgba(DEEP_CHARCOAL_RGB, 230),
         outline=(*tier_color, 255),
         width=3,
     )
 
     if show_clue:
-        # Shared Clubs Hint Pill
+        # Shared Clubs Hint Pill (y = 868..1018, x <= 908)
         draw_ol.rounded_rectangle(
-            (80, 960, WIDTH - 80, 1150),
-            radius=26,
-            fill=(16, 24, 42, 220),
-            outline=(64, 196, 255, 200),
+            (lower_x0, 868, lower_x1, 1018),
+            radius=24,
+            fill=rgba(DEEP_CHARCOAL_RGB, 232),
+            outline=rgba(PITCH_NEON_RGB, 210),
             width=3,
         )
 
     if show_countdown:
-        # Static Countdown Banner + Progress Bar Background Track
+        # Static Countdown Banner + Progress Bar Background Track (y = 1038..1265, x <= 908)
         draw_ol.rounded_rectangle(
-            (140, 1200, WIDTH - 140, 1430),
-            radius=28,
-            fill=(22, 16, 36, 230),
-            outline=(255, 179, 0, 240),
+            (lower_x0, 1038, lower_x1, 1265),
+            radius=26,
+            fill=rgba(DEEP_CHARCOAL_RGB, 238),
+            outline=rgba(PITCH_NEON_RGB, 235),
             width=4,
         )
-        draw_ol.rounded_rectangle((180, 1380, WIDTH - 180, 1402), radius=11, fill=(50, 55, 75, 200))
+        draw_ol.rounded_rectangle(
+            (120, 1220, 848, 1242), radius=11, fill=rgba(PITCH_BLACK_RGB, 220)
+        )
 
     if show_reveal:
-        # Reveal Card (Teammate Name + Peak Value)
+        # Reveal Card (Teammate Name + Peak Value, y = 1038..1265, x <= 908)
         draw_ol.rounded_rectangle(
-            (70, 1190, WIDTH - 70, 1460),
-            radius=30,
-            fill=(12, 34, 24, 235),
-            outline=(0, 230, 118, 255),
+            (lower_x0, 1038, lower_x1, 1265),
+            radius=28,
+            fill=rgba(DEEP_CHARCOAL_RGB, 242),
+            outline=rgba(PITCH_NEON_RGB, 255),
             width=5,
         )
 
-    # Bottom CTA Pill (always visible)
+    # Bottom CTA Pill (strictly above SAFE_BOTTOM = 1520 & left of SAFE_RIGHT = 920)
     draw_ol.rounded_rectangle(
-        (90, 1580, WIDTH - 90, 1775),
-        radius=26,
-        fill=(12, 18, 32, 220),
-        outline=(64, 196, 255, 180),
+        (lower_x0, SAFE_BOTTOM - 200, lower_x1, SAFE_BOTTOM - 20),
+        radius=24,
+        fill=rgba(DEEP_CHARCOAL_RGB, 235),
+        outline=rgba(PITCH_NEON_RGB, 215),
         width=3,
     )
 
-    # Composite circular portrait in center (Y=470..930)
+    # Composite circular portrait in center (Y=512..848)
     if show_clue and circ_portrait is not None:
         px = (WIDTH - circ_portrait.width) // 2
-        py = 475
+        py = 512
         overlay.alpha_composite(circ_portrait, (px, py))
 
     draw = ImageDraw.Draw(overlay)
@@ -659,20 +679,20 @@ def _build_teammates_static_overlay(
     # Header Texts
     draw_text_with_outline_and_shadow(
         draw,
-        (WIDTH // 2, 175),
+        (WIDTH // 2, SAFE_TOP + 62),
         "ADIVINA AL COMPAÑERO" if norm_lang == "es" else "GUESS THE TEAMMATE",
-        font=get_font(54 if norm_lang == "es" else 58, bold=True),
-        fill_color=(255, 255, 255),
+        font=get_font(54 if norm_lang == "es" else 56, bold=True, role="headline"),
+        fill_color=TEXT_CRISP_RGB,
         stroke_width=6,
     )
     main_label = f"Jugó con: {main_name}" if norm_lang == "es" else f"Played with: {main_name}"
-    main_fs = calculate_adaptive_font_size(main_label, max_width=860, base_size=44, min_size=26)
+    main_fs = calculate_adaptive_font_size(main_label, max_width=860, base_size=42, min_size=26)
     draw_text_with_outline_and_shadow(
         draw,
-        (WIDTH // 2, 260),
+        (WIDTH // 2, SAFE_TOP + 132),
         main_label,
-        font=get_font(main_fs, bold=True),
-        fill_color=(255, 213, 79),
+        font=get_font(main_fs, bold=True, role="ui"),
+        fill_color=PITCH_NEON_RGB,
         stroke_width=4,
     )
 
@@ -684,9 +704,9 @@ def _build_teammates_static_overlay(
     )
     draw_text_with_outline_and_shadow(
         draw,
-        (WIDTH // 2, 395),
+        (WIDTH // 2, SAFE_TOP + 225),
         round_label,
-        font=get_font(32, bold=True),
+        font=get_font(30, bold=True, role="ui"),
         fill_color=tier_color,
         stroke_width=4,
     )
@@ -696,80 +716,80 @@ def _build_teammates_static_overlay(
             draw,
             (WIDTH // 2, 760),
             "¿QUIÉN ES ESTE CRACK?" if norm_lang == "es" else "WHO IS THIS BALLER?",
-            font=get_font(58 if norm_lang == "es" else 62, bold=True),
-            fill_color=(255, 255, 255),
+            font=get_font(58 if norm_lang == "es" else 60, bold=True, role="headline"),
+            fill_color=TEXT_CRISP_RGB,
             stroke_width=6,
         )
     else:
         # Shared Clubs Hint
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1010),
+            (lower_cx, 908),
             "CLUB(ES) EN COMÚN" if norm_lang == "es" else "SHARED CLUB(S)",
-            font=get_font(30, bold=True),
-            fill_color=(64, 196, 255),
+            font=get_font(28, bold=True, role="ui"),
+            fill_color=PITCH_NEON_RGB,
             stroke_width=4,
         )
         clubs_fs = calculate_adaptive_font_size(
-            clubs_text, max_width=840, base_size=42, min_size=24
+            clubs_text, max_width=780, base_size=40, min_size=24
         )
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1085),
+            (lower_cx, 970),
             clubs_text,
-            font=get_font(clubs_fs, bold=True),
-            fill_color=(255, 255, 255),
+            font=get_font(clubs_fs, bold=True, role="ui"),
+            fill_color=TEXT_CRISP_RGB,
             stroke_width=4,
         )
 
     if show_countdown:
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1255),
+            (lower_cx, 1082),
             "¡SUELTA TU RESPUESTA!" if norm_lang == "es" else "LOCK IN YOUR GUESS!",
-            font=get_font(34, bold=True),
-            fill_color=(255, 213, 79),
+            font=get_font(32, bold=True, role="ui"),
+            fill_color=PITCH_NEON_RGB,
             stroke_width=4,
         )
 
     if show_reveal:
-        name_fs = calculate_adaptive_font_size(tm_name, max_width=860, base_size=60, min_size=30)
+        name_fs = calculate_adaptive_font_size(tm_name, max_width=780, base_size=56, min_size=28)
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1280),
+            (lower_cx, 1118),
             tm_name,
-            font=get_font(name_fs, bold=True),
-            fill_color=(0, 240, 120),
+            font=get_font(name_fs, bold=True, role="headline"),
+            fill_color=PITCH_NEON_RGB,
             stroke_width=6,
         )
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1385),
+            (lower_cx, 1205),
             f"Valor Máximo: {peak_val_str}"
             if norm_lang == "es"
             else f"Peak Market Value: {peak_val_str}",
-            font=get_font(40, bold=True),
-            fill_color=(255, 213, 79),
+            font=get_font(36, bold=True, role="data"),
+            fill_color=TEXT_CRISP_RGB,
             stroke_width=4,
         )
 
-    # Bottom CTA
+    # Bottom CTA (strictly inside y <= 1520 & x <= 920)
     draw_text_with_outline_and_shadow(
         draw,
-        (WIDTH // 2, 1645),
+        (lower_cx, SAFE_BOTTOM - 140),
         "JUEGA LAS 10 RONDAS DIARIAS" if norm_lang == "es" else "PLAY ALL 10 ROUNDS DAILY",
-        font=get_font(36 if norm_lang == "es" else 38, bold=True),
-        fill_color=(255, 255, 255),
+        font=get_font(34 if norm_lang == "es" else 36, bold=True, role="headline"),
+        fill_color=TEXT_CRISP_RGB,
         stroke_width=4,
     )
     draw_text_with_outline_and_shadow(
         draw,
-        (WIDTH // 2, 1715),
+        (lower_cx, SAFE_BOTTOM - 72),
         "PLAYMAKER.BEST/ES  •  TRIVIA DIARIA"
         if norm_lang == "es"
         else "PLAYMAKER.BEST  •  DAILY TRIVIA",
-        font=get_font(32 if norm_lang == "es" else 34, bold=True),
-        fill_color=(57, 255, 20),
+        font=get_font(28 if norm_lang == "es" else 30, bold=True, role="ui"),
+        fill_color=PITCH_NEON_RGB,
         stroke_width=4,
     )
 
@@ -870,7 +890,7 @@ def render_teammates_frame(
     if static_overlay is None:
         circ_portrait = None
         if show_clue and portrait_img is not None:
-            border_col = (0, 230, 118) if show_reveal else tier_color
+            border_col = PITCH_NEON_RGB if show_reveal else tier_color
             circ_portrait = _get_cached_circular_portrait(
                 portrait_img, border_col, render_cache=render_cache
             )
@@ -894,18 +914,18 @@ def render_teammates_frame(
     if show_countdown:
         draw = ImageDraw.Draw(base)
         cd_frac = (progress - 0.45) / 0.27
-        bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
+        bar_w = int(728 * max(0.0, min(1.0, 1.0 - cd_frac)))
         if bar_w > 12:
             draw.rounded_rectangle(
-                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
+                (120, 1220, 120 + bar_w, 1242), radius=11, fill=rgba(PITCH_NEON_RGB, 255)
             )
         cd_num = 3 - min(2, int(cd_frac * 3))
         draw_text_with_outline_and_shadow(
             draw,
-            (WIDTH // 2, 1325),
+            (484, 1158),
             str(cd_num),
-            font=get_font(84, bold=True),
-            fill_color=(255, 255, 255),
+            font=get_font(80, bold=True, role="headline"),
+            fill_color=TEXT_CRISP_RGB,
             stroke_width=6,
         )
 
@@ -914,9 +934,9 @@ def render_teammates_frame(
             base,
             caption_text,
             cache=caption_cache,
-            safe_x=(70, 1010),
-            safe_y=(1468, 1572),
-            font_size=34,
+            safe_x=(60, SAFE_RIGHT - 12),
+            safe_y=(1268, SAFE_BOTTOM - 205),
+            font_size=32,
             min_font_size=22,
             max_lines=2,
             padding_x=24,
