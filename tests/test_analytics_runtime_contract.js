@@ -985,19 +985,21 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   const expectedLegacy41Headers = [...expectedLegacy39Headers, 'Challenge Result', 'League ID'];
   const expectedNew4TelemetryHeaders = ['Is Auto Open', 'Duration Ms', 'Setting', 'Value'];
   const expectedNew2UtmHeaders = ['UTM Content', 'UTM Term'];
-  const expectedAll47Headers = [
+  const expectedLegacy47Headers = [
     ...expectedLegacy41Headers,
     ...expectedNew4TelemetryHeaders,
     ...expectedNew2UtmHeaders,
   ];
+  const expectedNew3RarityHeaders = ['Rarity Score', 'Rarity Tier', 'Rarest Pick'];
+  const expectedAll50Headers = [...expectedLegacy47Headers, ...expectedNew3RarityHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v7_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v7_events'
+    'sheet_headers_v8_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v8_events'
   );
 
-  // 4a. Empty sheet -> creates all 47 headers in order and caches under sheet_headers_v7_events
+  // 4a. Empty sheet -> creates all 50 headers in order and caches under sheet_headers_v8_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1023,13 +1025,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll47Headers,
-    'ensureEventsHeaders on empty sheet must create all 47 headers in exact order'
+    expectedAll50Headers,
+    'ensureEventsHeaders on empty sheet must create all 50 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v7_events')),
-    expectedAll47Headers,
-    'ensureEventsHeaders must cache all 47 headers under sheet_headers_v7_events'
+    JSON.parse(cacheStore.get('sheet_headers_v8_events')),
+    expectedAll50Headers,
+    'ensureEventsHeaders must cache all 50 headers under sheet_headers_v8_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1321,18 +1323,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         'League ID',
         ...expectedNew4TelemetryHeaders,
         ...expectedNew2UtmHeaders,
+        ...expectedNew3RarityHeaders,
       ],
-      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, 4 telemetry columns, and 2 UTM columns in positions 34..47'
+      'Legacy 33-column sheet must append the 6 share/locale columns plus Challenge Result, League ID, 4 telemetry columns, 2 UTM columns, and 3 rarity columns in positions 34..50'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
-      expectedAll47Headers,
-      'Migrated 47 headers must be cached under sheet_headers_v7_events'
+      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
+      expectedAll50Headers,
+      'Migrated 50 headers must be cached under sheet_headers_v8_events'
     );
   }
 
-  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, UTM Term without shifting
+  // 4d1. Legacy 39-column sheet -> appends Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, UTM Term, and 3 rarity columns without shifting
   cacheStore.clear();
   cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy39Headers));
   {
@@ -1369,14 +1372,108 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      ['Challenge Result', 'League ID', ...expectedNew4TelemetryHeaders, ...expectedNew2UtmHeaders],
-      'Legacy 39-column sheet must append Challenge Result, League ID, Is Auto Open, Duration Ms, Setting, Value, UTM Content, and UTM Term'
+      [
+        'Challenge Result',
+        'League ID',
+        ...expectedNew4TelemetryHeaders,
+        ...expectedNew2UtmHeaders,
+        ...expectedNew3RarityHeaders,
+      ],
+      'Legacy 39-column sheet must append Challenge Result, League ID, telemetry, UTM, and rarity columns'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v7_events')),
-      expectedAll47Headers,
-      'Migrated 47 headers from 39-col sheet must be cached under sheet_headers_v7_events'
+      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
+      expectedAll50Headers,
+      'Migrated 50 headers from 39-col sheet must be cached under sheet_headers_v8_events'
+    );
+  }
+
+  // 4d1b. Legacy 47-column sheet -> appends Rarity Score, Rarity Tier, Rarest Pick in positions 48..50 without shifting
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v7_events', JSON.stringify(expectedLegacy47Headers));
+  {
+    const sheetHeaders = expectedLegacy47Headers.slice();
+    const addedCols = [];
+    const mock47ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock47ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 47)),
+      expectedLegacy47Headers,
+      'Legacy columns 1..47 must remain untouched'
+    );
+    assert.deepStrictEqual(
+      addedCols,
+      expectedNew3RarityHeaders,
+      'Legacy 47-column sheet must append Rarity Score, Rarity Tier, and Rarest Pick'
+    );
+    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v8_events')),
+      expectedAll50Headers,
+      'Migrated 50 headers from 47-col sheet must be cached under sheet_headers_v8_events'
+    );
+  }
+
+  // 4d1c. buildEventsRow maps rarity_score, rarity_tier, and rarest_pick without shifting existing columns
+  {
+    const rarityRow = gasContext.sanitizeRow(
+      gasContext.buildEventsRow(
+        headers,
+        {
+          eventName: 'game_end',
+          gameId: 'passport_fc',
+          score: 5,
+          maxScore: 5,
+          rarity_score: 42,
+          rarity_tier: 'rarity_tier_unicorn',
+          rarest_pick: 'Stole Dimitrievski',
+        },
+        ts
+      )
+    );
+    assert.strictEqual(rarityRow[headers.indexOf('Score')], 5);
+    assert.strictEqual(rarityRow[headers.indexOf('Rarity Score')], 42);
+    assert.strictEqual(rarityRow[headers.indexOf('Rarity Tier')], 'rarity_tier_unicorn');
+    assert.strictEqual(rarityRow[headers.indexOf('Rarest Pick')], 'Stole Dimitrievski');
+
+    const zeroRarityRow = gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'share',
+        gameId: 'anyone_but',
+        rarity_score: 0,
+        rarity_tier: 'rarity_tier_unicorn',
+        rarest_pick: 'Obscure Pick',
+      },
+      ts
+    );
+    assert.strictEqual(
+      zeroRarityRow[headers.indexOf('Rarity Score')],
+      0,
+      'Rarity Score 0 must not be coerced to ""'
     );
   }
 
@@ -1404,13 +1501,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v7_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v8_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v7_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v8_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV7Sheet = {
+    const mockStaleV8Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1433,7 +1530,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV7Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV8Sheet);
     assert.deepStrictEqual(
       addedCols,
       [
@@ -1443,10 +1540,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         'League ID',
         ...expectedNew4TelemetryHeaders,
         ...expectedNew2UtmHeaders,
+        ...expectedNew3RarityHeaders,
       ],
-      'Stale v7 cache missing expected columns must not short-circuit migration'
+      'Stale v8 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll47Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll50Headers);
   }
 
   // 4e3. buildEventsRow preserves falsy false/0 for is_auto_open and duration_ms, and maps setting and value
@@ -3556,8 +3654,54 @@ async function runSupportFormTests() {
       'Denied consent must return empty attribution for #c='
     );
 
+    // 13e. Query-string ?c= fallback matches #c= when UTMs and referrer are absent
+    const queryChallengeEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?c=${validC}`,
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      queryChallengeEnv.FootyUI.getUrlSource(),
+      'challenge_link',
+      'Stripped UTMs with valid ?c= must attribute to challenge_link'
+    );
+    const queryPv = queryChallengeEnv.fetchCalls.find(
+      (c) => c.body && c.body.eventName === 'page_view'
+    );
+    assert.ok(queryPv, 'page_view should be sent for ?c= challenge link');
+    assert.strictEqual(queryPv.body.urlSource, 'challenge_link');
+    assert.strictEqual(queryPv.body.utmMedium, 'social_share');
+
+    // 13f. Explicit UTMs take precedence over ?c=, malformed ?c= does not match, denied consent stays empty
+    const explicitQueryUtmEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?c=${validC}&utm_source=whatsapp&utm_medium=social_share`,
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      explicitQueryUtmEnv.FootyUI.getUrlSource(),
+      'whatsapp',
+      'Explicit utm_source must take precedence over ?c= fallback'
+    );
+    const badQueryEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?c=<script>alert(1)</script>',
+      consent: 'granted',
+    });
+    assert.strictEqual(
+      badQueryEnv.FootyUI.getUrlSource(),
+      '',
+      'Malformed ?c= must not trigger challenge_link attribution fallback'
+    );
+    const deniedQueryEnv = createRuntimeEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?c=${validC}`,
+      consent: 'denied',
+    });
+    assert.strictEqual(
+      deniedQueryEnv.FootyUI.getUrlSource(),
+      '',
+      'Denied consent must return empty attribution for ?c='
+    );
+
     console.log(
-      '  ✓ Test 13 Passed: #c= attribution fallback works when UTMs are stripped while explicit UTMs and denied consent remain respected'
+      '  ✓ Test 13 Passed: #c= and ?c= attribution fallbacks work when UTMs are stripped while explicit UTMs and denied consent remain respected'
     );
   }
 
@@ -3634,6 +3778,69 @@ async function runSupportFormTests() {
       assert.strictEqual(gtagClick[2].league_id, 'world-cup');
       assert.strictEqual(gtagClick[2].to_game, 'top_transfers');
       assert.strictEqual(gtagClick[2].transport_type, 'beacon');
+    }
+
+    // Delegated click on non-league daily game CTAs on league hubs emits content_cta_click via sendBeacon with active league_id
+    for (const [hubUrl, href, expectedLeague, expectedGame] of [
+      [
+        'https://playmaker.best/leagues/premier-league/',
+        '/games/linem_up.html',
+        'premier-league',
+        'linem_up',
+      ],
+      [
+        'https://playmaker.best/leagues/la-liga/',
+        '/games/more_or_less.html',
+        'la-liga',
+        'more_or_less',
+      ],
+      [
+        'https://playmaker.best/es/ligas/mundial/',
+        '/es/games/linem_up.html',
+        'world-cup',
+        'linem_up',
+      ],
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: hubUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.gtagCalls.length = 0;
+
+      const anchor = {
+        tagName: 'A',
+        href,
+        getAttribute: (k) => (k === 'href' ? href : null),
+        closest(sel) {
+          if (sel === 'a[href]') return this;
+          return null;
+        },
+      };
+      env.doc.body.dispatchEvent('click', { target: anchor });
+
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Non-league CTA ${href} on ${hubUrl} must dispatch via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, 'leagues');
+      assert.strictEqual(beaconCalls[0].body.to_game, expectedGame);
+      assert.strictEqual(beaconCalls[0].body.target, expectedGame);
+      assert.strictEqual(beaconCalls[0].body.league_id, expectedLeague);
+      assert.ok(beaconCalls[0].body.extraDetails.includes('surface: leagues_cta'));
+
+      const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+      assert.ok(gtagCta, `GA4 must receive content_cta_click for ${href} on ${hubUrl}`);
+      assert.strictEqual(gtagCta[2].from_game, 'leagues');
+      assert.strictEqual(gtagCta[2].to_game, expectedGame);
+      assert.strictEqual(gtagCta[2].league_id, expectedLeague);
+      assert.strictEqual(gtagCta[2].transport_type, 'beacon');
     }
 
     // Game page with ?league= attaches league_id to webhook payload and gtagParams
@@ -3755,6 +3962,67 @@ async function runSupportFormTests() {
       assert.ok(gtagCta, `GA4 must receive content_cta_click for ${tc.url}`);
       assert.strictEqual(gtagCta[2].to_game, tc.toGame);
       assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+    }
+
+    // 15a2. All 12 daily game CTAs on /answers/ and /es/respuestas/ emit content_cta_click via sendBeacon while _d1 links keep archive_replay_click
+    const all12Games = [
+      'anyone_but',
+      'club_connect',
+      'linem_up',
+      'more_or_less',
+      'passport_fc',
+      'played_with',
+      'player_chain',
+      'teammates',
+      'this_and_that',
+      'top_scorers',
+      'top_transfers',
+      'transfer_destination',
+    ];
+    for (const [hubUrl, gamePrefix] of [
+      ['https://playmaker.best/answers/', '/games/'],
+      ['https://playmaker.best/es/respuestas/', '/es/games/'],
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: hubUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      for (const gameId of all12Games) {
+        beaconCalls.length = 0;
+        env.gtagCalls.length = 0;
+        env.doc.body.dispatchEvent('click', { target: makeAnchor(`${gamePrefix}${gameId}.html`) });
+
+        assert.strictEqual(
+          beaconCalls.length,
+          1,
+          `Daily CTA ${gameId} on ${hubUrl} must dispatch via sendBeacon`
+        );
+        assert.strictEqual(beaconCalls[0].body.eventName, 'content_cta_click');
+        assert.strictEqual(beaconCalls[0].body.from_game, 'answers');
+        assert.strictEqual(beaconCalls[0].body.to_game, gameId);
+        assert.strictEqual(beaconCalls[0].body.target, gameId);
+        assert.ok(beaconCalls[0].body.extraDetails.includes('surface: answers_cta'));
+
+        const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+        assert.ok(gtagCta, `GA4 must receive content_cta_click for ${gameId} on ${hubUrl}`);
+        assert.strictEqual(gtagCta[2].from_game, 'answers');
+        assert.strictEqual(gtagCta[2].to_game, gameId);
+        assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+      }
+
+      // _d1 archive link still emits archive_replay_click
+      beaconCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', { target: makeAnchor(`${gamePrefix}linem_up_d1.html`) });
+      assert.strictEqual(beaconCalls.length, 1);
+      assert.strictEqual(beaconCalls[0].body.eventName, 'archive_replay_click');
+      assert.strictEqual(beaconCalls[0].body.gameId, 'linem_up');
+      assert.strictEqual(beaconCalls[0].body.days_ago, 1);
     }
 
     // 15b. Press-kit download links on EN and ES marketing pages emit press_kit_download with asset filename
@@ -4823,6 +5091,122 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 19 Passed: hasTrackedPageView guards footy-ui/footy-shell and League Mode early consent emits single league page_view'
+    );
+  }
+
+  // ── Test 20: Rarity telemetry forwarding on game_end and share (GA4 + webhook), omitted on non-rarity modes ──
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/es/games/passport_fc.html',
+      consent: 'granted',
+    });
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    const modal = new env.FootyUI.FootyModal('result-modal');
+    const rarityOpts = {
+      gameId: 'passport_fc',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 5,
+      maxScore: 5,
+      lives: 3,
+      rarityScore: 84.6,
+      rarityTierKey: 'rarity_tier_unicorn',
+      rarityTier: 'Unicornio',
+      rarestPick: { name: 'Stole Dimitrievski', weight: 15 },
+    };
+    modal.show(rarityOpts);
+
+    const gameEndWebhook = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(gameEndWebhook, 'game_end webhook must fire');
+    assert.strictEqual(gameEndWebhook.body.rarity_score, 85);
+    assert.strictEqual(
+      gameEndWebhook.body.rarity_tier,
+      'rarity_tier_unicorn',
+      'game_end must prefer canonical language-neutral rarityTierKey over localized rarityTier'
+    );
+    assert.strictEqual(gameEndWebhook.body.rarest_pick, 'Stole Dimitrievski');
+
+    const gameEndGtag = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_end');
+    assert.ok(gameEndGtag, 'GA4 must receive game_end');
+    assert.strictEqual(gameEndGtag[2].rarity_score, 85);
+    assert.strictEqual(gameEndGtag[2].rarity_tier, 'rarity_tier_unicorn');
+    assert.strictEqual(gameEndGtag[2].rarest_pick, 'Stole Dimitrievski');
+
+    // share() forwards rarity fields to both webhook and GA4, falling back to rarityTier when rarityTierKey is absent
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+    env.FootyUI.share({
+      gameId: 'anyone_but',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 5,
+      maxScore: 5,
+      lives: 2,
+      rarityScore: 110,
+      rarityTier: 'Deep Cut',
+      rarestPick: { name: 'Obscure Striker', weight: 12 },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const shareWebhook = env.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+    assert.ok(shareWebhook, 'share webhook must fire');
+    assert.strictEqual(shareWebhook.body.rarity_score, 110);
+    assert.strictEqual(shareWebhook.body.rarity_tier, 'Deep Cut');
+    assert.strictEqual(shareWebhook.body.rarest_pick, 'Obscure Striker');
+
+    const shareGtag = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+    assert.ok(shareGtag, 'GA4 must receive share');
+    assert.strictEqual(shareGtag[2].rarity_score, 110);
+    assert.strictEqual(shareGtag[2].rarity_tier, 'Deep Cut');
+    assert.strictEqual(shareGtag[2].rarest_pick, 'Obscure Striker');
+
+    // Non-rarity mode omits rarity_score, rarity_tier, rarest_pick from both game_end and share
+    const nonRarityEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+    });
+    nonRarityEnv.fetchCalls.length = 0;
+    nonRarityEnv.gtagCalls.length = 0;
+    const nonRarityModal = new nonRarityEnv.FootyUI.FootyModal('result-modal');
+    nonRarityModal.show({
+      gameId: 'linem_up',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 11,
+      maxScore: 11,
+      lives: 3,
+    });
+    nonRarityEnv.FootyUI.share({
+      gameId: 'linem_up',
+      puzzleNum: 42,
+      won: true,
+      outcome: 'win',
+      score: 11,
+      maxScore: 11,
+      lives: 3,
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    for (const evName of ['game_end', 'share']) {
+      const wh = nonRarityEnv.fetchCalls.find((c) => c.body && c.body.eventName === evName);
+      assert.ok(wh, `${evName} webhook must fire for non-rarity mode`);
+      assert.strictEqual(wh.body.rarity_score, undefined);
+      assert.strictEqual(wh.body.rarity_tier, undefined);
+      assert.strictEqual(wh.body.rarest_pick, undefined);
+      const gt = nonRarityEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === evName);
+      assert.ok(gt, `GA4 must receive ${evName} for non-rarity mode`);
+      assert.strictEqual(gt[2].rarity_score, undefined);
+      assert.strictEqual(gt[2].rarity_tier, undefined);
+      assert.strictEqual(gt[2].rarest_pick, undefined);
+    }
+
+    console.log(
+      '  ✓ Test 20 Passed: Rarity fields (rarity_score, rarity_tier, rarest_pick) forward on game_end and share and are omitted for non-rarity modes'
     );
   }
 

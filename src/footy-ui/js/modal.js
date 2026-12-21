@@ -30,7 +30,13 @@ import {
   getChallengeName,
   setChallengeName,
 } from './challenge.js';
-import { share, shareWhatsApp, buildEmojiGrid, remapEmojiGrid } from './share.js';
+import {
+  share,
+  shareWhatsApp,
+  buildEmojiGrid,
+  remapEmojiGrid,
+  extractRarityEventFields,
+} from './share.js';
 
 // ────────────────────────────────────────────────────────
 // 3. FootyModal — End-game modal (success / failure)
@@ -295,6 +301,7 @@ export function FootyModal(cfg) {
         daily_completed: dailyCompleted,
         is_returning_player: isReturningPlayer,
         extraDetails: opts.title,
+        ...extractRarityEventFields(opts),
       });
     }
 

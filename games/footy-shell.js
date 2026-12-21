@@ -2219,6 +2219,17 @@
     utmTerm: '',
   });
 
+  function readRawChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+    try {
+      return loc
+        ? (new URLSearchParams((loc.hash || '').replace(/^#/, '')).get('c') ??
+            new URLSearchParams(loc.search || '').get('c'))
+        : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /**
    * Captures and returns non-identifying landing campaign attribution
    * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
@@ -2247,16 +2258,10 @@
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
       const refSource = resolveReferrerSource();
-      const hashC =
-        !explicitUrlSource && !prevStoredSource && !refSource
-          ? new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c')
-          : '';
+      const rawC =
+        !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
       const hasChallengeFallback = Boolean(
-        typeof hashC === 'string' &&
-        hashC.length > 0 &&
-        hashC.length <= 200 &&
-        hashC.length % 4 !== 1 &&
-        /^[A-Za-z0-9_-]+$/.test(hashC)
+        typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
       );
       const urlSource =
         explicitUrlSource ||
@@ -2668,7 +2673,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -3060,7 +3065,7 @@
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
   const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html(?:[?#].*)?$/i;
   const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
-  const CONTENT_CTA_ROUTES = new Set(['guides', 'trivia', 'marketing']);
+  const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
 
   function resolveSocialPlatform(href) {
     if (!/^https?:\/\//i.test(href)) return '';
@@ -3109,28 +3114,30 @@
 
           if (gId === 'answers') {
             const m = href.match(ARCHIVE_HREF_RE);
-            if (!m) return;
-            const n = parseInt(m[3], 10);
-            return trackEvent('archive_replay_click', {
-              game_id: m[1],
-              extraDetails: 'surface: answers_hub',
-              ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
-            });
+            if (m) {
+              const n = parseInt(m[3], 10);
+              return trackEvent('archive_replay_click', {
+                game_id: m[1],
+                extraDetails: 'surface: answers_hub',
+                ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+              });
+            }
           }
 
           if (gId === 'leagues') {
             const m = href.match(
               /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
-            if (!m) return;
-            const lg = normalizeLeagueId(m[2]) || meta.league_id;
-            return trackEvent('league_hub_game_click', {
-              from_game: 'leagues',
-              to_game: m[1],
-              league_id: lg,
-              useBeacon: true,
-              extraDetails: `surface: league_hub | league: ${lg}`,
-            });
+            if (m) {
+              const lg = normalizeLeagueId(m[2]) || meta.league_id;
+              return trackEvent('league_hub_game_click', {
+                from_game: 'leagues',
+                to_game: m[1],
+                league_id: lg,
+                useBeacon: true,
+                extraDetails: `surface: league_hub | league: ${lg}`,
+              });
+            }
           }
 
           if (

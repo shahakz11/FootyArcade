@@ -4844,6 +4844,17 @@
     utmTerm: '',
   });
 
+  function readRawChallengeParam(loc = typeof window !== 'undefined' ? window.location : null) {
+    try {
+      return loc
+        ? (new URLSearchParams((loc.hash || '').replace(/^#/, '')).get('c') ??
+            new URLSearchParams(loc.search || '').get('c'))
+        : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /**
    * Captures and returns non-identifying landing campaign attribution
    * (urlSource, utmMedium, utmCampaign, utmContent, utmTerm) in tab-scoped sessionStorage.
@@ -4872,16 +4883,10 @@
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
       const refSource = resolveReferrerSource();
-      const hashC =
-        !explicitUrlSource && !prevStoredSource && !refSource
-          ? new URLSearchParams((window.location.hash || '').replace(/^#/, '')).get('c')
-          : '';
+      const rawC =
+        !explicitUrlSource && !prevStoredSource && !refSource ? readRawChallengeParam() : '';
       const hasChallengeFallback = Boolean(
-        typeof hashC === 'string' &&
-        hashC.length > 0 &&
-        hashC.length <= 200 &&
-        hashC.length % 4 !== 1 &&
-        /^[A-Za-z0-9_-]+$/.test(hashC)
+        typeof rawC === 'string' && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)
       );
       const urlSource =
         explicitUrlSource ||
@@ -5293,7 +5298,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,league_id,setting,value,rarity_score,rarity_tier,rarest_pick'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -5685,7 +5690,7 @@
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
   const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)\.html(?:[?#].*)?$/i;
   const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
-  const CONTENT_CTA_ROUTES = new Set(['guides', 'trivia', 'marketing']);
+  const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
 
   function resolveSocialPlatform(href) {
     if (!/^https?:\/\//i.test(href)) return '';
@@ -5734,28 +5739,30 @@
 
           if (gId === 'answers') {
             const m = href.match(ARCHIVE_HREF_RE);
-            if (!m) return;
-            const n = parseInt(m[3], 10);
-            return trackEvent('archive_replay_click', {
-              game_id: m[1],
-              extraDetails: 'surface: answers_hub',
-              ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
-            });
+            if (m) {
+              const n = parseInt(m[3], 10);
+              return trackEvent('archive_replay_click', {
+                game_id: m[1],
+                extraDetails: 'surface: answers_hub',
+                ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+              });
+            }
           }
 
           if (gId === 'leagues') {
             const m = href.match(
               /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
             );
-            if (!m) return;
-            const lg = normalizeLeagueId(m[2]) || meta.league_id;
-            return trackEvent('league_hub_game_click', {
-              from_game: 'leagues',
-              to_game: m[1],
-              league_id: lg,
-              useBeacon: true,
-              extraDetails: `surface: league_hub | league: ${lg}`,
-            });
+            if (m) {
+              const lg = normalizeLeagueId(m[2]) || meta.league_id;
+              return trackEvent('league_hub_game_click', {
+                from_game: 'leagues',
+                to_game: m[1],
+                league_id: lg,
+                useBeacon: true,
+                extraDetails: `surface: league_hub | league: ${lg}`,
+              });
+            }
           }
 
           if (
@@ -8333,12 +8340,7 @@
 
     const leagueSlug = normSlug(meta.leagueSlug);
     const key = getChallengeSessionKey(meta.gameId, meta.puzzleNum, leagueSlug);
-    let rawParam = null;
-    try {
-      const { hash = '', search = '' } = window.location;
-      rawParam =
-        new URLSearchParams(hash.replace('#', '')).get('c') ?? new URLSearchParams(search).get('c');
-    } catch (_) {}
+    const rawParam = readRawChallengeParam();
 
     if (rawParam !== null) {
       const decoded = decodeChallengePayload(rawParam);
@@ -8542,25 +8544,31 @@
       return opts.challengePayload;
     }
     const score = opts.score;
-    const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
-    if (
-      score === undefined ||
-      score === null ||
-      !Number.isInteger(Number(maxScore)) ||
-      Number(maxScore) < 1
-    ) {
+    const maxScore = opts.maxScore ?? 10;
+    if (score == null || !Number.isInteger(Number(maxScore)) || Number(maxScore) < 1) {
       return null;
     }
     const won = !!opts.won;
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-    const lives = opts.lives !== undefined && opts.lives !== null ? opts.lives : 0;
-    const name = opts.challengerName !== undefined ? opts.challengerName : getChallengeName();
+    const lives = opts.lives ?? 0;
+    const name = opts.challengerName ?? getChallengeName();
     return { score, maxScore, lives, outcome, name };
   }
 
+  function extractRarityEventFields(opts) {
+    if (!opts || !Number.isFinite(opts.rarityScore)) return;
+    const tier = opts.rarityTierKey || opts.rarityTier;
+    const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+    return {
+      rarity_score: Math.round(opts.rarityScore),
+      ...(tier && { rarity_tier: tier }),
+      ...(pick && { rarest_pick: pick }),
+    };
+  }
+
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
-    const shareSurface = (opts && (opts.shareSurface || opts.share_surface)) || '';
-    const eventParams = {
+    const shareSurface = opts?.shareSurface || opts?.share_surface;
+    trackEvent('share', {
       method,
       shareChannel,
       shareUrl,
@@ -8571,24 +8579,22 @@
       score: opts.score,
       maxScore: opts.maxScore,
       lives: opts.lives,
-    };
-    if (shareSurface) {
-      eventParams.share_surface = shareSurface;
-    }
-    trackEvent('share', eventParams);
+      ...(shareSurface && { share_surface: shareSurface }),
+      ...extractRarityEventFields(opts),
+    });
   }
 
   function buildShareText(opts, source) {
     opts = opts || runtimeState.lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
     const gameId = opts.gameId || meta.gameId;
-    const puzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-    const score = opts.score !== undefined ? opts.score : 0;
-    const maxScore = opts.maxScore !== undefined ? opts.maxScore : 10;
+    const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+    const score = opts.score ?? 0;
+    const maxScore = opts.maxScore ?? 10;
     const won = !!opts.won;
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isPartial = outcome === 'partial';
-    const lives = opts.lives !== undefined ? opts.lives : 0;
+    const lives = opts.lives ?? 0;
     const shareSource = source || opts.shareSource || opts.source || 'share';
     const challengePayload = _buildChallengePayloadFromOpts(opts);
     const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum, challengePayload);
@@ -8608,16 +8614,13 @@
       try {
         resolvedSharePath = new URL(opts.url, 'https://playmaker.best').pathname;
       } catch (_) {
-        resolvedSharePath = String(opts.url).split('?')[0].split('#')[0];
+        resolvedSharePath = String(opts.url).split(/[?#]/)[0];
       }
-    } else if (typeof window !== 'undefined' && window.location && window.location.pathname) {
-      resolvedSharePath = window.location.pathname;
+    } else if (typeof window !== 'undefined') {
+      resolvedSharePath = window.location?.pathname || '';
     }
     const isArchiveRoute = /_(?:p|d)\d+\.html$/i.test(resolvedSharePath);
-    const rawActiveLeague =
-      typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
-        ? window.FootyLeagueMode.active
-        : null;
+    const rawActiveLeague = typeof window !== 'undefined' ? window.FootyLeagueMode?.active : null;
     const activeLeagueName =
       rawActiveLeague?.slug &&
       rawActiveLeague?.leagueName &&
@@ -8900,16 +8903,19 @@
 
   function isMobileOrTouchDevice() {
     if (typeof navigator === 'undefined') return false;
-    if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) return true;
-    const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
-    if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+    if (
+      navigator.maxTouchPoints > 0 ||
+      /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent || ''
+      )
+    ) {
       return true;
     }
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      try {
-        if (window.matchMedia('(pointer: coarse)').matches) return true;
-      } catch (_) {}
-    }
+    try {
+      return Boolean(
+        typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches
+      );
+    } catch (_) {}
     return false;
   }
 
@@ -8966,7 +8972,7 @@
     opts = opts || runtimeState.lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
     const resolvedGameId = opts.gameId || meta.gameId;
-    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
     const fallbackSource = opts.source || opts.shareSource || 'share';
 
     if (
@@ -9023,7 +9029,7 @@
     const meta = getActiveGameMetadata();
     const shareSource = 'whatsapp';
     const resolvedGameId = opts.gameId || meta.gameId;
-    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
     const text = buildShareText(opts, shareSource);
     const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
     _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
@@ -9077,23 +9083,14 @@
     let labelEl = $id('fa-manual-copy-label');
 
     if (!box) {
-      box = $el('div');
-      box.id = 'fa-manual-copy-box';
-      box.className = 'fa-manual-copy-box';
-
-      labelEl = $el('label');
-      labelEl.id = 'fa-manual-copy-label';
-      labelEl.className = 'fa-manual-copy-label';
+      const mk = (tag, id) => Object.assign($el(tag), { id, className: id });
+      box = mk('div', 'fa-manual-copy-box');
+      labelEl = mk('label', 'fa-manual-copy-label');
       labelEl.setAttribute?.('for', 'fa-manual-copy-textarea');
-
-      textarea = $el('textarea');
-      textarea.id = 'fa-manual-copy-textarea';
-      textarea.className = 'fa-manual-copy-textarea';
-      textarea.readOnly = true;
+      textarea = Object.assign(mk('textarea', 'fa-manual-copy-textarea'), { readOnly: true });
       textarea.setAttribute?.('readonly', 'readonly');
       textarea.setAttribute?.('rows', '4');
       textarea.setAttribute?.('aria-label', promptText);
-
       box.appendChild(labelEl);
       box.appendChild(textarea);
 
@@ -9119,10 +9116,8 @@
 
   function _fallbackShare(text) {
     let copied;
-    const ta = $el('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
+    const ta = Object.assign($el('textarea'), { value: text });
+    Object.assign(ta.style, { position: 'fixed', opacity: '0' });
     document.body.appendChild(ta);
     try {
       ta.select();
@@ -9130,13 +9125,9 @@
     } catch (_) {
       copied = false;
     } finally {
-      if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') {
-        ta.parentNode.removeChild(ta);
-      } else if (document.body && typeof document.body.removeChild === 'function') {
-        try {
-          document.body.removeChild(ta);
-        } catch (_) {}
-      }
+      try {
+        (ta.parentNode || document.body)?.removeChild?.(ta);
+      } catch (_) {}
     }
 
     if (copied) {
@@ -10409,6 +10400,7 @@
           daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
           extraDetails: opts.title,
+          ...extractRarityEventFields(opts),
         });
       }
 

@@ -1261,25 +1261,48 @@ async function runTests() {
     );
 
     // 7b. Events writes: 1st call warms cache; calls 2..5 perform 0 Row 1 reads and 0 getLastColumn() calls
-    const sendEvent = (name) =>
+    const sendEvent = (name, extra = {}) =>
       JSON.parse(
         sandbox
           .doPost({
             postData: {
-              contents: JSON.stringify({
-                type: 'event',
-                eventName: name,
-                gameId: 'top_transfers',
-                url: 'https://playmaker.best/games/top_transfers.html',
-              }),
+              contents: JSON.stringify(
+                Object.assign(
+                  {
+                    type: 'event',
+                    eventName: name,
+                    gameId: 'top_transfers',
+                    url: 'https://playmaker.best/games/top_transfers.html',
+                  },
+                  extra
+                )
+              ),
             },
           })
           .getContent()
       );
 
-    assert.strictEqual(sendEvent('game_start').status, 'success');
+    assert.strictEqual(
+      sendEvent('game_start', {
+        rarity_score: 64,
+        rarity_tier: 'rarity_tier_unicorn',
+        rarest_pick: 'Stole Dimitrievski',
+      }).status,
+      'success'
+    );
     assert.strictEqual(eventsSheet.stats.row1HeaderReads, 1);
-    assert.strictEqual(mockCache.ttls.get('sheet_headers_v7_events'), 21600);
+    assert.strictEqual(mockCache.ttls.get('sheet_headers_v8_events'), 21600);
+    const cachedEventHeaders = JSON.parse(mockCache.store.get('sheet_headers_v8_events'));
+    const writtenEventRow = eventsSheet._rows[eventsSheet._rows.length - 1];
+    assert.strictEqual(writtenEventRow[cachedEventHeaders.indexOf('Rarity Score')], 64);
+    assert.strictEqual(
+      writtenEventRow[cachedEventHeaders.indexOf('Rarity Tier')],
+      'rarity_tier_unicorn'
+    );
+    assert.strictEqual(
+      writtenEventRow[cachedEventHeaders.indexOf('Rarest Pick')],
+      'Stole Dimitrievski'
+    );
 
     const evReadsBeforeWarm = eventsSheet.stats.row1HeaderReads;
     const evLastColBeforeWarm = eventsSheet.stats.getLastColumnCalls;
