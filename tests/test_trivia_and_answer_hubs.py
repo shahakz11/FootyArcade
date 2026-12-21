@@ -10,7 +10,8 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -183,10 +184,29 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 self.assertIn(
                     f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
                 )
-                self.assertIn(
-                    f'href="{prefix}{gid}_d1.html"',
-                    html,
-                    f"{rel_path} missing yesterday archive link {gid}_d1.html",
+                rel_d1 = f"{prefix.lstrip('/')}{gid}_d1.html"
+                if (REPO_ROOT / rel_d1).is_file():
+                    self.assertIn(
+                        f'href="{prefix}{gid}_d1.html"',
+                        html,
+                        f"{rel_path} missing yesterday archive link {gid}_d1.html",
+                    )
+                else:
+                    self.assertNotIn(
+                        f'href="{prefix}{gid}_d1.html"',
+                        html,
+                        f"{rel_path} emitted dead yesterday archive link {gid}_d1.html",
+                    )
+
+            # Every emitted archive href on the rolling answers hub must exist on disk
+            emitted_archive_hrefs = set(
+                re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', html)
+            )
+            for href in sorted(emitted_archive_hrefs):
+                disk_path = REPO_ROOT / href.lstrip("/")
+                self.assertTrue(
+                    disk_path.is_file(),
+                    f"{rel_path} links to non-existent archive file: {href}",
                 )
 
     def test_rolling_index_and_trivia_size_budgets(self):
@@ -575,6 +595,192 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         es_answers = (REPO_ROOT / "es/respuestas/index.html").read_text(encoding="utf-8")
         self.assertNotIn("botón de apelación VAR integrado en cada modo", es_answers)
         self.assertIn("modos de respuesta fija", es_answers)
+
+    def test_infer_build_date_from_live_games_and_utc_fallback(self):
+        """Infer build date from live compiled games/{gid}.html and fall back to None when absent."""
+        target_date = date(2026, 12, 19)
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=target_date
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Empty directory -> no live game pages -> returns None (caller falls back to UTC)
+            self.assertEqual(
+                build_trivia_and_answers.read_live_compiled_puzzles(tmpdir, self.games), {}
+            )
+            self.assertIsNone(
+                build_trivia_and_answers.infer_build_date_from_live_games(tmpdir, self.games)
+            )
+
+            games_dir = pathlib.Path(tmpdir) / "games"
+            games_dir.mkdir(parents=True, exist_ok=True)
+            for g in self.live_games:
+                gid = g["id"]
+                p0, cid0 = pfn(0, g.get("launchDate", ""), game_id=gid)
+                if p0 is None:
+                    continue
+                (games_dir / f"{gid}.html").write_text(
+                    f"<script>const PUZZLE_NUMBER = {p0}; const PUZZLE_ID = {cid0};</script>",
+                    encoding="utf-8",
+                )
+
+            live_puzzles = build_trivia_and_answers.read_live_compiled_puzzles(tmpdir, self.games)
+            self.assertEqual(live_puzzles["more_or_less"][0], 1)
+            self.assertEqual(live_puzzles["teammates"][0], 4)
+            inferred = build_trivia_and_answers.infer_build_date_from_live_games(
+                tmpdir, self.games, live_puzzles=live_puzzles
+            )
+            self.assertEqual(inferred, target_date)
+
+    def test_standalone_rebuild_after_utc_midnight_prevents_spoilers_and_dead_links(self):
+        """Standalone hub rebuild after UTC midnight aligns with live games on disk and emits zero dead archive links."""
+        import os
+
+        from scripts import build_content_hubs
+
+        live_date = date(2026, 12, 19)
+        drifted_utc_now = datetime(2026, 12, 20, 0, 15, 0, tzinfo=UTC)
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=live_date
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = pathlib.Path(tmpdir)
+            (tmp_path / "games").mkdir(parents=True, exist_ok=True)
+            (tmp_path / "es" / "games").mkdir(parents=True, exist_ok=True)
+
+            # Symlink datasets and games.json so curated trivia and loaders read from REPO_ROOT
+            for item in (
+                "games.json",
+                "daily_transfer_games.csv",
+                "daily_nationality_transfer_games.csv",
+                "daily_scorers_games.csv",
+                "daily_destination_games.csv",
+                "daily_played_with_games.csv",
+                "daily_passport_fc_games.csv",
+                "daily_player_chain_games.csv",
+                "daily_anyone_but_games.csv",
+                "daily_this_and_that_games.csv",
+                "daily_linem_up_games.csv",
+                "daily_teammates_games.csv",
+            ):
+                src = REPO_ROOT / item
+                if src.exists():
+                    os.symlink(src, tmp_path / item)
+
+            # Populate live games/{gid}.html for 2026-12-19 and only existing archive files
+            # (more_or_less is on launch day #1 -> no _d1..d7; teammates is #4 -> only _d1..d3, no _d4)
+            for g in self.live_games:
+                gid = g["id"]
+                p0, cid0 = pfn(0, g.get("launchDate", ""), game_id=gid)
+                if p0 is None:
+                    continue
+                (tmp_path / "games" / f"{gid}.html").write_text(
+                    f"<script>const PUZZLE_NUMBER = {p0}; const PUZZLE_ID = {cid0};</script>",
+                    encoding="utf-8",
+                )
+                for d in range(1, 8):
+                    pd_num, _ = pfn(d, g.get("launchDate", ""), game_id=gid)
+                    if pd_num is None:
+                        continue
+                    (tmp_path / "games" / f"{gid}_d{d}.html").write_text(
+                        "<html></html>", encoding="utf-8"
+                    )
+                    (tmp_path / "es" / "games" / f"{gid}_d{d}.html").write_text(
+                        "<html></html>", encoding="utf-8"
+                    )
+
+            # Confirm launch-day / newly launched archive absences on disk
+            self.assertFalse((tmp_path / "games" / "more_or_less_d1.html").exists())
+            self.assertFalse((tmp_path / "games" / "teammates_d4.html").exists())
+
+            class _FrozenDatetime(datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return (
+                        drifted_utc_now if tz is not None else drifted_utc_now.replace(tzinfo=None)
+                    )
+
+            with mock.patch.object(build_trivia_and_answers, "datetime", _FrozenDatetime):
+                build_trivia_and_answers.generate_trivia_and_answer_hubs(
+                    build_content_hubs,
+                    tmpdir,
+                    self.games,
+                    build_date=None,
+                )
+
+            en_html = (tmp_path / "answers" / "index.html").read_text(encoding="utf-8")
+            es_html = (tmp_path / "es" / "respuestas" / "index.html").read_text(encoding="utf-8")
+
+            # Must align with live_date=2026-12-19 (yesterday=2026-12-18), NOT UTC 2026-12-20
+            self.assertIn("Yesterday's Answers (2026-12-18)", en_html)
+            self.assertIn("2026-12-18 UTC", es_html)
+            self.assertNotIn("2026-12-19 UTC</div>", en_html)
+            self.assertNotIn("2026-12-19 UTC</div>", es_html)
+
+            # Launch-day More or Less #1 must NOT appear in yesterday's answers section
+            en_yest = re.search(
+                r'<section id="yesterday-answers"[^>]*>(.*?)</section>', en_html, flags=re.S
+            )
+            es_yest = re.search(
+                r'<section id="yesterday-answers"[^>]*>(.*?)</section>', es_html, flags=re.S
+            )
+            self.assertIsNotNone(en_yest)
+            self.assertIsNotNone(es_yest)
+            self.assertNotIn('href="/games/more_or_less.html"', en_yest.group(1))
+            self.assertNotIn('href="/es/games/more_or_less.html"', es_yest.group(1))
+            self.assertNotIn("more_or_less_d1.html", en_html)
+            self.assertNotIn("more_or_less_d1.html", es_html)
+
+            # teammates_d4.html must NOT be linked anywhere while missing on disk
+            all_hub_files = [
+                tmp_path / "answers" / "index.html",
+                tmp_path / "es" / "respuestas" / "index.html",
+                *sorted((tmp_path / "answers").glob("*/index.html")),
+                *sorted((tmp_path / "es" / "respuestas").glob("*/index.html")),
+            ]
+            for hub_file in all_hub_files:
+                hub_html = hub_file.read_text(encoding="utf-8")
+                self.assertNotIn("teammates_d4.html", hub_html)
+                for href in set(
+                    re.findall(r'href="(/(?:es/)?games/[a-z0-9_]+_d[1-7]\.html)"', hub_html)
+                ):
+                    self.assertTrue(
+                        (tmp_path / href.lstrip("/")).is_file(),
+                        f"{hub_file.relative_to(tmp_path)} links to missing archive file {href}",
+                    )
+
+    def test_live_puzzles_guard_blocks_spoilers_even_with_drifted_build_date(self):
+        """Passing live_puzzles blocks live PUZZLE_NUMBER/PUZZLE_ID even if build_date drifts ahead."""
+        drifted_date = date(2026, 12, 20)
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=drifted_date
+        )
+        # On 2026-12-20, offset=1 resolves to 2026-12-19 where more_or_less is PUZZLE_NUMBER=1
+        p1_mol, cid1_mol = pfn(1, "2026-12-19", game_id="more_or_less")
+        self.assertEqual(p1_mol, 1)
+
+        live_puzzles = {"more_or_less": (p1_mol, cid1_mol)}
+        excl_ctx = build_trivia_and_answers.collect_today_exclusion_context(
+            self.games, pfn, live_puzzles=live_puzzles
+        )
+        self.assertIn(int(cid1_mol), excl_ctx["excluded_days_by_mode"]["more_or_less"])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            answers_data = build_trivia_and_answers.build_yesterday_answers_data(
+                self.live_games, pfn, drifted_date, root_dir=tmpdir, live_puzzles=live_puzzles
+            )
+            card_ids = {c["id"] for c in answers_data["cards"]}
+            self.assertNotIn(
+                "more_or_less",
+                card_ids,
+                "Live More or Less #1 must be suppressed from yesterday cards when present in live_puzzles",
+            )
+            d1_ids = {e["id"] for e in answers_data["recap_days"][0]["entries"]}
+            self.assertNotIn(
+                "more_or_less",
+                d1_ids,
+                "Live More or Less #1 must be suppressed from d1 recap when present in live_puzzles",
+            )
 
 
 if __name__ == "__main__":
