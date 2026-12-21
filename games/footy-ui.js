@@ -8612,9 +8612,16 @@
       }
 
       const sp = targetUrl.searchParams;
-      ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
-        sp.delete(k)
-      );
+      [
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+        'ref',
+        'source',
+        'c',
+      ].forEach((k) => sp.delete(k));
       if (source) {
         sp.set('utm_source', source);
         sp.set('utm_medium', 'social_share');
