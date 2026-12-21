@@ -22,7 +22,10 @@ from narration_tts import (
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    composite_caption_on_bgr_frame,
+    get_active_caption_text,
     open_rawvideo_ffmpeg_pipe,
+    render_caption_overlay,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -352,11 +355,23 @@ async def record_short_video(
             frame_count = 0
             audio_events = []
             pipe_stdin = None
+            caption_schedule = []
+            caption_overlays = {}
 
             def add_frame(png_bytes):
                 nonlocal frame_count
-                frame_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
-                pipe_stdin.write(frame_bytes)
+                raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
+                active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
+                if active_caption:
+                    overlay = caption_overlays.get(active_caption)
+                    if overlay is not None:
+                        base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
+                            (HEIGHT, WIDTH, 3)
+                        )
+                        raw_bytes = np.ascontiguousarray(
+                            composite_caption_on_bgr_frame(base_bgr, overlay)
+                        ).tobytes()
+                pipe_stdin.write(raw_bytes)
                 frame_count += 1
 
             async def capture_hold(num_frames):
@@ -364,8 +379,31 @@ async def record_short_video(
                 if num_frames <= 0:
                     return
                 png_bytes = await page.screenshot(type="png", full_page=False, timeout=10000)
-                frame_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
+                raw_bytes = _decode_png_to_bgr_bytes(png_bytes, WIDTH, HEIGHT)
+                if not caption_schedule:
+                    for _ in range(num_frames):
+                        pipe_stdin.write(raw_bytes)
+                        frame_count += 1
+                    return
+
+                base_bgr = None
+                hold_cache = {None: raw_bytes}
                 for _ in range(num_frames):
+                    active_caption = get_active_caption_text(caption_schedule, frame_count / FPS)
+                    frame_bytes = hold_cache.get(active_caption)
+                    if frame_bytes is None:
+                        overlay = caption_overlays.get(active_caption)
+                        if overlay is not None:
+                            if base_bgr is None:
+                                base_bgr = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(
+                                    (HEIGHT, WIDTH, 3)
+                                )
+                            frame_bytes = np.ascontiguousarray(
+                                composite_caption_on_bgr_frame(base_bgr, overlay)
+                            ).tobytes()
+                        else:
+                            frame_bytes = raw_bytes
+                        hold_cache[active_caption] = frame_bytes
                     pipe_stdin.write(frame_bytes)
                     frame_count += 1
 
@@ -565,15 +603,40 @@ async def record_short_video(
                 synthesized_cues = await pre_synthesize_voice_script(voice_script, voice_temp_dir)
                 for k, info in synthesized_cues.items():
                     print(f'   [{k}]: "{info["text"]}" ({info["duration"]:.2f}s)')
+                    txt = info.get("text", "")
+                    if txt and txt not in caption_overlays:
+                        caption_overlays[txt] = render_caption_overlay(
+                            txt,
+                            width=WIDTH,
+                            height=HEIGHT,
+                            safe_x=(70, 1010),
+                            safe_y=(1465, 1650),
+                        )
+
+                last_caption_end_sec = None
 
                 def trigger_voice_cue(cue_key):
                     """Triggers synthesized voice cue at current timestamp and returns its duration."""
+                    nonlocal last_caption_end_sec
                     if cue_key and cue_key in synthesized_cues:
                         info = synthesized_cues[cue_key]
                         if info.get("wav_path") and os.path.exists(info["wav_path"]):
                             t_sec = frame_count / FPS
+                            dur = float(info.get("duration", 0.0))
                             cue_placements.append((info["wav_path"], t_sec))
-                            return float(info.get("duration", 0.0))
+                            start_sec = (
+                                t_sec
+                                if last_caption_end_sec is None
+                                else max(t_sec, last_caption_end_sec + DEFAULT_MIN_CUE_GAP_SEC)
+                            )
+                            end_sec = start_sec + dur
+                            last_caption_end_sec = end_sec
+                            cue_text = info.get("text", "")
+                            if cue_text:
+                                caption_schedule.append(
+                                    {"start": start_sec, "end": end_sec, "text": cue_text}
+                                )
+                            return dur
                     return 0.0
 
                 async def make_guess(

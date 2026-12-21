@@ -22,6 +22,8 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
+    draw_caption_overlay,
+    get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
@@ -549,6 +551,7 @@ def build_arcade_timeline(
         requested_cues.append(
             {
                 "key": key,
+                "text": info.get("text", ""),
                 "wav_path": info.get("wav_path"),
                 "requested_start": float(requested_start),
                 "duration": dur,
@@ -725,6 +728,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                 fee_str=mystery_fee_str,
             )
 
+        caption_cache = {}
         cmd = build_rawvideo_pipe_cmd(
             output_path,
             width=WIDTH,
@@ -748,15 +752,23 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                 has_stage_2 = t >= 7.0
                 has_mystery = t >= 10.5 and static_mystery_base is not None
 
+                active_caption = get_active_caption_text(resolved_schedule, t)
                 if has_mystery:
                     countdown_rem = max(0.0, 16.0 - t) if t < 16.0 else 0.0
                     rem_clamped = max(0.0, min(3.0, countdown_rem))
                     angle = int(360 * (rem_clamped / 3.0))
                     display_sec = int(math.ceil(rem_clamped)) if rem_clamped > 0 else 0
-                    state_key = (has_stage_1, has_stage_2, True, angle, display_sec)
+                    state_key = (
+                        has_stage_1,
+                        has_stage_2,
+                        True,
+                        angle,
+                        display_sec,
+                        active_caption,
+                    )
                 else:
                     countdown_rem = None
-                    state_key = (has_stage_1, has_stage_2, False, None, None)
+                    state_key = (has_stage_1, has_stage_2, False, None, None, active_caption)
 
                 frame_bytes = frame_bytes_cache.get(state_key)
                 if frame_bytes is None:
@@ -790,6 +802,16 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                                 base_card=static_mystery_base,
                             )
                             frame_img.alpha_composite(c_myst, (80, 660))
+
+                    # Synchronized burned-in caption inside the 9:16 safe zone
+                    if active_caption:
+                        frame_img = draw_caption_overlay(
+                            frame_img,
+                            active_caption,
+                            cache=caption_cache,
+                            safe_x=(70, 1010),
+                            safe_y=(1420, 1650),
+                        )
 
                     frame_bytes = frame_img.convert("RGB").tobytes()
                     # Cache non-countdown states and reuse across identical frames

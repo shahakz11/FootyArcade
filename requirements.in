@@ -12,3 +12,4 @@ edge-tts
 pynacl
 flask
 kagglehub
+dnspython

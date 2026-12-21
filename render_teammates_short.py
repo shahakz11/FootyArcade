@@ -44,15 +44,17 @@ except Exception:
 
 from audio_sfx import build_audio_track
 from narration_tts import (
-    synthesize_text_to_wav,
     generate_narration_audio_track_from_cues,
+    pre_synthesize_voice_script,
 )
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
     center_crop_and_fill_pil,
+    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
+    get_active_caption_text,
     get_font,
     get_n_minus_2_date,
     open_rawvideo_ffmpeg_pipe,
@@ -716,6 +718,8 @@ def render_teammates_frame(
     frame_idx: int = 0,
     total_frames: int = 315,
     render_cache: dict[str, Any] | None = None,
+    caption_text: str | None = None,
+    caption_cache: dict[Any, Image.Image] | None = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Teammates Short:
@@ -832,6 +836,21 @@ def render_teammates_frame(
             stroke_width=6,
         )
 
+    if caption_text:
+        base = draw_caption_overlay(
+            base,
+            caption_text,
+            cache=caption_cache,
+            safe_x=(70, 1010),
+            safe_y=(1468, 1572),
+            font_size=34,
+            min_font_size=22,
+            max_lines=2,
+            padding_x=24,
+            padding_y=10,
+            line_spacing=6,
+        )
+
     return base
 
 
@@ -840,8 +859,11 @@ async def _synthesize_teammates_voice(
     round_num: int,
     duration: float,
     temp_dir: str,
-) -> str | None:
-    """Synthesizes TTS cues using narration_tts.py, returning WAV path or None."""
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """
+    Concurrently synthesizes TTS cues via pre_synthesize_voice_script, returning
+    (master_voice_wav_path, resolved_caption_schedule).
+    """
     main_name = puzzle_data.get("main_player", {}).get("name", "this star")
     teammates = puzzle_data.get("teammates", [])
     idx = max(0, min(len(teammates) - 1, round_num - 1))
@@ -849,23 +871,37 @@ async def _synthesize_teammates_voice(
     tm_name = tm.get("name", "")
     clubs = ", ".join(tm.get("shared_clubs", [])[:2]) or "the same club"
 
-    cues_text = [
-        (f"Guess {main_name}'s teammate!", 0.15),
-        (f"They played together at {clubs}.", duration * 0.22),
-        (f"It's {tm_name}!", duration * 0.72),
+    cue_specs = [
+        ("intro", f"Guess {main_name}'s teammate!", 0.15),
+        ("clue", f"They played together at {clubs}.", duration * 0.22),
+        ("reveal", f"It's {tm_name}!" if tm_name else "Reveal time!", duration * 0.72),
     ]
+    script_dict = {key: txt for key, txt, _ in cue_specs if txt}
+    synthesized = await pre_synthesize_voice_script(script_dict, temp_dir)
+
     cue_placements = []
-    for i, (txt, ts) in enumerate(cues_text):
-        wav_p = os.path.join(temp_dir, f"tts_cue_{i}.wav")
-        res = await synthesize_text_to_wav(txt, wav_p)
-        if res and os.path.exists(res):
-            cue_placements.append((res, ts))
+    meta_by_wav: dict[str, tuple[str, str]] = {}
+    for key, txt, ts in cue_specs:
+        info = synthesized.get(key)
+        if not info:
+            continue
+        wav_path = info.get("wav_path")
+        if wav_path and os.path.exists(wav_path):
+            cue_placements.append((wav_path, ts))
+            meta_by_wav[wav_path] = (key, info.get("text") or txt)
 
     if not cue_placements:
-        return None
+        return None, []
 
     voice_wav = os.path.join(temp_dir, "voice_master.wav")
-    return generate_narration_audio_track_from_cues(cue_placements, duration, voice_wav)
+    res_wav, resolved_timeline = generate_narration_audio_track_from_cues(
+        cue_placements, duration, voice_wav, return_timeline=True
+    )
+    caption_schedule: list[dict[str, Any]] = []
+    for entry in resolved_timeline:
+        key, txt = meta_by_wav.get(entry.get("wav_path", ""), ("", ""))
+        caption_schedule.append({**entry, "key": key, "text": txt})
+    return res_wav, caption_schedule
 
 
 def render_teammates_video(
@@ -917,14 +953,16 @@ def render_teammates_video(
     with tempfile.TemporaryDirectory() as temp_dir:
         # 3. Build SFX + optional TTS audio track before opening FFmpeg pipe
         voice_wav = None
+        caption_schedule: list[dict[str, Any]] = []
         if not no_tts:
             try:
-                voice_wav = asyncio.run(
+                voice_wav, caption_schedule = asyncio.run(
                     _synthesize_teammates_voice(puzzle_data, round_num, duration, temp_dir)
                 )
             except Exception as e:
                 print(f"⚠️ TTS unavailable, falling back to SFX only: {e}")
                 voice_wav = None
+                caption_schedule = []
 
         sfx_events = [
             ("whoosh", 0.05),
@@ -951,6 +989,7 @@ def render_teammates_video(
         )
         fallback_bg = create_fallback_background(WIDTH, HEIGHT)
         render_cache: dict[str, Any] = {"fallback_bg_id": id(fallback_bg)}
+        caption_cache: dict[Any, Image.Image] = {}
         try:
             with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
                 for f_idx in range(total_frames):
@@ -963,6 +1002,7 @@ def render_teammates_video(
                         if ret and frame is not None:
                             bg_frame = frame
 
+                    active_caption = get_active_caption_text(caption_schedule, f_idx / fps)
                     pil_frame = render_teammates_frame(
                         bg_frame,
                         puzzle_data,
@@ -971,6 +1011,8 @@ def render_teammates_video(
                         frame_idx=f_idx,
                         total_frames=total_frames,
                         render_cache=render_cache,
+                        caption_text=active_caption,
+                        caption_cache=caption_cache,
                     )
                     pipe_stdin.write(pil_frame.convert("RGB").tobytes())
         finally:
