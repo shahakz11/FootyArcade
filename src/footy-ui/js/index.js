@@ -132,6 +132,8 @@ function initFootyUIRuntime(global) {
 
   bindGameStartListeners();
 
+  const _te = (name) => (params) => trackEvent(name, params);
+
   // ────────────────────────────────────────────────────────
   // Public API
   // ────────────────────────────────────────────────────────
@@ -182,14 +184,14 @@ function initFootyUIRuntime(global) {
     createVarLifecycleController,
     getVarState: () => varState,
     trackEvent,
-    trackGuess: (params) => trackEvent('guess', params),
-    trackHint: (params) => trackEvent('hint', params),
-    trackSkip: (params) => trackEvent('skip', params),
-    trackGiveUp: (params) => trackEvent('give_up', params),
-    trackExtraLife: (params) => trackEvent('extra_life', params),
-    trackVarAppeal: (params) => trackEvent('var_appeal', params),
-    trackVarDecision: (params) => trackEvent('var_decision', params),
-    trackGameEnd: (params) => trackEvent('game_end', params),
+    trackGuess: _te('guess'),
+    trackHint: _te('hint'),
+    trackSkip: _te('skip'),
+    trackGiveUp: _te('give_up'),
+    trackExtraLife: _te('extra_life'),
+    trackVarAppeal: _te('var_appeal'),
+    trackVarDecision: _te('var_decision'),
+    trackGameEnd: _te('game_end'),
     syncPuzzleOverrides,
     resolveOverrideSteps,
     upsertOverridePlayer,
@@ -252,6 +254,9 @@ function initFootyUIRuntime(global) {
   const _bootFootyUI = () => {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
+    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    if (global.FootyLeagueMode) global.FootyLeagueMode.pendingLoad = pendingLeague;
+    if (!pendingLeague) trackEvent('page_view');
     initFeedbackSystem();
     initSupportForms();
     initPWAInstall();
@@ -262,9 +267,6 @@ function initFootyUIRuntime(global) {
     initDisplaySettings();
     initChallenge();
     autoInitSuggestions();
-    if (!isPendingLeagueLoad(getActiveGameMetadata().gameId)) {
-      trackEvent('page_view');
-    }
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', _bootFootyUI);
