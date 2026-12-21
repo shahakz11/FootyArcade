@@ -10,6 +10,8 @@ decision calculations, avatar motion clips, and CLI execution.
 import os
 import sys
 import json
+import time
+import threading
 import unittest
 import tempfile
 import subprocess
@@ -20,6 +22,7 @@ if BASE_DIR not in sys.path:
 
 from scripts.extract_linem_up_video_payload import (
     LineUpVideoExtractor,
+    format_currency_eur,
 )
 
 
@@ -91,6 +94,33 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                 self.assertGreater(end, decision, f"Day {day} R{idx} end must be after decision")
                 prev_end = end
 
+    def test_format_currency_eur_single_suffix_and_edge_cases(self):
+        """Verifies format_currency_eur handles zero, sub-1K, K/M integers, fractionals, and rounding edges without duplicate suffixes."""
+        cases = [
+            (0, "€0"),
+            (-500, "€0"),
+            (500, "€500"),
+            (999, "€999"),
+            (1_000, "€1K"),
+            (500_000, "€500K"),
+            (750_500, "€750.5K"),
+            (750_040, "€750K"),
+            (999_949, "€999.9K"),
+            (999_950, "€1M"),
+            (1_000_000, "€1M"),
+            (10_000_000, "€10M"),
+            (14_500_000, "€14.5M"),
+            (14_040_000, "€14M"),
+            (45_500_000, "€45.5M"),
+            (120_000_000, "€120M"),
+        ]
+        for amount, expected in cases:
+            with self.subTest(amount=amount):
+                result = format_currency_eur(amount)
+                self.assertEqual(result, expected)
+                self.assertNotIn("MM", result)
+                self.assertNotIn("KK", result)
+
     def test_round_player_data_integrity(self):
         """Verifies that each player in each round has valid names, positions, and CDN image URLs."""
         for day in range(1, 6):
@@ -126,6 +156,14 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
                     self.assertGreaterEqual(p["peak_market_value"], 0.0)
                     self.assertTrue(p["formatted_market_value"].startswith("€"))
                     self.assertTrue(p["formatted_peak_market_value"].startswith("€"))
+                    self.assertNotIn("MM", p["formatted_market_value"])
+                    self.assertNotIn("KK", p["formatted_market_value"])
+                    self.assertNotIn("MM", p["formatted_peak_market_value"])
+                    self.assertNotIn("KK", p["formatted_peak_market_value"])
+                    self.assertEqual(p["formatted_market_value"], p["formattedMarketValue"])
+                    self.assertEqual(
+                        p["formatted_peak_market_value"], p["formattedPeakMarketValue"]
+                    )
 
     def test_tactical_gk_round_one_pairing(self):
         """Verifies that Round 1 is always the Goalkeeper battle between both clubs."""
@@ -205,6 +243,9 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
 
                 self.assertTrue(decision["criterion"])
                 self.assertTrue(decision["stat_margin"])
+                self.assertNotIn("MM", decision["stat_margin"])
+                self.assertNotIn("KK", decision["stat_margin"])
+                self.assertEqual(decision["stat_margin"], decision["statMargin"])
 
     def test_club_crests_exist_on_disk(self):
         """Verifies that home and away club crest files exist on local filesystem."""
@@ -340,6 +381,110 @@ class TestExtractLinemUpVideoPayload(unittest.TestCase):
             fallback_result = extractor._cache_player_portrait(99999, fail_url)
             self.assertEqual(fallback_result, fail_url)
             self.assertFalse(os.path.exists(os.path.join(tmpdir, "tm_99999.jpg")))
+
+    def test_concurrent_portrait_caching_skips_hidden_and_handles_errors(self):
+        """Verifies visible starters cache in parallel, hidden starters are skipped, and network errors fall back cleanly."""
+        fake_jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+        lock = threading.Lock()
+        active_calls = 0
+        max_concurrent = 0
+        fetched_urls: list[str] = []
+
+        class _FakeResp:
+            headers = {"Content-Type": "image/jpeg"}
+
+            def __init__(self, payload: bytes):
+                self._payload = payload
+
+            def read(self, _n: int = -1) -> bytes:
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        # Pick one real visible starter from Day 1 to simulate a network error
+        day1_game = self.extractor.get_game_by_day(1)
+        home_hidden_norm = {n.lower() for n in day1_game.get("home_hidden_players", [])}
+        visible_home = [
+            p
+            for p in day1_game["home_lineup"]
+            if not p.get("is_hidden") and p["player_name"].lower() not in home_hidden_norm
+        ]
+        hidden_home = [
+            p
+            for p in day1_game["home_lineup"]
+            if p.get("is_hidden") or p["player_name"].lower() in home_hidden_norm
+        ]
+        self.assertGreater(len(visible_home), 2)
+        self.assertGreater(len(hidden_home), 0)
+
+        failing_pid = visible_home[1]["player_id"]
+        hidden_pids = {p["player_id"] for p in hidden_home}
+
+        def concurrent_opener(req, timeout=None):
+            nonlocal active_calls, max_concurrent
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            with lock:
+                active_calls += 1
+                if active_calls > max_concurrent:
+                    max_concurrent = active_calls
+                fetched_urls.append(url)
+            try:
+                time.sleep(0.05)
+                if f"/{failing_pid}-" in url or f"/{failing_pid}." in url:
+                    raise OSError("Simulated CDN error")
+                return _FakeResp(fake_jpeg)
+            finally:
+                with lock:
+                    active_calls -= 1
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            extractor = LineUpVideoExtractor(
+                portraits_dir=tmpdir,
+                cache_portraits=True,
+                portrait_timeout=2.0,
+                portrait_max_workers=8,
+                url_opener=concurrent_opener,
+            )
+            payload = extractor.extract_payload(game_day=1)
+
+            # Confirm concurrent execution occurred across multiple visible starters
+            self.assertGreater(
+                max_concurrent,
+                1,
+                f"Expected parallel portrait downloads (>1 concurrent), observed {max_concurrent}",
+            )
+
+            # Confirm each visible starter was fetched once (16 visible starters total, no serial retry on failure)
+            self.assertEqual(len(fetched_urls), 16)
+
+            # Confirm hidden starters were NOT downloaded or cached on disk
+            for h_pid in hidden_pids:
+                self.assertFalse(
+                    os.path.exists(os.path.join(tmpdir, f"tm_{h_pid}.jpg")),
+                    f"Hidden starter {h_pid} must not be cached on disk",
+                )
+
+            # Confirm failing visible starter fell back to remote URL and did not write an empty/broken file
+            self.assertFalse(os.path.exists(os.path.join(tmpdir, f"tm_{failing_pid}.jpg")))
+            cached_count = 0
+            fallback_count = 0
+            for r in payload["rounds"]:
+                for p in (r["player_left"], r["player_right"]):
+                    if p["player_id"] == failing_pid:
+                        self.assertTrue(p["image_url"].startswith("https://"))
+                        fallback_count += 1
+                    else:
+                        self.assertTrue(
+                            p["image_url"].startswith("assets/portraits/tm_"),
+                            f"Expected cached local portrait for {p['name']}, got {p['image_url']}",
+                        )
+                        cached_count += 1
+            self.assertEqual(fallback_count, 1)
+            self.assertEqual(cached_count, 15)
 
 
 if __name__ == "__main__":

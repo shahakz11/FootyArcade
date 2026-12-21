@@ -532,6 +532,77 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 self.assertEqual(v_eclubs, fake_db[4])
                 self.assertEqual(tax_errors, [])
 
+    def test_verifier_indexes_resolver_and_shard_ids_cache_reuse_invalidation_and_clear(self):
+        sample_clubs = [
+            {"name": "Arsenal", "club_id": 11, "aliases": ["The Gunners"]},
+        ]
+        sample_players = [
+            {
+                "Name": "Bukayo Saka",
+                "Nationality": "England",
+                "Position": "Attack",
+                "MarketValue": 140000000,
+                "player_id": 433177,
+                "Aliases": ["Saka"],
+            }
+        ]
+        sample_shard = [["Bukayo Saka", "England", "Attack", 140000000, 433177]]
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            clubs_path = os.path.join(tmp_dir, "all_clubs.json")
+            players_path = os.path.join(tmp_dir, "all_players.json")
+            shard_dir = os.path.join(tmp_dir, "games", "catalog", "players")
+            shard_path = os.path.join(shard_dir, "b.json")
+            _write_json(clubs_path, sample_clubs)
+            _write_json(players_path, sample_players)
+            _write_json(shard_path, sample_shard)
+
+            c_idx_1 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_path)
+            c_idx_2 = player_catalog_cache.load_cached_verifier_club_indexes(clubs_path)
+            self.assertIs(c_idx_1, c_idx_2)
+            self.assertIn("Arsenal", c_idx_1["club_primary_names"])
+
+            p_idx_1 = player_catalog_cache.load_cached_verifier_player_indexes(players_path)
+            p_idx_2 = player_catalog_cache.load_cached_verifier_player_indexes(players_path)
+            self.assertIs(p_idx_1, p_idx_2)
+            self.assertIn("433177", p_idx_1["player_ids_in_all"])
+
+            res_1 = player_catalog_cache.load_cached_player_resolver(
+                path=players_path, root_dir=tmp_dir
+            )
+            res_2 = player_catalog_cache.load_cached_player_resolver(
+                path=players_path, root_dir=tmp_dir
+            )
+            self.assertIs(res_1, res_2)
+            self.assertEqual(res_1.canonical_name_for_id(433177), "Bukayo Saka")
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                shards_1 = player_catalog_cache.load_cached_shard_player_ids(shard_dir)
+                shards_2 = player_catalog_cache.load_cached_shard_player_ids(shard_dir)
+                self.assertIs(shards_1, shards_2)
+                self.assertEqual(shards_1, frozenset({"433177"}))
+                self.assertEqual(mock_json_load.call_count, 1)
+
+            # Evicting players_path clears both derived player indexes and cached resolver
+            player_catalog_cache.evict_json_cache_path(players_path)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+
+            # Updating shard file invalidates shard cache automatically
+            _write_json(
+                shard_path,
+                sample_shard + [["Declan Rice", "England", "Midfield", 120000000, 357662]],
+            )
+            st = os.stat(shard_path)
+            os.utime(shard_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            shards_3 = player_catalog_cache.load_cached_shard_player_ids(shard_dir)
+            self.assertEqual(shards_3, frozenset({"433177", "357662"}))
+
+            player_catalog_cache.clear_player_catalog_cache()
+            self.assertEqual(len(player_catalog_cache._SHARD_PLAYER_IDS_CACHE), 0)
+            self.assertEqual(len(player_catalog_cache._PLAYER_RESOLVER_CACHE), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
