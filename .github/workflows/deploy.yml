@@ -16,6 +16,11 @@ on:
         type: boolean
         required: false
         default: false
+      deploy_gas_outreach:
+        description: 'Push Google Apps Script outreach project (gas_outreach/)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +39,7 @@ jobs:
       actions: read
     outputs:
       deploy_gas: ${{ steps.changes.outputs.deploy_gas }}
+      deploy_gas_outreach: ${{ steps.outreach_changes.outputs.deploy_gas_outreach }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,6 +69,25 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python3 scripts/deploy_gas.py --detect-changes
+
+      - name: Validate Outreach Apps Script clasp config (dry-run)
+        run: |
+          python3 scripts/deploy_gas_outreach.py --dry-run
+          python3 -m unittest tests/test_deploy_gas_outreach.py
+
+      - name: Determine whether Outreach Apps Script deployment is required
+        id: outreach_changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          DISPATCH_DEPLOY_GAS_OUTREACH: ${{ inputs.deploy_gas_outreach }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          python3 scripts/deploy_gas_outreach.py --detect-changes
 
   deploy_gas:
     name: Deploy Google Apps Script Backend
@@ -107,6 +132,53 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"
+
+      - name: Clean up clasp credentials
+        if: always()
+        run: |
+          rm -f "$HOME/.clasprc.json"
+
+  deploy_gas_outreach:
+    name: Deploy Google Apps Script Outreach
+    needs:
+      - detect_changes
+    if: ${{ github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install pinned clasp CLI
+        run: |
+          npm ci --no-audit --no-fund
+
+      - name: Restore clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::CLASPRC_JSON secret is empty or not configured."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+
+      - name: Push Outreach Apps Script via clasp
+        run: |
+          python3 scripts/deploy_gas_outreach.py
 
       - name: Clean up clasp credentials
         if: always()
