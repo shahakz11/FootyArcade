@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "8d728201c73a1c01d93b865cbfeef7cec169873e9c0ba939e149742b4b205d63",
+      "sha256": "371a6bb1839e99f17a267d733d82fd7ac52d630e824bbcbc26d9a42a2ba9ec4f",
       "lastmod": "2026-12-21"
     },
     "contact.html": {
@@ -10,7 +10,7 @@
       "lastmod": "2026-12-21"
     },
     "es/about.html": {
-      "sha256": "f341276dbc00c9006517fc05f22a47275db9f60eb4e38c8655504cd3bb167f04",
+      "sha256": "6fbf760ef9158efa678284bae41e949e6e2e8b27f6c5f13a1ade19dbf6e9b3f6",
       "lastmod": "2026-12-21"
     },
     "es/contact.html": {
@@ -66,7 +66,7 @@
       "lastmod": "2026-12-21"
     },
     "es/guias/verificacion-datos-fichajes/index.html": {
-      "sha256": "ba4434346d1dcf084fffd1a86a6ab00d980eab5c6dbb2b4df8f82db1b3b1262e",
+      "sha256": "49d7f610e9621e5829198ed3aab6d1d21cf03b74cb12e44bc4df4aa58219a4e9",
       "lastmod": "2026-12-21"
     },
     "es/ligas/bundesliga/index.html": {
@@ -162,7 +162,7 @@
       "lastmod": "2026-12-21"
     },
     "es/trivia/index.html": {
-      "sha256": "21cc028b0c810031f8125a95711a4670a01f6a037c8b4bf11dc47ad5b78e5ad9",
+      "sha256": "e526ff18690753935a2cb28d4e52581e5894926b2cd226a804c1d024e531c501",
       "lastmod": "2026-12-21"
     },
     "guides/club-connect-strategy/index.html": {
@@ -214,7 +214,7 @@
       "lastmod": "2026-12-21"
     },
     "guides/transfer-trivia-fact-check/index.html": {
-      "sha256": "b42a0ce98bac22d52f1d27e8d4f841143a25b140c359df1205cf4d5658fd3e7a",
+      "sha256": "2682003cd7cb893084654c02e6a26298ef9609c5e2354dcb8de0f3984dccfecd",
       "lastmod": "2026-12-21"
     },
     "leagues/bundesliga/index.html": {
@@ -310,7 +310,7 @@
       "lastmod": "2026-12-21"
     },
     "trivia/index.html": {
-      "sha256": "26c64581f31deab912bc93ec556cdf5691016285ae69293d684f13e4bcd57dd8",
+      "sha256": "f66313863d5023ca31a96af82ff6223e913bc321236ca55ee89e5d6ee19a24b4",
       "lastmod": "2026-12-21"
     }
   }

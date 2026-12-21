@@ -1380,6 +1380,39 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"Canonical <img> elements missing explicit loading attribute: {missing[:10]}",
         )
 
+    def test_fact_check_guides_emit_dataset_jsonld_and_geo_analysis_cites_120_urls(self):
+        """Verify transfer-trivia-fact-check EN/ES guides emit localized Dataset JSON-LD and GEO-ANALYSIS.md cites 120 URLs."""
+        for rel_path, expected_lang, expected_cutoff, expected_mol in (
+            ("guides/transfer-trivia-fact-check/index.html", "en", "June 2026", "September 2025"),
+            (
+                "es/guias/verificacion-datos-fichajes/index.html",
+                "es",
+                "junio de 2026",
+                "septiembre de 2025",
+            ),
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            graph = extract_json_ld_blocks(html)
+            ds_nodes = [n for n in graph if isinstance(n, dict) and n.get("@type") == "Dataset"]
+            self.assertEqual(len(ds_nodes), 1, f"{rel_path} must emit exactly 1 Dataset node")
+            ds = ds_nodes[0]
+            self.assertEqual(ds.get("inLanguage"), expected_lang)
+            self.assertEqual(ds.get("creator"), {"@id": f"{SITE_ORIGIN}/#organization"})
+            self.assertEqual(ds.get("publisher"), {"@id": f"{SITE_ORIGIN}/#organization"})
+            self.assertIn("transfermarkt", json.dumps(ds.get("isBasedOn", {})).lower())
+            self.assertIn("2026-06", ds.get("temporalCoverage", ""))
+            self.assertIn("2025-09", ds.get("temporalCoverage", ""))
+            self.assertIn(expected_cutoff, ds.get("temporalCoverage", ""))
+            self.assertIn(expected_mol, ds.get("temporalCoverage", ""))
+            self.assertRegex(ds.get("dateModified", ""), r"^\d{4}-\d{2}-\d{2}$")
+            self.assertGreaterEqual(len(ds.get("variableMeasured", [])), 4)
+
+        geo_md = (REPO_ROOT / "GEO-ANALYSIS.md").read_text(encoding="utf-8")
+        self.assertIn("120 canonical URLs", geo_md)
+        self.assertIn("120-URL", geo_md)
+        self.assertNotIn("62 canonical URLs", geo_md)
+        self.assertNotIn("62-URL", geo_md)
+
 
 class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
     """Playwright browser tests for league hub table keyboard scrolling (run in playwright-e2e-tests)."""

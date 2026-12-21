@@ -97,6 +97,7 @@ from scripts.jsonld_graph import (
     SOCIAL_SHARE_URL as SOCIAL_IMAGE_URL,
     WEBSITE_ID,
     build_breadcrumb_node,
+    build_dataset_node,
     build_organization_node,
     build_website_node,
     get_manifest_lastmod,
@@ -4613,6 +4614,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         "@graph": [
             build_organization_node(games=games, lang=lang),
             build_website_node(lang=lang),
+            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
             {
                 "@type": "Article",
                 "headline": title.replace(" | Playmaker", ""),
