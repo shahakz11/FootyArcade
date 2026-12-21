@@ -74,11 +74,11 @@ color-scheme: light;
 --bg-glow: rgba(13, 122, 58, 0.08);
 --text: #111827;
 --muted: #475569;
---footer-muted: #64748b;
+--footer-muted: #475569;
 --accent: #0d7a3a;
 --accent-dark: #ffffff;
 --accent-soft: rgba(13, 122, 58, 0.08);
---accent-soft-hover: rgba(13, 122, 58, 0.16);
+--accent-soft-hover: rgba(13, 122, 58, 0.12);
 --accent-border: rgba(13, 122, 58, 0.35);
 --accent-shadow: rgba(13, 122, 58, 0.22);
 --amber: #b45309;
@@ -102,13 +102,13 @@ color-scheme: light;
 --amber-border: rgba(133, 192, 249, 0.45);
 }
 :root[data-theme="light"][data-contrast="high"] {
---accent: #c2410c;
+--accent: #9a3412;
 --accent-dark: #ffffff;
---accent-soft: rgba(194, 65, 12, 0.1);
---accent-soft-hover: rgba(194, 65, 12, 0.18);
---accent-border: rgba(194, 65, 12, 0.45);
---accent-shadow: rgba(194, 65, 12, 0.22);
---bg-glow: rgba(194, 65, 12, 0.08);
+--accent-soft: rgba(154, 52, 18, 0.1);
+--accent-soft-hover: rgba(154, 52, 18, 0.18);
+--accent-border: rgba(154, 52, 18, 0.45);
+--accent-shadow: rgba(154, 52, 18, 0.22);
+--bg-glow: rgba(154, 52, 18, 0.08);
 --amber: #0369a1;
 --amber-soft: rgba(3, 105, 161, 0.1);
 --amber-border: rgba(3, 105, 161, 0.35);
@@ -150,6 +150,11 @@ font-weight: 800;
 font-size: 1.125rem;
 letter-spacing: 0.08em;
 text-transform: uppercase;
+}
+.brand:focus-visible {
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+border-radius: 0.25rem;
 }
 .brand-dot {
 width: 10px;
@@ -322,6 +327,11 @@ color: var(--muted);
 color: var(--accent);
 text-decoration: underline;
 }
+.lang-row a:focus-visible {
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+border-radius: 0.25rem;
+}
 footer {
 text-align: center;
 padding: 1rem 1.5rem 1.5rem;
@@ -336,6 +346,13 @@ margin: 0 0.4rem;
 footer a:hover {
 color: var(--accent);
 text-decoration: underline;
+}
+footer a:focus-visible {
+color: var(--accent);
+text-decoration: underline;
+outline: 2px solid var(--accent);
+outline-offset: 2px;
+border-radius: 0.25rem;
 }
 </style>
 </head>
@@ -374,7 +391,7 @@ Este reto aún no está guardado para jugar sin internet. Comprueba tu conexión
 <button type="button" id="retry-btn" class="btn-primary">Reintentar</button>
 <a href="/es/" id="lobby-btn" class="btn-secondary">Volver al Lobby del Arcade</a>
 </div>
-<div class="lang-row">
+<div class="lang-row" lang="en">
 Prefer English? <a href="/offline.html">View in English</a>
 </div>
 </section>
@@ -385,7 +402,7 @@ Prefer English? <a href="/offline.html">View in English</a>
 <div>
 <a href="/es/">Inicio</a>
 <span aria-hidden="true">&middot;</span>
-<a href="/">English</a>
+<a href="/" lang="en">English</a>
 </div>
 </footer>
 
