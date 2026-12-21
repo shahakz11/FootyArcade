@@ -1743,6 +1743,149 @@ function createEnv({
   console.log(
     '✓ 9. League Mode deferred hydration, league-scoped storage, cross-league/daily isolation, ?match= resolution, and fetch-failure fallback verified'
   );
+
+  // 10. Rarity Score challenge payload (optional `r`), legacy compatibility, and H2H tie-breaker
+  const rarityEnv = createEnv({
+    url: 'https://playmaker.best/games/passport_fc_p97.html',
+    lang: 'en',
+  });
+  const encodedWithRarity = rarityEnv.FootyUI.encodeChallengePayload({
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    outcome: 'win',
+    name: 'Alex',
+    rarityScore: 340,
+  });
+  const decodedWithRarity = rarityEnv.FootyUI.decodeChallengePayload(encodedWithRarity);
+  assert.deepStrictEqual(Object.assign({}, decodedWithRarity), {
+    version: 1,
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    outcome: 'win',
+    name: 'Alex',
+    rarityScore: 340,
+  });
+
+  // Invalid tampered `r` is rejected
+  const badRarityToken = Buffer.from(
+    JSON.stringify({ v: 1, s: 4, m: 4, l: 5, o: 'w', r: -10 })
+  ).toString('base64url');
+  assert.strictEqual(
+    rarityEnv.FootyUI.decodeChallengePayload(badRarityToken),
+    null,
+    'Negative rarity score in payload must be rejected'
+  );
+
+  // Lower rarityScore breaks 4/4 + 5 lives tie (45 beats 340)
+  const rarityWin = rarityEnv.FootyUI.compareChallengeResults(
+    { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win', rarityScore: 45 },
+    decodedWithRarity
+  );
+  assert.strictEqual(rarityWin.verdict, 'win');
+  assert.strictEqual(rarityWin.tieBreaker, 'rarity');
+  assert.strictEqual(rarityWin.playerRarity, 45);
+  assert.strictEqual(rarityWin.challengerRarity, 340);
+
+  // Higher rarityScore loses on tie (380 loses to 340)
+  const rarityLoss = rarityEnv.FootyUI.compareChallengeResults(
+    { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win', rarityScore: 380 },
+    decodedWithRarity
+  );
+  assert.strictEqual(rarityLoss.verdict, 'loss');
+  assert.strictEqual(rarityLoss.tieBreaker, 'rarity');
+
+  // Equal rarityScore remains a tie
+  const rarityTie = rarityEnv.FootyUI.compareChallengeResults(
+    { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win', rarityScore: 340 },
+    decodedWithRarity
+  );
+  assert.strictEqual(rarityTie.verdict, 'tie');
+  assert.strictEqual(rarityTie.tieBreaker, undefined);
+
+  // Legacy payload without `r` falls back to score and lives only (tie on 4/4, 5 lives)
+  const legacyEncoded = rarityEnv.FootyUI.encodeChallengePayload({
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    outcome: 'win',
+    name: 'Legacy',
+  });
+  const legacyDecoded = rarityEnv.FootyUI.decodeChallengePayload(legacyEncoded);
+  assert.strictEqual('rarityScore' in legacyDecoded, false);
+  const legacyTie = rarityEnv.FootyUI.compareChallengeResults(
+    { gameId: 'passport_fc', score: 4, maxScore: 4, lives: 5, outcome: 'win', rarityScore: 45 },
+    legacyDecoded
+  );
+  assert.strictEqual(legacyTie.verdict, 'tie');
+
+  // Share text embeds `r` in outgoing #c= challenge link
+  const shareTextWithRarity = rarityEnv.FootyUI.buildShareText({
+    gameId: 'passport_fc',
+    puzzleNum: 97,
+    won: true,
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    rarityScore: 45,
+    rarityTier: 'Unicorn',
+    rarityTierKey: 'rarity_tier_unicorn',
+  });
+  const hashMatch = shareTextWithRarity.match(/#c=([A-Za-z0-9_-]+)/);
+  assert.ok(hashMatch, 'Expected #c= challenge token in share text');
+  assert.strictEqual(rarityEnv.FootyUI.decodeChallengePayload(hashMatch[1]).rarityScore, 45);
+
+  // H2H modal displays both rarity scores and localized tie-breaker note (EN & ES)
+  const h2hEnEnv = createEnv({
+    url: `https://playmaker.best/games/passport_fc_p97.html#c=${encodedWithRarity}`,
+    lang: 'en',
+  });
+  h2hEnEnv.FootyUI.initChallenge();
+  const h2hEnModal = new h2hEnEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+  h2hEnModal.show({
+    gameId: 'passport_fc',
+    puzzleNum: 97,
+    won: true,
+    outcome: 'win',
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    streak: 2,
+    rarityScore: 45,
+  });
+  const h2hEnCard = h2hEnEnv.doc.getElementById('fa-modal-h2h');
+  assert.strictEqual(h2hEnCard.getAttribute('data-verdict'), 'win');
+  assert.ok(h2hEnCard.innerHTML.includes('(Won on Rarity)'));
+  assert.ok(h2hEnCard.innerHTML.includes('Rarity 45'));
+  assert.ok(h2hEnCard.innerHTML.includes('Rarity 340'));
+
+  const h2hEsEnv = createEnv({
+    url: `https://playmaker.best/es/games/passport_fc_p97.html#c=${encodedWithRarity}`,
+    lang: 'es',
+  });
+  h2hEsEnv.FootyUI.initChallenge();
+  const h2hEsModal = new h2hEsEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+  h2hEsModal.show({
+    gameId: 'passport_fc',
+    puzzleNum: 97,
+    won: true,
+    outcome: 'win',
+    score: 4,
+    maxScore: 4,
+    lives: 5,
+    streak: 2,
+    rarityScore: 45,
+  });
+  const h2hEsCard = h2hEsEnv.doc.getElementById('fa-modal-h2h');
+  assert.strictEqual(h2hEsCard.getAttribute('data-verdict'), 'win');
+  assert.ok(h2hEsCard.innerHTML.includes('(Ganado por Rareza)'));
+  assert.ok(h2hEsCard.innerHTML.includes('Rareza 45'));
+  assert.ok(h2hEsCard.innerHTML.includes('Rareza 340'));
+
+  console.log(
+    '✓ 10. Challenge payload rarityScore (`r`), legacy fallback, rarity tie-breaker, and EN/ES H2H modal verified'
+  );
   console.log('ALL CHALLENGE LINK TESTS PASSED!');
 })().catch((err) => {
   console.error(err);

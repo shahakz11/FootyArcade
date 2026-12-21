@@ -466,35 +466,84 @@ FootyUI.bootGamePermalink(
         slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
         slotsWrap.id = `table-slots-${tIdx}`;
 
+        const hasKit = typeof FootyEngineKit !== 'undefined';
+        const buckets = activeGameData && activeGameData.rarity_buckets;
+        const tblBenchmarks =
+          gameOver && hasKit && typeof FootyEngineKit.getSlotRarityBenchmarks === 'function'
+            ? FootyEngineKit.getSlotRarityBenchmarks(tbl.answers, tbl.rarity_weights, buckets)
+            : null;
+        const popNorm =
+          tblBenchmarks && tblBenchmarks.mostPopular
+            ? normalizePlayerName(tblBenchmarks.mostPopular.name)
+            : '';
+        const rareNorm =
+          tblBenchmarks && tblBenchmarks.rarestPossible
+            ? normalizePlayerName(tblBenchmarks.rarestPossible.name)
+            : '';
+
         tbl.answers.forEach((ans, sIdx) => {
           const isSolved = solvedSet.has(ans);
           const hintKey = `${tIdx}_${ans}`;
           const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
           const slotEl = document.createElement('div');
+          const slotWeight =
+            (isSolved || gameOver) &&
+            hasKit &&
+            typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
+              ? FootyEngineKit.lookupPlayerRarityWeight(
+                  ans,
+                  tbl.answers,
+                  tbl.rarity_weights,
+                  buckets
+                )
+              : null;
+          const normAns = gameOver ? normalizePlayerName(ans) : '';
+          const isRarestSlot = Boolean(gameOver && rareNorm && normAns === rareNorm);
+          const isPopSlot = Boolean(gameOver && popNorm && normAns === popNorm && !isRarestSlot);
 
           if (isSolved) {
             slotEl.className =
-              'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between font-bold animate-fadeIn';
+              'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold animate-fadeIn';
+            const leftGroup = document.createElement('span');
+            leftGroup.className = 'flex items-center gap-1.5 min-w-0';
             const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate';
             nameSpan.textContent = ans;
+            leftGroup.appendChild(nameSpan);
+            if (slotWeight !== null && typeof FootyEngineKit.createRarityBadge === 'function') {
+              const badge = FootyEngineKit.createRarityBadge(slotWeight, {
+                variant: isRarestSlot ? 'rarest' : isPopSlot ? 'popular' : 'pick',
+              });
+              if (badge) leftGroup.appendChild(badge);
+            }
             const iconSpan = document.createElement('span');
-            iconSpan.className = 'material-symbols-outlined text-sm';
+            iconSpan.className = 'material-symbols-outlined text-sm shrink-0';
             iconSpan.setAttribute('aria-hidden', 'true');
             iconSpan.textContent = 'check_circle';
-            slotEl.appendChild(nameSpan);
+            slotEl.appendChild(leftGroup);
             slotEl.appendChild(iconSpan);
           } else if (gameOver) {
             slotEl.className =
-              'slot-revealed px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between';
+              'slot-revealed px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2';
+            const leftGroup = document.createElement('span');
+            leftGroup.className = 'flex items-center gap-1.5 min-w-0';
             const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate';
             nameSpan.textContent = ans;
+            leftGroup.appendChild(nameSpan);
+            if (slotWeight !== null && typeof FootyEngineKit.createRarityBadge === 'function') {
+              const badge = FootyEngineKit.createRarityBadge(slotWeight, {
+                variant: isRarestSlot ? 'rarest' : isPopSlot ? 'popular' : 'pick',
+              });
+              if (badge) leftGroup.appendChild(badge);
+            }
             const missedSpan = document.createElement('span');
-            missedSpan.className = 'text-[10px] uppercase font-bold text-error';
+            missedSpan.className = 'text-[10px] uppercase font-bold text-error shrink-0';
             missedSpan.textContent =
               typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                 ? FootyI18n.t('outcome_missed', 'Missed')
                 : 'Missed';
-            slotEl.appendChild(nameSpan);
+            slotEl.appendChild(leftGroup);
             slotEl.appendChild(missedSpan);
           } else if (isHinted) {
             slotEl.className =
@@ -550,6 +599,14 @@ FootyUI.bootGamePermalink(
         });
 
         col.appendChild(slotsWrap);
+        if (
+          tblBenchmarks &&
+          hasKit &&
+          typeof FootyEngineKit.createCandidateBenchmarksStrip === 'function'
+        ) {
+          const strip = FootyEngineKit.createCandidateBenchmarksStrip(tblBenchmarks);
+          if (strip) col.appendChild(strip);
+        }
         container.appendChild(col);
       });
     }
@@ -1241,11 +1298,18 @@ FootyUI.bootGamePermalink(
               tbl.rarity_weights,
               buckets
             );
-            picks.push({ name, weight: w });
+            picks.push({
+              name,
+              weight: w,
+              label: tbl.label || '',
+              candidates: answers,
+              weightStr: tbl.rarity_weights,
+              buckets,
+            });
           });
         }
       });
-      return FootyEngineKit.computeRaritySummary(picks, totalSlots);
+      return FootyEngineKit.computeRaritySummary(picks, totalSlots, { buckets });
     }
 
     function checkWinCondition() {

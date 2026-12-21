@@ -179,7 +179,11 @@ function _buildChallengePayloadFromOpts(opts) {
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
   const lives = opts.lives !== undefined && opts.lives !== null ? opts.lives : 0;
   const name = opts.challengerName !== undefined ? opts.challengerName : getChallengeName();
-  return { score, maxScore, lives, outcome, name };
+  const payload = { score, maxScore, lives, outcome, name };
+  if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
+    payload.rarityScore = Math.round(Number(opts.rarityScore));
+  }
+  return payload;
 }
 
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {

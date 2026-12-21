@@ -494,15 +494,40 @@ FootyUI.bootGamePermalink(
 
         // Answer reveal section for passed or game over
         let answerDetail = '';
+        const hasKit = typeof FootyEngineKit !== 'undefined';
+        const buckets = activeGameData && activeGameData.rarity_buckets;
+        const stepBenchmarks =
+          gameOver && hasKit && typeof FootyEngineKit.getSlotRarityBenchmarks === 'function'
+            ? FootyEngineKit.getSlotRarityBenchmarks(st.valid_players, st.rarity_weights, buckets)
+            : null;
+        const benchmarksHtml =
+          stepBenchmarks && typeof FootyEngineKit.renderCandidateBenchmarksHtml === 'function'
+            ? FootyEngineKit.renderCandidateBenchmarksHtml(stepBenchmarks)
+            : '';
+
         if (isPassed && rec && !isSkipped) {
+          const pickWeight =
+            hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function'
+              ? FootyEngineKit.lookupPlayerRarityWeight(
+                  rec.guessed,
+                  st.valid_players,
+                  st.rarity_weights,
+                  buckets
+                )
+              : null;
+          const pickRarityBadge =
+            pickWeight !== null && typeof FootyEngineKit.renderRarityBadgeHtml === 'function'
+              ? ` ${FootyEngineKit.renderRarityBadgeHtml(pickWeight)}`
+              : '';
           const poolBadge = gameOver
             ? `<span class="text-[11px] font-mono text-accent/80">${FootyI18n.t('pf_total_qualifying', { count: poolCount })}</span>`
             : '';
           answerDetail = `
-                <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between">
-                    <span class="text-xs font-mono text-on-surface-variant">${FootyI18n.t('pf_your_answer', 'Your answer:')} <strong class="text-white font-bold">${rec.guessed}</strong></span>
+                <div class="mt-2 pt-2 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-xs font-mono text-on-surface-variant inline-flex items-center gap-1.5 flex-wrap">${FootyI18n.t('pf_your_answer', 'Your answer:')} <strong class="text-white font-bold">${rec.guessed}</strong>${pickRarityBadge}</span>
                     ${poolBadge}
                 </div>
+                ${benchmarksHtml}
             `;
         } else if (gameOver) {
           const sampleNames = dedupeCanonicalNames(st.sample_players || canonicalPool).slice(0, 3);
@@ -510,6 +535,7 @@ FootyUI.bootGamePermalink(
                 <div class="mt-2 pt-2 border-t border-white/5 text-xs font-mono text-on-surface-variant/80">
                     ${FootyI18n.t('pf_valid_label', 'Valid:')} <strong class="text-white">${sampleNames.join(', ')}</strong>
                 </div>
+                ${benchmarksHtml}
             `;
         }
 
@@ -1134,18 +1160,33 @@ FootyUI.bootGamePermalink(
         const raritySteps = activeGameData.steps || [];
         raritySteps.forEach((st, idx) => {
           const rec = stepRecords[idx];
-          if (rec && rec.won && rec.guessed) {
-            const w = FootyEngineKit.lookupPlayerRarityWeight(
-              rec.guessed,
-              st.valid_players,
-              st.rarity_weights,
-              activeGameData.rarity_buckets
-            );
-            rarityPicks.push({ name: rec.guessed, weight: w });
-          }
+          const stepFlag = getFlag(st.nationality);
+          const stepLabel = `${stepFlag} ${localizeNationality(st.nationality)}`;
+          const isStepSolved = Boolean(rec && rec.won && rec.guessed);
+          const w = isStepSolved
+            ? FootyEngineKit.lookupPlayerRarityWeight(
+                rec.guessed,
+                st.valid_players,
+                st.rarity_weights,
+                activeGameData.rarity_buckets
+              )
+            : null;
+          rarityPicks.push({
+            name: isStepSolved ? rec.guessed : null,
+            weight: w,
+            label: stepLabel,
+            solved: isStepSolved,
+            candidates: st.valid_players,
+            weightStr: st.rarity_weights,
+            buckets: activeGameData.rarity_buckets,
+          });
         });
       }
-      const rarity = hasEngineKit ? FootyEngineKit.computeRaritySummary(rarityPicks, total) : {};
+      const rarity = hasEngineKit
+        ? FootyEngineKit.computeRaritySummary(rarityPicks, total, {
+            buckets: activeGameData.rarity_buckets,
+          })
+        : {};
 
       modal.show({
         gameId: GAME_ID,
@@ -1271,7 +1312,15 @@ FootyUI.bootGamePermalink(
         leftWrap.appendChild(flagSpan);
         leftWrap.appendChild(metaWrap);
 
+        const hasKit = typeof FootyEngineKit !== 'undefined';
+        const buckets = activeGameData && activeGameData.rarity_buckets;
+        const stepBenchmarks =
+          hasKit && typeof FootyEngineKit.getSlotRarityBenchmarks === 'function'
+            ? FootyEngineKit.getSlotRarityBenchmarks(st.valid_players, st.rarity_weights, buckets)
+            : null;
+
         const statusWrap = document.createElement('div');
+        statusWrap.className = 'flex items-center gap-1.5 flex-wrap justify-end';
         const statusBadge = document.createElement('span');
         const statusIcon = document.createElement('span');
         statusIcon.className = 'material-symbols-outlined text-sm';
@@ -1283,18 +1332,43 @@ FootyUI.bootGamePermalink(
           statusBadge.appendChild(statusIcon);
           const solvedText = t('passport_solved_player', { player: rec.guessed || '' });
           statusBadge.appendChild(document.createTextNode(` ${solvedText}`));
+          statusWrap.appendChild(statusBadge);
+          if (
+            hasKit &&
+            rec.guessed &&
+            typeof FootyEngineKit.lookupPlayerRarityWeight === 'function' &&
+            typeof FootyEngineKit.createRarityBadge === 'function'
+          ) {
+            const w = FootyEngineKit.lookupPlayerRarityWeight(
+              rec.guessed,
+              st.valid_players,
+              st.rarity_weights,
+              buckets
+            );
+            const rBadge = FootyEngineKit.createRarityBadge(w);
+            if (rBadge) statusWrap.appendChild(rBadge);
+          }
         } else {
           statusBadge.className = 'text-xs font-mono text-error font-bold flex items-center gap-1';
           statusIcon.textContent = 'cancel';
           statusBadge.appendChild(statusIcon);
           const missedText = rec ? t('passport_skipped') : t('passport_unfinished');
           statusBadge.appendChild(document.createTextNode(` ${missedText}`));
+          statusWrap.appendChild(statusBadge);
         }
-        statusWrap.appendChild(statusBadge);
 
         topRow.appendChild(leftWrap);
         topRow.appendChild(statusWrap);
         card.appendChild(topRow);
+
+        if (
+          stepBenchmarks &&
+          hasKit &&
+          typeof FootyEngineKit.createCandidateBenchmarksStrip === 'function'
+        ) {
+          const strip = FootyEngineKit.createCandidateBenchmarksStrip(stepBenchmarks);
+          if (strip) card.appendChild(strip);
+        }
 
         const detailsWrap = document.createElement('div');
         detailsWrap.className = 'pt-2 border-t border-white/5';
@@ -1315,13 +1389,41 @@ FootyUI.bootGamePermalink(
         summary.appendChild(expandIcon);
         details.appendChild(summary);
 
+        const popNorm =
+          stepBenchmarks && stepBenchmarks.mostPopular
+            ? FootyUI.normalizeStr(stepBenchmarks.mostPopular.name)
+            : '';
+        const rareNorm =
+          stepBenchmarks && stepBenchmarks.rarestPossible
+            ? FootyUI.normalizeStr(stepBenchmarks.rarestPossible.name)
+            : '';
         const poolList = document.createElement('div');
         poolList.className = 'mt-2.5 flex flex-wrap gap-1.5 pt-1';
         canonicalPool.forEach((p) => {
+          const normP = FootyUI.normalizeStr(p);
+          const isRarest = Boolean(rareNorm && normP === rareNorm);
+          const isPop = Boolean(popNorm && normP === popNorm && !isRarest);
           const pill = document.createElement('span');
-          pill.className =
-            'px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-on-surface-variant';
+          pill.className = isRarest
+            ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/40 text-xs font-mono text-accent font-bold'
+            : isPop
+              ? 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/25 text-xs font-mono text-white font-semibold'
+              : 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-on-surface-variant';
           pill.textContent = p;
+          if (hasKit && typeof FootyEngineKit.lookupPlayerRarityWeight === 'function') {
+            const pw = FootyEngineKit.lookupPlayerRarityWeight(
+              p,
+              st.valid_players,
+              st.rarity_weights,
+              buckets
+            );
+            const wSpan = document.createElement('span');
+            wSpan.className = isRarest
+              ? 'text-[10px] font-bold text-accent'
+              : 'text-[10px] opacity-75';
+            wSpan.textContent = String(pw);
+            pill.appendChild(wSpan);
+          }
           poolList.appendChild(pill);
         });
         details.appendChild(poolList);
