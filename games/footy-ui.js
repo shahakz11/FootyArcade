@@ -8,6 +8,7 @@
   // Shared mutable runtime state across FootyUI modules
   const runtimeState = {
     lastEndGameOpts: null,
+    activeLivesController: null,
     hasTrackedPageView: false,
     hasTrackedGameStart: false,
     hasRestoredCompletedPuzzle: false,
@@ -4199,6 +4200,7 @@
         : cfg || {};
     const initialLives = options.initial !== undefined ? options.initial : 5;
     let lives = initialLives;
+    let pendingDead = false;
     const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
     const heartEl = options.heartId ? $id(options.heartId) : null;
     const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
@@ -4227,6 +4229,11 @@
     }
 
     function update(prevLives, updateOpts) {
+      const deferDead = Boolean(updateOpts && updateOpts.deferDead);
+      if (lives > 0) {
+        pendingDead = false;
+      }
+
       if (counterEl) counterEl.textContent = lives;
 
       // Pulse animation on the heart
@@ -4243,7 +4250,14 @@
       }
 
       if (options.onChange) options.onChange(lives);
-      if (lives <= 0 && options.onDead) options.onDead();
+      if (lives <= 0) {
+        if (deferDead) {
+          pendingDead = true;
+        } else {
+          pendingDead = false;
+          if (options.onDead) options.onDead();
+        }
+      }
       syncAddBtn();
     }
 
@@ -4251,7 +4265,7 @@
     this.set = (n, opts = {}) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent });
+      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts && opts.deferDead) });
     };
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
@@ -4270,14 +4284,27 @@
         toast(toastMsg, 'success');
       }
     };
-    this.lose = (n = 1) => {
+    this.lose = (n = 1, opts = {}) => {
       const prev = lives;
       lives = Math.max(0, lives - n);
-      update(prev, { announce: true });
+      update(prev, { announce: true, deferDead: Boolean(opts && opts.deferDead) });
     };
     this.loseLife = this.lose;
     this.isDead = () => lives <= 0;
+    this.hasPendingDead = () => pendingDead && lives <= 0;
+    this.cancelPendingDead = () => {
+      pendingDead = false;
+    };
+    this.confirmDead = () => {
+      if (!pendingDead || lives > 0) return false;
+      pendingDead = false;
+      if (options.onDead) options.onDead();
+      syncAddBtn();
+      return true;
+    };
     this.syncAddBtn = syncAddBtn;
+
+    runtimeState.activeLivesController = this;
 
     if (addBtn?.addEventListener) {
       addBtn.addEventListener('click', () => {
@@ -4307,24 +4334,33 @@
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
-    const clearPendingLoss = () => {
+    const clearTimer = () => {
       if (timer) {
         clearTimeout(timer);
         timer = null;
       }
     };
+    const clearPendingLoss = () => {
+      clearTimer();
+      getLc()?.cancelPendingDead?.();
+    };
     const schedulePendingLoss = (ms = defMs, ov = {}) => {
-      clearPendingLoss();
+      clearTimer();
       timer = setTimeout(
         () => {
           timer = null;
           if (isOver(ov.isGameOver)) return;
-          if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+          const lc = getLc(ov.livesCtrl);
+          if (lc?.isDead?.() === false) return;
           if (
             typeof document !== 'undefined' &&
             document.querySelector?.('.fa-var-modal-backdrop')
           ) {
             schedulePendingLoss(1000, ov);
+            return;
+          }
+          if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
+            lc.confirmDead();
             return;
           }
           getEnd(ov.onEndGame)?.();
@@ -4347,7 +4383,7 @@
       const varAvailable = isFinalLife && canOfferVar(guessName);
       suppress = varAvailable;
       try {
-        lc.lose(amount);
+        lc.lose(amount, { deferDead: varAvailable });
       } finally {
         suppress = false;
       }
@@ -9545,6 +9581,18 @@
     activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
   }
 
+  function resolveLivesCtrl(opts) {
+    return opts?.livesCtrl || runtimeState.activeLivesController || null;
+  }
+
+  function resolvePendingDeadIfIdle(lc) {
+    if (!lc || typeof lc.hasPendingDead !== 'function' || !lc.hasPendingDead()) return false;
+    if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+      return false;
+    }
+    return Boolean(lc.confirmDead?.());
+  }
+
   function registerWrongGuessVarAppeal(opts) {
     if (!opts?.guess) return;
     activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(opts.guess, opts));
@@ -9597,8 +9645,18 @@
     }
     FootyAnnouncer.announce(announceMsg, 'polite');
 
+    const lc = resolveLivesCtrl(opts);
+    const varAppealOpts =
+      lc && !opts.livesCtrl
+        ? Object.assign({}, opts, { gameId, livesCtrl: lc })
+        : Object.assign({}, opts, { gameId });
+
     if (isVarEligibleGuess) {
-      registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
+      registerWrongGuessVarAppeal(varAppealOpts);
+    }
+
+    if (!canShowVar) {
+      resolvePendingDeadIfIdle(lc);
     }
 
     const backdrop = $el('div');
@@ -9632,6 +9690,7 @@
     document.body.appendChild(backdrop);
 
     let dismissTimer = null;
+    let varReviewOpened = false;
     const dismissDelay = canShowVar ? 5500 : canShowReportIssue ? 4000 : 1500;
 
     function dismiss() {
@@ -9643,6 +9702,9 @@
       setTimeout(() => {
         if (backdrop.parentNode) backdrop.remove();
         refreshAllWrongGuessVarButtons();
+        if (!varReviewOpened) {
+          resolvePendingDeadIfIdle(lc);
+        }
       }, 250);
     }
 
@@ -9658,7 +9720,10 @@
       });
     };
     if (canShowVar) {
-      bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
+      bindAction('#fa-feedback-var-btn', () => {
+        varReviewOpened = true;
+        startVarReview(varAppealOpts);
+      });
     } else if (canShowReportIssue) {
       bindAction('#fa-feedback-report-btn', (triggerEl) =>
         window.FootyUI?.openFeedback?.({
@@ -9682,7 +9747,12 @@
     const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
     const normGuess = normalizeStr(opts.guess || '');
 
-    if (!opts.guess) return;
+    const lc = resolveLivesCtrl(opts);
+
+    if (!opts.guess) {
+      resolvePendingDeadIfIdle(lc);
+      return;
+    }
 
     if (varState.checkedPlayers.has(normGuess)) {
       toast(
@@ -9691,11 +9761,13 @@
         }),
         'info'
       );
+      resolvePendingDeadIfIdle(lc);
       return;
     }
 
     if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
       toast(_tKey('var_no_checks_left', ''), 'error');
+      resolvePendingDeadIfIdle(lc);
       return;
     }
 
@@ -9735,6 +9807,7 @@
     document.body.appendChild(modalBackdrop);
 
     let varModalClosed = false;
+    let retryingVar = false;
     let retryCountdownTimer = null;
     const clearRetryCountdown = () => {
       if (retryCountdownTimer) {
@@ -9749,7 +9822,12 @@
       FootyDialog.close(modalBackdrop);
       modalBackdrop.style.opacity = '0';
       modalBackdrop.style.transition = 'opacity 0.2s ease-out';
-      setTimeout(() => modalBackdrop.remove(), 200);
+      setTimeout(() => {
+        modalBackdrop.remove();
+        if (!retryingVar) {
+          resolvePendingDeadIfIdle(lc);
+        }
+      }, 200);
     };
 
     FootyDialog.open(modalBackdrop, {
@@ -10079,10 +10157,14 @@
               }
               retryBtn.onclick = () => {
                 if (retryBtn.disabled) return;
+                retryingVar = true;
                 clearRetryCountdown();
                 if (!varModalClosed) {
                   varModalClosed = true;
                   FootyDialog.close(modalBackdrop);
+                }
+                if (lc && !opts.livesCtrl) {
+                  opts = Object.assign({}, opts, { livesCtrl: lc });
                 }
                 modalBackdrop.remove();
                 startVarReview(opts);

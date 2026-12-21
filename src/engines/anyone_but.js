@@ -834,7 +834,13 @@ FootyUI.bootGamePermalink(
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
       const input = document.getElementById('guess-input');
       const err = document.getElementById('error-message');
       err.classList.add('hidden');
@@ -1036,6 +1042,7 @@ FootyUI.bootGamePermalink(
           theme: `Excluded: ${activeGameData.excluded_player}`,
           context: `Tables: ${criteriaContext}. Excluded: ${activeGameData.excluded_player}.`,
           canVar: true,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(canonicalName, res),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {

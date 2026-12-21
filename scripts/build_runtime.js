@@ -435,13 +435,27 @@ function compactRegistrySource(rawSource) {
       ].join('\t')
     )
     .join('\n');
+  const hasDerivedForEach =
+    /GAMES_REGISTRY\.forEach\(\(g\) => \{\s*g\.nameKey = `game_\$\{g\.id\}`;\s*g\.taglineKey = `tagline_\$\{g\.id\}`;\s*g\.file = `\$\{g\.id\}\.html`;\s*\}\);/.test(
+      rawSource
+    );
+  const derivedProps = hasDerivedForEach
+    ? ', nameKey: `game_${id}`, taglineKey: `tagline_${id}`, file: `${id}.html`'
+    : '';
   const replacement = [
     `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
     "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v] = _r.split('\\t');",
-    "  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0' };",
+    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0'${derivedProps} };`,
     '});',
   ].join('\n');
-  return rawSource.replace(match[0], replacement);
+  let out = rawSource.replace(match[0], replacement);
+  if (hasDerivedForEach) {
+    out = out.replace(
+      /\nGAMES_REGISTRY\.forEach\(\(g\) => \{\s*g\.nameKey = `game_\$\{g\.id\}`;\s*g\.taglineKey = `tagline_\$\{g\.id\}`;\s*g\.file = `\$\{g\.id\}\.html`;\s*\}\);/,
+      ''
+    );
+  }
+  return out;
 }
 
 function compactFallbackGamesSource(rawSource) {
@@ -546,6 +560,24 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   out = out.replace(
     /(\bt)\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,\s*(['"`])(?:\\.|(?!\4)[^`$])*\4\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
+  );
+  out = out.replace(
+    /(\bi18nText)\(\s*'([^']+)'\s*,\s*null\s*,\s*(?:isSpanishLocale\(\)\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*)?(['"`])(?:\\.|(?!\4)[^`$])*\4\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
+  );
+  out = out.replace(
+    /(\bi18nText)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*null\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, keyExpr, k1, k2) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr})` : match
+  );
+  out = out.replace(
+    /(\bi18nText)\(\s*'([^']+)'\s*,\s*(\{[^}]*\})\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, key, params) => (bilingualKeys.has(key) ? `${fn}('${key}',${params},'')` : match)
+  );
+  out = out.replace(
+    /(\buiT)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*(\{[^}]*\})\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, keyExpr, k1, k2, params) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr},${params})` : match
   );
   return out;
 }

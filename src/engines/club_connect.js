@@ -566,6 +566,7 @@ FootyUI.bootGamePermalink(
           revealedCount: cardsAtGuess,
           context: `Revealed hint players (${revealedPlayers.length}/${allPuzzlePlayers.length || totalPlayers}): ${revealedPlayers.join(', ')}. Verify whether ALL ${allPuzzlePlayers.length || totalPlayers} puzzle players signed for or played senior football for "${guessedName}".`,
           canVar: true,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(guessedName, cardsAtGuess, res),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {

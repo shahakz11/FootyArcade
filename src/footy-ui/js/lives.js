@@ -1,7 +1,7 @@
 // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
 import { normalizeStr } from './normalization.js';
-import { activeWrongGuessesInstances, canAppealGuessWithVar } from './state.js';
+import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from './state.js';
 import { FootyAnnouncer } from './accessibility.js';
 import { toast } from './notifications.js';
 import { trackEvent } from './analytics.js';
@@ -24,6 +24,7 @@ export function FootyLives(cfg, onDeadCb) {
       : cfg || {};
   const initialLives = options.initial !== undefined ? options.initial : 5;
   let lives = initialLives;
+  let pendingDead = false;
   const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
   const heartEl = options.heartId ? $id(options.heartId) : null;
   const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
@@ -52,6 +53,11 @@ export function FootyLives(cfg, onDeadCb) {
   }
 
   function update(prevLives, updateOpts) {
+    const deferDead = Boolean(updateOpts && updateOpts.deferDead);
+    if (lives > 0) {
+      pendingDead = false;
+    }
+
     if (counterEl) counterEl.textContent = lives;
 
     // Pulse animation on the heart
@@ -68,7 +74,14 @@ export function FootyLives(cfg, onDeadCb) {
     }
 
     if (options.onChange) options.onChange(lives);
-    if (lives <= 0 && options.onDead) options.onDead();
+    if (lives <= 0) {
+      if (deferDead) {
+        pendingDead = true;
+      } else {
+        pendingDead = false;
+        if (options.onDead) options.onDead();
+      }
+    }
     syncAddBtn();
   }
 
@@ -76,7 +89,7 @@ export function FootyLives(cfg, onDeadCb) {
   this.set = (n, opts = {}) => {
     const prev = lives;
     lives = n;
-    update(prev, { announce: !opts?.silent });
+    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts && opts.deferDead) });
   };
   this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
@@ -95,14 +108,27 @@ export function FootyLives(cfg, onDeadCb) {
       toast(toastMsg, 'success');
     }
   };
-  this.lose = (n = 1) => {
+  this.lose = (n = 1, opts = {}) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
-    update(prev, { announce: true });
+    update(prev, { announce: true, deferDead: Boolean(opts && opts.deferDead) });
   };
   this.loseLife = this.lose;
   this.isDead = () => lives <= 0;
+  this.hasPendingDead = () => pendingDead && lives <= 0;
+  this.cancelPendingDead = () => {
+    pendingDead = false;
+  };
+  this.confirmDead = () => {
+    if (!pendingDead || lives > 0) return false;
+    pendingDead = false;
+    if (options.onDead) options.onDead();
+    syncAddBtn();
+    return true;
+  };
   this.syncAddBtn = syncAddBtn;
+
+  runtimeState.activeLivesController = this;
 
   if (addBtn?.addEventListener) {
     addBtn.addEventListener('click', () => {
@@ -132,21 +158,30 @@ export function createVarLifecycleController(cfg = {}) {
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
-  const clearPendingLoss = () => {
+  const clearTimer = () => {
     if (timer) {
       clearTimeout(timer);
       timer = null;
     }
   };
+  const clearPendingLoss = () => {
+    clearTimer();
+    getLc()?.cancelPendingDead?.();
+  };
   const schedulePendingLoss = (ms = defMs, ov = {}) => {
-    clearPendingLoss();
+    clearTimer();
     timer = setTimeout(
       () => {
         timer = null;
         if (isOver(ov.isGameOver)) return;
-        if (getLc(ov.livesCtrl)?.isDead?.() === false) return;
+        const lc = getLc(ov.livesCtrl);
+        if (lc?.isDead?.() === false) return;
         if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
           schedulePendingLoss(1000, ov);
+          return;
+        }
+        if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
+          lc.confirmDead();
           return;
         }
         getEnd(ov.onEndGame)?.();
@@ -169,7 +204,7 @@ export function createVarLifecycleController(cfg = {}) {
     const varAvailable = isFinalLife && canOfferVar(guessName);
     suppress = varAvailable;
     try {
-      lc.lose(amount);
+      lc.lose(amount, { deferDead: varAvailable });
     } finally {
       suppress = false;
     }
