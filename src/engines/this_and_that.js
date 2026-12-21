@@ -919,7 +919,13 @@ FootyUI.bootGamePermalink(
     }
 
     async function submitGuess() {
-      if (gameOver) return;
+      if (
+        gameOver ||
+        (livesCtrl &&
+          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
+            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
+      )
+        return;
       const input = document.getElementById('guess-input');
       const val = (input.value || '').trim();
       const errEl = document.getElementById('error-message');
@@ -1100,6 +1106,7 @@ FootyUI.bootGamePermalink(
           theme: `${puzzleData.statement_a} & ${puzzleData.statement_b}`,
           context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set accepted: true and provide exact career evidence for both statements.`,
           canVar: true,
+          livesCtrl,
           onVarAccepted: (res) => handleVarApproved(playerName, res),
           onVarRejected: () => {
             if (!gameOver && livesCtrl && livesCtrl.isDead() && varLifecycle) {

@@ -14,7 +14,7 @@ import {
   ICON_ROTATE_RIGHT,
 } from './core.js';
 import { normalizeStr } from './normalization.js';
-import { varState, activeWrongGuessesInstances } from './state.js';
+import { runtimeState, varState, activeWrongGuessesInstances } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
@@ -32,6 +32,18 @@ const ephemeralVarToken =
 
 function refreshAllWrongGuessVarButtons() {
   activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
+}
+
+function resolveLivesCtrl(opts) {
+  return opts?.livesCtrl || runtimeState.activeLivesController || null;
+}
+
+function resolvePendingDeadIfIdle(lc) {
+  if (!lc || typeof lc.hasPendingDead !== 'function' || !lc.hasPendingDead()) return false;
+  if (typeof document !== 'undefined' && document.querySelector?.('.fa-var-modal-backdrop')) {
+    return false;
+  }
+  return Boolean(lc.confirmDead?.());
 }
 
 function registerWrongGuessVarAppeal(opts) {
@@ -96,8 +108,18 @@ export function showFeedback(opts) {
   }
   FootyAnnouncer.announce(announceMsg, 'polite');
 
+  const lc = resolveLivesCtrl(opts);
+  const varAppealOpts =
+    lc && !opts.livesCtrl
+      ? Object.assign({}, opts, { gameId, livesCtrl: lc })
+      : Object.assign({}, opts, { gameId });
+
   if (isVarEligibleGuess) {
-    registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
+    registerWrongGuessVarAppeal(varAppealOpts);
+  }
+
+  if (!canShowVar) {
+    resolvePendingDeadIfIdle(lc);
   }
 
   const backdrop = $el('div');
@@ -131,6 +153,7 @@ export function showFeedback(opts) {
   document.body.appendChild(backdrop);
 
   let dismissTimer = null;
+  let varReviewOpened = false;
   const dismissDelay = canShowVar ? 5500 : canShowReportIssue ? 4000 : 1500;
 
   function dismiss() {
@@ -142,6 +165,9 @@ export function showFeedback(opts) {
     setTimeout(() => {
       if (backdrop.parentNode) backdrop.remove();
       refreshAllWrongGuessVarButtons();
+      if (!varReviewOpened) {
+        resolvePendingDeadIfIdle(lc);
+      }
     }, 250);
   }
 
@@ -157,7 +183,10 @@ export function showFeedback(opts) {
     });
   };
   if (canShowVar) {
-    bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
+    bindAction('#fa-feedback-var-btn', () => {
+      varReviewOpened = true;
+      startVarReview(varAppealOpts);
+    });
   } else if (canShowReportIssue) {
     bindAction('#fa-feedback-report-btn', (triggerEl) =>
       window.FootyUI?.openFeedback?.({
@@ -181,7 +210,12 @@ export function startVarReview(opts) {
   const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
   const normGuess = normalizeStr(opts.guess || '');
 
-  if (!opts.guess) return;
+  const lc = resolveLivesCtrl(opts);
+
+  if (!opts.guess) {
+    resolvePendingDeadIfIdle(lc);
+    return;
+  }
 
   if (varState.checkedPlayers.has(normGuess)) {
     toast(
@@ -190,11 +224,13 @@ export function startVarReview(opts) {
       }),
       'info'
     );
+    resolvePendingDeadIfIdle(lc);
     return;
   }
 
   if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
     toast(_tKey('var_no_checks_left', ''), 'error');
+    resolvePendingDeadIfIdle(lc);
     return;
   }
 
@@ -234,6 +270,7 @@ export function startVarReview(opts) {
   document.body.appendChild(modalBackdrop);
 
   let varModalClosed = false;
+  let retryingVar = false;
   let retryCountdownTimer = null;
   const clearRetryCountdown = () => {
     if (retryCountdownTimer) {
@@ -248,7 +285,12 @@ export function startVarReview(opts) {
     FootyDialog.close(modalBackdrop);
     modalBackdrop.style.opacity = '0';
     modalBackdrop.style.transition = 'opacity 0.2s ease-out';
-    setTimeout(() => modalBackdrop.remove(), 200);
+    setTimeout(() => {
+      modalBackdrop.remove();
+      if (!retryingVar) {
+        resolvePendingDeadIfIdle(lc);
+      }
+    }, 200);
   };
 
   FootyDialog.open(modalBackdrop, {
@@ -574,13 +616,16 @@ export function startVarReview(opts) {
             }
             retryBtn.onclick = () => {
               if (retryBtn.disabled) return;
+              retryingVar = true;
               clearRetryCountdown();
               if (!varModalClosed) {
                 varModalClosed = true;
                 FootyDialog.close(modalBackdrop);
               }
               modalBackdrop.remove();
-              startVarReview(opts);
+              startVarReview(
+                lc && !opts.livesCtrl ? Object.assign({}, opts, { livesCtrl: lc }) : opts
+              );
             };
           }
         }
