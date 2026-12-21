@@ -46,6 +46,7 @@
   };
 
   let activeState = null;
+  let pendingLoad = false;
 
   function resolveLeagueHubUrl(slug, es) {
     if (!Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug)) return es ? '/es/' : '/';
@@ -151,14 +152,15 @@
 
   function fallbackToDaily(opts, startFn, origBoot) {
     activeState = null;
+    pendingLoad = false;
     if (typeof window !== 'undefined' && window.FootyLeagueMode) {
       window.FootyLeagueMode.active = null;
     }
     stripLeagueParamsFromUrl();
     const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
     if (typeof window !== 'undefined') {
-      window.FootyUI?.initHowToPlay?.();
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
+      window.FootyUI?.initHowToPlay?.();
     }
     return res;
   }
@@ -844,6 +846,7 @@
         const parsed = parseLeagueParams(opts && opts.search, opts && opts.pathname, gameId);
         if (!parsed) {
           activeState = null;
+          pendingLoad = false;
           return origBoot(opts, startFn);
         }
 
@@ -856,6 +859,8 @@
         if (!fetchFn) {
           return fallbackToDaily(opts, startFn, origBoot);
         }
+
+        pendingLoad = true;
 
         const fetchJson = (url) =>
           fetchFn(url).then((resp) => {
@@ -986,13 +991,8 @@
               window.PUZZLE_ID = activeState.puzzleId;
               window.IS_BACK_IN_TIME = false;
               window.DAY_OFFSET = 0;
+              pendingLoad = false;
               window.FootyLeagueMode.active = activeState;
-              if (typeof window.FootyUI?.initChallenge === 'function') {
-                window.FootyUI.initChallenge();
-              }
-              if (typeof window.FootyUI?.initHowToPlay === 'function') {
-                window.FootyUI.initHowToPlay();
-              }
               if (typeof window.FootyUI?.trackEvent === 'function') {
                 window.FootyUI.trackEvent('page_view', {
                   puzzleNum,
@@ -1000,6 +1000,14 @@
                   league_id: activeState.slug,
                 });
               }
+              if (typeof window.FootyUI?.initChallenge === 'function') {
+                window.FootyUI.initChallenge();
+              }
+              if (typeof window.FootyUI?.initHowToPlay === 'function') {
+                window.FootyUI.initHowToPlay();
+              }
+            } else {
+              pendingLoad = false;
             }
 
             renderContextBar(activeState, manifest);
@@ -1021,6 +1029,7 @@
           })
           .catch(() => {
             activeState = null;
+            pendingLoad = false;
             if (typeof window !== 'undefined' && window.FootyLeagueMode) {
               window.FootyLeagueMode.active = null;
             }
@@ -1048,6 +1057,12 @@
     },
     set active(val) {
       activeState = val;
+    },
+    get pendingLoad() {
+      return pendingLoad;
+    },
+    set pendingLoad(val) {
+      pendingLoad = Boolean(val);
     },
     getStorageScope(gameId) {
       if (activeState && (!gameId || activeState.gameId === gameId)) {

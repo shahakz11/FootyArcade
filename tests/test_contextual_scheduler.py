@@ -706,6 +706,105 @@ class TestContextualScheduler(unittest.TestCase):
         cc_club = meta["puzzle_to_transfer_club"].get(out["2026-07-29"]["puzzles"]["club_connect"])
         self.assertIn(cc_club, {"arsenal", "chelsea"})
 
+    def test_ligue_1_club_aliases_resolve_nonzero_pools(self):
+        """Marseille, AS Monaco, and Lyon aliases must resolve to non-zero pools in linem_up, played_with, and teammates."""
+        self.assertEqual(canonicalize_club_name("Olympique Marseille"), "marseille")
+        self.assertEqual(canonicalize_club_name("Olympique de Marseille"), "marseille")
+        self.assertEqual(canonicalize_club_name("Monaco"), "as monaco")
+        self.assertEqual(canonicalize_club_name("AS Monaco FC"), "as monaco")
+        self.assertEqual(canonicalize_club_name("Olympique Lyon"), "lyon")
+        self.assertEqual(canonicalize_club_name("Olympique Lyonnais"), "lyon")
+
+        meta = load_puzzle_metadata()
+        for display_name, expected_key in (
+            ("Marseille", "marseille"),
+            ("AS Monaco", "as monaco"),
+            ("Lyon", "lyon"),
+        ):
+            canon = canonicalize_club_name(display_name)
+            self.assertEqual(canon, expected_key)
+            for pool_name in (
+                "linem_up_club_puzzles",
+                "played_with_club_puzzles",
+                "teammates_club_puzzles",
+            ):
+                self.assertGreater(
+                    len(meta[pool_name].get(canon, [])),
+                    0,
+                    f"Expected non-zero {pool_name} pool for {display_name} ({canon})",
+                )
+
+    def test_all_50_nationalities_eligible_for_top_transfers_international_matchdays(self):
+        """All 50 nationalities (including Germany, Brazil, Portugal, Uruguay, Norway) must have even slots and match international fixtures."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        nat_puzzles = meta["transfer_nat_puzzles"]
+        self.assertEqual(
+            len(nat_puzzles), 50, f"Expected 50 nationalities in CSV, found {len(nat_puzzles)}"
+        )
+
+        missing_even = [
+            nat for nat, pnums in sorted(nat_puzzles.items()) if not any(p % 2 == 0 for p in pnums)
+        ]
+        self.assertEqual(
+            missing_even,
+            [],
+            f"Nationalities missing even-numbered top_transfers slots: {missing_even}",
+        )
+        for key_nat in ("germany", "brazil", "portugal", "uruguay", "norway"):
+            even_slots = [p for p in nat_puzzles.get(key_nat, []) if p % 2 == 0]
+            self.assertGreaterEqual(
+                len(even_slots),
+                2,
+                f"Expected >= 2 even slots for {key_nat}, got {even_slots}",
+            )
+
+        # Verify scheduler aligns previously odd-only nationalities on international matchdays
+        intl_fixtures = {
+            "2026-07-28": [
+                {
+                    "date": "2026-07-28",
+                    "clash_name": "Germany vs Brazil",
+                    "competition": "UEFA Nations League",
+                    "home_club": "Germany",
+                    "away_club": "Brazil",
+                    "hook": "🌍 INTERNATIONAL SHOWDOWN!",
+                    "hashtags": ["#Germany", "#Brazil"],
+                }
+            ],
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Portugal vs Norway",
+                    "competition": "UEFA Nations League",
+                    "home_club": "Portugal",
+                    "away_club": "Norway",
+                    "hook": "🌍 INTERNATIONAL SHOWDOWN!",
+                    "hashtags": ["#Portugal", "#Norway"],
+                }
+            ],
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=intl_fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=5,
+                freeze_before="2026-07-26",
+                existing_ledger={},
+            )
+
+        tt_day1 = out["2026-07-28"]["puzzles"]["top_transfers"]
+        self.assertEqual(tt_day1 % 2, 0)
+        self.assertIn(meta["puzzle_to_transfer_nat"].get(tt_day1), {"germany", "brazil"})
+
+        tt_day2 = out["2026-07-29"]["puzzles"]["top_transfers"]
+        self.assertEqual(tt_day2 % 2, 0)
+        self.assertIn(meta["puzzle_to_transfer_nat"].get(tt_day2), {"portugal", "norway"})
+
+        valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-26")
+        self.assertTrue(valid, f"International schedule violated freeze: {issues}")
+
 
 if __name__ == "__main__":
     unittest.main()

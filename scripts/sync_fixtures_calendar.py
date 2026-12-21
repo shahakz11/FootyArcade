@@ -35,7 +35,11 @@ from scripts.alias_utils import (  # noqa: E402
 )
 
 FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
+DEFAULT_RAW_CACHE_FILE = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
+REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL")
+INTERNATIONAL_COMPETITIONS = frozenset({"UEFA Nations League", "Nations League", "International"})
+DEDUP_WINDOW_DAYS = 2
 DEFAULT_CACHE_TTL_HOURS = 168.0  # 7 days
 API_MAX_RETRIES = 3
 API_BASE_BACKOFF_SECONDS = 5.0
@@ -203,19 +207,161 @@ def generate_default_hook_and_tags(clash_name, home_club, away_club, competition
     return hook, dedup_tags
 
 
-def validate_fixtures(fixtures=None):
-    """Validate fixtures dataset for format, dates, and club normalization."""
+def _fixture_dedup_key(event):
+    """Canonical deduplication key: (competition, sorted normalized club pair)."""
+    comp = str(event.get("competition") or "").strip()
+    home = normalize_club_name(event.get("home_club") or "")
+    away = normalize_club_name(event.get("away_club") or "")
+    return (comp, tuple(sorted([home, away])))
+
+
+def _parse_iso_date(date_str):
+    """Parse YYYY-MM-DD into datetime.date or return None."""
+    if not isinstance(date_str, str) or not date_str.strip():
+        return None
+    try:
+        return datetime.date.fromisoformat(date_str.strip())
+    except ValueError:
+        return None
+
+
+def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WINDOW_DAYS):
+    """
+    Deduplicate fixtures across a +/- window_days window keyed by (competition, sorted club pair).
+    When an API event and a curated event match within window_days:
+      - Retain the API event's date, competition, home_club, and away_club.
+      - Merge curated display metadata (clash_name, hook, hashtags) when present.
+    Also collapses self-duplicates within window_days while preserving distinct colliding clashes.
+    """
+    curated_events = curated_events or []
+    merged_records = []  # list of {"event": dict, "date_obj": date|None, "source": "api"|"curated"}
+    by_key = {}  # dedup_key -> list of record indices
+
+    def _find_within_window(dedup_key, date_obj):
+        for idx in by_key.get(dedup_key, ()):
+            existing = merged_records[idx]
+            ex_date = existing["date_obj"]
+            if date_obj is not None and ex_date is not None:
+                if abs((date_obj - ex_date).days) <= window_days:
+                    return existing
+            elif existing["event"].get("date") == (date_obj.isoformat() if date_obj else None):
+                return existing
+        return None
+
+    for raw_ev in api_events:
+        ev = dict(raw_ev)
+        ev["home_club"] = normalize_club_name(ev.get("home_club", ""))
+        ev["away_club"] = normalize_club_name(ev.get("away_club", ""))
+        d_obj = _parse_iso_date(ev.get("date"))
+        key = _fixture_dedup_key(ev)
+        if _find_within_window(key, d_obj) is not None:
+            continue
+        idx = len(merged_records)
+        merged_records.append({"event": ev, "date_obj": d_obj, "source": "api"})
+        by_key.setdefault(key, []).append(idx)
+
+    for raw_ev in curated_events:
+        ev = dict(raw_ev)
+        ev["home_club"] = normalize_club_name(ev.get("home_club", ""))
+        ev["away_club"] = normalize_club_name(ev.get("away_club", ""))
+        d_obj = _parse_iso_date(ev.get("date"))
+        key = _fixture_dedup_key(ev)
+        existing = _find_within_window(key, d_obj)
+        if existing is not None:
+            # Retain API date/teams; merge curated display metadata
+            target = existing["event"]
+            if ev.get("clash_name"):
+                target["clash_name"] = ev["clash_name"]
+            if ev.get("hook"):
+                target["hook"] = ev["hook"]
+            if ev.get("hashtags"):
+                target["hashtags"] = list(ev["hashtags"])
+            continue
+        idx = len(merged_records)
+        merged_records.append({"event": ev, "date_obj": d_obj, "source": "curated"})
+        by_key.setdefault(key, []).append(idx)
+
+    return [rec["event"] for rec in merged_records]
+
+
+def validate_raw_api_cache(raw_cache_path=DEFAULT_RAW_CACHE_FILE):
+    """
+    Validate raw Football-Data.org API cache for all 6 required competitions
+    and non-null, valid ISO-8601 fetched_at timestamps.
+    Returns (is_valid: bool, errors: list[str]).
+    """
+    errors = []
+    if not os.path.exists(raw_cache_path):
+        return False, [f"Raw API cache file missing: {raw_cache_path}"]
+    try:
+        with open(raw_cache_path, "r", encoding="utf-8") as f:
+            raw_data = json.load(f)
+    except Exception as e:
+        return False, [f"Failed to read raw API cache {raw_cache_path}: {e}"]
+
+    if not isinstance(raw_data, dict):
+        return False, [f"Raw API cache must be a JSON object: {raw_cache_path}"]
+
+    for comp in REQUIRED_COMPETITIONS:
+        entry = raw_data.get(comp)
+        if not isinstance(entry, dict):
+            errors.append(f"Raw API cache missing required competition '{comp}'")
+            continue
+        fetched_at = entry.get("fetched_at")
+        if _parse_iso_utc(fetched_at) is None:
+            errors.append(
+                f"Raw API cache competition '{comp}' has null or invalid fetched_at timestamp: {fetched_at!r}"
+            )
+    return (len(errors) == 0), errors
+
+
+def _load_raw_api_club_match_dates(raw_cache_path):
+    """Return dict mapping ISO date -> list of (comp_code, home, away) from raw API cache."""
+    club_dates = {}
+    if not raw_cache_path or not os.path.exists(raw_cache_path):
+        return club_dates
+    try:
+        with open(raw_cache_path, "r", encoding="utf-8") as f:
+            raw_data = json.load(f)
+    except Exception:
+        return club_dates
+    if not isinstance(raw_data, dict):
+        return club_dates
+    for comp_code, comp_data in raw_data.items():
+        if not isinstance(comp_data, dict):
+            continue
+        for m in comp_data.get("matches", []):
+            d_str = str(m.get("utcDate") or "")[:10]
+            if len(d_str) == 10:
+                home = (m.get("homeTeam") or {}).get("name", "")
+                away = (m.get("awayTeam") or {}).get("name", "")
+                club_dates.setdefault(d_str, []).append((comp_code, home, away))
+    return club_dates
+
+
+def validate_fixtures(
+    fixtures=None,
+    raw_cache_path=DEFAULT_RAW_CACHE_FILE,
+    check_raw_cache=False,
+    window_days=DEDUP_WINDOW_DAYS,
+):
+    """
+    Validate fixtures dataset for format, dates, club normalization, +/-2-day duplicate clashes,
+    international-vs-club date collisions, and (optionally strictly) raw API cache completeness.
+    """
     if fixtures is None:
         fixtures = load_fixtures()
     print(f"\n🔍 Validating {len(fixtures)} fixtures...")
     errors = []
     dates_seen = set()
+    by_dedup_key = {}
+    club_dates_in_cal = {}
+    intl_fixtures = []
 
     for idx, f in enumerate(fixtures):
         date_str = f.get("date")
-        try:
-            datetime.date.fromisoformat(date_str)
-        except Exception:
+        date_obj = _parse_iso_date(date_str)
+        if date_obj is None:
             errors.append(f"Fixture #{idx + 1}: Invalid ISO date '{date_str}'")
 
         for req in ["clash_name", "competition", "home_club", "away_club"]:
@@ -231,6 +377,61 @@ def validate_fixtures(fixtures=None):
             f["away_club"] = a_norm
 
         dates_seen.add(date_str)
+
+        if date_obj is not None:
+            dkey = _fixture_dedup_key(f)
+            by_dedup_key.setdefault(dkey, []).append((date_obj, f))
+
+            comp = str(f.get("competition") or "").strip()
+            if comp in INTERNATIONAL_COMPETITIONS:
+                intl_fixtures.append((date_str, f))
+            else:
+                club_dates_in_cal.setdefault(date_str, []).append(f)
+
+    # Check consecutive-day / +/- window_days duplicate clashes
+    for dkey, entries in sorted(by_dedup_key.items()):
+        entries_sorted = sorted(entries, key=lambda item: item[0])
+        for i in range(len(entries_sorted) - 1):
+            d1, ev1 = entries_sorted[i]
+            d2, ev2 = entries_sorted[i + 1]
+            gap = (d2 - d1).days
+            if gap <= window_days:
+                errors.append(
+                    f"Duplicate clash within {window_days} days for {dkey[0]} "
+                    f"({dkey[1][0]} vs {dkey[1][1]}): {d1.isoformat()} and {d2.isoformat()} "
+                    f"(gap={gap}d)"
+                )
+
+    # Check curated international dates colliding with real club fixtures (calendar or raw API)
+    raw_club_dates = _load_raw_api_club_match_dates(raw_cache_path)
+    for date_str, intl_ev in intl_fixtures:
+        cal_clubs = club_dates_in_cal.get(date_str, [])
+        raw_clubs = raw_club_dates.get(date_str, [])
+        if cal_clubs:
+            sample = ", ".join(
+                f"{c.get('competition')}: {c.get('clash_name')}" for c in cal_clubs[:2]
+            )
+            errors.append(
+                f"International fixture '{intl_ev.get('clash_name')}' on {date_str} "
+                f"collides with club fixture(s): {sample}"
+            )
+        elif raw_clubs:
+            sample = ", ".join(f"{c[0]}: {c[1]} vs {c[2]}" for c in raw_clubs[:2])
+            errors.append(
+                f"International fixture '{intl_ev.get('clash_name')}' on {date_str} "
+                f"collides with raw API club matchday ({len(raw_clubs)} matches, e.g. {sample})"
+            )
+
+    # Check raw API cache completeness & fetched_at timestamps
+    if raw_cache_path:
+        raw_ok, raw_errors = validate_raw_api_cache(raw_cache_path)
+        if not raw_ok:
+            if check_raw_cache:
+                errors.extend(raw_errors)
+            else:
+                print(f"⚠️ Raw API cache warnings ({len(raw_errors)}):")
+                for w in raw_errors:
+                    print(f"  • {w}")
 
     if errors:
         print(f"❌ Found {len(errors)} validation errors:")
@@ -460,146 +661,9 @@ def get_derby_metadata(home, away, comp):
     )
 
 
-# Curated high-profile European (UEL/UECL) and International (Nations League) matchday events
+# Curated International (UEFA Nations League) matchday events on verified non-club windows
 CURATED_TOURNAMENT_FIXTURES = [
-    # Marquee Rivalry Weekend Spotlights
-    {
-        "date": "2026-10-31",
-        "clash_name": "Der Klassiker",
-        "competition": "Bundesliga",
-        "home_club": "Bayern Munich",
-        "away_club": "Borussia Dortmund",
-        "hashtags": ["#DerKlassiker", "#BVBFCB", "#Bundesliga", "#BayernMunich", "#BVB"],
-        "hook": "⚔️ DER KLASSIKER SPECIAL!",
-    },
-    {
-        "date": "2026-11-01",
-        "clash_name": "Derby della Madonnina",
-        "competition": "Serie A",
-        "home_club": "Milan",
-        "away_club": "Inter",
-        "hashtags": ["#InterMilan", "#DerbyMilano", "#SerieA", "#Inter", "#ACMilan"],
-        "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
-    },
-    {
-        "date": "2026-12-06",
-        "clash_name": "Chelsea vs Liverpool",
-        "competition": "Premier League",
-        "home_club": "Chelsea",
-        "away_club": "Liverpool",
-        "hashtags": ["#CHELIV", "#Chelsea", "#Liverpool", "#PremierLeague"],
-        "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-    },
-    {
-        "date": "2027-05-02",
-        "clash_name": "Chelsea vs Liverpool",
-        "competition": "Premier League",
-        "home_club": "Liverpool",
-        "away_club": "Chelsea",
-        "hashtags": ["#CHELIV", "#Liverpool", "#Chelsea", "#PremierLeague"],
-        "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
-    },
-    # Europa League & Conference League Thursdays
-    {
-        "date": "2026-09-24",
-        "clash_name": "Tottenham vs Roma",
-        "competition": "UEFA Europa League",
-        "home_club": "Tottenham",
-        "away_club": "Roma",
-        "hashtags": ["#UEL", "#EuropaLeague", "#COYS", "#Roma"],
-        "hook": "⭐ EUROPA LEAGUE BLOCKBUSTER!",
-    },
-    {
-        "date": "2026-10-01",
-        "clash_name": "Porto vs Manchester United",
-        "competition": "UEFA Europa League",
-        "home_club": "Porto",
-        "away_club": "Manchester United",
-        "hashtags": ["#UEL", "#EuropaLeague", "#FCPorto", "#MUFC"],
-        "hook": "⭐ EUROPA LEAGUE CLASH!",
-    },
-    {
-        "date": "2026-10-22",
-        "clash_name": "Fenerbahçe vs Manchester United",
-        "competition": "UEFA Europa League",
-        "home_club": "Fenerbahçe",
-        "away_club": "Manchester United",
-        "hashtags": ["#UEL", "#EuropaLeague", "#Fenerbahce", "#MUFC"],
-        "hook": "⭐ EUROPA LEAGUE NIGHT!",
-    },
-    {
-        "date": "2026-11-05",
-        "clash_name": "Galatasaray vs Tottenham",
-        "competition": "UEFA Europa League",
-        "home_club": "Galatasaray",
-        "away_club": "Tottenham",
-        "hashtags": ["#UEL", "#EuropaLeague", "#Galatasaray", "#COYS"],
-        "hook": "⭐ EUROPA LEAGUE SHOWDOWN!",
-    },
-    {
-        "date": "2026-11-26",
-        "clash_name": "Tottenham vs Roma",
-        "competition": "UEFA Europa League",
-        "home_club": "Tottenham",
-        "away_club": "Roma",
-        "hashtags": ["#UEL", "#EuropaLeague", "#COYS", "#Roma"],
-        "hook": "⭐ EUROPA LEAGUE GIANTS CLASH!",
-    },
-    {
-        "date": "2026-12-10",
-        "clash_name": "Rangers vs Tottenham",
-        "competition": "UEFA Europa League",
-        "home_club": "Rangers",
-        "away_club": "Tottenham",
-        "hashtags": ["#UEL", "#EuropaLeague", "#Rangers", "#COYS"],
-        "hook": "⭐ BRITISH SHOWDOWN IN EUROPE!",
-    },
-    {
-        "date": "2027-01-21",
-        "clash_name": "Chelsea vs Real Betis",
-        "competition": "UEFA Conference League",
-        "home_club": "Chelsea",
-        "away_club": "Real Betis",
-        "hashtags": ["#UECL", "#ConferenceLeague", "#Chelsea", "#RealBetis"],
-        "hook": "⭐ CONFERENCE LEAGUE SPECIAL!",
-    },
-    {
-        "date": "2027-01-28",
-        "clash_name": "Lazio vs Real Sociedad",
-        "competition": "UEFA Europa League",
-        "home_club": "Lazio",
-        "away_club": "Real Sociedad",
-        "hashtags": ["#UEL", "#EuropaLeague", "#Lazio", "#RealSociedad"],
-        "hook": "⭐ EUROPA LEAGUE SHOWDOWN!",
-    },
-    # UEFA Nations League International Windows
-    {
-        "date": "2026-10-09",
-        "clash_name": "England vs Germany",
-        "competition": "UEFA Nations League",
-        "home_club": "England",
-        "away_club": "Germany",
-        "hashtags": ["#NationsLeague", "#England", "#Germany", "#ENGGER"],
-        "hook": "🌍 NATIONS LEAGUE HEAVYWEIGHT CLASH!",
-    },
-    {
-        "date": "2026-10-10",
-        "clash_name": "Italy vs Belgium",
-        "competition": "UEFA Nations League",
-        "home_club": "Italy",
-        "away_club": "Belgium",
-        "hashtags": ["#NationsLeague", "#Italy", "#Belgium", "#ITABEL"],
-        "hook": "🌍 NATIONS LEAGUE SHOWDOWN!",
-    },
-    {
-        "date": "2026-10-13",
-        "clash_name": "Germany vs Netherlands",
-        "competition": "UEFA Nations League",
-        "home_club": "Germany",
-        "away_club": "Netherlands",
-        "hashtags": ["#NationsLeague", "#Germany", "#Netherlands", "#GERNED"],
-        "hook": "🌍 EUROPEAN CLASSIC SHOWDOWN!",
-    },
+    # UEFA Nations League International Windows (non-colliding with domestic/UCL club matchdays)
     {
         "date": "2026-11-14",
         "clash_name": "France vs Italy",
@@ -877,7 +941,7 @@ def sync_football_data_api(
         "CL": "Champions League",
     }
 
-    all_events = []
+    api_events = []
     for comp_code in comps:
         comp_data = raw_data.get(comp_code, {})
         if not isinstance(comp_data, dict):
@@ -889,7 +953,7 @@ def sync_football_data_api(
             d = m.get("utcDate", "")[:10]
             if h in TOP_TEAMS and a in TOP_TEAMS:
                 clash_name, hook, tags = get_derby_metadata(h, a, comp_name)
-                all_events.append(
+                api_events.append(
                     {
                         "date": d,
                         "clash_name": clash_name,
@@ -901,9 +965,11 @@ def sync_football_data_api(
                     }
                 )
 
-    # Add curated European & International events
-    for event in CURATED_TOURNAMENT_FIXTURES:
-        all_events.append(dict(event))
+    deduped_events = deduplicate_fixtures(
+        api_events,
+        CURATED_TOURNAMENT_FIXTURES,
+        window_days=DEDUP_WINDOW_DAYS,
+    )
 
     def match_priority(e):
         c = e["clash_name"].lower()
@@ -939,20 +1005,14 @@ def sync_football_data_api(
 
     # Retain all distinct colliding marquee clashes per date in deterministic priority order
     events_by_date = {}
-    for e in all_events:
+    for e in deduped_events:
         d = e["date"]
-        dedup_key = (
-            e.get("competition", ""),
-            tuple(sorted([e.get("home_club", ""), e.get("away_club", "")])),
-        )
-        date_bucket = events_by_date.setdefault(d, {})
-        # Prefer curated/later entry only for exact same match; never drop distinct clashes
-        date_bucket[dedup_key] = e
+        events_by_date.setdefault(d, []).append(e)
 
     final_fixtures = []
     for d in sorted(events_by_date.keys()):
         ranked = sorted(
-            events_by_date[d].values(),
+            events_by_date[d],
             key=lambda e: (
                 match_priority(e),
                 e.get("competition", ""),
@@ -975,6 +1035,11 @@ def main():
     parser.add_argument("--list", action="store_true", help="List all registered matchday fixtures")
     parser.add_argument(
         "--validate", action="store_true", help="Validate fixtures file format and schema"
+    )
+    parser.add_argument(
+        "--strict-raw-cache",
+        action="store_true",
+        help="Fail --validate if football_data_raw.json is missing any of the 6 competitions or has null fetched_at",
     )
     parser.add_argument("--add-fixture", action="store_true", help="Add or update a fixture entry")
     parser.add_argument("--date", help="Fixture date (YYYY-MM-DD)")
@@ -1018,7 +1083,7 @@ def main():
         return
 
     if args.validate:
-        valid = validate_fixtures()
+        valid = validate_fixtures(check_raw_cache=args.strict_raw_cache)
         sys.exit(0 if valid else 1)
 
     if args.add_fixture:
