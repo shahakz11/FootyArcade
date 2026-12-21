@@ -1,0 +1,517 @@
+'use strict';
+
+/**
+ * test_sw_lifecycle_and_caching.js — Service Worker Lifecycle & Caching Suite
+ * ============================================================================
+ * Verifies sw.js lifecycle handlers and caching strategies in an isolated Node.js VM:
+ *  1. install: precaches every entry in PRECACHE_ASSETS under CACHE_NAME and calls skipWaiting().
+ *  2. activate: deletes all stale caches != CACHE_NAME, keeps CACHE_NAME, and calls clients.claim().
+ *  3. HTML navigation: Network-First caching with canonical key, offline cache replay,
+ *     EN/ES offline fallback pages, and HTTP 503 when fallback is unavailable.
+ *  4. Dynamic JSON/CSV & games.json: SWR for games.json/league-pack index.json, Network-First
+ *     with cache fallback and structured HTTP 503 responses for dynamic .json and .csv.
+ *  5. Static assets: Cache-First with background revalidation for unversioned assets,
+ *     no background revalidation for versioned (?v=...) or catalog/puzzle shards, and HTTP 503
+ *     offline miss handling.
+ *  6. Request filtering: ignores non-GET and non-HTTP requests.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const SW_CODE = fs.readFileSync(path.join(REPO_ROOT, 'sw.js'), 'utf8');
+
+function createMockResponse(body, init = {}) {
+  return {
+    _body: body,
+    status: init.status !== undefined ? init.status : 200,
+    statusText: init.statusText || 'OK',
+    headers: init.headers || {},
+    type: init.type || 'basic',
+    clone() {
+      return Object.assign({}, this);
+    },
+  };
+}
+
+function createSwHarness(fetchImpl, options = {}) {
+  const cachesByName = new Map();
+  const listeners = {};
+  const deletedCaches = [];
+  let skipWaitingCalls = 0;
+  let clientsClaimCalls = 0;
+
+  if (options.initialCaches) {
+    for (const [name, entries] of Object.entries(options.initialCaches)) {
+      const store = new Map();
+      for (const [k, v] of Object.entries(entries)) {
+        store.set(k, v);
+      }
+      cachesByName.set(name, store);
+    }
+  }
+
+  function getCacheMap(name) {
+    if (!cachesByName.has(name)) {
+      cachesByName.set(name, new Map());
+    }
+    return cachesByName.get(name);
+  }
+
+  const sandbox = {
+    self: {
+      location: { origin: 'https://playmaker.best' },
+      skipWaiting() {
+        skipWaitingCalls += 1;
+        return Promise.resolve();
+      },
+      clients: {
+        claim() {
+          clientsClaimCalls += 1;
+          return Promise.resolve();
+        },
+      },
+      addEventListener(type, fn) {
+        listeners[type] = fn;
+      },
+    },
+    caches: {
+      open: async (name) => {
+        const store = getCacheMap(name);
+        return {
+          match: async (req) => store.get(typeof req === 'string' ? req : req.url) || undefined,
+          put: async (req, res) => {
+            store.set(typeof req === 'string' ? req : req.url, res);
+          },
+          addAll: async () => {},
+        };
+      },
+      match: async (req) => {
+        const key = typeof req === 'string' ? req : req.url;
+        for (const store of cachesByName.values()) {
+          if (store.has(key)) return store.get(key);
+        }
+        return undefined;
+      },
+      keys: async () => Array.from(cachesByName.keys()),
+      delete: async (name) => {
+        deletedCaches.push(name);
+        return cachesByName.delete(name);
+      },
+    },
+    fetch: fetchImpl,
+    Response: function MockResponse(body, init) {
+      return createMockResponse(body, init);
+    },
+    URL,
+    Set,
+    console: {
+      warn() {},
+      error() {},
+      log() {},
+    },
+  };
+
+  vm.runInNewContext(SW_CODE, sandbox, { filename: 'sw.js' });
+
+  async function dispatchInstall() {
+    let waitPromise = null;
+    listeners.install({
+      waitUntil(p) {
+        waitPromise = p;
+      },
+    });
+    assert.ok(waitPromise, 'install listener must call event.waitUntil');
+    return waitPromise;
+  }
+
+  async function dispatchActivate() {
+    let waitPromise = null;
+    listeners.activate({
+      waitUntil(p) {
+        waitPromise = p;
+      },
+    });
+    assert.ok(waitPromise, 'activate listener must call event.waitUntil');
+    return waitPromise;
+  }
+
+  async function dispatchFetch(url, extraReq = {}) {
+    let responsePromise = null;
+    const waitUntilPromises = [];
+    listeners.fetch({
+      request: Object.assign(
+        {
+          method: 'GET',
+          url,
+          mode: 'cors',
+          destination: '',
+        },
+        extraReq
+      ),
+      respondWith(p) {
+        responsePromise = p;
+      },
+      waitUntil(p) {
+        waitUntilPromises.push(p);
+      },
+    });
+    const intercepted = responsePromise !== null;
+    const response = intercepted ? await responsePromise : null;
+    if (waitUntilPromises.length > 0) {
+      await Promise.all(waitUntilPromises);
+    }
+    return { intercepted, response, waitUntilCount: waitUntilPromises.length };
+  }
+
+  return {
+    dispatchInstall,
+    dispatchActivate,
+    dispatchFetch,
+    cachesByName,
+    deletedCaches,
+    getSkipWaitingCalls: () => skipWaitingCalls,
+    getClientsClaimCalls: () => clientsClaimCalls,
+  };
+}
+
+async function runTests() {
+  const cacheNameMatch = SW_CODE.match(/const\s+CACHE_NAME\s*=\s*'([^']+)'/);
+  assert.ok(cacheNameMatch, 'CACHE_NAME must be defined in sw.js');
+  const activeCacheName = cacheNameMatch[1];
+
+  const precacheMatch = SW_CODE.match(/const\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(precacheMatch, 'PRECACHE_ASSETS must be defined in sw.js');
+  const precacheAssets = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.ok(precacheAssets.length >= 10, 'PRECACHE_ASSETS should list core app shell assets');
+
+  // 1. install: precaches every asset in PRECACHE_ASSETS and calls self.skipWaiting()
+  {
+    const fetchedAssets = [];
+    const harness = createSwHarness(async (asset) => {
+      fetchedAssets.push(asset);
+      return createMockResponse(`precached:${asset}`, { status: 200 });
+    });
+
+    await harness.dispatchInstall();
+    const store = harness.cachesByName.get(activeCacheName);
+    assert.ok(store, 'install must open active CACHE_NAME');
+    assert.deepStrictEqual(
+      fetchedAssets,
+      precacheAssets,
+      'install must fetch every precache asset'
+    );
+    for (const asset of precacheAssets) {
+      assert.strictEqual(
+        store.get(asset)._body,
+        `precached:${asset}`,
+        `Precached response missing for ${asset}`
+      );
+    }
+    assert.strictEqual(harness.getSkipWaitingCalls(), 1, 'install must invoke self.skipWaiting()');
+    console.log('✓ 1. sw.js install precaches all PRECACHE_ASSETS and invokes skipWaiting()');
+  }
+
+  // 2. activate: deletes stale caches, preserves active CACHE_NAME, and calls self.clients.claim()
+  {
+    const harness = createSwHarness(async () => createMockResponse('ok'), {
+      initialCaches: {
+        'playmaker-v17': { '/old.js': createMockResponse('old17') },
+        'playmaker-v18': { '/old.css': createMockResponse('old18') },
+        [activeCacheName]: { './offline.html': createMockResponse('current') },
+        'legacy-runtime-cache': { '/legacy': createMockResponse('legacy') },
+      },
+    });
+
+    await harness.dispatchActivate();
+    assert.deepStrictEqual(
+      harness.deletedCaches.sort(),
+      ['legacy-runtime-cache', 'playmaker-v17', 'playmaker-v18'],
+      'activate must delete every cache except active CACHE_NAME'
+    );
+    assert.deepStrictEqual(
+      Array.from(harness.cachesByName.keys()),
+      [activeCacheName],
+      'activate must retain active CACHE_NAME'
+    );
+    assert.strictEqual(
+      harness.cachesByName.get(activeCacheName).get('./offline.html')._body,
+      'current'
+    );
+    assert.strictEqual(
+      harness.getClientsClaimCalls(),
+      1,
+      'activate must call self.clients.claim()'
+    );
+    console.log('✓ 2. sw.js activate purges stale caches and calls clients.claim()');
+  }
+
+  // 3. HTML navigation: Network-First caching, offline cache replay, EN/ES fallbacks, and 503 fallback
+  {
+    let online = true;
+    const harness = createSwHarness(async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      if (!online) throw new Error('Network offline');
+      return createMockResponse(`live:${url}`, { status: 200 });
+    });
+
+    await harness.dispatchInstall();
+
+    // Online navigation stores under canonical pathname without query string
+    const onlineNav = await harness.dispatchFetch(
+      'https://playmaker.best/games/player_chain.html?utm_source=test',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(onlineNav.intercepted, true);
+    assert.strictEqual(onlineNav.response.status, 200);
+    assert.strictEqual(
+      onlineNav.response._body,
+      'live:https://playmaker.best/games/player_chain.html?utm_source=test'
+    );
+    assert.ok(
+      harness.cachesByName
+        .get(activeCacheName)
+        .has('https://playmaker.best/games/player_chain.html'),
+      'Navigation must cache under canonical pathname'
+    );
+
+    // Offline replay for cached HTML page
+    online = false;
+    const offlineReplay = await harness.dispatchFetch(
+      'https://playmaker.best/games/player_chain.html',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(offlineReplay.response.status, 200);
+    assert.strictEqual(
+      offlineReplay.response._body,
+      'live:https://playmaker.best/games/player_chain.html?utm_source=test'
+    );
+
+    // Offline uncached EN route -> ./offline.html
+    const enFallback = await harness.dispatchFetch('https://playmaker.best/games/uncached.html', {
+      mode: 'navigate',
+      destination: 'document',
+    });
+    assert.strictEqual(enFallback.response.status, 200);
+    assert.strictEqual(enFallback.response._body, 'live:./offline.html');
+
+    // Offline uncached /es and /es/... routes -> ./es/offline.html
+    for (const esUrl of [
+      'https://playmaker.best/es',
+      'https://playmaker.best/es/games/uncached.html',
+    ]) {
+      const esFallback = await harness.dispatchFetch(esUrl, {
+        mode: 'navigate',
+        destination: 'document',
+      });
+      assert.strictEqual(esFallback.response.status, 200);
+      assert.strictEqual(esFallback.response._body, 'live:./es/offline.html');
+    }
+
+    // If offline fallback itself is absent from cache, return HTTP 503 plain text
+    harness.cachesByName.get(activeCacheName).delete('./offline.html');
+    const bare503 = await harness.dispatchFetch('https://playmaker.best/games/missing.html', {
+      mode: 'navigate',
+      destination: 'document',
+    });
+    assert.strictEqual(bare503.response.status, 503);
+    assert.strictEqual(bare503.response._body, 'Offline');
+    console.log(
+      '✓ 3. sw.js HTML navigation handles Network-First, replay, EN/ES fallback, and 503'
+    );
+  }
+
+  // 4. Dynamic JSON/CSV Network-First + HTTP 503 fallback, and games.json / league-pack manifest SWR
+  {
+    let online = true;
+    let fetchCounter = 0;
+    const harness = createSwHarness(async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      fetchCounter += 1;
+      if (!online) throw new Error('Network offline');
+      return createMockResponse(`data-${fetchCounter}:${url}`, { status: 200 });
+    });
+
+    // Dynamic JSON online fetch caches under canonical pathname (stripping query params)
+    const jsonLive = await harness.dispatchFetch(
+      'https://playmaker.best/data/daily_puzzle.json?cb=123'
+    );
+    assert.strictEqual(jsonLive.intercepted, true);
+    assert.strictEqual(jsonLive.response.status, 200);
+    assert.ok(
+      harness.cachesByName.get(activeCacheName).has('https://playmaker.best/data/daily_puzzle.json')
+    );
+
+    // Dynamic CSV online fetch caches under canonical pathname
+    const csvLive = await harness.dispatchFetch('https://playmaker.best/data/transfers.csv?v=1');
+    assert.strictEqual(csvLive.response.status, 200);
+    assert.ok(
+      harness.cachesByName.get(activeCacheName).has('https://playmaker.best/data/transfers.csv')
+    );
+
+    // games.json SWR: cold fetch caches under canonical pathname, repeat serves cached + revalidates
+    const gamesFirst = await harness.dispatchFetch('https://playmaker.best/games.json?v=19');
+    assert.strictEqual(gamesFirst.response.status, 200);
+    const gamesFirstBody = gamesFirst.response._body;
+    const gamesSecond = await harness.dispatchFetch('https://playmaker.best/games.json?v=20');
+    assert.strictEqual(
+      gamesSecond.response._body,
+      gamesFirstBody,
+      'games.json SWR must serve cached response immediately'
+    );
+    assert.notStrictEqual(
+      harness.cachesByName.get(activeCacheName).get('https://playmaker.best/games.json')._body,
+      gamesFirstBody,
+      'games.json SWR must update cache in background'
+    );
+
+    // Go offline: cached dynamic JSON and CSV replay from canonical cache key
+    online = false;
+    const jsonCached = await harness.dispatchFetch(
+      'https://playmaker.best/data/daily_puzzle.json?cb=999'
+    );
+    assert.strictEqual(jsonCached.response.status, 200);
+    assert.strictEqual(jsonCached.response._body, jsonLive.response._body);
+
+    const csvCached = await harness.dispatchFetch('https://playmaker.best/data/transfers.csv?v=2');
+    assert.strictEqual(csvCached.response.status, 200);
+    assert.strictEqual(csvCached.response._body, csvLive.response._body);
+
+    // Offline cache misses return structured HTTP 503 responses
+    const jsonMiss = await harness.dispatchFetch('https://playmaker.best/data/uncached.json');
+    assert.strictEqual(jsonMiss.response.status, 503);
+    assert.strictEqual(
+      jsonMiss.response.headers['Content-Type'],
+      'application/json; charset=utf-8'
+    );
+    assert.deepStrictEqual(JSON.parse(jsonMiss.response._body), {
+      error: 'offline',
+      message: 'Network unavailable and no cached data found.',
+    });
+
+    const csvMiss = await harness.dispatchFetch('https://playmaker.best/data/uncached.csv');
+    assert.strictEqual(csvMiss.response.status, 503);
+    assert.strictEqual(csvMiss.response.headers['Content-Type'], 'text/plain; charset=utf-8');
+    assert.strictEqual(
+      csvMiss.response._body,
+      'Service Unavailable: offline and no cached CSV data found.'
+    );
+
+    const manifestMiss = await harness.dispatchFetch(
+      'https://playmaker.best/games/league-packs/premier-league/index.json'
+    );
+    assert.strictEqual(manifestMiss.response.status, 503);
+    assert.strictEqual(
+      manifestMiss.response.headers['Content-Type'],
+      'application/json; charset=utf-8'
+    );
+    assert.strictEqual(JSON.parse(manifestMiss.response._body).error, 'offline');
+    console.log('✓ 4. sw.js handles dynamic JSON/CSV caching, games.json SWR, and HTTP 503 misses');
+  }
+
+  // 5. Static assets: Cache-First with background revalidation vs immutable/versioned skip & 503
+  {
+    let online = true;
+    let fetchCalls = 0;
+    const harness = createSwHarness(async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      fetchCalls += 1;
+      if (!online) throw new Error('Network offline');
+      return createMockResponse(`asset-${fetchCalls}:${url}`, { status: 200 });
+    });
+
+    // Unversioned static asset: cold miss fetches & caches, warm hit serves cached AND revalidates
+    const unversionedUrl = 'https://playmaker.best/assets/favicon-192.png';
+    const uvFirst = await harness.dispatchFetch(unversionedUrl, { destination: 'image' });
+    assert.strictEqual(uvFirst.response._body, `asset-1:${unversionedUrl}`);
+    assert.strictEqual(fetchCalls, 1);
+
+    const uvSecond = await harness.dispatchFetch(unversionedUrl, { destination: 'image' });
+    assert.strictEqual(
+      uvSecond.response._body,
+      `asset-1:${unversionedUrl}`,
+      'Cache-First must immediately return cached unversioned asset'
+    );
+    assert.strictEqual(fetchCalls, 2, 'Unversioned static asset must revalidate in background');
+    assert.strictEqual(
+      harness.cachesByName.get(activeCacheName).get(unversionedUrl)._body,
+      `asset-2:${unversionedUrl}`,
+      'Background revalidation must update cached unversioned asset'
+    );
+
+    // Versioned static asset (?v=19): warm hit must NOT trigger background network fetch
+    const versionedUrl = 'https://playmaker.best/games/footy-ui.min.js?v=19';
+    const vFirst = await harness.dispatchFetch(versionedUrl, { destination: 'script' });
+    assert.strictEqual(vFirst.response.status, 200);
+    const callsAfterVersionedMiss = fetchCalls;
+
+    const vSecond = await harness.dispatchFetch(versionedUrl, { destination: 'script' });
+    assert.strictEqual(vSecond.response._body, vFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterVersionedMiss,
+      'Versioned (?v=...) static asset must skip background revalidation'
+    );
+
+    // Immutable catalog shard (/games/catalog/*.json): warm hit skips background revalidation
+    const shardUrl = 'https://playmaker.best/games/catalog/players_a.json';
+    const shardFirst = await harness.dispatchFetch(shardUrl);
+    assert.strictEqual(shardFirst.response.status, 200);
+    const callsAfterShardMiss = fetchCalls;
+
+    const shardSecond = await harness.dispatchFetch(shardUrl);
+    assert.strictEqual(shardSecond.response._body, shardFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterShardMiss,
+      'Catalog shard must skip background revalidation'
+    );
+
+    // Offline misses on static assets and catalog shards return HTTP 503
+    online = false;
+    const shardOffline = await harness.dispatchFetch(
+      'https://playmaker.best/games/catalog/missing_shard.json'
+    );
+    assert.strictEqual(shardOffline.response.status, 503);
+    assert.deepStrictEqual(JSON.parse(shardOffline.response._body), {
+      error: 'offline',
+      message: 'Catalog shard unavailable offline.',
+    });
+
+    const assetOffline = await harness.dispatchFetch(
+      'https://playmaker.best/assets/missing-badge.png',
+      { destination: 'image' }
+    );
+    assert.strictEqual(assetOffline.response.status, 503);
+    assert.strictEqual(assetOffline.response._body, 'Offline');
+    console.log(
+      '✓ 5. sw.js static Cache-First revalidates unversioned assets and skips versioned/shards'
+    );
+  }
+
+  // 6. Non-GET and non-HTTP requests are ignored
+  {
+    const harness = createSwHarness(async () => {
+      throw new Error('Should not fetch ignored requests');
+    });
+
+    const postRes = await harness.dispatchFetch('https://playmaker.best/api/submit', {
+      method: 'POST',
+    });
+    assert.strictEqual(postRes.intercepted, false, 'POST requests must be ignored');
+
+    const extRes = await harness.dispatchFetch('chrome-extension://abcdef/script.js');
+    assert.strictEqual(extRes.intercepted, false, 'chrome-extension:// requests must be ignored');
+    console.log('✓ 6. sw.js ignores non-GET and non-HTTP requests');
+  }
+
+  console.log('\nAll Service Worker lifecycle and caching tests passed.');
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -965,6 +965,7 @@ class TestCiParity(unittest.TestCase):
         allowed_dual_gate_overlap = frozenset(
             {
                 "tests/test_league_mode_packs.py",
+                "tests/test_pwa_manifest_and_metadata.py",
                 "tests/test_stage_hosting_dist.py",
             }
         )
