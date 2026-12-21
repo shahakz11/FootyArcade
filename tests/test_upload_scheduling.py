@@ -132,6 +132,23 @@ class TestUploadScheduling(unittest.TestCase):
         mock_render.assert_awaited_once()
         mock_upload.assert_not_called()
 
+    def test_youtube_audio_preserved_by_default_and_strip_flag_opt_out(self):
+        """Verifies all 10 modes preserve audio on YouTube Shorts by default unless --youtube-strip-audio is passed."""
+        import inspect
+
+        from scripts.upload_daily_shorts import process_all_games
+
+        sig = inspect.signature(process_all_games)
+        self.assertTrue(sig.parameters["youtube_audio"].default)
+
+        src_path = os.path.join(BASE_DIR, "scripts", "upload_daily_shorts.py")
+        with open(src_path, "r", encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("--youtube-strip-audio", src)
+        self.assertIn("--youtube-with-audio", src)
+        self.assertIn("strip_audio = not youtube_audio", src)
+        self.assertIn("youtube_audio=not args.youtube_strip_audio", src)
+
 
 if __name__ == "__main__":
     unittest.main()

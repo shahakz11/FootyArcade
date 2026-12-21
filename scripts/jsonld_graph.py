@@ -24,6 +24,7 @@ LOGO_URL = f"{SITE_URL}/assets/logo.png"
 SOCIAL_SHARE_URL = f"{SITE_URL}/assets/social_share.png"
 ORG_ID = f"{SITE_URL}/#organization"
 WEBSITE_ID = f"{SITE_URL}/#website"
+DATASET_ID = f"{SITE_URL}/#dataset"
 DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
@@ -117,6 +118,70 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
 )
 
 NON_DAILY_MANIFEST_ROUTE_SET: frozenset[str] = frozenset(NON_DAILY_MANIFEST_ROUTES)
+
+# Shared registry of all 12 curated playable League x Mode EN/ES pairs (24 canonical URLs)
+CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
+    (
+        "Premier League Club Connect / Conexión de Clubes",
+        "/leagues/premier-league/club-connect/",
+        "/es/ligas/premier-league/conexion-de-clubes/",
+    ),
+    (
+        "Premier League Top Transfers / Top Fichajes",
+        "/leagues/premier-league/top-transfers/",
+        "/es/ligas/premier-league/top-fichajes/",
+    ),
+    (
+        "Premier League Top Scorers / Máximos Goleadores",
+        "/leagues/premier-league/top-scorers/",
+        "/es/ligas/premier-league/maximos-goleadores/",
+    ),
+    (
+        "Premier League Lin'em Up / Once Inicial",
+        "/leagues/premier-league/linem-up/",
+        "/es/ligas/premier-league/once-inicial/",
+    ),
+    (
+        "La Liga Club Connect / Conexión de Clubes",
+        "/leagues/la-liga/club-connect/",
+        "/es/ligas/la-liga/conexion-de-clubes/",
+    ),
+    (
+        "La Liga Top Transfers / Top Fichajes",
+        "/leagues/la-liga/top-transfers/",
+        "/es/ligas/la-liga/top-fichajes/",
+    ),
+    (
+        "La Liga Top Scorers / Máximos Goleadores",
+        "/leagues/la-liga/top-scorers/",
+        "/es/ligas/la-liga/maximos-goleadores/",
+    ),
+    (
+        "La Liga Lin'em Up / Once Inicial",
+        "/leagues/la-liga/linem-up/",
+        "/es/ligas/la-liga/once-inicial/",
+    ),
+    (
+        "Champions League Club Connect / Conexión de Clubes",
+        "/leagues/champions-league/club-connect/",
+        "/es/ligas/champions-league/conexion-de-clubes/",
+    ),
+    (
+        "Champions League Top Transfers / Top Fichajes",
+        "/leagues/champions-league/top-transfers/",
+        "/es/ligas/champions-league/top-fichajes/",
+    ),
+    (
+        "Champions League Top Scorers / Máximos Goleadores",
+        "/leagues/champions-league/top-scorers/",
+        "/es/ligas/champions-league/maximos-goleadores/",
+    ),
+    (
+        "Champions League Lin'em Up / Once Inicial",
+        "/leagues/champions-league/linem-up/",
+        "/es/ligas/champions-league/once-inicial/",
+    ),
+)
 
 SOCIAL_SAME_AS = [
     "https://www.instagram.com/playmaker.best1",
@@ -483,3 +548,70 @@ def build_breadcrumb_node(items, node_id=None):
     if node_id:
         node["@id"] = node_id
     return node
+
+
+def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=None):
+    """Returns a localized schema.org/Dataset JSON-LD node grounded in data/freshness_config.json."""
+    is_es = lang == "es"
+    cfg = load_freshness_config(root_dir=root_dir)
+    cutoff_cfg = cfg.get("dataset_cutoff", {})
+    default_cfg = cutoff_cfg.get("default", {})
+    mol_cfg = cutoff_cfg.get("mode_overrides", {}).get("more_or_less", {})
+
+    default_iso = default_cfg.get("iso_date", "2026-06")
+    mol_iso = mol_cfg.get("iso_date", "2025-09")
+    default_label = get_dataset_cutoff(lang=lang, root_dir=root_dir)
+    mol_label = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
+
+    if is_es:
+        name = "Conjunto de Datos de Fútbol de Playmaker"
+        description = (
+            f"Registros verificados de Transfermarkt hasta {default_label} "
+            f"({mol_label} para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial."
+        )
+        temporal_coverage = (
+            f"1990/{default_iso} ({default_label}); Más o Menos: 1990/{mol_iso} ({mol_label})"
+        )
+        variables = [
+            "Importes de fichajes en euros (EUR)",
+            "Partidos oficiales de clubes senior",
+            "Registros de goles",
+            "Alineaciones históricas de partidos",
+        ]
+        url = f"{SITE_URL}/es/about.html"
+    else:
+        name = "Playmaker Football Trivia Dataset"
+        description = (
+            f"Verified Transfermarkt football records through {default_label} "
+            f"({mol_label} for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up."
+        )
+        temporal_coverage = (
+            f"1990/{default_iso} ({default_label}); More or Less: 1990/{mol_iso} ({mol_label})"
+        )
+        variables = [
+            "Transfer fees in Euros (EUR)",
+            "Senior club appearances",
+            "Goalscoring tallies",
+            "Historic match lineups",
+        ]
+        url = f"{SITE_URL}/about.html"
+
+    return {
+        "@type": "Dataset",
+        "@id": node_id or DATASET_ID,
+        "name": name,
+        "description": description,
+        "url": url,
+        "inLanguage": "es" if is_es else "en",
+        "isAccessibleForFree": True,
+        "creator": {"@id": ORG_ID},
+        "publisher": {"@id": ORG_ID},
+        "isBasedOn": {
+            "@type": "WebSite",
+            "name": "Transfermarkt",
+            "url": "https://www.transfermarkt.com/",
+        },
+        "temporalCoverage": temporal_coverage,
+        "dateModified": resolve_date_modified(date_modified),
+        "variableMeasured": variables,
+    }

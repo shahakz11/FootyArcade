@@ -1147,7 +1147,13 @@ const VAR_ALLOWED_GAME_IDS = {
 const VAR_MAX_GUESS_LENGTH = 100;
 const VAR_MAX_THEME_LENGTH = 200;
 const VAR_MAX_CONTEXT_LENGTH = 600;
-const VAR_MAX_WATERFALL_ATTEMPTS = 8;
+const VAR_MAX_WATERFALL_ATTEMPTS = 14;
+const VAR_MAX_CONSECUTIVE_GROUNDED_429 = 2;
+const VAR_ZERO_LIMIT_QUOTA_RE = /limit:\s*0\b/i;
+const VAR_SEARCH_GROUNDING_UNAVAILABLE_RE =
+  /(?:limit:\s*0\b|(?:google[\s_-]*search|search[\s_-]*grounding|grounding)[^\n]*(?:quota|limit|unavailable|not\s+supported|disabled|billing|permission))/i;
+const VAR_GROUNDING_TOOL_BAD_REQUEST_RE =
+  /(?:google[\s_-]*search|search[\s_-]*grounding|grounding|\btools\b)/i;
 const VAR_DEADLINE_MS = 22000;
 const VAR_RETRY_BASE_DELAY_MS = 500;
 const VAR_RETRY_MAX_DELAY_MS = 4000;
@@ -2018,6 +2024,29 @@ function computeVarRetryDelayMs_(retryAfterSec) {
 }
 
 /**
+ * Returns true when a search-grounded Gemini failure indicates Search Grounding is unavailable
+ * on the configured API key (e.g., free-tier HTTP 429 with limit: 0 / grounding quota exhaustion,
+ * HTTP 403, or HTTP 400 rejecting googleSearch/tools), so remaining grounded steps can be skipped.
+ */
+function isSearchGroundingUnavailableError_(step, evaluated) {
+  if (!step || step.useSearch !== true || !evaluated || evaluated.ok) {
+    return false;
+  }
+  const code = evaluated.statusCode;
+  const body = (evaluated.rawResponse || '') + ' ' + (evaluated.error || '');
+  if (code === 429) {
+    return VAR_SEARCH_GROUNDING_UNAVAILABLE_RE.test(body);
+  }
+  if (code === 403) {
+    return true;
+  }
+  if (code === 400) {
+    return VAR_GROUNDING_TOOL_BAD_REQUEST_RE.test(body);
+  }
+  return false;
+}
+
+/**
  * Evaluates a single Gemini HTTPResponse object and extracts a parsed VAR verdict if valid,
  * along with the HTTP status code and parsed Retry-After seconds.
  */
@@ -2025,6 +2054,9 @@ function evaluateGeminiVarResponse_(step, res) {
   const code = res.getResponseCode();
   const text = res.getContentText();
   const retryAfterSec = parseRetryAfterSeconds_(res);
+  const useSearch = Boolean(step && step.useSearch);
+  const searchFlag = useSearch ? 'search=true' : 'search=false';
+  const modeLabel = useSearch ? 'Search Grounded' : 'Ungrounded';
   if (code === 200) {
     let resJson;
     try {
@@ -2038,7 +2070,9 @@ function evaluateGeminiVarResponse_(step, res) {
         error:
           'Gemini ' +
           step.model +
-          ' (search=true) 200 invalid JSON envelope: ' +
+          ' (' +
+          searchFlag +
+          ') 200 invalid JSON envelope: ' +
           parseErr.toString(),
       };
     }
@@ -2058,7 +2092,7 @@ function evaluateGeminiVarResponse_(step, res) {
         statusCode: code,
         retryAfterSec: retryAfterSec,
         parsed: parsed,
-        modelUsed: step.model + ' (Search Grounded)',
+        modelUsed: step.model + ' (' + modeLabel + ')',
         rawResponse: text,
         error: '',
       };
@@ -2069,7 +2103,12 @@ function evaluateGeminiVarResponse_(step, res) {
       retryAfterSec: retryAfterSec,
       rawResponse: text,
       error:
-        'Gemini ' + step.model + ' (search=true) 200 invalid JSON: ' + partText.substring(0, 150),
+        'Gemini ' +
+        step.model +
+        ' (' +
+        searchFlag +
+        ') 200 invalid JSON: ' +
+        partText.substring(0, 150),
     };
   }
   return {
@@ -2077,35 +2116,51 @@ function evaluateGeminiVarResponse_(step, res) {
     statusCode: code,
     retryAfterSec: retryAfterSec,
     rawResponse: text,
-    error: 'Gemini ' + step.model + ' (search=true) HTTP ' + code + ': ' + text.substring(0, 150),
+    error:
+      'Gemini ' + step.model + ' (' + searchFlag + ') HTTP ' + code + ': ' + text.substring(0, 150),
   };
 }
 
 /**
- * Executes a sequential waterfall of distinct search-grounded Gemini models using UrlFetchApp.fetch.
- * Applies a bounded jittered Utilities.sleep backoff on HTTP 429/503 when budget under VAR_DEADLINE_MS allows,
+ * Executes a sequential waterfall of Gemini models using UrlFetchApp.fetch.
+ * Respects step.useSearch (sending googleSearch tools when true, or omitting tools and setting
+ * generationConfig.responseMimeType='application/json' when false). Short-circuits remaining
+ * search-grounded steps to ungrounded fallback when Search Grounding is unavailable on the key,
+ * applies bounded jittered Utilities.sleep backoff on transient HTTP 429/503 within VAR_DEADLINE_MS,
  * and falls back immediately on HTTP 404, 500, invalid JSON, or request exceptions.
  */
 function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs) {
   const startMs = typeof deadlineStartMs === 'number' ? deadlineStartMs : Date.now();
   const batchErrors = [];
   let lastRawResponse = '';
+  let skipRemainingGrounded = false;
+  let consecutiveGrounded429 = 0;
+  let attemptCount = 0;
 
   for (let i = 0; i < tierSteps.length; i++) {
-    if (i > 0 && Date.now() - startMs >= VAR_DEADLINE_MS) {
+    const step = tierSteps[i];
+    const useSearch = Boolean(step && step.useSearch);
+    if (useSearch && skipRemainingGrounded) {
+      continue;
+    }
+
+    if (attemptCount > 0 && Date.now() - startMs >= VAR_DEADLINE_MS) {
       batchErrors.push(
         'VAR evaluation reached ' +
           Math.round(VAR_DEADLINE_MS / 1000) +
           's deadline limit before attempt ' +
-          (i + 1) +
+          (attemptCount + 1) +
           '.'
       );
       break;
     }
 
-    const step = tierSteps[i];
+    attemptCount++;
     const geminiUrl =
       'https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent';
+    const generationConfig = {
+      temperature: 0.0,
+    };
     const geminiBody = {
       contents: [
         {
@@ -2119,11 +2174,13 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
           ],
         },
       ],
-      generationConfig: {
-        temperature: 0.0,
-      },
-      tools: [{ googleSearch: {} }],
+      generationConfig: generationConfig,
     };
+    if (useSearch) {
+      geminiBody.tools = [{ googleSearch: {} }];
+    } else {
+      generationConfig.responseMimeType = 'application/json';
+    }
 
     let evaluated = null;
     try {
@@ -2147,7 +2204,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
           modelUsed: evaluated.modelUsed,
           rawResponse: evaluated.rawResponse,
           errorDetails: batchErrors.join(' | '),
-          attemptIndex: i + 1,
+          attemptIndex: attemptCount,
         };
       }
       if (evaluated.error) {
@@ -2157,10 +2214,41 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey, deadlineStartMs)
       batchErrors.push(step.provider + '/' + step.model + ' Exception: ' + fetchErr.toString());
     }
 
-    // Bounded jittered backoff before fallback on HTTP 429 or HTTP 503 if deadline budget permits
-    const hasNextStep = i < tierSteps.length - 1;
+    let shortCircuitedGrounded = false;
+    if (useSearch) {
+      if (isSearchGroundingUnavailableError_(step, evaluated)) {
+        skipRemainingGrounded = true;
+        shortCircuitedGrounded = true;
+      } else if (evaluated && evaluated.statusCode === 429) {
+        consecutiveGrounded429++;
+        if (consecutiveGrounded429 >= VAR_MAX_CONSECUTIVE_GROUNDED_429) {
+          skipRemainingGrounded = true;
+          shortCircuitedGrounded = true;
+        }
+      } else {
+        consecutiveGrounded429 = 0;
+      }
+    }
+
+    const isZeroLimitQuota =
+      evaluated &&
+      evaluated.statusCode === 429 &&
+      VAR_ZERO_LIMIT_QUOTA_RE.test((evaluated.rawResponse || '') + ' ' + (evaluated.error || ''));
+
+    // Check if there is at least one runnable step remaining after this one
+    let hasNextRunnableStep = false;
+    for (let nextIdx = i + 1; nextIdx < tierSteps.length; nextIdx++) {
+      if (!(Boolean(tierSteps[nextIdx] && tierSteps[nextIdx].useSearch) && skipRemainingGrounded)) {
+        hasNextRunnableStep = true;
+        break;
+      }
+    }
+
+    // Bounded jittered backoff before fallback on transient HTTP 429/503 if deadline budget permits
     if (
-      hasNextStep &&
+      hasNextRunnableStep &&
+      !shortCircuitedGrounded &&
+      !isZeroLimitQuota &&
       evaluated &&
       (evaluated.statusCode === 429 || evaluated.statusCode === 503)
     ) {
@@ -2346,34 +2434,45 @@ function handleVarCheck(payload) {
     try {
       prompt = buildVarPrompt(gameId, theme, guess, context, structuredOpts);
 
-      // Sequential search-grounded Gemini waterfall across distinct models (ungrounded models disallowed)
-      const waterfallSteps = [
-        { provider: 'gemini', model: 'gemini-4-hydrogen', useSearch: true },
-        { provider: 'gemini', model: 'gemini-helium', useSearch: true },
-        { provider: 'gemini', model: 'gemini-3.8-flash', useSearch: true },
-        { provider: 'gemini', model: 'gemini-3.6-flash', useSearch: true },
-        { provider: 'gemini', model: 'gemini-3.5-flash-lite', useSearch: true },
-        { provider: 'gemini', model: 'gemini-3.1-flash-lite', useSearch: true },
-        { provider: 'gemini', model: 'gemini-3-flash-preview', useSearch: true },
-        { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
+      // Sequential Gemini waterfall: prefer search-grounded models, then fall back to ungrounded
+      // generateContent on active free-tier models when Search Grounding is unavailable.
+      const waterfallModels = [
+        'gemini-4-hydrogen',
+        'gemini-helium',
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3-flash-preview',
       ];
       const extraFallbackModel = (scriptProps.getProperty('VAR_FALLBACK_MODEL') || '').trim();
       if (extraFallbackModel && /^[a-zA-Z0-9._-]+$/.test(extraFallbackModel)) {
         const extraLower = extraFallbackModel.toLowerCase();
         let isDuplicateFallback = false;
-        for (let wfIdx = 0; wfIdx < waterfallSteps.length; wfIdx++) {
-          if (waterfallSteps[wfIdx].model.toLowerCase() === extraLower) {
+        for (let wfIdx = 0; wfIdx < waterfallModels.length; wfIdx++) {
+          if (waterfallModels[wfIdx].toLowerCase() === extraLower) {
             isDuplicateFallback = true;
             break;
           }
         }
         if (!isDuplicateFallback) {
-          waterfallSteps.push({
-            provider: 'gemini',
-            model: extraFallbackModel,
-            useSearch: true,
-          });
+          waterfallModels.push(extraFallbackModel);
         }
+      }
+      const waterfallSteps = [];
+      for (let gIdx = 0; gIdx < waterfallModels.length; gIdx++) {
+        waterfallSteps.push({
+          provider: 'gemini',
+          model: waterfallModels[gIdx],
+          useSearch: true,
+        });
+      }
+      for (let uIdx = 0; uIdx < waterfallModels.length; uIdx++) {
+        waterfallSteps.push({
+          provider: 'gemini',
+          model: waterfallModels[uIdx],
+          useSearch: false,
+        });
       }
 
       let success = false;

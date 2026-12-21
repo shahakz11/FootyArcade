@@ -238,7 +238,12 @@ class TestPassportFcInitialLoad(unittest.TestCase):
                 try:
                     for route in ("/games/passport_fc.html", "/es/games/passport_fc.html"):
                         with self.subTest(route=route):
+                            from tests._playwright_e2e_helpers import (
+                                install_external_route_blocker,
+                            )
+
                             context = browser.new_context(viewport={"width": 390, "height": 844})
+                            install_external_route_blocker(context)
                             context.add_init_script("""() => {
                                 localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                                     essential: true, analytics: false, timestamp: Date.now()

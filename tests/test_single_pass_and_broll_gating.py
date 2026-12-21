@@ -249,6 +249,7 @@ class TestSinglePassRendererContracts(unittest.TestCase):
         "render_played_with_short.py",
         "render_teammates_short.py",
         "render_arcade_short.py",
+        "render_this_and_that_final_video.py",
         "record_real_ui_short.py",
     ]
 

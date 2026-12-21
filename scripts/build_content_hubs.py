@@ -97,6 +97,7 @@ from scripts.jsonld_graph import (
     SOCIAL_SHARE_URL as SOCIAL_IMAGE_URL,
     WEBSITE_ID,
     build_breadcrumb_node,
+    build_dataset_node,
     build_organization_node,
     build_website_node,
     get_manifest_lastmod,
@@ -2251,21 +2252,22 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
     if is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
         legal = (
-            '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
+            '<a href="/es/about.html">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>'
+            '<a href="/es/report-bug.html">Reportar Error</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a>'
+            '<a href="/es/contact.html">Contacto</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<a href="/es/privacy.html">Política de Privacidad</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
+            '<a href="/es/terms.html">Términos y Condiciones</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Preferencias de Cookies</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a>'
+            '<a href="/es/">Arcade Diario</a>'
         )
         hub_links = [
+            ("/es/ligas/", "Todas las Ligas"),
             ("/es/ligas/premier-league/", "Premier League"),
             ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
@@ -2286,26 +2288,31 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
             ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
             ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+            ("/es/guias/estrategia-conexion-de-clubes/", "Estrategia Conexión de Clubes"),
+            ("/es/guias/estrategia-cadena-de-jugadores/", "Estrategia Cadena de Jugadores"),
+            ("/es/guias/estrategia-companeros/", "Estrategia Compañeros"),
+            ("/es/guias/estrategia-maximos-goleadores/", "Estrategia Máximos Goleadores"),
             ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
-            '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<a href="/about.html">About</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>'
+            '<a href="/report-bug.html">Report Bug</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>'
+            '<a href="/contact.html">Contact</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
+            '<a href="/privacy.html">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>'
+            '<a href="/terms.html">Terms &amp; Conditions</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings">Cookie Preferences</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a>'
+            '<a href="/">Daily Arcade</a>'
         )
         hub_links = [
+            ("/leagues/", "All Leagues"),
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
             ("/leagues/champions-league/", "Champions League Trivia"),
@@ -2326,16 +2333,18 @@ def render_footer(lang, asset_prefix, extra_scripts=None):
             ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
             ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
             ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+            ("/guides/club-connect-strategy/", "Club Connect Strategy"),
+            ("/guides/player-chain-strategy/", "Player Chain Strategy"),
+            ("/guides/teammates-strategy/", "Teammates Strategy"),
+            ("/guides/top-scorers-strategy/", "Top Scorers Strategy"),
             ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in hub_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in hub_links
     )
     guide_html = ' <span aria-hidden="true">·</span> '.join(
-        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
-        for href, label in guide_links
+        f'<a href="{href}">{esc(label)}</a>' for href, label in guide_links
     )
 
     extra_script_tags = ""
@@ -4613,6 +4622,7 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         "@graph": [
             build_organization_node(games=games, lang=lang),
             build_website_node(lang=lang),
+            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
             {
                 "@type": "Article",
                 "headline": title.replace(" | Playmaker", ""),
@@ -5912,6 +5922,35 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         for item in league_items
     )
 
+    from scripts import build_league_mode_pages
+
+    league_mode_heading = (
+        "PAQUETES DEDICADOS POR LIGA Y MODO" if is_es else "DEDICATED LEAGUE × MODE PACKS"
+    )
+    league_mode_cards = []
+    for league_slug in build_league_mode_pages.FLAGSHIP_LEAGUES:
+        lmeta = build_league_mode_pages.LEAGUE_META[league_slug]
+        lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+        hub_href = lmeta["hub_es"] if is_es else lmeta["hub_en"]
+        mode_links_html = "\n".join(
+            f'                    <a href="{build_league_mode_pages.PROMOTED_ROUTE_MAP[(league_slug, m["game_id"])]["es_path" if is_es else "en_path"]}" class="inline-flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 text-xs font-mono text-on-background hover:text-accent transition-colors">'
+            f"<span>{esc(m['name_es'] if is_es else m['name_en'])}</span>"
+            f'<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+            for m in build_league_mode_pages.PROMOTED_MODES
+        )
+        league_mode_cards.append(
+            f"""            <div class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="{hub_href}" class="font-headline text-xl italic uppercase text-accent hover:underline">{esc(lname)}</a>
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-on-surface-variant">{"4 MODOS" if is_es else "4 MODES"}</span>
+                </div>
+                <div class="grid grid-cols-1 gap-2">
+{mode_links_html}
+                </div>
+            </div>"""
+        )
+    league_mode_section_html = "\n".join(league_mode_cards)
+
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
                     <div class="min-w-0">
@@ -5953,6 +5992,13 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
 
         <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 {league_cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(league_mode_heading)}</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+{league_mode_section_html}
+            </div>
         </section>
 
         <section class="space-y-4">

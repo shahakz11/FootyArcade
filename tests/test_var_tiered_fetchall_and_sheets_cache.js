@@ -323,7 +323,6 @@ function runTests() {
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
       'gemini-3-flash-preview',
-      'gemini-2.5-flash-lite',
     ];
 
     // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-4-hydrogen and 0 fetchAll calls
@@ -333,6 +332,11 @@ function runTests() {
         assert.strictEqual(opts.headers['x-goog-api-key'], 'test-gemini-key');
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch, 'Must enable googleSearch');
+        assert.strictEqual(
+          body.generationConfig.responseMimeType,
+          undefined,
+          'Search-grounded call must not set responseMimeType'
+        );
         return makeGeminiOkResponse({
           accepted: true,
           reason: 'Primary verdict',
@@ -531,7 +535,7 @@ function runTests() {
     );
   }
 
-  // 3. No duplicate retry tier (max 8 calls by default), optional VAR_FALLBACK_MODEL (9 calls), & VAR_DEADLINE_MS guard
+  // 3. Grounded + ungrounded fallback waterfall (7 active models), free-tier short-circuiting, optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
   {
     const expectedWaterfallModels = [
       'gemini-4-hydrogen',
@@ -541,20 +545,29 @@ function runTests() {
       'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
       'gemini-3-flash-preview',
-      'gemini-2.5-flash-lite',
     ];
 
-    // 3a. All 8 models fail with 429, 404, or invalid JSON -> stops after 8 calls in exact priority order and returns isError: true
+    // 3a. All models fail with 404 or invalid JSON -> tries 7 grounded then 7 ungrounded (14 calls) with 0 sleep;
+    // generic 429 short-circuits after 2 grounded 429s then tries 7 ungrounded (9 calls)
     const allFailCases = [
       {
-        name: 'all 429',
+        name: 'all generic 429',
         makeRes: (callNum) =>
           makeHttpErrorResponse(429, `Quota ${callNum}`, { 'Retry-After': '1' }),
+        expectedSequence: [
+          { model: 'gemini-4-hydrogen', useSearch: true },
+          { model: 'gemini-helium', useSearch: true },
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
+        ],
       },
       {
         name: 'all 404',
         makeRes: (callNum) => makeHttpErrorResponse(404, `Model not found ${callNum}`),
         expectZeroSleep: true,
+        expectedSequence: [
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: true })),
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
+        ],
       },
       {
         name: 'all invalid JSON',
@@ -566,10 +579,16 @@ function runTests() {
             }),
         }),
         expectZeroSleep: true,
+        expectedSequence: [
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: true })),
+          ...expectedWaterfallModels.map((m) => ({ model: m, useSearch: false })),
+        ],
       },
     ];
     for (const af of allFailCases) {
+      const varSheet = createTrackedSheet([]);
       const env = loadGasSandbox({
+        sheets: { 'VAR Reviews': varSheet },
         fetchHandler: (_url, _opts, callNum) => af.makeRes(callNum),
       });
       const res = invokeVarCheck(env.sandbox, {
@@ -583,47 +602,233 @@ function runTests() {
       assert.strictEqual(res.isError, true, `${af.name} must return isError: true`);
       assert.strictEqual(
         env.fetchCalls.length,
-        expectedWaterfallModels.length,
-        `${af.name} must stop after ${expectedWaterfallModels.length} total calls with no duplicate retry tier`
+        af.expectedSequence.length,
+        `${af.name} must stop after ${af.expectedSequence.length} total calls`
       );
       assert.strictEqual(env.fetchAllCalls.length, 0);
       if (af.expectZeroSleep) {
         assert.strictEqual(env.sleepCalls.length, 0, `${af.name} must fall back with 0 sleep`);
       }
-      expectedWaterfallModels.forEach((modelId, idx) => {
+      af.expectedSequence.forEach((expectedStep, idx) => {
+        const call = env.fetchCalls[idx];
         assert(
-          env.fetchCalls[idx].url.includes(`${modelId}:generateContent`),
-          `${af.name}: expected step ${idx + 1} to call ${modelId}, got ${env.fetchCalls[idx].url}`
+          call.url.includes(`${expectedStep.model}:generateContent`),
+          `${af.name}: expected step ${idx + 1} to call ${expectedStep.model}, got ${call.url}`
         );
+        const body = JSON.parse(call.opts.payload);
+        if (expectedStep.useSearch) {
+          assert(
+            Array.isArray(body.tools) && body.tools[0].googleSearch,
+            `${af.name}: step ${idx + 1} must enable googleSearch`
+          );
+          assert.strictEqual(
+            body.generationConfig.responseMimeType,
+            undefined,
+            `${af.name}: grounded step ${idx + 1} must omit responseMimeType`
+          );
+        } else {
+          assert.strictEqual(
+            body.tools,
+            undefined,
+            `${af.name}: ungrounded step ${idx + 1} must omit tools`
+          );
+          assert.strictEqual(
+            body.generationConfig.responseMimeType,
+            'application/json',
+            `${af.name}: ungrounded step ${idx + 1} must set responseMimeType=application/json`
+          );
+        }
       });
+      const errorCell = String(varSheet._rows[1][22]);
+      assert(
+        errorCell.includes('(search=true)') && errorCell.includes('(search=false)'),
+        `${af.name}: error details must distinguish search=true vs search=false`
+      );
     }
 
-    // 3b. Optional distinct VAR_FALLBACK_MODEL Script Property adds a 9th search-grounded model
-    const env9th = loadGasSandbox({
-      extraProps: { VAR_FALLBACK_MODEL: 'gemini-2.5-pro' },
+    // 3b. Free-tier grounded HTTP 429 (limit: 0) short-circuits remaining grounded steps with 0 sleep
+    // and immediately succeeds via ungrounded generateContent well within VAR_DEADLINE_MS
+    {
+      const freeTierClock = { now: 1500000 };
+      const varSheet = createTrackedSheet([]);
+      const freeEnv = loadGasSandbox({
+        clock: freeTierClock,
+        sheets: { 'VAR Reviews': varSheet },
+        fetchHandler: (url, opts, callNum) => {
+          freeTierClock.now += 700;
+          const body = JSON.parse(opts.payload);
+          if (callNum === 1) {
+            assert(url.includes('gemini-4-hydrogen:generateContent'));
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return makeHttpErrorResponse(
+              429,
+              'You exceeded your current quota. Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-hydrogen',
+              { 'Retry-After': '15' }
+            );
+          }
+          assert.strictEqual(callNum, 2, 'Must jump straight to ungrounded gemini-4-hydrogen');
+          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert.strictEqual(body.tools, undefined, 'Ungrounded fallback must omit tools');
+          assert.strictEqual(
+            body.generationConfig.responseMimeType,
+            'application/json',
+            'Ungrounded fallback must request application/json'
+          );
+          return makeGeminiOkResponse({
+            accepted: true,
+            reason: 'Verified via ungrounded free-tier fallback.',
+            goals: 15,
+            stat: '15 Goals',
+          });
+        },
+      });
+      const freeRes = invokeVarCheck(freeEnv.sandbox, {
+        gameId: 'top_scorers',
+        puzzleNum: 9,
+        theme: 'Champions League 2023/24',
+        guess: 'Harry Kane',
+        context: 'Cutoff is 8 goals',
+        visitorId: 'v-free-tier',
+      });
+      assert.strictEqual(freeRes.status, 'success');
+      assert.strictEqual(freeRes.accepted, true);
+      assert.strictEqual(freeRes.isError, false);
+      assert.strictEqual(
+        freeEnv.fetchCalls.length,
+        2,
+        'Free-tier limit: 0 grounded 429 must short-circuit to ungrounded on attempt 2'
+      );
+      assert.strictEqual(
+        freeEnv.sleepCalls.length,
+        0,
+        'Free-tier limit: 0 grounded 429 must not sleep before ungrounded fallback'
+      );
+      const timingLog = freeEnv.logs
+        .map((l) => {
+          try {
+            return JSON.parse(l);
+          } catch (_) {
+            return null;
+          }
+        })
+        .find((o) => o && o.event === 'var_check_timing');
+      assert(timingLog, 'Expected timing log for free-tier ungrounded recovery');
+      assert.strictEqual(timingLog.modelUsed, 'gemini-4-hydrogen (Ungrounded)');
+      assert.strictEqual(timingLog.tierUsed, 2);
+      assert(
+        timingLog.totalElapsedMs < 5000,
+        `Free-tier ungrounded recovery must stay fast, got ${timingLog.totalElapsedMs}ms`
+      );
+      assert(
+        String(varSheet._rows[1][22]).includes('gemini-4-hydrogen (search=true) HTTP 429'),
+        'VAR Reviews error column should record the grounded 429 before ungrounded recovery'
+      );
+    }
+
+    // 3c. Grounded HTTP 403 and HTTP 400 (googleSearch unsupported) also short-circuit immediately to ungrounded
+    for (const scCase of [
+      {
+        name: 'grounded 403',
+        res: makeHttpErrorResponse(403, 'Search Grounding requires billing enabled'),
+      },
+      {
+        name: 'grounded 400 tools unsupported',
+        res: makeHttpErrorResponse(400, 'Tool googleSearch is not supported for this key'),
+      },
+    ]) {
+      const scEnv = loadGasSandbox({
+        fetchHandler: (url, opts, callNum) => {
+          const body = JSON.parse(opts.payload);
+          if (callNum === 1) {
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return scCase.res;
+          }
+          assert.strictEqual(body.tools, undefined);
+          assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
+          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          return makeGeminiOkResponse({
+            accepted: false,
+            reason: `Recovered ungrounded after ${scCase.name}`,
+          });
+        },
+      });
+      const scRes = invokeVarCheck(scEnv.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 11,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Short Circuit Test',
+        visitorId: 'v-sc',
+      });
+      assert.strictEqual(scRes.isError, false, `${scCase.name} must recover via ungrounded`);
+      assert.strictEqual(scEnv.fetchCalls.length, 2, `${scCase.name} must take 2 calls`);
+      assert.strictEqual(scEnv.sleepCalls.length, 0, `${scCase.name} must take 0 sleep`);
+    }
+
+    // 3d. Consecutive generic grounded 429s (without limit: 0) short-circuit after 2 grounded attempts
+    // instead of sleeping through all 7 grounded models
+    {
+      const gen429Clock = { now: 1600000 };
+      const gen429Env = loadGasSandbox({
+        clock: gen429Clock,
+        fetchHandler: (url, opts, callNum) => {
+          gen429Clock.now += 600;
+          const body = JSON.parse(opts.payload);
+          if (callNum <= 2) {
+            assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
+            return makeHttpErrorResponse(429, 'Too many requests', { 'Retry-After': '1' });
+          }
+          assert.strictEqual(callNum, 3, 'Must short-circuit to ungrounded on call 3');
+          assert(url.includes('gemini-4-hydrogen:generateContent'));
+          assert.strictEqual(body.tools, undefined);
+          assert.strictEqual(body.generationConfig.responseMimeType, 'application/json');
+          return makeGeminiOkResponse({
+            accepted: false,
+            reason: 'Recovered ungrounded after 2 grounded 429s',
+          });
+        },
+      });
+      const gen429Res = invokeVarCheck(gen429Env.sandbox, {
+        gameId: 'player_chain',
+        puzzleNum: 12,
+        theme: 'Arsenal & Chelsea',
+        guess: 'Generic Grounded 429 Test',
+        visitorId: 'v-gen429',
+      });
+      assert.strictEqual(gen429Res.isError, false);
+      assert.strictEqual(gen429Env.fetchCalls.length, 3);
+      assert.strictEqual(
+        gen429Env.sleepCalls.length,
+        1,
+        'Should sleep only once between grounded attempt 1 and 2, not before short-circuiting to ungrounded'
+      );
+    }
+
+    // 3e. Optional distinct VAR_FALLBACK_MODEL Script Property adds an 8th search-grounded model (and 8th ungrounded fallback)
+    const env8th = loadGasSandbox({
+      extraProps: { VAR_FALLBACK_MODEL: 'gemini-3-pro-preview' },
       fetchHandler: (url, opts, callNum) => {
-        if (callNum < 9) {
+        if (callNum < 8) {
           return makeHttpErrorResponse(404, 'Not found');
         }
-        assert(url.includes('gemini-2.5-pro:generateContent'));
+        assert(url.includes('gemini-3-pro-preview:generateContent'));
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
-        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 9th fallback model' });
+        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 8th fallback model' });
       },
     });
-    const res9th = invokeVarCheck(env9th.sandbox, {
+    const res8th = invokeVarCheck(env8th.sandbox, {
       gameId: 'player_chain',
       puzzleNum: 6,
       theme: 'Arsenal & Chelsea',
-      guess: 'Ninth Model Test',
-      visitorId: 'v-9th',
+      guess: 'Eighth Model Test',
+      visitorId: 'v-8th',
     });
-    assert.strictEqual(res9th.isError, false);
-    assert.strictEqual(res9th.reason, 'Rejected by 9th fallback model');
-    assert.strictEqual(env9th.fetchCalls.length, 9);
-    assert.strictEqual(env9th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
+    assert.strictEqual(res8th.isError, false);
+    assert.strictEqual(res8th.reason, 'Rejected by 8th fallback model');
+    assert.strictEqual(env8th.fetchCalls.length, 8);
+    assert.strictEqual(env8th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
 
-    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 8 calls
+    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 14 calls (7 grounded + 7 ungrounded)
     const envDup = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'GEMINI-HELIUM' },
       fetchHandler: () => makeHttpErrorResponse(404, 'Not found'),
@@ -638,11 +843,11 @@ function runTests() {
     assert.strictEqual(resDup.isError, true);
     assert.strictEqual(
       envDup.fetchCalls.length,
-      8,
-      'Duplicate VAR_FALLBACK_MODEL must not add a 9th call'
+      14,
+      'Duplicate VAR_FALLBACK_MODEL must not add extra grounded or ungrounded calls'
     );
 
-    // 3c. Tight budget under VAR_DEADLINE_MS skips sleep; exceeded deadline aborts step 2 completely
+    // 3f. Tight budget under VAR_DEADLINE_MS skips sleep; exceeded deadline aborts step 2 completely
     const tightClock = { now: 2000000 };
     const tightEnv = loadGasSandbox({
       clock: tightClock,
@@ -691,7 +896,7 @@ function runTests() {
       'Step 2 must be skipped once VAR_DEADLINE_MS is reached'
     );
     console.log(
-      '  ✓ Stops after 8 distinct calls with no duplicate retry tier, supports optional 9th VAR_FALLBACK_MODEL (with dedup), and enforces VAR_DEADLINE_MS'
+      '  ✓ Supports 7-model grounded->ungrounded waterfall, free-tier 429/403/400 short-circuiting, VAR_FALLBACK_MODEL dedup, and VAR_DEADLINE_MS'
     );
   }
 

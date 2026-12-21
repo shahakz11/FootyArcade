@@ -7320,8 +7320,16 @@
       'teammates',
       0,
       'chain',
-      { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
-      [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
+      {
+        h: 'EASIEST → HARDEST|MÁS FÁCIL → MÁS DIFÍCIL',
+        n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']],
+        ar: '→',
+      },
+      [
+        mkB('10 teammates', '10 compañeros'),
+        tapH('Hint', 'Pista'),
+        mkB('Unlimited guesses or skip', 'Intentos ilimitados o salta'),
+      ],
       r10,
     ],
     [
@@ -7397,10 +7405,21 @@
 
     const badge = (ic, cl, txt) =>
       `<span class="htp-k">${htpIco(ic, cl)}<span>${escapeStatsHtml(txt)}</span></span>`;
-    const livesText = cfg.livesLabel
-      ? (es && cfg.livesLabelEs) || cfg.livesLabel
-      : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`;
-    const badges = `<div class="htp-w">${badge('favorite', 'htp-a', livesText)}${cfg.hasVar ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON') : ''}</div>`;
+    const livesBadge =
+      cfg.initialLives > 0 || cfg.livesLabel
+        ? badge(
+            cfg.initialLives > 0 ? 'favorite' : 'timelapse',
+            'htp-a',
+            cfg.livesLabel
+              ? (es && cfg.livesLabelEs) || cfg.livesLabel
+              : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`
+          )
+        : '';
+    const varBadge = cfg.hasVar
+      ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON')
+      : '';
+    const badges =
+      livesBadge || varBadge ? `<div class="htp-w">${livesBadge}${varBadge}</div>` : '';
 
     const ex = cfg.example;
     let exHtml = '';
@@ -7865,9 +7884,12 @@
       })
       .join('');
 
+    const existingLeaguesEl = container.querySelector?.('.fa-suggestions-leagues');
+    const leaguesStripHtml = existingLeaguesEl ? existingLeaguesEl.outerHTML : '';
+
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {

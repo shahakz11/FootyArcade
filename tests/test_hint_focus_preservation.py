@@ -56,7 +56,10 @@ class TestHintFocusPreservation(unittest.TestCase):
         cls.server.server_close()
 
     def _open_page(self, rel_path):
+        from tests._playwright_e2e_helpers import install_external_route_blocker
+
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        install_external_route_blocker(context)
         page = context.new_page()
         page.goto(f"{self.base_url}/{rel_path}", wait_until="domcontentloaded")
         page.evaluate("""() => {

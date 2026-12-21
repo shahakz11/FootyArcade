@@ -31,12 +31,17 @@ from scripts.brand_tokens import (
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.render_helpers import (
+    DEFAULT_CAPTION_SAFE_X,
+    DEFAULT_CAPTION_SAFE_Y,
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
     center_crop_and_fill,
+    draw_caption_overlay,
     draw_text_with_outline_and_shadow,
+    get_active_caption_text,
     get_font,
     open_rawvideo_ffmpeg_pipe,
+    prepare_narrated_audio_and_captions,
 )
 
 WIDTH = 1080
@@ -342,10 +347,10 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
             shadow_color=ugc_shadow,
         )
 
-    # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above SAFE_BOTTOM = 1520)
+    # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above caption safe zone & SAFE_BOTTOM = 1520)
     draw_text_with_outline_and_shadow(
         draw,
-        (lower_cx, SAFE_BOTTOM - 140),
+        (lower_cx, SAFE_BOTTOM - 240),
         "Deja el tuyo en comentarios" if norm_lang == "es" else "Drop yours in the comments",
         font_cta,
         fill_color=TEXT_CRISP_RGBA,
@@ -354,7 +359,7 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     )
     draw_text_with_outline_and_shadow(
         draw,
-        (lower_cx, SAFE_BOTTOM - 68),
+        (lower_cx, SAFE_BOTTOM - 175),
         "JUEGA DIARIO EN PLAYMAKER.BEST/ES"
         if norm_lang == "es"
         else "PLAY DAILY AT PLAYMAKER.BEST",
@@ -367,6 +372,43 @@ def build_ugc_static_overlay(data: dict, lang: str = "en") -> Image.Image:
     return static_overlay
 
 
+def build_ugc_narration_cues(
+    data: dict,
+    duration: float = DURATION_SEC,
+    lang: str = "en",
+) -> list[tuple[str, float]]:
+    """Builds concise bilingual narration prompt and CTA cues for player_chain and passport_fc."""
+    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    mode = data.get("mode", "player_chain")
+    e1 = str(data.get("entity_1") or "").strip()
+    e2 = str(data.get("entity_2") or "").strip()
+    seed = str(data.get("seed_player") or "").strip()
+
+    if mode == "player_chain" and not data.get("is_country"):
+        if norm_lang == "es":
+            prompt = f"Nombra un jugador que jugó en {e1} y {e2}."
+        else:
+            prompt = f"Name one player who played for both {e1} and {e2}."
+    else:
+        if norm_lang == "es":
+            prompt = f"Nombra un jugador de {e2} que jugó en {e1}."
+        else:
+            prompt = f"Name one {e2} player who played for {e1}."
+
+    seed_cue = (
+        (f"Empiezo yo: {seed}." if norm_lang == "es" else f"I'll start: {seed}.") if seed else ""
+    )
+    cta_cue = (
+        "¡Deja el tuyo en comentarios!" if norm_lang == "es" else "Drop yours in the comments!"
+    )
+
+    cues: list[tuple[str, float]] = [(prompt, 0.15)]
+    if seed_cue:
+        cues.append((seed_cue, max(2.4, float(duration) * 0.42)))
+    cues.append((cta_cue, max(4.2, float(duration) * 0.70)))
+    return cues
+
+
 def render_ugc_video(
     data,
     output_path,
@@ -376,7 +418,7 @@ def render_ugc_video(
     fps=FPS,
     lang="en",
 ):
-    """Renders authentic clean white text over background video with rotating background music."""
+    """Renders authentic clean white text over background video with bilingual voiceover, captions, and ducked music."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
     total_frames = int(duration * fps)
 
@@ -397,43 +439,73 @@ def render_ugc_video(
 
     static_overlay = build_ugc_static_overlay(data, lang=norm_lang)
 
-    resolved_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
-    cmd = build_rawvideo_pipe_cmd(
-        output_path,
-        width=WIDTH,
-        height=HEIGHT,
-        fps=fps,
-        audio_input=resolved_audio,
-        loop_audio=True,
-        faststart=True,
-        ffmpeg_exe=FFMPEG_EXE,
-    )
+    bed_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
+    narration_cues = build_ugc_narration_cues(data, duration=duration, lang=norm_lang)
 
     print(f"🎬 Rendering {total_frames} frames (UGC Minimalist Style) -> {output_path}")
 
+    caption_cache: dict = {}
     try:
-        with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
-            for frame_idx in range(total_frames):
-                if frame_idx % 45 == 0:
-                    print(
-                        f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)"
-                    )
+        with prepare_narrated_audio_and_captions(
+            narration_cues,
+            duration,
+            bed_audio_path=bed_audio,
+            lang=norm_lang,
+            rate="+18%",
+            bed_volume=0.22,
+            loop_bed=True,
+            ffmpeg_exe=FFMPEG_EXE,
+        ) as (resolved_audio, caption_schedule):
+            cmd = build_rawvideo_pipe_cmd(
+                output_path,
+                width=WIDTH,
+                height=HEIGHT,
+                fps=fps,
+                audio_input=resolved_audio,
+                loop_audio=True,
+                faststart=True,
+                ffmpeg_exe=FFMPEG_EXE,
+            )
+            with open_rawvideo_ffmpeg_pipe(cmd) as pipe_stdin:
+                for frame_idx in range(total_frames):
+                    if frame_idx % 45 == 0:
+                        print(
+                            f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)"
+                        )
 
-                ret, frame = cap.read()
-                if not ret:
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                     ret, frame = cap.read()
+                    if not ret:
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        ret, frame = cap.read()
 
-                if not ret:
-                    raise OSError("❌ Failed to read frame from background video")
+                    if not ret:
+                        raise OSError("❌ Failed to read frame from background video")
 
-                # Smart center-crop to 1080x1920
-                cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
-                frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
-                bg_img = Image.fromarray(frame_rgb)
-                bg_img.paste(static_overlay, (0, 0), static_overlay)
+                    # Smart center-crop to 1080x1920
+                    cropped_bgr = center_crop_and_fill(frame, WIDTH, HEIGHT)
+                    frame_rgb = cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB)
+                    bg_img = Image.fromarray(frame_rgb)
+                    bg_img.paste(static_overlay, (0, 0), static_overlay)
 
-                pipe_stdin.write(bg_img.tobytes())
+                    active_caption = get_active_caption_text(
+                        caption_schedule, frame_idx / float(fps)
+                    )
+                    if active_caption:
+                        bg_img = draw_caption_overlay(
+                            bg_img,
+                            active_caption,
+                            cache=caption_cache,
+                            safe_x=DEFAULT_CAPTION_SAFE_X,
+                            safe_y=DEFAULT_CAPTION_SAFE_Y,
+                            font_size=34,
+                            min_font_size=22,
+                            max_lines=2,
+                            padding_x=24,
+                            padding_y=10,
+                            line_spacing=6,
+                        ).convert("RGB")
+
+                    pipe_stdin.write(bg_img.tobytes())
     finally:
         cap.release()
 
