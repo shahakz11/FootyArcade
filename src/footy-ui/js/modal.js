@@ -403,21 +403,11 @@ export function FootyModal(cfg) {
     // Rarity Score Row (open-answer modes only)
     let rarityRow = $id('modal-rarity-row');
     if (Number.isFinite(opts.rarityScore) && modalCard) {
-      const mk = (tag, cls, txt, id, parent) => {
-        const n = $el(tag);
-        if (id) n.id = id;
-        if (cls) n.className = cls;
-        if (txt != null) n.textContent = txt;
-        parent?.appendChild(n);
-        return n;
-      };
       if (!rarityRow) {
-        rarityRow = mk(
-          'div',
-          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
-          null,
-          'modal-rarity-row'
-        );
+        rarityRow = $el('div');
+        rarityRow.id = 'modal-rarity-row';
+        rarityRow.className =
+          'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1';
         const statsBox = scoreEl?.parentElement?.parentElement;
         modalCard.insertBefore(
           rarityRow,
@@ -425,65 +415,15 @@ export function FootyModal(cfg) {
         );
       }
       rarityRow.classList.remove('hidden');
-      const tierText = opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
-      const tierIcon =
-        { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
-          (opts.rarityTierKey || '').slice(12, 14)
-        ] || '💎';
-      rarityRow.title = _tKey(
-        'rarity_tooltip',
-        'Lower is rarer (1–99 per pick, +100 per missed slot)'
-      );
-      rarityRow.textContent = '';
-
-      const topLine = mk(
-        'div',
-        'flex items-center justify-between gap-2 flex-wrap',
-        null,
-        null,
-        rarityRow
-      );
-      const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
-      mk(
-        'span',
-        'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
-        _tKey('rarity_score', 'Rarity Score'),
-        null,
-        labelWrap
-      );
-      mk(
-        'span',
-        'font-headline text-xl sm:text-2xl text-accent leading-none',
-        `${Math.round(opts.rarityScore)}`,
-        'modal-rarity-score',
-        labelWrap
-      );
-      if (tierText) {
-        mk(
-          'span',
-          'fa-rarity-badge font-mono',
-          `${tierIcon} ${tierText}`,
-          'modal-rarity-tier',
-          topLine
+      const kit = typeof window !== 'undefined' && window.FootyEngineKit;
+      if (kit?.renderModalRarityRow) {
+        kit.renderModalRarityRow(rarityRow, opts);
+      } else {
+        rarityRow.title = _tKey(
+          'rarity_tooltip',
+          'Lower is rarer (1–99 per pick, +100 per missed slot)'
         );
-      }
-
-      if (opts.rarestPick?.name) {
-        const pickLine = mk(
-          'div',
-          'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
-          null,
-          'modal-rarest-pick',
-          rarityRow
-        );
-        mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
-        mk(
-          'span',
-          'text-white font-semibold',
-          `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
-          null,
-          pickLine
-        );
+        rarityRow.textContent = `${_tKey('rarity_score', 'Rarity Score')}: ${Math.round(opts.rarityScore)}`;
       }
     } else rarityRow?.classList?.add('hidden');
 
@@ -723,6 +663,7 @@ export function FootyModal(cfg) {
                 lives: opts.lives,
                 won: Boolean(opts.won),
                 outcome,
+                rarityScore: opts.rarityScore,
               },
               activeChallenge
             )
@@ -772,16 +713,27 @@ export function FootyModal(cfg) {
           if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
           else modalCard.appendChild?.(h2hEl);
         }
-        const h2hCol = (lbl, sc, lv) =>
-          `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div></div>`;
+        const tieNote =
+          comparison.tieBreaker === 'rarity'
+            ? v === 'win'
+              ? isEs
+                ? ' (Ganado por Rareza)'
+                : ' (Won on Rarity)'
+              : isEs
+                ? ' (Perdido por Rareza)'
+                : ' (Lost on Rarity)'
+            : '';
+        const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+        const h2hCol = (lbl, sc, lv, r) =>
+          `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
         h2hEl.className = `is-${v}`;
         h2hEl.setAttribute?.('data-verdict', v);
-        h2hEl.setAttribute?.('aria-label', verdictText);
+        h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
         h2hEl.innerHTML =
-          `<div class="fa-h2h-verdict">${verdictText}</div><div class="fa-h2h-grid">` +
-          `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives)}` +
+          `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
+          `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
           `<div class="fa-h2h-vs">VS</div>` +
-          `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives)}</div>` +
+          `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
           `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
         const challengeBackBtn =

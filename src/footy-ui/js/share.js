@@ -157,7 +157,11 @@ function _buildChallengePayloadFromOpts(opts) {
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
   const lives = opts.lives ?? 0;
   const name = opts.challengerName ?? getChallengeName();
-  return { score, maxScore, lives, outcome, name };
+  const payload = { score, maxScore, lives, outcome, name };
+  if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
+    payload.rarityScore = Math.round(Number(opts.rarityScore));
+  }
+  return payload;
 }
 
 export function extractRarityEventFields(opts) {
@@ -286,13 +290,16 @@ export function buildShareText(opts, source) {
     case 'club_connect': {
       titleLine = titleFor('Club Connect', 'Conexión de Clubes');
       subLine = isEs ? '🔍 Conexión de Club Misterioso' : '🔍 Mystery Club Connection';
+      const isSurrender = !won && (opts.outcomeReason === 'give_up' || lives > 0);
       statusLine = won
         ? (isEs
             ? `✨ ¡CONECTADO EN ${score} PISTA${score > 1 ? 'S' : ''}!`
             : `✨ CONNECTED IN ${score} REVEAL${score > 1 ? 'S' : ''}!`) + livesTag
-        : isEs
-          ? '❌ Conexión Fallida · 💔 Sin vidas'
-          : '❌ Connection Missed · 💔 Out of lives';
+        : isSurrender
+          ? (isEs ? '🏳️ Rendición' : '🏳️ Gave up') + livesTag
+          : isEs
+            ? '❌ Conexión Fallida · 💔 Sin vidas'
+            : '❌ Connection Missed · 💔 Out of lives';
       break;
     }
     case 'player_chain': {

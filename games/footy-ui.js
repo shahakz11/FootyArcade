@@ -7882,6 +7882,7 @@
   const MAX_ENCODED_LEN = 200;
   const MAX_REASONABLE_SCORE = 100;
   const MAX_REASONABLE_LIVES = 20;
+  const MAX_REASONABLE_RARITY = 10000;
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
@@ -7970,6 +7971,8 @@
     l >= 0 &&
     l <= MAX_REASONABLE_LIVES;
 
+  const isValidRarity = (r) => Number.isInteger(r) && r >= 0 && r <= MAX_REASONABLE_RARITY;
+
   function encodeChallengePayload(payload) {
     if (!payload || typeof payload !== 'object') return '';
     const maxScore = Number(payload.maxScore);
@@ -7982,6 +7985,10 @@
     const compact = { v: CHALLENGE_SCHEMA_VERSION, s: score, m: maxScore, l: lives, o };
     const name = sanitizeChallengeName(payload.name);
     if (name) compact.n = name;
+    if (payload.rarityScore != null && payload.rarityScore !== '') {
+      const r = Number(payload.rarityScore);
+      if (isValidRarity(r)) compact.r = r;
+    }
     try {
       return toBase64Url(JSON.stringify(compact));
     } catch (_) {
@@ -8005,12 +8012,13 @@
       parsed.v === CHALLENGE_SCHEMA_VERSION &&
       isValidStats(parsed.s, parsed.m, parsed.l) &&
       (parsed.n === undefined || typeof parsed.n === 'string') &&
+      (parsed.r === undefined || isValidRarity(parsed.r)) &&
       typeof parsed.o === 'string'
         ? CODE_TO_OUTCOME[parsed.o]
         : null;
     if (!outcome) return null;
 
-    return {
+    const decoded = {
       version: CHALLENGE_SCHEMA_VERSION,
       score: parsed.s,
       maxScore: parsed.m,
@@ -8018,6 +8026,8 @@
       outcome,
       name: parsed.n ? sanitizeChallengeName(parsed.n) : '',
     };
+    if (parsed.r !== undefined) decoded.rarityScore = parsed.r;
+    return decoded;
   }
 
   function compareChallengeResults(playerResult, challenge) {
@@ -8051,9 +8061,22 @@
       diff =
         (pWin !== null && cWin !== null ? pWin - cWin : 0) || cScore - pScore || pLives - cLives;
     }
+    const pRarity =
+      playerResult.rarityScore != null && Number.isFinite(Number(playerResult.rarityScore))
+        ? Number(playerResult.rarityScore)
+        : null;
+    const cRarity =
+      challenge.rarityScore != null && Number.isFinite(Number(challenge.rarityScore))
+        ? Number(challenge.rarityScore)
+        : null;
+    let tieBreaker = null;
+    if (diff === 0 && pRarity !== null && cRarity !== null && pRarity !== cRarity) {
+      diff = cRarity - pRarity;
+      tieBreaker = 'rarity';
+    }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
-    return {
+    const res = {
       verdict,
       playerScore: pScore,
       playerLives: pLives,
@@ -8062,6 +8085,10 @@
       maxScore: challenge.maxScore,
       challengerName: challenge.name || '',
     };
+    if (pRarity !== null) res.playerRarity = pRarity;
+    if (cRarity !== null) res.challengerRarity = cRarity;
+    if (tieBreaker) res.tieBreaker = tieBreaker;
+    return res;
   }
 
   const normSlug = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
@@ -8266,7 +8293,9 @@
       const isSameAsStored =
         existing &&
         normSlug(existing.leagueSlug) === leagueSlug &&
-        'score,maxScore,lives,outcome,name'.split(',').every((f) => existing[f] === decoded[f]);
+        'score,maxScore,lives,outcome,name,rarityScore'
+          .split(',')
+          .every((f) => existing[f] === decoded[f]);
       const record = Object.assign(decoded, {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
@@ -8447,7 +8476,11 @@
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const lives = opts.lives ?? 0;
     const name = opts.challengerName ?? getChallengeName();
-    return { score, maxScore, lives, outcome, name };
+    const payload = { score, maxScore, lives, outcome, name };
+    if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
+      payload.rarityScore = Math.round(Number(opts.rarityScore));
+    }
+    return payload;
   }
 
   function extractRarityEventFields(opts) {
@@ -8589,13 +8622,16 @@
       case 'club_connect': {
         titleLine = titleFor('Club Connect', 'Conexión de Clubes');
         subLine = isEs ? '🔍 Conexión de Club Misterioso' : '🔍 Mystery Club Connection';
+        const isSurrender = !won && (opts.outcomeReason === 'give_up' || lives > 0);
         statusLine = won
           ? (isEs
               ? `✨ ¡CONECTADO EN ${score} PISTA${score > 1 ? 'S' : ''}!`
               : `✨ CONNECTED IN ${score} REVEAL${score > 1 ? 'S' : ''}!`) + livesTag
-          : isEs
-            ? '❌ Conexión Fallida · 💔 Sin vidas'
-            : '❌ Connection Missed · 💔 Out of lives';
+          : isSurrender
+            ? (isEs ? '🏳️ Rendición' : '🏳️ Gave up') + livesTag
+            : isEs
+              ? '❌ Conexión Fallida · 💔 Sin vidas'
+              : '❌ Connection Missed · 💔 Out of lives';
         break;
       }
       case 'player_chain': {
@@ -10362,21 +10398,11 @@
       // Rarity Score Row (open-answer modes only)
       let rarityRow = $id('modal-rarity-row');
       if (Number.isFinite(opts.rarityScore) && modalCard) {
-        const mk = (tag, cls, txt, id, parent) => {
-          const n = $el(tag);
-          if (id) n.id = id;
-          if (cls) n.className = cls;
-          if (txt != null) n.textContent = txt;
-          parent?.appendChild(n);
-          return n;
-        };
         if (!rarityRow) {
-          rarityRow = mk(
-            'div',
-            'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1',
-            null,
-            'modal-rarity-row'
-          );
+          rarityRow = $el('div');
+          rarityRow.id = 'modal-rarity-row';
+          rarityRow.className =
+            'w-full bg-black/30 border border-white/10 rounded-2xl px-3.5 py-2.5 text-left space-y-1';
           const statsBox = scoreEl?.parentElement?.parentElement;
           modalCard.insertBefore(
             rarityRow,
@@ -10384,66 +10410,15 @@
           );
         }
         rarityRow.classList.remove('hidden');
-        const tierText =
-          opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : '');
-        const tierIcon =
-          { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
-            (opts.rarityTierKey || '').slice(12, 14)
-          ] || '💎';
-        rarityRow.title = _tKey(
-          'rarity_tooltip',
-          'Lower is rarer (1–99 per pick, +100 per missed slot)'
-        );
-        rarityRow.textContent = '';
-
-        const topLine = mk(
-          'div',
-          'flex items-center justify-between gap-2 flex-wrap',
-          null,
-          null,
-          rarityRow
-        );
-        const labelWrap = mk('div', 'flex items-center gap-2', null, null, topLine);
-        mk(
-          'span',
-          'text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant',
-          _tKey('rarity_score', 'Rarity Score'),
-          null,
-          labelWrap
-        );
-        mk(
-          'span',
-          'font-headline text-xl sm:text-2xl text-accent leading-none',
-          `${Math.round(opts.rarityScore)}`,
-          'modal-rarity-score',
-          labelWrap
-        );
-        if (tierText) {
-          mk(
-            'span',
-            'fa-rarity-badge font-mono',
-            `${tierIcon} ${tierText}`,
-            'modal-rarity-tier',
-            topLine
+        const kit = typeof window !== 'undefined' && window.FootyEngineKit;
+        if (kit?.renderModalRarityRow) {
+          kit.renderModalRarityRow(rarityRow, opts);
+        } else {
+          rarityRow.title = _tKey(
+            'rarity_tooltip',
+            'Lower is rarer (1–99 per pick, +100 per missed slot)'
           );
-        }
-
-        if (opts.rarestPick?.name) {
-          const pickLine = mk(
-            'div',
-            'text-[11px] font-mono text-on-surface-variant flex items-center justify-between gap-2 flex-wrap',
-            null,
-            'modal-rarest-pick',
-            rarityRow
-          );
-          mk('span', '', `${_tKey('rarity_rarest_pick', 'Rarest Pick')}:`, null, pickLine);
-          mk(
-            'span',
-            'text-white font-semibold',
-            `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
-            null,
-            pickLine
-          );
+          rarityRow.textContent = `${_tKey('rarity_score', 'Rarity Score')}: ${Math.round(opts.rarityScore)}`;
         }
       } else rarityRow?.classList?.add('hidden');
 
@@ -10688,6 +10663,7 @@
                   lives: opts.lives,
                   won: Boolean(opts.won),
                   outcome,
+                  rarityScore: opts.rarityScore,
                 },
                 activeChallenge
               )
@@ -10737,16 +10713,27 @@
             if (refEl && modalCard.insertBefore) modalCard.insertBefore(h2hEl, refEl);
             else modalCard.appendChild?.(h2hEl);
           }
-          const h2hCol = (lbl, sc, lv) =>
-            `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div></div>`;
+          const tieNote =
+            comparison.tieBreaker === 'rarity'
+              ? v === 'win'
+                ? isEs
+                  ? ' (Ganado por Rareza)'
+                  : ' (Won on Rarity)'
+                : isEs
+                  ? ' (Perdido por Rareza)'
+                  : ' (Lost on Rarity)'
+              : '';
+          const h2hRarityLabel = isEs ? 'Rareza' : 'Rarity';
+          const h2hCol = (lbl, sc, lv, r) =>
+            `<div class="fa-h2h-col"><div class="fa-h2h-label">${lbl}</div><div class="fa-h2h-score">${sc}/${comparison.maxScore}</div><div class="fa-h2h-lives">❤️ ${lv}</div>${Number.isFinite(r) ? `<div class="fa-h2h-lives">💎 ${h2hRarityLabel} ${Math.round(r)}</div>` : ''}</div>`;
           h2hEl.className = `is-${v}`;
           h2hEl.setAttribute?.('data-verdict', v);
-          h2hEl.setAttribute?.('aria-label', verdictText);
+          h2hEl.setAttribute?.('aria-label', `${verdictText}${tieNote}`);
           h2hEl.innerHTML =
-            `<div class="fa-h2h-verdict">${verdictText}</div><div class="fa-h2h-grid">` +
-            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives)}` +
+            `<div class="fa-h2h-verdict">${verdictText}${tieNote}</div><div class="fa-h2h-grid">` +
+            `${h2hCol(escapeStatsHtml(youLabel), comparison.playerScore, comparison.playerLives, comparison.playerRarity)}` +
             `<div class="fa-h2h-vs">VS</div>` +
-            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives)}</div>` +
+            `${h2hCol(friendLabel, comparison.challengerScore, comparison.challengerLives, comparison.challengerRarity)}</div>` +
             `<button id="fa-challenge-back-btn" type="button">${faIconSvg(ICON_SHARE, 16)}<span>${escapeStatsHtml(challengeBackLabel)}</span></button>`;
 
           const challengeBackBtn =
