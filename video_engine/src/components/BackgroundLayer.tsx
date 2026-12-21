@@ -1,5 +1,6 @@
 import React from 'react';
 import { interpolate, useCurrentFrame } from 'remotion';
+import { BRAND_COLORS, SAFE_ZONE } from '../theme';
 
 export const BackgroundLayer: React.FC = () => {
   const frame = useCurrentFrame();
@@ -13,10 +14,10 @@ export const BackgroundLayer: React.FC = () => {
     <div
       style={{
         position: 'absolute',
-        width: 1080,
-        height: 1920,
+        width: SAFE_ZONE.FRAME_WIDTH,
+        height: SAFE_ZONE.FRAME_HEIGHT,
         overflow: 'hidden',
-        backgroundColor: '#070A10',
+        backgroundColor: BRAND_COLORS.PITCH_BLACK,
         zIndex: 10,
       }}
     >
@@ -25,8 +26,7 @@ export const BackgroundLayer: React.FC = () => {
         style={{
           position: 'absolute',
           inset: 0,
-          background:
-            'radial-gradient(ellipse 900px 1200px at 50% 20%, #101c38 0%, #080d1a 55%, #04060b 100%)',
+          background: `radial-gradient(ellipse 900px 1200px at 50% 20%, ${BRAND_COLORS.DEEP_CHARCOAL} 0%, ${BRAND_COLORS.PITCH_BLACK} 60%, #090909 100%)`,
         }}
       />
 
@@ -41,7 +41,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: `rotate(${25 + sweepLeft}deg)`,
           transformOrigin: 'top left',
           background:
-            'radial-gradient(ellipse at top left, rgba(64, 150, 255, 0.22) 0%, rgba(64, 150, 255, 0.04) 45%, transparent 75%)',
+            'radial-gradient(ellipse at top left, rgba(57, 255, 20, 0.16) 0%, rgba(57, 255, 20, 0.03) 45%, transparent 75%)',
           filter: 'blur(35px)',
           pointerEvents: 'none',
         }}
@@ -56,7 +56,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: `rotate(${-25 + sweepRight}deg)`,
           transformOrigin: 'top right',
           background:
-            'radial-gradient(ellipse at top right, rgba(0, 255, 180, 0.18) 0%, rgba(0, 255, 180, 0.03) 45%, transparent 75%)',
+            'radial-gradient(ellipse at top right, rgba(57, 255, 20, 0.14) 0%, rgba(57, 255, 20, 0.03) 45%, transparent 75%)',
           filter: 'blur(35px)',
           pointerEvents: 'none',
         }}
@@ -71,7 +71,7 @@ export const BackgroundLayer: React.FC = () => {
           transform: 'translateX(-50%)',
           width: 800,
           height: 400,
-          background: `radial-gradient(circle, rgba(100, 180, 255, ${0.15 * lightPulse}) 0%, transparent 70%)`,
+          background: `radial-gradient(circle, rgba(57, 255, 20, ${0.12 * lightPulse}) 0%, transparent 70%)`,
           filter: 'blur(40px)',
           pointerEvents: 'none',
         }}
@@ -86,8 +86,8 @@ export const BackgroundLayer: React.FC = () => {
           right: 0,
           height: 650,
           background:
-            'linear-gradient(180deg, rgba(8, 28, 18, 0) 0%, rgba(10, 42, 26, 0.55) 40%, rgba(7, 24, 15, 0.95) 100%)',
-          borderTop: '1px solid rgba(57, 255, 20, 0.12)',
+            'linear-gradient(180deg, rgba(14, 14, 14, 0) 0%, rgba(19, 32, 19, 0.55) 40%, rgba(14, 14, 14, 0.96) 100%)',
+          borderTop: '1px solid rgba(57, 255, 20, 0.16)',
         }}
       >
         {/* Subtle pitch pattern stripes */}
@@ -124,8 +124,7 @@ export const BackgroundLayer: React.FC = () => {
         style={{
           position: 'absolute',
           inset: 0,
-          background:
-            'radial-gradient(circle at 50% 45%, transparent 45%, rgba(4, 7, 12, 0.85) 90%, #030508 100%)',
+          background: `radial-gradient(circle at 50% 45%, transparent 45%, rgba(14, 14, 14, 0.85) 90%, ${BRAND_COLORS.PITCH_BLACK} 100%)`,
           pointerEvents: 'none',
         }}
       />

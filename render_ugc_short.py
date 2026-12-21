@@ -23,6 +23,12 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.brand_tokens import (
+    PITCH_NEON_RGBA,
+    SAFE_BOTTOM,
+    SAFE_RIGHT,
+    TEXT_CRISP_RGBA,
+)
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -174,6 +180,168 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None):
         }
 
 
+def build_ugc_static_overlay(data: dict) -> Image.Image:
+    """Builds the 1080x1920 RGBA typography overlay for UGC shorts strictly inside safe zones."""
+    font_header = get_font(62, bold=True, role="headline")
+    font_main = get_font(54, bold=True, role="ui")
+    font_highlight = get_font(62, bold=True, role="headline")
+    font_seed = get_font(54, bold=True, role="ui")
+    font_cta = get_font(40, bold=True, role="ui")
+    font_url = get_font(36, bold=True, role="data")
+
+    static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
+    draw = ImageDraw.Draw(static_overlay)
+
+    # Center text inside x <= SAFE_RIGHT (920) for rows y >= 900
+    text_cx = WIDTH // 2
+    lower_cx = (60 + SAFE_RIGHT) // 2  # 490
+
+    # 1. TOP HEADER (strictly below SAFE_TOP = 240)
+    ugc_shadow = (0, 0, 0, 150)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (text_cx, 460),
+        "BALL KNOWLEDGE TEST",
+        font_header,
+        fill_color=TEXT_CRISP_RGBA,
+        stroke_width=6,
+        shadow_color=ugc_shadow,
+    )
+
+    # 2. MAIN PROMPT
+    if data["mode"] == "player_chain":
+        if data.get("is_country"):
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 660),
+                f"Name ONE {data['entity_2']} player",
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 750),
+                f"who played for {data['entity_1']}",
+                font_highlight,
+                fill_color=PITCH_NEON_RGBA,
+                stroke_width=6,
+                shadow_color=ugc_shadow,
+            )
+        else:
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 650),
+                "Name ONE player",
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 735),
+                "who played for BOTH",
+                font_main,
+                fill_color=TEXT_CRISP_RGBA,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
+            )
+            clubs_text = f"{data['entity_1']} & {data['entity_2']}"
+            draw_text_with_outline_and_shadow(
+                draw,
+                (text_cx, 835),
+                clubs_text,
+                font_highlight,
+                fill_color=PITCH_NEON_RGBA,
+                stroke_width=6,
+                shadow_color=ugc_shadow,
+            )
+
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 955),
+            "no one else in the comments will say",
+            get_font(44, bold=True, role="ui"),
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+        seed_text = f"I'll start... {data['seed_player']}"
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 1140),
+            seed_text,
+            font_seed,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+    else:
+        draw_text_with_outline_and_shadow(
+            draw,
+            (text_cx, 660),
+            f"Name ONE {data['entity_2']} player",
+            font_main,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (text_cx, 750),
+            f"who played for {data['entity_1']}",
+            font_highlight,
+            fill_color=PITCH_NEON_RGBA,
+            stroke_width=6,
+            shadow_color=ugc_shadow,
+        )
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 915),
+            "no one else in the comments will say",
+            get_font(44, bold=True, role="ui"),
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+        seed_text = f"I'll start... {data['seed_player']}"
+        draw_text_with_outline_and_shadow(
+            draw,
+            (lower_cx, 1100),
+            seed_text,
+            font_seed,
+            fill_color=TEXT_CRISP_RGBA,
+            stroke_width=5,
+            shadow_color=ugc_shadow,
+        )
+
+    # 3. CTA FOOTER + VISIBLE PLAYMAKER.BEST LINE (strictly above SAFE_BOTTOM = 1520)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (lower_cx, SAFE_BOTTOM - 140),
+        "Drop yours in the comments",
+        font_cta,
+        fill_color=TEXT_CRISP_RGBA,
+        stroke_width=4,
+        shadow_color=ugc_shadow,
+    )
+    draw_text_with_outline_and_shadow(
+        draw,
+        (lower_cx, SAFE_BOTTOM - 68),
+        "PLAY DAILY AT PLAYMAKER.BEST",
+        font_url,
+        fill_color=PITCH_NEON_RGBA,
+        stroke_width=4,
+        shadow_color=ugc_shadow,
+    )
+
+    return static_overlay
+
+
 def render_ugc_video(
     data, output_path, bg_video_path=None, audio_path=None, duration=DURATION_SEC, fps=FPS
 ):
@@ -195,136 +363,7 @@ def render_ugc_video(
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
 
-    font_header = get_font(60, bold=True)
-    font_main = get_font(58, bold=True)
-    font_highlight = get_font(64, bold=True)
-    font_seed = get_font(58, bold=True)
-    font_cta = get_font(42, bold=True)
-
-    # Pre-render static 20% dark overlay and outlined typography once outside the frame loop
-    static_overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 50))
-    draw = ImageDraw.Draw(static_overlay)
-
-    # 1. TOP HEADER
-    ugc_shadow = (0, 0, 0, 150)
-    draw_text_with_outline_and_shadow(
-        draw,
-        (WIDTH // 2, 480),
-        "BALL KNOWLEDGE TEST",
-        font_header,
-        stroke_width=6,
-        shadow_color=ugc_shadow,
-    )
-
-    # 2. MAIN PROMPT
-    if data["mode"] == "player_chain":
-        if data.get("is_country"):
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 680),
-                f"Name ONE {data['entity_2']} player",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 770),
-                f"who played for {data['entity_1']}",
-                font_highlight,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-        else:
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 680),
-                "Name ONE player",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 765),
-                "who played for BOTH",
-                font_main,
-                stroke_width=5,
-                shadow_color=ugc_shadow,
-            )
-            clubs_text = f"{data['entity_1']} & {data['entity_2']}"
-            draw_text_with_outline_and_shadow(
-                draw,
-                (WIDTH // 2, 865),
-                clubs_text,
-                font_highlight,
-                stroke_width=6,
-                shadow_color=ugc_shadow,
-            )
-
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 970),
-            "no one else in the comments will say",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-        seed_text = f"I'll start... {data['seed_player']}"
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1180),
-            seed_text,
-            font_seed,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-    else:
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 680),
-            f"Name ONE {data['entity_2']} player",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 770),
-            f"who played for {data['entity_1']}",
-            font_highlight,
-            stroke_width=6,
-            shadow_color=ugc_shadow,
-        )
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 875),
-            "no one else in the comments will say",
-            font_main,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-        seed_text = f"I'll start... {data['seed_player']}"
-        draw_text_with_outline_and_shadow(
-            draw,
-            (WIDTH // 2, 1120),
-            seed_text,
-            font_seed,
-            stroke_width=5,
-            shadow_color=ugc_shadow,
-        )
-
-    # 3. SUBTLE CTA FOOTER
-    draw_text_with_outline_and_shadow(
-        draw,
-        (WIDTH // 2, HEIGHT - 240),
-        "Drop yours in the comments",
-        font_cta,
-        stroke_width=4,
-        shadow_color=ugc_shadow,
-    )
+    static_overlay = build_ugc_static_overlay(data)
 
     resolved_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
     cmd = build_rawvideo_pipe_cmd(

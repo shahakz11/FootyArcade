@@ -30,6 +30,16 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
+from scripts.brand_tokens import (
+    DEEP_CHARCOAL_RGB,
+    MUTED_SLATE_RGB,
+    PITCH_BLACK_RGB,
+    PITCH_NEON_RGB,
+    SAFE_BOTTOM,
+    SAFE_TOP,
+    TEXT_CRISP_RGB,
+    rgba,
+)
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -312,38 +322,39 @@ def _build_played_with_ui_overlay(
 
     steps = puzzle_data.get("steps", [])
 
-    # Clue ladder vertical centers
-    centers = [580, 725, 870, 1015, 1160]
-    card_w = 900
-    card_h = 104
-    x1 = (WIDTH - card_w) // 2  # 90
-    x2 = x1 + card_w  # 990
+    # Clue ladder vertical centers (strictly inside SAFE_TOP..SAFE_BOTTOM & left of right rail)
+    centers = [465, 585, 705, 825, 945]
+    card_w = 840
+    card_h = 96
+    x1 = 60
+    x2 = x1 + card_w  # 900 <= SAFE_RIGHT (920)
+    content_cx = (x1 + x2) // 2  # 480
 
     for i in range(5):
         step_num = i + 1
         cy = centers[i]
         y1 = cy - card_h // 2
         y2 = cy + card_h // 2
-        diff_col = DIFFICULTY_COLORS.get(step_num, (200, 200, 200))
+        diff_col = DIFFICULTY_COLORS.get(step_num, MUTED_SLATE_RGB)
 
         if step_num == active_step:
             # Active clue currently being highlighted
-            pill_fill = (20, 30, 52, 215)
+            pill_fill = rgba(DEEP_CHARCOAL_RGB, 232)
             pill_outline = (*diff_col, 255)
             border_w = 4
             accent_fill = (*diff_col, 255)
         elif step_num in revealed_steps:
             # Already revealed clue
-            pill_fill = (12, 18, 30, 175)
-            pill_outline = (*diff_col, 190)
+            pill_fill = rgba(DEEP_CHARCOAL_RGB, 195)
+            pill_outline = (*diff_col, 195)
             border_w = 2
             accent_fill = (*diff_col, 240)
         else:
             # Base static pill before reveal
-            pill_fill = (10, 16, 28, 150)
-            pill_outline = (255, 255, 255, 45)
+            pill_fill = rgba(PITCH_BLACK_RGB, 175)
+            pill_outline = rgba(TEXT_CRISP_RGB, 55)
             border_w = 2
-            accent_fill = (*diff_col, 120)
+            accent_fill = (*diff_col, 130)
 
         # Draw rounded card
         draw_ol.rounded_rectangle(
@@ -357,11 +368,11 @@ def _build_played_with_ui_overlay(
         bar_y2 = y2 - 14
         draw_ol.rounded_rectangle((bar_x1, bar_y1, bar_x2, bar_y2), radius=4, fill=accent_fill)
 
-    # Terminal Hook Card at Y=1460
-    hook_cx = WIDTH // 2
-    hook_cy = 1460
+    # Terminal Hook Card (strictly inside y <= 1520 & x <= 920)
+    hook_cx = content_cx
+    hook_cy = 1150
     hook_w = 640
-    hook_h = 120
+    hook_h = 116
     hx1 = hook_cx - hook_w // 2
     hx2 = hook_cx + hook_w // 2
     hy1 = hook_cy - hook_h // 2
@@ -369,42 +380,42 @@ def _build_played_with_ui_overlay(
 
     if is_hook_active:
         pulse_alpha = int(210 + 45 * math.sin(hook_frame * 0.3))
-        hook_fill = (12, 28, 20, 215)
-        hook_outline = (0, 230, 118, pulse_alpha)
+        hook_fill = rgba(DEEP_CHARCOAL_RGB, 235)
+        hook_outline = (*PITCH_NEON_RGB, pulse_alpha)
         hook_border_w = 5
     else:
-        hook_fill = (10, 16, 28, 160)
-        hook_outline = (255, 255, 255, 45)
+        hook_fill = rgba(PITCH_BLACK_RGB, 185)
+        hook_outline = rgba(TEXT_CRISP_RGB, 55)
         hook_border_w = 2
 
     draw_ol.rounded_rectangle(
         (hx1, hy1, hx2, hy2), radius=26, fill=hook_fill, outline=hook_outline, width=hook_border_w
     )
 
-    # Typography Rendering on the same RGBA overlay
-    font_header = get_font(58, bold=True)
-    font_sub = get_font(36, bold=True)
-    font_clue = get_font(font_size, bold=True)
-    font_cta1 = get_font(40, bold=True)
-    font_cta2 = get_font(32, bold=True)
+    # Typography Rendering on the same RGBA overlay (bundled OFL brand fonts)
+    font_header = get_font(56, bold=True, role="headline")
+    font_sub = get_font(34, bold=True, role="ui")
+    font_clue = get_font(font_size, bold=True, role="ui")
+    font_cta1 = get_font(38, bold=True, role="ui")
+    font_cta2 = get_font(30, bold=True, role="data")
 
-    # Top Header
+    # Top Header (strictly below SAFE_TOP = 240)
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (WIDTH // 2, 350),
+        (WIDTH // 2, SAFE_TOP + 52),
         "BALL KNOWLEDGE TEST",
         font=font_header,
-        fill_color=(255, 255, 255),
+        fill_color=TEXT_CRISP_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=6,
         anchor="mm",
     )
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (WIDTH // 2, 420),
+        (WIDTH // 2, SAFE_TOP + 116),
         "Can you name this mystery footballer?",
         font=font_sub,
-        fill_color=(255, 213, 79),
+        fill_color=PITCH_NEON_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
         anchor="mm",
@@ -419,18 +430,18 @@ def _build_played_with_ui_overlay(
             step_num = i + 1
 
             if step_num == active_step:
-                text_col = (255, 255, 255)
+                text_col = TEXT_CRISP_RGB
                 stroke_w = 5
             elif step_num in revealed_steps:
-                text_col = (255, 255, 255)
+                text_col = TEXT_CRISP_RGB
                 stroke_w = 4
             else:
-                text_col = (220, 225, 235)
+                text_col = MUTED_SLATE_RGB
                 stroke_w = 4
 
             draw_text_with_outline_and_shadow(
                 draw_ol,
-                (WIDTH // 2, cy),
+                (content_cx, cy),
                 clue_text,
                 font=font_clue,
                 fill_color=text_col,
@@ -442,13 +453,13 @@ def _build_played_with_ui_overlay(
 
     # Hook Card Text ("WHO AM I?")
     if is_hook_active:
-        hook_font = get_font(88, bold=True)
-        hook_col = (0, 240, 120)
+        hook_font = get_font(84, bold=True, role="headline")
+        hook_col = PITCH_NEON_RGB
         hook_stroke_w = 7
         hook_shadow = 10
     else:
-        hook_font = get_font(84, bold=True)
-        hook_col = (0, 230, 118)
+        hook_font = get_font(80, bold=True, role="headline")
+        hook_col = PITCH_NEON_RGB
         hook_stroke_w = 6
         hook_shadow = 8
 
@@ -464,23 +475,23 @@ def _build_played_with_ui_overlay(
         shadow_offset=hook_shadow,
     )
 
-    # Secondary Call To Action
+    # Secondary Call To Action (strictly above SAFE_BOTTOM = 1520 & left of SAFE_RIGHT = 920)
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (WIDTH // 2, 1655),
+        (content_cx, SAFE_BOTTOM - 175),
         "Drop your guess in the comments",
         font=font_cta1,
-        fill_color=(255, 255, 255),
+        fill_color=TEXT_CRISP_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
         anchor="mm",
     )
     draw_text_with_outline_and_shadow(
         draw_ol,
-        (WIDTH // 2, 1720),
+        (content_cx, SAFE_BOTTOM - 100),
         "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES",
         font=font_cta2,
-        fill_color=(64, 196, 255),
+        fill_color=PITCH_NEON_RGB,
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
         anchor="mm",
@@ -510,7 +521,7 @@ def render_played_with_frame(
         if state_cache is not None and "dimmed_default_bg" in state_cache:
             base = state_cache["dimmed_default_bg"]
         else:
-            raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255))
+            raw_bg = Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 255))
             base = Image.alpha_composite(raw_bg, _get_dim_overlay())
             if state_cache is not None:
                 state_cache["dimmed_default_bg"] = base
@@ -526,7 +537,7 @@ def render_played_with_frame(
         base = Image.alpha_composite(base, _get_dim_overlay())
     else:
         base = Image.alpha_composite(
-            Image.new("RGBA", (WIDTH, HEIGHT), (15, 20, 30, 255)), _get_dim_overlay()
+            Image.new("RGBA", (WIDTH, HEIGHT), rgba(PITCH_BLACK_RGB, 255)), _get_dim_overlay()
         )
 
     # 2. Compute progressive timeline state
