@@ -32,6 +32,7 @@ from scripts.llm_verify_utils import (
     load_all_players_catalog,
     normalize_name as _normalize_name,
     parse_json_response as parse_json_response,
+    update_this_and_that_csv_pools,
 )
 
 
@@ -88,73 +89,21 @@ def update_puzzle_in_csv(
     dry_run=False,
 ):
     """
-    Appends approved missing players into CSV if existing pool < 9 (up to a maximum total of 9).
+    Appends approved missing players into CSV if existing pool < 9 (up to a maximum total of 9),
+    synchronizing valid_player_ids and answer_details[].player_id via the shared pool writer.
     Returns (updated_bool, added_players).
     """
     if not os.path.exists(csv_path) or not missing_players:
         return False, []
 
-    catalog_lookup = _build_catalog_lookup(catalog)
-    rows = []
-    fieldnames = None
-    updated = False
-    added_players = []
-
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            try:
-                if int(r.get("game_day", 0)) == int(puzzle_day):
-                    try:
-                        cur_names = json.loads(r.get("answer_names", "[]"))
-                    except Exception:
-                        cur_names = []
-                    try:
-                        cur_details = json.loads(r.get("answer_details", "[]"))
-                    except Exception:
-                        cur_details = []
-
-                    pool_size = len(cur_names)
-                    if pool_size < 9:
-                        slots = 9 - pool_size
-                        to_add = missing_players[:slots]
-                        if to_add:
-                            added_players = to_add
-                            updated = True
-                            for p_name in to_add:
-                                cur_names.append(p_name)
-                                norm_p = _normalize_name(p_name)
-                                p_entry = (
-                                    catalog_lookup.get(norm_p, {})
-                                    if isinstance(catalog_lookup, dict)
-                                    else {}
-                                )
-                                if not isinstance(p_entry, dict):
-                                    p_entry = {}
-                                detail = {
-                                    "name": p_name,
-                                    "nationality": p_entry.get("Nationality", ""),
-                                    "position": p_entry.get("Position", ""),
-                                    "market_value": p_entry.get("MarketValue", 0),
-                                    "detail_a": r.get("statement_a", ""),
-                                    "detail_b": r.get("statement_b", ""),
-                                    "detail_a_es": r.get("statement_a_es", ""),
-                                    "detail_b_es": r.get("statement_b_es", ""),
-                                }
-                                cur_details.append(detail)
-
-                            r["answer_names"] = json.dumps(cur_names, ensure_ascii=False)
-                            r["answer_details"] = json.dumps(cur_details, ensure_ascii=False)
-                            r["total_answers"] = str(len(cur_names))
-            except (ValueError, TypeError):
-                pass
-            rows.append(r)
-
-    if updated and not dry_run:
-        atomic_write_csv(csv_path, fieldnames, rows)
-
-    return updated, added_players
+    updated, added_by_day = update_this_and_that_csv_pools(
+        [(int(puzzle_day), list(missing_players))],
+        csv_path=csv_path,
+        catalog=catalog,
+        dry_run=dry_run,
+        write_fn=atomic_write_csv,
+    )
+    return updated, added_by_day.get(int(puzzle_day), [])
 
 
 def verify_puzzle(
