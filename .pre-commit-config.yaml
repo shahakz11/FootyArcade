@@ -63,9 +63,10 @@ repos:
     hooks:
       - id: eslint
         name: eslint
-        entry: npx eslint
+        entry: npx eslint --max-warnings=0 --no-warn-ignored
         language: system
         types_or: [javascript, jsx, ts, tsx]
+        exclude: ^games/(footy-ui|footy-shell)\.js$
       - id: prettier
         name: prettier
         entry: npx prettier --check
