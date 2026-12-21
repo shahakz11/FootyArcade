@@ -3060,6 +3060,7 @@ class PuzzleVerifier:
         target_norm = normalize_str(target) if target else ""
         prev_valid_len = None
         prev_valid_set = None
+        prev_valid_id_keys = None
         for st in steps:
             s_num = st.get("step_number", 1)
             club = st.get("club", "")
@@ -3094,6 +3095,7 @@ class PuzzleVerifier:
                         f"Step {s_num} valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
                         f"does not match valid_players count ({len(valid)})",
                     )
+                    prev_valid_id_keys = None
                 else:
                     valid_id_keys = set()
                     for vp, vpid in zip(valid, valid_ids):
@@ -3114,6 +3116,17 @@ class PuzzleVerifier:
                             "player",
                             target,
                         )
+                    if prev_valid_id_keys is not None and not valid_id_keys.issubset(
+                        prev_valid_id_keys
+                    ):
+                        added_ids = sorted(valid_id_keys - prev_valid_id_keys)
+                        self.log_issue(
+                            "player_chain",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} breaks valid_player_ids subset monotonicity: player_ids not in previous step: {added_ids[:5]}",
+                        )
+                    prev_valid_id_keys = valid_id_keys
                 if target_norm and target_norm not in valid_norms:
                     self.log_issue(
                         "player_chain",
@@ -3184,7 +3197,40 @@ class PuzzleVerifier:
             {"type": "player_chain", "target": target, "steps": step_combos},
         )
 
+    def _get_passport_fc_career_index(self):
+        """Lazily load offline career club index and homonym lookup for Passport FC auditing."""
+        if hasattr(self, "_passport_fc_career_index_cache"):
+            return self._passport_fc_career_index_cache
+        from build_passport_fc_datasets import load_offline_career_club_index
+        from scripts.alias_utils import normalize_entity_id, normalize_search_text
+
+        entity_to_clubs, club_alias_norm = load_offline_career_club_index(PROJECT_ROOT)
+        homonyms_by_norm_nat = {}
+        pid_to_nat = {}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            pid = normalize_entity_id(p.get("player_id"))
+            name = (p.get("Name") or "").strip()
+            nat = normalize_nationality(p.get("Nationality", ""))
+            if pid is None or not name or not nat:
+                continue
+            pid_key = str(pid)
+            pid_to_nat[pid_key] = nat
+            nk = (normalize_search_text(name), nat)
+            homonyms_by_norm_nat.setdefault(nk, set()).add(pid_key)
+        self._passport_fc_career_index_cache = (
+            entity_to_clubs,
+            club_alias_norm,
+            homonyms_by_norm_nat,
+            pid_to_nat,
+        )
+        return self._passport_fc_career_index_cache
+
     def audit_passport_fc(self, puzzle_num):
+        from build_passport_fc_datasets import normalize_passport_club_key
+        from scripts.alias_utils import normalize_entity_id, normalize_search_text
+
         game_data, _ = load_passport_fc(puzzle_num)
         if not game_data:
             self.log_issue("passport_fc", puzzle_num, "ERROR", "Failed to load puzzle data")
@@ -3201,6 +3247,14 @@ class PuzzleVerifier:
         if not steps:
             self.log_issue("passport_fc", puzzle_num, "ERROR", "Passport FC has 0 steps")
 
+        (
+            entity_to_clubs,
+            club_alias_norm,
+            homonyms_by_norm_nat,
+            pid_to_nat,
+        ) = self._get_passport_fc_career_index()
+        club_key = normalize_passport_club_key(club, club_alias_norm) if club else ""
+
         summary_lines = []
         step_combos = []
         for st in steps:
@@ -3208,6 +3262,7 @@ class PuzzleVerifier:
             nat = (st.get("nationality") or "").strip()
             norm_nat = normalize_nationality(nat) if nat else ""
             valid = st.get("valid_players", [])
+            valid_ids = st.get("valid_player_ids")
 
             if nat and nat not in self.canonical_nationalities:
                 self.log_issue(
@@ -3222,6 +3277,72 @@ class PuzzleVerifier:
                     "passport_fc", puzzle_num, "ERROR", f"Step {s_num} ({nat}) has 0 valid players"
                 )
             else:
+                if not isinstance(valid_ids, list) or len(valid_ids) == 0:
+                    self.log_issue(
+                        "passport_fc",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} ({nat}) has missing or empty valid_player_ids",
+                    )
+                elif len(valid_ids) != len(valid):
+                    self.log_issue(
+                        "passport_fc",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} ({nat}) valid_player_ids count ({len(valid_ids)}) "
+                        f"does not match valid_players count ({len(valid)})",
+                    )
+                else:
+                    seen_step_pids = set()
+                    for vp, vpid in zip(valid, valid_ids):
+                        self.verify_player_id_in_catalog(vpid, vp, "passport_fc", puzzle_num)
+                        norm_vpid = normalize_entity_id(vpid)
+                        if norm_vpid is None:
+                            continue
+                        pid_key = str(norm_vpid)
+                        if pid_key in seen_step_pids:
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({nat}): duplicate player_id '{pid_key}' for '{vp}'",
+                                "player",
+                                vp,
+                            )
+                        seen_step_pids.add(pid_key)
+
+                        actual_pid_nat = pid_to_nat.get(pid_key)
+                        if norm_nat and actual_pid_nat and actual_pid_nat != norm_nat:
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({nat}): player '{vp}' (player_id={pid_key}) "
+                                f"nationality mismatch vs all_players.json (expected '{norm_nat}', found '{actual_pid_nat}')",
+                                "player",
+                                vp,
+                            )
+
+                        # Club-membership guard: any homonym name (2+ same-nationality IDs in catalog)
+                        # MUST be club-verified for this step's club.
+                        homonym_ids = homonyms_by_norm_nat.get(
+                            (normalize_search_text(vp), norm_nat), set()
+                        )
+                        if (
+                            club_key
+                            and len(homonym_ids) > 1
+                            and club_key not in entity_to_clubs.get(pid_key, set())
+                        ):
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({club} / {nat}): homonym player '{vp}' "
+                                f"(player_id={pid_key}) is not club-verified for '{club}'",
+                                "player",
+                                vp,
+                            )
+
                 for vp in valid:
                     self.ensure_player_exists(vp, "passport_fc", puzzle_num, nationality=nat)
                     if vp not in self.player_exact_nationalities:

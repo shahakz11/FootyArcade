@@ -92,6 +92,7 @@ const STANDALONE_TARGETS = [
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
+  { src: 'src/hub-cards.css', out: 'games/hub-cards.min.css', css: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
     out: `games/engines/${game}.min.js`,
@@ -315,7 +316,7 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}','',` : match)
   );
   out = out.replace(
-    /((?:\bFootyI18n\.t|\buiT|\bvarT|\bstatsT|\b_settingsT))\(\s*'([^']+)'\s*,\s*(\{[^}]*\})\s*,\s*(['"`])(?:\\.|(?!\4).)*?\4\s*\)/gs,
+    /((?:\bFootyI18n\.t|\buiT|\bvarT|\bstatsT|\b_settingsT|\bt))\(\s*'([^']+)'\s*,\s*(\{[^}]*\})\s*,\s*(?:(?:isEs\w*|isSpanish\w*(?:\(\))?|es|lang\s*===\s*'es')\s*\?\s*(['"`])(?:\\.|(?!\4).)*?\4\s*:\s*)?(['"`])(?:\\.|(?!\5).)*?\5\s*\)/gs,
     (match, fn, key, params) => (bilingualKeys.has(key) ? `${fn}('${key}',${params})` : match)
   );
   out = out.replace(
@@ -638,6 +639,8 @@ function buildStandaloneTarget(target, bilingualKeys) {
   let content = result.outputFiles[0].text;
   if (target.js) {
     content = compactHtmlTemplateWhitespace(content);
+  } else if (target.css) {
+    content = compactMinifiedCss(content);
   }
   return [{ relOut: target.out, absOut: outfile, content }];
 }

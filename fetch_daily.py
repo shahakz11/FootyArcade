@@ -51,6 +51,9 @@ from scripts.jsonld_graph import get_manifest_lastmod, get_stable_file_lastmod
 from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
+    normalize_player_name,
+    prefer_canonical_display_name,
+    strip_invisible_chars,
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts.player_catalog_cache import (
@@ -175,6 +178,7 @@ def compact_compiled_game_html(html_text):
                 flags=re.DOTALL,
             )
             cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
+            cleaned = re.sub(r"\n[ \t]+", "\n", cleaned)
             out.append(cleaned)
     return "".join(out)
 
@@ -2321,9 +2325,14 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                for vp in json.loads(r.get("valid_players") or "[]"):
-                    if vp and not _has_player(vp):
-                        _record("passport_fc", vp)
+                v_players = json.loads(r.get("valid_players") or "[]")
+                v_ids = json.loads(r.get("valid_player_ids") or "[]")
+                has_aligned_ids = isinstance(v_ids, list) and len(v_ids) == len(v_players)
+                for idx, vp in enumerate(v_players):
+                    vpid = v_ids[idx] if has_aligned_ids else None
+                    if vp and not _has_player(vp, vpid, strict_id=has_aligned_ids):
+                        label = f"{vp} (id={vpid})" if has_aligned_ids else vp
+                        _record("passport_fc", label)
 
     # 7. played_with
     p = _csv_path("daily_played_with_games.csv")
@@ -3126,16 +3135,52 @@ def _dedupe_canonical_names_with_ids(names, ids):
         return [], []
     if not isinstance(ids, list) or len(ids) != len(names):
         return _dedupe_canonical_names(names), []
-    deduped_names = _dedupe_canonical_names(names)
-    if len(deduped_names) == len(names):
-        return deduped_names, [normalize_entity_id(pid) for pid in ids]
-    id_by_norm = {}
+    seen = {}
     for raw_name, raw_id in zip(names, ids):
-        norm_k = normalize_search_text(str(raw_name or ""))
-        if norm_k and norm_k not in id_by_norm:
-            id_by_norm[norm_k] = normalize_entity_id(raw_id)
-    aligned_ids = [id_by_norm.get(normalize_search_text(str(n or ""))) for n in deduped_names]
+        if not raw_name or not isinstance(raw_name, str):
+            continue
+        clean = strip_invisible_chars(raw_name)
+        if not clean:
+            continue
+        norm_k = normalize_player_name(clean)
+        if not norm_k:
+            continue
+        pid = normalize_entity_id(raw_id)
+        key = ("id", str(pid)) if pid is not None else ("name", norm_k)
+        if key not in seen:
+            seen[key] = [clean, pid]
+        else:
+            seen[key][0] = prefer_canonical_display_name(seen[key][0], clean)
+    deduped_names = [entry[0] for entry in seen.values()]
+    aligned_ids = [entry[1] for entry in seen.values()]
     return deduped_names, aligned_ids
+
+
+def _dedupe_players_by_id(names, ids):
+    """
+    Deduplicate aligned (valid_players, valid_player_ids) lists strictly by normalized player_id
+    so legitimate same-club homonyms remain distinct while duplicate IDs are removed.
+    """
+    if not isinstance(names, list):
+        return [], []
+    if not isinstance(ids, list) or len(ids) != len(names):
+        return _dedupe_canonical_names(names), []
+
+    deduped_names = []
+    deduped_ids = []
+    seen_pids = set()
+    for raw_name, raw_id in zip(names, ids):
+        name = str(raw_name or "").strip()
+        norm_pid = normalize_entity_id(raw_id)
+        if not name or norm_pid is None:
+            continue
+        pid_key = str(norm_pid)
+        if pid_key in seen_pids:
+            continue
+        seen_pids.add(pid_key)
+        deduped_names.append(name)
+        deduped_ids.append(norm_pid)
+    return deduped_names, deduped_ids
 
 
 def load_passport_fc(puzzle_num):
@@ -3163,17 +3208,16 @@ def load_passport_fc(puzzle_num):
     }
 
     for r in rows:
-        v_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
-        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]")))
+        raw_v_players = json.loads(r.get("valid_players", "[]") or "[]")
+        raw_v_ids = json.loads(r.get("valid_player_ids", "[]") or "[]")
+        if isinstance(raw_v_ids, list) and len(raw_v_ids) == len(raw_v_players) and raw_v_ids:
+            v_players, v_player_ids = _dedupe_players_by_id(raw_v_players, raw_v_ids)
+        else:
+            v_players = _dedupe_canonical_names(raw_v_players)
+            v_player_ids = []
+        s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]") or "[]"))
         p_size = len(v_players) if v_players else int(r.get("pool_size", 0))
         step_nat = r.get("nationality", "")
-        v_player_ids = []
-        seen_vpids = set()
-        for vp in v_players:
-            for pid in _resolve_catalog_player_ids(vp, step_nat):
-                if str(pid) not in seen_vpids:
-                    seen_vpids.add(str(pid))
-                    v_player_ids.append(pid)
         game_data["steps"].append(
             {
                 "step_number": int(r.get("step_number", 1)),
@@ -3800,6 +3844,20 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
 
+    try:
+        base_dt = datetime.strptime(daily_lastmod, "%Y-%m-%d").date()
+    except ValueError:
+        base_dt = datetime.now(UTC).date()
+    dated_answer_pairs = [
+        (
+            f"answers/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            f"es/respuestas/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
+            "weekly",
+            "0.75",
+        )
+        for d in range(1, 8)
+    ]
+
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
@@ -3820,6 +3878,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             else get_manifest_lastmod(en_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
         sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- English Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Spanish Pages -->")
@@ -3844,6 +3910,14 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             else get_manifest_lastmod(es_path, root_dir=root_dir, fallback_date=daily_lastmod)
         )
         sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- Spanish Rolling 7-Day Dated Answer Archives -->")
+    for en_path, es_path, changefreq, priority in dated_answer_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Legal / Trust -->")

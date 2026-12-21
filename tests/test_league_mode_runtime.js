@@ -128,8 +128,9 @@ function makeElement(tag) {
   return el;
 }
 
-function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
+function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) {
   const store = {};
+  const replaceStateCalls = [];
   const localStorage = {
     getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
     setItem: (k, v) => {
@@ -203,8 +204,19 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     location: {
       pathname,
       search,
+      hash,
       origin: 'https://playmaker.best',
-      href: `https://playmaker.best${pathname}${search}`,
+      href: `https://playmaker.best${pathname}${search}${hash}`,
+    },
+    history: {
+      replaceState(_state, _title, nextUrl) {
+        replaceStateCalls.push(nextUrl);
+        const parsed = new URL(nextUrl, 'https://playmaker.best');
+        sandbox.location.pathname = parsed.pathname;
+        sandbox.location.search = parsed.search;
+        sandbox.location.hash = parsed.hash;
+        sandbox.location.href = parsed.href;
+      },
     },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener() {},
@@ -224,7 +236,7 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
   vm.runInContext(PERMALINK_CODE, sandbox);
   vm.runInContext(LEAGUE_MODE_CODE, sandbox);
 
-  return { sandbox, store, main, badge, navBack, navFront };
+  return { sandbox, store, main, badge, navBack, navFront, replaceStateCalls };
 }
 
 (async () => {
@@ -1256,8 +1268,8 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     assert.strictEqual(gameEndEvt.streak, 1, 'game_end must log league streak, not daily streak');
     assert.strictEqual(
       gameEndEvt.is_returning_player,
-      false,
-      'game_end must log league returning status, not daily'
+      true,
+      'Returning daily player playing League Mode must emit is_returning_player=true'
     );
     assert.strictEqual(gameEndEvt.league_id, 'world-cup');
 
@@ -1961,7 +1973,355 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     assert.strictEqual(receivedCalls.length, 2);
   }
 
-  // Static League x Mode page binding (data-league-slug + nested /leagues/ and /es/ligas/ paths)
+  // 17. Brand-new player in League Mode (world-cup) emits is_returning_player: false on 1st game, true on 2nd
+  {
+    const tracked = [];
+    const mockPack = {
+      league: 'world-cup',
+      name_en: 'World Cup',
+      name_es: 'Mundial',
+      hub_en: '/leagues/world-cup/',
+      hub_es: '/es/ligas/mundial/',
+      game_id: 'top_transfers',
+      puzzles: [
+        { id: 'wc-1', puzzle_num: 1, data: { question: 'WC Q1' } },
+        { id: 'wc-2', puzzle_num: 2, data: { question: 'WC Q2' } },
+      ],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=world-cup&p=1',
+      lang: 'en',
+      fetchImpl: async (url, opts) => {
+        if (opts && opts.body) {
+          tracked.push(JSON.parse(opts.body));
+          return { ok: true, json: async () => ({ status: 'success' }) };
+        }
+        return responder(url);
+      },
+    });
+    sandbox.location.hostname = 'playmaker.best';
+    store.playmaker_cookie_consent = 'granted';
+
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_transfers', embeddedData: {}, embeddedPuzzleNum: 88 },
+      (ctx) => {
+        const st = new sandbox.FootyUI.FootyStorage('top_transfers');
+        st.recordResult(ctx.puzzleNum, true, 10, 10, false, 'win');
+      }
+    );
+
+    const modal = new sandbox.FootyUI.FootyModal({ modalId: 'missing-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+    });
+    const firstEnd = tracked.filter((e) => e.eventName === 'game_end').pop();
+    assert.strictEqual(
+      firstEnd.is_returning_player,
+      false,
+      'Brand-new player on 1st League Mode game must emit is_returning_player=false'
+    );
+
+    // Record a 2nd League Mode game (in another World Cup mode) -> totalPlayed becomes 2 -> returning=true
+    new sandbox.FootyUI.FootyStorage('passport_fc').recordResult(1, true, 5, 5, false, 'win');
+    modal.resetTracking();
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+    });
+    const secondEnd = tracked.filter((e) => e.eventName === 'game_end').pop();
+    assert.strictEqual(
+      secondEnd.is_returning_player,
+      true,
+      'Player on 2nd League Mode game must emit is_returning_player=true'
+    );
+  }
+
+  // 18. League Mode suggestion cards & daily_completed reflect league-scoped progress (even across UTC midnight) without daily leakage
+  {
+    const tracked = [];
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_scorers',
+      puzzles: [{ id: 'pl-1', puzzle_num: 1, data: { question: 'PL Q1' } }],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store } = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?league=premier-league&p=1',
+      lang: 'en',
+      fetchImpl: async (url, opts) => {
+        if (opts && opts.body) {
+          tracked.push(JSON.parse(opts.body));
+          return { ok: true, json: async () => ({ status: 'success' }) };
+        }
+        return responder(url);
+      },
+    });
+    sandbox.location.hostname = 'playmaker.best';
+    store.playmaker_cookie_consent = 'granted';
+
+    // Seed daily completion for top_transfers (must NOT leak into Premier League suggestions)
+    store.footy_v2_top_transfers = JSON.stringify({
+      played: 1,
+      won: 1,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: today,
+      lastPuzzleNum: 10,
+      history: { 10: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today } },
+    });
+    // Seed prior-day Premier League completion for passport_fc (must appear as won/SOLVED across midnight)
+    store['footy_v2_passport_fc_league_premier-league'] = JSON.stringify({
+      played: 1,
+      won: 1,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: yesterday,
+      lastPuzzleNum: 1,
+      history: { 1: { won: true, outcome: 'win', score: 5, maxScore: 5, date: yesterday } },
+    });
+    // Seed Premier League in-progress for club_connect
+    store['footy_v2_club_connect_league_premier-league_inprogress'] = JSON.stringify({
+      1: { puzzleNum: 1, date: yesterday, updatedAt: Date.now() - 86400000, state: { step: 2 } },
+    });
+
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: {}, embeddedPuzzleNum: 88 },
+      () => {}
+    );
+
+    const snap = sandbox.FootyUI.FootyDailyProgress.getSnapshot({
+      context: 'game',
+      lang: 'en',
+    });
+    const byId = Object.fromEntries(snap.games.map((g) => [g.id, g.status]));
+    assert.strictEqual(byId.passport_fc, 'won', 'Prior-day league completion must resolve to won');
+    assert.strictEqual(
+      byId.club_connect,
+      'in_progress',
+      'League in-progress must resolve to in_progress'
+    );
+    assert.strictEqual(
+      byId.top_transfers,
+      'unplayed',
+      'Daily completion must NOT leak into League Mode snapshot'
+    );
+    assert.strictEqual(snap.completed, 1, 'Only league-completed passport_fc counts');
+
+    // Render suggestions and verify badges + game_suggestion_click target_status
+    const suggEl = makeElement('div');
+    suggEl.id = 'fa-game-suggestions';
+    const cardEls = [];
+    suggEl.querySelectorAll = (sel) => (sel === '.fa-suggestion-card' ? cardEls : []);
+    sandbox.document.body.appendChild(suggEl);
+    sandbox.FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_scorers',
+    });
+    assert.ok(
+      suggEl.innerHTML.includes('data-game-id="passport_fc" data-status="won"'),
+      'Suggestion card for passport_fc must have data-status="won"'
+    );
+    assert.ok(
+      suggEl.innerHTML.includes('data-game-id="club_connect" data-status="in_progress"'),
+      'Suggestion card for club_connect must have data-status="in_progress"'
+    );
+    assert.ok(
+      suggEl.innerHTML.includes('data-game-id="top_transfers" data-status="unplayed"'),
+      'Suggestion card for top_transfers must not leak daily won status'
+    );
+
+    // game_end must report league daily_completed = 1 (passport_fc)
+    const modal = new sandbox.FootyUI.FootyModal({ modalId: 'missing-modal' });
+    modal.show({
+      gameId: 'top_scorers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+    });
+    const endEvt = tracked.find((e) => e.eventName === 'game_end');
+    assert.strictEqual(endEvt.daily_completed, 1, 'game_end daily_completed must use league scope');
+  }
+
+  // 19. Error-card daily fallback and no-fetch fallback strip league params, preserve unrelated params + hash, and clear league_id
+  {
+    // 19a. Error-card #fa-lm-error-daily click strips league params and preserves utm_source, ref, c, #hash
+    const trackedA = [];
+    const envA = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?utm_source=x&league=premier-league&p=3&idx=2&match=99&ref=nav&c=abc',
+      hash: '#play-area',
+      lang: 'en',
+      fetchImpl: async (url, opts) => {
+        if (opts && opts.body) {
+          trackedA.push(JSON.parse(opts.body));
+          return { ok: true, json: async () => ({ status: 'success' }) };
+        }
+        return { ok: false, status: 500 };
+      },
+    });
+    envA.sandbox.location.hostname = 'playmaker.best';
+    envA.store.playmaker_cookie_consent = 'granted';
+    const dailyFallbackBtn = makeElement('button');
+    dailyFallbackBtn.id = 'fa-lm-error-daily';
+    const origCreateEl = envA.sandbox.document.createElement;
+    envA.sandbox.document.createElement = (tag) => {
+      const el = origCreateEl(tag);
+      el.querySelector = (sel) => (sel === '#fa-lm-error-daily' ? dailyFallbackBtn : null);
+      return el;
+    };
+    let dailyStartedA = false;
+    await envA.sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: { daily: true }, embeddedPuzzleNum: 42 },
+      () => {
+        dailyStartedA = true;
+      }
+    );
+    dailyFallbackBtn.dispatchEvent('click', {});
+    assert.strictEqual(dailyStartedA, true, 'Clicking #fa-lm-error-daily must boot daily game');
+    assert.strictEqual(envA.replaceStateCalls.length, 1);
+    assert.strictEqual(
+      envA.sandbox.location.search,
+      '?utm_source=x&ref=nav&c=abc',
+      'Error-card daily fallback must strip league/p/idx/match and keep utm_source/ref/c'
+    );
+    assert.strictEqual(
+      envA.sandbox.location.hash,
+      '#play-area',
+      'Error-card daily fallback must preserve hash fragment'
+    );
+    envA.sandbox.FootyUI.trackEvent('game_start', { gameId: 'top_scorers', puzzleNum: 42 });
+    const startEvtA = trackedA.find((e) => e.eventName === 'game_start');
+    assert.ok(startEvtA, 'Daily game_start must fire after fallback');
+    assert.strictEqual(
+      startEvtA.league_id || '',
+      '',
+      'Daily game_start after fallback must have empty league_id'
+    );
+
+    // 19b. No-fetch fallback also strips league params and preserves unrelated params + hash
+    const envB = createSandbox({
+      pathname: '/games/top_scorers.html',
+      search: '?utm_medium=social&league=la-liga&p=5&ref=share',
+      hash: '#board',
+      lang: 'en',
+    });
+    envB.sandbox.fetch = undefined;
+    let dailyStartedB = false;
+    await envB.sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_scorers', embeddedData: { daily: true }, embeddedPuzzleNum: 42 },
+      () => {
+        dailyStartedB = true;
+      }
+    );
+    assert.strictEqual(dailyStartedB, true, 'No-fetch fallback must boot daily game');
+    assert.strictEqual(envB.replaceStateCalls.length, 1);
+    assert.strictEqual(envB.sandbox.location.search, '?utm_medium=social&ref=share');
+    assert.strictEqual(envB.sandbox.location.hash, '#board');
+  }
+
+  // 20. Clicking #fa-modal-league-daily-link emits league_daily_cta_click via sendBeacon with league_id & locale
+  {
+    const beacons = [];
+    const mockPack = {
+      league: 'champions-league',
+      name_en: 'Champions League',
+      name_es: 'Champions League',
+      hub_en: '/leagues/champions-league/',
+      hub_es: '/es/ligas/champions-league/',
+      game_id: 'top_transfers',
+      puzzles: [{ id: 'ucl-1', puzzle_num: 1, data: { question: 'UCL Q1' } }],
+    };
+    const responder = makeChunkedPackResponder(mockPack);
+    const { sandbox, store } = createSandbox({
+      pathname: '/es/games/top_transfers.html',
+      search: '?league=champions-league&p=1',
+      lang: 'es',
+      fetchImpl: async (url) => responder(url),
+    });
+    sandbox.location.hostname = 'playmaker.best';
+    store.playmaker_cookie_consent = 'granted';
+    sandbox.navigator.sendBeacon = (_u, b) => {
+      beacons.push(JSON.parse(b));
+      return true;
+    };
+
+    await sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'top_transfers', embeddedData: {}, embeddedPuzzleNum: 88 },
+      (ctx) => {
+        new sandbox.FootyUI.FootyStorage('top_transfers').recordResult(
+          ctx.puzzleNum,
+          true,
+          10,
+          10,
+          false,
+          'win'
+        );
+      }
+    );
+
+    const modalEl = makeElement('div');
+    modalEl.id = 'result-modal';
+    const modalCard = makeElement('div');
+    const progressEl = makeElement('div');
+    progressEl.id = 'fa-modal-daily-progress';
+    const nextWrap = makeElement('div');
+    nextWrap.id = 'fa-modal-next-game-wrap';
+    const dailyLink = makeElement('a');
+    dailyLink.id = 'fa-modal-league-daily-link';
+    nextWrap.querySelector = (sel) => (sel === '#fa-modal-league-daily-link' ? dailyLink : null);
+    modalCard.querySelector = (sel) =>
+      sel === '#fa-modal-next-game-wrap'
+        ? nextWrap
+        : sel === '#fa-modal-daily-progress'
+          ? progressEl
+          : null;
+    modalEl.appendChild(modalCard);
+    modalEl.firstElementChild = modalCard;
+    modalEl.querySelector = modalCard.querySelector;
+    sandbox.document.body.appendChild(modalEl);
+    sandbox.document.body.appendChild(progressEl);
+    sandbox.document.body.appendChild(nextWrap);
+
+    const modal = new sandbox.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      isRestore: true,
+    });
+
+    dailyLink.dispatchEvent('click', {});
+    const ctaEvt = beacons.find((e) => e.eventName === 'league_daily_cta_click');
+    assert.ok(
+      ctaEvt,
+      'Clicking #fa-modal-league-daily-link must emit league_daily_cta_click via sendBeacon'
+    );
+    assert.strictEqual(ctaEvt.from_game, 'top_transfers');
+    assert.strictEqual(ctaEvt.to_game, 'top_transfers');
+    assert.strictEqual(ctaEvt.league_id, 'champions-league');
+    assert.strictEqual(ctaEvt.locale, 'es');
+  }
+
+  // 21. Static League x Mode page binding (data-league-slug + nested /leagues/ and /es/ligas/ paths)
   {
     const testCases = [
       {

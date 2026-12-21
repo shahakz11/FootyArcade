@@ -855,20 +855,68 @@ def get_club_alias_groups(config):
     return groups
 
 
+def _extract_group_player_ids(group):
+    """Return normalized string player_ids if a player alias group is scoped by player_id/player_ids."""
+    scoped_ids = []
+    raw_single = group.get("player_id")
+    if raw_single is not None and str(raw_single).strip():
+        norm_single = normalize_entity_id(raw_single)
+        if norm_single is not None:
+            scoped_ids.append(str(norm_single))
+    raw_multi = group.get("player_ids")
+    if isinstance(raw_multi, (list, tuple, set)):
+        for raw_pid in raw_multi:
+            if raw_pid is not None and str(raw_pid).strip():
+                norm_pid = normalize_entity_id(raw_pid)
+                if norm_pid is not None and str(norm_pid) not in scoped_ids:
+                    scoped_ids.append(str(norm_pid))
+    return scoped_ids
+
+
 def get_player_alias_groups(config):
     """
-    Returns a dictionary mapping canonical player display_name to its list of aliases.
-    e.g. {'Rafinha': ['Rafael Alcantara', 'Rafinha Alcantara']}
+    Returns a dictionary mapping canonical player display_name to its list of aliases
+    for unscoped (name-based) player alias groups.
+    Groups scoped via 'player_id' or 'player_ids' are returned by get_player_id_alias_groups().
     """
     groups = {}
     if not config or "players" not in config:
         return groups
     for g in config.get("players", {}).get("groups", []):
+        if _extract_group_player_ids(g):
+            continue
         d = g.get("display_name", "").strip()
         if d:
             aliases = [a.strip() for a in g.get("aliases", []) if a.strip()]
             if aliases:
-                groups[d] = aliases
+                groups.setdefault(d, [])
+                for alias in aliases:
+                    if alias not in groups[d]:
+                        groups[d].append(alias)
+    return groups
+
+
+def get_player_id_alias_groups(config):
+    """
+    Returns a dictionary mapping str(player_id) to its list of aliases for
+    player alias groups scoped via 'player_id' or 'player_ids'.
+    e.g. {'129473': ['Rafael Alcantara']}
+    """
+    groups = {}
+    if not config or "players" not in config:
+        return groups
+    for g in config.get("players", {}).get("groups", []):
+        scoped_ids = _extract_group_player_ids(g)
+        if not scoped_ids:
+            continue
+        aliases = [a.strip() for a in g.get("aliases", []) if a.strip()]
+        if not aliases:
+            continue
+        for pid_key in scoped_ids:
+            groups.setdefault(pid_key, [])
+            for alias in aliases:
+                if alias not in groups[pid_key]:
+                    groups[pid_key].append(alias)
     return groups
 
 
@@ -1525,6 +1573,7 @@ def filter_and_canonicalize_players(player_list, config):
     """
     alias_map = get_player_alias_map(config)
     player_groups = get_player_alias_groups(config)
+    player_id_groups = get_player_id_alias_groups(config)
     hidden_players = get_hidden_players(config)
     hidden_lower = {h.lower() for h in hidden_players}
 
@@ -1595,8 +1644,11 @@ def filter_and_canonicalize_players(player_list, config):
                     target_idx = seen_by_name_nat[name_nat_key]
 
             incoming_aliases = list(item.get("Aliases") or item.get("aliases") or [])
-            if not (pid is not None and mapped_is_all) and canonical in player_groups:
-                incoming_aliases.extend(player_groups[canonical])
+            if not (pid is not None and mapped_is_all):
+                if canonical in player_groups:
+                    incoming_aliases.extend(player_groups[canonical])
+                if pid is not None and str(pid) in player_id_groups:
+                    incoming_aliases.extend(player_id_groups[str(pid)])
 
             if target_idx is None:
                 c_item = dict(item)

@@ -9,12 +9,20 @@ Unit tests verifying:
 5. Global consistency check across all 180 puzzles ensuring no cross-nation contamination.
 """
 
-import os
-import json
 import csv
+import glob
+import json
+import os
+import sys
+import tempfile
 import unittest
 
+csv.field_size_limit(sys.maxsize)
+
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
 CSV_PATH = os.path.join(ROOT_DIR, "daily_passport_fc_games.csv")
 
 
@@ -209,6 +217,319 @@ class TestPassportFCDisambiguation(unittest.TestCase):
                         any("carlos bueno" in p for p in valid_lower),
                         f"Carlos Bueno erroneously found in Liverpool pool on Day {day}: {valid_players}",
                     )
+
+    def test_all_1440_rows_have_aligned_non_empty_catalog_valid_player_ids(self):
+        """Every row in daily_passport_fc_games.csv has aligned, non-empty, in-catalog valid_player_ids."""
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            all_players = json.load(f)
+        catalog_ids = {
+            str(p["player_id"])
+            for p in all_players
+            if isinstance(p, dict) and p.get("player_id") is not None
+        }
+
+        total_rows = sum(len(rows) for rows in self.puzzles_by_day.values())
+        self.assertEqual(total_rows, 1440, f"Expected 1440 rows, found {total_rows}")
+
+        for day, rows in self.puzzles_by_day.items():
+            for r in rows:
+                self.assertIn("valid_player_ids", r, f"Day {day} missing valid_player_ids column")
+                vp = json.loads(r["valid_players"])
+                vids = json.loads(r["valid_player_ids"])
+                self.assertGreater(len(vp), 0, f"Day {day} step {r['step_number']} has empty pool")
+                self.assertEqual(
+                    len(vp),
+                    len(vids),
+                    f"Day {day} step {r['step_number']} valid_players/valid_player_ids length mismatch",
+                )
+                for pid in vids:
+                    self.assertIsNotNone(pid, f"Day {day} has null player_id")
+                    self.assertIn(
+                        str(pid),
+                        catalog_ids,
+                        f"Day {day} step {r['step_number']} player_id {pid!r} missing from all_players.json",
+                    )
+
+    def test_day_4_bayern_munich_brazil_rejects_phantom_homonyms(self):
+        """Day 4 Bayern Munich + Brazil accepts Rafinha (33947) & Lúcio (77) and rejects 129473 & 52010."""
+        import fetch_daily
+
+        game_data, _ = fetch_daily.load_passport_fc(4)
+        self.assertIsNotNone(game_data)
+        self.assertEqual(game_data["club"], "Bayern Munich")
+        brazil_step = next((s for s in game_data["steps"] if s["nationality"] == "Brazil"), None)
+        self.assertIsNotNone(brazil_step, "Day 4 missing Brazil step")
+
+        valid_ids = {str(pid) for pid in brazil_step["valid_player_ids"]}
+        self.assertIn("33947", valid_ids, "Bayern defender Rafinha (33947) missing")
+        self.assertIn("77", valid_ids, "Bayern defender Lúcio (77) missing")
+        self.assertNotIn(
+            "129473", valid_ids, "Phantom Rafinha Alcantara (129473) leaked into Day 4"
+        )
+        self.assertNotIn("52010", valid_ids, "Phantom goalkeeper Lúcio (52010) leaked into Day 4")
+
+    def test_bayer_leverkusen_brazil_daily_and_bundesliga_league_pack(self):
+        """Bayer Leverkusen + Brazil rejects Marquinhos (181767) and Paulinho (57229) in daily & League Mode."""
+        import fetch_daily
+
+        # Daily puzzle Day 55 (Bayer Leverkusen + Brazil)
+        game_data, _ = fetch_daily.load_passport_fc(55)
+        self.assertIsNotNone(game_data)
+        self.assertEqual(game_data["club"], "Bayer Leverkusen")
+        brazil_step = next((s for s in game_data["steps"] if s["nationality"] == "Brazil"), None)
+        self.assertIsNotNone(brazil_step, "Day 55 missing Brazil step")
+        daily_ids = {str(pid) for pid in brazil_step["valid_player_ids"]}
+        self.assertIn("428791", daily_ids, "Bayer Leverkusen Paulinho (428791) missing")
+        self.assertIn("77", daily_ids, "Bayer Leverkusen Lúcio (77) missing")
+        self.assertNotIn(
+            "181767", daily_ids, "PSG Marquinhos (181767) leaked into Bayer Leverkusen"
+        )
+        self.assertNotIn(
+            "57229", daily_ids, "Midfielder Paulinho (57229) leaked into Bayer Leverkusen"
+        )
+
+        # League Mode Bundesliga pack
+        pack_chunks = sorted(
+            glob.glob(
+                os.path.join(
+                    ROOT_DIR, "games", "league-packs", "bundesliga", "passport_fc", "c*.json"
+                )
+            )
+        )
+        self.assertTrue(pack_chunks, "Bundesliga passport_fc pack chunks not found")
+        found_leverkusen_brazil = 0
+        for chunk_path in pack_chunks:
+            with open(chunk_path, "r", encoding="utf-8") as f:
+                chunk = json.load(f)
+            for pz in chunk.get("puzzles", []):
+                data = pz.get("data", pz)
+                if data.get("club") != "Bayer Leverkusen":
+                    continue
+                for st in data.get("steps", []):
+                    if st.get("nationality") != "Brazil":
+                        continue
+                    found_leverkusen_brazil += 1
+                    pack_ids = {str(pid) for pid in st.get("valid_player_ids", [])}
+                    self.assertIn("428791", pack_ids)
+                    self.assertIn("77", pack_ids)
+                    self.assertNotIn("181767", pack_ids)
+                    self.assertNotIn("57229", pack_ids)
+                    self.assertEqual(len(st["valid_players"]), len(st["valid_player_ids"]))
+        self.assertGreater(
+            found_leverkusen_brazil, 0, "Bayer Leverkusen + Brazil not found in Bundesliga pack"
+        )
+
+    def test_csv_to_loader_valid_player_ids_parity_all_360_days(self):
+        """fetch_daily.load_passport_fc returns exact CSV valid_player_ids without club-agnostic expansion."""
+        import fetch_daily
+
+        for day in range(1, 361):
+            csv_rows = sorted(self.puzzles_by_day[day], key=lambda r: int(r["step_number"]))
+            game_data, _ = fetch_daily.load_passport_fc(day)
+            self.assertIsNotNone(game_data, f"load_passport_fc({day}) returned None")
+            self.assertEqual(len(game_data["steps"]), len(csv_rows))
+            for csv_row, loaded_step in zip(csv_rows, game_data["steps"]):
+                expected_ids = json.loads(csv_row["valid_player_ids"])
+                self.assertEqual(
+                    loaded_step["valid_player_ids"],
+                    expected_ids,
+                    f"Day {day} step {csv_row['step_number']} loader/CSV valid_player_ids mismatch",
+                )
+                self.assertEqual(
+                    len(loaded_step["valid_players"]),
+                    len(loaded_step["valid_player_ids"]),
+                )
+
+    def test_dedupe_players_by_id_preserves_same_club_homonyms(self):
+        """Deduplicating by player_id preserves distinct same-name players at the same club."""
+        import fetch_daily
+
+        names = ["Nuno Santos", "Nuno Santos", "Nuno Santos"]
+        ids = [290391, 13832, 290391]
+        out_names, out_ids = fetch_daily._dedupe_players_by_id(names, ids)
+        self.assertEqual(out_names, ["Nuno Santos", "Nuno Santos"])
+        self.assertEqual(out_ids, [290391, 13832])
+
+    def test_update_passport_fc_pools_synchronizes_valid_player_ids(self):
+        """update_passport_fc_pools keeps valid_player_ids aligned when appending new players."""
+        from scripts.verify_daily_puzzles import update_passport_fc_pools
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_csv = os.path.join(tmpdir, "daily_passport_fc_games.csv")
+            with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "club",
+                        "step_number",
+                        "total_steps",
+                        "difficulty",
+                        "nationality",
+                        "pool_size",
+                        "sample_players",
+                        "valid_players",
+                        "valid_player_ids",
+                    ],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": 4,
+                        "club": "Bayern Munich",
+                        "step_number": 2,
+                        "total_steps": 4,
+                        "difficulty": "Medium",
+                        "nationality": "Brazil",
+                        "pool_size": 1,
+                        "sample_players": json.dumps(["Rafinha"]),
+                        "valid_players": json.dumps(["Rafinha"]),
+                        "valid_player_ids": json.dumps([33947]),
+                    }
+                )
+
+            catalog = [
+                {
+                    "player_id": 33947,
+                    "Name": "Rafinha",
+                    "Nationality": "Brazil",
+                    "MarketValue": 12000000,
+                },
+                {
+                    "player_id": 77,
+                    "Name": "Lúcio",
+                    "Nationality": "Brazil",
+                    "MarketValue": 80000000,
+                },
+            ]
+            updated = update_passport_fc_pools(
+                [(4, 2, ["Lúcio"])], csv_path=tmp_csv, catalog=catalog
+            )
+            self.assertTrue(updated)
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                row = next(csv.DictReader(f))
+            self.assertEqual(json.loads(row["valid_players"]), ["Rafinha", "Lúcio"])
+            self.assertEqual(json.loads(row["valid_player_ids"]), [33947, 77])
+            self.assertEqual(int(row["pool_size"]), 2)
+
+
+class TestPlayerIdScopedAliases(unittest.TestCase):
+    def test_scoped_player_id_and_player_ids_alias_support(self):
+        """filter_and_canonicalize_players scopes aliases by player_id/player_ids while preserving unscoped entries."""
+        from scripts.alias_utils import (
+            filter_and_canonicalize_players,
+            get_player_alias_groups,
+            get_player_id_alias_groups,
+        )
+
+        config = {
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Edin Dzeko",
+                        "aliases": ["Edin Džeko"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Rafinha",
+                        "player_id": 129473,
+                        "aliases": ["Rafael Alcantara"],
+                        "hidden": False,
+                    },
+                    {
+                        "display_name": "Ronaldo",
+                        "player_ids": [3140, "8198"],
+                        "aliases": ["Fenomeno"],
+                        "hidden": False,
+                    },
+                ],
+                "hidden": [],
+            }
+        }
+
+        unscoped = get_player_alias_groups(config)
+        self.assertIn("Edin Dzeko", unscoped)
+        self.assertNotIn("Rafinha", unscoped)
+        self.assertNotIn("Ronaldo", unscoped)
+
+        scoped = get_player_id_alias_groups(config)
+        self.assertEqual(scoped["129473"], ["Rafael Alcantara"])
+        self.assertEqual(scoped["3140"], ["Fenomeno"])
+        self.assertEqual(scoped["8198"], ["Fenomeno"])
+
+        players = [
+            {
+                "player_id": 129473,
+                "Name": "Rafinha",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 80000000,
+            },
+            {
+                "player_id": 33947,
+                "Name": "Rafinha",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 12000000,
+            },
+            {
+                "player_id": 566875,
+                "Name": "Rafinha",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 300000,
+            },
+            {
+                "player_id": 1189523,
+                "Name": "Rafinha",
+                "Nationality": "Spain",
+                "Position": "Attack",
+                "MarketValue": 300000,
+            },
+            {
+                "player_id": 28396,
+                "Name": "Edin Dzeko",
+                "Nationality": "Bosnia and Herzegovina",
+                "Position": "Attack",
+                "MarketValue": 30000000,
+            },
+        ]
+        cleaned = filter_and_canonicalize_players(players, config)
+        by_pid = {str(p["player_id"]): p for p in cleaned}
+
+        self.assertIn("Rafael Alcantara", by_pid["129473"].get("Aliases", []))
+        self.assertNotIn("Rafael Alcantara", by_pid["33947"].get("Aliases", []))
+        self.assertNotIn("Rafael Alcantara", by_pid["566875"].get("Aliases", []))
+        self.assertNotIn("Rafael Alcantara", by_pid["1189523"].get("Aliases", []))
+        self.assertIn("Edin Džeko", by_pid["28396"].get("Aliases", []))
+
+    def test_exported_catalog_shards_attach_rafael_alcantara_only_to_129473(self):
+        """Exported autocomplete shards attach 'Rafael Alcantara' exclusively to player_id 129473."""
+        from scripts.alias_utils import normalize_search_text
+
+        shard_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        owners = set()
+        for shard_path in sorted(glob.glob(os.path.join(shard_dir, "*.json"))):
+            with open(shard_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, list):
+                continue
+            for item in data:
+                if not isinstance(item, list) or len(item) < 6:
+                    continue
+                pid, aliases = item[4], item[5]
+                if isinstance(aliases, list) and any(
+                    "rafael alcantara" in normalize_search_text(a) for a in aliases
+                ):
+                    owners.add(str(pid))
+
+        self.assertEqual(
+            owners,
+            {"129473"},
+            f"Expected 'Rafael Alcantara' only on 129473, found on {sorted(owners)}",
+        )
+        for forbidden_pid in ("33947", "566875", "1189523"):
+            self.assertNotIn(forbidden_pid, owners)
 
 
 if __name__ == "__main__":
