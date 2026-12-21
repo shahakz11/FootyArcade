@@ -21,6 +21,7 @@ import { AvatarLayer } from './components/AvatarLayer';
 import { ComparisonCard } from './components/ComparisonCard';
 import { HUDOverlay } from './components/HUDOverlay';
 import { AudioMixer } from './components/AudioMixer';
+import { BRAND_COLORS, BRAND_FONTS, SAFE_ZONE } from './theme';
 
 export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const frame = useCurrentFrame();
@@ -107,9 +108,9 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: '#0E0E0E',
+        backgroundColor: BRAND_COLORS.PITCH_BLACK,
         overflow: 'hidden',
-        fontFamily: "'Space Grotesk', 'Archivo Narrow', sans-serif",
+        fontFamily: BRAND_FONTS.UI,
       }}
     >
       {/* Layer 1: Stadium Atmosphere (Z: 10) */}
@@ -124,8 +125,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
           position: 'absolute',
           top: 0,
           left: 0,
-          width: 1080,
-          height: 1920,
+          width: SAFE_ZONE.FRAME_WIDTH,
+          height: SAFE_ZONE.FRAME_HEIGHT,
           zIndex: 30,
           pointerEvents: 'none',
         }}
@@ -135,13 +136,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
           <div
             style={{
               position: 'absolute',
-              top: 420,
+              top: 540,
               left: 60,
               width: 960,
-              background: 'rgba(14, 20, 34, 0.82)',
+              background: 'rgba(19, 19, 19, 0.90)',
               backdropFilter: 'blur(20px)',
               WebkitBackdropFilter: 'blur(20px)',
-              border: '2px solid rgba(255, 255, 255, 0.2)',
+              border: '2px solid rgba(57, 255, 20, 0.45)',
               borderRadius: 32,
               padding: '40px 32px',
               boxSizing: 'border-box',
@@ -157,12 +158,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             <div
               style={{
                 background: 'rgba(57, 255, 20, 0.18)',
-                border: '1px solid #39FF14',
+                border: `1px solid ${BRAND_COLORS.PITCH_NEON}`,
                 borderRadius: 16,
                 padding: '8px 24px',
-                color: '#39FF14',
+                color: BRAND_COLORS.PITCH_NEON,
+                fontFamily: BRAND_FONTS.UI,
                 fontSize: 18,
-                fontWeight: 900,
+                fontWeight: 700,
                 letterSpacing: '0.12em',
                 textTransform: 'uppercase',
                 marginBottom: 20,
@@ -173,9 +175,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: '#FFFFFF',
+                color: BRAND_COLORS.TEXT_CRISP,
+                fontFamily: BRAND_FONTS.HEADLINE,
+                fontStyle: 'italic',
                 fontSize: 48,
-                fontWeight: 900,
+                fontWeight: 400,
                 lineHeight: 1.15,
                 textTransform: 'uppercase',
                 textShadow: '0 4px 20px rgba(0,0,0,0.8)',
@@ -187,15 +191,16 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: '#F8FAFC',
+                color: BRAND_COLORS.TEXT_CRISP,
+                fontFamily: BRAND_FONTS.UI,
                 fontSize: 24,
-                fontWeight: 800,
+                fontWeight: 700,
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase',
-                background: 'rgba(255, 255, 255, 0.10)',
+                background: 'rgba(14, 14, 14, 0.75)',
                 padding: '8px 24px',
                 borderRadius: 16,
-                border: '1px solid rgba(255, 255, 255, 0.20)',
+                border: '1px solid rgba(229, 226, 225, 0.20)',
               }}
             >
               IF YOU DISAGREE DROP A COMMENT 👇
@@ -208,9 +213,9 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
           <div
             style={{
               position: 'absolute',
-              top: 360,
-              left: 45,
-              width: 990,
+              top: 520,
+              left: SAFE_ZONE.SAFE_LEFT,
+              width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -238,14 +243,15 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 width: 70,
                 height: 70,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)',
-                border: '2px solid rgba(255, 255, 255, 0.25)',
+                background: `linear-gradient(135deg, ${BRAND_COLORS.DEEP_CHARCOAL} 0%, ${BRAND_COLORS.PITCH_BLACK} 100%)`,
+                border: `2px solid ${BRAND_COLORS.PITCH_NEON}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#FFD700',
-                fontSize: 22,
-                fontWeight: 900,
+                color: BRAND_COLORS.PITCH_NEON,
+                fontFamily: BRAND_FONTS.HEADLINE,
+                fontSize: 24,
+                fontWeight: 400,
                 fontStyle: 'italic',
                 boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
                 zIndex: 25,
@@ -273,13 +279,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
           <div
             style={{
               position: 'absolute',
-              top: 380,
-              left: 60,
-              width: 960,
+              top: 540,
+              left: SAFE_ZONE.SAFE_LEFT,
+              width: SAFE_ZONE.SAFE_RIGHT - SAFE_ZONE.SAFE_LEFT,
               background: 'rgba(19, 19, 19, 0.92)',
               backdropFilter: 'blur(24px)',
               WebkitBackdropFilter: 'blur(24px)',
-              border: '3px solid #39FF14',
+              border: `3px solid ${BRAND_COLORS.PITCH_NEON}`,
               borderRadius: 36,
               padding: '48px 36px',
               boxSizing: 'border-box',

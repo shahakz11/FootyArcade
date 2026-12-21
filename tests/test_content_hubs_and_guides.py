@@ -109,6 +109,30 @@ GUIDE_PAIRS = [
         "/es/guias/estrategia-top-fichajes/",
     ),
     (
+        "guides/club-connect-strategy/index.html",
+        "es/guias/estrategia-conexion-de-clubes/index.html",
+        "/guides/club-connect-strategy/",
+        "/es/guias/estrategia-conexion-de-clubes/",
+    ),
+    (
+        "guides/player-chain-strategy/index.html",
+        "es/guias/estrategia-cadena-de-jugadores/index.html",
+        "/guides/player-chain-strategy/",
+        "/es/guias/estrategia-cadena-de-jugadores/",
+    ),
+    (
+        "guides/teammates-strategy/index.html",
+        "es/guias/estrategia-companeros/index.html",
+        "/guides/teammates-strategy/",
+        "/es/guias/estrategia-companeros/",
+    ),
+    (
+        "guides/top-scorers-strategy/index.html",
+        "es/guias/estrategia-maximos-goleadores/index.html",
+        "/guides/top-scorers-strategy/",
+        "/es/guias/estrategia-maximos-goleadores/",
+    ),
+    (
         "guides/daily-football-trivia-alternatives/index.html",
         "es/guias/alternativas-trivia-futbol-diaria/index.html",
         "/guides/daily-football-trivia-alternatives/",
@@ -474,7 +498,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 86, f"Expected 86 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 118, f"Expected 118 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -574,7 +598,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         all_pairs = [(en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS] + [
             (en_rel, es_rel) for en_rel, es_rel, *_ in GUIDE_PAIRS
         ]
-        self.assertEqual(len(all_pairs), 15)
+        self.assertEqual(len(all_pairs), 19)
 
         for en_rel, es_rel in all_pairs:
             en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
@@ -1435,6 +1459,97 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_curated_24_league_mode_pages_seo_geo_and_static_binding(self):
+        import html as html_lib
+        from scripts import build_league_mode_pages
+
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 12)
+        for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
+            league_slug = entry["league_slug"]
+            game_id = entry["game_id"]
+            for lang, rel_path, expected_prefix in (
+                ("en", entry["en_path"], "../../../"),
+                ("es", entry["es_path"], "../../../../"),
+            ):
+                page_file = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+                self.assertTrue(page_file.is_file(), f"Missing League x Mode page: {page_file}")
+                html = page_file.read_text(encoding="utf-8")
+
+                # Static league binding on <body>
+                self.assertIn(f'data-league-slug="{league_slug}"', html)
+                self.assertIn(f'data-league-mode="{game_id}"', html)
+                self.assertIn(f'data-asset-prefix="{expected_prefix}"', html)
+
+                # Self-canonical & mutual hreflang
+                expected_canon = f"{SITE_ORIGIN}{rel_path}"
+                self.assertIn(f'<link rel="canonical" href="{expected_canon}"', html)
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}{entry["en_path"]}"',
+                    html,
+                )
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}{entry["es_path"]}"',
+                    html,
+                )
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{entry["en_path"]}"',
+                    html,
+                )
+
+                # JSON-LD must include VideoGame, BreadcrumbList, FAQPage matching visible <details> 1:1
+                nodes = extract_json_ld_blocks(html)
+                types = {n.get("@type") for n in nodes if isinstance(n, dict)}
+                self.assertTrue(
+                    {"VideoGame", "BreadcrumbList", "FAQPage"}.issubset(types),
+                    f"{rel_path} missing required JSON-LD types: {types}",
+                )
+                faq_nodes = [n for n in nodes if n.get("@type") == "FAQPage"]
+                self.assertEqual(len(faq_nodes), 1)
+                faq_questions = [q["name"] for q in faq_nodes[0]["mainEntity"]]
+                self.assertGreaterEqual(len(faq_questions), 3)
+                visible_summaries = re.findall(
+                    r"<summary[^>]*>\s*<span>(.*?)</span>", html, flags=re.S
+                )
+                self.assertEqual(
+                    [html_lib.unescape(re.sub(r"\s+", " ", s).strip()) for s in visible_summaries],
+                    faq_questions,
+                    f"{rel_path} visible FAQ accordion must match FAQPage JSON-LD 1:1",
+                )
+
+                # Freshness & Transfermarkt grounding
+                self.assertIn("Transfermarkt", html)
+                self.assertIn("junio de 2026" if lang == "es" else "June 2026", html)
+
+    def test_fact_check_common_mistakes_bank_and_south_american_champions(self):
+        for lang, rel_path in (
+            ("en", "guides/transfer-trivia-fact-check/index.html"),
+            ("es", "es/guias/verificacion-datos-fichajes/index.html"),
+        ):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('id="common-mistakes-bank"', html)
+            for term in (
+                "Enzo Fernández",
+                "Neymar",
+                "Darwin Núñez",
+                "Luis Suárez",
+                "Argentina",
+                "Uruguay",
+            ):
+                self.assertIn(term, html, f"{rel_path} missing verified record term: {term}")
+            if lang == "es":
+                # Balanced Castilian + LatAm Spanish vocabulary
+                for vocab in (
+                    "fichajes",
+                    "traspasos",
+                    "portero",
+                    "arquero",
+                    "dorsal",
+                    "camiseta",
+                    "plantilla",
+                    "plantel",
+                ):
+                    self.assertIn(vocab, html.lower(), f"{rel_path} missing Spanish term: {vocab}")
 
 
 if __name__ == "__main__":

@@ -332,7 +332,12 @@ def render_llms_txt(games):
         f"- **Transfer Destination Strategy Guide (EN / ES):** {SITE_URL}/guides/transfer-destination-strategy/ | {SITE_URL}/es/guias/estrategia-destino-de-fichaje/",
         f"- **Lin'em Up / Once Inicial Strategy Guide (EN / ES):** {SITE_URL}/guides/linem-up-strategy/ | {SITE_URL}/es/guias/estrategia-once-inicial/",
         f"- **Top Transfers / Top Fichajes Strategy Guide (EN / ES):** {SITE_URL}/guides/top-transfers-strategy/ | {SITE_URL}/es/guias/estrategia-top-fichajes/",
+        f"- **Club Connect / Conexión de Clubes Strategy Guide (EN / ES):** {SITE_URL}/guides/club-connect-strategy/ | {SITE_URL}/es/guias/estrategia-conexion-de-clubes/",
+        f"- **Player Chain / Cadena de Jugadores Strategy Guide (EN / ES):** {SITE_URL}/guides/player-chain-strategy/ | {SITE_URL}/es/guias/estrategia-cadena-de-jugadores/",
+        f"- **Teammates / Compañeros Strategy Guide (EN / ES):** {SITE_URL}/guides/teammates-strategy/ | {SITE_URL}/es/guias/estrategia-companeros/",
+        f"- **Top Scorers / Máximos Goleadores Strategy Guide (EN / ES):** {SITE_URL}/guides/top-scorers-strategy/ | {SITE_URL}/es/guias/estrategia-maximos-goleadores/",
         f"- **Daily Football Trivia Alternatives Guide (EN / ES):** {SITE_URL}/guides/daily-football-trivia-alternatives/ | {SITE_URL}/es/guias/alternativas-trivia-futbol-diaria/",
+        f"- **Curated Playable League x Mode Pages (12 EN / 12 ES):** {SITE_URL}/leagues/premier-league/club-connect/ | {SITE_URL}/leagues/premier-league/top-transfers/ | {SITE_URL}/leagues/premier-league/top-scorers/ | {SITE_URL}/leagues/premier-league/linem-up/ | {SITE_URL}/leagues/la-liga/club-connect/ | {SITE_URL}/leagues/la-liga/top-transfers/ | {SITE_URL}/leagues/la-liga/top-scorers/ | {SITE_URL}/leagues/la-liga/linem-up/ | {SITE_URL}/leagues/champions-league/club-connect/ | {SITE_URL}/leagues/champions-league/top-transfers/ | {SITE_URL}/leagues/champions-league/top-scorers/ | {SITE_URL}/leagues/champions-league/linem-up/",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         f"- **Full Machine-Readable Digest (llms-full.txt):** {SITE_URL}/llms-full.txt",
@@ -496,6 +501,86 @@ MODE_STRATEGY_GUIDE_LINKS = {
             "cta": "Leer Guía Completa de Top Fichajes",
         },
     },
+    "club_connect": {
+        "en": {
+            "href": "/guides/club-connect-strategy/",
+            "heading": "Club Connect Strategy Guide",
+            "summary": (
+                "Identify the mystery buying club from 5 ascending Euro (€) signings while "
+                "protecting your 3 lives with smart fee and era clues."
+            ),
+            "cta": "Read Full Club Connect Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-conexion-de-clubes/",
+            "heading": "Guía de Estrategia de Conexión de Clubes",
+            "summary": (
+                "Deduce el club comprador oculto con 5 fichajes ordenados en euros (€) "
+                "protegiendo tus 3 vidas con pistas de año y club de origen."
+            ),
+            "cta": "Leer Guía Completa de Conexión de Clubes",
+        },
+    },
+    "player_chain": {
+        "en": {
+            "href": "/guides/player-chain-strategy/",
+            "heading": "Player Chain Strategy Guide",
+            "summary": (
+                "Link safe bridge players across verified clubs to unlock nationality and "
+                "position clues and fire an instant-win Mystery Player guess."
+            ),
+            "cta": "Read Full Player Chain Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-cadena-de-jugadores/",
+            "heading": "Guía de Estrategia de Cadena de Jugadores",
+            "summary": (
+                "Conecta jugadores puente entre clubes verificados para desbloquear pistas "
+                "de nacionalidad y posición y adivinar al Jugador Misterioso."
+            ),
+            "cta": "Leer Guía Completa de Cadena de Jugadores",
+        },
+    },
+    "teammates": {
+        "en": {
+            "href": "/guides/teammates-strategy/",
+            "heading": "Teammates Strategy Guide",
+            "summary": (
+                "Identify 10 career teammates ordered from easiest to hardest using "
+                "portraits, shared club eras, and unlimited guesses."
+            ),
+            "cta": "Read Full Teammates Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-companeros/",
+            "heading": "Guía de Estrategia de Compañeros",
+            "summary": (
+                "Identifica 10 compañeros de plantel ordenados de más fácil a más difícil "
+                "combinando retratos, camisetas y clubes compartidos sin límite de vidas."
+            ),
+            "cta": "Leer Guía Completa de Compañeros",
+        },
+    },
+    "top_scorers": {
+        "en": {
+            "href": "/guides/top-scorers-strategy/",
+            "heading": "Top Scorers Strategy Guide",
+            "summary": (
+                "Sweep verified Golden Boot, Pichichi, and UCL single-season top-10 "
+                "leaderboards with 6 lives, nationality hints, and live Check VAR."
+            ),
+            "cta": "Read Full Top Scorers Strategy Guide",
+        },
+        "es": {
+            "href": "/es/guias/estrategia-maximos-goleadores/",
+            "heading": "Guía de Estrategia de Máximos Goleadores",
+            "summary": (
+                "Domina las temporadas verificadas de Bota de Oro, Pichichi y Champions "
+                "League con 6 vidas, pistas de nacionalidad y Revisar VAR."
+            ),
+            "cta": "Leer Guía Completa de Máximos Goleadores",
+        },
+    },
 }
 
 
@@ -550,7 +635,7 @@ LLMS_FULL_GUIDES = [
         "Guides Index / Índice de Guías",
         "/guides/",
         "/es/guias/",
-        "Directory of all 8 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
+        "Directory of all 12 bilingual editorial, rules, fact-check, comparison, and per-mode strategy guides.",
     ),
     (
         "Best Daily Football Wordle Games / Juegos Wordle de Fútbol",
@@ -593,6 +678,30 @@ LLMS_FULL_GUIDES = [
         "/guides/top-transfers-strategy/",
         "/es/guias/estrategia-top-fichajes/",
         "Club and 50-nation record transfer strategy covering permanent-only fee rules, loan-to-permanent year timing, Euro normalization, Latin American national records, and live VAR appeals.",
+    ),
+    (
+        "Club Connect Strategy Guide / Estrategia de Conexión de Clubes",
+        "/guides/club-connect-strategy/",
+        "/es/guias/estrategia-conexion-de-clubes/",
+        "3-life buying-club deduction playbook covering ascending Euro (€) transfer fee sequencing, card hints, permanent-only rules, and Transfermarkt case studies.",
+    ),
+    (
+        "Player Chain Strategy Guide / Estrategia de Cadena de Jugadores",
+        "/guides/player-chain-strategy/",
+        "/es/guias/estrategia-cadena-de-jugadores/",
+        "Bridge-player chain strategy for unlocking nationality and position hints, timing instant-win Mystery Player guesses, and avoiding club-overlap traps.",
+    ),
+    (
+        "Teammates Strategy Guide / Estrategia de Compañeros",
+        "/guides/teammates-strategy/",
+        "/es/guias/estrategia-companeros/",
+        "Unlimited-guess portrait and shared-club deduction guide for recognizing all 10 career teammates ordered from easiest to hardest.",
+    ),
+    (
+        "Top Scorers Strategy Guide / Estrategia de Máximos Goleadores",
+        "/guides/top-scorers-strategy/",
+        "/es/guias/estrategia-maximos-goleadores/",
+        "6-life single-season scoring leaderboard guide covering Golden Boot, Pichichi, and UCL campaigns from 2012/13 through 2024/25 with nationality hints and VAR tie checks.",
     ),
     (
         "Daily Football Trivia Alternatives / Alternativas de Trivia de Fútbol Diaria",
@@ -644,7 +753,7 @@ def render_llms_full_txt(games):
         f"- **Canonical Site:** {SITE_URL}/ (English) | {SITE_URL}/es/ (Spanish)",
         f"- **Summary Index:** {SITE_URL}/llms.txt",
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
-        f"- **Sitemap:** {SITE_URL}/sitemap.xml (86 canonical EN/ES URLs: 72 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)",
+        f"- **Sitemap:** {SITE_URL}/sitemap.xml (118 canonical EN/ES URLs: 104 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
         (
@@ -681,6 +790,26 @@ def render_llms_full_txt(games):
 
     for title, en_path, es_path, summary in LLMS_FULL_GUIDES:
         lines.append(f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}")
+
+    lines.extend(
+        [
+            "",
+            "## Curated Playable League x Mode Pages (12 Bilingual Pairs)",
+            "",
+            f"- **Premier League Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/premier-league/club-connect/ | {SITE_URL}/es/ligas/premier-league/conexion-de-clubes/",
+            f"- **Premier League Top Transfers / Top Fichajes:** {SITE_URL}/leagues/premier-league/top-transfers/ | {SITE_URL}/es/ligas/premier-league/top-fichajes/",
+            f"- **Premier League Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/premier-league/top-scorers/ | {SITE_URL}/es/ligas/premier-league/maximos-goleadores/",
+            f"- **Premier League Lin'em Up / Once Inicial:** {SITE_URL}/leagues/premier-league/linem-up/ | {SITE_URL}/es/ligas/premier-league/once-inicial/",
+            f"- **La Liga Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/la-liga/club-connect/ | {SITE_URL}/es/ligas/la-liga/conexion-de-clubes/",
+            f"- **La Liga Top Transfers / Top Fichajes:** {SITE_URL}/leagues/la-liga/top-transfers/ | {SITE_URL}/es/ligas/la-liga/top-fichajes/",
+            f"- **La Liga Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/la-liga/top-scorers/ | {SITE_URL}/es/ligas/la-liga/maximos-goleadores/",
+            f"- **La Liga Lin'em Up / Once Inicial:** {SITE_URL}/leagues/la-liga/linem-up/ | {SITE_URL}/es/ligas/la-liga/once-inicial/",
+            f"- **Champions League Club Connect / Conexión de Clubes:** {SITE_URL}/leagues/champions-league/club-connect/ | {SITE_URL}/es/ligas/champions-league/conexion-de-clubes/",
+            f"- **Champions League Top Transfers / Top Fichajes:** {SITE_URL}/leagues/champions-league/top-transfers/ | {SITE_URL}/es/ligas/champions-league/top-fichajes/",
+            f"- **Champions League Top Scorers / Máximos Goleadores:** {SITE_URL}/leagues/champions-league/top-scorers/ | {SITE_URL}/es/ligas/champions-league/maximos-goleadores/",
+            f"- **Champions League Lin'em Up / Once Inicial:** {SITE_URL}/leagues/champions-league/linem-up/ | {SITE_URL}/es/ligas/champions-league/once-inicial/",
+        ]
+    )
 
     lines.extend(
         [

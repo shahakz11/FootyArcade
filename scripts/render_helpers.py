@@ -25,10 +25,25 @@ if TYPE_CHECKING:
 
     from PIL import Image, ImageDraw, ImageFont
 
+from scripts.brand_tokens import (
+    DEEP_CHARCOAL_RGB,
+    FONT_DATA_BOLD,
+    FONT_DATA_REGULAR,
+    FONT_HEADLINE,
+    FONT_UI_BOLD,
+    FONT_UI_REGULAR,
+    FONT_UI_SEMIBOLD,
+    SAFE_BOTTOM,
+    SAFE_LEFT,
+    SAFE_RIGHT,
+    TEXT_CRISP_RGBA,
+    rgba,
+)
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
-DEFAULT_CAPTION_SAFE_X: tuple[int, int] = (70, 1010)
-DEFAULT_CAPTION_SAFE_Y: tuple[int, int] = (1465, 1650)
+DEFAULT_CAPTION_SAFE_X: tuple[int, int] = (SAFE_LEFT + 12, SAFE_RIGHT - 10)
+DEFAULT_CAPTION_SAFE_Y: tuple[int, int] = (SAFE_BOTTOM - 140, SAFE_BOTTOM - 10)
 
 
 def get_ffmpeg_exe() -> str:
@@ -47,18 +62,45 @@ def get_ffmpeg_exe() -> str:
 FFMPEG_EXE: str = get_ffmpeg_exe()
 
 
-@lru_cache(maxsize=64)
+def _brand_font_candidates(role: str | None, bold: bool) -> list[str]:
+    """Maps a typography role or family name to ordered bundled TTF filenames."""
+    key = (role or "ui").strip().lower().replace("-", "_").replace(" ", "_")
+    if key in ("headline", "anton", "display"):
+        return [FONT_HEADLINE, FONT_UI_BOLD]
+    if key in ("data", "body", "archivo_narrow", "archivo"):
+        return [FONT_DATA_BOLD, FONT_DATA_REGULAR] if bold else [FONT_DATA_REGULAR, FONT_DATA_BOLD]
+    # Default "ui" / "title" / "space_grotesk"
+    return (
+        [FONT_UI_BOLD, FONT_UI_SEMIBOLD, FONT_UI_REGULAR]
+        if bold
+        else [FONT_UI_REGULAR, FONT_UI_SEMIBOLD, FONT_UI_BOLD]
+    )
+
+
+@lru_cache(maxsize=128)
 def get_font(
     size: int,
     bold: bool = False,
     base_dir: str | None = None,
+    role: str | None = None,
+    family: str | None = None,
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """Loads clean sans-serif typography with a unified search order across assets, Linux, and macOS."""
+    """
+    Loads bundled Playmaker OFL brand typography (Anton, Space Grotesk, Archivo Narrow)
+    by role ("headline", "ui", "data") or family name, falling back cleanly to bundled
+    Arial and system sans-serif fonts.
+    """
     from PIL import ImageFont
 
     root = base_dir if base_dir is not None else REPO_ROOT
+    fonts_dir = os.path.join(root, "assets", "fonts")
+    effective_role = role if role is not None else family
+    brand_paths = [
+        os.path.join(fonts_dir, fname) for fname in _brand_font_candidates(effective_role, bold)
+    ]
     font_paths = [
-        os.path.join(root, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
+        *brand_paths,
+        os.path.join(fonts_dir, "Arial-Bold.ttf" if bold else "Arial.ttf"),
         (
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
             if bold
@@ -240,10 +282,10 @@ def render_caption_overlay(
     padding_y: int = 14,
     line_spacing: int = 8,
     pill_radius: int = 24,
-    pill_fill: tuple[int, int, int, int] = (10, 16, 28, 210),
-    pill_outline: tuple[int, int, int, int] = (255, 255, 255, 95),
+    pill_fill: tuple[int, int, int, int] = rgba(DEEP_CHARCOAL_RGB, 220),
+    pill_outline: tuple[int, int, int, int] = (229, 226, 225, 95),
     pill_outline_width: int = 2,
-    fill_color: tuple[int, int, int, int] = (255, 255, 255, 255),
+    fill_color: tuple[int, int, int, int] = TEXT_CRISP_RGBA,
     stroke_color: tuple[int, int, int, int] = (0, 0, 0, 240),
     stroke_width: int = 4,
     base_dir: str | None = None,
@@ -348,10 +390,10 @@ def draw_caption_overlay(
     padding_y: int = 14,
     line_spacing: int = 8,
     pill_radius: int = 24,
-    pill_fill: tuple[int, int, int, int] = (10, 16, 28, 210),
-    pill_outline: tuple[int, int, int, int] = (255, 255, 255, 95),
+    pill_fill: tuple[int, int, int, int] = rgba(DEEP_CHARCOAL_RGB, 220),
+    pill_outline: tuple[int, int, int, int] = (229, 226, 225, 95),
     pill_outline_width: int = 2,
-    fill_color: tuple[int, int, int, int] = (255, 255, 255, 255),
+    fill_color: tuple[int, int, int, int] = TEXT_CRISP_RGBA,
     stroke_color: tuple[int, int, int, int] = (0, 0, 0, 240),
     stroke_width: int = 4,
     base_dir: str | None = None,

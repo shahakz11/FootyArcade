@@ -650,7 +650,23 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/transfer-destination-strategy/",
             "https://playmaker.best/guides/linem-up-strategy/",
             "https://playmaker.best/guides/top-transfers-strategy/",
+            "https://playmaker.best/guides/club-connect-strategy/",
+            "https://playmaker.best/guides/player-chain-strategy/",
+            "https://playmaker.best/guides/teammates-strategy/",
+            "https://playmaker.best/guides/top-scorers-strategy/",
             "https://playmaker.best/guides/daily-football-trivia-alternatives/",
+            "https://playmaker.best/leagues/premier-league/club-connect/",
+            "https://playmaker.best/leagues/premier-league/top-transfers/",
+            "https://playmaker.best/leagues/premier-league/top-scorers/",
+            "https://playmaker.best/leagues/premier-league/linem-up/",
+            "https://playmaker.best/leagues/la-liga/club-connect/",
+            "https://playmaker.best/leagues/la-liga/top-transfers/",
+            "https://playmaker.best/leagues/la-liga/top-scorers/",
+            "https://playmaker.best/leagues/la-liga/linem-up/",
+            "https://playmaker.best/leagues/champions-league/club-connect/",
+            "https://playmaker.best/leagues/champions-league/top-transfers/",
+            "https://playmaker.best/leagues/champions-league/top-scorers/",
+            "https://playmaker.best/leagues/champions-league/linem-up/",
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
         ]
@@ -670,7 +686,23 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/estrategia-destino-de-fichaje/",
             "https://playmaker.best/es/guias/estrategia-once-inicial/",
             "https://playmaker.best/es/guias/estrategia-top-fichajes/",
+            "https://playmaker.best/es/guias/estrategia-conexion-de-clubes/",
+            "https://playmaker.best/es/guias/estrategia-cadena-de-jugadores/",
+            "https://playmaker.best/es/guias/estrategia-companeros/",
+            "https://playmaker.best/es/guias/estrategia-maximos-goleadores/",
             "https://playmaker.best/es/guias/alternativas-trivia-futbol-diaria/",
+            "https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/premier-league/top-fichajes/",
+            "https://playmaker.best/es/ligas/premier-league/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/premier-league/once-inicial/",
+            "https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/la-liga/top-fichajes/",
+            "https://playmaker.best/es/ligas/la-liga/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/la-liga/once-inicial/",
+            "https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/",
+            "https://playmaker.best/es/ligas/champions-league/top-fichajes/",
+            "https://playmaker.best/es/ligas/champions-league/maximos-goleadores/",
+            "https://playmaker.best/es/ligas/champions-league/once-inicial/",
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
         ]
@@ -1056,7 +1088,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 86, f"Expected 86 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes),
+            118,
+            f"Expected 118 canonical URLs in sitemap.xml, found {len(url_nodes)}",
         )
 
         for node in url_nodes:
@@ -1489,7 +1523,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 86)
+        self.assertEqual(len(url_nodes), 118)
 
         locs = []
         for node in url_nodes:
@@ -1896,7 +1930,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertIn(">Acerca de</a>", es_page)
 
     def test_non_daily_lastmod_manifest_stability_and_hash_invariance(self):
-        """Verify data/lastmod_manifest.json tracks all 44 non-daily routes, ignores volatile metadata, and stays stable on new build dates."""
+        """Verify data/lastmod_manifest.json tracks all 76 non-daily routes, ignores volatile metadata, and stays stable on new build dates."""
         from scripts import jsonld_graph
 
         manifest_path = os.path.join(self.root_dir, "data", "lastmod_manifest.json")
@@ -1905,8 +1939,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            44,
-            f"Expected exactly 44 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            76,
+            f"Expected exactly 76 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -1951,7 +1985,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         # Simulate a future daily build in an isolated temp workspace using the committed manifest:
         # 42 daily routes (28 core + 14 rolling dated answer archives) must advance to future_date,
-        # while all 44 non-daily routes remain unchanged, and editing substantive body copy on a
+        # while all 76 non-daily routes remain unchanged, and editing substantive body copy on a
         # non-daily route advances its manifest lastmod.
         future_date = "2027-01-15"
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1965,7 +1999,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 86)
+            self.assertEqual(len(future_locs), 118)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {
@@ -2014,14 +2048,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
-        """Verify all 86 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
+        """Verify all 118 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
         tree = ET.parse(self.sitemap_xml_path)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [
             n.findtext("sm:loc", default="", namespaces=ns).strip()
             for n in tree.getroot().findall("sm:url", ns)
         ]
-        self.assertEqual(len(locs), 86, f"Expected 86 canonical sitemap URLs, got {len(locs)}")
+        self.assertEqual(len(locs), 118, f"Expected 118 canonical sitemap URLs, got {len(locs)}")
 
         verified_images = {}
         max_bytes = 150 * 1024
@@ -2101,7 +2135,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertGreaterEqual(
             len(verified_images),
             34,
-            f"Expected all 34 localized OG cards referenced across 72 pages, found {len(verified_images)}",
+            f"Expected all 34 localized OG cards referenced across 104 pages, found {len(verified_images)}",
         )
 
 

@@ -1637,6 +1637,22 @@ GUIDE_ROUTES = {
         "en_path": "/guides/top-transfers-strategy/",
         "es_path": "/es/guias/estrategia-top-fichajes/",
     },
+    "club_connect_strategy": {
+        "en_path": "/guides/club-connect-strategy/",
+        "es_path": "/es/guias/estrategia-conexion-de-clubes/",
+    },
+    "player_chain_strategy": {
+        "en_path": "/guides/player-chain-strategy/",
+        "es_path": "/es/guias/estrategia-cadena-de-jugadores/",
+    },
+    "teammates_strategy": {
+        "en_path": "/guides/teammates-strategy/",
+        "es_path": "/es/guias/estrategia-companeros/",
+    },
+    "top_scorers_strategy": {
+        "en_path": "/guides/top-scorers-strategy/",
+        "es_path": "/es/guias/estrategia-maximos-goleadores/",
+    },
     "daily_alternatives": {
         "en_path": "/guides/daily-football-trivia-alternatives/",
         "es_path": "/es/guias/alternativas-trivia-futbol-diaria/",
@@ -2425,7 +2441,7 @@ def _build_league_challenge_desc(
 def _build_league_hub_challenges(
     league_slug, league_name, award_name, game_prefix, league_qs, games_by_id, is_es, is_intl
 ):
-    from scripts import build_league_packs
+    from scripts import build_league_mode_pages, build_league_packs
 
     ordered_modes = (
         build_league_packs.INTERNATIONAL_MODES if is_intl else build_league_packs.DOMESTIC_MODES
@@ -2451,10 +2467,13 @@ def _build_league_hub_challenges(
             is_es=is_es,
             is_intl=is_intl,
         )
+        promoted_href = build_league_mode_pages.get_promoted_league_mode_href(
+            league_slug, game_id, is_es=is_es
+        )
         challenges.append(
             {
                 "id": game_id,
-                "href": f"{game_prefix}{game_id}.html{league_qs}",
+                "href": promoted_href or f"{game_prefix}{game_id}.html{league_qs}",
                 "title": raw_name.upper(),
                 "badge": badge,
                 "pack_total": pack_total,
@@ -4602,6 +4621,102 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
+    mistakes_bank_h2 = (
+        "BANCO DE ERRORES FRECUENTES VERIFICADOS EN TRANSFERMARKT"
+        if is_es
+        else "TRANSFERMARKT-VERIFIED COMMON-MISTAKES BANK"
+    )
+    mistakes_bank_pill = (
+        "5 TRAMPAS CLAVE · JUNIO 2026" if is_es else "5 HIGH-COST TRAPS · JUNE 2026"
+    )
+    if is_es:
+        mistakes_bank_rows = [
+            (
+                "Exclusión de cesiones en Top Fichajes",
+                "Suponer que una cesión con tarifa o compra diferida (p. ej., Kylian Mbappé en 2017 o las cesiones de Lukaku) cuenta en el año del préstamo.",
+                "Top Fichajes y Conexión de Clubes solo registran traspasos permanentes en Transfermarkt: Mbappé cuenta en 2018 (€180.0M) y las cesiones puras quedan fuera.",
+            ),
+            (
+                "Conversión de euros (€) frente a libras (£)",
+                "Ordenar fichajes ingleses usando titulares británicos con variables máximas en libras (£) en lugar de la cifra base en euros (€).",
+                "Playmaker estandariza todos los traspasos en euros (€): Declan Rice (€116.6M) supera a Moisés Caicedo (€116.0M) y Enzo Fernández figura en €121.0M.",
+            ),
+            (
+                "Reglas de doble nacionalidad en Pasaporte FC",
+                "Usar un pasaporte secundario o ascendencia familiar en lugar de la selección FIFA principal del futbolista.",
+                "Cada futbolista en las 1,440 filas verificadas desde 1990 mapea únicamente a su nacionalidad FIFA principal en Transfermarkt (p. ej., Alexis Sánchez como único sello de Chile en el Arsenal).",
+            ),
+            (
+                "Trampas de orden cronológico inverso en Destino de Fichaje",
+                "Avanzar desde el primer club juvenil hacia hoy o ignorar cesiones y agentes libres en la trayectoria del plantel.",
+                "Destino de Fichaje retrocede estrictamente desde el club más reciente hacia atrás e incluye traspasos pagados, cesiones y agentes libres (p. ej., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
+            ),
+            (
+                "Campeones mundiales sudamericanos (Argentina, Brasil y Uruguay)",
+                "Asumir que los antiguos récords de plantilla y camiseta siguen vigentes tras los mercados de 2023–2026.",
+                "En los campeones del mundo sudamericanos verificados en Transfermarkt (junio de 2026): Argentina lidera con Enzo Fernández (€121.0M), Higuaín (€90.0M), Di María (€75.0M) y Julián Alvarez (€75.0M); Brasil con Neymar (€222.0M), Coutinho (€135.0M), Antony (€95.0M), Arthur (€80.6M) y Matheus Cunha (€74.2M, 2025); Uruguay con Darwin Núñez (€85.0M), Luis Suárez (€81.72M), Edinson Cavani (€64.5M) y Manuel Ugarte (€60.0M). Porteros / arqueros con dorsal #1 como Alisson (€72.5M) siguen en la élite.",
+            ),
+        ]
+        th_trap, th_mistake, th_verified = (
+            "Categoría de Error",
+            "Error Frecuente del Jugador",
+            "Regla / Dato Verificado en Transfermarkt",
+        )
+    else:
+        mistakes_bank_rows = [
+            (
+                "Loan exclusions in Top Transfers",
+                "Expecting a paid loan or delayed buyout (such as Kylian Mbappé in 2017 or Romelu Lukaku's loan spells) to count under the loan year.",
+                "Top Transfers and Club Connect track permanent Transfermarkt transfers only: Mbappé counts in 2018 (€180.0M) and pure loans are excluded.",
+            ),
+            (
+                "Euro (€) vs. British Pound (£) conversions",
+                "Ranking Premier League deals by headline GBP (£) packages with hypothetical add-ons instead of verified Transfermarkt Euros (€).",
+                "Playmaker normalizes every fee in Euros (€): Declan Rice (€116.6M) ranks just ahead of Moisés Caicedo (€116.0M), and Enzo Fernández stands at €121.0M.",
+            ),
+            (
+                "Dual-nationality rules in Passport FC",
+                "Guessing a player under a secondary passport or family heritage instead of their primary FIFA national team.",
+                "Every player across the 1,440 verified post-1990 rows maps strictly to their primary FIFA nationality on Transfermarkt (e.g., Alexis Sánchez as Arsenal's sole verified Chile Unicorn).",
+            ),
+            (
+                "Reverse-chronological traps in Transfer Destination",
+                "Tracing forward from a player's youth academy or skipping free transfers and senior loans.",
+                "Transfer Destination moves strictly backward from the most recent senior club and includes paid moves, free transfers, and loans (e.g., Anthony Elanga: Newcastle → Nottingham Forest → Manchester United).",
+            ),
+            (
+                "South American World Cup champion nation records (Argentina, Brazil, Uruguay)",
+                "Relying on outdated pre-2023 records when solving World Cup champion nationality boards.",
+                "Across Transfermarkt's verified South American World Cup champions (June 2026): Argentina is led by Enzo Fernández (€121.0M), Gonzalo Higuaín (€90.0M), Ángel Di María (€75.0M), and Julián Alvarez (€75.0M); Brazil by Neymar (€222.0M), Philippe Coutinho (€135.0M), Antony (€95.0M), Arthur Melo (€80.6M), and Matheus Cunha (€74.2M, 2025); Uruguay by Darwin Núñez (€85.0M), Luis Suárez (€81.72M), Edinson Cavani (€64.5M), and Manuel Ugarte (€60.0M).",
+            ),
+        ]
+        th_trap, th_mistake, th_verified = (
+            "Mistake Category",
+            "Common Player Trap",
+            "Transfermarkt-Verified Rule & Record",
+        )
+
+    mistakes_rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background align-top">{esc(cat)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant align-top">{esc(trap)}</td>
+                            <td class="py-3 pl-4 text-on-background align-top">{esc(fact)}</td>
+                        </tr>"""
+        for cat, trap, fact in mistakes_bank_rows
+    )
+    mistakes_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{esc(th_trap)}</th>
+                            <th scope="col" class="py-3 px-4">{esc(th_mistake)}</th>
+                            <th scope="col" class="py-3 pl-4">{esc(th_verified)}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{mistakes_rows_html}
+                    </tbody>
+                </table>"""
+
     tip_lbl = "CONSEJO PRÁCTICO:" if is_es else "PRACTICAL TIP:"
     case_cards_html = "\n".join(
         f"""            <article id="fact-check-{c["num"]}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
@@ -4692,6 +4807,14 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
                 <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(table_pill)}</span>
             </div>
 {render_scrollable_table_wrapper(ref_table_html, "fact-check-reference-table-heading")}
+        </section>
+
+        <section id="common-mistakes-bank" class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="common-mistakes-bank-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(mistakes_bank_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-amber uppercase tracking-wider">{esc(mistakes_bank_pill)}</span>
+            </div>
+{render_scrollable_table_wrapper(mistakes_table_html, "common-mistakes-bank-heading")}
         </section>
 
         <section class="space-y-6">
@@ -5035,6 +5158,26 @@ def render_guides_index(games, lang, date_modified=None):
         if is_es
         else GUIDE_ROUTES["top_transfers_strategy"]["en_path"]
     )
+    club_connect_path = (
+        GUIDE_ROUTES["club_connect_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["club_connect_strategy"]["en_path"]
+    )
+    player_chain_path = (
+        GUIDE_ROUTES["player_chain_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["player_chain_strategy"]["en_path"]
+    )
+    teammates_path = (
+        GUIDE_ROUTES["teammates_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["teammates_strategy"]["en_path"]
+    )
+    top_scorers_path = (
+        GUIDE_ROUTES["top_scorers_strategy"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["top_scorers_strategy"]["en_path"]
+    )
     alternatives_path = (
         GUIDE_ROUTES["daily_alternatives"]["es_path"]
         if is_es
@@ -5146,6 +5289,58 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Leer Estrategia",
                 "accent": "#00f0ff",
                 "icon": "payments",
+            },
+            {
+                "href": club_connect_path,
+                "url": f"{SITE_URL}{club_connect_path}",
+                "badge": "ESTRATEGIA · CONEXIÓN DE CLUBES",
+                "title": "Estrategia de Conexión de Clubes",
+                "desc": (
+                    "Deduce el club comprador oculto con 5 fichajes ordenados en euros (€) "
+                    "protegiendo tus 3 vidas con pistas de año y club de origen."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#e879f9",
+                "icon": "hub",
+            },
+            {
+                "href": player_chain_path,
+                "url": f"{SITE_URL}{player_chain_path}",
+                "badge": "ESTRATEGIA · CADENA DE JUGADORES",
+                "title": "Estrategia de Cadena de Jugadores",
+                "desc": (
+                    "Conecta jugadores puente entre clubes verificados para desbloquear pistas "
+                    "de nacionalidad y posición y adivinar al Jugador Misterioso."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#f59e0b",
+                "icon": "link",
+            },
+            {
+                "href": teammates_path,
+                "url": f"{SITE_URL}{teammates_path}",
+                "badge": "ESTRATEGIA · COMPAÑEROS",
+                "title": "Estrategia de Compañeros",
+                "desc": (
+                    "Reconoce 10 compañeros de plantel y selección ordenados de más fácil a más "
+                    "difícil leyendo retratos, camisetas y clubes compartidos sin límite de vidas."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#06b6d4",
+                "icon": "diversity_3",
+            },
+            {
+                "href": top_scorers_path,
+                "url": f"{SITE_URL}{top_scorers_path}",
+                "badge": "ESTRATEGIA · MÁXIMOS GOLEADORES",
+                "title": "Estrategia de Máximos Goleadores",
+                "desc": (
+                    "Domina 14 temporadas verificadas de Bota de Oro y Pichichi con 6 vidas, "
+                    "pistas de nacionalidad y apelaciones Revisar VAR."
+                ),
+                "cta": "Leer Estrategia",
+                "accent": "#39ff14",
+                "icon": "sports_soccer",
             },
             {
                 "href": alternatives_path,
@@ -5270,6 +5465,58 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Read Strategy",
                 "accent": "#00f0ff",
                 "icon": "payments",
+            },
+            {
+                "href": club_connect_path,
+                "url": f"{SITE_URL}{club_connect_path}",
+                "badge": "STRATEGY · CLUB CONNECT",
+                "title": "Club Connect Strategy Guide",
+                "desc": (
+                    "Identify the mystery buying club from 5 ascending Euro (€) signings "
+                    "while protecting your 3 lives with smart fee and era clues."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#e879f9",
+                "icon": "hub",
+            },
+            {
+                "href": player_chain_path,
+                "url": f"{SITE_URL}{player_chain_path}",
+                "badge": "STRATEGY · PLAYER CHAIN",
+                "title": "Player Chain Strategy Guide",
+                "desc": (
+                    "Use safe bridge players across verified clubs to unlock nationality and "
+                    "position clues and fire an instant-win Mystery Player guess."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#f59e0b",
+                "icon": "link",
+            },
+            {
+                "href": teammates_path,
+                "url": f"{SITE_URL}{teammates_path}",
+                "badge": "STRATEGY · TEAMMATES",
+                "title": "Teammates Strategy Guide",
+                "desc": (
+                    "Identify 10 career teammates ordered from easiest to hardest using "
+                    "portraits, shared club eras, and unlimited guesses."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#06b6d4",
+                "icon": "diversity_3",
+            },
+            {
+                "href": top_scorers_path,
+                "url": f"{SITE_URL}{top_scorers_path}",
+                "badge": "STRATEGY · TOP SCORERS",
+                "title": "Top Scorers Strategy Guide",
+                "desc": (
+                    "Sweep 14 verified Golden Boot, Pichichi, and UCL scorer seasons with "
+                    "6 lives, nationality hints, and live Check VAR appeals."
+                ),
+                "cta": "Read Strategy",
+                "accent": "#39ff14",
+                "icon": "sports_soccer",
             },
             {
                 "href": alternatives_path,
@@ -5459,7 +5706,7 @@ def write_manifest_page(root_dir, url_path, render_fn, build_date=None):
 
 
 def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
-    from scripts import build_league_packs, build_trivia_and_answers
+    from scripts import build_league_mode_pages, build_league_packs, build_trivia_and_answers
 
     build_league_packs.generate_all_league_packs(root_dir)
 
@@ -5473,6 +5720,7 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
     ) = load_datasets(root_dir)
     written = []
     date_modified = resolve_date_modified(build_date)
+    records_by_league = {}
 
     for cfg in LEAGUE_CONFIGS:
         records = compute_league_records(
@@ -5483,6 +5731,7 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             nationality_transfers=nationality_transfers,
             passport_fc=passport_fc,
         )
+        records_by_league[cfg["slug"]] = records
         written.append(
             write_manifest_page(
                 root_dir,
@@ -5503,6 +5752,17 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
                 build_date=date_modified,
             )
         )
+
+    written.extend(
+        build_league_mode_pages.generate_all_league_mode_pages(
+            root_dir=root_dir,
+            records_by_league=records_by_league,
+            games=games,
+            write_page_fn=write_page,
+            write_manifest_page_fn=write_manifest_page,
+            date_modified=date_modified,
+        )
+    )
 
     written.append(
         write_manifest_page(
@@ -5573,6 +5833,10 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         "transfer_destination_strategy",
         "linem_up_strategy",
         "top_transfers_strategy",
+        "club_connect_strategy",
+        "player_chain_strategy",
+        "teammates_strategy",
+        "top_scorers_strategy",
     ):
         written.append(
             write_manifest_page(

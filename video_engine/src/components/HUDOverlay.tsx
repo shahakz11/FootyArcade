@@ -1,6 +1,7 @@
 import React from 'react';
 import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Club, getClubCrest } from '../types';
+import { BRAND_COLORS, BRAND_FONTS, SAFE_ZONE } from '../theme';
 
 interface HUDOverlayProps {
   title: string;
@@ -38,14 +39,17 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         position: 'absolute',
         top: 0,
         left: 0,
-        width: 1080,
-        padding: '48px 40px 24px',
+        width: SAFE_ZONE.FRAME_WIDTH,
+        paddingTop: SAFE_ZONE.SAFE_TOP,
+        paddingRight: SAFE_ZONE.SAFE_LEFT,
+        paddingBottom: 20,
+        paddingLeft: SAFE_ZONE.SAFE_LEFT,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         zIndex: 40,
         background:
-          'linear-gradient(180deg, rgba(14, 14, 14, 0.96) 0%, rgba(19, 19, 19, 0.84) 75%, transparent 100%)',
+          'linear-gradient(180deg, rgba(14, 14, 14, 0.96) 0%, rgba(19, 19, 19, 0.86) 80%, transparent 100%)',
         boxSizing: 'border-box',
       }}
     >
@@ -55,21 +59,21 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          background: 'rgba(19, 19, 19, 0.9)',
-          border: '1px solid rgba(57, 255, 20, 0.35)',
+          background: 'rgba(19, 19, 19, 0.92)',
+          border: '1px solid rgba(57, 255, 20, 0.45)',
           borderRadius: 24,
           padding: '6px 20px',
-          marginBottom: 14,
+          marginBottom: 12,
           backdropFilter: 'blur(10px)',
         }}
       >
-        <span style={{ fontSize: 14, color: '#39FF14' }}>●</span>
+        <span style={{ fontSize: 14, color: BRAND_COLORS.PITCH_NEON }}>●</span>
         <span
           style={{
-            color: '#E5E2E1',
-            fontFamily: "'Space Grotesk', sans-serif",
+            color: BRAND_COLORS.TEXT_CRISP,
+            fontFamily: BRAND_FONTS.UI,
             fontSize: 15,
-            fontWeight: 800,
+            fontWeight: 700,
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
           }}
@@ -86,7 +90,7 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 20,
-          marginBottom: 10,
+          marginBottom: 8,
         }}
       >
         <Img
@@ -109,8 +113,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         >
           <div
             style={{
-              color: '#E5E2E1',
-              fontFamily: "'Anton', sans-serif",
+              color: BRAND_COLORS.TEXT_CRISP,
+              fontFamily: BRAND_FONTS.HEADLINE,
               fontStyle: 'italic',
               fontSize: 38,
               fontWeight: 400,
@@ -127,8 +131,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           {subtitle && (
             <div
               style={{
-                color: '#A3A3A3',
-                fontFamily: "'Archivo Narrow', sans-serif",
+                color: BRAND_COLORS.MUTED_SLATE,
+                fontFamily: BRAND_FONTS.DATA,
                 fontSize: 18,
                 fontWeight: 700,
                 letterSpacing: '0.06em',
@@ -158,8 +162,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          marginTop: 14,
-          marginBottom: 12,
+          marginTop: 10,
+          marginBottom: 10,
         }}
       >
         {Array.from({ length: totalRounds }).map((_, idx) => {
@@ -175,10 +179,10 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
                 height: 16,
                 borderRadius: 8,
                 background: isActive
-                  ? '#39FF14'
+                  ? BRAND_COLORS.PITCH_NEON
                   : isCompleted
                     ? 'rgba(57, 255, 20, 0.6)'
-                    : 'rgba(255, 255, 255, 0.22)',
+                    : 'rgba(229, 226, 225, 0.22)',
                 boxShadow: isActive ? `0 0 16px rgba(57, 255, 20, 0.9)` : 'none',
                 transform: isActive ? `scale(${pulse})` : 'scale(1)',
                 transition: 'all 0.2s ease',
@@ -192,14 +196,14 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
       {currentRoundLabel && (
         <div
           style={{
-            background: 'rgba(19, 19, 19, 0.88)',
-            border: '1px solid rgba(57, 255, 20, 0.4)',
+            background: 'rgba(19, 19, 19, 0.9)',
+            border: '1px solid rgba(57, 255, 20, 0.45)',
             borderRadius: 16,
             padding: '6px 20px',
-            color: '#39FF14',
-            fontFamily: "'Space Grotesk', sans-serif",
+            color: BRAND_COLORS.PITCH_NEON,
+            fontFamily: BRAND_FONTS.UI,
             fontSize: 16,
-            fontWeight: 800,
+            fontWeight: 700,
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
             boxShadow: '0 4px 16px rgba(0,0,0,0.5)',

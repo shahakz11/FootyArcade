@@ -444,11 +444,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 86 URLs (72 core canonical pages + 14 rolling dated answer archives)
+        # sitemap.xml has 118 URLs (104 core canonical pages including all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides + 14 rolling dated answer archives)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 86)
+        self.assertEqual(len(locs), 118)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 
