@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts.run_unittest import normalize_target, run_targets, should_fail_on_skip
-from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
+from scripts.verify_ci import REPO_ROOT, STAGES, Check, build_command, run_stages
 
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 DEPENDABOT_CONFIG_PATH = REPO_ROOT / ".github" / "dependabot.yml"
@@ -23,7 +23,9 @@ DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
 DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
+PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -81,6 +83,87 @@ _PY_TEST_FILE_RE = re.compile(r"\b(tests/test_[a-zA-Z0-9_]+\.py)\b")
 _PY_DOTTED_TEST_RE = re.compile(
     r"\btests\.(test_[a-zA-Z0-9_]+)(?:\.([A-Za-z0-9_]+))?(?:\.[A-Za-z0-9_]+)?\b"
 )
+_RAW_UNITTEST_RE = re.compile(r"(?<!\S)-m\s+unittest\b")
+
+
+def _join_shell_continuations(text: str) -> list[tuple[int, str]]:
+    """Return (start_line_no, logical_line) pairs with trailing backslash continuations joined."""
+    logical_lines: list[tuple[int, str]] = []
+    buffer: list[str] = []
+    start_line = 1
+
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not buffer:
+            if not stripped or stripped.startswith("#"):
+                continue
+            start_line = line_no
+        if raw_line.rstrip().endswith("\\"):
+            buffer.append(raw_line.rstrip()[:-1])
+        else:
+            buffer.append(raw_line)
+            logical_lines.append((start_line, " ".join(part.strip() for part in buffer)))
+            buffer = []
+
+    if buffer:
+        logical_lines.append((start_line, " ".join(part.strip() for part in buffer)))
+
+    return logical_lines
+
+
+def _find_zero_skip_enforcement_violations(
+    workflow_texts: dict[str, str],
+    stages: dict[str, tuple[Check, ...]],
+) -> list[str]:
+    """Scan all workflow files and verify_ci.py STAGES for raw -m unittest or missing --fail-on-skip."""
+    violations: list[str] = []
+
+    for workflow_name, workflow_text in sorted(workflow_texts.items()):
+        for line_no, logical_line in _join_shell_continuations(workflow_text):
+            if _RAW_UNITTEST_RE.search(logical_line):
+                violations.append(
+                    f"{workflow_name}:{line_no} invokes raw '-m unittest'; "
+                    "use 'python3 scripts/run_unittest.py --fail-on-skip' instead"
+                )
+            if "scripts/run_unittest.py" in logical_line and "--fail-on-skip" not in logical_line:
+                violations.append(
+                    f"{workflow_name}:{line_no} invokes scripts/run_unittest.py without --fail-on-skip"
+                )
+
+        job_blocks = _parse_workflow_job_blocks(workflow_text)
+        for job_id, block in job_blocks.items():
+            if _extract_python_test_targets(block) and (
+                "scripts/run_unittest.py --fail-on-skip" not in block
+            ):
+                violations.append(
+                    f"{workflow_name} job {job_id!r} references Python test targets "
+                    "without enforcing 'scripts/run_unittest.py --fail-on-skip'"
+                )
+
+    for stage_name, checks in stages.items():
+        for check in checks:
+            if check.runtime != "python":
+                continue
+            args = check.args
+            has_raw_unittest = any(
+                a == "-m" and b == "unittest" for a, b in zip(args, args[1:])
+            ) or any(_RAW_UNITTEST_RE.search(arg) for arg in args)
+            if has_raw_unittest:
+                violations.append(
+                    f"scripts/verify_ci.py stage {stage_name!r} check {check.name!r} "
+                    "invokes raw '-m unittest'; use ('scripts/run_unittest.py', '--fail-on-skip', ...)"
+                )
+            has_test_targets = bool(_extract_python_test_targets(" ".join(args)))
+            uses_runner = bool(args) and args[0] == "scripts/run_unittest.py"
+            if (has_test_targets or uses_runner) and (
+                not uses_runner or "--fail-on-skip" not in args
+            ):
+                violations.append(
+                    f"scripts/verify_ci.py stage {stage_name!r} check {check.name!r} "
+                    "must invoke 'scripts/run_unittest.py' with '--fail-on-skip'"
+                )
+
+    return violations
 
 
 def _parse_workflow_job_blocks(workflow_text: str) -> dict[str, str]:
@@ -1036,17 +1119,64 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("test_content_hubs_and_guides.py", joined)
 
     def test_zero_skip_enforcement_and_pinned_axe_core(self):
+        workflow_files = sorted(
+            p for p in WORKFLOWS_DIR.iterdir() if p.is_file() and p.suffix in {".yml", ".yaml"}
+        )
+        self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
+        workflow_texts = {
+            f".github/workflows/{p.name}": p.read_text(encoding="utf-8") for p in workflow_files
+        }
+
+        violations = _find_zero_skip_enforcement_violations(workflow_texts, STAGES)
+        self.assertEqual(
+            violations,
+            [],
+            "Zero-skip enforcement violations detected:\n" + "\n".join(violations),
+        )
+
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        for job_id in (
+            "python-stdlib-tests",
+            "python-pipeline-tests",
+            "video-engine-build",
+            "playwright-e2e-tests",
+        ):
+            self.assertIn(
+                "scripts/run_unittest.py --fail-on-skip",
+                ci_blocks[job_id],
+                f"{job_id} must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            )
+            self.assertNotRegex(
+                ci_blocks[job_id],
+                _RAW_UNITTEST_RE,
+                f"{job_id} must not invoke raw '-m unittest'",
+            )
+
+        deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
         self.assertIn(
             "scripts/run_unittest.py --fail-on-skip",
-            ci_blocks["python-stdlib-tests"],
-            "python-stdlib-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            deploy_blocks["detect_changes"],
+            "detect_changes must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
         )
+        self.assertNotRegex(
+            deploy_blocks["detect_changes"],
+            _RAW_UNITTEST_RE,
+            "detect_changes must not invoke raw '-m unittest'",
+        )
+
+        weekly_workflow_path = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
+        weekly_blocks = _parse_workflow_job_blocks(weekly_workflow_path.read_text(encoding="utf-8"))
         self.assertIn(
             "scripts/run_unittest.py --fail-on-skip",
-            ci_blocks["playwright-e2e-tests"],
-            "playwright-e2e-tests must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
+            weekly_blocks["sync-fixtures-and-ledger"],
+            "sync-fixtures-and-ledger must enforce zero skips via scripts/run_unittest.py --fail-on-skip",
         )
+        self.assertNotRegex(
+            weekly_blocks["sync-fixtures-and-ledger"],
+            _RAW_UNITTEST_RE,
+            "sync-fixtures-and-ledger must not invoke raw '-m unittest'",
+        )
+
         self.assertIn(
             "npm ci",
             ci_blocks["playwright-e2e-tests"],
@@ -1058,16 +1188,57 @@ class TestCiParity(unittest.TestCase):
             "playwright-e2e-tests must expose AXE_CORE_PATH for axe-core contrast tests",
         )
 
-        # compile_and_stage must invoke scripts/run_unittest.py --fail-on-skip for all unittest checks
-        unittest_checks = [
-            check
-            for check in STAGES["compile_and_stage"]
-            if check.runtime == "python" and any("tests" in arg for arg in check.args)
-        ]
-        self.assertGreater(len(unittest_checks), 0)
-        for check in unittest_checks:
-            self.assertEqual(check.args[0], "scripts/run_unittest.py")
-            self.assertIn("--fail-on-skip", check.args)
+        # All stages in scripts/verify_ci.py that run unittest targets must enforce --fail-on-skip
+        for stage_name in ("compile_and_stage", "verify_puzzle_integrity"):
+            unittest_checks = [
+                check
+                for check in STAGES[stage_name]
+                if check.runtime == "python" and _extract_python_test_targets(" ".join(check.args))
+            ]
+            self.assertGreater(
+                len(unittest_checks),
+                0,
+                f"Expected unittest checks in STAGES[{stage_name!r}]",
+            )
+            for check in unittest_checks:
+                self.assertEqual(check.args[0], "scripts/run_unittest.py")
+                self.assertIn("--fail-on-skip", check.args)
+
+        # Synthetic regression checks: verify raw -m unittest and missing --fail-on-skip are rejected
+        synthetic_workflow = (
+            "jobs:\n"
+            "  raw-unittest-job:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - run: python3 -m unittest tests/test_ci_parity.py\n"
+            "  missing-flag-job:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - run: python3 scripts/run_unittest.py tests/test_ci_parity.py\n"
+        )
+        synthetic_stages: dict[str, tuple[Check, ...]] = {
+            "synthetic_stage": (
+                Check(
+                    name="Raw unittest check",
+                    runtime="python",
+                    args=("-m", "unittest", "tests/test_ci_parity.py"),
+                ),
+                Check(
+                    name="Missing fail-on-skip check",
+                    runtime="python",
+                    args=("scripts/run_unittest.py", "tests/test_ci_parity.py"),
+                ),
+            )
+        }
+        synthetic_violations = _find_zero_skip_enforcement_violations(
+            {".github/workflows/synthetic.yml": synthetic_workflow},
+            synthetic_stages,
+        )
+        joined_synthetic = "\n".join(synthetic_violations)
+        self.assertIn("raw '-m unittest'", joined_synthetic)
+        self.assertIn("without --fail-on-skip", joined_synthetic)
+        self.assertIn("synthetic_stage", joined_synthetic)
+        self.assertIn("Missing fail-on-skip check", joined_synthetic)
 
         # package.json must pin axe-core to an exact version (no ^ or ~)
         pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
@@ -1260,6 +1431,9 @@ jobs:
         hygiene_start = lint_text.index("  repo-hygiene:")
         hygiene_block = lint_text[hygiene_start:]
         self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
+        self.assertIn("bash -n", hygiene_block)
+        self.assertIn("shellcheck", hygiene_block)
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
         self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
@@ -1284,8 +1458,59 @@ jobs:
             )
         self.assertNotIn("continue-on-error: true", hygiene_block)
 
+        prettier_ignore_lines = [
+            line.strip()
+            for line in PRETTIER_IGNORE_PATH.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertNotIn(
+            "*.css",
+            prettier_ignore_lines,
+            ".prettierignore must not globally ignore *.css",
+        )
+        self.assertIn(
+            "*.min.css",
+            prettier_ignore_lines,
+            ".prettierignore must ignore minified *.min.css assets",
+        )
+        self.assertIn(
+            "games/footy-ui.css",
+            prettier_ignore_lines,
+            ".prettierignore must ignore generated games/footy-ui.css",
+        )
+
         pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
         self.assertIn("actionlint", pre_commit_text)
+        self.assertIn(
+            r"games/footy-ui\.css$",
+            pre_commit_text,
+            ".pre-commit-config.yaml must exclude generated games/footy-ui.css",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: trailing-whitespace\n\s+files: .*css.*command",
+            "trailing-whitespace pre-commit hook must cover .css and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: end-of-file-fixer\n\s+files: .*css.*command",
+            "end-of-file-fixer pre-commit hook must cover .css and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: prettier[\s\S]*?types_or:\s*\[[^\]]*\bcss\b[^\]]*\]",
+            "prettier pre-commit hook must include css in types_or",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: shellcheck\n\s+files: \\.\(sh\|command\)\$",
+            "shellcheck pre-commit hook must target .sh and .command files",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"entry:\s*bash -n[\s\S]*?files:\s*\\.\(sh\|command\)\$",
+            "pre-commit config must include a bash -n hook targeting .sh and .command files",
+        )
         self.assertNotIn(
             "deploy|daily_shorts_reels|auto_reply_comments",
             pre_commit_text,
@@ -1856,6 +2081,111 @@ updates:
         pairs = {(u["package-ecosystem"], u["directory"]) for u in parsed["updates"]}
         self.assertNotIn(("pip", "/"), pairs)
         self.assertNotIn(("npm", "/video_engine"), pairs)
+
+    def test_weekly_fixtures_sync_hardens_git_push_token_and_pr_body(self):
+        self.assertTrue(
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH.is_file(),
+            ".github/workflows/weekly_fixtures_sync.yml must exist",
+        )
+        workflow_text = WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions remain read-only; write permissions stay job-scoped
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("contents: write", top_level_block)
+        self.assertNotIn("pull-requests: write", top_level_block)
+
+        parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
+        self.assertFalse(parsed_perms["top_level_contents_write"])
+        self.assertIn("sync-fixtures-and-ledger", parsed_perms["jobs"])
+        self.assertTrue(parsed_perms["jobs"]["sync-fixtures-and-ledger"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["sync-fixtures-and-ledger"]["checkouts"]],
+            [False],
+            "weekly_fixtures_sync.yml must keep persist-credentials: false on actions/checkout",
+        )
+
+        # Inspect the commit and PR step
+        step_marker = "- name: Commit and open pull request when data files changed"
+        self.assertIn(step_marker, workflow_text)
+        step_block = workflow_text[workflow_text.index(step_marker) :]
+
+        # Prefer PR_AUTO_UPDATE_TOKEN with GITHUB_TOKEN fallback + ::warning::
+        self.assertIn("PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}", step_block)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
+        self.assertRegex(
+            step_block,
+            r'if \[ -n "\$PR_AUTO_UPDATE_TOKEN" \]; then\s+export GH_TOKEN="\$PR_AUTO_UPDATE_TOKEN"',
+            "weekly_fixtures_sync.yml must prefer PR_AUTO_UPDATE_TOKEN for GH_TOKEN",
+        )
+        self.assertRegex(
+            step_block,
+            r'export GH_TOKEN="\$DEFAULT_GITHUB_TOKEN"\s+echo "::warning::',
+            "weekly_fixtures_sync.yml must emit a ::warning:: when falling back to GITHUB_TOKEN",
+        )
+
+        # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
+        auth_prefix = (
+            r"GIT_CONFIG_COUNT=1\s+\\\s+"
+            r'GIT_CONFIG_KEY_0="http\.https://github\.com/\.extraheader"\s+\\\s+'
+            r'GIT_CONFIG_VALUE_0="\$AUTH_HEADER"\s+\\\s+'
+        )
+        ls_remote_match = re.search(
+            auth_prefix + r'git ls-remote --heads origin "refs/heads/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            ls_remote_match,
+            "weekly_fixtures_sync.yml must query remote branch SHA with ephemeral GIT_CONFIG_* auth",
+        )
+        fetch_match = re.search(
+            auth_prefix
+            + r'git fetch\b[^\n]*origin[^\n]*"\+?refs/heads/\$BRANCH:refs/remotes/origin/\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            fetch_match,
+            "weekly_fixtures_sync.yml must fetch the remote sync branch ref with ephemeral GIT_CONFIG_* auth",
+        )
+        push_match = re.search(
+            auth_prefix
+            + r'git push --force-with-lease="refs/heads/\$BRANCH:\$REMOTE_SHA" origin "\$BRANCH"',
+            step_block,
+        )
+        self.assertIsNotNone(
+            push_match,
+            "weekly_fixtures_sync.yml must push with explicit --force-with-lease ref and REMOTE_SHA",
+        )
+        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        self.assertLess(
+            ls_remote_match.start(),
+            fetch_match.start(),
+            "git ls-remote must run before git fetch",
+        )
+        self.assertLess(
+            fetch_match.start(),
+            push_match.start(),
+            "git fetch must run before git push --force-with-lease",
+        )
+
+        # PR body must use a quoted heredoc / --body-file with no literal \n in --body
+        self.assertNotRegex(
+            step_block,
+            r"--body\s+\"[^\"]*\\n",
+            "weekly_fixtures_sync.yml must not pass literal \\n escape sequences in --body",
+        )
+        self.assertIn("<<'EOF'", step_block, "weekly_fixtures_sync.yml must use a quoted heredoc")
+        self.assertRegex(
+            step_block,
+            r"gh pr create\b[\s\S]*--body-file\s+",
+            "gh pr create must pass the multiline description via --body-file",
+        )
+        self.assertRegex(
+            step_block,
+            r"gh pr edit\b[\s\S]*--body-file\s+",
+            "gh pr edit must refresh existing PR descriptions via --body-file",
+        )
 
 
 if __name__ == "__main__":

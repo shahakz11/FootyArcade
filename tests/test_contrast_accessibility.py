@@ -1816,6 +1816,8 @@ class TestContrastAccessibility(unittest.TestCase):
 
         def extract_block(selector_prefix: str) -> str:
             idx = css.find(selector_prefix)
+            if idx == -1 and '"' in selector_prefix:
+                idx = css.find(selector_prefix.replace('"', "'"))
             self.assertNotEqual(idx, -1, f"Missing CSS block {selector_prefix}")
             start = css.index("{", idx) + 1
             end = css.index("}", start)

@@ -1,6 +1,6 @@
 #!/bin/bash
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 echo "🤖 Starting Playmaker Multi-Platform Auto-Reply Engine (YouTube & Instagram)..."
 python3 scripts/auto_reply_comments.py
 echo ""
-read -p "Press Enter to exit..."
+read -r -p "Press Enter to exit..."

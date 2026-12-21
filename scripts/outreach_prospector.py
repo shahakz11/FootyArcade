@@ -13,14 +13,34 @@ import html as html_module
 import ipaddress
 import json
 import os
+import pathlib
 import re
 import socket
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+
+_SCRIPTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from outreach_discovery import (  # noqa: E402
+    discover_candidate_domains,
+    is_blocked_email_prefix,
+    is_parked_html,
+    is_suspect_mx_host,
+    score_football_relevance,
+    select_primary_email,
+)
+from verify_outreach_leads import (  # noqa: E402
+    DEFAULT_EN_CSV,
+    DEFAULT_ES_CSV,
+    KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
+)
 
 try:
     import dns.resolver
@@ -335,12 +355,12 @@ def fetch_url(
 
 
 def _is_valid_mx_record_data(data: str) -> bool:
-    """Returns True for non-null MX record data like '10 mail.example.com.'."""
+    """Returns True for non-null, non-parking MX record data like '10 mail.example.com.'."""
     parts = str(data).strip().split()
     if len(parts) < 2:
         return False
     exchange = parts[1].strip()
-    return bool(exchange and exchange != ".")
+    return bool(exchange and exchange != "." and not is_suspect_mx_host(exchange))
 
 
 def _query_doh_mx(domain: str, timeout: int = 5) -> bool | None:
@@ -426,7 +446,12 @@ def _check_email_domain_mx(email: str) -> bool | None:
     if DNS_AVAILABLE:
         try:
             records = dns.resolver.resolve(domain, "MX")
-            return any(str(getattr(r, "exchange", r)).strip() not in ("", ".") for r in records)
+            return any(
+                (ex := str(getattr(r, "exchange", r)).strip())
+                and ex != "."
+                and not is_suspect_mx_host(ex)
+                for r in records
+            )
         except Exception as exc:
             if type(exc).__name__ in ("NXDOMAIN", "NoAnswer", "YXDOMAIN"):
                 return False
@@ -539,8 +564,13 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
     return contacts
 
 
-def scan_prospect_domain(domain: str) -> dict[str, any]:
-    """Scrapes root and potential contact pages of a candidate domain."""
+def scan_prospect_domain(
+    domain: str,
+    *,
+    language: str = "es",
+    source: str = "manual",
+) -> dict[str, any]:
+    """Scrapes root and potential contact pages of a candidate domain and applies hygiene checks."""
     clean_domain = validate_and_normalize_domain(domain)
     base_url = f"https://{clean_domain}"
 
@@ -550,8 +580,11 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
     all_forms = set()
     all_socials = {}
     title = clean_domain
+    parked = clean_domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS
 
     if root_html:
+        if is_parked_html(root_html):
+            parked = True
         title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
         if title_match:
             unescaped_title = html_module.unescape(title_match.group(1))
@@ -563,7 +596,7 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
         all_socials.update(extracted["socials"])
 
     # Try discovered same-site form links first, then common contact subpaths if no emails found
-    if not all_emails:
+    if not all_emails and not parked:
         candidate_urls: list[str] = []
         seen_urls: set[str] = set()
 
@@ -596,6 +629,9 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
         for sub_url in candidate_urls:
             sub_html, sub_base_url = fetch_url(sub_url)
             if sub_html:
+                if is_parked_html(sub_html):
+                    parked = True
+                    break
                 sub_extracted = extract_contacts_from_html(sub_html, sub_base_url or sub_url)
                 all_emails.update(sub_extracted["emails"])
                 all_forms.update(sub_extracted["contact_forms"])
@@ -605,21 +641,47 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
                 if all_emails:
                     break
 
-    # Validate emails via DNS MX
+    # Validate emails via DNS MX and apply hygiene rules (blocked prefixes, parked domains)
     verified_emails = []
     unverified_emails = []
+    rejected_emails = []
     for em in sorted(all_emails):
+        if parked or is_blocked_email_prefix(em):
+            rejected_emails.append(em)
+            continue
+        em_domain = em.rsplit("@", 1)[1].strip().lower()
+        if em_domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
+            rejected_emails.append(em)
+            continue
         mx_status = _check_email_domain_mx(em)
         if mx_status is True:
             verified_emails.append(em)
         elif mx_status is None:
             unverified_emails.append(em)
+        else:
+            rejected_emails.append(em)
+
+    primary_email, extra_rejected = select_primary_email(verified_emails)
+    if extra_rejected:
+        rejected_emails.extend(e for e in extra_rejected if e not in rejected_emails)
+
+    relevance = score_football_relevance(
+        clean_domain, title or clean_domain, root_html or "", language
+    )
 
     return {
         "domain": clean_domain,
         "company": title or clean_domain,
         "verified_emails": verified_emails,
         "unverified_emails": unverified_emails,
+        "rejected_emails": rejected_emails,
+        "primary_email": primary_email,
+        "mx_verified": bool(primary_email and not parked),
+        "parked": parked,
+        "relevance_score": relevance["score"],
+        "is_relevant": relevance["is_relevant"],
+        "language": language,
+        "source": source,
         "contact_forms": list(all_forms),
         "socials": all_socials,
     }
@@ -661,6 +723,103 @@ def push_to_google_sheet(
     except Exception as e:
         print(f"Error pushing {domain} to Google Sheet Web App: {e}")
         return False
+
+
+def fetch_existing_sheet_domains(
+    webapp_url: str | None = None,
+    api_token: str | None = None,
+) -> tuple[set[str], set[str]]:
+    """Queries the authenticated Apps Script Web App for domains and emails already in both tabs."""
+    target_url = (
+        webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")
+    ).strip()
+    token = (api_token if api_token is not None else os.environ.get(API_TOKEN_ENV, "")).strip()
+
+    if not target_url or not token:
+        return set(), set()
+
+    payload = {
+        "action": "list_existing_domains",
+        "token": token,
+    }
+    try:
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            target_url, data=data, headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            res_json = json.loads(resp.read().decode("utf-8"))
+            if res_json.get("status") != "ok":
+                return set(), set()
+            domains = {
+                str(d).strip().lower() for d in (res_json.get("domains") or []) if str(d).strip()
+            }
+            emails = {
+                str(e).strip().lower() for e in (res_json.get("emails") or []) if str(e).strip()
+            }
+            return domains, emails
+    except Exception as e:
+        print(f"Warning: could not fetch existing sheet domains: {e}")
+        return set(), set()
+
+
+def build_verified_prospect_payload(result: dict[str, any]) -> dict[str, any]:
+    """Converts a scan_prospect_domain() result into an ingest_verified_prospects item."""
+    socials = result.get("socials") or {}
+    contact_forms = result.get("contact_forms") or []
+    return {
+        "domain": result.get("domain", ""),
+        "company": result.get("company", ""),
+        "email": result.get("primary_email", ""),
+        "mxVerified": bool(result.get("mx_verified", False)),
+        "parked": bool(result.get("parked", False)),
+        "relevanceScore": int(result.get("relevance_score", 0)),
+        "isSpanish": result.get("language", "es") == "es",
+        "contactForm": contact_forms[0] if contact_forms else "",
+        "socials": socials,
+        "source": result.get("source", "discovery"),
+    }
+
+
+def push_verified_prospects_batch(
+    prospects: list[dict[str, any]],
+    webapp_url: str | None = None,
+    api_token: str | None = None,
+) -> dict[str, any] | None:
+    """Pushes a verified batch of prospects to the Apps Script ingest_verified_prospects endpoint."""
+    target_url = (
+        webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")
+    ).strip()
+    token = (api_token if api_token is not None else os.environ.get(API_TOKEN_ENV, "")).strip()
+
+    if not target_url:
+        print(f"Error pushing batch: {WEBAPP_URL_ENV} environment variable is not set.")
+        return None
+    if not token:
+        print(f"Error pushing batch: {API_TOKEN_ENV} environment variable is not set.")
+        return None
+    if not prospects:
+        return {"status": "ok", "result": {"insertedReady": 0, "insertedPendingReview": 0}}
+
+    payload = {
+        "action": "ingest_verified_prospects",
+        "token": token,
+        "prospects": prospects,
+    }
+    try:
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            target_url, data=data, headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            res_json = json.loads(resp.read().decode("utf-8"))
+            if res_json.get("status") == "ok":
+                return res_json
+            print(f"Error pushing verified batch: {res_json}")
+            return None
+    except Exception as e:
+        print(f"Error pushing verified batch to Google Sheet Web App: {e}")
+        return None
 
 
 def _load_domains_from_file(path: str) -> list[str]:
@@ -790,13 +949,195 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=0.0,
         help="Delay in seconds between consecutive domain scans (default: 0).",
     )
+    parser.add_argument(
+        "--discover",
+        action="store_true",
+        help="Discover candidate football domains automatically from free public sources.",
+    )
+    parser.add_argument(
+        "--lang",
+        choices=("en", "es", "both"),
+        default=None,
+        help="Language(s) to target in --discover mode (defaults to --es/--en selection).",
+    )
+    parser.add_argument(
+        "--max-prospects",
+        type=int,
+        default=15,
+        help="Maximum verified prospects per language in --discover mode (default: 15).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Run discovery and verification without pushing leads to Google Sheets.",
+    )
+    parser.add_argument(
+        "--push-verified",
+        action="store_true",
+        help="Push verified discovered leads in a batch via ingest_verified_prospects.",
+    )
+    parser.add_argument(
+        "--json-out",
+        help="Optional path to write structured discovery/scan summary JSON.",
+    )
     return parser
 
 
+def run_discovery_pipeline(
+    *,
+    languages: tuple[str, ...],
+    max_prospects: int = 15,
+    dedupe_csv_paths: list[str] | None = None,
+    delay: float = 0.0,
+    dry_run: bool = False,
+    push_verified: bool = False,
+    csv_out: str | None = None,
+    json_out: str | None = None,
+) -> dict[str, any]:
+    """Runs free-source discovery, hygiene/MX filtering, CSV+Sheet dedup, and optional batch push."""
+    csv_paths: list[str] = list(dedupe_csv_paths or [])
+    for default_csv in (DEFAULT_EN_CSV, DEFAULT_ES_CSV):
+        if default_csv.exists() and str(default_csv) not in csv_paths:
+            csv_paths.append(str(default_csv))
+
+    dedupe_domains = _load_dedupe_domains_from_csv(csv_paths) if csv_paths else set()
+    existing_emails: set[str] = set()
+
+    if not dry_run:
+        sheet_domains, sheet_emails = fetch_existing_sheet_domains()
+        dedupe_domains.update(sheet_domains)
+        existing_emails.update(sheet_emails)
+
+    verified_seed_list = sorted(dedupe_domains)[:6]
+    all_results: list[dict[str, any]] = []
+    accepted_payloads: list[dict[str, any]] = []
+    seen_run_domains: set[str] = set()
+    skipped_duplicates = 0
+    rejected_parked = 0
+    rejected_low_relevance = 0
+    scanned_count = 0
+
+    for lang in languages:
+        candidates = discover_candidate_domains(
+            lang,
+            validate_and_normalize_domain,
+            fetch_url,
+            max_candidates=max(max_prospects * 3, 20),
+            verified_seed_domains=verified_seed_list,
+        )
+        lang_accepted = 0
+        print(
+            f"🔎 Discovered {len(candidates)} raw candidates for language={lang.upper()} "
+            f"(deduping against {len(dedupe_domains)} known domains)..."
+        )
+
+        for cand in candidates:
+            if lang_accepted >= max_prospects:
+                break
+            domain = cand["domain"]
+            if domain in dedupe_domains or domain in seen_run_domains:
+                skipped_duplicates += 1
+                continue
+            seen_run_domains.add(domain)
+
+            if delay > 0 and scanned_count > 0:
+                time.sleep(delay)
+
+            result = scan_prospect_domain(
+                domain,
+                language=lang,
+                source=cand.get("source", "discovery"),
+            )
+            scanned_count += 1
+            all_results.append(result)
+
+            if result["parked"]:
+                rejected_parked += 1
+                print(f"  ✗ Rejected parked domain: {domain}")
+                continue
+
+            if not result["is_relevant"]:
+                rejected_low_relevance += 1
+                print(
+                    f"  ✗ Rejected low football relevance ({result['relevance_score']}): {domain}"
+                )
+                continue
+
+            primary_email = result.get("primary_email", "")
+            if primary_email and primary_email.lower() in existing_emails:
+                skipped_duplicates += 1
+                continue
+            if primary_email:
+                existing_emails.add(primary_email.lower())
+
+            payload_item = build_verified_prospect_payload(result)
+            accepted_payloads.append(payload_item)
+            lang_accepted += 1
+            status_hint = "READY" if payload_item["mxVerified"] else "NEEDS_FALLBACK"
+            print(
+                f"  ✓ [{lang.upper()}] {domain} ({result['company']}) -> "
+                f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
+            )
+
+    push_response = None
+    if push_verified and not dry_run and accepted_payloads:
+        print(f"📤 Pushing {len(accepted_payloads)} verified prospects to Google Sheet...")
+        push_response = push_verified_prospects_batch(accepted_payloads)
+        print(f"-> Batch push result: {'SUCCESS' if push_response else 'FAILED'}")
+
+    if csv_out:
+        _write_results_csv(csv_out, all_results)
+
+    summary = {
+        "languages": list(languages),
+        "dry_run": dry_run,
+        "scanned": scanned_count,
+        "accepted": len(accepted_payloads),
+        "skipped_duplicates": skipped_duplicates,
+        "rejected_parked": rejected_parked,
+        "rejected_low_relevance": rejected_low_relevance,
+        "prospects": accepted_payloads,
+        "push_response": push_response,
+    }
+    if json_out:
+        with open(json_out, "w", encoding="utf-8") as fh:
+            json.dump(summary, fh, indent=2, ensure_ascii=False)
+
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint for scanning prospect domains."""
+    """CLI entrypoint for scanning or discovering prospect domains."""
     parser = build_arg_parser()
     parsed = parser.parse_args(argv)
+
+    delay = max(0.0, float(parsed.delay))
+
+    if parsed.discover:
+        if parsed.lang == "both":
+            languages: tuple[str, ...] = ("en", "es")
+        elif parsed.lang in ("en", "es"):
+            languages = (parsed.lang,)
+        else:
+            languages = ("es",) if parsed.is_spanish else ("en",)
+
+        summary = run_discovery_pipeline(
+            languages=languages,
+            max_prospects=max(1, int(parsed.max_prospects)),
+            dedupe_csv_paths=parsed.dedupe_csv,
+            delay=delay,
+            dry_run=bool(parsed.dry_run),
+            push_verified=bool(parsed.push_verified or parsed.push),
+            csv_out=parsed.csv_out,
+            json_out=parsed.json_out,
+        )
+        print(
+            f"\n✅ Discovery complete: scanned={summary['scanned']}, "
+            f"accepted={summary['accepted']}, skipped_duplicates={summary['skipped_duplicates']}, "
+            f"rejected_parked={summary['rejected_parked']}, "
+            f"rejected_low_relevance={summary['rejected_low_relevance']}."
+        )
+        return 0
 
     raw_domains: list[str] = list(parsed.domains)
     if parsed.input_file:
@@ -808,7 +1149,6 @@ def main(argv: list[str] | None = None) -> int:
     dedupe_domains = (
         _load_dedupe_domains_from_csv(parsed.dedupe_csv) if parsed.dedupe_csv else set()
     )
-    delay = max(0.0, float(parsed.delay))
 
     print(
         f"🚀 Scanning {len(raw_domains)} domains (Language: {'ES' if parsed.is_spanish else 'EN'})..."
@@ -846,7 +1186,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Contact Forms: {result['contact_forms']}")
         print(f"Social Links: {result['socials']}")
 
-        if parsed.push:
+        if parsed.push and not parsed.dry_run:
             print(f"Pushing {result['domain']} to Google Sheet...")
             ok = push_to_google_sheet(result["domain"], is_spanish=parsed.is_spanish)
             print(f"-> Result: {'SUCCESS' if ok else 'FAILED'}")

@@ -15,6 +15,7 @@ import csv
 import json
 import os
 import re
+import shutil
 import sys
 from collections import defaultdict
 from datetime import datetime, timedelta, UTC
@@ -23,7 +24,6 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-from scripts.build_geo_surfaces import format_localized_list, get_var_mode_lists
 from scripts.jsonld_graph import (
     ORG_ID,
     WEBSITE_ID,
@@ -1606,55 +1606,75 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
     for diff_key, diff_title, diff_color, diff_desc in diff_meta:
         qs = questions_by_diff[diff_key]
         cards = []
+        src_lbl = (
+            "Fuente: Transfermarkt · Verificado" if is_es else "Source: Transfermarkt · Verified"
+        )
         for item in qs:
             q_text = item["q_es"] if is_es else item["q_en"]
             a_text = item["a_es"] if is_es else item["a_en"]
             topic = item["topic_es"] if is_es else item["topic_en"]
             mode_name = item["mode_es"] if is_es else item["mode_en"]
             mode_href = f"{game_prefix}{item['mode_id']}.html"
-            cards.append(f"""                <article class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
-                        <span class="px-2.5 py-0.5 rounded-full border" style="background:{diff_color}18;border-color:{diff_color}55;color:{diff_color}">Q{q_counter} · {esc(topic)}</span>
-                        <a href="{mode_href}" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">{esc(play_prefix)} {esc(mode_name)} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
-                    </div>
-                    <details class="group">
-                        <summary class="cursor-pointer list-none flex items-start justify-between gap-3 font-title font-bold text-base text-on-background leading-snug">
-                            <span>{esc(q_text)}</span>
-                            <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                        </summary>
-                        <div class="mt-3 pt-3 border-t border-white/10 space-y-2">
-                            <p class="font-body text-sm text-on-background leading-relaxed">{esc(a_text)}</p>
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-on-surface-variant">
-                                <span>{"Fuente: Transfermarkt · Verificado" if is_es else "Source: Transfermarkt · Verified"}</span>
-                                <a href="{mode_href}" class="text-accent hover:underline inline-flex items-center gap-1">{esc(play_prefix)} {esc(mode_name)} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
-                            </div>
-                        </div>
-                    </details>
-                </article>""")
+            play_lbl = f"{esc(play_prefix)} {esc(mode_name)}"
+            cards.append(
+                f'<article class="fa-qcard">'
+                f'<div class="fa-qmeta">'
+                f'<span class="fa-qbadge fa-qbadge-{diff_key}">Q{q_counter} · {esc(topic)}</span>'
+                f'<a href="{mode_href}" class="fa-qlink">{play_lbl} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+                f"</div>"
+                f"<details>"
+                f'<summary class="fa-qsum"><span>{esc(q_text)}</span><span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+                f'<div class="fa-qbody"><p>{esc(a_text)}</p>'
+                f'<div class="fa-qfoot"><span>{src_lbl}</span>'
+                f'<a href="{mode_href}" class="fa-qlink-acc">{play_lbl} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+                f"</div></div></details></article>"
+            )
             q_counter += 1
 
-        sections_html.append(f"""        <section id="tier-{diff_key}" class="space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
-                <div>
-                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase" style="color:{diff_color}">{esc(diff_title)} ({len(qs)})</h2>
-                    <p class="font-body text-sm text-on-surface-variant mt-1">{esc(diff_desc)}</p>
-                </div>
-                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{esc(reveal_label)}</span>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-{chr(10).join(cards)}
-            </div>
-        </section>""")
+        sections_html.append(
+            f'<section id="tier-{diff_key}" class="space-y-5">\n'
+            f'<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">\n'
+            f'<div><h2 class="font-headline text-2xl sm:text-3xl italic uppercase" style="color:{diff_color}">{esc(diff_title)} ({len(qs)})</h2>'
+            f'<p class="font-body text-sm text-on-surface-variant mt-1">{esc(diff_desc)}</p></div>\n'
+            f'<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{esc(reveal_label)}</span>\n'
+            f"</div>\n"
+            f'<div class="grid grid-cols-1 md:grid-cols-2 gap-4">\n'
+            + "\n".join(cards)
+            + "\n</div>\n</section>"
+        )
 
     faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-5 border border-white/10 group">
-                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-title font-bold text-base text-on-background">
-                        <span>{esc(q)}</span>
-                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                    </summary>
-                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">{esc(a)}</p>
-                </details>"""
+        f'<details class="fa-faq"><summary class="fa-qsum"><span>{esc(q)}</span>'
+        f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+        f"<p>{esc(a)}</p></details>"
         for q, a in faqs
+    )
+
+    strategy_guides = (
+        [
+            ("/es/guias/estrategia-mas-o-menos/", "Estrategia Más o Menos"),
+            ("/es/guias/estrategia-destino-de-fichaje/", "Estrategia Destino de Fichaje"),
+            ("/es/guias/estrategia-once-inicial/", "Estrategia Once Inicial"),
+            ("/es/guias/estrategia-top-fichajes/", "Estrategia Top Fichajes"),
+            ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria"),
+        ]
+        if is_es
+        else [
+            ("/guides/more-or-less-strategy/", "More or Less Strategy"),
+            ("/guides/transfer-destination-strategy/", "Transfer Destination Strategy"),
+            ("/guides/linem-up-strategy/", "Lin'em Up Strategy"),
+            ("/guides/top-transfers-strategy/", "Top Transfers Strategy"),
+            ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives"),
+        ]
+    )
+    guides_strip_html = "\n".join(
+        f'<a href="{href}" class="fa-dlink">'
+        f'<span class="font-title text-sm font-bold text-on-background">{esc(label)}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for href, label in strategy_guides
+    )
+    guides_heading = (
+        "GUÍAS DE ESTRATEGIA Y ALTERNATIVAS" if is_es else "STRATEGY & ALTERNATIVES GUIDES"
     )
 
     answers_href = ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"]
@@ -1674,6 +1694,8 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         og_type="website",
+        compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -1713,6 +1735,13 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modifi
 
 {chr(10).join(sections_html)}
 
+        <section id="strategy-guides" class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{guides_heading}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{guides_strip_html}
+            </div>
+        </section>
+
         <section id="faq" class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
             <div class="space-y-3">
@@ -1742,17 +1771,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     today_str = answers_data["today_str"]
     yest_str = answers_data["yesterday_str"]
     cards = answers_data["cards"]
-    archive_dates = answers_data["archive_dates"]
-    archive_rows = answers_data["archive_rows"]
     recap_days = answers_data.get("recap_days", [])
     mode_count = len(cards)
     linem_name = next(
         (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "linem_up"),
         "Once Inicial" if is_es else "Lin'em Up",
-    )
-    teammates_name = next(
-        (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "teammates"),
-        "Compañeros" if is_es else "Teammates",
     )
     card_names = [c["name_es"] if is_es else c["name_en"] for c in cards]
     if len(card_names) > 1:
@@ -1760,10 +1783,6 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         mode_list_str = ", ".join(card_names[:-1]) + conj + card_names[-1]
     else:
         mode_list_str = card_names[0] if card_names else ""
-
-    var_modes, fixed_modes = get_var_mode_lists(games=answers_data.get("games"), lang=lang)
-    var_list_str = format_localized_list(var_modes, lang=lang)
-    fixed_list_str = format_localized_list(fixed_modes, lang=lang)
 
     if is_es:
         title = f"Respuestas de Ayer ({yest_str}) y Archivo 7 Días | Playmaker"
@@ -1792,33 +1811,6 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"desde ayer hasta hace una semana, con datos de Transfermarkt actualizados a junio de 2026 y reinicio "
             f"diario a las 00:00 UTC."
         )
-        editorial_heading = "CÓMO FUNCIONA EL ARCHIVO DE 7 DÍAS Y LA POLÍTICA ANTIESPOILERS"
-        editorial_paragraphs = [
-            (
-                "Todos los modos de Playmaker se actualizan de forma sincronizada a las 00:00 UTC cada día. "
-                "Cuando un reto pasa al historial del día anterior, nuestro compilador automático "
-                "publica su resumen verificado en esta página y habilita el acceso al tablero jugable en la "
-                "tabla inferior de 7 días. De este modo puedes comprobar una respuesta que fallaste ayer sin "
-                "arriesgarte a ver soluciones de los tableros activos de hoy."
-            ),
-            (
-                f"Cada cifra de traspaso, lista de máximos goleadores, trayectoria inversa, compañero compartido "
-                f"y alineación titular procede de las bases de datos verificadas de Transfermarkt (actualizadas "
-                f"a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}. En los {len(var_modes)} "
-                f"modos con VAR activo ({var_list_str}), si durante una partida encuentras un traspaso o aparición "
-                f"discutida puedes pulsar Revisar VAR para revisar el registro en tiempo real sin necesidad de "
-                f"crear cuenta; en los {len(fixed_modes)} modos de respuesta fija ({fixed_list_str}), utiliza el "
-                f"botón Reportar Problema."
-            ),
-            (
-                f"Revisar las soluciones del día anterior también te ayuda a dominar los patrones de los {mode_count} modos: "
-                f"en Top Fichajes y Conexión de Clubes los traspasos se ordenan por importe en euros sin cesiones; "
-                f"en Jugó Con las cinco pistas progresan desde el 20.º hasta el #1 compañero con más partidos "
-                f"oficiales; en {teammates_name} debes identificar 10 compañeros por retrato sin límite de vidas; "
-                f"en Pasaporte FC el cuarto sello exige un unicornio poco común; y en {linem_name} los dorsales y "
-                f"formaciones revelan a los seis titulares ocultos. Vuelve cada día tras las 00:00 UTC."
-            ),
-        ]
         faqs = [
             (
                 "¿Por qué no aparecen las respuestas de los puzzles de hoy en esta página?",
@@ -1834,7 +1826,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             (
                 "¿Están todas las respuestas respaldadas por fuentes oficiales?",
                 f"Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
-                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}.",
+                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}; "
+                f"los modos con VAR incluyen Revisar VAR y los modos de respuesta fija incluyen Reportar Problema.",
             ),
             (
                 "¿A qué hora se actualizan las respuestas de ayer?",
@@ -1875,30 +1868,6 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"records updated to June 2026, official UEFA and FIFA match sheets for {linem_name}, and built-in "
             f"VAR appeal checks on VAR-enabled modes with zero sign-up."
         )
-        editorial_heading = "HOW PLAYMAKER'S 7-DAY ARCHIVE & SPOILER-SAFE RECAP WORK"
-        editorial_paragraphs = [
-            (
-                "Every Playmaker daily football game resets simultaneously at 00:00 UTC. Once a board rotates "
-                "into yesterday's slot, our automated build compiles its verified solution into "
-                "this spoiler-safe recap hub while keeping today's live boards completely untouched. Every "
-                "answer stays collapsed by default so you can inspect only the specific mode you missed."
-            ),
-            (
-                f"All transfer fees, Golden Boot leaderboards, reverse career timelines, teammate appearance "
-                f"counts, club nationality pools, and classic starting XIs are grounded in verified Transfermarkt "
-                f"records (updated to June 2026) alongside official UEFA and FIFA match sheets for {linem_name}. "
-                f"Use the 7-day archive table below to replay any missed puzzle from the past week in your "
-                f"browser with zero sign-up or paywall."
-            ),
-            (
-                f"Studying yesterday's recaps is also one of the fastest ways to sharpen your instincts across "
-                f"all {mode_count} modes: Top Transfers and Club Connect rank permanent non-loan fees in Euros; Played "
-                f"With climbs from the 20th most frequent teammate up to #1; {teammates_name} tests 10 portrait "
-                f"rounds alongside a featured star; Passport FC escalates to rare 1- or 2-player Unicorns; and "
-                f"{linem_name} pairs shirt numbers with tactical formations to deduce six hidden starters. Return "
-                f"after 00:00 UTC daily to protect your local arcade streak or practice in our Football Trivia Bank."
-            ),
-        ]
         faqs = [
             (
                 "Why are today's live Playmaker puzzle answers excluded from this page?",
@@ -1987,6 +1956,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     }
 
     cards_html = []
+    puzzle_lbl = "RETO" if is_es else "PUZZLE"
     for c in cards:
         col = c["color"]
         mname = c["name_es"] if is_es else c["name_en"]
@@ -2002,50 +1972,34 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
         play_yest_lbl = "Jugar tablero de ayer" if is_es else "Play yesterday's board"
 
-        bullet_items = "\n".join(
-            f'                            <li class="font-body text-sm text-on-background leading-relaxed">{esc(b)}</li>'
-            for b in bullets
+        bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
+        cards_html.append(
+            f'<article class="fa-acard">'
+            f"<div>"
+            f'<div class="fa-ahead">'
+            f'<div class="fa-aicon" style="background:{col}18;border-color:{col}40;color:{col}">'
+            f'<span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span></div>'
+            f'<div><h3 class="fa-atitle" style="color:{col}">{esc(mname)}</h3>'
+            f'<div class="fa-asub">{puzzle_lbl} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div></div>'
+            f"</div>"
+            f'<p class="fa-aprompt">{esc(prompt)}</p>'
+            f'<details class="fa-adetails">'
+            f'<summary class="fa-asum"><span class="fa-asum-l">'
+            f'<span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>'
+            f"<span>{esc(toggle_lbl)}</span></span>"
+            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<ul class="fa-alist">{bullet_items}</ul></details>'
+            f"</div>"
+            f'<div class="fa-afoot">'
+            f'<a href="{live_href}" class="fa-actl" style="color:{col}"><span>{esc(play_today_lbl)}</span>'
+            f'<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span></a>'
+            f'<a href="{d1_href}" class="fa-actr"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
+            f"<span>{esc(play_yest_lbl)}</span></a>"
+            f"</div></article>"
         )
-        cards_html.append(f"""                <article class="glass-card rounded-2xl p-6 border border-white/10 flex flex-col justify-between gap-4">
-                    <div class="space-y-3">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-lg flex items-center justify-center border shrink-0" style="background:{col}18;border-color:{col}40;color:{col}">
-                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span>
-                                </div>
-                                <div>
-                                    <h3 class="font-headline text-2xl italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
-                                    <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"PUZZLE" if not is_es else "RETO"} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div>
-                                </div>
-                            </div>
-                        </div>
-                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(prompt)}</p>
-                        <details class="rounded-xl bg-black/40 border border-white/10 p-4 group">
-                            <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-mono text-xs uppercase tracking-wider text-on-background">
-                                <span class="inline-flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>
-                                    <span>{esc(toggle_lbl)}</span>
-                                </span>
-                                <span class="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                            </summary>
-                            <ul class="mt-3 pt-3 border-t border-white/10 space-y-1.5 list-disc list-inside">
-{bullet_items}
-                            </ul>
-                        </details>
-                    </div>
-                    <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 font-mono text-xs uppercase tracking-wider">
-                        <a href="{live_href}" class="inline-flex items-center gap-1.5 font-bold hover:underline" style="color:{col}">
-                            <span>{esc(play_today_lbl)}</span>
-                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                        </a>
-                        <a href="{d1_href}" class="text-on-surface-variant hover:text-on-background transition-colors inline-flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
-                            <span>{esc(play_yest_lbl)}</span>
-                        </a>
-                    </div>
-                </article>""")
 
-    recap_days_html = []
+    dated_archive_prefix = "/es/respuestas/" if is_es else "/answers/"
+    recap_links_html = []
     for day in recap_days:
         d_off = day["offset"]
         d_str = day["date_str"]
@@ -2057,85 +2011,20 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             if is_es
             else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
         )
-        summary_title = (
-            f"Soluciones del {d_str} UTC ({len(entries)} resueltos)"
-            if is_es
-            else f"Solutions for {d_str} UTC ({len(entries)} solved)"
+        count_lbl = f"{len(entries)} soluciones" if is_es else f"{len(entries)} solved boards"
+        dated_href = f"{dated_archive_prefix}{d_str}/"
+        recap_links_html.append(
+            f'<a id="recap-d{d_off}" data-recap-date="{esc(d_str)}" href="{dated_href}" class="fa-dlink">'
+            f'<div><div class="fa-asub text-[#00f0ff]">{esc(day_tag)}</div>'
+            f'<div class="font-title font-bold text-sm text-on-background">{esc(d_str)} UTC</div>'
+            f'<div class="fa-asub">{esc(count_lbl)}</div></div>'
+            f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         )
-        entry_cards_html = []
-        for entry in entries:
-            col = entry["color"]
-            mname = entry["name_es"] if is_es else entry["name_en"]
-            prompt = entry["prompt_es"] if is_es else entry["prompt_en"]
-            bullets = entry["bullets_es"] if is_es else entry["bullets_en"]
-            arch_href = entry["href_es"] if is_es else entry["href_en"]
-            play_arch_lbl = "Jugar archivo" if is_es else "Play archive"
-            bullet_lis = "\n".join(
-                f'                                    <li class="font-body text-xs sm:text-sm text-on-background leading-relaxed">{esc(b)}</li>'
-                for b in bullets
-            )
-            entry_cards_html.append(f"""                            <div class="rounded-xl bg-black/40 border border-white/10 p-4 space-y-2.5">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div>
-                                        <h3 class="font-headline text-lg italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
-                                        <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"RETO" if is_es else "PUZZLE"} #{entry["puzzle_num"]} · {esc(d_str)} UTC</div>
-                                    </div>
-                                    <a href="{arch_href}" class="shrink-0 font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 text-on-surface-variant transition-colors inline-flex items-center gap-1">
-                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">history</span>
-                                        <span>{esc(play_arch_lbl)}</span>
-                                    </a>
-                                </div>
-                                <p class="font-body text-xs sm:text-sm text-on-surface-variant leading-relaxed">{esc(prompt)}</p>
-                                <ul class="pt-2 border-t border-white/10 space-y-1 list-disc list-inside">
-{bullet_lis}
-                                </ul>
-                            </div>""")
-        recap_days_html.append(f"""                <details id="recap-d{d_off}" data-recap-date="{esc(d_str)}" class="glass-card rounded-2xl p-5 border border-white/10 group">
-                    <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 font-title font-bold text-base text-on-background">
-                        <span class="inline-flex flex-wrap items-center gap-2.5">
-                            <span class="px-2.5 py-0.5 rounded-full bg-[#00f0ff]/15 border border-[#00f0ff]/40 font-mono text-[11px] uppercase tracking-wider text-[#00f0ff]">{esc(day_tag)}</span>
-                            <span>{esc(summary_title)}</span>
-                        </span>
-                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                    </summary>
-                    <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-4">
-{chr(10).join(entry_cards_html)}
-                    </div>
-                </details>""")
-
-    date_headers = "\n".join(
-        f'                            <th scope="col" class="py-2.5 px-2 text-center font-mono text-[11px]">d{idx}<br/><span class="text-on-surface-variant font-normal">{esc(dstr[5:])}</span></th>'
-        for idx, dstr in enumerate(archive_dates, start=1)
-    )
-    archive_rows_html = []
-    for row in archive_rows:
-        mname = row["name_es"] if is_es else row["name_en"]
-        col = row["color"]
-        cells_html = []
-        for cell in row["cells"]:
-            href = cell["href_es"] if is_es else cell["href_en"]
-            pnum = cell["puzzle_num"]
-            if pnum is not None:
-                cells_html.append(
-                    f'<td class="py-2.5 px-2 text-center"><a href="{href}" class="inline-block px-2 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 transition-colors">#{pnum}</a></td>'
-                )
-            else:
-                cells_html.append(
-                    '<td class="py-2.5 px-2 text-center text-on-surface-variant">—</td>'
-                )
-        archive_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-2.5 pr-4 font-bold whitespace-nowrap" style="color:{col}">{esc(mname)}</td>
-                            {"".join(cells_html)}
-                        </tr>""")
 
     faq_html = "\n".join(
-        f"""                <details class="glass-card rounded-xl p-5 border border-white/10 group">
-                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-title font-bold text-base text-on-background">
-                        <span>{esc(q)}</span>
-                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                    </summary>
-                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">{esc(a)}</p>
-                </details>"""
+        f'<details class="fa-faq"><summary class="fa-qsum"><span>{esc(q)}</span>'
+        f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+        f"<p>{esc(a)}</p></details>"
         for q, a in faqs
     )
 
@@ -2156,6 +2045,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         asset_prefix=asset_prefix,
         jsonld_obj=jsonld_obj,
         og_type="website",
+        compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -2163,91 +2054,312 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     return f"""{head_html}
 <body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
 {header_html}
-    <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
-        <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
-            <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
-            <span aria-hidden="true">/</span>
-            <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
-        </nav>
-
-        <section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
-                <span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
-            <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
-            <div class="rounded-xl bg-[#10b981]/10 border border-[#10b981]/40 px-4 py-3 flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#10b981] text-[20px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
-                <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
-            </div>
-            <div class="flex flex-wrap gap-3 pt-1">
-                <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
-                <a href="#seven-day-solutions" class="px-4 py-2 rounded-xl bg-[#a855f7]/15 border border-[#a855f7]/40 text-[#a855f7] font-mono text-xs uppercase tracking-wider hover:bg-[#a855f7]/25 transition-colors">{"Recap 7 Días por Fecha" if is_es else "7-Day Dated Recap"}</a>
-                <a href="#seven-day-archive" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivo Jugable de 7 Días" if is_es else "7-Day Playable Archive"}</a>
-                <a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
-                    <span>{esc(trivia_lbl)}</span>
-                </a>
-            </div>
-        </section>
-
-        <section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
-            <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
-        </section>
-
-        <section id="yesterday-answers" class="space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
-                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
-                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+<main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
+<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+<a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+<span aria-hidden="true">/</span>
+<span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
+</nav>
+<section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
+<span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
+</div>
+<h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+<p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
+<div class="rounded-xl bg-[#10b981]/10 border border-[#10b981]/40 px-4 py-3 flex items-start gap-3">
+<span class="material-symbols-outlined text-[#10b981] text-[20px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
+<p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
+</div>
+<div class="flex flex-wrap gap-3 pt-1">
+<a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
+<a href="#seven-day-solutions" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivos por Fecha (7 Días)" if is_es else "7-Day Dated Archives"}</a>
+<a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
+<span>{esc(trivia_lbl)}</span>
+</a>
+</div>
+</section>
+<section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
+<p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
+</section>
+<section id="yesterday-answers" class="space-y-5">
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
+<h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
+<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 {chr(10).join(cards_html)}
-            </div>
-        </section>
-
-        <section id="seven-day-solutions" class="space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
-                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"RECAP DE SOLUCIONES DE 7 DÍAS POR FECHA (d1–d7)" if is_es else "7-DAY DATED SOLUTIONS RECAP (d1–d7)"}</h2>
-                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Cerrado por defecto · Sin spoilers de hoy" if is_es else "Collapsed by default · Zero today spoilers"}</span>
-            </div>
-            <div class="space-y-3">
-{chr(10).join(recap_days_html)}
-            </div>
-        </section>
-
-        <section id="seven-day-archive" class="space-y-4">
-            <h2 id="archive-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"ARCHIVO JUGABLE DE 7 DÍAS (d1–d7)" if is_es else "7-DAY PLAYABLE ARCHIVE (d1–d7)"}</h2>
-            <div class="glass-card rounded-2xl p-4 sm:p-6 border border-white/10 overflow-x-auto">
-                <table aria-labelledby="archive-table-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                    <thead>
-                        <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">
-                            <th scope="col" class="py-2.5 pr-4">{"Modo de Juego" if is_es else "Game Mode"}</th>
-{date_headers}
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5">
-{chr(10).join(archive_rows_html)}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
-            <h2 class="font-headline text-2xl italic uppercase text-accent">{esc(editorial_heading)}</h2>
-            {"".join(f'<p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>' for p in editorial_paragraphs)}
-        </section>
-
-        <section id="faq" class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
-            <div class="space-y-3">
+</div>
+</section>
+<section id="seven-day-solutions" class="space-y-4">
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
+<h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"ARCHIVOS DE RESPUESTAS POR FECHA (7 DÍAS)" if is_es else "7-DAY DATED ANSWER ARCHIVES"}</h2>
+<span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Página dedicada por fecha UTC · Con tableros jugables" if is_es else "Dedicated UTC archive pages · With playable boards"}</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+{chr(10).join(recap_links_html)}
+</div>
+</section>
+<section id="faq" class="space-y-4">
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+<div class="space-y-3">
 {faq_html}
-            </div>
-        </section>
-    </main>
+</div>
+</section>
+</main>
 {footer_html}
 """
+
+
+def render_dated_answers_archive_page(
+    hubs_mod, answers_data, day_entry, prev_date=None, next_date=None, lang="en"
+):
+    """Renders a dedicated dated spoiler-safe recap page at /answers/YYYY-MM-DD/ or /es/respuestas/YYYY-MM-DD/."""
+    esc = hubs_mod.esc
+    SITE_URL = hubs_mod.SITE_URL
+
+    is_es = lang == "es"
+    d_off = day_entry["offset"]
+    d_str = day_entry["date_str"]
+    entries = day_entry.get("entries", [])
+    today_str = answers_data["today_str"]
+    archive_dates = answers_data["archive_dates"]
+
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = f"/answers/{d_str}/"
+    es_path = f"/es/respuestas/{d_str}/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    answers_index_path = ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"]
+    answers_index_url = f"{SITE_URL}{answers_index_path}"
+    game_prefix = "/es/games/" if is_es else "/games/"
+    dated_prefix = "/es/respuestas/" if is_es else "/answers/"
+
+    if is_es:
+        title = f"Respuestas Playmaker ({d_str}) | Archivo"
+        description = (
+            f"Respuestas verificadas en Transfermarkt para {len(entries)} tableros archivados de "
+            f"Playmaker del {d_str} UTC, sin spoilers de hoy y con archivo jugable."
+        )
+        h1 = f"RESPUESTAS DE PLAYMAKER · {d_str}"
+        day_label = "Ayer" if d_off == 1 else f"Hace {d_off} días"
+        hero_sub = (
+            f"Recap verificado con {len(entries)} soluciones del {d_str} UTC ({day_label}). "
+            f"Los retos activos de hoy ({today_str} UTC) están estrictamente excluidos."
+        )
+        index_lbl = "Todas las Respuestas"
+        prev_lbl = f"← {prev_date}" if prev_date else ""
+        next_lbl = f"{next_date} →" if next_date else ""
+    else:
+        title = f"Playmaker Answers ({d_str}) | Daily Archive"
+        description = (
+            f"Verified Transfermarkt answers for {len(entries)} archived football boards "
+            f"from {d_str} UTC. Zero today spoilers, plus playable archive links."
+        )
+        h1 = f"PLAYMAKER ANSWERS · {d_str}"
+        day_label = "Yesterday" if d_off == 1 else f"{d_off} days ago"
+        hero_sub = (
+            f"Verified spoiler-safe solutions for {len(entries)} archived boards from {d_str} UTC "
+            f"({day_label}). Today's live boards ({today_str} UTC) are strictly excluded."
+        )
+        index_lbl = "All Answers"
+        prev_lbl = f"← {prev_date}" if prev_date else ""
+        next_lbl = f"{next_date} →" if next_date else ""
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(lang=lang),
+            build_website_node(lang=lang),
+            {
+                "@type": "CollectionPage",
+                "@id": canonical_url,
+                "name": title.split(" | ")[0],
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": d_str,
+                "dateModified": today_str,
+                "isPartOf": {"@id": WEBSITE_ID},
+                "publisher": {"@id": ORG_ID},
+                "mainEntity": {"@id": itemlist_id},
+                "breadcrumb": {"@id": breadcrumb_id},
+            },
+            {
+                "@type": "ItemList",
+                "@id": itemlist_id,
+                "name": f"Respuestas de Playmaker ({d_str} UTC)"
+                if is_es
+                else f"Playmaker Answers ({d_str} UTC)",
+                "numberOfItems": len(entries),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": f"{e['name_es'] if is_es else e['name_en']} #{e['puzzle_num']} ({d_str})",
+                        "url": f"{SITE_URL}{game_prefix}{e['id']}.html",
+                    }
+                    for idx, e in enumerate(entries, start=1)
+                ],
+            },
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Respuestas de Ayer" if is_es else "Yesterday's Answers", answers_index_url),
+                    (f"{d_str} UTC", canonical_url),
+                ],
+                node_id=breadcrumb_id,
+            ),
+        ],
+    }
+
+    puzzle_lbl = "RETO" if is_es else "PUZZLE"
+    play_arch_lbl = "Jugar archivo" if is_es else "Play archive board"
+    cards_html = []
+    for entry in entries:
+        col = entry["color"]
+        mname = entry["name_es"] if is_es else entry["name_en"]
+        prompt = entry["prompt_es"] if is_es else entry["prompt_en"]
+        bullets = entry["bullets_es"] if is_es else entry["bullets_en"]
+        arch_href = entry["href_es"] if is_es else entry["href_en"]
+        live_href = f"{game_prefix}{entry['id']}.html"
+        toggle_lbl = (
+            f"Revelar solución ({d_str} · #{entry['puzzle_num']})"
+            if is_es
+            else f"Reveal solution ({d_str} · #{entry['puzzle_num']})"
+        )
+        play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
+        bullet_items = "".join(f"<li>{esc(b)}</li>" for b in bullets)
+        cards_html.append(
+            f'<article class="fa-acard">'
+            f"<div>"
+            f'<div class="fa-ahead">'
+            f'<div class="fa-aicon" style="background:{col}18;border-color:{col}40;color:{col}">'
+            f'<span class="material-symbols-outlined text-[22px]" aria-hidden="true">{entry["icon"]}</span></div>'
+            f'<div><h2 class="fa-atitle" style="color:{col}">{esc(mname)}</h2>'
+            f'<div class="fa-asub">{puzzle_lbl} #{entry["puzzle_num"]} · {esc(d_str)} UTC</div></div>'
+            f"</div>"
+            f'<p class="fa-aprompt">{esc(prompt)}</p>'
+            f'<details class="fa-adetails">'
+            f'<summary class="fa-asum"><span class="fa-asum-l">'
+            f'<span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>'
+            f"<span>{esc(toggle_lbl)}</span></span>"
+            f'<span class="material-symbols-outlined fa-chev" aria-hidden="true">expand_more</span></summary>'
+            f'<ul class="fa-alist">{bullet_items}</ul></details>'
+            f"</div>"
+            f'<div class="fa-afoot">'
+            f'<a href="{live_href}" class="fa-actl" style="color:{col}"><span>{esc(play_today_lbl)}</span>'
+            f'<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span></a>'
+            f'<a href="{arch_href}" class="fa-actr"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>'
+            f"<span>{esc(play_arch_lbl)}</span></a>"
+            f"</div></article>"
+        )
+
+    nav_buttons = []
+    if prev_date:
+        nav_buttons.append(
+            f'<a rel="prev" href="{dated_prefix}{prev_date}/" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(prev_lbl)}</a>'
+        )
+    nav_buttons.append(
+        f'<a href="{answers_index_path}" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{esc(index_lbl)}</a>'
+    )
+    if next_date:
+        nav_buttons.append(
+            f'<a rel="next" href="{dated_prefix}{next_date}/" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors">{esc(next_lbl)}</a>'
+        )
+
+    date_pills = []
+    for idx, adate in enumerate(archive_dates, start=1):
+        is_curr = adate == d_str
+        cls = (
+            "px-3 py-1.5 rounded-lg bg-accent/20 border border-accent/50 text-accent font-mono text-xs font-bold"
+            if is_curr
+            else "px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-on-surface-variant hover:border-accent/40 hover:text-on-background font-mono text-xs transition-colors"
+        )
+        aria = ' aria-current="page"' if is_curr else ""
+        date_pills.append(
+            f'<a href="{dated_prefix}{adate}/" class="{cls}"{aria}>d{idx} · {esc(adate)}</a>'
+        )
+
+    head_html = hubs_mod.render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        og_type="website",
+        compact_jsonld=True,
+        extra_stylesheets=(f"{asset_prefix}games/hub-cards.min.css?v={hubs_mod.ASSET_VERSION}",),
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+{header_html}
+<main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-10">
+<nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant">
+<a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+<span aria-hidden="true">/</span>
+<a href="{answers_index_path}" class="hover:text-accent transition-colors">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</a>
+<span aria-hidden="true">/</span>
+<span class="text-on-background">{esc(d_str)} UTC</span>
+</nav>
+<section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">calendar_today</span>
+<span>{"ARCHIVO SIN SPOILERS" if is_es else "SPOILER-SAFE ARCHIVE"} · {esc(d_str)} UTC · d{d_off}</span>
+</div>
+<h1 class="font-headline text-4xl sm:text-5xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+<p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
+<nav aria-label="{"Navegación por fecha" if is_es else "Date navigation"}" class="flex flex-wrap items-center gap-3 pt-1">
+{"".join(nav_buttons)}
+</nav>
+</section>
+<section id="dated-answers" data-archive-date="{esc(d_str)}" class="space-y-5">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+{chr(10).join(cards_html)}
+</div>
+</section>
+<section class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+<h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{"OTRAS FECHAS DEL ARCHIVO DE 7 DÍAS" if is_es else "OTHER DATES IN THE 7-DAY ARCHIVE"}</h2>
+<div class="flex flex-wrap gap-2">
+{"".join(date_pills)}
+</div>
+</section>
+</main>
+{footer_html}
+"""
+
+
+_DATED_ARCHIVE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def prune_stale_dated_archives(root_dir, valid_dates):
+    """Removes YYYY-MM-DD directories under answers/ and es/respuestas/ outside the active 7-day window."""
+    keep = set(valid_dates or ())
+    removed = []
+    for base_rel in ("answers", os.path.join("es", "respuestas")):
+        base_dir = os.path.join(root_dir, base_rel)
+        if not os.path.isdir(base_dir):
+            continue
+        for entry in sorted(os.listdir(base_dir)):
+            if not _DATED_ARCHIVE_DIR_RE.match(entry):
+                continue
+            full_path = os.path.join(base_dir, entry)
+            if os.path.isdir(full_path) and entry not in keep:
+                shutil.rmtree(full_path)
+                removed.append(os.path.join(base_rel, entry))
+    return removed
 
 
 def generate_trivia_and_answer_hubs(
@@ -2261,6 +2373,7 @@ def generate_trivia_and_answer_hubs(
     exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
     questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx, games=games)
     answers_data = build_yesterday_answers_data(games, resolved_fn, resolved_date)
+    answers_data["games"] = games
 
     written = []
     date_modified = resolved_date.isoformat()
@@ -2298,4 +2411,41 @@ def generate_trivia_and_answer_hubs(
             render_answers_hub(hubs_mod, answers_data, lang="es"),
         )
     )
+
+    recap_days = answers_data.get("recap_days", [])
+    for idx, day_entry in enumerate(recap_days):
+        d_str = day_entry["date_str"]
+        # recap_days is ordered d1 (newest) .. d7 (oldest)
+        next_date = recap_days[idx - 1]["date_str"] if idx > 0 else None
+        prev_date = recap_days[idx + 1]["date_str"] if idx + 1 < len(recap_days) else None
+        written.append(
+            hubs_mod.write_page(
+                root_dir,
+                f"/answers/{d_str}/",
+                render_dated_answers_archive_page(
+                    hubs_mod,
+                    answers_data,
+                    day_entry,
+                    prev_date=prev_date,
+                    next_date=next_date,
+                    lang="en",
+                ),
+            )
+        )
+        written.append(
+            hubs_mod.write_page(
+                root_dir,
+                f"/es/respuestas/{d_str}/",
+                render_dated_answers_archive_page(
+                    hubs_mod,
+                    answers_data,
+                    day_entry,
+                    prev_date=prev_date,
+                    next_date=next_date,
+                    lang="es",
+                ),
+            )
+        )
+
+    prune_stale_dated_archives(root_dir, answers_data["archive_dates"])
     return written

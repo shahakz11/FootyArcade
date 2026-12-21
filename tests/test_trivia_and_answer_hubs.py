@@ -7,6 +7,7 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
@@ -149,42 +150,179 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             prefix = "/es/games/" if lang == "es" else "/games/"
+            dated_prefix = "/es/respuestas/" if lang == "es" else "/answers/"
 
             self.assertIn('id="yesterday-answers"', html)
             self.assertIn('id="seven-day-solutions"', html)
-            self.assertIn('id="seven-day-archive"', html)
 
-            # Verify all 7 dated solution recap <details> blocks exist (d1 through d7)
+            # Verify rolling index links to all 7 dated archive pages (d1 through d7)
             for d in range(1, 8):
                 expected_date = (today_date - timedelta(days=d)).strftime("%Y-%m-%d")
                 self.assertIn(
                     f'id="recap-d{d}"',
                     html,
-                    f"{rel_path} missing 7-day dated recap accordion #recap-d{d}",
+                    f"{rel_path} missing 7-day dated archive link #recap-d{d}",
                 )
                 self.assertIn(
                     f'data-recap-date="{expected_date}"',
                     html,
                     f"{rel_path} missing UTC date {expected_date} on #recap-d{d}",
                 )
+                self.assertIn(
+                    f'href="{dated_prefix}{expected_date}/"',
+                    html,
+                    f"{rel_path} missing href to {dated_prefix}{expected_date}/",
+                )
 
+            # Verify yesterday's live + d1 playable links exist on rolling index
             for g in self.live_games:
                 gid = g["id"]
-                p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
                 p1, _ = pfn(1, g.get("launchDate", ""), game_id=gid)
                 if p1 is None:
                     continue
                 self.assertIn(
                     f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
                 )
-                for d in range(1, 8):
-                    if p0 is not None and p0 - d < 1:
+                self.assertIn(
+                    f'href="{prefix}{gid}_d1.html"',
+                    html,
+                    f"{rel_path} missing yesterday archive link {gid}_d1.html",
+                )
+
+    def test_rolling_index_and_trivia_size_budgets(self):
+        """Verify rolling answers hubs stay <= 50 KiB and trivia hubs drop >= 20% below 178.8 KiB."""
+        for rel in ("answers/index.html", "es/respuestas/index.html"):
+            size_bytes = (REPO_ROOT / rel).stat().st_size
+            self.assertLessEqual(
+                size_bytes,
+                50 * 1024,
+                f"{rel} exceeds 50 KiB rolling index budget: {size_bytes} bytes ({size_bytes / 1024:.1f} KiB)",
+            )
+        for rel in ("trivia/index.html", "es/trivia/index.html"):
+            size_bytes = (REPO_ROOT / rel).stat().st_size
+            self.assertLessEqual(
+                size_bytes,
+                143 * 1024,
+                f"{rel} did not achieve >= 20% HTML reduction (<= 143 KiB): {size_bytes / 1024:.1f} KiB",
+            )
+
+    def test_14_dated_archive_pages_exist_with_seo_nav_and_zero_today_spoilers(self):
+        """Verify all 14 dated archive pages (d1..d7 EN and ES) render complete recaps with valid SEO and zero today spoilers."""
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
+        expected_dates = [
+            (today_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)
+        ]
+
+        # Collect today's day_offset=0 puzzle numbers so we verify zero leaks
+        today_pnums = {}
+        for g in self.live_games:
+            p0, _ = pfn(0, g.get("launchDate", ""), game_id=g["id"])
+            today_pnums[g["id"]] = p0
+
+        for idx, d_str in enumerate(expected_dates):
+            d_off = idx + 1
+            prev_date = expected_dates[idx + 1] if idx + 1 < len(expected_dates) else None
+            next_date = expected_dates[idx - 1] if idx > 0 else None
+
+            for lang, rel_dir, en_path, es_path in (
+                (
+                    "en",
+                    f"answers/{d_str}/index.html",
+                    f"/answers/{d_str}/",
+                    f"/es/respuestas/{d_str}/",
+                ),
+                (
+                    "es",
+                    f"es/respuestas/{d_str}/index.html",
+                    f"/answers/{d_str}/",
+                    f"/es/respuestas/{d_str}/",
+                ),
+            ):
+                fpath = REPO_ROOT / rel_dir
+                self.assertTrue(fpath.exists(), f"Missing dated archive page: {rel_dir}")
+                html = fpath.read_text(encoding="utf-8")
+
+                canon_path = es_path if lang == "es" else en_path
+                dated_prefix = "/es/respuestas/" if lang == "es" else "/answers/"
+                game_prefix = "/es/games/" if lang == "es" else "/games/"
+
+                self.assertIn(f'<link rel="canonical" href="{SITE_ORIGIN}{canon_path}"/>', html)
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}{en_path}"/>', html
+                )
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}{es_path}"/>', html
+                )
+                self.assertIn(
+                    f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>',
+                    html,
+                )
+                self.assertNotRegex(
+                    html, r"<details\b[^>]*\bopen\b", f"{rel_dir} has pre-opened <details>"
+                )
+
+                # JSON-LD CollectionPage, ItemList, BreadcrumbList
+                graph = _extract_json_ld_graph(html)
+                types = {node.get("@type") for node in graph}
+                self.assertTrue(
+                    {"CollectionPage", "ItemList", "BreadcrumbList"}.issubset(types),
+                    f"{rel_dir} missing required JSON-LD types; found {types}",
+                )
+
+                # Prev / next date navigation
+                if prev_date:
+                    self.assertIn(f'href="{dated_prefix}{prev_date}/"', html)
+                if next_date:
+                    self.assertIn(f'href="{dated_prefix}{next_date}/"', html)
+
+                # Playable archive links for all modes active on this date and zero today puzzle leaks
+                today_str = today_date.strftime("%Y-%m-%d")
+                self.assertNotIn(
+                    f"· {today_str} UTC</div>",
+                    html,
+                    f"Today's date ({today_str}) leaked into a card subtitle on {rel_dir}",
+                )
+                puzzle_lbl = "RETO" if lang == "es" else "PUZZLE"
+                for g in self.live_games:
+                    gid = g["id"]
+                    pd_num, _ = pfn(d_off, g.get("launchDate", ""), game_id=gid)
+                    if pd_num is None:
                         continue
                     self.assertIn(
-                        f'href="{prefix}{gid}_d{d}.html"',
+                        f'href="{game_prefix}{gid}_d{d_off}.html"',
                         html,
-                        f"{rel_path} missing archive link {gid}_d{d}.html",
+                        f"{rel_dir} missing playable archive link for {gid} d{d_off}",
                     )
+                    mname = g.get("name_es", g["name"]) if lang == "es" else g["name"]
+                    p0 = today_pnums.get(gid)
+                    if p0 is not None and p0 != pd_num:
+                        self.assertNotIn(
+                            f'>{mname}</h3><div class="fa-asub">{puzzle_lbl} #{p0} ·',
+                            html,
+                            f"Today's {gid} puzzle #{p0} leaked into {rel_dir}",
+                        )
+
+    def test_prune_stale_dated_archives_removes_old_directories(self):
+        """Verify stale YYYY-MM-DD directories older than 7 days are pruned under answers/ and es/respuestas/."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            valid = ["2026-12-20", "2026-12-19"]
+            stale = "2026-12-01"
+            for base in ("answers", "es/respuestas"):
+                for d in valid + [stale]:
+                    p = tmp / base / d
+                    p.mkdir(parents=True, exist_ok=True)
+                    (p / "index.html").write_text("<html></html>", encoding="utf-8")
+
+            removed = build_trivia_and_answers.prune_stale_dated_archives(tmpdir, valid)
+            self.assertEqual(len(removed), 2)
+            for base in ("answers", "es/respuestas"):
+                self.assertFalse((tmp / base / stale).exists())
+                for d in valid:
+                    self.assertTrue((tmp / base / d / "index.html").exists())
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
@@ -306,11 +444,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 104 URLs including all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides
+        # sitemap.xml has 118 URLs (104 core canonical pages including all 4 hubs, 12 bilingual game modes, 24 curated League x Mode pages, and 12 bilingual guides + 14 rolling dated answer archives)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 104)
+        self.assertEqual(len(locs), 118)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 
@@ -319,9 +457,16 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", llms)
 
-        # robots.txt explicitly allows all 4 new hubs
+        # robots.txt explicitly allows all 4 hubs plus dated archive routes
         robots = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
-        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+        for path in (
+            "/trivia/",
+            "/es/trivia/",
+            "/answers/",
+            "/answers/*/$",
+            "/es/respuestas/",
+            "/es/respuestas/*/$",
+        ):
             self.assertIn(f"Allow: {path}", robots)
 
         # index.html and es/index.html link the new hubs in below-the-fold grid & footer

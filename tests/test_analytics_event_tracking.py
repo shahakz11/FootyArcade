@@ -315,6 +315,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Value",
             "UTM Content",
             "UTM Term",
+            "Rarity Score",
+            "Rarity Tier",
+            "Rarest Pick",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -328,7 +331,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v7_events", gas_content)
+        self.assertIn("sheet_headers_v8_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -361,6 +364,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.value",
             "payload.utmContent",
             "payload.utmTerm",
+            "payload.rarity_score",
+            "payload.rarity_tier",
+            "payload.rarest_pick",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 

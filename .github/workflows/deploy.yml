@@ -54,7 +54,7 @@ jobs:
       - name: Validate Google Apps Script sync and clasp config (dry-run)
         run: |
           python3 scripts/deploy_gas.py --dry-run
-          python3 -m unittest tests/test_deploy_gas.py
+          python3 scripts/run_unittest.py --fail-on-skip tests/test_deploy_gas.py
 
       - name: Determine whether Apps Script deployment is required
         id: changes
@@ -73,7 +73,7 @@ jobs:
       - name: Validate Outreach Apps Script clasp config (dry-run)
         run: |
           python3 scripts/deploy_gas_outreach.py --dry-run
-          python3 -m unittest tests/test_deploy_gas_outreach.py
+          python3 scripts/run_unittest.py --fail-on-skip tests/test_deploy_gas_outreach.py
 
       - name: Determine whether Outreach Apps Script deployment is required
         id: outreach_changes
