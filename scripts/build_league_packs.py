@@ -1912,9 +1912,8 @@ def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
                 raw_vp = st["valid_players"]
                 raw_vp_ids = st.get("valid_player_ids")
                 has_aligned_ids = isinstance(raw_vp_ids, list) and len(raw_vp_ids) == len(raw_vp)
-                seen_vp: set[str] = set()
-                new_vp: list[str] = []
-                new_vp_ids: list[object] = []
+                seen_keys: set[tuple[str, str]] = set()
+                new_pairs: list[tuple[str, object]] = []
                 for idx, vp in enumerate(raw_vp):
                     pid = (
                         fetch_daily.normalize_entity_id(raw_vp_ids[idx])
@@ -1938,14 +1937,24 @@ def _canonicalize_pack_puzzle_data(game_id: str, data: dict, resolver) -> None:
                             if vp in resolver.exact_name_to_records
                             else resolver.resolve_name(name=vp)
                         )
-                    if cvp not in seen_vp:
-                        seen_vp.add(cvp)
-                        new_vp.append(cvp)
-                        if has_aligned_ids:
-                            new_vp_ids.append(raw_vp_ids[idx])
-                st["valid_players"] = new_vp
+                    seen_key = ("id", str(pid)) if pid is not None else ("name", cvp)
+                    if seen_key not in seen_keys:
+                        seen_keys.add(seen_key)
+                        new_pairs.append(
+                            (
+                                cvp,
+                                pid
+                                if pid is not None
+                                else (raw_vp_ids[idx] if has_aligned_ids else None),
+                            )
+                        )
                 if has_aligned_ids:
-                    st["valid_player_ids"] = new_vp_ids
+                    new_pairs.sort(key=lambda pair: (pair[0], str(pair[1])))
+                    st["valid_players"] = [pair[0] for pair in new_pairs]
+                    st["valid_player_ids"] = [pair[1] for pair in new_pairs]
+                else:
+                    new_pairs.sort(key=lambda pair: pair[0])
+                    st["valid_players"] = [pair[0] for pair in new_pairs]
 
 
 def _short_sha256(raw: bytes, length: int = 12) -> str:

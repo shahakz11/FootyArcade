@@ -36,6 +36,7 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
     load_aliases_config,
+    normalize_entity_id,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
@@ -1629,24 +1630,28 @@ def generate_puzzles(
                 if isinstance(item, dict) and item.get("player_id") is not None:
                     ap_valid_ids.add(str(item["player_id"]))
 
-    # Define helper to compute valid names for a set of clubs/entities using fixed per-entity spellings
+    # Define helper to compute parallel (valid_players, valid_player_ids) deduplicated by player_id
     def find_valid(club_set):
         if not club_set:
-            return []
+            return [], []
         club_list = list(club_set)
         valid_entities = club_to_entities.get(club_list[0], set()).copy()
         for c in club_list[1:]:
             valid_entities &= club_to_entities.get(c, set())
             if not valid_entities:
                 break
-        return sorted(
-            {
-                fixed_entity_name[eid]
-                for eid in valid_entities
-                if eid in fixed_entity_name
-                and (not ap_valid_ids or not isinstance(eid, int) or str(eid) in ap_valid_ids)
-            }
-        )
+        by_pid = {}
+        for eid in valid_entities:
+            if eid not in fixed_entity_name:
+                continue
+            if ap_valid_ids and isinstance(eid, int) and str(eid) not in ap_valid_ids:
+                continue
+            neid = normalize_entity_id(eid)
+            pid_key = str(neid if neid is not None else eid)
+            if pid_key not in by_pid:
+                by_pid[pid_key] = (fixed_entity_name[eid], neid if neid is not None else eid)
+        sorted_pairs = sorted(by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
+        return [pair[0] for pair in sorted_pairs], [pair[1] for pair in sorted_pairs]
 
     # Build single-entity lookup: canonical name -> list of entity_ids (never unioned)
     name_to_eids = defaultdict(list)
@@ -1741,9 +1746,16 @@ def generate_puzzles(
                 cum_clubs.append(club)
                 c_text = f"Played for {club}"
                 cum_constraints.append(c_text)
-                valid = find_valid(set(cum_clubs))
+                valid, valid_ids = find_valid(set(cum_clubs))
                 if target not in valid:
-                    valid = sorted(set(valid) | {target})
+                    target_neid = (
+                        normalize_entity_id(target_eid) if target_eid is not None else None
+                    )
+                    pairs = list(zip(valid, valid_ids))
+                    pairs.append((target, target_neid if target_neid is not None else target_eid))
+                    pairs.sort(key=lambda pair: (pair[0], str(pair[1])))
+                    valid = [pair[0] for pair in pairs]
+                    valid_ids = [pair[1] for pair in pairs]
 
                 puzzle_rows.append(
                     {
@@ -1758,6 +1770,7 @@ def generate_puzzles(
                         "active_constraints": json.dumps(cum_constraints, ensure_ascii=False),
                         "active_clubs": json.dumps(cum_clubs, ensure_ascii=False),
                         "valid_players": json.dumps(valid, ensure_ascii=False),
+                        "valid_player_ids": json.dumps(valid_ids, ensure_ascii=False),
                     }
                 )
 
@@ -1819,7 +1832,7 @@ def generate_puzzles(
             constraint_text = f"Played for {club}"
             cumulative_constraints.append(constraint_text)
 
-            valid_for_step = find_valid(set(cumulative_clubs))
+            valid_for_step, valid_ids_for_step = find_valid(set(cumulative_clubs))
             if candidate not in valid_for_step or len(valid_for_step) == 0:
                 valid_puzzle = False
                 break
@@ -1832,6 +1845,7 @@ def generate_puzzles(
                     "active_constraints": list(cumulative_constraints),
                     "active_clubs": list(cumulative_clubs),
                     "valid_players": valid_for_step,
+                    "valid_player_ids": valid_ids_for_step,
                 }
             )
 
@@ -1859,6 +1873,7 @@ def generate_puzzles(
                     ),
                     "active_clubs": json.dumps(step["active_clubs"], ensure_ascii=False),
                     "valid_players": json.dumps(step["valid_players"], ensure_ascii=False),
+                    "valid_player_ids": json.dumps(step["valid_player_ids"], ensure_ascii=False),
                 }
             )
         all_puzzles.append(puzzle_steps)
@@ -1946,19 +1961,26 @@ def generate_append_puzzles(
 
     def find_valid(club_set):
         if not club_set:
-            return []
+            return [], []
         club_list = list(club_set)
         valid_entities = club_to_entities.get(club_list[0], set()).copy()
         for c in club_list[1:]:
             valid_entities &= club_to_entities.get(c, set())
             if not valid_entities:
                 break
-        names = sorted(
-            {fixed_entity_name[eid] for eid in valid_entities if eid in fixed_entity_name}
-        )
-        if all_players_norm:
-            names = [n for n in names if normalize_player_name(n).lower() in all_players_norm]
-        return names
+        by_pid = {}
+        for eid in valid_entities:
+            if eid not in fixed_entity_name:
+                continue
+            disp = fixed_entity_name[eid]
+            if all_players_norm and normalize_player_name(disp).lower() not in all_players_norm:
+                continue
+            neid = normalize_entity_id(eid)
+            pid_key = str(neid if neid is not None else eid)
+            if pid_key not in by_pid:
+                by_pid[pid_key] = (disp, neid if neid is not None else eid)
+        sorted_pairs = sorted(by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
+        return [pair[0] for pair in sorted_pairs], [pair[1] for pair in sorted_pairs]
 
     # Build single-entity candidate list keyed on entity_clubs[eid] (never name-unioned p_clubs)
     name_to_eids = defaultdict(list)
@@ -2043,7 +2065,7 @@ def generate_append_puzzles(
             cum_clubs.append(club)
             c_text = f"Played for {club}"
             cum_constraints.append(c_text)
-            valid = find_valid(set(cum_clubs))
+            valid, valid_ids = find_valid(set(cum_clubs))
             if candidate not in valid:
                 ok = False
                 break
@@ -2067,6 +2089,7 @@ def generate_append_puzzles(
                     "active_constraints": json.dumps(cum_constraints, ensure_ascii=False),
                     "active_clubs": json.dumps(cum_clubs, ensure_ascii=False),
                     "valid_players": json.dumps(valid, ensure_ascii=False),
+                    "valid_player_ids": json.dumps(valid_ids, ensure_ascii=False),
                 }
             )
 
@@ -2159,18 +2182,38 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         target_norm = normalize_player_name(canon_target)
 
         # Build a single stable spelling map across all steps of this day:
-        # prefer the final/most-specific step's spelling for each normalized name (or canonical all_players name),
-        # and always pin the target_player to canon_target.
+        # prefer fixed_entity_name by player_id when aligned IDs exist, or the final/most-specific
+        # step's spelling for normalized names without IDs, and always pin target_player to canon_target.
         day_norm_to_spelling = {}
+        day_pid_to_spelling = {}
+        raw_target_pid = normalize_entity_id(drows[0].get("target_player_id"))
+        target_pid_key = str(raw_target_pid) if raw_target_pid is not None else ""
         # First pass: inspect from last step to first step so surviving entities dictate stable spelling
         for r in reversed(drows):
-            for name in json.loads(r["valid_players"]):
+            step_names = json.loads(r["valid_players"])
+            step_ids = json.loads(r.get("valid_player_ids") or "[]")
+            has_aligned = isinstance(step_ids, list) and len(step_ids) == len(step_names)
+            for idx, name in enumerate(step_names):
                 clean = strip_invisible_chars(name)
                 if not clean:
                     continue
                 nk = normalize_player_name(clean)
                 if not nk:
                     continue
+                pid = normalize_entity_id(step_ids[idx]) if has_aligned else None
+                if pid is not None:
+                    pk = str(pid)
+                    if target_pid_key and pk == target_pid_key:
+                        day_pid_to_spelling[pk] = canon_target
+                    elif pk not in day_pid_to_spelling:
+                        if pid in fixed_entity_name:
+                            day_pid_to_spelling[pk] = fixed_entity_name[pid]
+                        elif clean in ap_by_exact:
+                            day_pid_to_spelling[pk] = clean
+                        elif nk in ap_by_norm:
+                            day_pid_to_spelling[pk] = ap_by_norm[nk][0]
+                        else:
+                            day_pid_to_spelling[pk] = clean
                 if nk == target_norm:
                     day_norm_to_spelling[nk] = canon_target
                 elif nk not in day_norm_to_spelling:
@@ -2183,38 +2226,77 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
 
         if target_norm:
             day_norm_to_spelling[target_norm] = canon_target
+        if target_pid_key:
+            day_pid_to_spelling[target_pid_key] = canon_target
 
-        # Second pass: rewrite each step using the fixed day_norm_to_spelling map and enforce subset monotonicity
-        prev_set = None
+        # Second pass: rewrite each step deduplicating by player_id (when aligned IDs exist)
+        # and enforcing strict subset monotonicity across consecutive steps.
+        prev_keys = None
         for r in drows:
             orig_valid = json.loads(r["valid_players"])
-            mapped = set()
-            for name in orig_valid:
+            orig_valid_ids = json.loads(r.get("valid_player_ids") or "[]")
+            has_aligned = isinstance(orig_valid_ids, list) and len(orig_valid_ids) == len(
+                orig_valid
+            )
+            mapped_entries = {}
+            for idx, name in enumerate(orig_valid):
                 clean = strip_invisible_chars(name)
                 nk = normalize_player_name(clean)
-                if nk and nk in day_norm_to_spelling:
-                    mapped.add(day_norm_to_spelling[nk])
-                elif clean:
-                    mapped.add(clean)
+                pid = normalize_entity_id(orig_valid_ids[idx]) if has_aligned else None
+                if pid is not None:
+                    pk = str(pid)
+                    disp = day_pid_to_spelling.get(
+                        pk, day_norm_to_spelling.get(nk, clean) if nk else clean
+                    )
+                    if disp:
+                        mapped_entries[("id", pk)] = (disp, pid)
+                else:
+                    disp = day_norm_to_spelling.get(nk, clean) if nk else clean
+                    if disp:
+                        mapped_entries[("name", nk or disp)] = (disp, None)
+
             if canon_target:
-                mapped.add(canon_target)
-            if prev_set is not None:
-                mapped &= prev_set
+                if has_aligned and raw_target_pid is not None:
+                    mapped_entries[("id", target_pid_key)] = (canon_target, raw_target_pid)
+                elif not has_aligned:
+                    mapped_entries[("name", target_norm or canon_target)] = (canon_target, None)
+
+            if prev_keys is not None:
+                mapped_entries = {k: v for k, v in mapped_entries.items() if k in prev_keys}
                 if canon_target:
-                    mapped.add(canon_target)
-            new_valid = sorted(mapped)
-            prev_set = mapped
+                    if has_aligned and raw_target_pid is not None:
+                        mapped_entries[("id", target_pid_key)] = (canon_target, raw_target_pid)
+                    elif not has_aligned:
+                        mapped_entries[("name", target_norm or canon_target)] = (
+                            canon_target,
+                            None,
+                        )
+
+            if has_aligned:
+                sorted_pairs = sorted(
+                    mapped_entries.values(), key=lambda pair: (pair[0], str(pair[1]))
+                )
+                new_valid = [pair[0] for pair in sorted_pairs]
+                new_valid_ids = [pair[1] for pair in sorted_pairs]
+            else:
+                sorted_pairs = sorted(mapped_entries.values(), key=lambda pair: pair[0])
+                new_valid = [pair[0] for pair in sorted_pairs]
+                new_valid_ids = None
+            prev_keys = set(mapped_entries.keys())
 
             if (
                 r["target_player"] != canon_target
                 or (canon_nat and r.get("target_nationality") != canon_nat)
                 or new_valid != orig_valid
+                or (new_valid_ids is not None and new_valid_ids != orig_valid_ids)
             ):
                 updated_steps += 1
             r["target_player"] = canon_target
             if canon_nat:
                 r["target_nationality"] = canon_nat
             r["valid_players"] = json.dumps(new_valid, ensure_ascii=False)
+            if new_valid_ids is not None:
+                r["valid_player_ids"] = json.dumps(new_valid_ids, ensure_ascii=False)
 
     out_rows = []
     for day in sorted(rows_by_day.keys()):
@@ -2283,6 +2365,7 @@ def main():
         "active_constraints",
         "active_clubs",
         "valid_players",
+        "valid_player_ids",
     ]
 
     raw_prefix, existing_cols, existing_max_day, used_targets_norm = _read_existing_chain_prefix(
