@@ -3,6 +3,10 @@ import { Img, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
 import { DecisionSide, PlayerCard, getPlayerFormattedValue, getPlayerName } from '../types';
 import { BRAND_COLORS, BRAND_FONTS } from '../theme';
 
+export const COMPARISON_CARD_WIDTH = 400;
+export const WINNER_SCALE = 1.05;
+export const LOSER_SCALE = 0.94;
+
 interface ComparisonCardProps {
   player: PlayerCard;
   side: DecisionSide;
@@ -59,8 +63,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   // Scale & Opacity adjustments on decision
   const scale = isDecided
     ? isWinner
-      ? interpolate(decisionSpring, [0, 1], [1, 1.05])
-      : interpolate(decisionSpring, [0, 1], [1, 0.94])
+      ? interpolate(decisionSpring, [0, 1], [1, WINNER_SCALE])
+      : interpolate(decisionSpring, [0, 1], [1, LOSER_SCALE])
     : 1;
 
   const cardOpacity =
@@ -92,12 +96,12 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   return (
     <div
       style={{
-        width: 420,
+        width: COMPARISON_CARD_WIDTH,
         height: 620,
         position: 'relative',
         opacity: cardOpacity,
         transform: `translateY(${translateY}px) scale(${scale})`,
-        transformOrigin: side === 'left' ? 'center right' : 'center left',
+        transformOrigin: side === 'left' ? 'center left' : 'center right',
         filter: filterStyle,
         borderRadius: 28,
         padding: '24px 20px',
