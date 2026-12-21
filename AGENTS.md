@@ -75,7 +75,7 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Pre-Commit, Linting, Formatting & Typechecking
 
-All Python, JavaScript, TypeScript, CSS source files, shell scripts (`.command`/`.sh`), and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs).
+All Python, JavaScript, TypeScript, CSS source files, shell scripts (`.command`/`.sh`), and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs), and on every push to `main` and manual deploy via the `lint_gate` reusable workflow call inside `.github/workflows/deploy.yml`.
 
 ### One-Time Setup
 
@@ -126,6 +126,14 @@ Notes:
 
 Requires **Python 3.13** (pinned in `.python-version`, standard library only for deploy checks) and **Node.js 22** on `PATH` (matching `.github/workflows/deploy.yml`).
 
+#### Unified Release Gate Architecture
+
+`.github/workflows/deploy.yml` acts as the single atomic release gate on `main` by invoking `.github/workflows/ci.yml` (`ci_gate`) and `.github/workflows/lint.yml` (`lint_gate`) as reusable workflows (`workflow_call`):
+
+- **`push` to `main` & manual `workflow_dispatch`**: `deploy.yml` runs `ci_gate` and `lint_gate` in parallel with `detect_changes`, `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, and `verify_puzzle_integrity`. Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (in addition to `!cancelled()` and all internal stage gates), blocking any failing or cancelled commit from shipping to Firebase Hosting or Google Apps Script. Because `ci.yml` and `lint.yml` no longer declare a standalone `push` trigger, each push to `main` executes the full CI and lint suites once inside the unified deploy graph.
+- **Scheduled daily rollover (`schedule`, `00:02 UTC`)**: `ci_gate` and `lint_gate` are skipped on already-verified `main` commits, while `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, `verify_puzzle_integrity`, and `detect_changes` still run and gate `deploy` (which allows `skipped` results for `ci_gate`/`lint_gate` exclusively when `github.event_name == 'schedule'`).
+- **Pull requests targeting `main` (`pull_request`)**: `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, and the dry-run verification jobs in `.github/workflows/deploy.yml` run independently in parallel with all existing check names unchanged; `ci_gate`, `lint_gate`, `attest_site`, `deploy_gas`, `deploy_gas_outreach`, and `deploy` do not execute on PRs.
+
 Run the full blocking deploy-gate pull-request verification suite locally:
 
 ```bash
@@ -155,7 +163,7 @@ Notes:
 
 ### Parallel Test & Build CI Suite (`.github/workflows/ci.yml`)
 
-`.github/workflows/ci.yml` runs on every `pull_request` to `main`, `push` to `main`, and `workflow_dispatch` across parallel jobs without slowing down `deploy.yml`:
+`.github/workflows/ci.yml` runs on every `pull_request` to `main`, via manual `workflow_dispatch`, and as the `ci_gate` reusable workflow (`workflow_call`) inside `.github/workflows/deploy.yml` on `push` to `main` and manual deploys:
 
 1. **JavaScript Tests (`js-tests`)** — Node.js 22, zero dependencies:
    ```bash
@@ -270,6 +278,9 @@ python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.git
 `.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`).
 
 Required GitHub repository settings (personal account, no organization transfer needed):
-1. **Settings → Branches** (`main` protection rule): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (with the required PR CI checks from `.github/workflows/deploy.yml`, `.github/workflows/ci.yml`, and `.github/workflows/lint.yml`).
+1. **Settings → Rules → Rulesets** (recommended `main` branch ruleset; or **Settings → Branches**): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging**, requiring all PR status checks from `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, and `.github/workflows/deploy.yml`:
+   - From `.github/workflows/ci.yml`: `Python Stdlib Tests`, `JavaScript Tests`, `CSS Build Check`, `Video Engine TypeScript & Remotion Build`, `Python Pipeline Tests`, `Playwright E2E Tests`.
+   - From `.github/workflows/lint.yml`: `Python Lint & Format (Ruff)`, `JavaScript & TypeScript Lint & Format (ESLint + Prettier)`, `TypeScript Typecheck (video_engine)`, `Repo Hygiene (actionlint + pre-commit)`.
+   - From `.github/workflows/deploy.yml`: `Detect Apps Script Changes & Validate GAS Config`, `Compile, Stage & Verify Site Guardrails`, `Verify Daily Puzzles (Deterministic Gate)`, `Verify Puzzle Verifier & This & That Integrity`.
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`).

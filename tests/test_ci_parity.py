@@ -64,6 +64,9 @@ EXPECTED_LINT_JOBS = (
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
 _JOB_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 _TIMEOUT_MINUTES_RE = re.compile(r"^timeout-minutes:\s*(\d+)\s*(?:#.*)?$")
+_REUSABLE_WORKFLOW_USES_RE = re.compile(
+    r"^uses:\s*['\"]?(\./\.github/workflows/[^\s'\"]+)['\"]?\s*(?:#.*)?$"
+)
 
 OPTIONAL_CI_PACKAGES = ("playwright", "PIL")
 PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
@@ -398,6 +401,66 @@ def _parse_workflow_job_timeouts(workflow_text: str) -> dict[str, int | None]:
             block_scalar_parent_indent = indent
 
     return jobs
+
+
+def _parse_reusable_workflow_caller_jobs(workflow_text: str) -> dict[str, str]:
+    """Extract job IDs that call local reusable workflows (`uses: ./.github/workflows/...`)."""
+    caller_jobs: dict[str, str] = {}
+    in_jobs = False
+    job_indent: int | None = None
+    prop_indent: int | None = None
+    current_job: str | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for raw_line in workflow_text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if indent > block_scalar_parent_indent:
+                continue
+            block_scalar_parent_indent = None
+
+        if indent == 0:
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                continue
+            if in_jobs:
+                break
+            continue
+
+        if not in_jobs:
+            continue
+
+        if job_indent is None:
+            job_indent = indent
+
+        if indent == job_indent:
+            job_match = _JOB_KEY_RE.match(stripped)
+            if job_match:
+                current_job = job_match.group(1)
+                prop_indent = None
+            continue
+
+        if current_job is None or indent < job_indent:
+            continue
+
+        if prop_indent is None:
+            prop_indent = indent
+
+        if indent == prop_indent:
+            uses_match = _REUSABLE_WORKFLOW_USES_RE.match(stripped)
+            if uses_match:
+                caller_jobs[current_job] = uses_match.group(1)
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+        elif _BLOCK_SCALAR_RE.search(stripped):
+            block_scalar_parent_indent = indent
+
+    return caller_jobs
 
 
 def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
@@ -1354,13 +1417,32 @@ class TestCiParity(unittest.TestCase):
         self.assertGreater(len(workflow_files), 0, "No workflow files found in .github/workflows/")
 
         for workflow_path in workflow_files:
-            jobs = _parse_workflow_job_timeouts(workflow_path.read_text(encoding="utf-8"))
+            workflow_text = workflow_path.read_text(encoding="utf-8")
+            jobs = _parse_workflow_job_timeouts(workflow_text)
+            reusable_callers = _parse_reusable_workflow_caller_jobs(workflow_text)
             self.assertGreater(
                 len(jobs),
                 0,
                 f".github/workflows/{workflow_path.name} must define at least one job",
             )
             for job_id, timeout_minutes in jobs.items():
+                if job_id in reusable_callers:
+                    self.assertIsNone(
+                        timeout_minutes,
+                        (
+                            f".github/workflows/{workflow_path.name} reusable workflow caller job "
+                            f"{job_id!r} cannot set job-level timeout-minutes"
+                        ),
+                    )
+                    called_rel = reusable_callers[job_id].removeprefix("./")
+                    self.assertTrue(
+                        (REPO_ROOT / called_rel).is_file(),
+                        (
+                            f".github/workflows/{workflow_path.name} job {job_id!r} references "
+                            f"missing reusable workflow {reusable_callers[job_id]!r}"
+                        ),
+                    )
+                    continue
                 self.assertIsNotNone(
                     timeout_minutes,
                     (
@@ -1386,6 +1468,9 @@ on:
   workflow_dispatch:
 
 jobs:
+  reusable_gate:
+    uses: ./.github/workflows/ci.yml
+
   # Job with valid timeout and inline comment
   with_timeout:
     runs-on: ubuntu-latest
@@ -1396,6 +1481,7 @@ jobs:
       - name: Run check
         run: |
           echo "timeout-minutes: 99"
+          echo "uses: ./.github/workflows/fake.yml"
 
   missing_job_timeout:
     runs-on: ubuntu-latest
@@ -1406,7 +1492,11 @@ jobs:
 """
         self.assertEqual(
             _parse_workflow_job_timeouts(sample_workflow),
-            {"with_timeout": 10, "missing_job_timeout": None},
+            {"reusable_gate": None, "with_timeout": 10, "missing_job_timeout": None},
+        )
+        self.assertEqual(
+            _parse_reusable_workflow_caller_jobs(sample_workflow),
+            {"reusable_gate": "./.github/workflows/ci.yml"},
         )
 
     def test_lint_workflow_defines_jobs_manual_trigger_and_pip_cache(self):
@@ -2337,6 +2427,103 @@ updates:
             r"gh pr edit\b[\s\S]*--body-file\s+",
             "gh pr edit must refresh existing PR descriptions via --body-file",
         )
+
+    def test_deploy_workflow_gates_releases_on_reusable_ci_and_lint_workflows(self):
+        for name, path in (
+            ("ci.yml", CI_WORKFLOW_PATH),
+            ("lint.yml", LINT_WORKFLOW_PATH),
+        ):
+            text = path.read_text(encoding="utf-8")
+            on_block = text.split("\npermissions:\n", 1)[0]
+            self.assertRegex(
+                on_block,
+                r"(?m)^  workflow_call:\s*$",
+                f".github/workflows/{name} must declare a workflow_call trigger",
+            )
+            self.assertRegex(
+                on_block,
+                r"(?m)^  pull_request:\s*$",
+                f".github/workflows/{name} must keep its pull_request trigger",
+            )
+            self.assertRegex(
+                on_block,
+                r"(?m)^  workflow_dispatch:\s*$",
+                f".github/workflows/{name} must keep its workflow_dispatch trigger",
+            )
+            self.assertNotRegex(
+                on_block,
+                r"(?m)^  push:\s*$",
+                (
+                    f".github/workflows/{name} must not declare a redundant push trigger; "
+                    "main pushes run via deploy.yml reusable workflow gates"
+                ),
+            )
+            self.assertIn("permissions:\n  contents: read", text)
+
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_blocks = _parse_workflow_job_blocks(deploy_text)
+        caller_jobs = _parse_reusable_workflow_caller_jobs(deploy_text)
+
+        self.assertEqual(
+            caller_jobs.get("ci_gate"),
+            "./.github/workflows/ci.yml",
+            "deploy.yml must define ci_gate calling ./.github/workflows/ci.yml",
+        )
+        self.assertEqual(
+            caller_jobs.get("lint_gate"),
+            "./.github/workflows/lint.yml",
+            "deploy.yml must define lint_gate calling ./.github/workflows/lint.yml",
+        )
+
+        for gate_job in ("ci_gate", "lint_gate"):
+            gate_block = deploy_blocks[gate_job]
+            self.assertRegex(
+                gate_block,
+                r"(?m)^\s+if:\s*github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\s*$",
+                f"{gate_job} must run on push and workflow_dispatch only",
+            )
+
+        for release_job in ("deploy", "deploy_gas", "deploy_gas_outreach"):
+            block = deploy_blocks[release_job]
+            self.assertRegex(
+                block,
+                r"(?m)^\s+-\s*ci_gate\s*$",
+                f"{release_job} must declare ci_gate in needs",
+            )
+            self.assertRegex(
+                block,
+                r"(?m)^\s+-\s*lint_gate\s*$",
+                f"{release_job} must declare lint_gate in needs",
+            )
+            self.assertIn(
+                "!cancelled()",
+                block,
+                f"{release_job} must guard against cancelled upstream jobs",
+            )
+            self.assertIn(
+                "needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success'",
+                block,
+                f"{release_job} must require ci_gate and lint_gate to succeed",
+            )
+            self.assertIn(
+                "github.event_name == 'schedule' && needs.ci_gate.result == 'skipped' && needs.lint_gate.result == 'skipped'",
+                block,
+                f"{release_job} must allow skipped ci_gate/lint_gate only on schedule events",
+            )
+
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            "ci_gate",
+            "lint_gate",
+            "workflow_call",
+            "workflow_dispatch",
+            "Rulesets",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for the unified release gate",
+            )
 
 
 if __name__ == "__main__":
