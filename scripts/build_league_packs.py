@@ -760,6 +760,7 @@ def _load_transfer_destination_packs(
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]] | None = None,
     max_per_league: int = MAX_TRANSFER_DESTINATION_PUZZLES_PER_LEAGUE,
+    club_index=None,
 ) -> dict[str, list[dict]]:
     """Build Transfer Destination packs filtered by league transfer_clubs or World Cup champion nations."""
     csv_path = os.path.join(root_dir, "daily_destination_games.csv")
@@ -773,6 +774,8 @@ def _load_transfer_destination_packs(
     all_puzzles: list[tuple[int, dict, set[str]]] = []
     seen_players: set[str] = set()
     normalized_alias_map = fetch_daily.build_normalized_club_alias_map(alias_map)
+    if club_index is None:
+        club_index = fetch_daily._get_club_catalog_index()
     for day in sorted(by_day.keys()):
         day_rows = by_day[day]
         first = day_rows[0]
@@ -791,8 +794,12 @@ def _load_transfer_destination_packs(
         transfers = []
         clubs_touched: set[str] = set()
         for tr in cleaned:
-            from_name, from_cid = fetch_daily._resolve_catalog_club(tr.get("from_club_name", ""))
-            to_name, to_cid = fetch_daily._resolve_catalog_club(tr.get("to_club_name", ""))
+            from_name, from_cid = fetch_daily._resolve_catalog_club(
+                tr.get("from_club_name", ""), club_index=club_index
+            )
+            to_name, to_cid = fetch_daily._resolve_catalog_club(
+                tr.get("to_club_name", ""), club_index=club_index
+            )
             if not fetch_daily.is_numeric_entity_id(from_cid):
                 raw_from = fetch_daily.normalize_entity_id(tr.get("from_club_id"))
                 if fetch_daily.is_numeric_entity_id(raw_from):
@@ -1268,6 +1275,7 @@ def _load_club_connect_packs(
     league_configs: list[dict],
     alias_map: dict[str, str],
     league_matchers: dict[str, set[str]],
+    club_index=None,
 ) -> dict[str, list[dict]]:
     """Build Club Connect packs from daily_transfer_games.csv for domestic/CL hubs."""
     club_csv = os.path.join(root_dir, "daily_transfer_games.csv")
@@ -1278,6 +1286,8 @@ def _load_club_connect_packs(
             by_day[day].append(row)
 
     club_puzzles_by_name: dict[str, dict] = {}
+    if club_index is None:
+        club_index = fetch_daily._get_club_catalog_index()
     for day in sorted(by_day.keys()):
         rows = sorted(by_day[day], key=lambda r: float(r.get("transfer_fee", 0) or 0))
         if not rows:
@@ -1290,7 +1300,7 @@ def _load_club_connect_packs(
         )
         if dedupe_club in club_puzzles_by_name:
             continue
-        canon_club, club_id = fetch_daily._resolve_catalog_club(dedupe_club)
+        canon_club, club_id = fetch_daily._resolve_catalog_club(dedupe_club, club_index=club_index)
         players = [
             {
                 "player_name": (r.get("player_name") or "").strip(),
@@ -2050,6 +2060,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
     from scripts import build_content_hubs
 
     resolver = get_canonical_player_resolver(root_dir=root_dir)
+    club_index = fetch_daily._get_club_catalog_index()
     league_configs = build_content_hubs.LEAGUE_CONFIGS
     alias_map = _build_expanded_alias_map(root_dir)
     league_matchers = _build_league_club_matchers(root_dir, league_configs, alias_map)
@@ -2060,7 +2071,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
     )
     linem_packs = _load_linem_up_packs(root_dir, league_configs)
     dest_packs = _load_transfer_destination_packs(
-        root_dir, league_configs, alias_map, league_matchers
+        root_dir, league_configs, alias_map, league_matchers, club_index=club_index
     )
     teammates_packs = _load_teammates_packs(root_dir, league_configs, alias_map, league_matchers)
     more_or_less_packs = _load_more_or_less_packs(
@@ -2071,7 +2082,7 @@ def build_all_league_pack_files(root_dir: str = _ROOT_DIR) -> dict[str, bytes]:
         root_dir, league_configs, alias_map, league_matchers
     )
     club_connect_packs = _load_club_connect_packs(
-        root_dir, league_configs, alias_map, league_matchers
+        root_dir, league_configs, alias_map, league_matchers, club_index=club_index
     )
     player_chain_packs = _load_player_chain_packs(
         root_dir, league_configs, alias_map, league_matchers

@@ -663,6 +663,142 @@ def _verify_staged_games_json(
     return errors
 
 
+_ANSWERS_HUB_DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_LIVE_PUZZLE_NUMBER_RE = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\b")
+_HTML_INTERNAL_HREF_RE = re.compile(r'href="(/[^"]*)"')
+_CARD_ARTICLE_RE = re.compile(r'<article\b[^>]*class="fa-acard"[^>]*>.*?</article>', flags=re.S)
+_CARD_LIVE_GAME_RE = re.compile(r'href="/(?:es/)?games/([a-z0-9_]+)\.html"')
+_CARD_PUZZLE_NUM_RE = re.compile(r"\b(?:PUZZLE|RETO)\s+#(\d+)\b")
+
+
+def _extract_live_puzzle_numbers(dist_dir: Path) -> dict[str, int]:
+    """Read live PUZZLE_NUMBER values from staged dist/games/{gid}.html pages."""
+    live_pnums: dict[str, int] = {}
+    games_dir = dist_dir / "games"
+    if not games_dir.is_dir():
+        return live_pnums
+
+    candidate_gids: list[str] = []
+    games_json_path = dist_dir / "games.json"
+    if games_json_path.is_file():
+        try:
+            games = json.loads(games_json_path.read_text(encoding="utf-8"))
+            if isinstance(games, list):
+                for entry in games:
+                    if (
+                        isinstance(entry, dict)
+                        and entry.get("status") != "coming_soon"
+                        and entry.get("id")
+                    ):
+                        candidate_gids.append(str(entry["id"]))
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+
+    if not candidate_gids:
+        for html_file in sorted(games_dir.glob("*.html")):
+            stem = html_file.stem
+            if not re.search(r"_d[1-7]$", stem):
+                candidate_gids.append(stem)
+
+    for gid in candidate_gids:
+        game_path = games_dir / f"{gid}.html"
+        if not game_path.is_file():
+            continue
+        try:
+            html = game_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        m = _LIVE_PUZZLE_NUMBER_RE.search(html)
+        if m:
+            live_pnums[gid] = int(m.group(1))
+    return live_pnums
+
+
+def _resolve_internal_dist_target(dist_dir: Path, raw_href: str) -> Path | None:
+    """Resolve a root-relative href (e.g. '/games/foo_d1.html' or '/answers/') inside dist_dir."""
+    if raw_href.startswith("//"):
+        return None
+    clean_path = raw_href.split("#", 1)[0].split("?", 1)[0]
+    if not clean_path.startswith("/"):
+        return None
+    if clean_path == "/":
+        return dist_dir / "index.html"
+    rel = clean_path.lstrip("/")
+    if clean_path.endswith("/"):
+        return dist_dir / rel / "index.html"
+    candidate = dist_dir / rel
+    if candidate.is_dir():
+        return candidate / "index.html"
+    return candidate
+
+
+def _verify_answers_hubs(dist_dir: Path) -> list[str]:
+    """Verify internal links and live-puzzle spoiler safety across staged answers hub pages."""
+    errors: list[str] = []
+    live_pnums = _extract_live_puzzle_numbers(dist_dir)
+
+    hub_pages: list[Path] = []
+    for rel_hub in ("answers/index.html", "es/respuestas/index.html"):
+        hub_path = dist_dir / rel_hub
+        if hub_path.is_file():
+            hub_pages.append(hub_path)
+
+    for base_rel in ("answers", "es/respuestas"):
+        base_dir = dist_dir / base_rel
+        if not base_dir.is_dir():
+            continue
+        for entry in sorted(base_dir.iterdir(), key=lambda p: p.name):
+            if entry.is_dir() and _ANSWERS_HUB_DATE_DIR_RE.match(entry.name):
+                idx_file = entry / "index.html"
+                if idx_file.is_file():
+                    hub_pages.append(idx_file)
+
+    for hub_path in hub_pages:
+        rel_hub = hub_path.relative_to(dist_dir).as_posix()
+        try:
+            html = hub_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"Unable to read answers hub {rel_hub}: {exc}")
+            continue
+
+        # 1. Verify every root-relative internal link resolves to an existing file in dist/.
+        seen_hrefs: set[str] = set()
+        for raw_href in _HTML_INTERNAL_HREF_RE.findall(html):
+            if raw_href in seen_hrefs:
+                continue
+            seen_hrefs.add(raw_href)
+            target = _resolve_internal_dist_target(dist_dir, raw_href)
+            if target is None:
+                continue
+            if not target.is_file():
+                try:
+                    missing_rel = target.relative_to(dist_dir).as_posix()
+                except ValueError:
+                    missing_rel = str(target)
+                errors.append(
+                    f"Broken internal link in {rel_hub}: {raw_href} "
+                    f"(missing {missing_rel} in dist/)"
+                )
+
+        # 2. Verify no yesterday/archive card publishes a live game's PUZZLE_NUMBER.
+        if live_pnums:
+            for card_html in _CARD_ARTICLE_RE.findall(html):
+                m_gid = _CARD_LIVE_GAME_RE.search(card_html)
+                m_pnum = _CARD_PUZZLE_NUM_RE.search(card_html)
+                if not m_gid or not m_pnum:
+                    continue
+                gid = m_gid.group(1)
+                card_pnum = int(m_pnum.group(1))
+                live_pnum = live_pnums.get(gid)
+                if live_pnum is not None and card_pnum == live_pnum:
+                    errors.append(
+                        f"Live puzzle spoiler in {rel_hub}: {gid} card publishes "
+                        f"live PUZZLE_NUMBER #{live_pnum}"
+                    )
+
+    return errors
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
@@ -831,6 +967,9 @@ def verify_staged_dist(
                 errors.append(
                     f"Missing ESM chunk referenced by games/footy-ui.min.js in dist/: games/{chunk_rel}"
                 )
+
+    # 11. Verify answers hubs have zero broken internal links and zero live PUZZLE_NUMBER spoilers.
+    errors.extend(_verify_answers_hubs(dist_dir))
 
     return errors, {
         "files": total_files,
