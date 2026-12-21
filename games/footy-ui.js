@@ -1047,6 +1047,7 @@
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'transfer_destination',
@@ -1056,6 +1057,7 @@
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'top_scorers',
@@ -1065,6 +1067,7 @@
       defaultTagline: 'Name the top goalscorers',
       launchDate: '2026-07-27',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'club_connect',
@@ -1074,6 +1077,7 @@
       defaultTagline: '5 players, 1 club signed them all',
       launchDate: '2026-07-31',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'player_chain',
@@ -1083,6 +1087,7 @@
       defaultTagline: 'Connect consecutive clubs through shared teammates',
       launchDate: '2026-09-11',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'played_with',
@@ -1092,6 +1097,7 @@
       defaultTagline: '5 teammates revealed by appearances together',
       launchDate: '2026-09-27',
       cycleDays: 365,
+      supportsVar: false,
     },
     {
       id: 'passport_fc',
@@ -1101,6 +1107,7 @@
       defaultTagline: 'Collect nationality stamps for a mystery club',
       launchDate: '2026-09-14',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'this_and_that',
@@ -1110,6 +1117,7 @@
       defaultTagline: 'Name footballers who match BOTH statements',
       launchDate: '2026-11-02',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'anyone_but',
@@ -1119,6 +1127,7 @@
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',
       cycleDays: 360,
+      supportsVar: true,
     },
     {
       id: 'linem_up',
@@ -1128,6 +1137,7 @@
       defaultTagline: 'Guess the missing 6 starters from historic matches',
       launchDate: '2026-11-23',
       cycleDays: 360,
+      supportsVar: false,
     },
     {
       id: 'teammates',
@@ -1137,6 +1147,7 @@
       defaultTagline: 'Identify 10 teammates from photos and shared clubs',
       launchDate: '2026-12-16',
       cycleDays: 365,
+      supportsVar: false,
     },
     {
       id: 'more_or_less',
@@ -1146,6 +1157,7 @@
       defaultTagline: 'Compare career stats across a sliding chain of stars',
       launchDate: '2026-12-19',
       cycleDays: 365,
+      supportsVar: false,
     },
   ];
   GAMES_REGISTRY.forEach((g) => {
@@ -1153,6 +1165,10 @@
     g.taglineKey = `tagline_${g.id}`;
     g.file = `${g.id}.html`;
   });
+
+  function isVarSupportedGame(gameId) {
+    return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
+  }
 
   function getLaunchDaysDiff(launchStr, targetDate) {
     if (!launchStr) return null;
@@ -7216,7 +7232,6 @@
     [
       'anyone_but',
       5,
-      1,
       'anyone_but',
       {
         ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
@@ -7236,7 +7251,6 @@
     [
       'club_connect',
       3,
-      1,
       'tiles',
       mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
       [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkVar(3)],
@@ -7244,7 +7258,6 @@
     [
       'passport_fc',
       5,
-      1,
       'tiles',
       {
         h: fcb,
@@ -7261,7 +7274,6 @@
     [
       'top_transfers',
       5,
-      1,
       'rows',
       mkTop(rm, '€35M', '€60M'),
       [mkB('Top 10 signings', 'Top 10 fichajes'), tapH('rows', 'filas'), v5],
@@ -7269,7 +7281,6 @@
     [
       'top_scorers',
       6,
-      1,
       'rows',
       mkTop('LALIGA', '30', '18'),
       [mkB('Top 10 scorers', 'Top 10 goles'), tapH('rows', 'filas'), mkVar(6)],
@@ -7277,7 +7288,6 @@
     [
       'transfer_destination',
       5,
-      1,
       'chain',
       { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
       [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), v5],
@@ -7285,7 +7295,6 @@
     [
       'player_chain',
       5,
-      1,
       'chain',
       mkPlus('CHAIN|CADENA', [
         [fcb, 'h'],
@@ -7297,7 +7306,6 @@
     [
       'played_with',
       5,
-      0,
       'tiles',
       mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
       [
@@ -7309,7 +7317,6 @@
     [
       'this_and_that',
       5,
-      1,
       'chain',
       mkPlus('BOTH|AMBAS', [
         [rm, 'h'],
@@ -7320,7 +7327,6 @@
     [
       'linem_up',
       5,
-      0,
       'tiles',
       {
         h: '6 STARTERS|6 TITULARES',
@@ -7335,7 +7341,6 @@
     [
       'teammates',
       0,
-      0,
       'chain',
       { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
       [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
@@ -7344,7 +7349,6 @@
     [
       'more_or_less',
       5,
-      0,
       'chain',
       { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
       [
@@ -7353,10 +7357,10 @@
         l5,
       ],
     ],
-  ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
+  ].forEach(([id, initialLives, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
-      hasVar: !!hv,
+      hasVar: isVarSupportedGame(id),
       example: { kind, ...ex },
       rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
       ...(lbl ? { livesLabel: biPick(lbl, 0), livesLabelEs: biPick(lbl, 1) } : {}),
@@ -9615,21 +9619,11 @@
 
     const meta = getActiveGameMetadata();
     const gameId = opts.gameId || meta.gameId;
-    const isVarSupportedGame = [
-      'top_scorers',
-      'top_transfers',
-      'player_chain',
-      'passport_fc',
-      'anyone_but',
-      'this_and_that',
-      'club_connect',
-      'transfer_destination',
-    ].includes(gameId);
     const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
     const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
     const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
     const isVarEligibleGuess =
-      !opts.isCorrect && opts.canVar !== false && isVarSupportedGame && Boolean(opts.guess);
+      !opts.isCorrect && opts.canVar !== false && isVarSupportedGame(gameId) && Boolean(opts.guess);
     const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
     // Dispatch bottom toast for high visibility across mobile & desktop viewports

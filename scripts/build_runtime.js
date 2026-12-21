@@ -354,6 +354,47 @@ function compactDiacriticMapSource(rawSource) {
   return rawSource.replace(match[0], replacement);
 }
 
+function loadGamesSupportsVarMap() {
+  const gamesPath = path.join(ROOT, 'games.json');
+  const gamesList = JSON.parse(fs.readFileSync(gamesPath, 'utf8'));
+  const map = new Map();
+  if (Array.isArray(gamesList)) {
+    for (const g of gamesList) {
+      if (g && typeof g.id === 'string') {
+        map.set(g.id, g.supportsVar);
+      }
+    }
+  }
+  return map;
+}
+
+function injectSupportsVarIntoRegistrySource(rawSource, supportsVarMap) {
+  const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
+  if (!match) {
+    throw new Error('Could not locate GAMES_REGISTRY array in src/footy-ui/js/registry.js');
+  }
+  const vm = require('vm');
+  const arrExpr = match[0].replace(/^export const GAMES_REGISTRY = /, '').replace(/;$/, '');
+  const list = vm.runInNewContext(`(${arrExpr})`);
+  if (!Array.isArray(list) || !list.length) {
+    throw new Error('GAMES_REGISTRY must be a non-empty array');
+  }
+  const enriched = list.map((g) => {
+    if (!supportsVarMap.has(g.id)) {
+      throw new Error(`GAMES_REGISTRY game ID '${g.id}' is missing from games.json`);
+    }
+    const sv = supportsVarMap.get(g.id);
+    if (typeof sv !== 'boolean') {
+      throw new Error(
+        `games.json entry '${g.id}' must define a boolean supportsVar value (got ${typeof sv})`
+      );
+    }
+    return { ...g, supportsVar: sv };
+  });
+  const replacement = `export const GAMES_REGISTRY = ${JSON.stringify(enriched, null, 2)};`;
+  return rawSource.replace(match[0], replacement);
+}
+
 function compactRegistrySource(rawSource) {
   const match = rawSource.match(/export const GAMES_REGISTRY = \[[\s\S]*?\n\];/);
   if (!match) return rawSource;
@@ -369,11 +410,14 @@ function compactRegistrySource(rawSource) {
     'defaultTagline',
     'launchDate',
     'cycleDays',
+    'supportsVar',
   ];
   const canPack = list.every((g) => {
     const ks = Object.keys(g);
     return (
-      ks.every((k) => fields.includes(k)) && fields.every((k) => !/[\t\n]/.test(String(g[k] ?? '')))
+      ks.every((k) => fields.includes(k)) &&
+      typeof g.supportsVar === 'boolean' &&
+      fields.every((k) => !/[\t\n]/.test(String(g[k] ?? '')))
     );
   });
   if (!canPack) return rawSource;
@@ -387,16 +431,31 @@ function compactRegistrySource(rawSource) {
         g.defaultTagline,
         g.launchDate,
         g.cycleDays === 360 ? '' : g.cycleDays,
+        g.supportsVar ? '' : '0',
       ].join('\t')
     )
     .join('\n');
+  const hasDerivedForEach =
+    /GAMES_REGISTRY\.forEach\(\(g\) => \{\s*g\.nameKey = `game_\$\{g\.id\}`;\s*g\.taglineKey = `tagline_\$\{g\.id\}`;\s*g\.file = `\$\{g\.id\}\.html`;\s*\}\);/.test(
+      rawSource
+    );
+  const derivedProps = hasDerivedForEach
+    ? ', nameKey: `game_${id}`, taglineKey: `tagline_${id}`, file: `${id}.html`'
+    : '';
   const replacement = [
     `export const GAMES_REGISTRY = ${JSON.stringify(packed)}.split('\\n').map((_r) => {`,
-    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c] = _r.split('\\t');",
-    '  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360 };',
+    "  const [id, icon, color, defaultName, defaultTagline, launchDate, _c, _v] = _r.split('\\t');",
+    `  return { id, icon, color, defaultName, defaultTagline, launchDate, cycleDays: _c ? +_c : 360, supportsVar: _v !== '0'${derivedProps} };`,
     '});',
   ].join('\n');
-  return rawSource.replace(match[0], replacement);
+  let out = rawSource.replace(match[0], replacement);
+  if (hasDerivedForEach) {
+    out = out.replace(
+      /\nGAMES_REGISTRY\.forEach\(\(g\) => \{\s*g\.nameKey = `game_\$\{g\.id\}`;\s*g\.taglineKey = `tagline_\$\{g\.id\}`;\s*g\.file = `\$\{g\.id\}\.html`;\s*\}\);/,
+      ''
+    );
+  }
+  return out;
 }
 
 function compactFallbackGamesSource(rawSource) {
@@ -502,6 +561,24 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     /(\bt)\(\s*'([^']+)'\s*,\s*(['"`])(?:\\.|(?!\3)[^`$])*\3\s*,\s*(['"`])(?:\\.|(?!\4)[^`$])*\4\s*\)/gs,
     (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
   );
+  out = out.replace(
+    /(\bi18nText)\(\s*'([^']+)'\s*,\s*null\s*,\s*(?:isSpanishLocale\(\)\s*\?\s*(['"`])(?:\\.|(?!\3).)*?\3\s*:\s*)?(['"`])(?:\\.|(?!\4)[^`$])*\4\s*\)/gs,
+    (match, fn, key) => (bilingualKeys.has(key) ? `${fn}('${key}')` : match)
+  );
+  out = out.replace(
+    /(\bi18nText)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*null\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, keyExpr, k1, k2) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr})` : match
+  );
+  out = out.replace(
+    /(\bi18nText)\(\s*'([^']+)'\s*,\s*(\{[^}]*\})\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, key, params) => (bilingualKeys.has(key) ? `${fn}('${key}',${params},'')` : match)
+  );
+  out = out.replace(
+    /(\buiT)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*(\{[^}]*\})\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, keyExpr, k1, k2, params) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr},${params})` : match
+  );
   return out;
 }
 async function buildFootyUiJs(bilingualKeys) {
@@ -510,6 +587,7 @@ async function buildFootyUiJs(bilingualKeys) {
   const devOutfile = path.join(gamesDir, 'footy-ui.js');
   const manifestPath = path.join(gamesDir, 'catalog', 'players', '_manifest.json');
   const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  const supportsVarMap = loadGamesSupportsVarMap();
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
@@ -517,7 +595,10 @@ async function buildFootyUiJs(bilingualKeys) {
       chunks.push(`  // ── Module: src/footy-ui/js/index.js ──\n${buildFootyUiCompatEntry()}`);
       continue;
     }
-    const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    if (modName === 'registry.js') {
+      raw = injectSupportsVarIntoRegistrySource(raw, supportsVarMap);
+    }
     const body = stripModuleSyntax(raw).replace(
       /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
       playersManifestJson
@@ -565,7 +646,12 @@ async function buildFootyUiJs(bilingualKeys) {
             loader: 'js',
           }));
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
-            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            contents: compactRegistrySource(
+              injectSupportsVarIntoRegistrySource(
+                fs.readFileSync(args.path, 'utf8'),
+                supportsVarMap
+              )
+            ),
             loader: 'js',
           }));
           build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
@@ -596,10 +682,14 @@ async function buildFootyShellJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-shell.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-shell.min.js');
+  const supportsVarMap = loadGamesSupportsVarMap();
 
   const chunks = [];
   for (const modName of FOOTY_SHELL_JS_MODULES) {
-    const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    let raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    if (modName === 'registry.js') {
+      raw = injectSupportsVarIntoRegistrySource(raw, supportsVarMap);
+    }
     const body = stripModuleSyntax(raw);
     chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
   }
@@ -634,7 +724,12 @@ async function buildFootyShellJs(bilingualKeys) {
         name: 'compact-shell-runtime-tables',
         setup(build) {
           build.onLoad({ filter: /[/\\]registry\.js$/ }, (args) => ({
-            contents: compactRegistrySource(fs.readFileSync(args.path, 'utf8')),
+            contents: compactRegistrySource(
+              injectSupportsVarIntoRegistrySource(
+                fs.readFileSync(args.path, 'utf8'),
+                supportsVarMap
+              )
+            ),
             loader: 'js',
           }));
           build.onLoad({ filter: /[/\\]src[/\\]footy-ui[/\\]js[/\\][^/\\]+\.js$/ }, (args) => ({
@@ -916,7 +1011,15 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  loadGamesSupportsVarMap,
+  injectSupportsVarIntoRegistrySource,
+  compactRegistrySource,
+};

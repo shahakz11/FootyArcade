@@ -1095,9 +1095,29 @@ function testClubModesVarAndPolicyAlignment() {
 
   const varSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'var.js'), 'utf8');
   assert(
-    varSrc.includes("'club_connect'") && varSrc.includes("'transfer_destination'"),
-    'src/footy-ui/js/var.js isVarSupportedGame must include club_connect and transfer_destination'
+    varSrc.includes("import { isVarSupportedGame } from './registry.js';") &&
+      varSrc.includes('isVarSupportedGame(gameId)'),
+    'src/footy-ui/js/var.js must delegate VAR eligibility to isVarSupportedGame(gameId) from ./registry.js'
   );
+  const footyUiSrc = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+  const regMatch = footyUiSrc.match(/const GAMES_REGISTRY = (\[[\s\S]*?\n\s*\]);/);
+  assert(regMatch, 'games/footy-ui.js must define GAMES_REGISTRY');
+  const registryEntries = vm.runInNewContext(`(${regMatch[1]})`);
+  const supportsVarById = new Map(registryEntries.map((g) => [g.id, g.supportsVar]));
+  for (const mode of allowedModes) {
+    assert.strictEqual(
+      supportsVarById.get(mode),
+      true,
+      `GAMES_REGISTRY must mark VAR-enabled mode '${mode}' with supportsVar: true`
+    );
+  }
+  for (const mode of [...blockedModes, 'more_or_less']) {
+    assert.strictEqual(
+      supportsVarById.get(mode),
+      false,
+      `GAMES_REGISTRY must mark non-VAR mode '${mode}' with supportsVar: false`
+    );
+  }
   assert(
     varSrc.includes('payload.players') &&
       varSrc.includes('payload.revealedCount') &&

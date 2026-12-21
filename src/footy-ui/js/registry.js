@@ -122,6 +122,10 @@ GAMES_REGISTRY.forEach((g) => {
   g.file = `${g.id}.html`;
 });
 
+export function isVarSupportedGame(gameId) {
+  return Boolean(GAMES_REGISTRY.find((g) => g.id === gameId)?.supportsVar);
+}
+
 export function getLaunchDaysDiff(launchStr, targetDate) {
   if (!launchStr) return null;
   const parts = String(launchStr).split('-').map(Number);
