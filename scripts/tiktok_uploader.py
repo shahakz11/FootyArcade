@@ -554,25 +554,38 @@ def _save_ledger(ledger):
     save_json_file(LEDGER_FILE, ledger, parent_dir=PRIVATE_DIR)
 
 
-def is_already_posted(game_id, date_str, target_name=""):
+def _normalize_lang(lang="en"):
+    return "es" if (lang or "en").strip().lower() == "es" else "en"
+
+
+def _ledger_key(date_str, game_id, lang="en"):
+    norm_lang = _normalize_lang(lang)
+    if norm_lang == "en":
+        return f"{date_str}_{game_id}"
+    return f"{date_str}_{game_id}_{norm_lang}"
+
+
+def is_already_posted(game_id, date_str, target_name="", lang="en"):
     """
-    Checks if a video for game_id was already posted on date_str.
+    Checks if a video for game_id (in the given language) was already posted on date_str.
     Checks the local ledger first.
     Returns (already_posted: bool, publish_id_or_url: str).
     """
+    norm_lang = _normalize_lang(lang)
     ledger = _load_ledger()
-    key = f"{date_str}_{game_id}"
+    key = _ledger_key(date_str, game_id, norm_lang)
 
     if key in ledger:
         entry = ledger[key]
         return True, entry.get("publish_id", "In Local Ledger")
 
-    # If target_name is specified, also check by target key if present
+    # If target_name is specified, also check by target key if present (scoped to language)
     if target_name and target_name.strip():
         norm_target = target_name.strip().lower()
         for k, v in ledger.items():
             if (
                 v.get("date") == date_str
+                and _normalize_lang(v.get("lang", "en")) == norm_lang
                 and v.get("target_name", "").strip().lower() == norm_target
             ):
                 return True, v.get("publish_id", "In Local Ledger")
@@ -580,13 +593,15 @@ def is_already_posted(game_id, date_str, target_name=""):
     return False, ""
 
 
-def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None):
+def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None, lang="en"):
     """Records an uploaded video in private/tiktok_ledger.json."""
+    norm_lang = _normalize_lang(lang)
     ledger = _load_ledger()
-    key = f"{date_str}_{game_id}"
+    key = _ledger_key(date_str, game_id, norm_lang)
     ledger[key] = {
         "game_id": game_id,
         "date": date_str,
+        "lang": norm_lang,
         "publish_id": publish_id,
         "target_name": target_name,
         "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
@@ -601,8 +616,8 @@ def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None
 def clean_tiktok_caption(caption: str) -> str:
     """
     Sanitizes caption for TikTok:
-    - Strips #reels, #reel, #linkinbio hashtags
-    - Strips 'link in bio' / '(link in bio!)' references
+    - Strips #reels, #reel, #linkinbio, #enlaceenlabio hashtags
+    - Strips 'link in bio' / '(link in bio!)' / '(enlace en la bio)' references
     - Ensures TikTok discovery hashtags (#fyp, #footballtiktok, #foryou)
     - Normalizes spacing and clean line breaks
     """
@@ -611,13 +626,15 @@ def clean_tiktok_caption(caption: str) -> str:
     import re
 
     text = caption
-    # Remove #reels, #reel, #linkinbio hashtags (case-insensitive)
+    # Remove #reels, #reel, #linkinbio, #enlaceenlabio hashtags (case-insensitive)
     text = re.sub(r"(?i)#reels\b", "", text)
     text = re.sub(r"(?i)#reel\b", "", text)
     text = re.sub(r"(?i)#linkinbio\b", "", text)
+    text = re.sub(r"(?i)#enlaceenlabio\b", "", text)
 
-    # Remove "(link in bio!)", "link in bio!", "(link in bio)", "link in bio"
+    # Remove "(link in bio!)", "link in bio", "(enlace en la bio)", "enlace en la bio"
     text = re.sub(r"(?i)\(?\s*link\s+in\s+bio\s*!?\s*\)?", "", text)
+    text = re.sub(r"(?i)\(?\s*(?:enlace|link)\s+en\s+la\s+bio\s*!?\s*\)?", "", text)
 
     # Clean up empty parens and normalize spaces
     text = re.sub(r"\(\s*\)", "", text)
@@ -636,16 +653,19 @@ def clean_tiktok_caption(caption: str) -> str:
 
 
 def build_tiktok_caption(
-    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None, lang="en"
 ):
     """
     Generates high-converting, viral caption with relevant hashtags for TikTok.
     Excludes #reels and 'link in bio', optimizing for TikTok algorithmic distribution.
     """
+    norm_lang = _normalize_lang(lang)
     try:
         from scripts.instagram_uploader import build_instagram_caption
 
-        raw_cap = build_instagram_caption(game_id, target_name, matchday_context, date_str)
+        raw_cap = build_instagram_caption(
+            game_id, target_name, matchday_context, date_str, lang=norm_lang
+        )
         return clean_tiktok_caption(raw_cap)
     except Exception:
         # Fallback if instagram uploader is not imported
@@ -654,7 +674,13 @@ def build_tiktok_caption(
             medium="video",
             campaign=f"{game_id}_daily",
             game_id=game_id,
+            lang=norm_lang,
+            content="es" if norm_lang == "es" else None,
         )
+        if norm_lang == "es":
+            return clean_tiktok_caption(
+                f"¡Reto diario de fútbol! ¿Adivinas {target_name or 'la respuesta'}? ⚽ Juega en {play_url} #futbol #triviafutbol #playmaker"
+            )
         return clean_tiktok_caption(
             f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ Play at {play_url} #football #soccer #trivia #playmaker"
         )
@@ -691,6 +717,12 @@ def main():
     parser.add_argument("--game", default="daily_short", help="Game ID for ledger tracking")
     parser.add_argument("--target", default="", help="Target name for ledger tracking")
     parser.add_argument(
+        "--lang",
+        default="en",
+        choices=["en", "es"],
+        help="Content language for caption and ledger tracking (en or es)",
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="Validate credentials and file without uploading"
     )
     parser.add_argument("--no-poll", action="store_true", help="Do not poll status after upload")
@@ -721,7 +753,7 @@ def main():
             print(f"❌ Video file does not exist: {video_path}")
             sys.exit(1)
 
-        caption = args.caption or build_tiktok_caption(args.game, args.target)
+        caption = args.caption or build_tiktok_caption(args.game, args.target, lang=args.lang)
 
         if args.dry_run:
             print(f"🔎 Dry run enabled. File: {video_path} ({os.path.getsize(video_path)} bytes)")
@@ -738,7 +770,14 @@ def main():
                 poll_status=not args.no_poll,
             )
             today_str = datetime.date.today().strftime("%Y-%m-%d")
-            mark_as_posted(args.game, today_str, publish_id, target_name=args.target, post_data=res)
+            mark_as_posted(
+                args.game,
+                today_str,
+                publish_id,
+                target_name=args.target,
+                post_data=res,
+                lang=args.lang,
+            )
             print(f"🎉 Success! Publish ID: {publish_id}")
         except Exception as e:
             print(f"❌ TikTok upload failed: {e}")
