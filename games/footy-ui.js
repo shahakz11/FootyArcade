@@ -2717,6 +2717,16 @@
     let allowAutoScroll = false;
     let wasKeyboardOpen = false;
     let lastVvHeight = 0;
+    let positionRafId = null;
+
+    function cancelScheduledPosition() {
+      if (positionRafId !== null) {
+        if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+          window.cancelAnimationFrame(positionRafId);
+        }
+        positionRafId = null;
+      }
+    }
 
     const readVv = () => {
       const ih = window.innerHeight || 0;
@@ -2749,6 +2759,7 @@
     }
 
     function positionList() {
+      cancelScheduledPosition();
       if (!list || list.classList.contains('hidden') || !input.getBoundingClientRect) return;
       const [, vv, vvH, kb] = readVv();
       if (vvH <= 0) return;
@@ -2758,6 +2769,9 @@
       const scrollH = document.documentElement?.scrollHeight || 0;
       const docBelow = scrollH > 0 ? scrollH - ((window.scrollY || 0) + r.bottom) - 16 : spaceBelow;
       const st = list.style;
+      const setStyle = (prop, val) => {
+        if (st[prop] !== val) st[prop] = val;
+      };
 
       // Expand dropdown to match the enclosing input+button row width on narrow viewports so
       // long player names and badges do not clip against sibling GUESS/Skip buttons.
@@ -2771,16 +2785,19 @@
           rr.width > pr.width + 20 &&
           Math.abs(rr.height - pr.height) <= 24 &&
           (vw <= 0 || rr.width <= vw);
-        st.left = expand ? `${Math.round(rr.left - pr.left)}px` : '';
-        st.right = expand ? 'auto' : '';
-        st.width = expand ? `${Math.round(rr.width)}px` : '';
+        setStyle('left', expand ? `${Math.round(rr.left - pr.left)}px` : '');
+        setStyle('right', expand ? 'auto' : '');
+        setStyle('width', expand ? `${Math.round(rr.width)}px` : '');
       }
 
-      st.top = '100%';
-      st.bottom = 'auto';
-      st.marginTop = '8px';
-      st.marginBottom = '0px';
-      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(kb ? spaceBelow : Math.max(spaceBelow, docBelow))))}px`;
+      setStyle('top', '100%');
+      setStyle('bottom', 'auto');
+      setStyle('marginTop', '8px');
+      setStyle('marginBottom', '0px');
+      setStyle(
+        'maxHeight',
+        `${Math.min(240, Math.max(0, Math.floor(kb ? spaceBelow : Math.max(spaceBelow, docBelow))))}px`
+      );
     }
 
     let dlBufPrevPrev = new Int32Array(64);
@@ -2826,6 +2843,7 @@
     }
 
     function closeList(clearItems) {
+      cancelScheduledPosition();
       clearTimeout(loadingTimer);
       list.classList.add('hidden');
       listboxEl.classList.add('hidden');
@@ -4047,7 +4065,17 @@
     });
 
     const handleViewportScroll = () => {
-      if (!list.classList.contains('hidden')) positionList();
+      if (!list || list.classList.contains('hidden')) return;
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        if (positionRafId !== null) return;
+        positionRafId = window.requestAnimationFrame(() => {
+          if (positionRafId === null) return;
+          positionRafId = null;
+          positionList();
+        });
+      } else {
+        positionList();
+      }
     };
     const handleViewportResize = () => {
       const [, , vvH, kb] = readVv();
@@ -4067,9 +4095,29 @@
     }
     window?.addEventListener?.('scroll', handleViewportScroll, { passive: true });
 
-    document.addEventListener('click', (e) => {
+    const handleDocumentClick = (e) => {
       if (!input.contains?.(e.target) && !list.contains?.(e.target)) closeList(false);
-    });
+    };
+    document.addEventListener('click', handleDocumentClick);
+
+    // Public method — tear down listeners, timers, and pending animation frames
+    this.destroy = () => {
+      closeList(true);
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+      if (localPoolIndex) {
+        localPoolIndex.cancel();
+        localPoolIndex = null;
+      }
+      if (vv?.addEventListener) {
+        vv.removeEventListener?.('resize', handleViewportResize);
+        vv.removeEventListener?.('scroll', handleViewportScroll);
+      } else {
+        window?.removeEventListener?.('resize', handleViewportResize);
+      }
+      window?.removeEventListener?.('scroll', handleViewportScroll);
+      document.removeEventListener?.('click', handleDocumentClick);
+    };
   }
 
   function reportCatalogError(dropdown, opts = {}) {

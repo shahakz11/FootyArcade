@@ -315,10 +315,21 @@ function runTests() {
 
   // 2. Sequential waterfall: 1 call on healthy appeal, 0 fetchAll calls, bounded Retry-After sleep on 429/503, immediate fallback on 404/invalid JSON
   {
-    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-2.5-flash and 0 fetchAll calls
+    const expectedWaterfallModels = [
+      'gemini-4-hydrogen',
+      'gemini-helium',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-2.5-flash-lite',
+    ];
+
+    // 2a. Healthy appeal -> exactly 1 Gemini fetch to gemini-4-hydrogen and 0 fetchAll calls
     const { sandbox, fetchAllCalls, fetchCalls, sleepCalls, logs } = loadGasSandbox({
       fetchHandler: (url, opts) => {
-        assert(url.includes('gemini-2.5-flash:generateContent'));
+        assert(url.includes(`${expectedWaterfallModels[0]}:generateContent`));
         assert.strictEqual(opts.headers['x-goog-api-key'], 'test-gemini-key');
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch, 'Must enable googleSearch');
@@ -391,25 +402,25 @@ function runTests() {
       .find((obj) => obj && obj.event === 'var_check_timing');
     assert(timingLog, 'Expected var_check_timing log entry');
     assert.strictEqual(timingLog.tierUsed, 1);
-    assert.strictEqual(timingLog.modelUsed, 'gemini-2.5-flash (Search Grounded)');
+    assert.strictEqual(timingLog.modelUsed, 'gemini-4-hydrogen (Search Grounded)');
     assert.strictEqual(typeof timingLog.llmElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.sheetsElapsedMs, 'number');
     assert.strictEqual(typeof timingLog.totalElapsedMs, 'number');
 
-    // 2b. HTTP 429 on gemini-2.5-flash with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-2.5-flash-lite once
+    // 2b. HTTP 429 on gemini-4-hydrogen with Retry-After: 2 -> bounded jittered Utilities.sleep then queries gemini-helium once
     const clock429 = { now: 1000000 };
     const env429 = loadGasSandbox({
       clock: clock429,
       fetchHandler: (url, _opts, callNum) => {
         clock429.now += 800;
         if (callNum === 1) {
-          assert(url.includes('gemini-2.5-flash:generateContent'));
+          assert(url.includes('gemini-4-hydrogen:generateContent'));
           return makeHttpErrorResponse(429, 'Rate limit exceeded', { 'Retry-After': '2' });
         }
-        assert(url.includes('gemini-2.5-flash-lite:generateContent'));
+        assert(url.includes('gemini-helium:generateContent'));
         return makeGeminiOkResponse({
           accepted: true,
-          reason: 'Recovered via flash-lite after 429',
+          reason: 'Recovered via gemini-helium after 429',
           goals: 15,
           stat: '15 Goals',
         });
@@ -425,7 +436,11 @@ function runTests() {
     });
     assert.strictEqual(res429.accepted, true);
     assert.strictEqual(res429.isError, false);
-    assert.strictEqual(env429.fetchCalls.length, 2, 'Should call flash then flash-lite once');
+    assert.strictEqual(
+      env429.fetchCalls.length,
+      2,
+      'Should call primary then secondary model once'
+    );
     assert.strictEqual(env429.fetchAllCalls.length, 0);
     assert.strictEqual(env429.sleepCalls.length, 1, 'HTTP 429 must trigger 1 bounded sleep');
     assert(
@@ -463,7 +478,7 @@ function runTests() {
       `Expected capped sleep <= 4000ms, got ${env503.sleepCalls[0]}`
     );
 
-    // 2d. HTTP 404 or invalid JSON on gemini-2.5-flash -> immediate fallback with 0 sleep
+    // 2d. HTTP 404 or invalid JSON on gemini-4-hydrogen -> immediate fallback with 0 sleep
     const immediateFailoverCases = [
       { name: 'HTTP 404', primaryRes: makeHttpErrorResponse(404, 'Model not found') },
       {
@@ -481,13 +496,13 @@ function runTests() {
       const env = loadGasSandbox({
         fetchHandler: (url, _opts, callNum) => {
           if (callNum === 1) {
-            assert(url.includes('gemini-2.5-flash:generateContent'));
+            assert(url.includes('gemini-4-hydrogen:generateContent'));
             return fc.primaryRes;
           }
-          assert(url.includes('gemini-2.5-flash-lite:generateContent'));
+          assert(url.includes('gemini-helium:generateContent'));
           return makeGeminiOkResponse({
             accepted: true,
-            reason: `Recovered via flash-lite after ${fc.name}`,
+            reason: `Recovered via gemini-helium after ${fc.name}`,
             goals: 15,
             stat: '15 Goals',
           });
@@ -516,32 +531,46 @@ function runTests() {
     );
   }
 
-  // 3. No duplicate retry tier (max 2 calls by default), optional VAR_FALLBACK_MODEL, & VAR_DEADLINE_MS guard
+  // 3. No duplicate retry tier (max 8 calls by default), optional VAR_FALLBACK_MODEL (9 calls), & VAR_DEADLINE_MS guard
   {
-    // 3a. Both models fail with 429 or invalid JSON -> stops after 2 calls and returns isError: true
-    const bothFailCases = [
+    const expectedWaterfallModels = [
+      'gemini-4-hydrogen',
+      'gemini-helium',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-2.5-flash-lite',
+    ];
+
+    // 3a. All 8 models fail with 429, 404, or invalid JSON -> stops after 8 calls in exact priority order and returns isError: true
+    const allFailCases = [
       {
-        name: 'both 429',
-        res1: makeHttpErrorResponse(429, 'Quota 1', { 'Retry-After': '1' }),
-        res2: makeHttpErrorResponse(429, 'Quota 2', { 'Retry-After': '1' }),
+        name: 'all 429',
+        makeRes: (callNum) =>
+          makeHttpErrorResponse(429, `Quota ${callNum}`, { 'Retry-After': '1' }),
       },
       {
-        name: 'both invalid JSON',
-        res1: {
+        name: 'all 404',
+        makeRes: (callNum) => makeHttpErrorResponse(404, `Model not found ${callNum}`),
+        expectZeroSleep: true,
+      },
+      {
+        name: 'all invalid JSON',
+        makeRes: (callNum) => ({
           getResponseCode: () => 200,
           getContentText: () =>
-            JSON.stringify({ candidates: [{ content: { parts: [{ text: 'bad json 1' }] } }] }),
-        },
-        res2: {
-          getResponseCode: () => 200,
-          getContentText: () =>
-            JSON.stringify({ candidates: [{ content: { parts: [{ text: 'bad json 2' }] } }] }),
-        },
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: `bad json ${callNum}` }] } }],
+            }),
+        }),
+        expectZeroSleep: true,
       },
     ];
-    for (const bf of bothFailCases) {
+    for (const af of allFailCases) {
       const env = loadGasSandbox({
-        fetchHandler: (_url, _opts, callNum) => (callNum === 1 ? bf.res1 : bf.res2),
+        fetchHandler: (_url, _opts, callNum) => af.makeRes(callNum),
       });
       const res = invokeVarCheck(env.sandbox, {
         gameId: 'player_chain',
@@ -549,42 +578,69 @@ function runTests() {
         theme: 'Arsenal & Chelsea',
         guess: 'Olivier Giroud',
         context: 'Must have played for Arsenal & Chelsea',
-        visitorId: 'v-both-fail',
+        visitorId: 'v-all-fail',
       });
-      assert.strictEqual(res.isError, true, `${bf.name} must return isError: true`);
+      assert.strictEqual(res.isError, true, `${af.name} must return isError: true`);
       assert.strictEqual(
         env.fetchCalls.length,
-        2,
-        `${bf.name} must stop after 2 total calls with no duplicate retry tier`
+        expectedWaterfallModels.length,
+        `${af.name} must stop after ${expectedWaterfallModels.length} total calls with no duplicate retry tier`
       );
       assert.strictEqual(env.fetchAllCalls.length, 0);
-      assert(env.fetchCalls[0].url.includes('gemini-2.5-flash:generateContent'));
-      assert(env.fetchCalls[1].url.includes('gemini-2.5-flash-lite:generateContent'));
+      if (af.expectZeroSleep) {
+        assert.strictEqual(env.sleepCalls.length, 0, `${af.name} must fall back with 0 sleep`);
+      }
+      expectedWaterfallModels.forEach((modelId, idx) => {
+        assert(
+          env.fetchCalls[idx].url.includes(`${modelId}:generateContent`),
+          `${af.name}: expected step ${idx + 1} to call ${modelId}, got ${env.fetchCalls[idx].url}`
+        );
+      });
     }
 
-    // 3b. Optional distinct VAR_FALLBACK_MODEL Script Property adds a 3rd search-grounded model
-    const env3rd = loadGasSandbox({
+    // 3b. Optional distinct VAR_FALLBACK_MODEL Script Property adds a 9th search-grounded model
+    const env9th = loadGasSandbox({
       extraProps: { VAR_FALLBACK_MODEL: 'gemini-2.5-pro' },
       fetchHandler: (url, opts, callNum) => {
-        if (callNum < 3) {
+        if (callNum < 9) {
           return makeHttpErrorResponse(404, 'Not found');
         }
         assert(url.includes('gemini-2.5-pro:generateContent'));
         const body = JSON.parse(opts.payload);
         assert(Array.isArray(body.tools) && body.tools[0].googleSearch);
-        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 3rd fallback model' });
+        return makeGeminiOkResponse({ accepted: false, reason: 'Rejected by 9th fallback model' });
       },
     });
-    const res3rd = invokeVarCheck(env3rd.sandbox, {
+    const res9th = invokeVarCheck(env9th.sandbox, {
       gameId: 'player_chain',
       puzzleNum: 6,
       theme: 'Arsenal & Chelsea',
-      guess: 'Third Model Test',
-      visitorId: 'v-3rd',
+      guess: 'Ninth Model Test',
+      visitorId: 'v-9th',
     });
-    assert.strictEqual(res3rd.isError, false);
-    assert.strictEqual(res3rd.reason, 'Rejected by 3rd fallback model');
-    assert.strictEqual(env3rd.fetchCalls.length, 3);
+    assert.strictEqual(res9th.isError, false);
+    assert.strictEqual(res9th.reason, 'Rejected by 9th fallback model');
+    assert.strictEqual(env9th.fetchCalls.length, 9);
+    assert.strictEqual(env9th.sleepCalls.length, 0, '404 cascade must fall back with 0 sleep');
+
+    // Duplicate VAR_FALLBACK_MODEL (case-insensitive) must be deduplicated and stay at 8 calls
+    const envDup = loadGasSandbox({
+      extraProps: { VAR_FALLBACK_MODEL: 'GEMINI-HELIUM' },
+      fetchHandler: () => makeHttpErrorResponse(404, 'Not found'),
+    });
+    const resDup = invokeVarCheck(envDup.sandbox, {
+      gameId: 'player_chain',
+      puzzleNum: 8,
+      theme: 'Arsenal & Chelsea',
+      guess: 'Duplicate Fallback Test',
+      visitorId: 'v-dup',
+    });
+    assert.strictEqual(resDup.isError, true);
+    assert.strictEqual(
+      envDup.fetchCalls.length,
+      8,
+      'Duplicate VAR_FALLBACK_MODEL must not add a 9th call'
+    );
 
     // 3c. Tight budget under VAR_DEADLINE_MS skips sleep; exceeded deadline aborts step 2 completely
     const tightClock = { now: 2000000 };
@@ -635,7 +691,7 @@ function runTests() {
       'Step 2 must be skipped once VAR_DEADLINE_MS is reached'
     );
     console.log(
-      '  ✓ Stops after 2 distinct calls with no duplicate retry tier, supports optional VAR_FALLBACK_MODEL, and enforces VAR_DEADLINE_MS'
+      '  ✓ Stops after 8 distinct calls with no duplicate retry tier, supports optional 9th VAR_FALLBACK_MODEL (with dedup), and enforces VAR_DEADLINE_MS'
     );
   }
 
@@ -1076,7 +1132,7 @@ function runTests() {
           });
         }
         if (scenario === 'primary_429_failover') {
-          if (url.includes('gemini-2.5-flash:')) {
+          if (url.includes('gemini-4-hydrogen:')) {
             clock.now += LATENCY.gemini429Ms;
             return makeHttpErrorResponse(429, 'Rate limited', { 'Retry-After': '0' });
           }

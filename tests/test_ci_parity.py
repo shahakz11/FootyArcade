@@ -26,6 +26,7 @@ DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
+ESLINT_CONFIG_PATH = REPO_ROOT / "eslint.config.mjs"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -1520,6 +1521,28 @@ jobs:
             "deploy|daily_shorts_reels|auto_reply_comments",
             pre_commit_text,
             ".pre-commit-config.yaml must not exclude workflow files from end-of-file-fixer",
+        )
+        self.assertRegex(
+            pre_commit_text,
+            r"- id: eslint\n\s+name: eslint\n\s+entry: npx eslint --max-warnings=0 --no-warn-ignored\n"
+            r"\s+language: system\n\s+types_or: \[javascript, jsx, ts, tsx\]\n"
+            r"\s+exclude: \^games/\(footy-ui\|footy-shell\)\\\.js\$",
+            "eslint pre-commit hook must enforce --max-warnings=0 --no-warn-ignored and exclude generated bundles",
+        )
+
+        pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
+        lint_js_script = pkg.get("scripts", {}).get("lint:js", "")
+        self.assertIn(
+            "--max-warnings=0",
+            lint_js_script,
+            "package.json scripts['lint:js'] must pass --max-warnings=0 to eslint",
+        )
+
+        eslint_config_text = ESLINT_CONFIG_PATH.read_text(encoding="utf-8")
+        self.assertRegex(
+            eslint_config_text,
+            r"linterOptions:\s*\{\s*reportUnusedDisableDirectives:\s*['\"]error['\"]",
+            "eslint.config.mjs must set linterOptions.reportUnusedDisableDirectives to 'error'",
         )
 
     def test_ci_workflow_python_jobs_use_python_version_file(self):

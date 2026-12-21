@@ -100,7 +100,7 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | --- | --- | --- |
 | `ruff check .` | Python lint check across root, `scripts/`, and `tests/` | `pyproject.toml` (`py310`) |
 | `ruff format --check .` | Python formatting check | `pyproject.toml` |
-| `npm run lint:js` | JavaScript & TypeScript lint check (browser, GAS, Node tests/configs, `video_engine/` `.ts`/`.tsx`) | `eslint.config.mjs` |
+| `npm run lint:js` | JavaScript & TypeScript lint check enforcing zero warnings (`--max-warnings=0`) across browser, GAS, Node tests/configs, and `video_engine/` `.ts`/`.tsx` | `eslint.config.mjs` |
 | `npm run format:check` | JavaScript, TypeScript, & CSS source formatting check (including `src/footy-ui/css/*.css`, `src/tailwind.css`, and `video_engine/src/style.css`; excludes generated `games/footy-ui.css` and `*.min.css`) | `.prettierrc.json`, `.prettierignore` |
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
@@ -190,9 +190,9 @@ Notes:
 6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + Node.js 22 (`npm ci` for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`), zero-skip enforced:
    ```bash
    npm ci --no-audit --no-fund
-   python3 tests/test_played_with_e2e.py
-   python3 tests/test_teammates_e2e.py
    AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_played_with_e2e.py \
+     tests/test_teammates_e2e.py \
      tests/test_hint_focus_preservation.py \
      tests/test_contrast_accessibility.py \
      tests/test_text_spacing.py \

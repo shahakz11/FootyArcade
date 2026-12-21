@@ -42,16 +42,11 @@ from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
+from scripts.player_scores_utils import (
+    CLUB_PREFIX_PATTERN as PREFIX_PATTERN,
+    CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,
+)
 
-# Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
-PREFIX_PATTERN = re.compile(
-    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+",
-    re.I,
-)
-SUFFIX_PATTERN = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
-    re.I,
-)
 YOUTH_PATTERNS = re.compile(
     r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|II\b|B\b|\bCJ\b"
 )
