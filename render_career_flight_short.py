@@ -707,7 +707,7 @@ def generate_career_flight_metadata(puzzle_data, lang="en"):
         f"🎮 Guess today's mystery transfer destination live at {ig_mode_url} (link in bio!)\n\n"
         f"#reels #football #soccer #{clean_tag} #transfers #transferwindow #transfermarket "
         f"#flightradar #globe #careerjourney #ballknowledge #footballquiz #soccerquiz "
-        f"#footballreels #playmaker #futbol #calcio #premierleague #championsleague"
+        f"#footballreels #playmaker #calcio #premierleague #championsleague"
     )
 
     return {

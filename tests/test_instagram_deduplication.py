@@ -783,6 +783,198 @@ class TestBilingualDeduplicationAndYouTubeLanguageMetadata(unittest.TestCase):
         self.assertIn("utm_content=es", es_desc)
         self.assertIn("fútbol", es_tags)
 
+    def test_detect_instagram_post_lang_url_priority_and_career_flight_captions(self):
+        from render_career_flight_short import generate_career_flight_metadata
+        from scripts.instagram_uploader import (
+            _detect_instagram_post_lang,
+            build_instagram_caption,
+        )
+
+        puzzle_data = {
+            "player_name": "Danilo",
+            "origin_club": "Santos",
+            "legs": [
+                {
+                    "from_club": "Santos",
+                    "to_club": "Porto",
+                    "season": "11/12",
+                    "fee": 13000000.0,
+                    "distance_km": 7800.0,
+                    "travel_method": "flight",
+                },
+                {
+                    "from_club": "Porto",
+                    "to_club": "Real Madrid",
+                    "season": "15/16",
+                    "fee": 31500000.0,
+                    "distance_km": 420.0,
+                    "travel_method": "flight",
+                },
+            ],
+        }
+
+        en_caption = generate_career_flight_metadata(puzzle_data, lang="en")["instagram_caption"]
+        es_caption = generate_career_flight_metadata(puzzle_data, lang="es")["instagram_caption"]
+
+        # Requirement 1: English career_flight caption drops #futbol; Spanish keeps it
+        self.assertNotIn("#futbol", en_caption.lower())
+        self.assertIn("#futbol", es_caption.lower())
+
+        # Requirement 2 & 3: URL language signals take priority over hashtags
+        self.assertEqual(_detect_instagram_post_lang(en_caption), "en")
+        self.assertEqual(_detect_instagram_post_lang(es_caption), "es")
+
+        # Backward compatibility: legacy English career_flight Reel with #futbol and English URL
+        legacy_en_caption = f"{en_caption} #futbol"
+        self.assertEqual(_detect_instagram_post_lang(legacy_en_caption), "en")
+
+        # Standard Spanish Instagram caption builder
+        built_es_caption = build_instagram_caption(
+            "career_flight", target_name="Danilo", matchday_context={}, lang="es"
+        )
+        self.assertEqual(_detect_instagram_post_lang(built_es_caption), "es")
+
+        # Legacy Spanish caption without Playmaker URL still classifies as Spanish via copy/hashtags
+        self.assertEqual(
+            _detect_instagram_post_lang(
+                "¿Puedes nombrar cada club? Enlace en la bio #triviafutbol"
+            ),
+            "es",
+        )
+        # Bare #futbol without Spanish URL or Spanish copy markers does not force Spanish
+        self.assertEqual(
+            _detect_instagram_post_lang("Rate his career from 1 to 10! #football #futbol"),
+            "en",
+        )
+
+    @patch("scripts.instagram_uploader._save_ledger")
+    @patch("scripts.instagram_uploader._load_ledger")
+    @patch("scripts.instagram_uploader.load_config")
+    @patch("urllib.request.urlopen")
+    def test_instagram_career_flight_en_and_es_dedupe_isolation_empty_ledger(
+        self, mock_urlopen, mock_load_config, mock_load_ledger, mock_save_ledger
+    ):
+        from render_career_flight_short import generate_career_flight_metadata
+
+        puzzle_data = {
+            "player_name": "Danilo",
+            "origin_club": "Santos",
+            "legs": [
+                {
+                    "from_club": "Santos",
+                    "to_club": "Porto",
+                    "season": "11/12",
+                    "fee": 13000000.0,
+                    "distance_km": 7800.0,
+                    "travel_method": "flight",
+                },
+                {
+                    "from_club": "Porto",
+                    "to_club": "Real Madrid",
+                    "season": "15/16",
+                    "fee": 31500000.0,
+                    "distance_km": 420.0,
+                    "travel_method": "flight",
+                },
+            ],
+        }
+        date_str = "2026-10-05"
+        player = puzzle_data["player_name"]
+        en_caption = generate_career_flight_metadata(puzzle_data, lang="en")["instagram_caption"]
+        es_caption = generate_career_flight_metadata(puzzle_data, lang="es")["instagram_caption"]
+        en_permalink = "https://www.instagram.com/reel/CareerFlightEn/"
+        es_permalink = "https://www.instagram.com/reel/CareerFlightEs/"
+
+        mock_load_config.return_value = {"access_token": "fake_token", "ig_user_id": "12345"}
+
+        # 1. Empty local ledger + live Graph API containing only the English career_flight Reel
+        ledger_state = {}
+        mock_load_ledger.side_effect = lambda: dict(ledger_state)
+        mock_save_ledger.side_effect = lambda d: ledger_state.update(d)
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "ig_cf_en_1",
+                        "timestamp": "2026-10-05T07:15:00+0000",
+                        "permalink": en_permalink,
+                        "caption": en_caption,
+                    }
+                ]
+            }
+        ).encode("utf-8")
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        posted_en, found_en_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="en"
+        )
+        self.assertTrue(posted_en)
+        self.assertEqual(found_en_url, en_permalink)
+        self.assertIn(f"{date_str}_career_flight", ledger_state)
+
+        posted_es, found_es_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="es"
+        )
+        self.assertFalse(posted_es)
+        self.assertEqual(found_es_url, "")
+
+        # 2. Empty local ledger + legacy live English career_flight Reel containing #futbol
+        ledger_state.clear()
+        mock_resp.read.return_value = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "ig_cf_en_legacy",
+                        "timestamp": "2026-10-05T07:15:00+0000",
+                        "permalink": en_permalink,
+                        "caption": f"{en_caption} #futbol",
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        posted_en_legacy, found_en_legacy_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="en"
+        )
+        self.assertTrue(posted_en_legacy)
+        self.assertEqual(found_en_legacy_url, en_permalink)
+
+        posted_es_legacy, found_es_legacy_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="es"
+        )
+        self.assertFalse(posted_es_legacy)
+        self.assertEqual(found_es_legacy_url, "")
+
+        # 3. Empty local ledger + live Graph API containing only the Spanish career_flight Reel
+        ledger_state.clear()
+        mock_resp.read.return_value = json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "ig_cf_es_1",
+                        "timestamp": "2026-10-05T17:15:00+0000",
+                        "permalink": es_permalink,
+                        "caption": es_caption,
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        posted_es_only, found_es_only_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="es"
+        )
+        self.assertTrue(posted_es_only)
+        self.assertEqual(found_es_only_url, es_permalink)
+        self.assertIn(f"{date_str}_career_flight_es", ledger_state)
+
+        posted_en_when_es_only, found_en_when_es_only_url = is_already_posted(
+            "career_flight", date_str, target_name=player, lang="en"
+        )
+        self.assertFalse(posted_en_when_es_only)
+        self.assertEqual(found_en_when_es_only_url, "")
+
 
 if __name__ == "__main__":
     unittest.main()
