@@ -990,7 +990,7 @@ class TestSpanishLocalization(unittest.TestCase):
             )
 
     def test_root_relative_sw_and_pwa_icon_paths(self):
-        """Verify footy-ui.js registers /sw.js and loads /assets/favicon.png root-relatively."""
+        """Verify footy-ui.js registers /sw.js and loads /assets/favicon-192.png root-relatively."""
         ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
         with open(ui_path, "r", encoding="utf-8") as f:
             content = f.read()
@@ -998,7 +998,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("const swUrl = '/sw.js';", content)
         self.assertNotIn("../sw.js", content)
         self.assertNotIn("./sw.js", content)
-        self.assertIn("const iconPath = '/assets/favicon.png';", content)
+        self.assertIn("const iconPath = '/assets/favicon-192.png';", content)
         self.assertNotIn("isGamesSubdir ? '../assets/favicon.png' : 'assets/favicon.png'", content)
 
     def test_detect_lang_is_url_authoritative_and_ignores_localstorage(self):

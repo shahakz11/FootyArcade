@@ -6535,8 +6535,9 @@
 
     // Register Service Worker
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const swUrl = '/sw.js';
       const registerSW = () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => {
+        navigator.serviceWorker.register(swUrl).catch((err) => {
           console.debug('SW:', err);
         });
       };
