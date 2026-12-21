@@ -573,43 +573,6 @@ def _append_h264_output_args(
     return cmd
 
 
-def build_h264_mux_cmd(
-    video_input: str,
-    output_path: str,
-    audio_input: str | None = None,
-    *,
-    loop_audio: bool = False,
-    faststart: bool = True,
-    preset: str = "fast",
-    crf: int = 18,
-    audio_bitrate: str = "192k",
-    loudnorm: bool = True,
-    ffmpeg_exe: str | None = None,
-) -> list[str]:
-    """Builds an FFmpeg command to encode/mux a video file with an optional audio track."""
-    cmd: list[str] = [
-        ffmpeg_exe or FFMPEG_EXE,
-        "-y",
-        "-i",
-        video_input,
-    ]
-    has_audio = bool(audio_input)
-    if has_audio:
-        if loop_audio:
-            cmd.extend(["-stream_loop", "-1"])
-        cmd.extend(["-i", audio_input])
-    return _append_h264_output_args(
-        cmd,
-        output_path,
-        has_audio=has_audio,
-        faststart=faststart,
-        preset=preset,
-        crf=crf,
-        audio_bitrate=audio_bitrate,
-        loudnorm=loudnorm,
-    )
-
-
 def build_rawvideo_pipe_cmd(
     output_path: str,
     width: int = 1080,

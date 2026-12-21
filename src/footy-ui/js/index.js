@@ -122,6 +122,7 @@ import {
   showFeedback,
   startVarReview,
   FootyWrongGuesses,
+  resolveOverridePlayerId,
 } from './var.js';
 import { FootyModal } from './modal.js';
 
@@ -194,6 +195,7 @@ function initFootyUIRuntime(global) {
     trackGameEnd: _te('game_end'),
     syncPuzzleOverrides,
     resolveOverrideSteps,
+    resolveOverridePlayerId,
     upsertOverridePlayer,
     getVisitorId,
     getSessionId,

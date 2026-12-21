@@ -364,7 +364,7 @@ for (const lang of ['en', 'es']) {
         `[${lang}/${gameId}/${sc.outcome}] Must include utm_campaign=${gameId}`
       );
 
-      // Check remaining lives (club_connect uses "Out of lives"/"Sin vidas" when !won; teammates has no lives mechanic)
+      // Check remaining lives (club_connect uses "Out of lives"/"Sin vidas" strictly on 0-life losses; teammates has no lives mechanic)
       if (gameId === 'teammates') {
         assert.ok(
           shareText.includes('📸 Test Target'),
@@ -377,11 +377,24 @@ for (const lang of ['en', 'es']) {
             !shareText.includes('💔'),
           `[${lang}/teammates/${sc.outcome}] Must not include a lives suffix in:\n${shareText}`
         );
-      } else if (gameId === 'club_connect' && !sc.won) {
+      } else if (gameId === 'club_connect' && !sc.won && sc.lives === 0) {
         const expectedOutOfLives = lang === 'es' ? '💔 Sin vidas' : '💔 Out of lives';
         assert.ok(
           shareText.includes(expectedOutOfLives),
           `[${lang}/${gameId}/${sc.outcome}] Expected "${expectedOutOfLives}" in:\n${shareText}`
+        );
+      } else if (gameId === 'club_connect' && !sc.won && sc.lives > 0) {
+        const expectedSurrender =
+          lang === 'es'
+            ? `🏳️ Rendición · ❤️ ${sc.lives} vidas`
+            : `🏳️ Gave up · ❤️ ${sc.lives} left`;
+        assert.ok(
+          shareText.includes(expectedSurrender),
+          `[${lang}/${gameId}/${sc.outcome}] Expected "${expectedSurrender}" in:\n${shareText}`
+        );
+        assert.ok(
+          !shareText.includes('Out of lives') && !shareText.includes('Sin vidas'),
+          `[${lang}/${gameId}/${sc.outcome}] Must not claim Out of lives when lives > 0:\n${shareText}`
         );
       } else {
         const expectedLivesToken = lang === 'es' ? `❤️ ${sc.lives} vidas` : `❤️ ${sc.lives} left`;

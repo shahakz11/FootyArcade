@@ -171,68 +171,6 @@ def footy_canonical_club(s):
     return stripped or norm
 
 
-def _extract_club_id(obj):
-    if not isinstance(obj, dict):
-        return None
-    raw = obj.get("club_id") if "club_id" in obj else obj.get("id")
-    if raw is None or raw == "":
-        return None
-    return str(raw)
-
-
-def footy_is_club_match(guess, target):
-    """Mirrors FootyUI.isClubMatch in games/footy-ui.js:L293-L333."""
-    if not guess or not target:
-        return False
-
-    id_g = _extract_club_id(guess)
-    id_t = _extract_club_id(target)
-    if id_g is not None and id_t is not None:
-        if id_g == id_t:
-            return True
-        if id_g.isdigit() and id_t.isdigit():
-            return False
-
-    str_g = (
-        (guess.get("name") or guess.get("Name") or "") if isinstance(guess, dict) else str(guess)
-    )
-    str_t = (
-        (target.get("name") or target.get("Name") or "")
-        if isinstance(target, dict)
-        else str(target)
-    )
-    if not str_g or not str_t:
-        return False
-
-    norm_g = footy_normalize_club_str(str_g)
-    norm_t = footy_normalize_club_str(str_t)
-    if norm_g and norm_t and norm_g == norm_t:
-        return True
-
-    canon_g = footy_canonical_club(norm_g)
-    canon_t = footy_canonical_club(norm_t)
-    if canon_g and canon_t and canon_g == canon_t:
-        return True
-
-    aliases_g = (
-        (guess.get("aliases") or guess.get("Aliases") or []) if isinstance(guess, dict) else []
-    )
-    aliases_t = (
-        (target.get("aliases") or target.get("Aliases") or []) if isinstance(target, dict) else []
-    )
-    if isinstance(aliases_g, list):
-        for alias in aliases_g:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_t or footy_canonical_club(norm_a) == canon_t):
-                return True
-    if isinstance(aliases_t, list):
-        for alias in aliases_t:
-            norm_a = footy_normalize_club_str(alias)
-            if norm_a and (norm_a == norm_g or footy_canonical_club(norm_a) == canon_g):
-                return True
-    return False
-
-
 FEEDBACK_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec"
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 
@@ -6131,13 +6069,16 @@ def _resolve_catalog_player_id(player_name):
 def _resolve_override_player_id(item, player_name):
     """Returns canonical player_id from an override item or falls back to catalog lookup."""
     raw_pid = item.get("player_id")
-    if raw_pid is not None and str(raw_pid).strip() != "":
+    if raw_pid is not None:
         raw_str = str(raw_pid).strip()
-        return int(raw_str) if raw_str.isdigit() else raw_str
+        if raw_str and raw_str != "0":
+            return int(raw_str) if raw_str.isdigit() else raw_str
     return _resolve_catalog_player_id(player_name)
 
 
-def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None):
+def _sync_pool_player_ids(
+    row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None, explicit_ids=None
+):
     """Keeps a CSV pool ID column (e.g. valid_player_ids) 1:1 aligned with updated names."""
     if not id_col or id_col not in fieldnames:
         return
@@ -6161,6 +6102,8 @@ def _sync_pool_player_ids(row, fieldnames, id_col, old_names, new_names, extra_n
     for name in new_names:
         norm_name = normalize_str(str(name))
         pid = name_to_id.get(norm_name)
+        if pid is None and explicit_ids:
+            pid = explicit_ids.get(norm_name)
         if pid is None:
             pid = _resolve_catalog_player_id(name)
         synced_ids.append(pid)
@@ -6592,6 +6535,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     norm_target = normalize_str(player_name)
+    raw_item_pid = str(item.get("player_id") or "").strip()
+    if raw_item_pid == "0":
+        raw_item_pid = ""
+    explicit_pool_ids = None
+    if raw_item_pid:
+        parsed_pid = int(raw_item_pid) if re.fullmatch(r"\d+", raw_item_pid) else raw_item_pid
+        explicit_pool_ids = {norm_target: parsed_pid}
 
     if gid == "top_transfers":
         try:
@@ -6736,7 +6686,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
             if gid == "player_chain":
-                _sync_pool_player_ids(r, fieldnames, "valid_player_ids", existing_list, new_list)
+                _sync_pool_player_ids(
+                    r,
+                    fieldnames,
+                    "valid_player_ids",
+                    existing_list,
+                    new_list,
+                    explicit_ids=explicit_pool_ids,
+                )
             if gid == "passport_fc" and "pool_size" in fieldnames:
                 r["pool_size"] = str(len(new_list))
 
@@ -6761,6 +6718,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
                 existing_list,
                 new_list,
                 extra_name_to_id=extra_id_map,
+                explicit_ids=explicit_pool_ids,
             )
             if "total_answers" in fieldnames:
                 r["total_answers"] = str(len(new_list))
@@ -6825,6 +6783,14 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True):
 
             new_list = _dedupe_canonical_names(existing_list + [player_name])
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
+            _sync_pool_player_ids(
+                r,
+                fieldnames,
+                "answer_player_ids",
+                existing_list,
+                new_list,
+                explicit_ids=explicit_pool_ids,
+            )
             if "answer_count" in fieldnames:
                 r["answer_count"] = str(len(new_list))
 

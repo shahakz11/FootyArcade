@@ -304,7 +304,10 @@ FootyUI.bootGamePermalink(
         const guessPanel = document.getElementById('fa-guess-panel');
         if (guessPanel) guessPanel.style.display = 'none';
         const endgameSummary = document.getElementById('endgame-summary-section');
-        if (endgameSummary) endgameSummary.classList.remove('hidden');
+        if (endgameSummary) {
+          endgameSummary.classList.remove('hidden');
+          renderEndgameRarityBenchmarks(endgameSummary);
+        }
         const addLifeBtn = document.getElementById('add-life-btn');
         if (addLifeBtn) addLifeBtn.classList.add('hidden');
         const giveUpBtn = document.getElementById('give-up-btn');
@@ -464,34 +467,46 @@ FootyUI.bootGamePermalink(
             const playerName = ov.player_name;
             if (!playerName) return;
             const nVal = norm(playerName);
-            const ovPid = normalizePid(ov.player_id);
-            const alreadyPresent = (ovPid !== null && ovPid in validIdMap) || nVal in validNormMap;
-            if (!alreadyPresent) {
+            const pid = FootyUI.resolveOverridePlayerId
+              ? FootyUI.resolveOverridePlayerId(ov, allPlayersList)
+              : normalizePid(ov.player_id);
+            const normPid = normalizePid(pid);
+            const existing = validNormMap[nVal];
+            const exists =
+              (normPid !== null && normPid in validIdMap) ||
+              (existing &&
+                (normPid === null ||
+                  normalizePid(existing.player_id) === null ||
+                  normalizePid(existing.player_id) === normPid));
+            if (!exists) {
               const targetIndex = validAnswerNames.length;
-              const rawPid = ovPid !== null ? ov.player_id : null;
+              const storedPid = normPid !== null ? pid : null;
               validAnswerNames.push(playerName);
-              validPlayerIds.push(rawPid);
-              validNormMap[nVal] = { name: playerName, index: targetIndex, player_id: rawPid };
-              if (ovPid !== null) {
-                validIdMap[ovPid] = { name: playerName, index: targetIndex, player_id: rawPid };
-              }
+              validPlayerIds.push(storedPid);
+              const entry = { name: playerName, index: targetIndex, player_id: storedPid };
+              if (!existing) validNormMap[nVal] = entry;
+              if (normPid !== null) validIdMap[normPid] = entry;
               totalAnswers = validAnswerNames.length;
               const totalEl = document.getElementById('total-count');
               if (totalEl) totalEl.textContent = totalAnswers;
               if (grid) grid.appendChild(createAnswerCard(targetIndex));
-            } else if (ovPid !== null && !(ovPid in validIdMap) && nVal in validNormMap) {
-              const existingIdx = validNormMap[nVal].index;
+            } else if (normPid !== null && !(normPid in validIdMap) && existing) {
+              const existingIdx = existing.index;
               if (normalizePid(validPlayerIds[existingIdx]) === null) {
-                validPlayerIds[existingIdx] = ov.player_id;
-                validNormMap[nVal].player_id = ov.player_id;
-                validIdMap[ovPid] = {
+                validPlayerIds[existingIdx] = pid;
+                existing.player_id = pid;
+                validIdMap[normPid] = {
                   name: validAnswerNames[existingIdx],
                   index: existingIdx,
-                  player_id: ov.player_id,
+                  player_id: pid,
                 };
               }
             }
-            FootyUI.upsertOverridePlayer(allPlayersList, ov, { Nationality: '' });
+            FootyUI.upsertOverridePlayer(
+              allPlayersList,
+              ov,
+              normPid !== null ? { Nationality: '', player_id: pid } : { Nationality: '' }
+            );
           });
         });
       }
@@ -1159,6 +1174,69 @@ FootyUI.bootGamePermalink(
         statusEl.innerHTML =
           '<span class="text-[10px] font-mono font-bold uppercase text-error/80 px-1.5 py-0.5 rounded border border-error/30 bg-error/10">MISSED</span>';
       }
+
+      if (
+        typeof FootyEngineKit !== 'undefined' &&
+        typeof FootyEngineKit.lookupPlayerRarityWeight === 'function' &&
+        typeof FootyEngineKit.createRarityBadge === 'function'
+      ) {
+        const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
+        const weightStr = puzzleData && puzzleData.rarity_weights;
+        const buckets = puzzleData && puzzleData.rarity_buckets;
+        const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
+        const existingBadge = statusEl.querySelector?.('.fa-pick-rarity-badge');
+        if (existingBadge && typeof existingBadge.remove === 'function') existingBadge.remove();
+        const benchmarks =
+          typeof FootyEngineKit.getSlotRarityBenchmarks === 'function'
+            ? FootyEngineKit.getSlotRarityBenchmarks(names, weightStr, buckets)
+            : null;
+        const nName = norm(name);
+        const isRarest = Boolean(
+          benchmarks && benchmarks.rarestPossible && norm(benchmarks.rarestPossible.name) === nName
+        );
+        const isPop = Boolean(
+          benchmarks &&
+          benchmarks.mostPopular &&
+          norm(benchmarks.mostPopular.name) === nName &&
+          !isRarest
+        );
+        const rBadge = FootyEngineKit.createRarityBadge(w, {
+          variant: isRarest ? 'rarest' : isPop ? 'popular' : 'pick',
+        });
+        if (rBadge) {
+          statusEl.classList?.add?.('flex', 'items-center', 'gap-1.5');
+          if (typeof statusEl.insertBefore === 'function') {
+            statusEl.insertBefore(rBadge, statusEl.firstChild || null);
+          } else if (typeof statusEl.appendChild === 'function') {
+            statusEl.appendChild(rBadge);
+          }
+        }
+      }
+    }
+
+    function renderEndgameRarityBenchmarks(summarySec) {
+      if (
+        !summarySec ||
+        typeof FootyEngineKit === 'undefined' ||
+        typeof FootyEngineKit.getSlotRarityBenchmarks !== 'function' ||
+        typeof FootyEngineKit.createCandidateBenchmarksStrip !== 'function'
+      ) {
+        return;
+      }
+      const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
+      const benchmarks = FootyEngineKit.getSlotRarityBenchmarks(
+        names,
+        puzzleData && puzzleData.rarity_weights,
+        puzzleData && puzzleData.rarity_buckets
+      );
+      if (!benchmarks) return;
+      const old = summarySec.querySelector?.('.fa-rarity-benchmarks');
+      if (old && typeof old.remove === 'function') old.remove();
+      const strip = FootyEngineKit.createCandidateBenchmarksStrip(benchmarks, {
+        className:
+          'fa-rarity-benchmarks bg-surface-container border border-white/10 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs',
+      });
+      if (strip && typeof summarySec.appendChild === 'function') summarySec.appendChild(strip);
     }
 
     function endGame(won, isSurrender = false) {
@@ -1168,7 +1246,11 @@ FootyUI.bootGamePermalink(
 
       // Hide guess panel and action buttons, show summary
       document.getElementById('fa-guess-panel').style.display = 'none';
-      document.getElementById('endgame-summary-section').classList.remove('hidden');
+      const summarySec = document.getElementById('endgame-summary-section');
+      if (summarySec) {
+        summarySec.classList.remove('hidden');
+        renderEndgameRarityBenchmarks(summarySec);
+      }
       document.getElementById('add-life-btn')?.classList.add('hidden');
       document.getElementById('give-up-btn')?.classList.add('hidden');
       document.getElementById('give-up-trigger-btn')?.classList.add('hidden');
@@ -1250,10 +1332,16 @@ FootyUI.bootGamePermalink(
         const slotKey = getAnswerSlotKey(idx);
         if (guessedPlayers.has(slotKey) || guessedPlayers.has(norm(name))) {
           const w = FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
-          picks.push({ name, weight: w });
+          picks.push({
+            name,
+            weight: w,
+            candidates: names,
+            weightStr,
+            buckets,
+          });
         }
       });
-      return FootyEngineKit.computeRaritySummary(picks, totalAnswers || names.length);
+      return FootyEngineKit.computeRaritySummary(picks, totalAnswers || names.length, { buckets });
     }
 
     function showResultModal(won, outcome, isPartial, isSurrender, stats, isRestore = false) {

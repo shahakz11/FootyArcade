@@ -2,9 +2,13 @@
 tests/test_var_mechanism.py — Test Suite for VAR Review Mechanism & Anti-Hallucination Integrity
 """
 
-import os
-import unittest
+import csv
 import glob
+import json
+import os
+import shutil
+import tempfile
+import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -527,6 +531,278 @@ class TestVarMechanism(unittest.TestCase):
         # Ensure deploy.yml and verify_ci.py stay read-only (--no-fix)
         with open(os.path.join(REPO_ROOT, "scripts", "verify_ci.py"), "r", encoding="utf-8") as f:
             self.assertIn('"--no-fix"', f.read())
+
+
+class TestVarOverrideCsvApplierSync(unittest.TestCase):
+    """Regression tests for ID-aware CSV override auto-apply and deterministic re-validation."""
+
+    def _run_in_isolated_csv_workspace(self, csv_filename, fn):
+        import fetch_daily
+
+        orig_cwd = os.getcwd()
+        with tempfile.TemporaryDirectory(prefix="test_var_csv_sync_") as tmpdir:
+            for entry in os.listdir(REPO_ROOT):
+                src = os.path.join(REPO_ROOT, entry)
+                dst = os.path.join(tmpdir, entry)
+                if entry == csv_filename:
+                    shutil.copy2(src, dst)
+                else:
+                    os.symlink(src, dst)
+            try:
+                os.chdir(tmpdir)
+                fetch_daily.clear_csv_loader_cache()
+                return fn(os.path.join(tmpdir, csv_filename))
+            finally:
+                fetch_daily.clear_csv_loader_cache()
+                os.chdir(orig_cwd)
+
+    def test_top_transfers_club_mode_override_populates_player_id_and_rolls_back_unknown(self):
+        from scripts.verify_daily_puzzles import apply_approved_override_to_csv
+
+        # 1) Explicit player_id
+        def _case_explicit(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "from_club": "Real Madrid",
+                    "fee_amount": 50000000,
+                    "year": "2022",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected explicit top_transfers override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
+            self.assertEqual(len(matched), 1)
+            self.assertEqual(matched[0].get("player_id"), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_transfer_games.csv", _case_explicit)
+
+        # 2) Omitted player_id -> catalog fallback resolves 16306
+        def _case_fallback(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "from_club": "Real Madrid",
+                    "fee_amount": 50000000,
+                    "year": "2022",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected fallback top_transfers override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
+            self.assertEqual(len(matched), 1)
+            self.assertEqual(matched[0].get("player_id"), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_transfer_games.csv", _case_fallback)
+
+        # 3) Non-catalog player without player_id -> fails deterministic audit & rolls back
+        def _case_unknown_rollback(csv_path):
+            with open(csv_path, "rb") as f:
+                before_bytes = f.read()
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "1",
+                    "player_name": "Nonexistent Ghost Player 99999",
+                    "from_club": "Real Madrid",
+                    "fee_amount": 50000000,
+                    "year": "2022",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok, "Non-catalog player override must fail deterministic audit")
+            self.assertIn("rolled back", msg.lower())
+            with open(csv_path, "rb") as f:
+                self.assertEqual(f.read(), before_bytes, "CSV must be rolled back byte-for-byte")
+
+        self._run_in_isolated_csv_workspace("daily_transfer_games.csv", _case_unknown_rollback)
+
+    def test_top_transfers_nationality_mode_override_fallback_populates_player_id(self):
+        from scripts.verify_daily_puzzles import apply_approved_override_to_csv
+
+        def _case_nat_fallback(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "2",
+                    "player_name": "Paolo Maldini",
+                    "from_club": "Real Madrid",
+                    "to_club": "Arsenal",
+                    "fee_amount": 150000000,
+                    "year": "2022",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected nationality top_transfers override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                day2 = [r for r in csv.DictReader(f) if r.get("game_day") == "2"]
+            matched = [r for r in day2 if r.get("player_name") == "Paolo Maldini"]
+            self.assertEqual(len(matched), 1)
+            self.assertEqual(matched[0].get("player_id"), "5803")
+
+        self._run_in_isolated_csv_workspace(
+            "daily_nationality_transfer_games.csv", _case_nat_fallback
+        )
+
+    def test_top_scorers_override_populates_player_id_and_rolls_back_unknown(self):
+        from scripts.verify_daily_puzzles import apply_approved_override_to_csv
+
+        # 1) Explicit player_id
+        def _case_explicit(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "club": "Real Madrid",
+                    "goals": 40,
+                    "appearances": "35",
+                    "nationality": "Brazil",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected explicit top_scorers override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
+            self.assertEqual(len(matched), 1)
+            self.assertEqual(matched[0].get("player_id"), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_scorers_games.csv", _case_explicit)
+
+        # 2) Omitted player_id -> catalog fallback resolves 16306
+        def _case_fallback(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "club": "Real Madrid",
+                    "goals": 40,
+                    "appearances": "35",
+                    "nationality": "Brazil",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected fallback top_scorers override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            matched = [r for r in day1 if r.get("player_name") == "Casemiro"]
+            self.assertEqual(len(matched), 1)
+            self.assertEqual(matched[0].get("player_id"), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_scorers_games.csv", _case_fallback)
+
+        # 3) Non-catalog player without player_id -> rolls back
+        def _case_unknown_rollback(csv_path):
+            with open(csv_path, "rb") as f:
+                before_bytes = f.read()
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "1",
+                    "player_name": "Nonexistent Ghost Player 99999",
+                    "club": "Real Madrid",
+                    "goals": 40,
+                    "appearances": "35",
+                    "nationality": "Brazil",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok, "Non-catalog player override must fail deterministic audit")
+            self.assertIn("rolled back", msg.lower())
+            with open(csv_path, "rb") as f:
+                self.assertEqual(f.read(), before_bytes, "CSV must be rolled back byte-for-byte")
+
+        self._run_in_isolated_csv_workspace("daily_scorers_games.csv", _case_unknown_rollback)
+
+    def test_anyone_but_override_syncs_answer_player_ids_and_rolls_back_unknown(self):
+        from scripts.verify_daily_puzzles import apply_approved_override_to_csv
+
+        # 1) Explicit player_id
+        def _case_explicit(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "player_id": "16306",
+                    "table_number": 1,
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected explicit anyone_but override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                rows = [
+                    r
+                    for r in csv.DictReader(f)
+                    if r.get("game_day") == "1" and r.get("table_number") == "1"
+                ]
+            self.assertEqual(len(rows), 1)
+            answers = json.loads(rows[0]["answers"])
+            answer_ids = json.loads(rows[0]["answer_player_ids"])
+            self.assertEqual(len(answers), len(answer_ids))
+            idx = answers.index("Casemiro")
+            self.assertEqual(str(answer_ids[idx]), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_anyone_but_games.csv", _case_explicit)
+
+        # 2) Omitted player_id -> catalog fallback resolves 16306
+        def _case_fallback(csv_path):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "1",
+                    "player_name": "Casemiro",
+                    "table_number": 1,
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok, f"Expected fallback anyone_but override to pass: {msg}")
+            with open(csv_path, "r", encoding="utf-8") as f:
+                rows = [
+                    r
+                    for r in csv.DictReader(f)
+                    if r.get("game_day") == "1" and r.get("table_number") == "1"
+                ]
+            self.assertEqual(len(rows), 1)
+            answers = json.loads(rows[0]["answers"])
+            answer_ids = json.loads(rows[0]["answer_player_ids"])
+            self.assertEqual(len(answers), len(answer_ids))
+            idx = answers.index("Casemiro")
+            self.assertEqual(str(answer_ids[idx]), "16306")
+
+        self._run_in_isolated_csv_workspace("daily_anyone_but_games.csv", _case_fallback)
+
+        # 3) Non-catalog player without player_id -> rolls back
+        def _case_unknown_rollback(csv_path):
+            with open(csv_path, "rb") as f:
+                before_bytes = f.read()
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "1",
+                    "player_name": "Nonexistent Ghost Player 99999",
+                    "table_number": 1,
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok, "Non-catalog player override must fail deterministic audit")
+            self.assertIn("rolled back", msg.lower())
+            with open(csv_path, "rb") as f:
+                self.assertEqual(f.read(), before_bytes, "CSV must be rolled back byte-for-byte")
+
+        self._run_in_isolated_csv_workspace("daily_anyone_but_games.csv", _case_unknown_rollback)
 
 
 if __name__ == "__main__":
