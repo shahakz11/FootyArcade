@@ -100,7 +100,7 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | --- | --- | --- |
 | `ruff check .` | Python lint check across root, `scripts/`, and `tests/` | `pyproject.toml` (`py310`) |
 | `ruff format --check .` | Python formatting check | `pyproject.toml` |
-| `npm run lint:js` | JavaScript & TypeScript lint check (browser, GAS, Node tests/configs, `video_engine/` `.ts`/`.tsx`) | `eslint.config.mjs` |
+| `npm run lint:js` | JavaScript & TypeScript lint check enforcing zero warnings (`--max-warnings=0`) across browser, GAS, Node tests/configs, and `video_engine/` `.ts`/`.tsx` | `eslint.config.mjs` |
 | `npm run format:check` | JavaScript, TypeScript, & CSS source formatting check (including `src/footy-ui/css/*.css`, `src/tailwind.css`, and `video_engine/src/style.css`; excludes generated `games/footy-ui.css` and `*.min.css`) | `.prettierrc.json`, `.prettierignore` |
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
