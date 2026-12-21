@@ -622,10 +622,11 @@ export function startVarReview(opts) {
                 varModalClosed = true;
                 FootyDialog.close(modalBackdrop);
               }
+              if (lc && !opts.livesCtrl) {
+                opts = Object.assign({}, opts, { livesCtrl: lc });
+              }
               modalBackdrop.remove();
-              startVarReview(
-                lc && !opts.livesCtrl ? Object.assign({}, opts, { livesCtrl: lc }) : opts
-              );
+              startVarReview(opts);
             };
           }
         }
