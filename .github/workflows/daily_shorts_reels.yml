@@ -210,14 +210,20 @@ jobs:
           fi
 
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            YT_CLASS="ok"
+            [ "$YT_HEALTH" = "FAIL" ] && YT_CLASS="credential_error"
+            IG_CLASS="ok"
+            [ "$IG_HEALTH" = "FAIL" ] && IG_CLASS="credential_error"
+            TT_CLASS="ok"
+            [ "$TT_HEALTH" = "FAIL" ] && TT_CLASS="credential_error"
             {
               echo "## Credentials Health Check"
               echo ""
               echo "| Platform | Status | Classification |"
               echo "| --- | --- | --- |"
-              echo "| YouTube | ${YT_HEALTH} | $([ "$YT_HEALTH" = "FAIL" ] && echo '`credential_error`' || echo '`ok`') |"
-              echo "| Instagram | ${IG_HEALTH} | $([ "$IG_HEALTH" = "FAIL" ] && echo '`credential_error`' || echo '`ok`') |"
-              echo "| TikTok | ${TT_HEALTH} | $([ "$TT_HEALTH" = "FAIL" ] && echo '`credential_error`' || echo '`ok`') |"
+              echo "| YouTube | ${YT_HEALTH} | \`${YT_CLASS}\` |"
+              echo "| Instagram | ${IG_HEALTH} | \`${IG_CLASS}\` |"
+              echo "| TikTok | ${TT_HEALTH} | \`${TT_CLASS}\` |"
               echo ""
             } >> "$GITHUB_STEP_SUMMARY"
           fi
