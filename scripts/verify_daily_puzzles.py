@@ -457,7 +457,7 @@ def calculate_puzzle_num(
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
-DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 0.05
+DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 4.0
 
 
 class ProviderRateLimiter:
@@ -495,11 +495,13 @@ class ProviderRateLimiter:
 
 
 class ModelHealthTracker:
-    """Thread-safe per-run tracker that skips models returning non-retryable HTTP errors."""
+    """Thread-safe per-run tracker that skips models returning non-retryable or exhausted HTTP errors."""
 
-    def __init__(self):
+    def __init__(self, max_consecutive_429=2):
         self._lock = threading.Lock()
         self._unhealthy = {}
+        self._consecutive_429 = {}
+        self.max_consecutive_429 = max(1, int(max_consecutive_429))
 
     def is_unhealthy(self, provider, model):
         with self._lock:
@@ -512,6 +514,26 @@ class ModelHealthTracker:
                 "reason": reason,
             }
 
+    def record_429(self, provider, model, reason="", threshold=None):
+        """Record a transient HTTP 429; mark unhealthy once repeated 429s reach threshold."""
+        limit = max(1, int(threshold)) if threshold is not None else self.max_consecutive_429
+        key = (provider, model)
+        with self._lock:
+            count = self._consecutive_429.get(key, 0) + 1
+            self._consecutive_429[key] = count
+            if count >= limit:
+                self._unhealthy[key] = {
+                    "code": 429,
+                    "reason": reason or f"Repeated HTTP 429 ({count} consecutive)",
+                }
+                return True
+            return False
+
+    def record_success(self, provider, model):
+        """Clear any consecutive HTTP 429 streak after a successful response."""
+        with self._lock:
+            self._consecutive_429.pop((provider, model), None)
+
     def get_unhealthy(self):
         with self._lock:
             return dict(self._unhealthy)
@@ -519,6 +541,7 @@ class ModelHealthTracker:
     def reset(self):
         with self._lock:
             self._unhealthy.clear()
+            self._consecutive_429.clear()
 
 
 _DEFAULT_RATE_LIMITER = ProviderRateLimiter()
@@ -5283,7 +5306,7 @@ def build_tier2_tasks(game_meta, include_step1=False):
 def execute_tier2_tasks(
     verifier,
     game_meta,
-    max_workers=4,
+    max_workers=2,
     dry_run=False,
     fix_mode=True,
     health_tracker=None,
@@ -7010,8 +7033,8 @@ def main():
     parser.add_argument(
         "--max-workers",
         type=int,
-        default=4,
-        help="Maximum concurrent worker threads for Tier 2 AI verification (default: 4).",
+        default=2,
+        help="Maximum concurrent worker threads for Tier 2 AI verification (default: 2).",
     )
     parser.add_argument(
         "--max-pool-candidates",
