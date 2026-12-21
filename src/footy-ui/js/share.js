@@ -1,10 +1,9 @@
 // Standardised Game-Specific Share Cards, WhatsApp Share & Clipboard Fallbacks
-import { $id, $el, isSpanishLocale, _tKey } from './core.js';
+import { $id, $el, isSpanishLocale, _tKey, remapEmojiGrid, buildEmojiGrid } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { getDisplayPrefs } from './settings.js';
 import { encodeChallengePayload, getChallengeName } from './challenge.js';
 
 // ────────────────────────────────────────────────────────
@@ -631,31 +630,6 @@ export function shareWhatsApp(opts) {
     '_blank',
     'noopener,noreferrer'
   );
-}
-
-export function remapEmojiGrid(gridStr) {
-  if (!gridStr) return '';
-  const prefs = getDisplayPrefs();
-  let out = String(gridStr);
-  if (prefs.contrast === 'high') {
-    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  }
-  if (prefs.theme === 'light') {
-    out = out.replace(/⬛/g, '⬜');
-  }
-  return out;
-}
-
-export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
-  const cells = [];
-  for (let i = 0; i < maxScore; i++) {
-    cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
-  }
-  const rows = [];
-  for (let i = 0; i < cells.length; i += 5) {
-    rows.push(cells.slice(i, i + 5).join(''));
-  }
-  return remapEmojiGrid(rows.join('\n'));
 }
 
 function _showManualCopyBox(text) {

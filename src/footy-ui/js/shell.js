@@ -18,6 +18,11 @@ import {
   todayStr,
   prefersReducedMotion,
   scrollToElement,
+  DISPLAY_PREFS_STORAGE_KEY,
+  getDisplayPrefs,
+  setDisplayPrefs,
+  applyDisplayPrefs,
+  remapEmojiGrid,
 } from './core.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
@@ -43,28 +48,7 @@ import {
 } from './feedback.js';
 import { initPWAInstall, showIOSInstallSheet, renderPWABanner } from './pwa.js';
 import { FootyDailyProgress, autoInitSuggestions } from './daily-progress.js';
-import {
-  DISPLAY_PREFS_STORAGE_KEY,
-  getDisplayPrefs,
-  setDisplayPrefs,
-  applyDisplayPrefs,
-  initDisplaySettings,
-  openSettingsModal,
-  closeSettingsModal,
-} from './settings.js';
-
-function remapEmojiGrid(gridStr) {
-  if (!gridStr) return '';
-  const prefs = getDisplayPrefs();
-  let out = String(gridStr);
-  if (prefs.contrast === 'high') {
-    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
-  }
-  if (prefs.theme === 'light') {
-    out = out.replace(/⬛/g, '⬜');
-  }
-  return out;
-}
+import { initDisplaySettings, openSettingsModal, closeSettingsModal } from './settings.js';
 
 function initFootyShellRuntime(global) {
   if (enforceCanonicalDomain()) {

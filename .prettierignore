@@ -11,6 +11,7 @@ gas/Code.js
 # Minified & generated assets
 *.min.js
 *.min.css
+games/chunks/
 games/catalog/
 games/league-packs/
 assets/

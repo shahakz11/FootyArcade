@@ -340,3 +340,134 @@ export function shakeElement(elOrId, durationMs = 400) {
   el.classList.add('animate-shake');
   setTimeout(() => el.classList.remove('animate-shake'), durationMs);
 }
+
+// ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
+export const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
+const DEFAULT_DISPLAY_PREFS = Object.freeze({
+  theme: 'dark',
+  contrast: 'default',
+});
+
+let _memoryDisplayPrefs = null;
+
+export function _normalizePrefs(raw) {
+  const theme = raw && raw.theme === 'light' ? 'light' : 'dark';
+  const contrast = raw && raw.contrast === 'high' ? 'high' : 'default';
+  return { theme, contrast };
+}
+
+export function getDisplayPrefs() {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      const raw = localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const normalized = _normalizePrefs(parsed);
+        _memoryDisplayPrefs = normalized;
+        return { ...normalized };
+      }
+    }
+  } catch (e) {}
+
+  if (_memoryDisplayPrefs) {
+    return { ..._memoryDisplayPrefs };
+  }
+  return { ...DEFAULT_DISPLAY_PREFS };
+}
+
+export function applyDisplayPrefs(prefs) {
+  const normalized = _normalizePrefs(prefs);
+  _memoryDisplayPrefs = normalized;
+
+  if (typeof document !== 'undefined' && document.documentElement) {
+    const root = document.documentElement;
+    if (typeof root.setAttribute === 'function') {
+      root.setAttribute('data-theme', normalized.theme);
+      root.setAttribute('data-contrast', normalized.contrast);
+    }
+    if (root.classList) {
+      if (normalized.theme === 'light') {
+        root.classList.remove('dark');
+      } else {
+        root.classList.add('dark');
+      }
+    }
+  }
+
+  return normalized;
+}
+
+export function _syncSettingsSwitchStates(prefs) {
+  const current = _normalizePrefs(prefs);
+  $id('fa-toggle-dark-theme')?.setAttribute?.(
+    'aria-checked',
+    current.theme === 'dark' ? 'true' : 'false'
+  );
+  $id('fa-toggle-high-contrast')?.setAttribute?.(
+    'aria-checked',
+    current.contrast === 'high' ? 'true' : 'false'
+  );
+}
+
+export function setDisplayPrefs(partial) {
+  const current = getDisplayPrefs();
+  const next = _normalizePrefs({ ...current, ...(partial || {}) });
+  _memoryDisplayPrefs = next;
+
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch (e) {}
+
+  applyDisplayPrefs(next);
+  _syncSettingsSwitchStates(next);
+
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      const evt =
+        typeof CustomEvent === 'function'
+          ? new CustomEvent('footy:display-prefs-changed', { detail: { ...next } })
+          : { type: 'footy:display-prefs-changed', detail: { ...next } };
+      window.dispatchEvent(evt);
+    } catch (e) {}
+  }
+
+  return next;
+}
+
+export const isPendingLeagueLoad = (gameId) =>
+  Boolean(
+    typeof window !== 'undefined' &&
+    window.FootyLeagueMode?.parseLeagueParams?.(
+      window.location?.search,
+      window.location?.pathname,
+      gameId
+    ) &&
+    !window.FootyLeagueMode.active
+  );
+
+export function remapEmojiGrid(gridStr) {
+  if (!gridStr) return '';
+  const prefs = getDisplayPrefs();
+  let out = String(gridStr);
+  if (prefs.contrast === 'high') {
+    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+  }
+  if (prefs.theme === 'light') {
+    out = out.replace(/⬛/g, '⬜');
+  }
+  return out;
+}
+
+export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
+  const cells = [];
+  for (let i = 0; i < maxScore; i++) {
+    cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
+  }
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 5) {
+    rows.push(cells.slice(i, i + 5).join(''));
+  }
+  return remapEmojiGrid(rows.join('\n'));
+}

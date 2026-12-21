@@ -8,6 +8,7 @@ import {
   faIconSvg,
   ICON_EMOJI_EVENTS,
   ICON_CLOSE,
+  isPendingLeagueLoad,
 } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
@@ -360,17 +361,6 @@ export function renderChallengeBanner(challenge) {
   if (dismissBtn) dismissBtn.onclick = dismissChallengeBanner;
   return banner;
 }
-
-export const isPendingLeagueLoad = (gameId) =>
-  Boolean(
-    typeof window !== 'undefined' &&
-    window.FootyLeagueMode?.parseLeagueParams?.(
-      window.location?.search,
-      window.location?.pathname,
-      gameId
-    ) &&
-    !window.FootyLeagueMode.active
-  );
 
 export function initChallenge() {
   if (typeof window === 'undefined' || !window.location) return null;
