@@ -457,20 +457,20 @@
   },
   "player_chain": {
     "en": {
-      "title": "Football Wordle Career Chain - Player Chain | Playmaker",
-      "description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
-      "og_title": "Football Wordle Career Chain - Player Chain | Playmaker",
-      "og_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
+      "title": "Guess the Football Player Chain - Player Chain | Playmaker",
+      "description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
+      "og_title": "Guess the Football Player Chain - Player Chain | Playmaker",
+      "og_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
       "og_url": "https://playmaker.best/games/player_chain.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Football Wordle Career Chain (Player Chain)",
-      "twitter_title": "Football Wordle Career Chain - Player Chain | Playmaker",
-      "twitter_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
+      "og_image_alt": "Playmaker - Guess the Football Player Chain (Player Chain)",
+      "twitter_title": "Guess the Football Player Chain - Player Chain | Playmaker",
+      "twitter_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
       "twitter_image": "https://playmaker.best/assets/og/game-player_chain-en.png",
       "jsonld": {
-        "video_game_name": "Football Wordle Career Chain - Player Chain",
-        "video_game_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
+        "video_game_name": "Guess the Football Player Chain - Player Chain",
+        "video_game_description": "Guess the Football Player of the Day in our daily football Wordle career chain. Name footballers across an expanding chain of career clubs free.",
         "genre": [
           "Trivia",
           "Sports"
@@ -478,8 +478,8 @@
         "breadcrumb_home": "Home",
         "breadcrumb_home_url": "https://playmaker.best/",
         "breadcrumb_game": "Player Chain",
-        "howto_name": "How to Play Player Chain",
-        "howto_description": "Step-by-step instructions for playing Player Chain on Playmaker.",
+        "howto_name": "How to Play Player Chain (Guess the Football Player)",
+        "howto_description": "Step-by-step instructions for playing Player Chain, Playmaker's daily Guess the Football Player career chain.",
         "howto_steps": [
           {
             "name": "Match the Active Club Chain",
@@ -497,7 +497,7 @@
         "faqs": [
           {
             "question": "What is Player Chain?",
-            "answer": "Player Chain is a daily career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming players who match an expanding chain of career clubs."
+            "answer": "Player Chain is a daily Guess the Football Player career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming footballers who match an expanding chain of career clubs."
           },
           {
             "question": "How many lives do I get in Player Chain?",
@@ -510,24 +510,24 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-player_chain-en.png",
-      "twitter_image_alt": "Playmaker - Football Wordle Career Chain (Player Chain)"
+      "twitter_image_alt": "Playmaker - Guess the Football Player Chain (Player Chain)"
     },
     "es": {
-      "title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
-      "description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
-      "keywords": "cadena de jugadores, wordle de fútbol, trivia de fútbol, quiz de trayectorias, reto diario fútbol, quiz de fichajes, playmaker",
-      "og_title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
-      "og_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+      "title": "Adivina el Jugador por Clubes - Cadena | Playmaker",
+      "description": "Adivina el Jugador Misterioso del Día en Cadena de Jugadores nombrando futbolistas que conecten una cadena creciente de clubes gratis en Playmaker.",
+      "keywords": "cadena de jugadores, adivina el jugador, wordle de fútbol, trivia de fútbol, quiz de trayectorias, reto diario fútbol, playmaker",
+      "og_title": "Adivina el Jugador por Clubes - Cadena | Playmaker",
+      "og_description": "Adivina el Jugador Misterioso del Día en Cadena de Jugadores nombrando futbolistas que conecten una cadena creciente de clubes gratis en Playmaker.",
       "og_url": "https://playmaker.best/es/games/player_chain.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Wordle de Fútbol por Clubes (Cadena de Jugadores)",
-      "twitter_title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
-      "twitter_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+      "og_image_alt": "Playmaker - Adivina el Jugador por Clubes (Cadena de Jugadores)",
+      "twitter_title": "Adivina el Jugador por Clubes - Cadena | Playmaker",
+      "twitter_description": "Adivina el Jugador Misterioso del Día en Cadena de Jugadores nombrando futbolistas que conecten una cadena creciente de clubes gratis en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/og/game-player_chain-es.png",
       "jsonld": {
-        "video_game_name": "Wordle de Fútbol por Clubes - Cadena de Jugadores",
-        "video_game_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+        "video_game_name": "Adivina el Jugador por Clubes - Cadena de Jugadores",
+        "video_game_description": "Adivina el Jugador Misterioso del Día en Cadena de Jugadores nombrando futbolistas que conecten una cadena creciente de clubes gratis en Playmaker.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -535,8 +535,8 @@
         "breadcrumb_home": "Inicio",
         "breadcrumb_home_url": "https://playmaker.best/es/",
         "breadcrumb_game": "Cadena de Jugadores",
-        "howto_name": "Cómo jugar a Cadena de Jugadores",
-        "howto_description": "Instrucciones paso a paso para jugar a Cadena de Jugadores en Playmaker.",
+        "howto_name": "Cómo jugar a Cadena de Jugadores (Adivina el Jugador)",
+        "howto_description": "Instrucciones paso a paso para jugar a Cadena de Jugadores, el reto diario Adivina el Jugador de Playmaker.",
         "howto_steps": [
           {
             "name": "Cumple la cadena de clubes",
@@ -554,7 +554,7 @@
         "faqs": [
           {
             "question": "¿Qué es Cadena de Jugadores?",
-            "answer": "Cadena de Jugadores es un puzzle diario de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
+            "answer": "Cadena de Jugadores es un puzzle diario Adivina el Jugador de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
           },
           {
             "question": "¿Cuántas vidas tengo en Cadena de Jugadores?",
@@ -567,25 +567,25 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-player_chain-es.png",
-      "twitter_image_alt": "Playmaker - Wordle de Fútbol por Clubes (Cadena de Jugadores)"
+      "twitter_image_alt": "Playmaker - Adivina el Jugador por Clubes (Cadena de Jugadores)"
     }
   },
   "played_with": {
     "en": {
-      "title": "Guess the Footballer by Teammates - Played With | Playmaker",
-      "description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
-      "og_title": "Guess the Footballer by Teammates - Played With | Playmaker",
-      "og_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
+      "title": "Guess the Football Player by Teammates | Playmaker",
+      "description": "Guess the Football Player from 5 teammates ranked 20th to #1 most appearances together. Play Played With daily soccer trivia free on Playmaker.",
+      "og_title": "Guess the Football Player by Teammates | Playmaker",
+      "og_description": "Guess the Football Player from 5 teammates ranked 20th to #1 most appearances together. Play Played With daily soccer trivia free on Playmaker.",
       "og_url": "https://playmaker.best/games/played_with.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Guess the Footballer by Teammates (Played With)",
-      "twitter_title": "Guess the Footballer by Teammates - Played With | Playmaker",
-      "twitter_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
+      "og_image_alt": "Playmaker - Guess the Football Player by Teammates (Played With)",
+      "twitter_title": "Guess the Football Player by Teammates | Playmaker",
+      "twitter_description": "Guess the Football Player from 5 teammates ranked 20th to #1 most appearances together. Play Played With daily soccer trivia free on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/og/game-played_with-en.png",
       "jsonld": {
-        "video_game_name": "Guess the Footballer by Teammates - Played With",
-        "video_game_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
+        "video_game_name": "Guess the Football Player by Teammates - Played With",
+        "video_game_description": "Guess the Football Player from 5 teammates ranked 20th to #1 most appearances together. Play Played With daily soccer trivia free on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -593,8 +593,8 @@
         "breadcrumb_home": "Home",
         "breadcrumb_home_url": "https://playmaker.best/",
         "breadcrumb_game": "Played With",
-        "howto_name": "How to Play Played With",
-        "howto_description": "Step-by-step instructions for playing Played With on Playmaker.",
+        "howto_name": "How to Play Played With (Guess the Football Player)",
+        "howto_description": "Step-by-step instructions for playing Played With, Playmaker's daily Guess the Football Player teammate game.",
         "howto_steps": [
           {
             "name": "Inspect the First Teammate Clue",
@@ -612,7 +612,7 @@
         "faqs": [
           {
             "question": "What is Played With?",
-            "answer": "Played With is a daily football teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together."
+            "answer": "Played With is a daily Guess the Football Player teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together."
           },
           {
             "question": "How many lives do I get in Played With?",
@@ -625,24 +625,24 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-en.png",
-      "twitter_image_alt": "Playmaker - Guess the Footballer by Teammates (Played With)"
+      "twitter_image_alt": "Playmaker - Guess the Football Player by Teammates (Played With)"
     },
     "es": {
-      "title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
-      "description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
-      "keywords": "jugó con, adivina el futbolista, compañeros de fútbol, trivia de fútbol, quiz diario fútbol, wordle de fútbol, playmaker",
-      "og_title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
-      "og_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+      "title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
+      "description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
+      "keywords": "jugó con, adivina el jugador, adivina el futbolista, compañeros de fútbol, trivia de fútbol, quiz diario fútbol, playmaker",
+      "og_title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
+      "og_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
       "og_url": "https://playmaker.best/es/games/played_with.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Adivina el Futbolista por Compañeros (Jugó Con)",
-      "twitter_title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
-      "twitter_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+      "og_image_alt": "Playmaker - Adivina el Jugador por Compañeros (Jugó Con)",
+      "twitter_title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
+      "twitter_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/og/game-played_with-es.png",
       "jsonld": {
-        "video_game_name": "Adivina el Futbolista por Compañeros - Jugó Con",
-        "video_game_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+        "video_game_name": "Adivina el Jugador por Compañeros - Jugó Con",
+        "video_game_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -650,8 +650,8 @@
         "breadcrumb_home": "Inicio",
         "breadcrumb_home_url": "https://playmaker.best/es/",
         "breadcrumb_game": "Jugó Con",
-        "howto_name": "Cómo jugar a Jugó Con",
-        "howto_description": "Instrucciones paso a paso para jugar a Jugó Con en Playmaker.",
+        "howto_name": "Cómo jugar a Jugó Con (Adivina el Jugador)",
+        "howto_description": "Instrucciones paso a paso para jugar a Jugó Con, el reto diario Adivina el Jugador de Playmaker.",
         "howto_steps": [
           {
             "name": "Analiza el primer compañero",
@@ -669,7 +669,7 @@
         "faqs": [
           {
             "question": "¿Qué es Jugó Con?",
-            "answer": "Jugó Con es un reto diario de Playmaker donde se revelan cinco compañeros del jugador misterioso ordenados del 20.º al #1 con más partidos oficiales juntos."
+            "answer": "Jugó Con es un reto diario Adivina el Jugador de Playmaker donde se revelan cinco compañeros del futbolista misterioso ordenados del 20.º al #1 con más partidos oficiales juntos."
           },
           {
             "question": "¿Cuántas vidas tengo en Jugó Con?",
@@ -682,7 +682,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-es.png",
-      "twitter_image_alt": "Playmaker - Adivina el Futbolista por Compañeros (Jugó Con)"
+      "twitter_image_alt": "Playmaker - Adivina el Jugador por Compañeros (Jugó Con)"
     }
   },
   "passport_fc": {
@@ -802,20 +802,20 @@
   },
   "this_and_that": {
     "en": {
-      "title": "Football Trivia Grid Quiz - This & That | Playmaker",
-      "description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
-      "og_title": "Football Trivia Grid Quiz - This & That | Playmaker",
-      "og_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
+      "title": "Football Grid Trivia Quiz - This & That | Playmaker",
+      "description": "Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.",
+      "og_title": "Football Grid Trivia Quiz - This & That | Playmaker",
+      "og_description": "Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.",
       "og_url": "https://playmaker.best/games/this_and_that.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Football Trivia Grid Quiz (This & That)",
-      "twitter_title": "Football Trivia Grid Quiz - This & That | Playmaker",
-      "twitter_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
+      "og_image_alt": "Playmaker - Football Grid Trivia Quiz (This & That)",
+      "twitter_title": "Football Grid Trivia Quiz - This & That | Playmaker",
+      "twitter_description": "Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/og/game-this_and_that-en.png",
       "jsonld": {
-        "video_game_name": "Football Trivia Grid Quiz - This & That",
-        "video_game_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
+        "video_game_name": "Football Grid Trivia Quiz - This & That",
+        "video_game_description": "Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -823,8 +823,8 @@
         "breadcrumb_home": "Home",
         "breadcrumb_home_url": "https://playmaker.best/",
         "breadcrumb_game": "This & That",
-        "howto_name": "How to Play This & That",
-        "howto_description": "Step-by-step instructions for playing This & That on Playmaker.",
+        "howto_name": "How to Play This & That (Football Grid)",
+        "howto_description": "Step-by-step instructions for playing This & That, Playmaker's daily Football Grid intersection quiz.",
         "howto_steps": [
           {
             "name": "Read Both Career Statements",
@@ -842,7 +842,7 @@
         "faqs": [
           {
             "question": "What is This & That?",
-            "answer": "This & That is a daily football intersection trivia game by Playmaker where you name every player who satisfies two career statements at once."
+            "answer": "This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once."
           },
           {
             "question": "How many lives do I get in This & That?",
@@ -855,24 +855,24 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-this_and_that-en.png",
-      "twitter_image_alt": "Playmaker - Football Trivia Grid Quiz (This & That)"
+      "twitter_image_alt": "Playmaker - Football Grid Trivia Quiz (This & That)"
     },
     "es": {
-      "title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
-      "description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
-      "keywords": "esto y aquello, quiz de intersección fútbol, trivia de fútbol, cuadrícula de fútbol, reto diario fútbol, playmaker",
-      "og_title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
-      "og_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+      "title": "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker",
+      "description": "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
+      "keywords": "esto y aquello, cuadrícula de fútbol, quiz de intersección fútbol, trivia de fútbol, reto diario fútbol, playmaker",
+      "og_title": "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker",
+      "og_description": "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
       "og_url": "https://playmaker.best/es/games/this_and_that.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Quiz de Intersección de Fútbol (Esto y Aquello)",
-      "twitter_title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
-      "twitter_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+      "og_image_alt": "Playmaker - Quiz Cuadrícula de Fútbol (Esto y Aquello)",
+      "twitter_title": "Quiz Cuadrícula de Fútbol - Esto y Aquello | Playmaker",
+      "twitter_description": "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
       "twitter_image": "https://playmaker.best/assets/og/game-this_and_that-es.png",
       "jsonld": {
-        "video_game_name": "Quiz de Intersección de Fútbol - Esto y Aquello",
-        "video_game_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+        "video_game_name": "Quiz Cuadrícula de Fútbol - Esto y Aquello",
+        "video_game_description": "Juega gratis a nuestra Cuadrícula de Fútbol diaria. Nombra a todos los futbolistas que cumplen ambas condiciones con datos de Transfermarkt.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -880,8 +880,8 @@
         "breadcrumb_home": "Inicio",
         "breadcrumb_home_url": "https://playmaker.best/es/",
         "breadcrumb_game": "Esto y Aquello",
-        "howto_name": "Cómo jugar a Esto y Aquello",
-        "howto_description": "Instrucciones paso a paso para jugar a Esto y Aquello en Playmaker.",
+        "howto_name": "Cómo jugar a Esto y Aquello (Cuadrícula de Fútbol)",
+        "howto_description": "Instrucciones paso a paso para jugar a Esto y Aquello, la Cuadrícula de Fútbol diaria de Playmaker.",
         "howto_steps": [
           {
             "name": "Lee ambas condiciones",
@@ -899,7 +899,7 @@
         "faqs": [
           {
             "question": "¿Qué es Esto y Aquello?",
-            "answer": "Esto y Aquello es un quiz diario de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones a la vez."
+            "answer": "Esto y Aquello es la Cuadrícula de Fútbol diaria de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones de carrera a la vez."
           },
           {
             "question": "¿Cuántas vidas tengo en Esto y Aquello?",
@@ -912,7 +912,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-this_and_that-es.png",
-      "twitter_image_alt": "Playmaker - Quiz de Intersección de Fútbol (Esto y Aquello)"
+      "twitter_image_alt": "Playmaker - Cuadrícula de Fútbol (Esto y Aquello)"
     }
   },
   "anyone_but": {

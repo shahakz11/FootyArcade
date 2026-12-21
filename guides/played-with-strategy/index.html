@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Played With Strategy: Guess the Football Player | Playmaker</title>
+    <meta name="description" content="Master Played With, Playmaker&#x27;s daily Guess the Football Player teammate game, using post-2012 Transfermarkt co-appearance ladders and 5-life tactics."/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="https://playmaker.best/guides/played-with-strategy/"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/guides/played-with-strategy/"/>
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-jugo-con/"/>
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/played-with-strategy/"/>
+
+    <link rel="manifest" href="../../manifest.json"/>
+    <meta name="theme-color" content="#0e0e0e"/>
+    <link rel="shortcut icon" href="../../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
+
+    <meta property="og:site_name" content="Playmaker"/>
+    <meta property="og:title" content="Played With Strategy: Guess the Football Player | Playmaker"/>
+    <meta property="og:description" content="Master Played With, Playmaker&#x27;s daily Guess the Football Player teammate game, using post-2012 Transfermarkt co-appearance ladders and 5-life tactics."/>
+    <meta property="og:url" content="https://playmaker.best/guides/played-with-strategy/"/>
+    <meta property="og:image" content="https://playmaker.best/assets/og/hub-guides-en.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/hub-guides-en.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="Playmaker — Played With Strategy: Guess the Football Player"/>
+    <meta property="og:type" content="article"/>
+    <meta property="og:locale" content="en_US"/>
+    <meta property="og:locale:alternate" content="es_ES"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Played With Strategy: Guess the Football Player | Playmaker"/>
+    <meta name="twitter:description" content="Master Played With, Playmaker&#x27;s daily Guess the Football Player teammate game, using post-2012 Transfermarkt co-appearance ladders and 5-life tactics."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/og/hub-guides-en.png"/>
+    <meta name="twitter:image:alt" content="Playmaker — Played With Strategy: Guess the Football Player"/>
+
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",o="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var t=JSON.parse(d);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(o=t.contrast))}}catch{}var n=typeof document<"u"?document.documentElement:null;if(n&&(n.setAttribute("data-theme",e),n.setAttribute("data-contrast",o),n.classList&&(e==="light"?n.classList.remove("dark"):n.classList.add("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var r=e==="light"?"#f6f7f9":"#0e0e0e",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",r)}})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    </noscript>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=19"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=19"/>
+    <style>
+        :root {
+            --fa-accent-rgb: 57,255,20;
+            --fa-text-glow-blur: 18px;
+            --fa-text-glow-color: rgba(57,255,20,0.45);
+        }
+        .hub-hero-glow {
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
+                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+        }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (September 2025 for More or Less).",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "inLanguage": "en",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "Article",
+          "headline": "Played With Strategy: Guess the Football Player",
+          "description": "Master Played With, Playmaker's daily Guess the Football Player teammate game, using post-2012 Transfermarkt co-appearance ladders and 5-life tactics.",
+          "url": "https://playmaker.best/guides/played-with-strategy/",
+          "inLanguage": "en",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-21",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
+          "author": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://playmaker.best/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Guides",
+              "item": "https://playmaker.best/guides/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Played With Strategy",
+              "item": "https://playmaker.best/guides/played-with-strategy/"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is Played With a Guess the Football Player game?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes. Played With is Playmaker's daily Guess the Football Player challenge where you deduce one mystery footballer from 5 teammates ranked 20th to #1 in shared competitive club matches."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How many lives do you get in Played With?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "You get 5 lives per daily puzzle. Each wrong guess or skip deducts 1 life and reveals the next closer teammate card."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Do international national-team matches count in Played With?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Played With counts post-2012 competitive senior club co-appearances across top domestic and European competitions sourced from Transfermarkt (updated to June 2026)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Why doesn't Played With have a Check VAR button?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Played With is a fixed-answer mode without automated Check VAR appeals. If you spot a data issue, use the in-game Report Issue button or /report-bug.html."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What order are the 5 teammate clues revealed in?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Clues always unlock from least to most frequent among the five selected ranks: 20th, 10th, 5th, 2nd, and finally the #1 most frequent club teammate."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "When does Played With reset each day?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "A new mystery player publishes every day at 00:00 UTC alongside Playmaker's 7-day playable archive."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
+        <a href="/" class="flex items-center group" aria-label="PLAYMAKER Home">
+            <img src="../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" loading="eager" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+        </a>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/guides/played-with-strategy/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Switch to English" hreflang="en">EN</a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/guias/estrategia-jugo-con/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Switch to Spanish" hreflang="es"><span lang="es">ES</span></a>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker on TikTok" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker on YouTube" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+            <a href="/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">DAILY ARCADE</a>
+        </div>
+    </header>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-5">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="/" class="hover:text-on-background transition-colors">Home</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/guides/" class="hover:text-on-background transition-colors">Guides</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">Played With Strategy</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">PLAYED WITH <span class="text-primary-container neon-text-glow">STRATEGY GUIDE</span></h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">How to solve Playmaker's daily Guess the Football Player teammate puzzle across 365 verified post-2012 Transfermarkt co-appearance ladders.</p>
+            <div class="pt-1">
+                <a href="/games/played_with.html" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-orange">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">group</span>
+                    <span>Play Today's Played With</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">HOW PLAYED WITH (GUESS THE FOOTBALL PLAYER) WORKS</div>
+            <p class="font-body text-base text-on-background leading-relaxed">Played With is Playmaker's daily Guess the Football Player deduction challenge built around competitive club co-appearances. Each day at 00:00 UTC, one mystery footballer is selected from 365 verified Transfermarkt profiles, and up to five teammates are revealed in ascending order of post-2012 competitive club matches shared together: 20th, 10th, 5th, 2nd, and #1 most frequent partner. You get 5 lives—every wrong guess or skip unlocks the next closer teammate until you nail the mystery star.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="played-with-benchmarks-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">VERIFIED POST-2012 TEAMMATE CO-APPEARANCE LADDERS</h2>
+                <span class="font-mono text-xs uppercase tracking-wider fa-accent-orange">365 PUZZLES · 20TH TO #1 · 5 LIVES</span>
+            </div>
+            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="played-with-benchmarks-table-heading">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">Mystery Player</th>
+                            <th scope="col" class="py-3 px-4">Card #1 (20th) → Card #2 (10th)</th>
+                            <th scope="col" class="py-3 px-4">Card #5 (#1 Partner)</th>
+                            <th scope="col" class="py-3 pl-4">Club Overlap &amp; Deduction Cue</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">João Félix (Portugal)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">İlkay Gündoğan (42) → Saúl Ñíguez (81)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-orange">Jan Oblak (127)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Barcelona (42) + Atlético Madrid (81–127) immediately isolates a 2023/24 Barça loanee from Atlético.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Pierre-Emile Højbjerg (Denmark)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Rodrigo Bentancur (64) → Shane Long (93)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-orange">Heung-min Son (157)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Tottenham (64, 157) + Southampton (93) pinpoints the exact Southampton-to-Spurs midfielder.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Matheus Cunha (Brazil)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Lukas Klostermann (42) → Craig Dawson (53)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-orange">Nélson Semedo (85)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">RB Leipzig (42) + Wolves (53–85) narrows the answer to a single Bundesliga-to-Wolves forward.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Ronald Araujo (Uruguay)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Gerard Martín (54) → Marc-André ter Stegen (98)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-orange">Pedri (150)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">All 5 cards share Barcelona only, signalling a one-club modern core starter since 2020.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Cole Palmer (England)</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Thiago Silva (33) → Trevoh Chalobah (64)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-orange">Moisés Caicedo (116)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Lower #1 cap (116) plus Thiago Silva (33) points to a 2023 Chelsea arrival who became an instant starter.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <article id="section-01" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-orange">#01 · READING THE 20TH-TO-#1 LADDER</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-orange" aria-hidden="true">group</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Use Card #1 and Card #2 Together to Triangulate Two Clubs Fast</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">The biggest trap in Played With is firing a blind guess on Card #1 alone. Because Card #1 is the mystery player's 20th most frequent post-2012 club teammate, it often comes from a single season or a short loan spell—like İlkay Gündoğan (42 matches with João Félix at Barcelona) or Lukas Klostermann (42 matches with Matheus Cunha at RB Leipzig).</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Whenever Card #1 and Card #2 come from different clubs, their intersection usually collapses the entire world database down to one or two players. Seeing Rodrigo Bentancur (Tottenham, 64) followed by Shane Long (Southampton, 93) immediately identifies Pierre-Emile Højbjerg before you even need Hugo Lloris, Harry Kane, or Heung-min Son.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Conversely, when Cards #1 through #3 all belong to the exact same club (such as Gerard Martín, Marc-André ter Stegen, and Jules Koundé for Ronald Araujo at Barcelona), you know you are looking for a multi-season mainstay at that club rather than a journeyman—so check which teammate is missing from that club's core XI.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-orange">PRO TIP:</strong> Read the match count on Card #1 alongside the player's name: 30–45 matches usually means one shared season, while 70+ on Card #1 signals a long-tenured club veteran.
+                </p>
+            </article>
+            <article id="section-02" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-orange">#02 · POST-2012 CLUB SCOPE</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-orange" aria-hidden="true">group</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Why Match Counts Exclude National-Team Caps and Pre-2012 Seasons</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Played With tracks verified Transfermarkt post-2012 competitive senior club co-appearances across top domestic and European competitions (updated to June 2026). International matches for national teams are excluded, which is why a star's #1 teammate is always a club partner—even if they played 100 times together for their country.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Understanding the post-2012 cutoff also helps calibrate veteran stars. A player who spent 2013–2025 at one club will show #1 counts well above 250–350 matches, whereas a younger breakout star like Cole Palmer (whose senior regular minutes began in 2023 at Chelsea) tops out at 116 matches with Moisés Caicedo.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Notice also that goalkeepers and durable central midfielders frequently occupy the #1 slot (Jan Oblak for João Félix, Pedri for Ronald Araujo, Moisés Caicedo for Cole Palmer) because they rarely rotate and stay on the pitch for 90 minutes.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-orange">PRO TIP:</strong> Check the gap between Card #1 and Card #5: a tight range (33 to 116) screams a young or recently arrived starter; a wide range (80 to 350+) signals a decade-long veteran.
+                </p>
+            </article>
+            <article id="section-03" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-orange">#03 · LIFE MANAGEMENT &amp; VERIFICATION</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-orange" aria-hidden="true">group</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Know When to Skip vs. Guess to Protect Your 5-Life Run</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">You have 5 lives across 5 teammate cards, and every wrong guess or skip reveals the next closer teammate. If Card #1 only gives you one club with 15 plausible teammates, submitting a high-upside guess from that exact squad costs the exact same 1 life as skipping—so only skip if you genuinely have no candidate in mind.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Played With is a fixed-answer puzzle without automated Check VAR appeals, with 5 lives per daily board and a 7-day playable archive. If you ever notice a data discrepancy, flag it via the in-game Report Issue button or /report-bug.html so it can be audited against official records.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-orange">PRO TIP:</strong> Never waste a guess on a player who already appeared on one of the revealed teammate cards—the mystery player is always someone else from that shared dressing room.
+                </p>
+            </article>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PLAY ALL 12 FREE DAILY MODES</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/games/top_transfers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-cyan">Top Transfers</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-cyan" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/transfer_destination.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-green">Transfer Destination</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-green" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/top_scorers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-amber">Top Scorers</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">6 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-amber" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/club_connect.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-fuchsia">Club Connect</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">3 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-fuchsia" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/player_chain.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-sky">Player Chain</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-sky" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/played_with.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-orange">Played With</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-orange" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/passport_fc.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-emerald">Passport FC</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-emerald" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/this_and_that.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-purple">This &amp; That</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-purple" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/anyone_but.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-pink">Anyone But</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-pink" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/linem_up.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-lime">Lin'em Up</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-lime" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/teammates.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-teal">Teammates</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Unlimited (10 rounds)</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-teal" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/games/more_or_less.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-rose">More or Less</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Lives</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-rose" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+            <div class="space-y-4">
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Is Played With a Guess the Football Player game?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Yes. Played With is Playmaker's daily Guess the Football Player challenge where you deduce one mystery footballer from 5 teammates ranked 20th to #1 in shared competitive club matches.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How many lives do you get in Played With?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>You get 5 lives per daily puzzle. Each wrong guess or skip deducts 1 life and reveals the next closer teammate card.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Do international national-team matches count in Played With?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>No. Played With counts post-2012 competitive senior club co-appearances across top domestic and European competitions sourced from Transfermarkt (updated to June 2026).</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Why doesn't Played With have a Check VAR button?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Played With is a fixed-answer mode without automated Check VAR appeals. If you spot a data issue, use the in-game Report Issue button or /report-bug.html.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What order are the 5 teammate clues revealed in?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Clues always unlock from least to most frequent among the five selected ranks: 20th, 10th, 5th, 2nd, and finally the #1 most frequent club teammate.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">When does Played With reset each day?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>A new mystery player publishes every day at 00:00 UTC alongside Playmaker's 7-day playable archive.</p></div>
+                </details>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MORE PLAYMAKER GUIDES &amp; HUBS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/guides/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">All Guides</span><span class="material-symbols-outlined text-[18px] fa-accent-cyan" aria-hidden="true">arrow_forward</span></a><a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-amber">How to Play All 12 Modes</span><span class="material-symbols-outlined text-[18px] fa-accent-amber" aria-hidden="true">arrow_forward</span></a><a href="/guides/transfer-trivia-fact-check/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-emerald">Transfer Fact-Check</span><span class="material-symbols-outlined text-[18px] fa-accent-emerald" aria-hidden="true">arrow_forward</span></a><a href="/guides/daily-football-trivia-alternatives/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-purple">Trivia Alternatives</span><span class="material-symbols-outlined text-[18px] fa-accent-purple" aria-hidden="true">arrow_forward</span></a><a href="/answers/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-green">Yesterday's Answers</span><span class="material-symbols-outlined text-[18px] fa-accent-green" aria-hidden="true">arrow_forward</span></a>
+            </div>
+        </section>
+    </main>
+    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
+        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div class="fa-footer-links"><a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a><span aria-hidden="true">·</span><a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a><span aria-hidden="true">·</span><a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a><span aria-hidden="true">·</span><a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a><span aria-hidden="true">·</span><a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a><span aria-hidden="true">·</span><a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a></div>
+        <div class="fa-footer-links"><a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/" class="hover:underline hover:text-accent transition-colors">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less (Higher or Lower)</a></div>
+        <div class="fa-footer-links"><a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/" class="hover:underline hover:text-accent transition-colors">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/" class="hover:underline hover:text-accent transition-colors">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/" class="hover:underline hover:text-accent transition-colors">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/" class="hover:underline hover:text-accent transition-colors">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/" class="hover:underline hover:text-accent transition-colors">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/" class="hover:underline hover:text-accent transition-colors">Daily Trivia Alternatives</a></div>
+    </footer>
+    <script src="../../games/footy-i18n.en.min.js?v=19"></script>
+    <script src="../../games/footy-shell.min.js?v=19"></script>
+</body>
+</html>

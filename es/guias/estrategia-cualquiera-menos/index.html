@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Estrategia Cualquiera Menos: Trivia Inversa | Playmaker</title>
+    <meta name="description" content="Domina Cualquiera Menos, la trivia inversa diaria de Playmaker, con rutas combo en 3 tablas, ejemplos de Transfermarkt y gestión de 5 vidas."/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="https://playmaker.best/es/guias/estrategia-cualquiera-menos/"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/guides/anyone-but-strategy/"/>
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/estrategia-cualquiera-menos/"/>
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/anyone-but-strategy/"/>
+
+    <link rel="manifest" href="../../../es/manifest.json"/>
+    <meta name="theme-color" content="#0e0e0e"/>
+    <link rel="shortcut icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../../../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../../../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../../../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../../../assets/apple-touch-icon.png"/>
+
+    <meta property="og:site_name" content="Playmaker"/>
+    <meta property="og:title" content="Estrategia Cualquiera Menos: Trivia Inversa | Playmaker"/>
+    <meta property="og:description" content="Domina Cualquiera Menos, la trivia inversa diaria de Playmaker, con rutas combo en 3 tablas, ejemplos de Transfermarkt y gestión de 5 vidas."/>
+    <meta property="og:url" content="https://playmaker.best/es/guias/estrategia-cualquiera-menos/"/>
+    <meta property="og:image" content="https://playmaker.best/assets/og/hub-guides-es.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/hub-guides-es.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="Playmaker — Estrategia Cualquiera Menos: Trivia Inversa"/>
+    <meta property="og:type" content="article"/>
+    <meta property="og:locale" content="es_ES"/>
+    <meta property="og:locale:alternate" content="en_US"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Estrategia Cualquiera Menos: Trivia Inversa | Playmaker"/>
+    <meta name="twitter:description" content="Domina Cualquiera Menos, la trivia inversa diaria de Playmaker, con rutas combo en 3 tablas, ejemplos de Transfermarkt y gestión de 5 vidas."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/og/hub-guides-es.png"/>
+    <meta name="twitter:image:alt" content="Playmaker — Estrategia Cualquiera Menos: Trivia Inversa"/>
+
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",o="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var t=JSON.parse(d);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(o=t.contrast))}}catch{}var n=typeof document<"u"?document.documentElement:null;if(n&&(n.setAttribute("data-theme",e),n.setAttribute("data-contrast",o),n.classList&&(e==="light"?n.classList.remove("dark"):n.classList.add("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var r=e==="light"?"#f6f7f9":"#0e0e0e",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",r)}})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+    </noscript>
+    <link rel="stylesheet" href="../../../games/tailwind.min.css?v=19"/>
+    <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=19"/>
+    <style>
+        :root {
+            --fa-accent-rgb: 57,255,20;
+            --fa-text-glow-blur: 18px;
+            --fa-text-glow-color: rgba(57,255,20,0.45);
+        }
+        .hub-hero-glow {
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
+                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+        }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (septiembre de 2025 para Más o Menos).",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/contact.html",
+            "availableLanguage": [
+              "English",
+              "Spanish"
+            ]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://playmaker.best/#website",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/es/",
+          "inLanguage": "es",
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "Article",
+          "headline": "Estrategia Cualquiera Menos: Trivia Inversa",
+          "description": "Domina Cualquiera Menos, la trivia inversa diaria de Playmaker, con rutas combo en 3 tablas, ejemplos de Transfermarkt y gestión de 5 vidas.",
+          "url": "https://playmaker.best/es/guias/estrategia-cualquiera-menos/",
+          "inLanguage": "es",
+          "datePublished": "2026-06-01",
+          "dateModified": "2026-12-21",
+          "image": "https://playmaker.best/assets/social_share.png",
+          "isPartOf": {
+            "@id": "https://playmaker.best/#website"
+          },
+          "author": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Inicio",
+              "item": "https://playmaker.best/es/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Guías",
+              "item": "https://playmaker.best/es/guias/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Estrategia Cualquiera Menos",
+              "item": "https://playmaker.best/es/guias/estrategia-cualquiera-menos/"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "¿Qué pasa si nombro por error a la estrella excluida en Cualquiera Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Elegir a la estrella excluida del día muestra un recordatorio sin restar vidas. Solo los jugadores no válidos que fallan las tres tablas cuestan 1 de tus 5 vidas."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cómo funcionan los combos múltiples en Cualquiera Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Si el futbolista enviado cumple dos o las tres tablas de criterios a la vez —como Pepe Reina en el tablero de Thiago Alcántara—, rellena automáticamente una casilla en cada tabla correspondiente."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cómo se calculan las tablas de valor de mercado pico en Cualquiera Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Las tablas de valor pico (≥ €50M o ≥ €80M) usan la valoración máxima histórica de Transfermarkt de cada jugador actualizada a junio de 2026, sin importar su valor actual."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cualquiera Menos tiene apelación Revisar VAR en vivo?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Sí. Cualquiera Menos integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cuántas tablas y vidas tiene cada tablero de Cualquiera Menos?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Cada reto diario presenta 3 tablas simultáneas y 5 vidas, respaldados por 360 tableros verificados de Transfermarkt (1,080 tablas en total)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cuándo se actualiza Cualquiera Menos cada día?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Cada día a las 00:00 UTC se publica una nueva estrella excluida junto con el archivo jugable de los últimos 7 días."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
+        <a href="/es/" class="flex items-center group" aria-label="Inicio de PLAYMAKER">
+            <img src="../../../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" loading="eager" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+        </a>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/guides/anyone-but-strategy/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/guias/estrategia-cualquiera-menos/" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en TikTok" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en YouTube" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+            <a href="/es/" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">ARCADE DIARIO</a>
+        </div>
+    </header>
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-5">
+            <nav aria-label="Ruta de navegación" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="/es/guias/" class="hover:text-on-background transition-colors">Guías</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">Estrategia Cualquiera Menos</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">ESTRATEGIA DE <span class="text-primary-container neon-text-glow">CUALQUIERA MENOS</span></h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">Cómo completar las 3 tablas de criterios evitando a la estrella excluida mediante combos múltiples en 360 tableros verificados de Transfermarkt.</p>
+            <div class="pt-1">
+                <a href="/es/games/anyone_but.html" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-mono text-xs sm:text-sm font-bold uppercase tracking-wider border transition-colors hover:bg-white/10 fa-accent-badge-pink">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_off</span>
+                    <span>Jugar Cualquiera Menos de Hoy</span>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">CÓMO FUNCIONA CUALQUIERA MENOS (TRIVIA INVERSA)</div>
+            <p class="font-body text-base text-on-background leading-relaxed">Cualquiera Menos es el puzzle diario de trivia inversa de Playmaker con 360 tableros y 1,080 tablas de criterios verificadas en Transfermarkt (1990 a junio de 2026). Cada día aparece una estrella excluida —como Bernardo Silva, Thiago Alcántara o Zlatan Ibrahimović— junto a tres tablas simultáneas basadas en su trayectoria que debes completar sin nombrarla. Tienes 5 vidas y los jugadores que cumplen dos o tres tablas a la vez activan combos múltiples.</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="anyone-but-benchmarks-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">TABLEROS VERIFICADOS DE 3 TABLAS Y RUTAS COMBO</h2>
+                <span class="font-mono text-xs uppercase tracking-wider fa-accent-pink">360 TABLEROS · 1,080 TABLAS · 5 VIDAS</span>
+            </div>
+            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="anyone-but-benchmarks-table-heading">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">Estrella Excluida</th>
+                            <th scope="col" class="py-3 px-4">Tres Tablas de Criterios Simultáneas</th>
+                            <th scope="col" class="py-3 px-4">Acierto Combo Verificado</th>
+                            <th scope="col" class="py-3 pl-4">Por Qué Ese Combo Acelera el Tablero</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Thiago Alcántara</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Español en Bayern (7) · Barça y Bayern (6) · Bayern y Liverpool (11)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-pink">Pepe Reina (combo 3 tablas)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Pepe Reina despeja las 3 tablas en un solo envío; Xabi Alonso y Philippe Coutinho aciertan 2 tablas cada uno.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Bernardo Silva</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Benfica y Man City (8) · Benfica pico ≥ €80M (5) · Portugués 100+ goles (12)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-pink">Rúben Dias (combo 2 tablas)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Rúben Dias cumple a la vez Benfica y Man City y valor pico ≥ €80M en el Benfica.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Georginio Wijnaldum</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Neerlandés en Liverpool (10) · Feyenoord y PSV (13) · PSV pico ≥ €50M (7)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-pink">Cody Gakpo (combo 2 tablas)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Cody Gakpo desbloquea simultáneamente neerlandés en Liverpool y PSV con valor pico ≥ €50M.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Christian Eriksen</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Danés en Ajax (16) · Ajax y Man Utd (11) · Danés 75+ goles (11)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-pink">Kasper Dolberg (combo 2 tablas)</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Kasper Dolberg resuelve en un turno tanto danés en Ajax como danés con 75+ goles.</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Zlatan Ibrahimović</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Sueco en Juventus (6) · Barça y Juventus (13) · Sueco 50+ goles (13)</td>
+                            <td class="py-3 px-4 font-mono font-bold whitespace-nowrap fa-accent-pink">Sin cruce triple</td>
+                            <td class="py-3 pl-4 text-on-surface-variant">Cuando no hay combo, ataca primero la tabla más estrecha de 6 nombres (suecos en la Juventus: Kulusevski, Ekdal).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <article id="section-01" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-pink">#01 · CAZA DE COMBOS MÚLTIPLES</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-pink" aria-hidden="true">person_off</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Busca Jugadores Combo de 2 o 3 Tablas Antes de Rellenar Casillas Sueltas</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Cada tablero de Cualquiera Menos gira en torno a tres rasgos de la estrella excluida —por ejemplo, nacionalidad en un club, doble paso por clubes y un hito de goles o valor de mercado. Como las tres tablas comparten la órbita del jugador excluido, otros futbolistas con recorridos afines suelen encajar en dos o incluso las tres tablas a la vez.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">En el tablero de Thiago Alcántara (español en el Bayern, Barcelona y Bayern, Bayern y Liverpool), Pepe Reina acierta las tres tablas en un único turno, mientras que Xabi Alonso y Philippe Coutinho desbloquean dos tablas cada uno. Detectar esos cruces al principio te da una ventaja enorme sin arriesgar vidas.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Si el tablero no ofrece cruces combo —como el de Zlatan Ibrahimović entre suecos en la Juventus (6), Barcelona y Juventus (13) y suecos con 50+ goles (13)— empieza por la tabla más pequeña mientras conservas tus 5 vidas intactas.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-pink">CONSEJO CLAVE:</strong> Lee siempre los tres encabezados juntos antes del primer intento: un jugador que encaje en dos tablas duplica tu avance sin riesgo adicional.
+                </p>
+            </article>
+            <article id="section-02" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-pink">#02 · ESTRELLA EXCLUIDA Y UMBRALES</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-pink" aria-hidden="true">person_off</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Regla de la Estrella Excluida y Cómo Funcionan los Valores Pico</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Una regla clave integrada en el motor de Cualquiera Menos: si envías por error a la estrella excluida del día, el tablero muestra un aviso sin restarte ninguna vida. Solo los jugadores que no cumplen ninguna de las tres tablas cuestan 1 de tus 5 vidas.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Fíjate bien en los umbrales de valor de mercado. Una tabla como 'Jugó en el Benfica (valor pico ≥ €80M)' utiliza el valor máximo histórico de Transfermarkt —no el valor actual ni el importe de traspaso—. Por eso Jan Oblak, Enzo Fernández, João Félix, João Neves y Rúben Dias son todos válidos en el tablero de Bernardo Silva.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Del mismo modo, las tablas de goles ('Portugués con 100+ goles' o 'Danés con 75+ goles') suman goles sénior verificados en Transfermarkt desde 1990 hasta junio de 2026, incluyendo goleadores prolíficos de ligas nacionales como Paulinho o Pizzi.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-pink">CONSEJO CLAVE:</strong> En tablas de valor pico (≥ €50M o ≥ €80M), recuerda que porteros y centrales que alcanzaron su pico hace años (como Jan Oblak o Rúben Dias) siguen siendo válidos aunque hoy valgan menos.
+                </p>
+            </article>
+            <article id="section-03" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <span class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-pink">#03 · CIERRE DE TABLAS Y REVISAR VAR</span>
+                    <span class="material-symbols-outlined text-[20px] fa-accent-pink" aria-hidden="true">person_off</span>
+                </div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">Cierra las Últimas Casillas por Épocas y Usa Revisar VAR Ante Dudas</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Cuando falten pocos huecos en una tabla amplia, pasa de recordar estrellas sueltas a barrer etapas concretas de entrenadores. En 'Jugó en Ajax y Manchester United', repasar los fichajes de Erik ten Hag (Antony, André Onana) y los puentes de los 2010 (Daley Blind) despeja rápidamente la mayor parte del panel.</p>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">Por último, Cualquiera Menos incluye apelaciones automáticas con el botón Revisar VAR en vivo. Dispones de 5 vidas por tablero y de un archivo jugable de 7 días; si crees que una respuesta rechazada o un alias sí corresponde a los registros oficiales de Transfermarkt, pulsa Revisar VAR para auditarla al instante sin perder tu racha.</p>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong class="fa-accent-pink">CONSEJO CLAVE:</strong> Usa las pistas integradas en los últimos 1 o 2 huecos de una tabla de más de 10 jugadores antes de arriesgar tu última vida con un valor pico dudoso.
+                </p>
+            </article>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">JUEGA LOS 12 MODOS DIARIOS GRATIS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/games/top_transfers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-cyan">Top Fichajes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-cyan" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/transfer_destination.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-green">Destino de Fichaje</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-green" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/top_scorers.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-amber">Máximos Goleadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">6 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-amber" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/club_connect.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-fuchsia">Conexión de Clubes</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">3 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-fuchsia" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/player_chain.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-sky">Cadena de Jugadores</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-sky" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/played_with.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-orange">Jugó Con</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-orange" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/passport_fc.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-emerald">Pasaporte FC</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-emerald" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/this_and_that.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-purple">Esto y Aquello</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-purple" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/anyone_but.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-pink">Cualquiera Menos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-pink" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/linem_up.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-lime">Once Inicial</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-lime" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/teammates.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-teal">Compañeros</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">Sin límite (10 rondas)</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-teal" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/es/games/more_or_less.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-rose">Más o Menos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">5 Vidas</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-rose" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">PREGUNTAS FRECUENTES</h2>
+            <div class="space-y-4">
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Qué pasa si nombro por error a la estrella excluida en Cualquiera Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Elegir a la estrella excluida del día muestra un recordatorio sin restar vidas. Solo los jugadores no válidos que fallan las tres tablas cuestan 1 de tus 5 vidas.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo funcionan los combos múltiples en Cualquiera Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Si el futbolista enviado cumple dos o las tres tablas de criterios a la vez —como Pepe Reina en el tablero de Thiago Alcántara—, rellena automáticamente una casilla en cada tabla correspondiente.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo se calculan las tablas de valor de mercado pico en Cualquiera Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Las tablas de valor pico (≥ €50M o ≥ €80M) usan la valoración máxima histórica de Transfermarkt de cada jugador actualizada a junio de 2026, sin importar su valor actual.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cualquiera Menos tiene apelación Revisar VAR en vivo?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Sí. Cualquiera Menos integra el botón Revisar VAR para auditar en tiempo real cualquier fallo discutido o alias frente a los registros verificados de Transfermarkt.</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuántas tablas y vidas tiene cada tablero de Cualquiera Menos?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Cada reto diario presenta 3 tablas simultáneas y 5 vidas, respaldados por 360 tableros verificados de Transfermarkt (1,080 tablas en total).</p></div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuándo se actualiza Cualquiera Menos cada día?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Cada día a las 00:00 UTC se publica una nueva estrella excluida junto con el archivo jugable de los últimos 7 días.</p></div>
+                </details>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/es/guias/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Todas las Guías</span><span class="material-symbols-outlined text-[18px] fa-accent-cyan" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-amber">Cómo Jugar los 12 Modos</span><span class="material-symbols-outlined text-[18px] fa-accent-amber" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/verificacion-datos-fichajes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-emerald">Verificación de Fichajes</span><span class="material-symbols-outlined text-[18px] fa-accent-emerald" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/alternativas-trivia-futbol-diaria/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-purple">Alternativas de Trivia</span><span class="material-symbols-outlined text-[18px] fa-accent-purple" aria-hidden="true">arrow_forward</span></a><a href="/es/respuestas/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-green">Respuestas de Ayer</span><span class="material-symbols-outlined text-[18px] fa-accent-green" aria-hidden="true">arrow_forward</span></a>
+            </div>
+        </section>
+    </main>
+    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
+        <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a><span aria-hidden="true">·</span><a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a> <span aria-hidden="true">·</span> <a href="/es/games/more_or_less.html" class="hover:underline hover:text-accent transition-colors">Más o Menos (Mayor o Menor)</a></div>
+        <div class="fa-footer-links"><a href="/es/guias/" class="hover:underline hover:text-accent transition-colors">Todas las Guías</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-mas-o-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Más o Menos</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-destino-de-fichaje/" class="hover:underline hover:text-accent transition-colors">Estrategia Destino de Fichaje</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-once-inicial/" class="hover:underline hover:text-accent transition-colors">Estrategia Once Inicial</a> <span aria-hidden="true">·</span> <a href="/es/guias/estrategia-top-fichajes/" class="hover:underline hover:text-accent transition-colors">Estrategia Top Fichajes</a> <span aria-hidden="true">·</span> <a href="/es/guias/alternativas-trivia-futbol-diaria/" class="hover:underline hover:text-accent transition-colors">Alternativas de Trivia Diaria</a></div>
+    </footer>
+    <script src="../../../games/footy-i18n.es.min.js?v=19"></script>
+    <script src="../../../games/footy-shell.min.js?v=19"></script>
+</body>
+</html>

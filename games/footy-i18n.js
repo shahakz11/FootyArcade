@@ -1238,6 +1238,10 @@
     'player-chain-strategy;estrategia-cadena-de-jugadores\n' +
     'teammates-strategy;estrategia-companeros\n' +
     'top-scorers-strategy;estrategia-maximos-goleadores\n' +
+    'this-and-that-strategy;estrategia-esto-y-aquello\n' +
+    'played-with-strategy;estrategia-jugo-con\n' +
+    'passport-fc-strategy;estrategia-pasaporte-fc\n' +
+    'anyone-but-strategy;estrategia-cualquiera-menos\n' +
     'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria'
   )
     .split('\n')

@@ -1878,10 +1878,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         mode_list_str = card_names[0] if card_names else ""
 
     if is_es:
-        title = f"Respuestas de Ayer ({yest_str}) y Archivo 7 Días | Playmaker"
+        title = f"Respuestas de Hoy y Ayer ({yest_str}) | Playmaker"
         description = (
-            f"Respuestas verificadas de ayer ({yest_str} UTC) para los {mode_count} juegos diarios de fútbol "
-            "de Playmaker sin spoilers de hoy, más el archivo jugable de 7 días."
+            f"¿Buscas las respuestas de hoy? Por política sin spoilers, aquí publicamos las respuestas "
+            f"de ayer ({yest_str} UTC) para los {mode_count} modos y guías."
         )
         h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
         hero_sub = (
@@ -1892,6 +1892,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC). "
             f"Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
         )
+        today_policy_h2 = "¿BUSCAS LAS RESPUESTAS DE HOY?"
+        today_policy_body = (
+            f"Las respuestas de hoy ({today_str} UTC) permanecen ocultas hasta las 00:00 UTC del día "
+            f"siguiente. ¿Atascado hoy? Consulta nuestras guías sin spoilers o los desplegables de ayer."
+        )
+        guides_href = "/es/guias/"
+        guides_cta_lbl = "Guías de Estrategia"
+        yest_toggles_lbl = "Desplegables de Ayer"
         # Strictly within 134-167 words
         geo_direct_answer = (
             f"El Hub de Respuestas de Ayer de Playmaker publica las soluciones oficiales y verificadas de los "
@@ -1906,38 +1914,36 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         )
         faqs = [
             (
-                "¿Por qué no aparecen las respuestas de los puzzles de hoy en esta página?",
-                "Playmaker protege la experiencia diaria excluyendo estrictamente los retos activos de hoy. "
-                "Las soluciones se publican automáticamente al día siguiente tras el reinicio "
-                "de las 00:00 UTC.",
+                "¿Dónde están las respuestas de hoy?",
+                "Las respuestas de hoy nunca aparecen en /es/respuestas/ mientras los retos siguen activos. "
+                "Cada solución se desbloquea a las 00:00 UTC del día siguiente; usa /es/guias/ o los "
+                "desplegables de ayer.",
             ),
             (
                 "¿Puedo jugar los puzzles de ayer antes de abrir las respuestas?",
-                "Sí. Cada tarjeta incluye un botón directo al tablero jugable de ayer, y la tabla "
-                "de archivo de 7 días te permite jugar cualquier día perdido de la última semana gratis.",
+                "Sí. Cada tarjeta enlaza al tablero jugable de ayer y el archivo de 7 días permite jugar "
+                "cualquier reto perdido gratis.",
             ),
             (
-                "¿Están todas las respuestas respaldadas por fuentes oficiales?",
-                f"Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
-                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}; "
-                f"los modos con VAR incluyen Revisar VAR y los modos de respuesta fija incluyen Reportar Problema.",
+                "¿Qué fuentes verifican las respuestas?",
+                f"Transfermarkt (junio de 2026, sin cesiones en Top Fichajes) y actas UEFA/FIFA para "
+                f"{linem_name}; modos con VAR incluyen Revisar VAR y modos de respuesta fija incluyen Reportar Problema.",
             ),
             (
-                "¿A qué hora se actualizan las respuestas de ayer?",
-                "Esta página se regenera de forma determinista cada día a las 00:00 UTC durante el despliegue "
-                "diario de Playmaker, moviendo el reto anterior a la posición de ayer.",
+                "¿Cuándo se actualizan las respuestas de ayer?",
+                "Esta página se regenera cada día a las 00:00 UTC al pasar el reto anterior al archivo.",
             ),
             (
-                "¿Dónde encuentro preguntas adicionales de trivia de fútbol para practicar?",
-                "Visita nuestro Banco de Trivia de Fútbol en /es/trivia/ con más de 60 preguntas verificadas "
-                "clasificadas en Fácil, Medio y Difícil y 100% libres de spoilers de hoy.",
+                "¿Dónde puedo practicar más trivia sin spoilers?",
+                "En /es/trivia/ encontrarás más de 60 preguntas verificadas (Fácil, Medio y Difícil) "
+                "sin spoilers de los retos de hoy.",
             ),
         ]
     else:
-        title = f"Yesterday's Answers ({yest_str}) & 7-Day Archive | Playmaker"
+        title = f"Daily Answers Today & Yesterday ({yest_str}) | Playmaker"
         description = (
-            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) {mode_count} daily Playmaker "
-            "football puzzles in closed toggles, plus a 7-day playable archive."
+            f"Looking for Playmaker daily answers today? Today's live boards stay spoiler-free until "
+            f"00:00 UTC—check yesterday's ({yest_str}) solutions and guides."
         )
         h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
         hero_sub = (
@@ -1948,6 +1954,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             f"SPOILER-SAFE GUARANTEE: This hub covers yesterday's UTC puzzles ({yest_str}) only. "
             f"Zero answers or hints from today's live puzzles ({today_str} UTC) appear anywhere on this page."
         )
+        today_policy_h2 = "LOOKING FOR PLAYMAKER DAILY ANSWERS TODAY?"
+        today_policy_body = (
+            f"Live puzzle answers ({today_str} UTC) stay hidden until 00:00 UTC the next day so streaks "
+            f"remain fair. Stuck today? Read our spoiler-free strategy guides or open yesterday's toggles above."
+        )
+        guides_href = "/guides/"
+        guides_cta_lbl = "Strategy Guides"
+        yest_toggles_lbl = "Yesterday's Toggles"
         # Strictly within 134-167 words
         geo_direct_answer = (
             f"Playmaker's Yesterday's Answers Hub publishes verified solutions for all {mode_count} daily football "
@@ -1963,9 +1977,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         )
         faqs = [
             (
-                "Why are today's live Playmaker puzzle answers excluded from this page?",
-                "Playmaker enforces a strict spoiler-safe policy: today's live challenges never appear on "
-                "/answers/. Solutions publish automatically at 00:00 UTC the next day once the puzzle rotates.",
+                "Where are Playmaker's daily answers today?",
+                "Daily answers today never appear on /answers/ while live boards are active. Solutions unlock "
+                "automatically at 00:00 UTC the next day; use /guides/ for spoiler-free tips or check "
+                "yesterday's closed toggles above.",
             ),
             (
                 "Can I play yesterday's puzzle before revealing the answer?",
@@ -2202,6 +2217,14 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 {chr(10).join(recap_links_html)}
+</div>
+</section>
+<section id="today-answers-policy" class="glass-card rounded-2xl p-6 border border-[#10b981]/30 space-y-3">
+<h2 class="font-headline text-2xl italic uppercase text-on-background">{esc(today_policy_h2)}</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(today_policy_body)}</p>
+<div class="flex flex-wrap gap-3">
+<a href="{guides_href}" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase">{esc(guides_cta_lbl)}</a>
+<a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase">{esc(yest_toggles_lbl)}</a>
 </div>
 </section>
 <section id="faq" class="space-y-4">

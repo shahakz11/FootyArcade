@@ -1333,8 +1333,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            120,
-            f"Expected 120 canonical sitemap URLs, found {len(url_entries)}",
+            128,
+            f"Expected 128 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
