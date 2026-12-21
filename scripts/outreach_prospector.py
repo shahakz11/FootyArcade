@@ -7,13 +7,19 @@ extracts contact channels (emails, contact forms, social media), and can push th
 into the Google Sheet outreach tabs.
 """
 
-import os
-import sys
-import re
+import argparse
+import csv
+import html as html_module
+import ipaddress
 import json
+import os
+import re
+import socket
 import subprocess
-import urllib.request
+import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from html.parser import HTMLParser
 
 try:
@@ -28,6 +34,20 @@ USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36
 WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
 API_TOKEN_ENV = "OUTREACH_API_TOKEN"
 DOH_RESOLVE_URL = "https://dns.google/resolve"
+MAX_REDIRECT_HOPS = 3
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
+REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
+CSV_FIELDNAMES = (
+    "domain",
+    "company",
+    "verified_emails",
+    "unverified_emails",
+    "contact_forms",
+    "twitter",
+    "linkedin",
+    "instagram",
+    "youtube",
+)
 
 # Strict public-FQDN domain validation (mirrors gas_outreach/Code.js)
 PUBLIC_FQDN_REGEX = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -151,16 +171,167 @@ class LinkExtractor(HTMLParser):
                     self.links.add(val.strip())
 
 
-def fetch_url(url: str, timeout: int = 8) -> str | None:
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Prevents urllib from following HTTP redirects automatically."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _is_public_ip(ip_str: str) -> bool:
+    """Returns True only for globally routable public IPv4/IPv6 addresses."""
+    cleaned = str(ip_str or "").split("%", 1)[0].strip()
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            content_type = response.headers.get("Content-Type", "")
-            if "text/html" in content_type or "text/plain" in content_type:
-                return response.read().decode("utf-8", errors="ignore")
-    except Exception:
-        pass
-    return None
+        ip = ipaddress.ip_address(cleaned)
+    except ValueError:
+        return False
+
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+
+    return (
+        not (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        )
+        and ip.is_global
+    )
+
+
+def _resolves_to_public_ips(host: str) -> bool:
+    """Resolves host via DNS and fails closed unless every returned IP is public."""
+    try:
+        addr_infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+
+    if not addr_infos:
+        return False
+
+    for info in addr_infos:
+        sockaddr = info[4]
+        if not sockaddr or not _is_public_ip(sockaddr[0]):
+            return False
+    return True
+
+
+def _parse_same_site_http_url(
+    url: str, expected_apex_domain: str | None = None
+) -> tuple[str, str, str] | None:
+    """Validates an http(s) URL against public FQDN and same-site rules.
+
+    Returns (normalized_url_without_fragment, canonical_base_url, host) or None.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return None
+
+    parsed = urllib.parse.urlsplit(url.strip())
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return None
+
+    netloc = parsed.netloc.strip().lower()
+    if not netloc or parsed.username is not None or parsed.password is not None or ":" in netloc:
+        return None
+
+    try:
+        normalized_apex = validate_and_normalize_domain(netloc)
+    except ValueError:
+        return None
+
+    if expected_apex_domain is not None:
+        if normalized_apex != expected_apex_domain:
+            return None
+        if netloc not in (expected_apex_domain, f"www.{expected_apex_domain}"):
+            return None
+
+    canonical_base_url = f"{scheme}://{netloc}"
+    normalized_url = urllib.parse.urlunsplit(
+        (scheme, netloc, parsed.path or "", parsed.query or "", "")
+    )
+    return normalized_url, canonical_base_url, netloc
+
+
+def _read_bounded_bytes(response, max_bytes: int) -> bytes:
+    """Reads up to max_bytes from an HTTP response stream."""
+    chunks: list[bytes] = []
+    remaining = max(0, int(max_bytes))
+    while remaining > 0:
+        chunk = response.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk[:remaining])
+        remaining -= len(chunk[:remaining])
+    return b"".join(chunks)
+
+
+def fetch_url(
+    url: str,
+    timeout: int = 8,
+    max_hops: int = MAX_REDIRECT_HOPS,
+    max_bytes: int = MAX_RESPONSE_BYTES,
+) -> tuple[str | None, str]:
+    """Fetches an http(s) URL with bounded same-site redirects, public IP checks, and a size cap.
+
+    Returns (decoded_html_or_none, canonical_base_url).
+    """
+    initial = _parse_same_site_http_url(url)
+    if initial is None:
+        return None, ""
+
+    current_url, canonical_base_url, current_host = initial
+    expected_apex_domain = validate_and_normalize_domain(current_host)
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    hop_limit = max(0, int(max_hops))
+
+    for hop in range(hop_limit + 1):
+        if not _resolves_to_public_ips(current_host):
+            return None, canonical_base_url
+
+        req = urllib.request.Request(current_url, headers={"User-Agent": USER_AGENT})
+        redirect_location: str | None = None
+
+        try:
+            with opener.open(req, timeout=timeout) as response:
+                status = getattr(response, "status", None)
+                if status is None and hasattr(response, "getcode"):
+                    status = response.getcode()
+
+                headers = getattr(response, "headers", None)
+                if status in REDIRECT_STATUS_CODES:
+                    redirect_location = headers.get("Location", "") if headers else ""
+                else:
+                    content_type = (headers.get("Content-Type", "") if headers else "").lower()
+                    if "text/html" in content_type or "text/plain" in content_type:
+                        raw_bytes = _read_bounded_bytes(response, max_bytes)
+                        return raw_bytes.decode("utf-8", errors="ignore"), canonical_base_url
+                    return None, canonical_base_url
+        except urllib.error.HTTPError as err:
+            code = err.code
+            location = err.headers.get("Location", "") if err.headers else ""
+            err.close()
+            if code in REDIRECT_STATUS_CODES:
+                redirect_location = location
+            else:
+                return None, canonical_base_url
+        except Exception:
+            return None, canonical_base_url
+
+        if redirect_location is not None:
+            if hop >= hop_limit or not redirect_location.strip():
+                return None, canonical_base_url
+            next_candidate = urllib.parse.urljoin(current_url, redirect_location.strip())
+            parsed_next = _parse_same_site_http_url(next_candidate, expected_apex_domain)
+            if parsed_next is None:
+                return None, canonical_base_url
+            current_url, canonical_base_url, current_host = parsed_next
+            continue
+
+    return None, canonical_base_url
 
 
 def _is_valid_mx_record_data(data: str) -> bool:
@@ -297,8 +468,8 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
     """Scrapes emails, contact forms, and social media handles from page HTML."""
     contacts = {"emails": set(), "contact_forms": set(), "socials": {}}
 
-    # Strip <script> and <style> blocks before scanning for emails
-    visible_html = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html)
+    # Strip <script> and <style> blocks and unescape HTML entities before scanning for emails
+    visible_html = html_module.unescape(SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html))
 
     # Extract emails from visible HTML
     for em in EMAIL_REGEX.findall(visible_html):
@@ -314,15 +485,28 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
         pass
 
     for link in parser.links:
-        if link.lower().startswith("mailto:"):
-            raw_target = urllib.parse.unquote(link[7:].split("?", 1)[0])
+        raw_link = link.strip()
+        lower_raw = raw_link.lower()
+        if (
+            not raw_link
+            or raw_link.startswith("#")
+            or lower_raw.startswith(("javascript:", "tel:"))
+        ):
+            continue
+
+        if lower_raw.startswith("mailto:"):
+            raw_target = urllib.parse.unquote(raw_link[7:].split("?", 1)[0])
             for em in EMAIL_REGEX.findall(raw_target):
                 accepted = _is_accepted_email(em)
                 if accepted:
                     contacts["emails"].add(accepted)
             continue
 
-        full_url = urllib.parse.urljoin(base_url, link)
+        full_url = urllib.parse.urljoin(base_url, raw_link)
+        parsed_link = urllib.parse.urlsplit(full_url)
+        if parsed_link.scheme.lower() not in ("http", "https"):
+            continue
+
         lower_link = full_url.lower()
 
         if any(
@@ -337,8 +521,7 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
                 "publicidad",
             ]
         ):
-            if "mailto:" not in lower_link:
-                contacts["contact_forms"].add(full_url)
+            contacts["contact_forms"].add(full_url)
 
         for platform, pattern in SOCIAL_PATTERNS.items():
             if platform in contacts["socials"]:
@@ -361,7 +544,8 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
     clean_domain = validate_and_normalize_domain(domain)
     base_url = f"https://{clean_domain}"
 
-    root_html = fetch_url(base_url)
+    root_html, canonical_base_url = fetch_url(base_url)
+    effective_base_url = canonical_base_url or base_url
     all_emails = set()
     all_forms = set()
     all_socials = {}
@@ -370,15 +554,34 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
     if root_html:
         title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
         if title_match:
-            title = re.split(r"[-–|:•]", title_match.group(1))[0].strip()
+            unescaped_title = html_module.unescape(title_match.group(1))
+            title = re.split(r"[-–|:•]", unescaped_title)[0].strip()
 
-        extracted = extract_contacts_from_html(root_html, base_url)
+        extracted = extract_contacts_from_html(root_html, effective_base_url)
         all_emails.update(extracted["emails"])
         all_forms.update(extracted["contact_forms"])
         all_socials.update(extracted["socials"])
 
-    # Try common contact subpaths if no emails found
+    # Try discovered same-site form links first, then common contact subpaths if no emails found
     if not all_emails:
+        candidate_urls: list[str] = []
+        seen_urls: set[str] = set()
+
+        def _add_candidate(candidate: str) -> None:
+            parsed_cand = _parse_same_site_http_url(candidate, clean_domain)
+            if parsed_cand is None:
+                return
+            norm_url = parsed_cand[0]
+            path = urllib.parse.urlsplit(norm_url).path
+            if path in ("", "/") and not urllib.parse.urlsplit(norm_url).query:
+                return
+            if norm_url not in seen_urls:
+                seen_urls.add(norm_url)
+                candidate_urls.append(norm_url)
+
+        for form_url in sorted(all_forms):
+            _add_candidate(form_url)
+
         for sub in [
             "contact",
             "contacto",
@@ -388,10 +591,12 @@ def scan_prospect_domain(domain: str) -> dict[str, any]:
             "advertise",
             "publicidad",
         ]:
-            sub_url = urllib.parse.urljoin(base_url, f"/{sub}")
-            sub_html = fetch_url(sub_url)
+            _add_candidate(urllib.parse.urljoin(effective_base_url, f"/{sub}"))
+
+        for sub_url in candidate_urls:
+            sub_html, sub_base_url = fetch_url(sub_url)
             if sub_html:
-                sub_extracted = extract_contacts_from_html(sub_html, sub_url)
+                sub_extracted = extract_contacts_from_html(sub_html, sub_base_url or sub_url)
                 all_emails.update(sub_extracted["emails"])
                 all_forms.update(sub_extracted["contact_forms"])
                 for k, v in sub_extracted["socials"].items():
@@ -458,31 +663,181 @@ def push_to_google_sheet(
         return False
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-    is_spanish = True
-    push = False
+def _load_domains_from_file(path: str) -> list[str]:
+    """Loads candidate domains from a text file (one per line or comma/semicolon-separated)."""
+    domains: list[str] = []
+    with open(path, encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            for token in re.split(r"[,;\s]+", line):
+                token = token.strip()
+                if token:
+                    domains.append(token)
+    return domains
 
-    if "--en" in args:
-        is_spanish = False
-        args.remove("--en")
-    if "--es" in args:
-        is_spanish = True
-        args.remove("--es")
-    if "--push" in args:
-        push = True
-        args.remove("--push")
 
-    test_domains = args if args else ["fotmob.com", "biwenger.com", "whoareya.com"]
+def _extract_domains_from_text(text: str) -> set[str]:
+    """Extracts normalized public domains from emails, URLs, or bare domain cells."""
+    found: set[str] = set()
+    if not text:
+        return found
 
-    print(f"🚀 Scanning {len(test_domains)} domains (Language: {'ES' if is_spanish else 'EN'})...")
-    for d in test_domains:
+    stripped = text.strip()
+    try:
+        found.add(validate_and_normalize_domain(stripped))
+    except ValueError:
+        pass
+
+    for em in EMAIL_REGEX.findall(text):
+        email_domain = em.rsplit("@", 1)[1]
         try:
-            result = scan_prospect_domain(d)
+            found.add(validate_and_normalize_domain(email_domain))
+        except ValueError:
+            pass
+
+    for url_match in re.findall(r"https?://([^\s/\"'<>?#]+)", text, re.IGNORECASE):
+        try:
+            found.add(validate_and_normalize_domain(url_match))
+        except ValueError:
+            pass
+
+    return found
+
+
+def _load_dedupe_domains_from_csv(paths: list[str]) -> set[str]:
+    """Extracts normalized domains from one or more existing outreach CSV files."""
+    existing: set[str] = set()
+    for csv_path in paths:
+        with open(csv_path, encoding="utf-8", newline="") as fh:
+            reader = csv.reader(fh)
+            for row_idx, row in enumerate(reader):
+                if row_idx == 0:
+                    continue
+                for cell in row:
+                    existing.update(_extract_domains_from_text(cell))
+    return existing
+
+
+def _write_results_csv(path: str, results: list[dict[str, any]]) -> None:
+    """Writes scan results to a CSV file."""
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=CSV_FIELDNAMES)
+        writer.writeheader()
+        for res in results:
+            socials = res.get("socials") or {}
+            writer.writerow(
+                {
+                    "domain": res.get("domain", ""),
+                    "company": res.get("company", ""),
+                    "verified_emails": "; ".join(res.get("verified_emails") or []),
+                    "unverified_emails": "; ".join(res.get("unverified_emails") or []),
+                    "contact_forms": "; ".join(res.get("contact_forms") or []),
+                    "twitter": socials.get("twitter", ""),
+                    "linkedin": socials.get("linkedin", ""),
+                    "instagram": socials.get("instagram", ""),
+                    "youtube": socials.get("youtube", ""),
+                }
+            )
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Builds the CLI argument parser for the outreach prospector."""
+    parser = argparse.ArgumentParser(
+        description="Playmaker Outreach Prospector & Verifier",
+    )
+    parser.add_argument(
+        "domains",
+        nargs="*",
+        help="Candidate domains to scan (defaults to sample domains when neither domains nor --input-file is provided).",
+    )
+    parser.add_argument(
+        "--en",
+        action="store_false",
+        dest="is_spanish",
+        help="Use English outreach tab/language.",
+    )
+    parser.add_argument(
+        "--es",
+        action="store_true",
+        dest="is_spanish",
+        help="Use Spanish outreach tab/language (default).",
+    )
+    parser.set_defaults(is_spanish=True)
+    parser.add_argument(
+        "--push",
+        action="store_true",
+        help="Push scanned domains to the Google Sheet Web App.",
+    )
+    parser.add_argument(
+        "--input-file",
+        help="Path to a file containing candidate domains (newline, comma, or semicolon separated).",
+    )
+    parser.add_argument(
+        "--csv-out",
+        help="Path to write scan results as a CSV file.",
+    )
+    parser.add_argument(
+        "--dedupe-csv",
+        action="append",
+        default=[],
+        help="Existing outreach CSV file to deduplicate against (may be passed multiple times).",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=0.0,
+        help="Delay in seconds between consecutive domain scans (default: 0).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for scanning prospect domains."""
+    parser = build_arg_parser()
+    parsed = parser.parse_args(argv)
+
+    raw_domains: list[str] = list(parsed.domains)
+    if parsed.input_file:
+        raw_domains.extend(_load_domains_from_file(parsed.input_file))
+
+    if not raw_domains and not parsed.input_file:
+        raw_domains = ["fotmob.com", "biwenger.com", "whoareya.com"]
+
+    dedupe_domains = (
+        _load_dedupe_domains_from_csv(parsed.dedupe_csv) if parsed.dedupe_csv else set()
+    )
+    delay = max(0.0, float(parsed.delay))
+
+    print(
+        f"🚀 Scanning {len(raw_domains)} domains (Language: {'ES' if parsed.is_spanish else 'EN'})..."
+    )
+    results: list[dict[str, any]] = []
+    seen_run_domains: set[str] = set()
+    scanned_count = 0
+
+    for d in raw_domains:
+        try:
+            normalized = validate_and_normalize_domain(d)
         except ValueError as exc:
             print("\n" + "=" * 50)
             print(f"Skipping invalid domain {d!r}: {exc}")
             continue
+
+        if normalized in dedupe_domains or normalized in seen_run_domains:
+            print("\n" + "=" * 50)
+            print(f"Skipping duplicate domain: {normalized}")
+            continue
+        seen_run_domains.add(normalized)
+
+        if delay > 0 and scanned_count > 0:
+            time.sleep(delay)
+
+        result = scan_prospect_domain(normalized)
+        scanned_count += 1
+        results.append(result)
+
         print("\n" + "=" * 50)
         print(f"Domain: {result['domain']} ({result['company']})")
         print(f"Emails: {result['verified_emails']}")
@@ -491,7 +846,16 @@ if __name__ == "__main__":
         print(f"Contact Forms: {result['contact_forms']}")
         print(f"Social Links: {result['socials']}")
 
-        if push:
+        if parsed.push:
             print(f"Pushing {result['domain']} to Google Sheet...")
-            ok = push_to_google_sheet(result["domain"], is_spanish=is_spanish)
+            ok = push_to_google_sheet(result["domain"], is_spanish=parsed.is_spanish)
             print(f"-> Result: {'SUCCESS' if ok else 'FAILED'}")
+
+    if parsed.csv_out:
+        _write_results_csv(parsed.csv_out, results)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

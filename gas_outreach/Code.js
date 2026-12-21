@@ -631,16 +631,59 @@ function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign) {
 }
 
 /**
+ * Extracts visible text, <title>, and meta description from HTML after stripping
+ * <head>, <script>, and <style> blocks so CSS classes and icons do not skew classification.
+ */
+function extractVisibleClassificationText(rawHtml) {
+  const html = String(rawHtml || '');
+  if (!html) return '';
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const titleText = titleMatch && titleMatch[1] ? titleMatch[1] : '';
+
+  const metaDescriptions = [];
+  const metaTagRegex = /<meta\b[^>]*>/gi;
+  let metaTagMatch;
+  while ((metaTagMatch = metaTagRegex.exec(html)) !== null) {
+    const tag = metaTagMatch[0];
+    if (
+      /(?:name|property)\s*=\s*["'](?:description|og:description|twitter:description)["']/i.test(
+        tag
+      )
+    ) {
+      const contentMatch = tag.match(/content\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      if (contentMatch) {
+        metaDescriptions.push(contentMatch[1] || contentMatch[2] || '');
+      }
+    }
+  }
+
+  const bodyText = html
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 6000);
+
+  return (titleText + ' ' + metaDescriptions.join(' ') + ' ' + bodyText)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Classifies a newly prospected domain into a pitch archetype based on domain,
- * company title, and homepage HTML signals.
+ * company title, and visible homepage text/title/meta signals.
  */
 function detectProspectCategory(domain, company, html, isSpanish) {
+  const visibleContent = extractVisibleClassificationText(html);
   const haystack = (
     String(domain || '') +
     ' ' +
     String(company || '') +
     ' ' +
-    String(html || '').slice(0, 6000)
+    visibleContent
   ).toLowerCase();
 
   if (
@@ -1739,6 +1782,7 @@ function promptProspectDomains() {
 
   const rawDomains = text.split(/[\n,;]+/);
   let addedCount = 0;
+  let duplicateDomains = [];
   let errors = [];
 
   rawDomains.forEach((raw) => {
@@ -1746,7 +1790,11 @@ function promptProspectDomains() {
     if (d) {
       try {
         const res = prospectAndAddDomain(d, isSpanish);
-        if (res && res.success) addedCount++;
+        if (res && res.success) {
+          addedCount++;
+        } else if (res && res.duplicate) {
+          duplicateDomains.push(res.domain || d);
+        }
       } catch (err) {
         errors.push(d + ' (' + (err.message || String(err)) + ')');
       }
@@ -1760,10 +1808,34 @@ function promptProspectDomains() {
     " prospectos nuevos a la pestaña '" +
     tabName +
     "' en estado 'PENDING_REVIEW' para revisión.";
+  if (duplicateDomains.length > 0) {
+    summaryMsg +=
+      '\n\nℹ️ Se omitieron ' +
+      duplicateDomains.length +
+      ' duplicados ya existentes:\n- ' +
+      duplicateDomains.join('\n- ');
+  }
   if (errors.length > 0) {
     summaryMsg += '\n\n⚠️ No se pudieron analizar:\n- ' + errors.join('\n- ');
   }
   ui.alert('Resultado de Auto-Prospección', summaryMsg, ui.ButtonSet.OK);
+}
+
+/**
+ * Shared email filter for homepage and contact-subpage scraping.
+ * Rejects asset filenames (.png/.jpg/.css/.js/etc.) and placeholder/telemetry domains.
+ */
+function isValidProspectEmail(rawEmail) {
+  const em = String(rawEmail || '')
+    .toLowerCase()
+    .trim();
+  if (!em) return false;
+  return (
+    !em.match(/\.(png|jpg|jpeg|gif|svg|webp|css|js)$/i) &&
+    !em.includes('example.com') &&
+    !em.includes('wixpress') &&
+    !em.includes('sentry')
+  );
 }
 
 /**
@@ -1833,42 +1905,38 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   let cleanEmails = [];
   foundEmails.forEach((e) => {
     const em = e.toLowerCase().trim();
-    if (
-      !em.match(/\.(png|jpg|jpeg|gif|svg|webp|css|js)$/i) &&
-      !em.includes('example.com') &&
-      !em.includes('wixpress') &&
-      !em.includes('sentry') &&
-      !cleanEmails.includes(em)
-    ) {
+    if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
       cleanEmails.push(em);
     }
   });
 
-  // 2. Fetch Contact subpage if needed (reusing resolved canonical base URL)
+  // 2. Fetch Contact subpage only if homepage scraping found no valid emails
   let fallbackFormUrl = '';
   const subpages = isSpanish
     ? ['contacto', 'contact', 'acerca', 'about', 'publicidad', 'aviso-legal']
     : ['contact', 'contact-us', 'about', 'about-us', 'advertise'];
 
-  for (let s = 0; s < subpages.length; s++) {
-    const subUrl = canonicalBaseUrl + '/' + subpages[s];
-    try {
-      const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      });
-      if (subFetch.response && subFetch.statusCode === 200) {
-        fallbackFormUrl = subFetch.finalUrl || subUrl;
-        const subHtml = subFetch.response.getContentText() || '';
-        const subMatches = subHtml.match(emailRegex) || [];
-        subMatches.forEach((e) => {
-          const em = e.toLowerCase().trim();
-          if (!em.match(/\.(png|jpg|jpeg|gif|svg|webp)$/i) && !cleanEmails.includes(em)) {
-            cleanEmails.push(em);
-          }
+  if (cleanEmails.length === 0) {
+    for (let s = 0; s < subpages.length; s++) {
+      const subUrl = canonicalBaseUrl + '/' + subpages[s];
+      try {
+        const subFetch = fetchWithBoundedSameSiteRedirects(subUrl, domain, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
         });
-        if (cleanEmails.length > 0) break;
-      }
-    } catch (e) {}
+        if (subFetch.response && subFetch.statusCode === 200) {
+          fallbackFormUrl = subFetch.finalUrl || subUrl;
+          const subHtml = subFetch.response.getContentText() || '';
+          const subMatches = subHtml.match(emailRegex) || [];
+          subMatches.forEach((e) => {
+            const em = e.toLowerCase().trim();
+            if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
+              cleanEmails.push(em);
+            }
+          });
+          if (cleanEmails.length > 0) break;
+        }
+      } catch (e) {}
+    }
   }
 
   // 3. Extract Social handles
@@ -1878,9 +1946,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   if (twMatch && !twMatch[1].match(/(share|intent|home|search)/i)) {
     twitterHandle = '@' + twMatch[1];
   }
-  const liMatch = html.match(/linkedin\.com\/(?:company|in)\/([a-zA-Z0-9_-]+)/i);
+  const liMatch = html.match(/linkedin\.com\/(company|in)\/([a-zA-Z0-9_-]+)/i);
   if (liMatch) {
-    linkedinUrl = 'https://linkedin.com/company/' + liMatch[1];
+    linkedinUrl = 'https://linkedin.com/' + liMatch[1].toLowerCase() + '/' + liMatch[2];
   }
 
   // Primary Email selection (prefer contact/info/sales/partnerships or first)
