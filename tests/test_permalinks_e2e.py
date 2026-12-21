@@ -1,0 +1,309 @@
+"""Playwright E2E tests for English and Spanish _p{N}.html permanent puzzle routes."""
+
+from __future__ import annotations
+
+import fnmatch
+import http.server
+import json
+import re
+import socketserver
+import threading
+import time
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+import fetch_daily
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
+PUZZLE_JSON_RE = re.compile(r"^/games/puzzles/([a-z0-9_]+)/p(\d+)\.json$")
+
+
+def _load_permalink_rewrites() -> list[tuple[str, str]]:
+    data = json.loads(FIREBASE_JSON_PATH.read_text(encoding="utf-8"))
+    rewrites = data.get("hosting", {}).get("rewrites", [])
+    return [
+        (entry["source"], entry["destination"])
+        for entry in rewrites
+        if "_p*.html" in entry.get("source", "")
+    ]
+
+
+class _ReusableTCPServer(socketserver.TCPServer):
+    allow_reuse_address = True
+
+
+def _make_rewrite_handler(rewrites: list[tuple[str, str]], missing_paths: set[str]):
+    class _PermalinkRewriteHandler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(REPO_ROOT), **kwargs)
+
+        def do_GET(self):
+            req_path = urlsplit(self.path).path
+            if req_path in missing_paths:
+                self.send_error(404, "Simulated missing puzzle archive")
+                return
+
+            match = PUZZLE_JSON_RE.match(req_path)
+            if match:
+                disk_path = REPO_ROOT / req_path.lstrip("/")
+                if disk_path.is_file():
+                    return super().do_GET()
+
+                game_id = match.group(1)
+                puzzle_num = int(match.group(2))
+                loader = fetch_daily.GAME_LOADERS.get(game_id)
+                if loader and 1 <= puzzle_num <= 500:
+                    game_data, _ = loader(puzzle_num)
+                    if game_data is not None:
+                        payload = json.dumps(
+                            {
+                                "puzzleNum": puzzle_num,
+                                "puzzleId": puzzle_num,
+                                "data": game_data,
+                            },
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        ).encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json; charset=utf-8")
+                        self.send_header("Content-Length", str(len(payload)))
+                        self.end_headers()
+                        self.wfile.write(payload)
+                        return
+
+                self.send_error(404, "Puzzle archive not found")
+                return
+
+            return super().do_GET()
+
+        def translate_path(self, path):
+            req_path = urlsplit(path).path
+            for src, dst in rewrites:
+                if fnmatch.fnmatch(req_path, src):
+                    req_path = dst
+                    break
+            return super().translate_path(req_path)
+
+        def log_message(self, format, *args):
+            pass
+
+    return _PermalinkRewriteHandler
+
+
+def _get_embedded_puzzle_num(game_rel_path: str) -> int:
+    html = (REPO_ROOT / game_rel_path).read_text(encoding="utf-8")
+    m = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", html)
+    if not m:
+        raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
+    return int(m.group(1))
+
+
+class TestPermalinksE2E(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rewrites = _load_permalink_rewrites()
+        cls.missing_paths: set[str] = {"/games/puzzles/played_with/p2.json"}
+        handler_cls = _make_rewrite_handler(cls.rewrites, cls.missing_paths)
+        cls.httpd = _ReusableTCPServer(("127.0.0.1", 0), handler_cls)
+        cls.port = cls.httpd.server_address[1]
+        cls.server_thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.server_thread.start()
+        time.sleep(0.15)
+
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+
+    @classmethod
+    def tearDownClass(cls):
+        if getattr(cls, "browser", None) is not None:
+            cls.browser.close()
+        if getattr(cls, "playwright", None) is not None:
+            cls.playwright.stop()
+        if getattr(cls, "httpd", None) is not None:
+            cls.httpd.shutdown()
+            cls.httpd.server_close()
+
+    def _new_page(self, viewport: dict[str, int] | None = None):
+        ctx = self.browser.new_context(
+            viewport=viewport or {"width": 1280, "height": 800},
+            service_workers="block",
+        )
+        ctx.add_init_script(
+            """
+            localStorage.setItem('playmaker_cookie_consent', 'granted');
+            localStorage.setItem(
+              'fa_cookie_consent_v1',
+              JSON.stringify({ analytics: true, ads: true, ts: Date.now() })
+            );
+            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+            """
+        )
+        page = ctx.new_page()
+        self.addCleanup(ctx.close)
+        return page
+
+    def test_firebase_has_24_permalink_rewrites(self):
+        self.assertEqual(
+            len(self.rewrites),
+            24,
+            f"Expected 24 _p*.html rewrites in firebase.json, found {len(self.rewrites)}",
+        )
+
+    def test_archived_permalink_en_and_es_boot_without_404(self):
+        for lang, route in [
+            ("en", "/games/played_with_p1.html"),
+            ("es", "/es/games/played_with_p1.html"),
+        ]:
+            with self.subTest(lang=lang, route=route):
+                page = self._new_page()
+                responses: list[tuple[str, int]] = []
+                page.on(
+                    "response",
+                    lambda resp: responses.append((urlsplit(resp.url).path, resp.status)),
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+                page.wait_for_timeout(200)
+
+                self.assertEqual(
+                    page.locator("#fa-permalink-recovery").count(),
+                    0,
+                    f"Archived route {route} should not render recovery card",
+                )
+
+                puzzle_responses = [
+                    status
+                    for path, status in responses
+                    if path == "/games/puzzles/played_with/p1.json"
+                ]
+                self.assertEqual(
+                    puzzle_responses,
+                    [200],
+                    f"Expected HTTP 200 for /games/puzzles/played_with/p1.json on {route}, got {responses}",
+                )
+
+                poisoned_404s = [
+                    (path, status)
+                    for path, status in responses
+                    if "/games/engines/" in path and status == 404
+                ]
+                self.assertEqual(
+                    poisoned_404s,
+                    [],
+                    f"Catalog baseUrl must not be poisoned by engine script URL: {poisoned_404s}",
+                )
+
+                badge_text = page.locator("#puzzle-badge").inner_text().strip()
+                self.assertIn("#1", badge_text)
+
+                catalog_base = page.evaluate(
+                    "() => window.FootyUI.FootyCatalog.getConfig().baseUrl"
+                )
+                self.assertTrue(
+                    catalog_base.endswith("/catalog"),
+                    f"Expected FootyCatalog baseUrl ending in /catalog, got {catalog_base!r}",
+                )
+                self.assertNotIn("engines/", catalog_base)
+
+                # Verify autocomplete shards load cleanly from /games/catalog/
+                guess_input = page.locator("#guess-input")
+                guess_input.focus()
+                guess_input.fill("cristiano")
+                page.wait_for_selector("#autocomplete-list .fa-dropdown-row", timeout=5000)
+                catalog_200s = [
+                    path
+                    for path, status in responses
+                    if path.startswith("/games/catalog/") and status == 200
+                ]
+                self.assertGreater(
+                    len(catalog_200s),
+                    0,
+                    f"Expected autocomplete shard requests under /games/catalog/ on {route}",
+                )
+
+    def test_same_day_permalink_en_and_es_boot_synchronously_without_archive_fetch(self):
+        today_num = _get_embedded_puzzle_num("games/played_with.html")
+        for lang, route in [
+            ("en", f"/games/played_with_p{today_num}.html"),
+            ("es", f"/es/games/played_with_p{today_num}.html"),
+        ]:
+            with self.subTest(lang=lang, route=route):
+                page = self._new_page()
+                archive_requests: list[str] = []
+                page.on(
+                    "request",
+                    lambda req: (
+                        archive_requests.append(urlsplit(req.url).path)
+                        if "/games/puzzles/" in req.url
+                        else None
+                    ),
+                )
+
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+
+                self.assertEqual(page.locator("#fa-permalink-recovery").count(), 0)
+                self.assertEqual(
+                    archive_requests,
+                    [],
+                    f"Same-day permalink {route} must boot from embedded data without fetching {archive_requests}",
+                )
+                badge_text = page.locator("#puzzle-badge").inner_text().strip()
+                self.assertIn(f"#{today_num}", badge_text)
+
+    def test_future_and_missing_permalinks_preserve_badge_and_navigation(self):
+        cases = [
+            (
+                "en_future",
+                "/games/played_with_p99999.html",
+                "isn't available yet",
+                "Play Today's Puzzle",
+            ),
+            (
+                "es_future",
+                "/es/games/played_with_p99999.html",
+                "aún no está disponible",
+                "Jugar el puzzle de hoy",
+            ),
+            (
+                "en_missing",
+                "/games/played_with_p2.html",
+                "could not be found",
+                "Play Today's Puzzle",
+            ),
+            (
+                "es_missing",
+                "/es/games/played_with_p2.html",
+                "No se encontró",
+                "Jugar el puzzle de hoy",
+            ),
+        ]
+        for label, route, expected_heading, expected_cta in cases:
+            with self.subTest(case=label, route=route):
+                page = self._new_page()
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="domcontentloaded")
+                page.wait_for_selector("#fa-permalink-recovery", timeout=5000)
+
+                recovery = page.locator("#fa-permalink-recovery")
+                self.assertTrue(recovery.is_visible())
+                recovery_text = recovery.inner_text()
+                self.assertIn(expected_heading, recovery_text)
+                self.assertIn(expected_cta, recovery_text)
+                self.assertEqual(
+                    recovery.locator("a").get_attribute("href"),
+                    "played_with.html",
+                )
+
+                for selector in ("#puzzle-badge", "#nav-back-btn", "#nav-front-btn"):
+                    loc = page.locator(selector)
+                    self.assertEqual(loc.count(), 1, f"{selector} must remain in DOM on {route}")
+                    self.assertTrue(loc.is_visible(), f"{selector} must remain visible on {route}")
+
+
+if __name__ == "__main__":
+    unittest.main()
