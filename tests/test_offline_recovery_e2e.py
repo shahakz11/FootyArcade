@@ -1,0 +1,615 @@
+"""End-to-end Playwright Service Worker offline & recovery test suite.
+
+Verifies real-browser Service Worker registration, precaching, localized EN/ES
+offline fallbacks, cached gameplay replay, structured HTTP 503 offline data
+responses, precached /games.json delivery, runtime lobby caching, and automatic
+reload recovery when the browser comes back online.
+"""
+
+from __future__ import annotations
+
+import functools
+import os
+import re
+import threading
+import unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urljoin
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SW_PATH = os.path.join(REPO_ROOT, "sw.js")
+
+
+def _parse_sw_config() -> tuple[str, list[str]]:
+    """Parse CACHE_NAME and PRECACHE_ASSETS directly from sw.js."""
+    with open(SW_PATH, "r", encoding="utf-8") as f:
+        sw_source = f.read()
+
+    cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'([^']+)'", sw_source)
+    if not cache_match:
+        raise AssertionError("Could not parse CACHE_NAME from sw.js")
+
+    precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw_source, re.DOTALL)
+    if not precache_match:
+        raise AssertionError("Could not parse PRECACHE_ASSETS from sw.js")
+
+    precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
+    if not precache_entries:
+        raise AssertionError("PRECACHE_ASSETS in sw.js is empty")
+
+    return cache_match.group(1), precache_entries
+
+
+class _RecordingQuietHandler(SimpleHTTPRequestHandler):
+    """Quiet static file handler that records HTTP response status codes."""
+
+    def __init__(self, *args, recorded_responses=None, lock=None, **kwargs):
+        self._recorded_responses = recorded_responses
+        self._record_lock = lock
+        super().__init__(*args, **kwargs)
+
+    def send_response(self, code, message=None):
+        if self._recorded_responses is not None and self._record_lock is not None:
+            with self._record_lock:
+                self._recorded_responses.append((self.path, code))
+        super().send_response(code, message)
+
+    def log_message(self, format, *args):
+        pass
+
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
+    """Real-browser Chromium Playwright suite for sw.js offline and recovery flows."""
+
+    server: ThreadingHTTPServer
+    base_url: str
+    recorded_responses: list[tuple[str, int]]
+    record_lock: threading.Lock
+    cache_name: str
+    precache_assets: list[str]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            raise unittest.SkipTest("playwright not installed")
+
+        cls.cache_name, cls.precache_assets = _parse_sw_config()
+        cls.recorded_responses = []
+        cls.record_lock = threading.Lock()
+
+        handler = functools.partial(
+            _RecordingQuietHandler,
+            directory=REPO_ROOT,
+            recorded_responses=cls.recorded_responses,
+            lock=cls.record_lock,
+        )
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = cls.server.server_address[1]
+        cls._server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls._server_thread.start()
+        cls.base_url = f"http://127.0.0.1:{port}"
+
+        cls._playwright_cm = sync_playwright()
+        cls._playwright = cls._playwright_cm.start()
+        cls.browser = cls._playwright.chromium.launch(headless=True)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        try:
+            if hasattr(cls, "browser") and cls.browser is not None:
+                cls.browser.close()
+        finally:
+            try:
+                if hasattr(cls, "_playwright") and cls._playwright is not None:
+                    cls._playwright.stop()
+            finally:
+                if hasattr(cls, "server") and cls.server is not None:
+                    cls.server.shutdown()
+                    cls.server.server_close()
+
+    def _new_context(self):
+        """Create an isolated browser context with Service Workers enabled."""
+        context = self.browser.new_context(
+            viewport={"width": 1280, "height": 800},
+            service_workers="allow",
+        )
+        context.add_init_script(
+            """() => {
+                try {
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }));
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                    localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+                    localStorage.setItem('footy_v2_club_connect_htp_seen', '1');
+                } catch (e) {}
+            }"""
+        )
+        return context
+
+    def _clear_recorded_responses(self) -> None:
+        with self.record_lock:
+            self.recorded_responses.clear()
+
+    def _get_recorded_responses(self) -> list[tuple[str, int]]:
+        with self.record_lock:
+            return list(self.recorded_responses)
+
+    def _register_and_activate_sw(self, page) -> dict:
+        """Load /index.html and wait until /sw.js is active and controlling the page."""
+        page.goto(f"{self.base_url}/index.html", wait_until="load")
+        return page.evaluate(
+            """async () => {
+                if (!('serviceWorker' in navigator)) {
+                    throw new Error('navigator.serviceWorker is unavailable');
+                }
+                const reg = await navigator.serviceWorker.ready;
+                if (reg.active && reg.active.state !== 'activated') {
+                    await new Promise((resolve) => {
+                        const sw = reg.active;
+                        if (sw.state === 'activated') {
+                            resolve();
+                            return;
+                        }
+                        sw.addEventListener('statechange', () => {
+                            if (sw.state === 'activated') resolve();
+                        });
+                    });
+                }
+                if (!navigator.serviceWorker.controller) {
+                    await new Promise((resolve) => {
+                        if (navigator.serviceWorker.controller) {
+                            resolve();
+                            return;
+                        }
+                        navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), {
+                            once: true,
+                        });
+                    });
+                }
+                return {
+                    activeScriptURL: reg.active ? reg.active.scriptURL : null,
+                    activeState: reg.active ? reg.active.state : null,
+                    controllerScriptURL: navigator.serviceWorker.controller
+                        ? navigator.serviceWorker.controller.scriptURL
+                        : null,
+                    scope: reg.scope,
+                };
+            }"""
+        )
+
+    def _wait_for_cached_url(self, page, target_url: str, timeout: int = 10000) -> None:
+        """Wait until sw.js finishes persisting target_url into Cache Storage."""
+        cached = page.evaluate(
+            """async ({ cacheName, url, timeoutMs }) => {
+                const deadline = Date.now() + timeoutMs;
+                while (Date.now() < deadline) {
+                    const cache = await caches.open(cacheName);
+                    const match = await cache.match(url);
+                    if (match && match.status === 200) {
+                        return true;
+                    }
+                    await new Promise((resolve) => setTimeout(resolve, 50));
+                }
+                return false;
+            }""",
+            {"cacheName": self.cache_name, "url": target_url, "timeoutMs": timeout},
+        )
+        self.assertTrue(
+            cached,
+            f"Timed out waiting for {target_url} to be cached in {self.cache_name}",
+        )
+
+    def test_sw_registration_activation_and_precache(self) -> None:
+        """Loading /index.html registers /sw.js, claims client, and precaches all PRECACHE_ASSETS with zero 4xx/5xx."""
+        self._clear_recorded_responses()
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            sw_info = self._register_and_activate_sw(page)
+
+            self.assertEqual(sw_info["activeState"], "activated")
+            self.assertTrue(
+                (sw_info["activeScriptURL"] or "").endswith("/sw.js"),
+                f"Expected active SW scriptURL to end with /sw.js, got {sw_info}",
+            )
+            self.assertTrue(
+                (sw_info["controllerScriptURL"] or "").endswith("/sw.js"),
+                f"Expected controller SW scriptURL to end with /sw.js, got {sw_info}",
+            )
+
+            cache_inspection = page.evaluate(
+                """async (cacheName) => {
+                    const cacheNames = await caches.keys();
+                    const cache = await caches.open(cacheName);
+                    const keys = await cache.keys();
+                    const entries = [];
+                    for (const req of keys) {
+                        const res = await cache.match(req);
+                        entries.push({
+                            url: req.url,
+                            status: res ? res.status : null,
+                        });
+                    }
+                    return { cacheNames, entries };
+                }""",
+                self.cache_name,
+            )
+
+            self.assertIn(self.cache_name, cache_inspection["cacheNames"])
+            cached_by_url = {e["url"]: e["status"] for e in cache_inspection["entries"]}
+
+            for asset in self.precache_assets:
+                expected_url = urljoin(f"{self.base_url}/", asset)
+                self.assertIn(
+                    expected_url,
+                    cached_by_url,
+                    f"Precache entry {asset!r} ({expected_url}) missing from {self.cache_name}",
+                )
+                self.assertEqual(
+                    cached_by_url[expected_url],
+                    200,
+                    f"Precache entry {asset!r} cached with non-200 status: {cached_by_url[expected_url]}",
+                )
+
+            bad_responses = [
+                (path, status) for path, status in self._get_recorded_responses() if status >= 400
+            ]
+            self.assertEqual(
+                bad_responses,
+                [],
+                f"Expected zero 4xx/5xx local HTTP responses during SW install/load, got: {bad_responses}",
+            )
+        finally:
+            context.close()
+
+    def test_cached_played_with_replays_offline(self) -> None:
+        """Visiting /games/played_with.html online caches it so reloading offline renders the active puzzle."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._register_and_activate_sw(page)
+
+            played_with_url = f"{self.base_url}/games/played_with.html"
+            page.goto(played_with_url, wait_until="load")
+            page.wait_for_function(
+                """() => {
+                    const badge = document.getElementById('puzzle-badge');
+                    const cards = document.querySelectorAll('.teammate-card');
+                    return Boolean(badge && badge.textContent.trim().length > 0 && cards.length > 0);
+                }""",
+                timeout=15000,
+            )
+            self._wait_for_cached_url(page, played_with_url)
+
+            context.set_offline(True)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function(
+                """() => {
+                    const badge = document.getElementById('puzzle-badge');
+                    const cards = document.querySelectorAll('.teammate-card');
+                    return Boolean(badge && badge.textContent.trim().length > 0 && cards.length > 0);
+                }""",
+                timeout=15000,
+            )
+
+            offline_state = page.evaluate(
+                """() => {
+                    const h1 = document.querySelector('h1');
+                    const badge = document.getElementById('puzzle-badge');
+                    const offlineHeading = document.getElementById('offline-heading');
+                    const unlockedCards = document.querySelectorAll('.teammate-card.unlocked');
+                    const allCards = document.querySelectorAll('.teammate-card');
+                    return {
+                        pathname: window.location.pathname,
+                        hasOfflineHeading: Boolean(offlineHeading),
+                        h1Text: h1 ? h1.textContent.trim() : '',
+                        badgeText: badge ? badge.textContent.trim() : '',
+                        cardCount: allCards.length,
+                        unlockedCount: unlockedCards.length,
+                    };
+                }"""
+            )
+            self.assertEqual(offline_state["pathname"], "/games/played_with.html")
+            self.assertFalse(
+                offline_state["hasOfflineHeading"],
+                "Cached /games/played_with.html unexpectedly fell back to offline.html",
+            )
+            self.assertIn("PLAYED WITH", offline_state["h1Text"].upper())
+            self.assertIn("PUZZLE #", offline_state["badgeText"].upper())
+            self.assertGreaterEqual(offline_state["cardCount"], 1)
+            self.assertGreaterEqual(offline_state["unlockedCount"], 1)
+        finally:
+            context.close()
+
+    def test_offline_fallback_en_and_retry_stays_offline(self) -> None:
+        """Uncached English route falls back to offline.html and clicking #retry-btn offline keeps it rendered."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._register_and_activate_sw(page)
+
+            context.set_offline(True)
+            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
+
+            def read_en_fallback() -> dict:
+                return page.evaluate(
+                    """() => {
+                        const heading = document.getElementById('offline-heading');
+                        const retryBtn = document.getElementById('retry-btn');
+                        const lobbyLink = document.querySelector('.actions a[href="/"]');
+                        return {
+                            lang: document.documentElement.lang,
+                            headingText: heading ? heading.textContent.trim() : '',
+                            hasRetryBtn: Boolean(retryBtn),
+                            lobbyHref: lobbyLink ? lobbyLink.getAttribute('href') : null,
+                        };
+                    }"""
+                )
+
+            initial = read_en_fallback()
+            self.assertEqual(initial["lang"], "en")
+            self.assertEqual(initial["headingText"], "You're Offline")
+            self.assertTrue(initial["hasRetryBtn"])
+            self.assertEqual(initial["lobbyHref"], "/")
+
+            page.evaluate("() => { window.__beforeRetryReload = true; }")
+            page.click("#retry-btn")
+            page.wait_for_function(
+                "() => !window.__beforeRetryReload && Boolean(document.getElementById('offline-heading'))",
+                timeout=15000,
+            )
+
+            after_retry = read_en_fallback()
+            self.assertEqual(after_retry["lang"], "en")
+            self.assertEqual(after_retry["headingText"], "You're Offline")
+            self.assertTrue(after_retry["hasRetryBtn"])
+            self.assertEqual(after_retry["lobbyHref"], "/")
+        finally:
+            context.close()
+
+    def test_offline_fallback_es(self) -> None:
+        """Uncached Spanish route under /es/ falls back to es/offline.html."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._register_and_activate_sw(page)
+
+            context.set_offline(True)
+            page.goto(f"{self.base_url}/es/games/club_connect.html", wait_until="domcontentloaded")
+
+            es_fallback = page.evaluate(
+                """() => {
+                    const heading = document.getElementById('offline-heading');
+                    const retryBtn = document.getElementById('retry-btn');
+                    const lobbyLink = document.querySelector('.actions a[href="/es/"]');
+                    return {
+                        lang: document.documentElement.lang,
+                        headingText: heading ? heading.textContent.trim() : '',
+                        hasRetryBtn: Boolean(retryBtn),
+                        lobbyHref: lobbyLink ? lobbyLink.getAttribute('href') : null,
+                    };
+                }"""
+            )
+            self.assertEqual(es_fallback["lang"], "es")
+            self.assertEqual(es_fallback["headingText"], "Estás Sin Conexión")
+            self.assertTrue(es_fallback["hasRetryBtn"])
+            self.assertEqual(es_fallback["lobbyHref"], "/es/")
+        finally:
+            context.close()
+
+    def test_runtime_lobby_navigation_offline(self) -> None:
+        """Navigating to / offline without prior visit falls back to offline.html; visiting / online caches it for offline return."""
+        root_url = f"{self.base_url}/"
+
+        # 1. Without a prior visit to '/', navigating to '/' offline falls back to offline.html.
+        context_uncached = self._new_context()
+        try:
+            page = context_uncached.new_page()
+            # Register SW via /index.html so '/' itself is NOT yet in Cache Storage.
+            self._register_and_activate_sw(page)
+
+            root_cached_initially = page.evaluate(
+                """async ({ cacheName, url }) => {
+                    const cache = await caches.open(cacheName);
+                    return Boolean(await cache.match(url));
+                }""",
+                {"cacheName": self.cache_name, "url": root_url},
+            )
+            self.assertFalse(
+                root_cached_initially,
+                "Root '/' must not be precached by default under the precache design",
+            )
+
+            context_uncached.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.goto(root_url, wait_until="load")
+            uncached_root = page.evaluate(
+                """() => ({
+                    lang: document.documentElement.lang,
+                    heading: document.getElementById('offline-heading')?.textContent.trim() || '',
+                })"""
+            )
+            self.assertEqual(uncached_root["lang"], "en")
+            self.assertEqual(uncached_root["heading"], "You're Offline")
+        finally:
+            context_uncached.close()
+
+        # 2. Visiting '/' online caches '/' for subsequent offline lobby return.
+        context_cached = self._new_context()
+        try:
+            page = context_cached.new_page()
+            self._register_and_activate_sw(page)
+            page.goto(root_url, wait_until="load")
+            self._wait_for_cached_url(page, root_url)
+
+            context_cached.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+
+            lobby_page = context_cached.new_page()
+            lobby_page.goto(root_url, wait_until="domcontentloaded")
+
+            cached_lobby = lobby_page.evaluate(
+                """() => ({
+                    pathname: window.location.pathname,
+                    hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                    title: document.title,
+                })"""
+            )
+            self.assertEqual(cached_lobby["pathname"], "/")
+            self.assertFalse(
+                cached_lobby["hasOfflineHeading"],
+                "Cached root lobby '/' should render cleanly offline without falling back to offline.html",
+            )
+            self.assertIn("Playmaker", cached_lobby["title"])
+        finally:
+            context_cached.close()
+
+    def test_offline_data_fetch_503_and_precached_games_json_200(self) -> None:
+        """Offline fetch() returns structured HTTP 503 for uncached JSON/shard/CSV and HTTP 200 for precached /games.json."""
+        context = self._new_context()
+        try:
+            page = context.new_page()
+            self._register_and_activate_sw(page)
+
+            context.set_offline(True)
+            results = page.evaluate(
+                """async () => {
+                    const fetchInfo = async (url) => {
+                        const res = await fetch(url);
+                        const contentType = res.headers.get('content-type') || '';
+                        const text = await res.text();
+                        let json = null;
+                        try {
+                            json = JSON.parse(text);
+                        } catch (e) {}
+                        return { status: res.status, contentType, text, json };
+                    };
+
+                    return {
+                        controlled: Boolean(navigator.serviceWorker.controller),
+                        dynamicJson: await fetchInfo('/data/uncached_offline_probe.json'),
+                        catalogShard: await fetchInfo('/games/catalog/uncached_offline_shard.json?v=19'),
+                        csvData: await fetchInfo('/data/uncached_offline_probe.csv'),
+                        gamesJson: await fetchInfo('/games.json'),
+                    };
+                }"""
+            )
+
+            self.assertTrue(results["controlled"], "Page must be controlled by /sw.js")
+
+            # Uncached dynamic .json -> HTTP 503 with structured offline JSON payload
+            dyn = results["dynamicJson"]
+            self.assertEqual(dyn["status"], 503)
+            self.assertIn("application/json", dyn["contentType"])
+            self.assertEqual(
+                dyn["json"],
+                {
+                    "error": "offline",
+                    "message": "Network unavailable and no cached data found.",
+                },
+            )
+
+            # Uncached /games/catalog/ shard .json -> HTTP 503 with shard offline payload
+            shard = results["catalogShard"]
+            self.assertEqual(shard["status"], 503)
+            self.assertIn("application/json", shard["contentType"])
+            self.assertEqual(
+                shard["json"],
+                {
+                    "error": "offline",
+                    "message": "Catalog shard unavailable offline.",
+                },
+            )
+
+            # Uncached .csv -> HTTP 503 plain text message
+            csv_res = results["csvData"]
+            self.assertEqual(csv_res["status"], 503)
+            self.assertIn("text/plain", csv_res["contentType"])
+            self.assertEqual(
+                csv_res["text"],
+                "Service Unavailable: offline and no cached CSV data found.",
+            )
+
+            # Precached /games.json -> HTTP 200 with valid JSON payload
+            games_res = results["gamesJson"]
+            self.assertEqual(games_res["status"], 200)
+            self.assertIsNotNone(games_res["json"], "/games.json should return valid JSON offline")
+            self.assertTrue(
+                isinstance(games_res["json"], (list, dict)) and len(games_res["json"]) > 0,
+                "/games.json payload should be non-empty",
+            )
+        finally:
+            context.close()
+
+    def test_online_event_auto_reloads_to_live_game(self) -> None:
+        """Re-enabling network and firing window 'online' reloads offline.html into the live game page."""
+        for route, expected_lang, expected_offline_heading, expected_live_h1 in (
+            ("/games/club_connect.html", "en", "You're Offline", "CLUB CONNECT"),
+            ("/es/games/club_connect.html", "es", "Estás Sin Conexión", "CONEXIÓN DE CLUBES"),
+        ):
+            with self.subTest(route=route):
+                context = self._new_context()
+                try:
+                    page = context.new_page()
+                    self._register_and_activate_sw(page)
+
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+                    self.assertEqual(
+                        (page.locator("#offline-heading").text_content() or "").strip(),
+                        expected_offline_heading,
+                    )
+
+                    page.evaluate("() => { window.__beforeOnlineReload = true; }")
+                    context.set_offline(False)
+                    # Wait for either Chromium's native 'online' reload or navigator.onLine === true
+                    # so the Service Worker network stack is online before any reload fires.
+                    page.wait_for_function(
+                        "() => navigator.onLine === true || !window.__beforeOnlineReload",
+                        timeout=5000,
+                    )
+                    try:
+                        page.evaluate(
+                            """() => {
+                                if (document.getElementById('offline-heading')) {
+                                    window.dispatchEvent(new Event('online'));
+                                }
+                            }"""
+                        )
+                    except Exception:
+                        # Chromium's native 'online' event from set_offline(False) may
+                        # already have triggered window.location.reload().
+                        pass
+
+                    page.wait_for_function(
+                        "() => !window.__beforeOnlineReload && !document.getElementById('offline-heading') && Boolean(document.querySelector('h1'))",
+                        timeout=15000,
+                    )
+                    recovered = page.evaluate(
+                        """() => ({
+                            pathname: window.location.pathname,
+                            lang: document.documentElement.lang,
+                            hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                            h1Text: document.querySelector('h1')?.textContent.trim() || '',
+                        })"""
+                    )
+                    self.assertEqual(recovered["pathname"], route)
+                    self.assertEqual(recovered["lang"], expected_lang)
+                    self.assertFalse(recovered["hasOfflineHeading"])
+                    self.assertIn(expected_live_h1, recovered["h1Text"].upper())
+                finally:
+                    context.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
