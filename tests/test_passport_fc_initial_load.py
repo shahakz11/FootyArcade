@@ -164,7 +164,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         # Startup, reload restore, and VAR approval callers must keep default focusInput: false
         for caller_sig in (
             "function initUI()",
-            "function handleVarApproved(matched, res)",
+            "function handleVarApproved(matched, res, expectedStep)",
             "function restoreInProgressState()",
         ):
             caller_body = _extract_function_body(content, caller_sig)
