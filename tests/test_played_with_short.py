@@ -484,5 +484,73 @@ class TestPlayedWithCLIAndContracts(unittest.TestCase):
         mock_cap.return_value.release.assert_called_once()
 
 
+class TestPlayedWithSpanishSupport(unittest.TestCase):
+    """Tests for Spanish played_with metadata, typography, frame rendering, and Spanish TTS."""
+
+    def test_spanish_social_copy_and_youtube_title(self):
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        puzzle = rps.load_played_with_puzzle(day=20)
+        copy = rps.generate_social_copy(puzzle, lang="es")
+        self.assertIn("¿QUIÉN SOY? #20", copy["caption"])
+        self.assertIn("Jugué ", copy["caption"])
+        self.assertIn("partidos con ", copy["caption"])
+        self.assertIn("playmaker.best/es/", copy["caption"])
+        self.assertIn("#jugocon_20", copy["hashtags"])
+        self.assertLess(len(copy["youtube_title"]), 95)
+        self.assertIn("¿QUIÉN SOY? #20", copy["youtube_title"])
+
+    def test_all_1825_spanish_clues_fit_within_840px_with_stroke(self):
+        if rps is None or not hasattr(rps, "calculate_adaptive_font_size"):
+            self.skipTest("render_played_with_short not available")
+        rows = []
+        with open(CSV_PATH, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        by_day = {}
+        for r in rows:
+            by_day.setdefault(int(r["game_day"]), []).append(r)
+
+        d = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+        overflows = []
+        for day, clues in by_day.items():
+            font_size = rps.calculate_adaptive_font_size(clues, max_width=840, lang="es")
+            font = rps.get_font(font_size, bold=True)
+            for c in clues:
+                clue_text = f"Jugué {c['appearances_together']} partidos con {c['teammate_name']}"
+                bbox = d.textbbox((0, 0), clue_text, font=font, stroke_width=5)
+                if (bbox[2] - bbox[0]) > 840:
+                    overflows.append((day, clue_text, bbox[2] - bbox[0]))
+        self.assertEqual(
+            len(overflows),
+            0,
+            f"Found {len(overflows)} Spanish clues exceeding 840px: {overflows[:3]}",
+        )
+
+    def test_render_played_with_frame_spanish(self):
+        if rps is None:
+            self.skipTest("render_played_with_short not available")
+        puzzle = rps.load_played_with_puzzle(day=1)
+        frame = rps.render_played_with_frame(
+            None, puzzle, frame_idx=180, total_frames=225, lang="es"
+        )
+        self.assertEqual(frame.size, (1080, 1920))
+
+    def test_narration_tts_spanish_voice_and_scripts(self):
+        import narration_tts
+
+        self.assertEqual(narration_tts.get_voice_for_lang("es"), "es-ES-AlvaroNeural")
+        self.assertEqual(narration_tts.get_voice_for_lang("en"), narration_tts.DEFAULT_VOICE)
+        self.assertEqual(narration_tts.format_fee_spoken(80_000_000, lang="es"), "80 millones")
+        self.assertEqual(narration_tts.format_fee_spoken(0, lang="es"), "gratis")
+        cleaned = narration_tts._clean_text_for_speech("Reto #1 de FC Barcelona", lang="es")
+        self.assertIn("número 1", cleaned)
+        self.assertIn("F C", cleaned)
+        script = narration_tts.get_game_voice_script("top_transfers", "Real Madrid", lang="es")
+        self.assertGreaterEqual(len(script), 3)
+        joined = " ".join(str(v) for v in script.values())
+        self.assertIn("Real Madrid", joined)
+        self.assertIn("fichajes", joined.lower())
+
+
 if __name__ == "__main__":
     unittest.main()

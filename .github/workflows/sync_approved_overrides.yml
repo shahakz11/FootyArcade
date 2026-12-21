@@ -1,0 +1,201 @@
+name: Sync Approved VAR Overrides
+
+on:
+  schedule:
+    # Daily at 05:00 UTC so human-approved Puzzle Overrides reach main within 24 hours
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-approved-overrides-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'scheduled' }}
+  cancel-in-progress: false
+
+jobs:
+  sync-approved-overrides:
+    name: Sync Approved Overrides & Open PR
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Sync approved overrides into daily CSVs (defer Applied Date until PR merge)
+        env:
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
+        run: |
+          if [ -z "$ADMIN_API_TOKEN" ]; then
+            echo "⚠️ ADMIN_API_TOKEN secret is not configured; skipping approved overrides sync."
+            echo '[]' > /tmp/applied_overrides.json
+            exit 0
+          fi
+          python3 scripts/verify_daily_puzzles.py \
+            --sync-overrides-only \
+            --defer-mark-applied \
+            --applied-manifest /tmp/applied_overrides.json
+
+      - name: Check for tracked daily CSV changes
+        id: changes
+        run: |
+          CHANGED="$(git status --porcelain -- daily_*_games.csv)"
+          if [ -n "$CHANGED" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "Detected daily CSV override updates:"
+            echo "$CHANGED"
+          else
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo "No daily CSV override changes detected."
+          fi
+
+      - name: Validate synced CSVs with read-only verify_ci.py
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          python3 scripts/verify_ci.py
+
+      - name: Commit and open or update Pull Request
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/sync-approved-overrides"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Keep the PR focused solely on the updated daily_*_games.csv files
+          git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true
+
+          git checkout -B "$BRANCH"
+          git add -- daily_*_games.csv
+          git commit -m "chore(overrides): sync human-approved AI VAR overrides into daily CSVs"
+
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git push --force-with-lease origin "$BRANCH"
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest_path = Path("/tmp/applied_overrides.json")
+          entries = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else []
+          lines = [
+              "Automated sync of human-approved `Puzzle Overrides` rows into `daily_*_games.csv`.",
+              "",
+              "### Applied Overrides",
+          ]
+          if entries:
+              for entry in entries:
+                  lines.append(
+                      f"- `{entry.get('gameId')}` puzzle `#{entry.get('puzzleId')}` (Sheet row `{entry.get('rowIndex')}`): **{entry.get('player_name')}**"
+                  )
+          else:
+              lines.append("- Updated daily puzzle CSV files.")
+          lines.extend(
+              [
+                  "",
+                  "### Verification",
+                  "- `python3 scripts/verify_daily_puzzles.py --sync-overrides-only --defer-mark-applied`",
+                  "- `python3 scripts/verify_ci.py` (read-only `--no-fix` validation passed)",
+                  "",
+                  "> `Applied Date` in Google Sheets will be stamped automatically after this PR merges to `main`.",
+                  "",
+                  "<!-- OVERRIDE_SYNC_MANIFEST_START",
+                  json.dumps(entries, indent=2, ensure_ascii=False),
+                  "OVERRIDE_SYNC_MANIFEST_END -->",
+              ]
+          )
+          Path("/tmp/override_pr_body.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body-file /tmp/override_pr_body.md
+            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(overrides): sync human-approved AI VAR overrides" \
+              --body-file /tmp/override_pr_body.md
+          fi
+
+  mark-overrides-applied:
+    name: Stamp Applied Date After PR Merge
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'chore/sync-approved-overrides'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Extract applied overrides manifest from merged PR body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          body = os.environ.get("PR_BODY", "")
+          match = re.search(
+              r"<!--\s*OVERRIDE_SYNC_MANIFEST_START\s*(.*?)\s*OVERRIDE_SYNC_MANIFEST_END\s*-->",
+              body,
+              re.DOTALL,
+          )
+          entries = json.loads(match.group(1)) if match else []
+          Path("/tmp/applied_overrides.json").write_text(
+              json.dumps(entries, indent=2, ensure_ascii=False),
+              encoding="utf-8",
+          )
+          print(f"Extracted {len(entries)} override manifest entry(ies) from merged PR body.")
+          PY
+
+      - name: Stamp Applied Date in Google Sheets
+        env:
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
+        run: |
+          if [ -z "$ADMIN_API_TOKEN" ]; then
+            echo "❌ ADMIN_API_TOKEN secret is required to mark overrides applied." >&2
+            exit 1
+          fi
+          python3 scripts/verify_daily_puzzles.py \
+            --mark-applied-from-manifest /tmp/applied_overrides.json

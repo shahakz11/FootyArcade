@@ -75,7 +75,7 @@ jobs:
           printf '\n'
           "${CMD[@]}"
 
-          python3 scripts/sync_fixtures_calendar.py --validate
+          python3 scripts/sync_fixtures_calendar.py --validate --strict-raw-cache
 
       - name: Regenerate contextual puzzle schedule ledger
         run: |

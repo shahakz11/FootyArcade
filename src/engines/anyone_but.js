@@ -12,7 +12,7 @@ FootyUI.bootGamePermalink(
     embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
     maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
   },
-  ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
+  ({ gameData: activeGameData, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
     const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
     const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
     if (activeGameData) {
@@ -931,11 +931,13 @@ FootyUI.bootGamePermalink(
           .map((t, idx) => `Table ${idx + 1}: ${t.label}`)
           .join(' | ');
         const varPuzzleId =
-          typeof PUZZLE_ID !== 'undefined'
-            ? PUZZLE_ID
-            : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
-              ? activeGameData.puzzle_id || activeGameData.puzzle_num
-              : puzzleNum;
+          puzzleId !== undefined && puzzleId !== null
+            ? puzzleId
+            : typeof PUZZLE_ID !== 'undefined'
+              ? PUZZLE_ID
+              : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
+                ? activeGameData.puzzle_id || activeGameData.puzzle_num
+                : puzzleNum;
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -944,6 +946,10 @@ FootyUI.bootGamePermalink(
             ? `${canonicalName} no encaja en las tablas activas. Perdiste 1 vida.`
             : `${canonicalName} doesn't fit any active table. Lost 1 life.`,
           guess: canonicalName,
+          player_id:
+            matchCandidate && typeof matchCandidate === 'object' && matchCandidate.player_id != null
+              ? matchCandidate.player_id
+              : null,
           gameId: GAME_ID,
           puzzleNum: puzzleNum,
           puzzleId: varPuzzleId,

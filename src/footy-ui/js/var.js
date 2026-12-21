@@ -174,31 +174,24 @@ export function showFeedback(opts) {
 
   dismissTimer = setTimeout(dismiss, dismissDelay);
 
+  const bindAction = (sel, fn) =>
+    card.querySelector(sel)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearTimeout(dismissTimer);
+      backdrop.remove();
+      fn(e.currentTarget);
+    });
   if (canShowVar) {
-    const varBtn = card.querySelector('#fa-feedback-var-btn');
-    if (varBtn) {
-      varBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearTimeout(dismissTimer);
-        backdrop.remove();
-        startVarReview(opts);
-      });
-    }
+    bindAction('#fa-feedback-var-btn', () => startVarReview(opts));
   } else if (canShowReportIssue) {
-    const reportBtn = card.querySelector('#fa-feedback-report-btn');
-    if (reportBtn) {
-      reportBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        clearTimeout(dismissTimer);
-        backdrop.remove();
-        openFeedback({
-          category: 'Wrong / Missing Answer',
-          guess: opts.guess || '',
-          gameId,
-          triggerEl: reportBtn,
-        });
-      });
-    }
+    bindAction('#fa-feedback-report-btn', (btn) =>
+      openFeedback({
+        category: 'Wrong / Missing Answer',
+        guess: opts.guess || '',
+        gameId,
+        triggerEl: btn,
+      })
+    );
   }
 }
 
@@ -259,7 +252,8 @@ export function startVarReview(opts) {
     `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
     `<div id="var-action-container" style="display:none;margin-top:16px;text-align:center;"><button id="var-dismiss-btn" style="width:100%;padding:12px;border-radius:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s;">${varT('var_continue_match', '')}</button></div>`;
 
-  const appealGuessEl = modalCard.querySelector('#var-appeal-guess');
+  const q = (s) => modalCard.querySelector(s);
+  const appealGuessEl = q('#var-appeal-guess');
   if (appealGuessEl) appealGuessEl.textContent = String(opts.guess);
 
   modalBackdrop.appendChild(modalCard);
@@ -295,16 +289,17 @@ export function startVarReview(opts) {
   );
 
   // Fetch Giphy GIF using search query 'VAR'
-  const gifImg = modalCard.querySelector('#var-gif-img');
-  const gifSpinner = modalCard.querySelector('#var-gif-spinner');
+  const gifImg = q('#var-gif-img');
+  const gifSpinner = q('#var-gif-spinner');
+  const showGif = () => {
+    if (gifImg) gifImg.style.display = 'block';
+    if (gifSpinner) gifSpinner.style.display = 'none';
+  };
 
   fetchGiphyGif('VAR', (gifUrl) => {
     if (gifUrl && gifImg) {
       gifImg.src = gifUrl;
-      gifImg.onload = () => {
-        gifImg.style.display = 'block';
-        if (gifSpinner) gifSpinner.style.display = 'none';
-      };
+      gifImg.onload = showGif;
     }
   });
 
@@ -312,8 +307,7 @@ export function startVarReview(opts) {
   setTimeout(() => {
     if (gifSpinner && gifImg && gifImg.style.display === 'none') {
       gifImg.src = 'https://media.giphy.com/media/3o7TKSjRrfIPjeiVyM/giphy.gif';
-      gifImg.style.display = 'block';
-      gifSpinner.style.display = 'none';
+      showGif();
     }
   }, 2200);
 
@@ -323,11 +317,11 @@ export function startVarReview(opts) {
     'var_status_analyzing',
     'var_status_archive',
     'var_status_pending',
-  ].map((k) => uiT(k, 'VAR...'));
+  ].map((k) => varT(k, 'VAR...'));
   let msgIndex = 0;
   const msgInterval = setInterval(() => {
     msgIndex = (msgIndex + 1) % statusMsgs.length;
-    const sEl = modalCard.querySelector('#var-status-text');
+    const sEl = q('#var-status-text');
     if (sEl && !sEl.dataset.done) {
       sEl.textContent = statusMsgs[msgIndex];
     }
@@ -345,38 +339,23 @@ export function startVarReview(opts) {
     context: opts.context || '',
     url: window.location.href,
   };
+  const trimStr = (v) => (v != null ? String(v).trim() : '');
+  const cleanList = (arr) => (Array.isArray(arr) ? arr.map(trimStr).filter(Boolean) : []);
   if (opts.step_number != null && opts.step_number !== '') {
     payload.step_number = parseInt(opts.step_number, 10) || 0;
   }
-  if (opts.player_id != null && String(opts.player_id).trim() !== '') {
-    payload.player_id = String(opts.player_id).trim();
-  }
-  if (Array.isArray(opts.players) && opts.players.length > 0) {
-    const cleanPlayers = opts.players
-      .map((p) => (p != null ? String(p).trim() : ''))
-      .filter(Boolean);
-    if (cleanPlayers.length > 0) {
-      payload.players = cleanPlayers;
-    }
-  }
-  if (opts.revealedCount != null && opts.revealedCount !== '') {
-    const parsedRevealed = parseInt(opts.revealedCount, 10);
-    if (Number.isFinite(parsedRevealed) && parsedRevealed > 0) {
-      payload.revealedCount = parsedRevealed;
-    }
-  }
-  if (Array.isArray(opts.clubs) && opts.clubs.length > 0) {
-    const cleanClubs = opts.clubs.map((c) => (c != null ? String(c).trim() : '')).filter(Boolean);
-    if (cleanClubs.length > 0) {
-      payload.clubs = cleanClubs;
-    }
-  }
-  if (opts.destination_club != null && String(opts.destination_club).trim() !== '') {
-    payload.destination_club = String(opts.destination_club).trim();
-  }
-  if (opts.transfer_year != null && String(opts.transfer_year).trim() !== '') {
-    payload.transfer_year = String(opts.transfer_year).trim();
-  }
+  const pid = trimStr(opts.player_id);
+  if (pid) payload.player_id = pid;
+  const cleanPlayers = cleanList(opts.players);
+  if (cleanPlayers.length) payload.players = cleanPlayers;
+  const parsedRevealed = parseInt(opts.revealedCount, 10);
+  if (Number.isFinite(parsedRevealed) && parsedRevealed > 0) payload.revealedCount = parsedRevealed;
+  const cleanClubs = cleanList(opts.clubs);
+  if (cleanClubs.length) payload.clubs = cleanClubs;
+  const destClub = trimStr(opts.destination_club);
+  if (destClub) payload.destination_club = destClub;
+  const xferYear = trimStr(opts.transfer_year);
+  if (xferYear) payload.transfer_year = xferYear;
   if (hasConsent) {
     payload.visitorId = getVisitorId();
     payload.sessionId = getSessionId();
@@ -435,7 +414,6 @@ export function startVarReview(opts) {
     });
 
   function renderDecision(result, overrideExtraDetails) {
-    const q = (s) => modalCard.querySelector(s);
     const titleEl = q('#var-modal-title');
     const badgeEl = q('#var-modal-badge');
     const monitorEl = q('#var-monitor');
@@ -579,9 +557,10 @@ export function startVarReview(opts) {
       varState.checkedPlayers.delete(normGuess);
       if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
       if (titleEl) {
-        titleEl.textContent = isRateLimited
-          ? varT('var_rate_limit_title', 'VAR RATE LIMITED')
-          : varT('var_unavailable_title', 'VAR UNAVAILABLE');
+        titleEl.textContent = varT(
+          isRateLimited ? 'var_rate_limit_title' : 'var_unavailable_title',
+          ''
+        );
         Object.assign(titleEl.style, {
           color: '#f59e0b',
           fontStyle: 'italic',
@@ -590,13 +569,14 @@ export function startVarReview(opts) {
       }
       if (monitorEl) {
         monitorEl.innerHTML =
-          `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
+          `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', '')}</span></div>` +
           `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
-          `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
+          `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', '')}</span></div>`;
       }
-      const errorHeading = isRateLimited
-        ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
-        : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+      const errorHeading = varT(
+        isRateLimited ? 'var_rate_limit_heading' : 'var_technical_error',
+        ''
+      );
       const errorReason = isDailyLimit
         ? varT('var_rate_limit_daily_reason', '')
         : isRateLimited
@@ -608,7 +588,7 @@ export function startVarReview(opts) {
         '',
         errorHeading,
         errorReason,
-        isDailyLimit ? '' : varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
+        isDailyLimit ? '' : varT('var_token_preserved', '')
       );
       if (actionCont) {
         if (isDailyLimit) {
@@ -667,12 +647,8 @@ export function startVarReview(opts) {
         titleEl.textContent = varT('var_decision_stands_title', '');
         titleEl.style.color = '#ff4d4d';
       }
-      const rejectedReason = rejectedByClient
-        ? varT(
-            'var_challenge_failed_default',
-            'The VAR ruling could not be verified against puzzle criteria and the on-pitch decision stands.'
-          )
-        : result.reason || varT('var_challenge_failed_default', '');
+      const rejectedReason =
+        (!rejectedByClient && result.reason) || varT('var_challenge_failed_default', '');
       renderVarBox(
         'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
         '#ff4d4d',
