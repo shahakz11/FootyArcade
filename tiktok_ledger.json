@@ -119,5 +119,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-21_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-21",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7721804085028161543",
+    "target_name": "Borussia Dortmund & Belgium",
+    "posted_at": "2026-12-21T17:04:26.897591+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
