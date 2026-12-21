@@ -1131,24 +1131,14 @@ FootyUI.bootGamePermalink(
           return false;
         }
 
-        const normVal = (s) =>
-          typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
-            ? FootyUI.normalizeStr(s || '')
-            : String(s || '')
-                .toLowerCase()
-                .trim();
-        const evidenceText = normVal(
-          [res.club, res.from_club, res.to_club, res.stat, res.reason].filter(Boolean).join(' ')
-        );
-        if (!evidenceText) return false;
+        const evidenceText = [res.club, res.from_club, res.to_club, res.stat, res.reason]
+          .filter(Boolean)
+          .join(' ');
+        if (!evidenceText.trim()) return false;
 
-        const allClubsMatched = currStep.active_clubs.every((clubName) => {
-          const normClub = normVal(clubName);
-          if (!normClub) return false;
-          if (evidenceText.includes(normClub)) return true;
-          const coreClub = FootyUI.stripClubAffixes(clubName);
-          return Boolean(coreClub && coreClub.length >= 3 && evidenceText.includes(coreClub));
-        });
+        const allClubsMatched = currStep.active_clubs.every((clubName) =>
+          FootyUI.evidenceMentionsClub(evidenceText, clubName)
+        );
         if (!allClubsMatched) {
           return false;
         }

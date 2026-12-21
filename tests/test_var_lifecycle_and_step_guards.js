@@ -797,7 +797,12 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
         getElementById: (id) => (id === 'wrong-count' ? wrongCountEl : null),
         querySelectorAll: () => [],
       },
-      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
+      FootyUI: {
+        normalizeStr,
+        stripClubAffixes,
+        evidenceMentionsClub: FootyUI.evidenceMentionsClub,
+        toast: () => {},
+      },
       FootyI18n: { t: () => '' },
       saveSessionProgress: () => {},
       renderChainUI: () => {},
@@ -877,7 +882,12 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
       document: {
         getElementById: (id) => (id === 'wrong-count' ? wrongCountEl : null),
       },
-      FootyUI: { normalizeStr, stripClubAffixes, toast: () => {} },
+      FootyUI: {
+        normalizeStr,
+        stripClubAffixes,
+        isClubMatch: FootyUI.isClubMatch,
+        toast: () => {},
+      },
       FootyI18n: { t: () => '' },
       renderLadderUI: () => {},
       updateActiveStepPanel: () => {},
@@ -960,6 +970,8 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
         {
           accepted: true,
           reason: 'Played for Real Madrid and won the 1998 World Cup with France.',
+          statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+          statement_b_evidence: 'Won the 1998 FIFA World Cup with France.',
         },
       ],
       rejectedArgs: [
@@ -967,6 +979,8 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
         {
           accepted: false,
           reason: 'Played for Real Madrid and won the 1998 World Cup with France.',
+          statement_a_evidence: 'Played for Real Madrid from 2001 to 2006.',
+          statement_b_evidence: 'Won the 1998 FIFA World Cup with France.',
         },
       ],
       extraCtx: {

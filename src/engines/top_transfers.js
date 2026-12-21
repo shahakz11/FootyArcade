@@ -336,7 +336,7 @@ FootyUI.bootGamePermalink(
         const cutoffRankLabel = formatOrdinal(activeGameData.transfers.length);
         return activeGameData.mode === 'club'
           ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
-          : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
+          : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, to_club, and nationality.`;
       },
 
       parseVarApproval(playerName, res, activeGameData) {
@@ -394,30 +394,15 @@ FootyUI.bootGamePermalink(
         let fromClub = (res.from_club || '').trim();
         let toClub = (res.to_club || '').trim();
 
-        const clubMatchesAnchor = (clubName, anchorName) => {
-          const normA = FootyUI.normalizeStr(clubName || '');
-          const normB = FootyUI.normalizeStr(anchorName || '');
-          if (!normA || !normB) return false;
-          if (normA === normB) return true;
-          const coreA = FootyUI.stripClubAffixes(normA) || normA;
-          const coreB = FootyUI.stripClubAffixes(normB) || normB;
-          if (coreA === coreB) return true;
-          return (
-            coreA.length >= 4 &&
-            coreB.length >= 4 &&
-            (normA.includes(coreB) || normB.includes(coreA))
-          );
-        };
-
         if (activeGameData.mode === 'club') {
           const anchorClub = activeGameData.name;
-          if (!toClub || !clubMatchesAnchor(toClub, anchorClub)) {
+          if (!toClub || !FootyUI.isClubMatch(toClub, anchorClub)) {
             console.warn(
               `[VAR Top Transfers] Destination club "${toClub}" does not match "${anchorClub}". Rejecting approval.`
             );
             return null;
           }
-          if (fromClub && clubMatchesAnchor(fromClub, anchorClub)) {
+          if (fromClub && FootyUI.isClubMatch(fromClub, anchorClub)) {
             console.warn(
               `[VAR Top Transfers] Outgoing transfer from "${anchorClub}" is invalid in club mode. Rejecting approval.`
             );
@@ -426,6 +411,62 @@ FootyUI.bootGamePermalink(
           toClub = anchorClub;
           if (!fromClub) fromClub = '—';
         } else {
+          const requiredNat = activeGameData.name || '';
+          const returnedNat = (res.nationality || '').trim();
+          const normRetNat = FootyUI.normalizeStr(returnedNat);
+          const normReqNat = FootyUI.normalizeStr(requiredNat);
+          const natGroups = [
+            ['england', 'english'],
+            ['spain', 'spanish'],
+            ['france', 'french'],
+            ['netherlands', 'dutch', 'holland'],
+            ['germany', 'german'],
+            ['italy', 'italian'],
+            ['portugal', 'portuguese'],
+            ['argentina', 'argentine', 'argentinian'],
+            ['brazil', 'brazilian'],
+            ['belgium', 'belgian'],
+            ['scotland', 'scottish'],
+            ['wales', 'welsh'],
+            ['ireland', 'irish'],
+            ['sweden', 'swedish'],
+            ['denmark', 'danish'],
+            ['norway', 'norwegian'],
+            ['poland', 'polish'],
+            ['turkey', 'turkish', 'turkiye'],
+            ['greece', 'greek'],
+            ['croatia', 'croatian'],
+            ['serbia', 'serbian'],
+            ['switzerland', 'swiss'],
+            ['austria', 'austrian'],
+            ['czech republic', 'czechia', 'czech'],
+            ['ivory coast', 'cote d ivoire', 'ivorian'],
+            ['south korea', 'korea republic', 'korean'],
+            ['united states', 'usa', 'american'],
+            ['japan', 'japanese'],
+            ['senegal', 'senegalese'],
+            ['nigeria', 'nigerian'],
+            ['morocco', 'moroccan'],
+            ['egypt', 'egyptian'],
+            ['colombia', 'colombian'],
+            ['uruguay', 'uruguayan'],
+            ['chile', 'chilean'],
+            ['mexico', 'mexican'],
+            ['canada', 'canadian'],
+            ['australia', 'australian'],
+          ];
+          const natOk =
+            Boolean(normRetNat && normReqNat) &&
+            (normRetNat === normReqNat ||
+              normRetNat.includes(normReqNat) ||
+              normReqNat.includes(normRetNat) ||
+              natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
+          if (!natOk) {
+            console.warn(
+              `[VAR Top Transfers] Nationality "${returnedNat}" does not match "${requiredNat}". Rejecting approval.`
+            );
+            return null;
+          }
           if (!fromClub && !toClub) {
             const parseMatch = (res.reason || '').match(
               /from\s+([A-Za-z0-9\s.]+?)\s+to\s+([A-Za-z0-9\s.]+?)(?:\s+in|\s+for|\s*,|\s*\.|\s*\(|$)/i

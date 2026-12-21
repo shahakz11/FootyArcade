@@ -664,7 +664,7 @@
       'leicester city|leicester;leeds united|leeds;brighton and hove albion|brighton|brighton hove albion;' +
       'nottingham forest|nott m forest|nottm forest;ipswich town|ipswich;norwich city|norwich;' +
       'swansea city|swansea;cardiff city|cardiff;new york city|new york;aston villa;' +
-      'barcelona|barca|fc barcelona;real madrid;atletico madrid|atletico|atletico de madrid;' +
+      'barcelona|barca|fc barcelona;barcelona sc|barcelona sporting club|barcelona guayaquil;real madrid;atletico madrid|atletico|atletico de madrid;' +
       'athletic bilbao|athletic|athletic club;sevilla|sevilla fc;real betis|betis;real sociedad;' +
       'villarreal|villarreal cf;valencia|valencia cf;celta vigo|celta de vigo;espanyol|rcd espanyol;' +
       'mallorca|rcd mallorca;bayern munich|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
@@ -714,26 +714,33 @@
       .trim();
   }
 
-  function _extractClubId(obj) {
-    if (!obj || typeof obj !== 'object') return null;
-    const raw = obj.club_id !== undefined ? obj.club_id : obj.id;
-    if (raw === null || raw === undefined || raw === '') return null;
-    return String(raw);
+  function evidenceMentionsClub(evidenceText, requiredClub) {
+    const e = normalizeStr(evidenceText);
+    const c = normalizeStr(requiredClub);
+    if (!e || !c) return false;
+    if (e.includes(c)) return true;
+    const core = stripClubAffixes(c);
+    if (core.length > 2 && e.includes(core)) return true;
+    const m = c.match(/^(?:[a-z]|atl|vit|indep|ph)\s+([a-z]{5,}(?:\s+[a-z]{2,})?)$/);
+    return Boolean(m && e.includes(m[1]));
   }
 
-  function _extractPlayerId(obj) {
+  const _extractId = (obj, key) => {
     if (!obj || typeof obj !== 'object') return null;
-    const raw = obj.player_id !== undefined ? obj.player_id : obj.id;
-    if (raw === null || raw === undefined || raw === '') return null;
-    return String(raw);
-  }
+    const raw = obj[key] !== undefined ? obj[key] : obj.id;
+    return raw === null || raw === undefined || raw === '' ? null : String(raw);
+  };
+  const _aliasesOf = (obj) =>
+    obj && typeof obj === 'object' && Array.isArray(obj.Aliases || obj.aliases)
+      ? obj.Aliases || obj.aliases
+      : [];
 
   function isClubMatch(guess, target) {
     if (!guess || !target) return false;
 
     // 1. Canonical club_id match first when both objects carry club_id
-    const idG = _extractClubId(guess);
-    const idT = _extractClubId(target);
+    const idG = _extractId(guess, 'club_id');
+    const idT = _extractId(target, 'club_id');
     if (idG !== null && idT !== null) {
       if (idG === idT) return true;
       // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct clubs
@@ -741,10 +748,8 @@
     }
 
     // 2. Fallback to normalized strings, aliases, and canonicalClub
-    const strG =
-      typeof guess === 'object' && guess ? guess.name || guess.Name || '' : String(guess);
-    const strT =
-      typeof target === 'object' && target ? target.name || target.Name || '' : String(target);
+    const strG = typeof guess === 'object' ? guess.name || guess.Name || '' : String(guess);
+    const strT = typeof target === 'object' ? target.name || target.Name || '' : String(target);
     if (!strG || !strT) return false;
 
     const normG = normalizeStr(strG);
@@ -756,32 +761,22 @@
     if (canonG && canonT && canonG === canonT) return true;
 
     // Check aliases on guess or target objects
-    const aliasesG =
-      typeof guess === 'object' && guess && Array.isArray(guess.aliases || guess.Aliases)
-        ? guess.aliases || guess.Aliases
-        : [];
-    const aliasesT =
-      typeof target === 'object' && target && Array.isArray(target.aliases || target.Aliases)
-        ? target.aliases || target.Aliases
-        : [];
-
-    for (let i = 0; i < aliasesG.length; i++) {
-      const normA = normalizeStr(aliasesG[i]);
-      if (normA && (normA === normT || canonicalClub(aliasesG[i]) === canonT)) return true;
-    }
-    for (let i = 0; i < aliasesT.length; i++) {
-      const normA = normalizeStr(aliasesT[i]);
-      if (normA && (normA === normG || canonicalClub(aliasesT[i]) === canonG)) return true;
-    }
-    return false;
+    const hasAlias = (arr, norm, canon) =>
+      arr.some((a) => {
+        const n = normalizeStr(a);
+        return n && (n === norm || canonicalClub(a) === canon);
+      });
+    return (
+      hasAlias(_aliasesOf(guess), normT, canonT) || hasAlias(_aliasesOf(target), normG, canonG)
+    );
   }
 
   function isPlayerMatch(guess, target) {
     if (!guess || !target) return false;
 
     // 1. Canonical player_id match first when both objects carry player_id
-    const idG = _extractPlayerId(guess);
-    const idT = _extractPlayerId(target);
+    const idG = _extractId(guess, 'player_id');
+    const idT = _extractId(target, 'player_id');
     let customIdFallback = false;
     if (idG !== null && idT !== null) {
       if (idG === idT) return true;
@@ -792,21 +787,19 @@
 
     // 2. Fallback to normalized strings and Aliases
     const strG =
-      typeof guess === 'object' && guess
+      typeof guess === 'object'
         ? guess.Name || guess.name || guess.player_name || ''
         : String(guess);
     const strT =
-      typeof target === 'object' && target
+      typeof target === 'object'
         ? target.Name || target.name || target.player_name || ''
         : String(target);
     if (!strG || !strT) return false;
 
     // When falling back across a custom:player:* ID, disambiguate homonyms by nationality if both provide one
     if (customIdFallback) {
-      const natG =
-        typeof guess === 'object' && guess ? guess.Nationality || guess.nationality || '' : '';
-      const natT =
-        typeof target === 'object' && target ? target.Nationality || target.nationality || '' : '';
+      const natG = typeof guess === 'object' ? guess.Nationality || guess.nationality || '' : '';
+      const natT = typeof target === 'object' ? target.Nationality || target.nationality || '' : '';
       if (natG && natT) {
         const canonNatG = normalizeStr(canonicalizeCountry(natG));
         const canonNatT = normalizeStr(canonicalizeCountry(natT));
@@ -819,23 +812,16 @@
     if (normG && normT && normG === normT) return true;
 
     // Check Aliases if present on object
-    const aliasesG =
-      typeof guess === 'object' && guess && Array.isArray(guess.Aliases || guess.aliases)
-        ? guess.Aliases || guess.aliases
-        : [];
-    const aliasesT =
-      typeof target === 'object' && target && Array.isArray(target.Aliases || target.aliases)
-        ? target.Aliases || target.aliases
-        : [];
-    for (let a of aliasesG) {
-      const normA = normalizeStr(a);
-      if (normA && normA === normT) return true;
-    }
-    for (let a of aliasesT) {
-      const normA = normalizeStr(a);
-      if (normA && normA === normG) return true;
-    }
-    return false;
+    return (
+      _aliasesOf(guess).some((a) => {
+        const n = normalizeStr(a);
+        return n && n === normT;
+      }) ||
+      _aliasesOf(target).some((a) => {
+        const n = normalizeStr(a);
+        return n && n === normG;
+      })
+    );
   }
 
   function dedupePlayers(rawPlayers) {
@@ -11533,6 +11519,7 @@
       CLUB_ALIASES,
       canonicalClub,
       stripClubAffixes,
+      evidenceMentionsClub,
       isClubMatch,
       isPlayerMatch,
       dedupePlayers,

@@ -262,9 +262,8 @@ FootyUI.bootGamePermalink(
           addBtnId: 'add-life-btn',
           isGameOver: () => gameOver,
           onDead: () => {
-            if ((!varLifecycle || !varLifecycle.isAutoDeadSuppressed()) && !gameOver) {
-              endGame(false);
-            }
+            if (varLifecycle && varLifecycle.isAutoDeadSuppressed()) return;
+            if (!gameOver) endGame(false);
           },
         },
         modal: {
@@ -898,17 +897,8 @@ FootyUI.bootGamePermalink(
                 .trim();
         const returnedClub = res.club || res.to_club || res.from_club || '';
         const requiredClub = activeGameData.club || '';
-        const normRetClub = normVal(returnedClub);
-        const normReqClub = normVal(requiredClub);
-        const coreRetClub = FootyUI.stripClubAffixes(returnedClub) || normRetClub;
-        const coreReqClub = FootyUI.stripClubAffixes(requiredClub) || normReqClub;
         const clubOk =
-          Boolean(normRetClub && normReqClub) &&
-          (normRetClub === normReqClub ||
-            coreRetClub === coreReqClub ||
-            (coreRetClub.length >= 4 &&
-              coreReqClub.length >= 4 &&
-              (normRetClub.includes(coreReqClub) || normReqClub.includes(coreRetClub))));
+          Boolean(returnedClub && requiredClub) && FootyUI.isClubMatch(returnedClub, requiredClub);
 
         const normRetNat = normVal(res.nationality || '');
         const normReqNat = normVal(currentStep.nationality || '');
@@ -1181,7 +1171,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
-      if (varLifecycle) varLifecycle.clearPendingLoss();
+      if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
       document.getElementById('fa-guess-panel').classList.add('hidden');
       const addLifeBtn = document.getElementById('add-life-btn');

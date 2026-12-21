@@ -888,12 +888,25 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     const tracked = trackedCalls.find((c) => c.name === 'daily_scorecard_share');
     assert.ok(tracked, 'Web Share must call FootyUI.trackEvent(daily_scorecard_share)');
     assert.strictEqual(tracked.params.method, 'web_share');
+    assert.strictEqual(tracked.params.shareChannel, 'web_share');
+    assert.strictEqual(tracked.params.share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      tracked.params.shareUrl,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(tracked.params.daily_completed, 1);
-    assert.strictEqual(tracked.params.arcade_streak, 3);
+    assert.strictEqual(tracked.params.streak, 3);
+    assert.strictEqual(tracked.params.arcade_streak, undefined);
     assert.strictEqual(tracked.params.locale, 'en');
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
     assert.ok(ev, 'Web Share must emit daily_scorecard_share event');
     assert.strictEqual(ev.body.method, 'web_share');
+    assert.strictEqual(ev.body.shareChannel, 'web_share');
+    assert.strictEqual(ev.body.share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      ev.body.shareUrl,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(ev.body.daily_completed, 1);
     assert.strictEqual(ev.body.streak, 3);
     assert.strictEqual(ev.body.locale, 'en');
@@ -903,11 +916,17 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.ok(gtagEv, 'Web Share must emit daily_scorecard_share to gtag');
     assert.strictEqual(gtagEv[2].streak, 3);
     assert.strictEqual(gtagEv[2].method, 'web_share');
+    assert.strictEqual(gtagEv[2].share_channel, 'web_share');
+    assert.strictEqual(gtagEv[2].share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      gtagEv[2].share_url,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(gtagEv[2].daily_completed, 1);
     assert.strictEqual(gtagEv[2].locale, 'en');
   }
 
-  // 9b. AbortError cancellation ignored silently (no clipboard fallback, no toast, no analytics error)
+  // 9b. AbortError cancellation logs native_share_cancelled without clipboard fallback or toast
   {
     const env = createEnv({ url: 'https://playmaker.best/', includeLobby: true });
     new env.FootyUI.FootyStorage('top_transfers').recordResult(10, true, 10, 10, false, 'win');
@@ -933,6 +952,16 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(res.method, 'cancelled');
     assert.strictEqual(clipboardCalled, false, 'AbortError must not trigger clipboard fallback');
     assert.strictEqual(toastCalled, false, 'AbortError must not show a toast');
+    const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
+    assert.ok(ev, 'AbortError must emit daily_scorecard_share event');
+    assert.strictEqual(ev.body.method, 'native_share_cancelled');
+    assert.strictEqual(ev.body.shareChannel, 'web_share');
+    assert.strictEqual(ev.body.share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      ev.body.shareUrl,
+      'https://playmaker.best/?utm_source=web_share&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
+    assert.strictEqual(ev.body.streak, 1);
   }
 
   // 9c. Non-abort share error falls back to clipboard + FootyUI.toast + analytics
@@ -970,12 +999,25 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     const tracked = trackedCalls.find((c) => c.name === 'daily_scorecard_share');
     assert.ok(tracked, 'Clipboard fallback must call FootyUI.trackEvent(daily_scorecard_share)');
     assert.strictEqual(tracked.params.method, 'clipboard');
+    assert.strictEqual(tracked.params.shareChannel, 'clipboard');
+    assert.strictEqual(tracked.params.share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      tracked.params.shareUrl,
+      'https://playmaker.best/es/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(tracked.params.daily_completed, 1);
-    assert.strictEqual(tracked.params.arcade_streak, 2);
+    assert.strictEqual(tracked.params.streak, 2);
+    assert.strictEqual(tracked.params.arcade_streak, undefined);
     assert.strictEqual(tracked.params.locale, 'es');
     const ev = env.fetchCalls.find((c) => c.body && c.body.eventName === 'daily_scorecard_share');
     assert.ok(ev, 'Clipboard fallback must emit daily_scorecard_share event');
     assert.strictEqual(ev.body.method, 'clipboard');
+    assert.strictEqual(ev.body.shareChannel, 'clipboard');
+    assert.strictEqual(ev.body.share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      ev.body.shareUrl,
+      'https://playmaker.best/es/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(ev.body.daily_completed, 1);
     assert.strictEqual(ev.body.streak, 2);
     assert.strictEqual(ev.body.locale, 'es');
@@ -985,6 +1027,12 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.ok(gtagEv, 'Clipboard fallback must emit daily_scorecard_share to gtag');
     assert.strictEqual(gtagEv[2].streak, 2);
     assert.strictEqual(gtagEv[2].method, 'clipboard');
+    assert.strictEqual(gtagEv[2].share_channel, 'clipboard');
+    assert.strictEqual(gtagEv[2].share_surface, 'lobby_daily_scorecard');
+    assert.strictEqual(
+      gtagEv[2].share_url,
+      'https://playmaker.best/es/?utm_source=clipboard&utm_medium=social_share&utm_campaign=daily_scorecard'
+    );
     assert.strictEqual(gtagEv[2].daily_completed, 1);
     assert.strictEqual(gtagEv[2].locale, 'es');
   }
